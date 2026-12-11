@@ -5293,7 +5293,7 @@ const App = (function(){
   function liteGate(key, ms){ const now = Date.now(); if(now - (LITE.t[key] || 0) < ms * LF() - 300) return false; LITE.t[key] = now; return true; }
   // 緊急公告：讀網站上的 notice.json（放在 GitHub，不經過資料庫，伺服器卡住也看得到），on=true 時最上面跑馬燈；改成 false 再推上去就會消失
   let NOTICE_DB = null;
-  async function noticeLoad(force){
+  async function noticeLoad(force){ return; // 公告功能已移除（2026-12-12）
     let n = null; try{ const r = await fetch("notice.json", { cache:"no-store" }); if(r.ok) n = await r.json(); }catch(e){}
     // 站長在後台發的公告（update_92，存在資料庫 site_notice）：大約每 4 分鐘讀一次（省電模式 12 分鐘），站長按發布時馬上讀
     if(B && B.siteNotice && (force || liteGate("ntc", 240000))){ try{ NOTICE_DB = await B.siteNotice(); }catch(e){} }
