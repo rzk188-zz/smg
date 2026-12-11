@@ -5533,7 +5533,7 @@ const App = (function(){
     $("nav").classList.add("hidden"); $("top").classList.add("hidden");
     let pick = me.cat||"orange";
     const v=$("view");
-    v.innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>${inAppBanner()}<div class="privOnb"><div><span class="privHd">關於隱私</span>站長後台<b>不會顯示你們的聊天內容</b>，站長也不會去看。<button class="privMore" id="privMore">看完整說明</button></div><div id="privFull" class="hidden">${privacyList()}</div></div>
+    v.innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>${inAppBanner()}
       <div class="box form"><div class="preview" id="pv"></div><div>選一隻代表你的貓</div><div class="picks" id="pk"></div>
       <input id="nm" maxlength="10" placeholder="你的暱稱，例如：小橘" value="${esc(me.name)}">
       ${prefCode?`<div>你收到的邀請碼</div><input id="cd" maxlength="6" value="${esc(prefCode)}" style="letter-spacing:6px;text-transform:uppercase"><button class="btn" id="bJoin">加入小窩</button>`:
