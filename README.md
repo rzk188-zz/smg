@@ -25,13 +25,11 @@
    **絕對不要**把 service_role／secret key 或資料庫密碼放進任何檔案。
 6. **推播通知（選用）**：產生一組 VAPID 金鑰，把公鑰填進 `config.js` 的 `VAPID_PUBLIC_KEY`。再把 `supabase/push/index.ts` 部署成 Edge Function `push`，並在 Edge Function 的 Secrets 設定 `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`。最後建立一個 Database Webhook：`messages` 資料表有 INSERT 時呼叫 `push`。
 
-## 作者
+## 作者與本站
 
-喵喵小窩由 [jeanlike-catanddog](https://github.com/jeanlike-catanddog) 企劃、設計和營運，程式是跟 AI（Claude）一起寫的。
+喵喵小窩原由 [jeanlike-catanddog](https://github.com/jeanlike-catanddog) 與 AI 工具（Claude）協作開發，後期由 [YouCheng0617](https://github.com/YouCheng0617) 一起合作。
 
-後期找了男友 [YouCheng0617](https://github.com/YouCheng0617) 一起合作，2026/12/8 起網站的主機和後端（伺服器、資料庫）由他負責架設和維護。
-
-2026/11/28 以前的更新紀錄，作者都顯示成「Claude」，因為那時候還不想公開身分。之後的更新會算在作者自己的帳號上。
+本站（https://rzk188-zz.github.io/smg/）是站長自己架設的版本，2026/12/12 開張，網站與資料庫由本站站長自行維護。
 
 ## 使用的開放資源
 
@@ -47,4 +45,4 @@
 ## 聲明
 
 本站是個人的非營利作品，沒有廣告也不收費。像素貓咪、圖示、介面、題目與文字大部分是自行創作（與 AI 工具協作完成），與任何公司、品牌、角色或作品無關；部分圖案（例如稱號的翅膀）參考網路圖片重新繪製成像素風格，如有侵權請來信，會立即修改或移除。詳見網站裡的〈網站聲明〉（`about.html`）。
-想刪除資料、回報問題，或認為本站內容侵害了你的權益，請寫信到 jeankl0621@gmail.com。
+想刪除資料、回報問題，或認為本站內容侵害了你的權益，請用 App 裡的「設定 → 其他 → 📮 回報問題給站長」聯絡站長。

@@ -2487,7 +2487,6 @@ const App = (function(){
     body.innerHTML = `<div class="admGrid">
         ${tile(nUse, st.active != null ? "有在用的小窩" : "小窩", max ? `上限 ${max}${st.active != null ? `・全部 ${st.total}` : ""}` : "")}${tile(st.people, "使用人數")}${tile(st.active1, st.people_based ? "今天上線的人" : "今天有動靜的小窩", st.people_based ? "台灣時間 0 點起" : "")}
         ${tile(st.active7, st.people_based ? "這 7 天上線的人" : "這 7 天有動靜的小窩")}${tile(st.new7, "這 7 天新開")}${tile(st.msgs7, "這 7 天訊息")}</div>
-      <div class="box admBox admFold ${admOpen("notice", false) ? "open" : ""}" data-fold="notice" id="admNotice"><h3 class="admFH">📢 緊急公告／省電模式<small>讀取中…</small><i class="admArr">▾</i></h3><div class="admFB"></div></div>
       <div class="box admBox"><h3>📮 回報信箱 ${st.unread ? `<span class="admBadge">${st.unread}</span>` : ""}</h3>
         <div class="admTabs"><button data-t="new" class="${admTab==="new"?"on":""}">未處理${fbAll.filter(f=>!f.done&&!f.wip).length ? ` ${fbAll.filter(f=>!f.done&&!f.wip).length}` : ""}</button><button data-t="wip" class="${admTab==="wip"?"on":""}">處理中${fbAll.filter(f=>!f.done&&f.wip).length ? ` ${fbAll.filter(f=>!f.done&&f.wip).length}` : ""}</button><button data-t="all" class="${admTab==="all"?"on":""}">全部</button></div>
         <div class="admFb">${(fb||[]).length ? fb.map(f=>`<div class="admFbI ${f.done?"done":""} ${f.wip&&!f.done?"wip":""}" data-id="${f.id}">
@@ -2517,14 +2516,14 @@ const App = (function(){
         <button class="btn" id="admBdS" style="width:100%;margin-top:6px">改成這天</button>
         <button class="btn sub" id="admBdR" style="width:100%;margin-top:6px">清掉 ta 的生日（讓 ta 自己重填）</button>
         <div class="bdLH"><b>大家的生日</b><button class="btn sub" id="admBdL">看列表</button></div><div id="admBdList"></div><button class="btn sub" id="admBdP" style="width:100%;margin-top:6px">預覽生日領取畫面</button></div></div>
-      <div class="box admBox admFold ${admOpen("gift", false) ? "open" : ""}" data-fold="gift"><h3 class="admFH">🎁 限定小貓<small>查詢・補發睡衣小貓</small><i class="admArr">▾</i></h3><div class="admFB"><div class="k">有人說換手機後限定小貓不見了：輸入 ta 的邀請碼，看看小窩裡每個人什麼時候加入、有沒有領過。睡衣小貓只有 11/30 以前能領，「12/1 前就在」的人說法才合理。</div>
+      <div class="box admBox admFold ${admOpen("gift", false) ? "open" : ""}" data-fold="gift"><h3 class="admFH">🎁 限定小貓<small>查詢・補發睡衣小貓</small><i class="admArr">▾</i></h3><div class="admFB"><div class="k">有人說換手機後限定小貓不見了：輸入 ta 的邀請碼，看看小窩裡每個人什麼時候加入、有沒有領過。</div>
         <div class="bdAdm"><input id="admGfC" placeholder="邀請碼" maxlength="8" autocomplete="off" autocapitalize="characters"><button class="btn" id="admGfQ" style="flex:none;width:auto;padding:6px 16px">查詢</button></div><div id="admGfR"></div></div></div>
       <div class="box admBox admFold ${admOpen("ndel", false) ? "open" : ""}" data-fold="ndel"><h3 class="admFH">🗑 小窩刪除<small id="admDelN"></small><i class="admArr">▾</i></h3><div class="admFB" id="admDel"><div class="k">讀取中…</div></div></div>
       <div class="box admBox admFold ${admOpen("prep", false) ? "open" : ""}" data-fold="prep"><h3 class="admFH">🚩 配對檢舉<small id="admPrN"></small><i class="admArr">▾</i></h3><div class="admFB" id="admPr"><div class="k">讀取中…</div></div></div>
       <div class="box admBox admFold ${admOpen("survey", true) ? "open" : ""}" data-fold="survey"><h3 class="admFH">📋 意見問卷<small id="admSvN"></small><i class="admArr">▾</i></h3><div class="admFB" id="admSv"><div class="k">讀取中…</div></div></div>`;
     body.querySelectorAll(".admFH").forEach(h=>h.addEventListener("click", ()=>{ const box = h.closest(".admFold"), k = box.dataset.fold, open = !box.classList.contains("open");
       box.classList.toggle("open", open); admFoldSet(k, open); SFX.tap(); }));
-    admSurvey(); admReports(); admNestWatch(); admNotice(); admKnock();
+    admSurvey(); admReports(); admNestWatch(); admKnock();
     /* 限定小貓查詢／補發（update_99） */
     { const q = $("admGfQ"); if(q) q.addEventListener("click", async () => { const c = $("admGfC").value.trim(), box = $("admGfR"); if(!c){ toast("先填邀請碼"); return; }
         SFX.tap(); box.innerHTML = `<div class="k">查詢中…</div>`;
@@ -3600,23 +3599,6 @@ const App = (function(){
     // 等到在小窩首頁、沒有其他彈窗時才跳出來（玩遊戲、聊天到一半不會被打斷）
     for(let i = 0; i < 600; i++){ if(route === "home" && !document.querySelector(".careModal, .pcGift, .lockOv") && !document.hidden) break; await new Promise(r => setTimeout(r, 1000)); }
     if(route === "home") pcGiftOpen(false);
-  }
-  // 斷線喵（off，11/30）：伺服器很卡的時候站長送大家的貓，每個人第一次看到跳一次小動畫（mw_offSeen）
-  async function maybeOffGift(){
-    if(store.get("mw_offSeen") === "1") return;
-    for(let i = 0; i < 600; i++){ if(route === "home" && !document.querySelector(".careModal, .pcGift, .lockOv") && !document.hidden) break; await new Promise(r => setTimeout(r, 1000)); }
-    if(route !== "home" || store.get("mw_offSeen") === "1") return;
-    offGiftOpen();
-  }
-  function offGiftOpen(){
-    store.set("mw_offSeen", "1");
-    const o = modal(`<div class="offGift"><div class="ogScr"><div class="ogBar"><i></i></div><div class="ogTxt" id="ogT">連線中…</div><div class="ogCat">${sprite("off", "normal")}</div></div>
-      <h3>斷線喵來報到！</h3><p>小窩最近卡卡的，站長送大家一隻<b>斷線喵</b> 🐾<br>連不上的時候，就讓牠陪你等一下吧～</p>
-      <button class="btn" id="ogWear" style="width:100%">馬上換上斷線喵</button><button class="btn sub" id="ogLater" style="width:100%;margin-top:8px">之後再說（設定 → 我的貓）</button></div>`, "offGiftM");
-    const T = o.querySelector("#ogT"), C = o.querySelector(".ogCat"), steps = [[900, "連線中…", "normal"], [1900, "連線失敗 ✕", "surprised"], [2900, "再試一次…", "normal"], [3900, "還是連不上…", "cry"], [5000, "算了，先睡一下 💤", "sleep"], [6400, "斷線喵 來了！", "happy"]];
-    steps.forEach(([t, txt, f]) => setTimeout(() => { if(!o.isConnected) return; T.textContent = txt; C.innerHTML = sprite("off", f); C.classList.remove("hop"); void C.offsetWidth; C.classList.add("hop"); if(f === "happy"){ SFX.level && SFX.level(); o.querySelector(".offGift").classList.add("done"); } else SFX.tap(); }, t));
-    o.querySelector("#ogWear").addEventListener("click", async () => { SFX.select(); o.remove(); await wearCat("off"); toast(`${sprite("off", "happy")} 換上斷線喵了！`); });
-    o.querySelector("#ogLater").addEventListener("click", () => { SFX.tap(); o.remove(); });
   }
   async function wearCat(c){ me.cat = c; store.set("mw_cat", c); try{ await B.updateMe({ cat: c }); }catch(e){} B.track({ name: me.name, cat: c }); lastHdr = ""; renderHeader(); }
   function giftHtml(n){
@@ -5032,16 +5014,6 @@ const App = (function(){
     const off = $("lkOff"); if(off) off.addEventListener("click", async ()=>{ if(!await pinPad("verify", { title:"輸入密碼來關閉" })) return; Lock.off(); toast("密碼鎖已關閉"); rr(); });
     const af = $("lkAfter"); if(af) af.querySelectorAll("button").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_lockafter", b.dataset.v); af.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); SFX.select(); }));
   }
-  // 隱私說明（新使用者開小窩畫面、設定頁都會看到）
-  const PRIVACY = [
-    "站長後台<b>不會顯示你們的聊天內容</b>，站長也不會去看你們的聊天。",
-    "站長看得到的只有：暱稱、選的貓咪、小窩模式、最後上線時間、訊息「數量」，用來了解大家使用的狀況、處理問題和容量。",
-    "站長不會用你們的邀請碼進入你們的小窩。",
-    "你寫到「站長信箱」的內容，站長會看到並回覆你。",
-    "想把所有資料刪掉的話，可以到「設定」刪除小窩，聊天、遊戲紀錄、記事會全部一起刪除。",
-  ];
-  const privacyList = () => `<ul class="privList">${PRIVACY.map(t=>`<li>${t}</li>`).join("")}</ul>`;
-  const privacyBox = () => `<div class="box set"><h2>隱私說明</h2>${privacyList()}</div>`;
   function viewSettings(v){
     const ps=pushState();
     v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div>
@@ -5059,7 +5031,6 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
-      ${privacyBox()}
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button><button class="btn sub" id="bThx">💌 感謝走廊</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button><a class="btn sub" href="about.html" style="text-decoration:none;color:inherit">📜 網站聲明</a></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 站長信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請站長幫忙，都可以寫給站長。</div></div>
         <div class="delNest">${isFam() && members.length > 2 ? `<button class="btn sub" id="bDelNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
@@ -5501,8 +5472,7 @@ const App = (function(){
   let pendingMode = "couple";
   // 小窩額滿（開新小窩被 limit_couples 擋下）：跳一個可愛的說明，告訴大家「用邀請碼加入另一半的小窩」不受影響
   // 進不去（客滿、伺服器卡、連不上）時，介紹站長另外做的單人小遊戲站：不用登入、不經過小窩的伺服器
-  const MINI_URL = "https://jeanlike-catanddog.github.io/meow/";
-  const miniCard = (t) => `<a class="miniGo" href="${MINI_URL}" target="_blank" rel="noopener"><span class="mgCat">${sprite("orange","happy")}</span><span class="mgTx"><b>${t || "等的時候先去「喵喵小小窩」"}</b><i>像素貓小遊戲・不用登入就能玩</i></span><span class="mgArr">▸</span></a>`;
+  const miniCard = () => ""; // 原作者的單人小遊戲站連結已移除（2026-12-12 開張清理）
   function siteFullShow(){
     const old = document.getElementById("siteFull"); if(old) old.remove();
     try{ const hk = document.querySelector(".ime .hidek"); if(hk) hk.click(); if(document.activeElement) document.activeElement.blur(); }catch(e){}   // 先把鍵盤收起來
@@ -5634,7 +5604,6 @@ const App = (function(){
     bdLoad().then(()=>setTimeout(()=>maybeBday().catch(()=>{}), 2500)).catch(()=>{});
     setTimeout(()=>maybePcGift().catch(()=>{}), 3200);
     setTimeout(()=>qsBoot().catch(()=>{}), 2600);
-    setTimeout(()=>maybeOffGift().catch(()=>{}), 4200);
     setTimeout(checkFb, 2400);
     setInterval(refreshTiles, 60000);
     if(!NO_MEDIA){ setTimeout(cleanupVoices, 8000); setInterval(cleanupVoices, 3*3600e3); }
