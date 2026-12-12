@@ -2204,7 +2204,7 @@ const App = (function(){
       <input id="lkIn" class="lkIn" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 位數字" value="${esc(String(pre || "").replace(/\D/g, "").slice(0, 6))}">
       <div class="err" id="lkErr"></div><button class="btn" id="lkGo" style="width:100%">連結</button></div>
       <button class="btn sub" id="lkX" style="width:100%;margin-top:10px">取消</button>`, "lkModal");
-    const body = o.querySelector("#lkB"); let pollT = 0, t0 = 0;
+    const body = o.querySelector("#lkB"); let pollT = 0, t0 = 0, finishing = false;
     const stop = () => clearInterval(pollT);
     o.querySelector("#lkX").addEventListener("click", () => { stop(); o.remove(); });
     o.addEventListener("click", e => { if(e.target === o) stop(); });
@@ -2223,12 +2223,12 @@ const App = (function(){
         let r; try{ r = await B.rpc("link_poll", { p_code: c }); }catch(e){ return; } if(!r) return;
         if(r.state === "no"){ stop(); body.innerHTML = `<div class="lkWait">${sprite("orange", "cry")}<div>原本的裝置按了「不是我」</div></div>`; }
         else if(r.state === "none"){ stop(); body.innerHTML = `<div class="lkWait">${sprite("orange", "sleep")}<div>數字過期了，請在原本的裝置重新產生</div></div>`; }
-        else if(r.state === "ok" && r.access_token){ stop();
+        else if(r.state === "ok" && (r.access_token || r.refresh_token)){ if(finishing) return; finishing = true; stop();
           body.innerHTML = `<div class="lkWait">${sprite("orange", "love")}<div><b>連結好了！</b><br>正在進入小窩…</div></div>`;
           try{ ["mw_name","mw_cat","mw_code","mw_buddy"].forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
             linkApplyPrefs(r.prefs); await B.linkSession(r); SFX.select && SFX.select();
             setTimeout(() => { location.replace(location.pathname + "#home"); location.reload(); }, 700); }
-          catch(e){ body.innerHTML = `<div class="lkWait">${sprite("orange", "cry")}<div>登入失敗了，請再試一次</div></div>`; } }
+          catch(e){ body.innerHTML = `<div class="lkWait">${sprite("orange", "cry")}<div>登入失敗了，請在原本的裝置重新產生數字，再試一次</div></div>`; } }
       }, 2000);
     });
     setTimeout(() => { if(inp.value.length === 6) go.click(); else inp.focus(); }, 250);
