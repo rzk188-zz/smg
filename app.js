@@ -2877,9 +2877,8 @@ const App = (function(){
   let ownWing = null;   // 大家看負責人小窩時選的翅膀（天使／惡魔都能切換）
   const ownW = o => ownWing || (o.wing === "devil" ? "devil" : "angel");
   const ownSw = o => `<div class="ownSw">${[["angel","天使"],["devil","惡魔"]].map(([w,t])=>`<button data-ow="${w}" class="${ownW(o)===w?"on":""}">${WING_SVG[w] ? WING_SVG[w](w==="devil"?"#b43a5a":"#8a7cf0") : ""}${t}</button>`).join("")}</div>`;
-  // 切換後，排行榜上的小卡和放大的都一起換
+  // 切換後，放大看的稱號一起換
   function ownPaint(o){
-    document.querySelectorAll("#lrOwn .ownT").forEach(t=>t.innerHTML = ownerTtl(o, true));
     document.querySelectorAll("#owBadge").forEach(t=>t.innerHTML = ownerTtl(o));
     document.querySelectorAll(".ownSw [data-ow]").forEach(x=>x.classList.toggle("on", x.dataset.ow===ownW(o)));
   }
@@ -2901,15 +2900,11 @@ const App = (function(){
   }
   async function lvRank(){
     const who = roomMode==="bro" ? "兄弟" : roomMode==="bestie" ? "閨蜜" : roomMode==="family" ? "家人" : roomMode==="solo" ? "單人" : "情侶";
-    const o = modal(`<div class="lrHd">${icon("crown")}<h3>${who}貓貓等級排行榜</h3></div><button class="lbOpen" id="lrBook">${icon("star")}看所有稱號</button><div id="lrOwn"></div><div class="lrTabs"><button data-t="week" class="on">本週排行</button><button data-t="all">總排行</button></div><div class="k lrWkNote" id="lrWk"></div><div class="lrList" id="lrL"><div class="k" style="text-align:center;padding:20px">讀取中…</div></div>
+    const o = modal(`<div class="lrHd">${icon("crown")}<h3>${who}貓貓等級排行榜</h3></div><button class="lbOpen" id="lrBook">${icon("star")}看所有稱號</button><div class="lrTabs"><button data-t="week" class="on">本週排行</button><button data-t="all">總排行</button></div><div class="k lrWkNote" id="lrWk"></div><div class="lrList" id="lrL"><div class="k" style="text-align:center;padding:20px">讀取中…</div></div>
       <div class="k lrNote">${isSolo() ? "只跟單人小窩比。每天來、玩遊戲就會得到小魚乾、升等級。" : isFam() ? "只跟家人小窩比。家人每天都來、一起玩就會得到小魚乾、升等級。" : "默契大考驗答得一樣就會得到小魚乾、升等級。"}名字只會顯示第一個字。</div>
       <button class="btn sub" id="lrOk" style="width:100%;margin-top:8px">關閉</button>`, "svModal lrModal");
     o.querySelector("#lrOk").addEventListener("click", ()=>o.remove());
     o.querySelector("#lrBook").addEventListener("click", ()=>{ SFX.tap(); lvBook(); });
-    ownerShow().then(ow=>{ const el = o.querySelector("#lrOwn"); if(!el || !ow) return;
-      el.innerHTML = `<button class="ownCard"><span class="ownTag">${icon("crown")}負責人小窩・最高等級的樣子</span><span class="ownT">${ownerTtl(ow, true)}</span><span class="ownGo">點一下放大看</span></button>${ownSw(ow)}`;
-      el.querySelector(".ownCard").addEventListener("click", ()=>{ SFX.tap(); ownerZoom(ow); });
-      ownSwBind(el, ow); });
     // 本週排行（更新 61）：只算這個禮拜拿到的小魚乾，每週一重新開始；總排行：累積的小魚乾
     let tab = "week", seq = 0;
     o.querySelectorAll(".lrTabs button").forEach(b=>b.addEventListener("click", ()=>{ if(b.dataset.t === tab) return; SFX.tap(); tab = b.dataset.t; o.querySelectorAll(".lrTabs button").forEach(x=>x.classList.toggle("on", x===b)); load(); }));
