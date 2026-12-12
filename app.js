@@ -221,8 +221,10 @@ const App = (function(){
       if(audio) audio.volume = vol / 100;
     }
     // 最佳努力自動播放：載入後直接試有聲播放；被瀏覽器擋就等第一次互動再播
+    function hideMediaTitle(){ try{ if("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: "🎵", artist: "", album: "" }); }catch(e){} }
     function tryPlay(){
       if(!on || missing || document.hidden) return;
+      hideMediaTitle();
       ensureAudio();
       if(interacted) ensureCtx();
       if(audio.paused) audio.play().catch(() => {});   // 被擋或檔案不存在都不報錯
