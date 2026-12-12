@@ -24,4 +24,5 @@ jobs:
       - name: 發送最新公告到 Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_RULES_WEBHOOK_URL: ${{ secrets.DISCORD_RULES_WEBHOOK_URL }}
         run: node .github/scripts/discord-announce.mjs
