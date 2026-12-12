@@ -3,9 +3,12 @@
 // 把全部更新紀錄由舊到新逐則發送。
 // commit message 含 [守則]（或 ANNOUNCE_RULES=1）時，改把 docs/discord-rules.md
 // 張貼到 rules 頻道（DISCORD_RULES_WEBHOOK_URL），不發公告。
+// commit message 含 [常見問題]（或 ANNOUNCE_FAQ=1）時，改把 docs/discord-faq.md
+// 張貼到 #常見問題 頻道（DISCORD_FAQ_WEBHOOK_URL），不發公告。
 // 本機預覽：DRY_RUN=1 node .github/scripts/discord-announce.mjs
 // 預覽全部：DRY_RUN=1 ANNOUNCE_ALL=1 node .github/scripts/discord-announce.mjs
 // 預覽守則：DRY_RUN=1 ANNOUNCE_RULES=1 node .github/scripts/discord-announce.mjs
+// 預覽常見問題：DRY_RUN=1 ANNOUNCE_FAQ=1 node .github/scripts/discord-announce.mjs
 import { execSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -32,6 +35,50 @@ try {
     stdio: ["ignore", "pipe", "ignore"],
   });
 } catch {}
+// ---- 常見問題模式：貼到 #常見問題 頻道，缺 FAQ webhook 就報錯，絕不退回其他 webhook ----
+if (process.env.ANNOUNCE_FAQ === "1" || commitMessage.includes("[常見問題]")) {
+  const faq = (await readFile(join(root, "docs", "discord-faq.md"), "utf8")).trim();
+  // Discord 單則上限 2000 字；超過 1900 字依段落切分（目前全文約 1510 字，一則貼完）
+  const chunks = [];
+  let cur = "";
+  for (const para of faq.split(/\n\n+/)) {
+    if (cur && (cur + "\n\n" + para).length > 1900) { chunks.push(cur); cur = para; }
+    else cur = cur ? cur + "\n\n" + para : para;
+    while (cur.length > 1900) { chunks.push(cur.slice(0, 1900)); cur = cur.slice(1900); }
+  }
+  if (cur) chunks.push(cur);
+  const payloads = chunks.map((content) => ({
+    username: "喵喵小窩",
+    content,
+    allowed_mentions: { parse: [] },
+  }));
+  if (process.env.DRY_RUN === "1") {
+    console.log(`（預覽模式）將送出 ${payloads.length} 則常見問題 payload：`);
+    payloads.forEach((p) => console.log(JSON.stringify(p, null, 2)));
+    console.log("DRY_RUN=1，未實際發送。");
+    process.exit(0);
+  }
+  const faqWebhook = process.env.DISCORD_FAQ_WEBHOOK_URL;
+  if (!faqWebhook) {
+    console.error("缺少環境變數 DISCORD_FAQ_WEBHOOK_URL（#常見問題 頻道 webhook），未發送。不會改用其他 webhook，避免貼錯頻道。");
+    process.exit(1);
+  }
+  for (let i = 0; i < payloads.length; i++) {
+    const res = await fetch(faqWebhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payloads[i]),
+    });
+    if (!res.ok) {
+      console.error(`Discord 常見問題 webhook 回應失敗：HTTP ${res.status}（第 ${i + 1}/${payloads.length} 則）`);
+      process.exit(1);
+    }
+    console.log(`常見問題已發送到 Discord #常見問題 頻道（${i + 1}/${payloads.length}）`);
+    if (i < payloads.length - 1) await new Promise((r) => setTimeout(r, 600));
+  }
+  process.exit(0);
+}
+
 // ---- 守則模式：貼到 rules 頻道，缺 rules webhook 就報錯，絕不退回公告 webhook ----
 if (process.env.ANNOUNCE_RULES === "1" || commitMessage.includes("[守則]")) {
   const rules = (await readFile(join(root, "docs", "discord-rules.md"), "utf8")).trim();
