@@ -5805,3 +5805,9 @@ body.dockKb .mnSh{max-height:calc(calc(100dvh / var(--z,1)) - var(--dockH,300px)
 .q2Bar{display:block;height:8px;background:#e9e2f2;border:1.5px solid #8f7ce8;margin-top:4px;max-width:220px}
 .q2Bar i{display:block;height:100%;background:linear-gradient(90deg,#5fb4f0,#9fdcff);transition:width .4s}
 .q2Go{padding:6px 12px;font-size:13px}
+/* ===== 定位分享：首頁「我們在哪」卡片（update_116） ===== */
+.locCard{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;margin:0 0 14px}
+.locCx{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px}
+.locCx b{font-weight:400;font-size:18px;letter-spacing:1px}
+.locCx i{font-style:normal;font-size:13px;opacity:.75}
+.locCard .locMapB,.locCard .locOnB{text-decoration:none;flex:none}

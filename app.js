@@ -800,9 +800,9 @@ const App = (function(){
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
     html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個・往左滑也可以</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
-    html = html.replace('<button class="box hGoG', () => xmCardHtml() + '<div id="qsCardW"></div><button class="box hGoG');
+    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + xmCardHtml() + '<div id="qsCardW"></div><button class="box hGoG');
     v.innerHTML = homePagesHtml(html, gCards, gNote);
-    xmCardBind(); qsCardRefresh();
+    xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
     renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
@@ -821,6 +821,89 @@ const App = (function(){
     const bp=$("bPush"); if(bp) bp.addEventListener("click", ()=>enablePush().then(()=>render()));
     const bih=$("bInstH"); if(bih) bih.addEventListener("click", doInstall);
     const bix=$("bInstX"); if(bix) bix.addEventListener("click", ()=>{ store.set("mw_instHide","1"); const b=bix.closest(".instBan"); if(b) b.remove(); toast("之後可以在「設定 → 下載 App」下載"); });
+  }
+
+
+  // ---------- 定位分享（update_116）：雙方同意才看得到，開著小窩才即時更新 ----------
+  const LOC = { ok:false, mine:null, rows:{}, myPos:null, watchId:null, lastWrite:0, lastPos:null, booted:false };
+  const locDistM = (a, b) => { const R=6371000, rad=x=>x*Math.PI/180, dLa=rad(b.lat-a.lat), dLn=rad(b.lng-a.lng);
+    const h=Math.sin(dLa/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+  const locDistTxt = m => m < 1000 ? `約 ${Math.max(10, Math.round(m/10)*10)} 公尺` : `約 ${(m/1000).toFixed(1)} 公里`;
+  const locAgoTxt = t => { const s = Math.max(0, (Date.now() - new Date(t).getTime())/1000);
+    if(s < 90) return "剛剛更新"; if(s < 3600) return `${Math.round(s/60)} 分鐘前更新`;
+    if(s < 86400) return `${Math.round(s/3600)} 小時前更新`; return `${Math.round(s/86400)} 天前更新`; };
+  const locPartnerRow = () => { const p = partner(); return p ? (LOC.rows[p.user_id] || null) : null; };
+  async function locLoad(){
+    if(!B || !B.locList || !B.coupleId) return;
+    try{ const rows = await B.locList(); LOC.ok = true; LOC.rows = {};
+      (rows||[]).forEach(r => { LOC.rows[r.user_id] = r; });
+      LOC.mine = LOC.rows[me.uid] || null;
+      if(LOC.mine && LOC.mine.lat != null && !LOC.myPos) LOC.myPos = { lat:LOC.mine.lat, lng:LOC.mine.lng };
+    }catch(e){ LOC.ok = false; }   // 後端還沒跑 update_116：卡片與開關自動隱藏
+    locPaint();
+  }
+  function locStartWatch(){
+    if(LOC.watchId != null || !navigator.geolocation) return;
+    LOC.watchId = navigator.geolocation.watchPosition(locOnPos, ()=>{}, { enableHighAccuracy:true, maximumAge:15000, timeout:20000 });
+  }
+  async function locOnPos(pos){
+    const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = pos.coords.accuracy;
+    LOC.myPos = { lat, lng };
+    const now = Date.now(), moved = LOC.lastPos ? locDistM(LOC.lastPos, LOC.myPos) : 1e9;
+    if(now - LOC.lastWrite < 30000 && moved < 50){ locPaint(); return; }   // 節流：30 秒或移動 50 公尺才寫
+    LOC.lastWrite = now; LOC.lastPos = { lat, lng };
+    try{ const row = await B.locUpsert({ lat, lng, acc, sharing:true });
+      LOC.mine = row; LOC.rows[me.uid] = row; LOC.ok = true;
+    }catch(e){}
+    locPaint();
+  }
+  function locEnable(){
+    if(!navigator.geolocation){ toast("這個瀏覽器不支援定位喔"); return Promise.resolve(false); }
+    return new Promise(res => {
+      navigator.geolocation.getCurrentPosition(async pos => {
+        LOC.lastWrite = 0; LOC.lastPos = null;
+        await locOnPos(pos); locStartWatch();
+        toast("📍 定位分享開啟了，ta 看得到你在哪（開著小窩才會即時更新）", 4500);
+        locPaint(); res(true);
+      }, () => { toast("定位權限被拒絕了，要到手機的瀏覽器設定裡允許定位喔", 5000); res(false); },
+      { enableHighAccuracy:true, timeout:15000 });
+    });
+  }
+  async function locDisable(){
+    if(LOC.watchId != null && navigator.geolocation){ navigator.geolocation.clearWatch(LOC.watchId); LOC.watchId = null; }
+    try{ const row = await B.locUpsert({ lat:LOC.mine ? LOC.mine.lat : null, lng:LOC.mine ? LOC.mine.lng : null, acc:LOC.mine ? LOC.mine.acc : null, sharing:false });
+      LOC.mine = row; LOC.rows[me.uid] = row;
+    }catch(e){ if(LOC.mine) LOC.mine.sharing = false; }
+    toast("定位分享關掉了，ta 看不到你的位置了");
+    locPaint();
+  }
+  function locCardHtml(){
+    const p = partner(); if(!p || isSolo() || !LOC.ok) return "";
+    const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
+    let body = "";
+    if(pr && pr.sharing && pr.lat != null){
+      const stale = Date.now() - new Date(pr.updated_at).getTime() > 10*60*1000;
+      const dist = (mineOn && LOC.myPos) ? `・離你 ${locDistTxt(locDistM(LOC.myPos, pr))}` : "";
+      body = `<div class="locCx"><b>📍 ${esc(p.name)} 在這裡</b><i>${stale ? "最後位置・" : ""}${locAgoTxt(pr.updated_at)}${dist}</i></div>
+        <a class="btn mint locMapB" href="https://www.google.com/maps?q=${pr.lat},${pr.lng}" target="_blank" rel="noopener">開啟地圖</a>`;
+    } else {
+      body = `<div class="locCx"><b>📍 我們在哪</b><i>${esc(p.name)} 還沒開啟定位分享</i></div>`;
+    }
+    if(!mineOn) body += `<button class="btn locOnB" id="locOnB">開啟我的定位分享</button>`;
+    return `<div class="box locCard" id="locCard">${body}</div>`;
+  }
+  function locPaint(){
+    const w = $("locCardW"); if(w){ w.innerHTML = locCardHtml();
+      const b = $("locOnB"); if(b) b.addEventListener("click", async ()=>{ SFX.tap(); b.disabled = true; await locEnable(); }); }
+    const sb2 = $("locSetBox"); if(sb2){ const show = LOC.ok && !isSolo(); sb2.classList.toggle("hidden", !show);
+      const t = $("bLocTog"); if(t){ const on = !!(LOC.mine && LOC.mine.sharing);
+        t.textContent = on ? "📍 定位分享 開（點我關掉）" : "📍 開啟定位分享"; t.classList.toggle("mint", !on); } }
+  }
+  async function locBoot(){
+    if(LOC.booted) return; LOC.booted = true;
+    await locLoad();
+    if(LOC.ok && LOC.mine && LOC.mine.sharing) locStartWatch();   // 上次開著：自動恢復（權限已給才會成功）
+    setInterval(()=>{ if(document.visibilityState === "visible" && (route === "home" || route === "chat")) locLoad(); }, 30000);
   }
 
   // ---------- chat ----------
@@ -991,7 +1074,7 @@ const App = (function(){
   let kb = null;
   function viewChat(v){
     { let tt = $("topTools"); if(!tt){ tt = document.createElement("div"); tt.id = "topTools"; $("top").appendChild(tt); }
-      tt.innerHTML = v.id==="view" ? `<div class="tl"><button class="ctB find" id="bSearch" title="搜尋訊息">${icon("search")}<span>搜尋</span></button>${others().length ? `<button class="ctB sched" id="bSched" title="定時訊息">${icon("hourglass")}<span>定時</span></button>` : ""}</div><div class="tr"><button class="ctB voice" id="bCallA" title="語音通話">${icon("phone")}<span>語音</span></button><button class="ctB video" id="bCallV" title="視訊通話">${icon("vcam")}<span>視訊</span></button></div>` : ""; }
+      tt.innerHTML = v.id==="view" ? `<div class="tl"><button class="ctB find" id="bSearch" title="搜尋訊息">${icon("search")}<span>搜尋</span></button>${others().length ? `<button class="ctB sched" id="bSched" title="定時訊息">${icon("hourglass")}<span>定時</span></button><button class="ctB loc" id="bLoc" title="看 ta 在哪">📍<span>定位</span></button>` : ""}</div><div class="tr"><button class="ctB voice" id="bCallA" title="語音通話">${icon("phone")}<span>語音</span></button><button class="ctB video" id="bCallV" title="視訊通話">${icon("vcam")}<span>視訊</span></button></div>` : ""; }
     v.innerHTML = `<div class="box chat"><div class="chatTruce">${truceBar()}${busyBar()}</div><div class="pinBar hidden"></div><div class="lw"><div class="list" id="list"></div></div>
       <div class="stickers hidden" id="stk"><button data-s="poke" class="pokeBtn" title="戳一下">${icon("paw")}<b>戳一下</b></button>${myStk().map(x=>`<button data-s="${x[0]}" class="${x[2]?"bdS":""}">${stickerHtml(x[0], me.cat||"orange")}</button>`).join("")}</div>
       <div class="combo hidden" id="combo"></div>
@@ -1035,6 +1118,10 @@ const App = (function(){
     txt.addEventListener("keydown", e=>{ if(sysKb && e.key==="Enter" && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); sendText(); } });
     $("bStk").addEventListener("click", ()=>{ showKb(false); $("stk").classList.toggle("hidden"); });
     if($("bSched")) $("bSched").addEventListener("click", ()=>{ SFX.tap(); showKb(false); schedWriter(); });
+    if($("bLoc")) $("bLoc").addEventListener("click", async ()=>{ SFX.tap(); showKb(false); await locLoad();
+      const pr = locPartnerRow();
+      if(pr && pr.sharing && pr.lat != null) window.open(`https://www.google.com/maps?q=${pr.lat},${pr.lng}`, "_blank");
+      else { go("home"); setTimeout(()=>{ const c = $("locCard"); if(c) c.scrollIntoView({ behavior:"smooth", block:"center" }); }, 350); } });
     if($("bSearch")){ $("bSearch").addEventListener("click", ()=>{ SFX.tap(); showKb(false); openSearch(); });
       $("bCallA").addEventListener("click", ()=>{ showKb(false); startCall(false); });
       $("bCallV").addEventListener("click", ()=>{ showKb(false); startCall(true); }); }
@@ -5100,6 +5187,7 @@ const App = (function(){
         <div class="k">「我的照片」可以選一張你們的合照當背景（只存在這支手機）。</div></div>
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
+      <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
@@ -5154,6 +5242,9 @@ const App = (function(){
     const bph=$("bPushHelp"); if(bph) bph.addEventListener("click", ()=>showPushHelp());
     const bt=$("bTest"); if(bt) bt.addEventListener("click", ()=>{ sendMsg("（測試通知）喵～收到了嗎？","text"); toast("已送出，看看 ta 的手機有沒有跳通知"); });
     $("bInv2").addEventListener("click", shareInvite); bindLockBox();
+    { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
+        if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
+        bl.disabled = false; locPaint(); }); locLoad(); }
     // wallpaper previews reuse the real CSS by scoping data-wall on each swatch
     $("wls").querySelectorAll(".wv").forEach(v=>{ const id=v.dataset.wall; v.querySelector(".list").style.cssText = wallCss(id); });
     { const adj=$("wpAdj"); if(adj) adj.addEventListener("click", async ()=>{ SFX.tap(); const ok = await wallEditor(store.get("mw_wall_src"), wallPos()); if(ok){ $("wls").querySelectorAll(".wv").forEach(v=>{ v.querySelector(".list").style.cssText = wallCss(v.dataset.wall); }); toast(`${sprite(me.cat||"orange","love")} 聊天背景調整好了！`); } }); }
@@ -5201,14 +5292,14 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "小窩模式": MI().name, "整體風格": th?th[1]:"", "字體": store.get("mw_font")==="sys"?"一般字":"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
-    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "其他":()=>icon("gear") };
+    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
     v.querySelectorAll(".box.set").forEach(box=>{ const h = box.querySelector("h2"), t = h ? h.textContent.trim() : "";
-      if(isSolo() && ["小窩模式","邀請碼","聊天背景"].includes(t)) box.remove(); });
+      if(isSolo() && ["小窩模式","邀請碼","聊天背景","定位分享"].includes(t)) box.remove(); });
     if(!isSolo()) v.querySelectorAll('#mSet [data-m="solo"]').forEach(x=>x.remove());
     v.querySelectorAll(".box.set").forEach(box=>{
       if(box.dataset.folded) return; box.dataset.folded = "1";
@@ -5681,6 +5772,7 @@ const App = (function(){
     bdLoad().then(()=>setTimeout(()=>maybeBday().catch(()=>{}), 2500)).catch(()=>{});
     setTimeout(()=>maybePcGift().catch(()=>{}), 3200);
     setTimeout(()=>qsBoot().catch(()=>{}), 2600);
+    setTimeout(()=>locBoot().catch(()=>{}), 2800);
     setTimeout(checkFb, 2400);
     setInterval(refreshTiles, 60000);
     if(!NO_MEDIA){ setTimeout(cleanupVoices, 8000); setInterval(cleanupVoices, 3*3600e3); }

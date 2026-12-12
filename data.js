@@ -84,6 +84,9 @@
     B.adminReply = (id, body) => rpcOrThrow("admin_reply", { p_id: id, p_body: body });
     B.adminUsers = () => rpcOrThrow("admin_users");
     B.touchSeen = () => rpcOrThrow("touch_seen");
+    // 定位分享（update_116）：讀同小窩所有人的位置、寫自己的位置
+    B.locList = async () => { const { data, error } = await sb.from("member_loc").select("user_id,lat,lng,acc,sharing,updated_at").eq("couple_id", B.coupleId); if (error) throw error; return data || []; };
+    B.locUpsert = async (p) => { const row = { user_id: B.uid, couple_id: B.coupleId, lat: p.lat ?? null, lng: p.lng ?? null, acc: p.acc ?? null, sharing: !!p.sharing, updated_at: new Date().toISOString() }; const { error } = await sb.from("member_loc").upsert(row, { onConflict: "user_id" }); if (error) throw error; return row; };
     B.adminOnline = () => rpcOrThrow("admin_online");   // 記錄「最後上線時間」（後台統計用）
     B.adminDeleteNest = (id) => rpcOrThrow("admin_delete_couple", { p_id: id });
     B.adminRemoveMember = (uid) => rpcOrThrow("admin_remove_member", { p_uid: uid });
@@ -386,6 +389,8 @@
     B.myFeedbackUnread = async () => (await call("fbUnread")) || 0;
     B.myFeedbackSeen = async () => call("fbSeen");
     B.touch = async () => {};
+    B.locList = async () => { throw new Error("no_loc"); };   // mock 沒有定位表，前端會自動隱藏
+    B.locUpsert = async () => { throw new Error("no_loc"); };
     B.deleteNest = async () => call("delnest", { cid: B.coupleId });
     B.leaveNest = async () => call("leavenest", { cid: B.coupleId, uid: B.uid });
     B.deletePhotos = async (rows) => call("delphotos", { cid: B.coupleId, ids: rows.map(r => r.id) });
