@@ -2,7 +2,7 @@
 <div id="g" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"></div>
 <canvas id="cv" width="384" height="496" style="display:none"></canvas>
 <script>
-fetch('/meow-nest.github.io/pixel.js').then(r=>r.text()).then(src=>{
+fetch('../pixel.js').then(r=>r.text()).then(src=>{
 const K = new Function(src + ";return {pix, icon};")();
 const WD = 48, HT = 62, SC = 8;
 const BASE = {K9:'#ff5f8a', '1':'#ff9cc0','2':'#f2789f','3':'#ffd3e2','4':'#ffe07a','5':'#f0b93e','6':'#fff7c9','7':'#ffffff','8':'#d95a86','9':'#c9e9ff', k2:'#e2c08e', K2:'#c9a06a', j:'#b48855', N:'#f08a9a', h2:'#f2d27a', h3:'#c9954e', O:'#4a3428', G:'#2f221c', H:'#ffffff', h:'#cfe6ff', B:'#f4a0aa', M:'#7a5236', W:'#fffaf3', P:'#f4a7b4',

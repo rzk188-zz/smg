@@ -2,7 +2,7 @@
 // 先在「上一層資料夾」開網頁伺服器：python3 -m http.server 8765 --directory ..
 // 執行：NODE_PATH=$(npm root -g) node tools/test/example.js
 const { chromium, DB, pages, op } = require('./harness.js');
-const URL = 'http://localhost:8765/meow-nest.github.io/index.html';
+const URL = 'http://localhost:8765/smg/index.html';
 const W = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
