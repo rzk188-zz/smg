@@ -256,7 +256,7 @@ const App = (function(){
     }
     function toggle(){
       on = !on; store.set("meow_bgm", on ? "on" : "off"); interacted = true;
-      if(on){ play(); toast("🎵 聖誕背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
+      if(on){ play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
       paint(); return on;
     }
     // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時自動開聲
