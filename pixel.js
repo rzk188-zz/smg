@@ -39,6 +39,7 @@ function setEyes(rows, kind){
     if(kind==='angry'){ if(ex===L){ put(ex-1,Y,'E'); put(ex,Y,'E'); put(ex+1,Y+1,'E'); put(ex+2,Y+1,'E'); } else { put(ex-1,Y+1,'E'); put(ex,Y+1,'E'); put(ex+1,Y,'E'); put(ex+2,Y,'E'); } }
     if(kind==='cry'){ put(ex-1,Y,'E'); put(ex,Y+1,'E'); put(ex+1,Y+1,'E'); put(ex+2,Y,'E'); put(ex,Y+2,'T'); put(ex+1,Y+2,'T'); }
     if(kind==='surprised'){ put(ex,Y,'E'); put(ex+1,Y,'E'); put(ex,Y+1,'E'); put(ex+1,Y+1,'E'); put(ex-1,Y,'Y'); }
+    if(kind==='hug'){ put(ex,Y,'E'); put(ex+1,Y,'H'); put(ex,Y+1,'H'); put(ex+1,Y+1,'E'); put(ex,Y+2,'T'); }   // 需要抱抱：水汪汪＋一滴淚
   }
   return rows.map(r=>r.join(''));
 }
@@ -166,6 +167,27 @@ const CURL = [
 ".OSSSSSSSSOYYYYYYYYO.",
 "..OOOOOOOOOOOOOOOOO..",
 ];
+
+// ---- 心情臉：狀態姿勢/道具不動，只換臉（眼睛）。坐姿走 setEyes，趴姿在這裡畫 ----
+const FACE_KINDS = ["normal","happy","sleep","love","angry","cry","surprised","hug"];
+function lieFace(rows, kind, face, clear){
+  if(!face || face === "normal" || !FACE_KINDS.includes(face)) return rows;
+  const R = rows.map(r => [...r.padEnd(Math.max(...rows.map(x => x.length)), '.')]);
+  const put = (x, y, c) => { if(R[y] && R[y][x] !== undefined && R[y][x] !== '.') R[y][x] = c; };
+  const eyes = kind === "loaf" ? [[16,5],[20,5]] : [[4,5],[8,5]];   // LOAF/CURL 眼睛左上角
+  eyes.forEach(([ex, Y], i) => {
+    for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 2; dx++) if('EH'.includes(R[Y+dy] && R[Y+dy][ex+dx] || '')) put(ex+dx, Y+dy, clear || 'Y');
+    const P = (dx, dy, c) => put(ex+dx, Y+dy, c);
+    if(face === "happy"){ P(0,-1,'E'); P(1,-1,'E'); P(-1,0,'E'); P(2,0,'E'); if(kind === "loaf"){ P(0,0,clear||'Y'); P(1,0,clear||'Y'); } }
+    else if(face === "sleep"){ [-1,0,1,2].forEach(dx => P(dx, kind === "loaf" ? 1 : 0, 'E')); }
+    else if(face === "love"){ P(-1,-1,'K'); P(1,-1,'K'); P(-1,0,'K'); P(0,0,'K'); P(1,0,'K'); P(0,1,'K'); }
+    else if(face === "angry"){ if(i === 0){ P(-1,-1,'E'); P(0,-1,'E'); P(1,0,'E'); P(2,0,'E'); } else { P(-1,0,'E'); P(0,0,'E'); P(1,-1,'E'); P(2,-1,'E'); } }
+    else if(face === "cry"){ P(-1,-1,'E'); P(2,-1,'E'); P(0,0,'E'); P(1,0,'E'); P(0,1,'T'); P(1,1,'T'); if(kind === "loaf"){ P(0,2,'T'); P(1,2,'T'); } }
+    else if(face === "hug"){ P(0,0,'E'); P(1,0,'H'); if(kind === "loaf"){ P(0,1,'H'); P(1,1,'E'); } P(0,1,'T'); if(kind === "loaf") P(0,2,'T'); }
+    else if(face === "surprised"){ P(0,-1,'E'); P(1,-1,'E'); P(0,0,'E'); P(1,0,'E'); }
+  });
+  return R.map(r => r.join(''));
+}
 // waving: add raised paw on right of SIT
 function wave(rows){
   rows = rows.map(r=>[...r.padEnd(24,'.')]);
@@ -184,7 +206,7 @@ function wave(rows){
 const COLORS = ["orange","white","calico","black","gray","cow","siamese","tabby","milktea","blue","pink","off"];   // off＝斷線喵（11/30 伺服器很卡時負責人送大家的，大家都能選）
 // ---- 生日限定「壽星貓」：九種顏色，壽星每年可以挑一隻 ----
 const BD_BASE = [".OO.OO.......OVQQ.........", "ORROhRO.....OAVQQ...O.....", "ORRRRRO.....OVAO...OYO....", "ORRRRROO...OAVAO..OYYO....", ".ORRROYYOO.OVAVAOOYYYO....", "..OROYPYYYOAVAVAYYYPYO....", "...OYYPPPYOQQQQQQOPPYYO...", "...OYPPPIIYSYSYSYYPPPYO...", "...OYYIIIIIYYYYYYYYYYYO...", "..OOYYIIIIIYYYYYYYYYYYO...", "..OYYYYYIIYYYYYYYYYYYYYO..", ".OYYYYYYYYYYYYYYYYYYYYYYO.", ".OYYYYYEEYYYYYYYYEEYYYYYO.", ".OYYYYEHEEYYYYYYEHEEYYYSO.", ".OYYYYEEEEYYWWYYEEEEYYYSO.", ".OSYYYEELEWWWWWWEELEYYYSO.", ".OSYBBYEEWWWWWWWWEEYYBBSYO", "..OSYYYYYWWWWWWWWYYYYYSOYO", "..OSSYYYYWWWWWWWWYYYYSSYYO", "...OSSYWWWWWWWWWWWWSSSSYO.", "....OSSWWWWWFWWWWWWSSOOO..", ".....OOWWWWWCWWWWWWOO.....", "......OSWOOOOOOOWWSO......", ".......OOKKKKKKKOWO.......", "........OKQKKQKKOO........", "........ODDDDDDDO.........", "........ODDDDDDDO.........", ".........OOOOOOO.........."];
-const BD_DIFF = {"surprised":{"15":".OSYYYEEEEWWWWWWEEEEYYYSO.","17":"..OSYYYYYWWWMMWWWYYYYYSOYO","18":"..OSSYYYYWWWMMWWWYYYYSSYYO"},"happy":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYYEEYYYYYYYYEEYYYYSO.","14":".OYYYYEYYEYYWWYYEYYEYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"love":{"12":".OYYYYKYYKYYYYYYKYYKYYYYO.","13":".OYYYYKKKKYYYYYYKKKKYYYSO.","14":".OYYYYKKKKYYWWYYKKKKYYYSO.","15":".OSYYYYKKYWWWWWWYKKYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"sleep":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYYYYYYYYYYYYYYYYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"angry":{"12":".OYYYYEYYYYYYYYYYYYEYYYYO.","13":".OYYYYYEEYYYYYYYYEEYYYYSO.","14":".OYYYYYYEEYYWWYYEEYYYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"cry":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYEEEEYYYYYYEEEEYYYSO.","14":".OYYYYYYYYYYWWYYYYYYYYYSO.","15":".OSYYYTYYTWWWWWWTYYTYYYSO.","16":".OSYBBTYYTWWWWWWTYYTYBBSYO"}};
+const BD_DIFF = {"surprised":{"15":".OSYYYEEEEWWWWWWEEEEYYYSO.","17":"..OSYYYYYWWWMMWWWYYYYYSOYO","18":"..OSSYYYYWWWMMWWWYYYYSSYYO"},"happy":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYYEEYYYYYYYYEEYYYYSO.","14":".OYYYYEYYEYYWWYYEYYEYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"love":{"12":".OYYYYKYYKYYYYYYKYYKYYYYO.","13":".OYYYYKKKKYYYYYYKKKKYYYSO.","14":".OYYYYKKKKYYWWYYKKKKYYYSO.","15":".OSYYYYKKYWWWWWWYKKYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"sleep":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYYYYYYYYYYYYYYYYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"angry":{"12":".OYYYYEYYYYYYYYYYYYEYYYYO.","13":".OYYYYYEEYYYYYYYYEEYYYYSO.","14":".OYYYYYYEEYYWWYYEEYYYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"cry":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYEEEEYYYYYYEEEEYYYSO.","14":".OYYYYYYYYYYWWYYYYYYYYYSO.","15":".OSYYYTYYTWWWWWWTYYTYYYSO.","16":".OSYBBTYYTWWWWWWTYYTYBBSYO"},"hug":{"13":".OYYYYEHEEYYYYYYEHEEYYYSO.","15":".OSYYYTYYWWWWWWWWYYTYYYSO.","16":".OSYBBTYYWWWWWWWWYYTBBSYO"}};
 const BD_PLAIN = {"0":".............OVQQ.........","1":".....O......OAVQQ...O.....","2":"....OYO.....OVAO...OYO....","3":"....OYYO...OAVAO..OYYO....","4":"....OYYYOO.OVAVAOOYYYO....","5":"....OYPYYYOAVAVAYYYPYO....","9":"...OYYIIIIIYYYYYYYYYYYO...","20":"....OSSWWWWWWWWWWWWSSOOO..","21":".....OOWWWWWWWWWWWWOO.....","22":"......OSWWWWWWWWWWSO......","23":".......OWWWOOOOWWWO.......","24":"........OOO....OOO........","25":"..........................","26":"..........................","27":".........................."};   // 一般貼圖用：拿掉氣球和蛋糕
 const BD_PALB = {h:'#ffb3c2',E:'#2e1a14',H:'#ffffff',L:'#7a5a6a',T:'#7fc4ff',K:'#ff6f91',A:'#ff6f91',V:'#fff1a8',Q:'#ffffff',R:'#ff5a7a',G:'#c93a5a',F:'#ffb347',C:'#8fd8f0',D:'#e0a86a',W:'#fffaf2',P:'#ff9eb0',B:'#ff8fa3',N:'#ff7f96'};
 const BD_COL = [
@@ -227,13 +249,13 @@ function lieHat(rows, cx, hat){
   hat.forEach((ln, dy) => [...ln].forEach((ch, dx) => { const x = cx - Math.floor(ln.length / 2) + dx; if(ch !== '.' && out[dy][x] !== undefined) out[dy][x] = ch; }));
   return out.map(r => r.join(''));
 }
-function bdSprite(c, kind, plain, xm){
+function bdSprite(c, kind, plain, xm, mf){
   if(kind === "curl" || kind === "loaf"){   // 睡著要真的趴下捲起來（以前只換睡臉、還坐著）
-    let rows = kind === "curl" ? CURL : LOAF;
+    let rows = lieFace(kind === "curl" ? CURL : LOAF, kind, mf);
     if(!xm) rows = lieHat(rows, kind === "curl" ? 8 : 17, [".QQ.", ".AA.", "OAAO", "OAVAO", "OAVAVAO"]);
     return pix(rows, bdPal(c), {pad: 3});
   }
-  const face = {wave:"happy"}[kind] || (BD_DIFF[kind] || kind === "normal" ? kind : "normal");
+  const face = mf || {wave:"happy"}[kind] || (BD_DIFF[kind] || kind === "normal" ? kind : "normal");   // 心情臉優先，姿勢/蛋糕不動
   let rows = BD_BASE.map((r, i) => (plain && BD_PLAIN[i]) || (BD_DIFF[face] || {})[i] || r), pal = bdPal(c);
   if(plain) rows = rows.slice(0, 25);
   if(xm) rows = bdNoHat(rows);
@@ -415,33 +437,37 @@ function propOverlay(svg, c, kind){
   return svg.replace(/<\/svg>\s*$/, g + "</g></svg>");
 }
 function sprite(c, kind, opts){
-  if(ST_BASE[kind]){ const k0 = c + kind + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':'') + (opts&&opts.xm?'x':'');
+  const mf = opts && FACE_KINDS.includes(opts.moodFace) ? opts.moodFace : null;   // 心情臉：只換表情，狀態姿勢/道具照舊
+  const mfK = mf ? "m" + mf : "";
+  if(ST_BASE[kind]){ const k0 = c + kind + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':'') + (opts&&opts.xm?'x':'');
     return cache[k0] || (cache[k0] = propOverlay(sprite(c, ST_BASE[kind], opts), c, kind)); }
-  if(c === "off"){ const k2 = "off" + kind + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':''); return cache[k2] || (cache[k2] = offSprite(kind, opts)); }
+  if(c === "off"){ const k2 = "off" + kind + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':''); return cache[k2] || (cache[k2] = offSprite(kind, opts)); }
   c = COLORS.includes(c) || SPECIAL.includes(c) ? c : "orange";
   const xm = !!(opts && opts.xm);
-  const key = c+kind+(opts&&opts.soft?'s':'')+(opts&&opts.plain?'p':'')+(xm?'x':'');
+  const key = c+kind+mfK+(opts&&opts.soft?'s':'')+(opts&&opts.plain?'p':'')+(xm?'x':'');
   if(cache[key]) return cache[key];
-  if(isBd(c)) return cache[key] = bdSprite(c, kind, opts && opts.plain, xm);
+  if(isBd(c)) return cache[key] = bdSprite(c, kind, opts && opts.plain, xm, mf);
   let pal = palOf(c);
   if(opts && opts.soft) pal = Object.assign({}, pal, {O: pal.D});
-  if(isPc(c)){ if(kind==="curl" || kind==="loaf") return cache[key] = pix(kind==="curl" ? CURL : LOAF, pal, {pad: 3});   // 乞丐貓睡著也要趴下（以前只閉眼坐著）
+  if(isPc(c)){ if(kind==="curl" || kind==="loaf") return cache[key] = pix(lieFace(kind==="curl" ? CURL : LOAF, kind, mf), pal, {pad: 3});   // 乞丐貓睡著也要趴下（以前只閉眼坐著）
     return window.PoorCat ? PoorCat.sprite(c, kind, opts, opts && opts.look) : sprite("orange", kind, opts); }
   if(isQn(c)){ let qp = qnPal(c); if(opts && opts.soft) qp = Object.assign({}, qp, {O: qp.D});
-    const qr = kind === "wave" ? wave(baseSit("white", "happy")) : kind === "loaf" ? LOAF : kind === "curl" ? CURL : setEyes(sit, ["normal","happy","sleep","love","angry","cry","surprised"].includes(kind) ? kind : "normal");
+    const qr = kind === "wave" ? wave(baseSit("white", mf || "happy")) : kind === "loaf" || kind === "curl" ? lieFace(kind === "loaf" ? LOAF : CURL, kind, mf) : setEyes(sit, mf || (FACE_KINDS.includes(kind) ? kind : "normal"));
     return cache[key] = qnTwinkle(pix(qnMark(qr.map(r => r.replace(/S/g, 'Y')), kind), qp, {pad: 1})); }
   let rows;
-  if(c==="pj" && kind!=="loaf" && kind!=="curl") return cache[key] = pix(pjMark(kind==="wave" ? wave(baseSit(c,"happy")) : baseSit(c, kind), xm), pal, {pad: xm ? 2 : 1});   // 睡衣小貓醒著睜眼、好累才閉眼（以前 normal 和 sleep 同一張臉）
+  if(c==="pj" && kind!=="loaf" && kind!=="curl") return cache[key] = pix(pjMark(kind==="wave" ? wave(baseSit(c, mf || "happy")) : baseSit(c, mf || kind), xm), pal, {pad: xm ? 2 : 1});   // 睡衣小貓醒著睜眼、好累才閉眼（以前 normal 和 sleep 同一張臉）
   if(c==="pj"){ rows = (kind==="curl" ? CURL : LOAF).map((r, y) => [...r].map((ch, x) =>   // 趴著也穿條紋睡衣
       ch === 'Y' && (kind==="curl" ? x >= 11 && y >= 3 : x <= 13 && y >= 3) ? (y % 2 ? 'I' : 'J') : ch).join(''));
+    rows = lieFace(rows, kind, mf);
     if(!xm) rows = lieHat(rows, kind==="curl" ? 8 : 17, [".QQ.", ".JJ.", "OJJJO", "OJIJJO"]);
     return cache[key] = pix(rows, pal, {pad: 3}); }
-  if(kind==="wave") rows = wave(baseSit(c,"happy"));
+  if(kind==="wave") rows = wave(baseSit(c, mf || "happy"));
   else if(kind==="loaf" || kind==="curl"){ rows = kind==="loaf" ? LOAF : CURL;   // 趴著睡覺時眼鏡拿下來了
     if(c==="white"||c==="calico"||c==="cow") rows = calicoize(rows);   // 趴下花紋還在
     if(c==="siamese") rows = siameseLie(rows, kind);
-    if(isQ2(c)) rows = q2Mark(c, rows); }
-  else rows = baseSit(c, kind);
+    if(isQ2(c)) rows = q2Mark(c, rows);
+    rows = lieFace(rows, kind, mf, c==="siamese" ? 'S' : 'Y'); }
+  else rows = baseSit(c, mf || kind);
   return cache[key] = pix(rows, pal, {pad: kind==="loaf"||kind==="curl" ? 3 : 2});
 }
 // tiny icons
@@ -518,5 +544,5 @@ ICON.cup = ["O.....O","OWWWWWO","OKKKKKO","OKWKKKO",".OKKKO.","..OKO..","...O...
 ICON.horn = ["........OO","......OOKO","....OOYYKO","OOOOYYYYKO","OKKYYYYYKO","OOOOYYYYKO","....OOYYKO","......OOKO","........OO"];
 ICON.snow = ["....O....",".O..O..O.","..O.O.O..","...OOO...","OOOOOOOOO","...OOO...","..O.O.O..",".O..O..O.","....O...."];   // 雪花（任務卡）
 ICON.yarn = ["..OOOOO..",".OKKWKKO.","OKWKKWKKO","OKKWKKWKO","OWKKWKKKO","OKWKKWKWO",".OKKWKKO.","..OOOOOO.","......OOO"];   // 毛線球
-const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, propOverlay, ST_BASE };
+const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, propOverlay, ST_BASE, FACE_KINDS };
 if(typeof window !== "undefined") window.Pix = Pix;   // poorcat.js 用 window.Pix 判斷（const 不會自動掛上 window，沒這行乞丐貓睡著趴下分支永遠不觸發）

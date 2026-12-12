@@ -434,10 +434,10 @@ const App = (function(){
     b.className = "famTop n" + list.length;
     b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
       const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
-      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${xmSprite(m.cat || "white", face)}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${xmSprite(m.cat || "white", face, { moodFace: moodFaceOf(m.user_id) })}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
     // 乞丐貓在家人模式最上面也會動、換裝
-    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl") }, xmLive(c))); } });
+    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl"), moodFace: moodFaceOf(m.user_id) }, xmLive(c))); } });
   }
   function renderHeader(){
     famTopRender();
@@ -446,9 +446,9 @@ const App = (function(){
     const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
-      const put = (el, c, f, o) => { if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f }, xmLive(c))); else { el._pc = null; el.innerHTML = xmSprite(c, f); } };
-      put($("catMe"), me.cat||"orange", fMe);
-      if(p) put($("catThem"), p.cat, fTh, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = sprite("white","normal",{soft:true}); }
+      const put = (el, c, f, uid, o) => { const mf = moodFaceOf(uid); if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f, moodFace: mf }, xmLive(c))); else { el._pc = null; el.innerHTML = xmSprite(c, f, { moodFace: mf }); } };
+      put($("catMe"), me.cat||"orange", fMe, me.uid);
+      if(p) put($("catThem"), p.cat, fTh, p.user_id, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = sprite("white","normal",{soft:true}); }
       $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
       $("catThem").classList.toggle("bob2", fTh !== "curl" && fTh !== "loaf" && fTh !== "charge");
     }
@@ -608,7 +608,7 @@ const App = (function(){
   function famHtml(){
     const p = partner(), list = [{ user_id: me.uid, name: me.name || "我", cat: me.cat || "orange", me: true }].concat(others());
     return `<div class="famHd"><b>我們家</b><span>${list.length} / ${FAM_MAX} 人</span></div><div class="famRow">${list.map(m => { const on = m.me || isOnline(m.user_id), sel = p && m.user_id === p.user_id;
-      return `<button class="famCat${sel ? " sel" : ""}${m.me ? " me" : ""}" ${m.me ? "" : `data-bud="${esc(m.user_id)}"`}><span class="fcS">${sprite(m.cat || "white", statusFace(m.user_id, on ? "normal" : "curl"))}</span><b>${esc(m.me ? "我" : m.name)}</b><i class="${on ? "on" : ""}"></i>${sel ? `<em>一起玩</em>` : ""}</button>`; }).join("")}
+      return `<button class="famCat${sel ? " sel" : ""}${m.me ? " me" : ""}" ${m.me ? "" : `data-bud="${esc(m.user_id)}"`}><span class="fcS">${sprite(m.cat || "white", statusFace(m.user_id, on ? "normal" : "curl"), { moodFace: moodFaceOf(m.user_id) })}</span><b>${esc(m.me ? "我" : m.name)}</b><i class="${on ? "on" : ""}"></i>${sel ? `<em>一起玩</em>` : ""}</button>`; }).join("")}
       ${list.length < FAM_MAX ? `<button class="famCat add" id="famAdd"><span class="fcS"><span class="fcPlus">+</span></span><b>邀請</b></button>` : ""}</div>
       ${others().length > 1 ? `<div class="k famTip">點家人的貓咪，就能換成跟 ta 一起玩雙人遊戲</div>` : ""}`;
   }
@@ -1878,11 +1878,12 @@ const App = (function(){
 
 
   // ================= 吵架救援：心情、休戰旗、和好信箱、和好儀式 =================
-  const MOODS = [["happy","開心","😊","happy"],["love","超愛你","🥰","love"],["ok","普通","🙂","normal"],["tired","好累","😴","sleep"],["sad","難過","😢","cry"],["angry","生氣","😠","angry"],["hug","需要抱抱","🫂","cry"]];
+  const MOODS = [["happy","開心","😊","happy"],["love","超愛你","🥰","love"],["ok","普通","🙂","normal"],["tired","好累","😴","sleep"],["sad","難過","😢","cry"],["angry","生氣","😠","angry"],["hug","需要抱抱","🫂","hug"]];
   const MOOD_BY = Object.fromEntries(MOODS.map(m=>[m[0],m]));
   let moodSt = null, truceTimer = null;
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
+  const moodFaceOf = uid => { const m = moodOf(uid); return m ? m[3] : null; };   // 場景用：心情只換臉，狀態姿勢/道具不動（36 小時過期自動消失）
   const truce = () => moodSt && moodSt.truce && !moodSt.truce.done ? moodSt.truce : null;
   const fmtLeft = ms => { ms=Math.max(0,ms); const m=Math.floor(ms/60000), s=Math.floor(ms%60000/1000); return `${m}:${String(s).padStart(2,"0")}`; };
 

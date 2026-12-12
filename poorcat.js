@@ -9,7 +9,7 @@ const COLS = [
 ];
 const LOOK_N = ["歪草帽・破斗篷","住紙箱的日子","包紮好繼續討飯"];
 const FACE = { normal:"normal", happy:"happy", wave:"happy", sleep:"sleep", loaf:"sleep", curl:"sleep", love:"love", angry:"angry", cry:"cry", surprised:"surprised",
-  work:"normal", meeting:"normal", drive:"normal", busy:"surprised", eat:"happy", bath:"happy", out:"happy", game:"happy", charge:"sleep" };   // 狀態牌姿勢：底圖表情，道具由 Pix.propOverlay 疊
+  work:"normal", meeting:"normal", drive:"normal", busy:"surprised", eat:"happy", bath:"happy", out:"happy", game:"happy", charge:"sleep", hug:"cry" };   // 需要抱抱：乞丐貓沒有專屬圖，用哭臉   // 狀態牌姿勢：底圖表情，道具由 Pix.propOverlay 疊
 const colOf = c => Math.max(1, Math.min(12, +String(c).slice(2) || 1));
 const cache = {};
 function rows(look, face){
@@ -44,7 +44,7 @@ function noHat(rs){
   return R.map(r => r.join(""));
 }
 function sprite(c, kind, opts, look){
-  look = look || 0; const face = FACE[kind] || "normal", soft = !!(opts && opts.soft), xm = !!(opts && opts.xm);
+  look = look || 0; const face = (opts && opts.moodFace && FACE[opts.moodFace]) || FACE[kind] || "normal", soft = !!(opts && opts.soft), xm = !!(opts && opts.xm);   // 心情只換臉，造型/姿勢不動
   const key = c + face + look + (soft ? "s" : "") + (xm ? "x" : "");
   if(cache[key]) return cache[key];
   const rs = rows(look, face);
@@ -55,16 +55,18 @@ const heart = () => (window.Pix && Pix.icon) ? Pix.icon("heart") : "";
 // ---- 會動的乞丐貓：呼吸、眨眼、每隔一陣子跳起來在雲裡換裝、點一下開心跳 ----
 function live(el, c, o){
   o = o || {};
-  const base = FACE[o.face] || "normal";
+  const base = (o.moodFace && FACE[o.moodFace]) || FACE[o.face] || "normal";   // 心情臉優先，狀態道具照舊
   const prop = window.Pix && Pix.ST_BASE && Pix.ST_BASE[o.face] ? o.face : null;   // 狀態道具（公事包、飯碗…）
   const lie = o.face === "curl" || o.face === "loaf" || o.face === "charge";   // 睡著／充電中：真的趴下，不坐著閉眼
   if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && !!el._pc.lie === lie && (!lie || el._pc.prop === prop) && el.querySelector(".pcL")){
     if(el._pc.prop !== prop){ el._pc.prop = prop; if(el._pc.paint) el._pc.paint(); }
-    if(el._pc.base !== base){ el._pc.base = base; if(!el._pc.busy && el._pc.setFace) el._pc.setFace(base); } return; }
+    if(lie && el._pc.moodFace !== (o.moodFace || null)){ el._pc.moodFace = o.moodFace || null; el._pc.base = base;
+      el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, Object.assign(o.xm ? { xm: 1 } : {}, { moodFace: o.moodFace })), o.face)}</span><span class="pcFx"></span></span>`; return; }
+    if(el._pc.base !== base){ el._pc.base = base; el._pc.moodFace = o.moodFace || null; if(!el._pc.busy && el._pc.setFace) el._pc.setFace(base); } return; }
   if(el._pc) clearInterval(el._pc.tm);
-  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, base, prop, lie: true, busy: 0, tm: 0 };
-    el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, o.xm ? { xm: 1 } : null), o.face)}</span><span class="pcFx"></span></span>`; return; }
-  const S = el._pc = { c, xm: !!o.xm, base, prop, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
+  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, base, prop, moodFace: o.moodFace || null, lie: true, busy: 0, tm: 0 };
+    el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, Object.assign(o.xm ? { xm: 1 } : {}, { moodFace: o.moodFace })), o.face)}</span><span class="pcFx"></span></span>`; return; }
+  const S = el._pc = { c, xm: !!o.xm, base, prop, moodFace: o.moodFace || null, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
   const withProp = svg => S.prop && window.Pix && Pix.propOverlay ? Pix.propOverlay(svg, c, S.prop) : svg;
   el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(withProp(sprite(c, base, o.xm ? { xm: 1 } : null, 0)), base)}</span><span class="pcFx"></span></span>`;
   const L = el.querySelector(".pcL"), Bd = el.querySelector(".pcB"), Fx = el.querySelector(".pcFx");
