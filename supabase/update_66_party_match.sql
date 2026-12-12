@@ -1,7 +1,7 @@
 -- 喵喵小窩 更新 66：單人小窩可以「隨機配對」陌生的單人小窩一起玩
 --   * 只有單人小窩能配對；配到的人只看得到對方的貓咪和「喵友＋4 個數字」，看不到真正的暱稱
 --   * 配對房間不能用房間碼加入，也不能打字聊天（前端只有固定短句）
---   * 可以檢舉：會自動封鎖對方（以後不會再配到），並寄到站長的回報信箱
+--   * 可以檢舉：會自動封鎖對方（以後不會再配到），並寄到負責人的回報信箱
 --   * 開房間、配對都多了雙人遊戲：五子棋、西洋棋、暗棋、喵喵海戰
 
 alter table public.party_rooms add column if not exists pub boolean not null default false;
@@ -151,7 +151,7 @@ begin
   return party_info(v_id);
 end $$;
 
--- 檢舉配對到的人：封鎖對方、離開房間、寄給站長
+-- 檢舉配對到的人：封鎖對方、離開房間、寄給負責人
 create or replace function public.party_report(p_reason text) returns json
 language plpgsql security definer set search_path = public as $$
 declare v_room uuid; v_other uuid; v_game text; on_name text; on_code text; my_name text; my_code text; my_cid uuid;

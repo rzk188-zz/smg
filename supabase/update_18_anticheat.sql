@@ -70,7 +70,7 @@ begin
     'plays', coalesce(p.plays, 0), 'wins', coalesce(p.wins, 0), 'admin', is_site_owner());
 end $$;
 
--- 投幣：站長無限次；一般人每天 10 次免費，之後 1 次扣 1 個貓幣（伺服器扣）
+-- 投幣：負責人無限次；一般人每天 10 次免費，之後 1 次扣 1 個貓幣（伺服器扣）
 create or replace function public.claw_pay() returns json
 language plpgsql security definer set search_path = public as $$
 declare c uuid := my_couple(); d date := tw_today(); p claw_plays;

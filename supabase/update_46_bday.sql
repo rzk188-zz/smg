@@ -63,7 +63,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 站長幫忙改填錯的生日（用邀請碼＋暱稱找人）
+-- 負責人幫忙改填錯的生日（用邀請碼＋暱稱找人）
 create or replace function public.admin_bday_reset(p_code text, p_name text) returns json
 language plpgsql security definer set search_path = public as $$
 declare u uuid;

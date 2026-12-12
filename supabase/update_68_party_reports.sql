@@ -1,7 +1,7 @@
 -- 喵喵小窩 更新 68：配對檢舉名單
 --   * 使用者：看得到自己檢舉（封鎖）過的喵友，可以解除封鎖、之後又能配到
---   * 站長：看得到每個人被檢舉幾次、被幾個人檢舉，可以「禁止配對」或解除
---   （解除封鎖不會刪掉檢舉紀錄，站長那邊的次數還在）
+--   * 負責人：看得到每個人被檢舉幾次、被幾個人檢舉，可以「禁止配對」或解除
+--   （解除封鎖不會刪掉檢舉紀錄，負責人那邊的次數還在）
 
 alter table public.party_blocks add column if not exists reason text not null default '';
 alter table public.party_blocks add column if not exists game text not null default '';
@@ -23,7 +23,7 @@ create table if not exists public.party_bans (
 );
 alter table public.party_bans enable row level security;
 
--- 檢舉：記一筆檢舉、封鎖對方、離開房間、寄到站長回報信箱
+-- 檢舉：記一筆檢舉、封鎖對方、離開房間、寄到負責人回報信箱
 create or replace function public.party_report(p_reason text) returns json
 language plpgsql security definer set search_path = public as $$
 declare v_room uuid; v_other uuid; v_game text; on_name text; on_code text; my_name text; my_code text; my_cid uuid; v_reason text := left(coalesce(nullif(trim(p_reason), ''), '沒寫'), 40); n int;
@@ -44,7 +44,7 @@ begin
     if (select count(*) from feedback where user_id = auth.uid() and created_at > now() - interval '1 day' and body like '【配對檢舉】%') < 10 then
       insert into feedback(couple_id, user_id, name, code, body) values (my_cid, auth.uid(), coalesce(my_name, ''), coalesce(my_code, ''),
         left('【配對檢舉】' || party_anon(v_other) || '（暱稱「' || coalesce(on_name, '?') || '」，小窩 ' || coalesce(on_code, '?') || '）・遊戲 ' || v_game || '・原因：' || v_reason
-          || '・ta 總共被檢舉 ' || n || ' 次（站長後台「配對檢舉」可以禁止 ta 配對）', 500));
+          || '・ta 總共被檢舉 ' || n || ' 次（負責人後台「配對檢舉」可以禁止 ta 配對）', 500));
     end if;
   end if;
   perform party_out(auth.uid());
@@ -67,7 +67,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 隨機配對：被站長禁止的人不能配對
+-- 隨機配對：被負責人禁止的人不能配對
 create or replace function public.party_match(p_game text) returns json
 language plpgsql security definer set search_path = public as $$
 declare me record; r party_rooms; v_code text; v_id uuid; i int;
@@ -104,7 +104,7 @@ begin
   return party_info(v_id);
 end $$;
 
--- 站長：被檢舉的人（依被檢舉次數排）
+-- 負責人：被檢舉的人（依被檢舉次數排）
 create or replace function public.admin_party_reports() returns json
 language plpgsql stable security definer set search_path = public as $$
 begin

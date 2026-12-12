@@ -2,7 +2,7 @@
 -- 以前：同小窩同暱稱重新加入時，舊帳號會被移出小窩，舊的股票帳戶一分鐘內就被刪掉，只能從 10000 重來。
 -- 現在：舊帳號被移出小窩前，先把股票帳戶存一份；同小窩同暱稱的人加入時自動接回去。
 --       如果新帳號已經玩了一點，就把兩邊合在一起（現金加上新帳號賺賠的部分、持股相加）。
--- 另外有 stock_restore_lost(舊帳號前 8 碼, 暱稱)：給站長在 SQL 頁面用，照還留著的交易紀錄把已經被刪掉的帳戶算回來。
+-- 另外有 stock_restore_lost(舊帳號前 8 碼, 暱稱)：給負責人在 SQL 頁面用，照還留著的交易紀錄把已經被刪掉的帳戶算回來。
 -- 可以重複執行。
 
 create table if not exists public.stock_move (couple_id uuid not null, name text not null, uid uuid not null, acct jsonb not null, at timestamptz not null default now());
@@ -84,7 +84,7 @@ end $$;
 drop trigger if exists stock_member_back on public.members;
 create trigger stock_member_back after insert or update of couple_id on public.members for each row execute function public.stock_member_back();
 
--- 站長在 SQL 頁面用：已經被刪掉的帳戶，照交易紀錄（保留 30 天）算回來，接到現在叫這個暱稱的人
+-- 負責人在 SQL 頁面用：已經被刪掉的帳戶，照交易紀錄（保留 30 天）算回來，接到現在叫這個暱稱的人
 -- 用法：select stock_restore_lost('舊帳號前8碼', '暱稱');
 create or replace function public.stock_restore_lost(p_old8 text, p_name text) returns text
 language plpgsql security definer set search_path = public as $$

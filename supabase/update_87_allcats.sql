@@ -1,7 +1,7 @@
 -- 喵喵小窩 更新 87：「全部小貓解鎖」的小窩
 --   couples 多一欄 allcats。打開的小窩，每個人都能選所有限定貓：博士貓、睡衣小貓、9 隻壽星貓、12 色乞丐貓。
---   其他東西（貓幣、家具、排行榜）都照舊，不是 VIP。站長小窩、VIP 小窩也一起算進來。
---   要打開某個小窩：站長在 SQL 頁面跑 update couples set allcats = true where code = '邀請碼';（邀請碼不寫進倉庫）
+--   其他東西（貓幣、家具、排行榜）都照舊，不是 VIP。負責人小窩、VIP 小窩也一起算進來。
+--   要打開某個小窩：負責人在 SQL 頁面跑 update couples set allcats = true where code = '邀請碼';（邀請碼不寫進倉庫）
 --   前端看 poorcat_me() 回傳的 cats。可以重複跑。
 
 alter table public.couples add column if not exists allcats boolean not null default false;
@@ -43,7 +43,7 @@ end $$;
 create or replace function public.member_cat_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  -- 全部小貓解鎖的小窩（allcats）、站長小窩、VIP 小窩：限定貓都能選（只檢查名字是不是真的有這隻）
+  -- 全部小貓解鎖的小窩（allcats）、負責人小窩、VIP 小窩：限定貓都能選（只檢查名字是不是真的有這隻）
   if nest_allcats(new.couple_id) and (new.cat in ('star','pj') or new.cat ~ '^bd[1-9]$' or new.cat ~ '^pc([1-9]|1[0-2])$') then return new; end if;
   if new.cat = 'star' and (tg_op = 'INSERT' or old.cat is distinct from 'star')
      and not exists (select 1 from survey_resp where user_id = new.user_id and sid = 's1')

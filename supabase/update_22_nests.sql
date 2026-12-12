@@ -23,7 +23,7 @@ begin
   select couple_id into v_old from members where user_id = auth.uid();
   insert into members(user_id, couple_id, name, cat) values (auth.uid(), v_cid, left(p_name, 10), left(coalesce(p_cat, 'orange'), 20))
     on conflict (user_id) do update set couple_id = excluded.couple_id, name = excluded.name, cat = excluded.cat, updated_at = now();
-  -- 原本的小窩如果已經沒有人了，就刪掉（站長的小窩不刪）
+  -- 原本的小窩如果已經沒有人了，就刪掉（負責人的小窩不刪）
   if v_old is not null and v_old <> v_cid then
     delete from couples c where c.id = v_old and not coalesce(c.is_owner, false)
       and not exists (select 1 from members m where m.couple_id = c.id);

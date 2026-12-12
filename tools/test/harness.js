@@ -91,7 +91,7 @@ async function op(page, name, a){
           if([...n].length>12 || [...w].length>30) return {error:'too_long'};
           if(T.filter(x=>x.status!=='no').length>=500) return {error:'too_many'};
           const id = (DB.thanksId = (DB.thanksId||0)+1); T.push({id, name:n, wish:w, reply:'', color:g.p_color==null?null:g.p_color, status:'wait', by:me, ticket:k.id, at:new Date().toISOString()}); return {ok:true, id}; }
-        if(page.__notOwner) throw new Error('not_owner');   // 測試「不是站長」：page.__notOwner = true
+        if(page.__notOwner) throw new Error('not_owner');   // 測試「不是負責人」：page.__notOwner = true
         if(a.fn==='admin_thanks_ticket_new'){ const A='23456789ABCDEFGHJKMNPQRSTUVWXYZ'; let c=''; for(let i=0;i<8;i++) c+=A[Math.floor(Math.random()*A.length)]; const id=(DB.thxTkId=(DB.thxTkId||0)+1); K.push({id, code:c, memo:String(g.p_memo||'').trim().slice(0,20), at:new Date().toISOString(), used_at:null, note_id:null}); return {ok:true, id, code:c}; }
         if(a.fn==='admin_thanks_tickets') return K.slice().reverse().slice(0,100).map(k=>{ const n = T.filter(x=>x.ticket===k.id).pop(); return Object.assign({}, k, {note_id:n?n.id:null, status:n?n.status:null}); });
         if(a.fn==='admin_thanks_ticket_delete'){ const i=K.findIndex(x=>x.id===g.p_id); if(i<0) return {error:'not_found'}; if(K[i].used_at) return {error:'used'}; K.splice(i,1); return {ok:true}; }

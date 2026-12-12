@@ -1,4 +1,4 @@
--- 喵喵小窩 更新 8：限制整個網站最多幾組小窩＋站長看得到全站用量
+-- 喵喵小窩 更新 8：限制整個網站最多幾組小窩＋負責人看得到全站用量
 -- 到 Supabase → SQL Editor → New query，整段貼上，
 -- 先把下面的 你的邀請碼 換成你們自己的 6 碼邀請碼，再按 Run。
 
@@ -23,11 +23,11 @@ end $$;
 drop trigger if exists couples_limit on public.couples;
 create trigger couples_limit before insert on public.couples for each row execute function public.limit_couples();
 
--- 3. 標記站長那一組（只有這一組看得到全站用量）
+-- 3. 標記負責人那一組（只有這一組看得到全站用量）
 alter table public.couples add column if not exists is_owner boolean not null default false;
 update public.couples set is_owner = true where code = upper('你的邀請碼');
 
--- 4. 全站用量（只回傳給站長那一組）
+-- 4. 全站用量（只回傳給負責人那一組）
 create or replace function public.site_usage() returns json
 language plpgsql security definer set search_path = public, storage as $$
 declare ok boolean; b bigint; n int; mx int;

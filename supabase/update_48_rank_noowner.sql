@@ -1,5 +1,5 @@
 -- ======================== update_48_rank_noowner.sql ========================
--- 親密等級排行榜：站長小窩不列入排名
+-- 親密等級排行榜：負責人小窩不列入排名
 create or replace function public.lv_rank() returns json
 language plpgsql security definer set search_path = public as $$
 declare cid uuid := my_couple(); md text; res json;
@@ -26,4 +26,4 @@ end $$;
 revoke all on function public.lv_rank() from public, anon;
 grant execute on function public.lv_rank() to authenticated;
 
-select '站長小窩不列入排名' as result;
+select '負責人小窩不列入排名' as result;

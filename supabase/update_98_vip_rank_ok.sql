@@ -1,7 +1,7 @@
 -- 喵喵小窩 更新 98：VIP 小窩可以個別打開「參加等級排行榜」
 --   couples 多一欄 rank_ok（預設 false）。VIP 小窩 rank_ok = true 時，跟一般小窩一樣排進
---   lv_rank()（總排行）、lv_rank_week()（本週排行）。站長小窩照舊不參加（站長不要設 rank_ok）。
---   打開方法：站長在 SQL 頁面跑 update couples set rank_ok = true where code = '邀請碼';（邀請碼不寫進倉庫）
+--   lv_rank()（總排行）、lv_rank_week()（本週排行）。負責人小窩照舊不參加（負責人不要設 rank_ok）。
+--   打開方法：負責人在 SQL 頁面跑 update couples set rank_ok = true where code = '邀請碼';（邀請碼不寫進倉庫）
 --   要先跑過 update_84、85。可以重複跑。
 
 alter table public.couples add column if not exists rank_ok boolean not null default false;

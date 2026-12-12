@@ -22,7 +22,7 @@ begin
   if c is null then return; end if;
   delete from push_subs where user_id = auth.uid();
   delete from members where user_id = auth.uid();
-  -- 最後一個人離開的話，整個小窩就刪掉（站長的小窩不刪）
+  -- 最後一個人離開的話，整個小窩就刪掉（負責人的小窩不刪）
   delete from couples x where x.id = c and not coalesce(x.is_owner, false)
     and not exists (select 1 from members m where m.couple_id = x.id);
 end $$;

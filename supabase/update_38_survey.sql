@@ -1,6 +1,6 @@
 -- ======================== update_38_survey.sql ========================
 -- 喵喵小窩 更新 38：意見問卷＋填完送「博士貓（黑框眼鏡）」
---   問卷要站長在後台按「開始問卷」才會跳出來；每個人只能填一次，結果不會顯示是誰填的
+--   問卷要負責人在後台按「開始問卷」才會跳出來；每個人只能填一次，結果不會顯示是誰填的
 --   博士貓（黑框眼鏡）只有填過問卷的人能選（伺服器檢查，改程式也拿不到）
 
 create table if not exists public.survey_resp (user_id uuid not null, sid text not null, ans jsonb not null, at timestamptz not null default now(), primary key (user_id, sid));
@@ -77,7 +77,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 站長：開始／結束問卷
+-- 負責人：開始／結束問卷
 create or replace function public.survey_toggle(p_on boolean) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -86,7 +86,7 @@ begin
   return json_build_object('ok', true, 'on', p_on);
 end $$;
 
--- 站長：看結果（只有統計和留言，不會顯示是誰填的）
+-- 負責人：看結果（只有統計和留言，不會顯示是誰填的）
 create or replace function public.survey_results() returns json
 language plpgsql security definer set search_path = public as $$
 declare cnt jsonb := '{}'::jsonb; k text;
@@ -132,4 +132,4 @@ grant execute on function public.survey_submit(jsonb) to authenticated;
 grant execute on function public.survey_toggle(boolean) to authenticated;
 grant execute on function public.survey_results() to authenticated;
 
-select '問卷功能完成（還沒開始，要到站長後台按「開始問卷」）' as result;
+select '問卷功能完成（還沒開始，要到負責人後台按「開始問卷」）' as result;

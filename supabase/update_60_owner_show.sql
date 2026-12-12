@@ -1,5 +1,5 @@
 -- ======================== update_60_owner_show.sql ========================
--- 喵喵小窩 更新 60：讓大家看得到「站長小窩」的稱號（只給稱號、翅膀和貓咪顏色，不給名字和其他資料；站長小窩一樣不參加排名）
+-- 喵喵小窩 更新 60：讓大家看得到「負責人小窩」的稱號（只給稱號、翅膀和貓咪顏色，不給名字和其他資料；負責人小窩一樣不參加排名）
 
 create or replace function public.owner_show() returns json
 language plpgsql security definer set search_path = public as $$
@@ -25,4 +25,4 @@ end $$;
 revoke all on function public.owner_show() from public, anon;
 grant execute on function public.owner_show() to authenticated;
 
-select '大家看得到站長小窩的稱號了' as result;
+select '大家看得到負責人小窩的稱號了' as result;

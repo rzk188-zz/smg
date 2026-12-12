@@ -1,6 +1,6 @@
--- 站長後台：直接幫使用者改生日（不用叫 ta 重填），再加一個「大家的生日」列表確認有沒有改到
--- admin_bday_set(邀請碼, 暱稱, 'MM-DD')：有填過就改掉、沒填過就幫 ta 填；admin_at 記下是站長改的
--- admin_bday_list()：最近填／改的生日（最多 200 筆），站長改過的會標出來
+-- 負責人後台：直接幫使用者改生日（不用叫 ta 重填），再加一個「大家的生日」列表確認有沒有改到
+-- admin_bday_set(邀請碼, 暱稱, 'MM-DD')：有填過就改掉、沒填過就幫 ta 填；admin_at 記下是負責人改的
+-- admin_bday_list()：最近填／改的生日（最多 200 筆），負責人改過的會標出來
 alter table public.user_bday add column if not exists admin_at timestamptz;
 
 create or replace function public.admin_bday_set(p_code text, p_name text, p_md text) returns json

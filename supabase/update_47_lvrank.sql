@@ -4,7 +4,7 @@
 -- 1. 默契大考驗的檢查：
 --    ・不能改 ta 的答案（換下一題時清空可以）
 --    ・小魚乾一次最多 +1，而且要兩個人上一題的答案真的一樣、換到下一題才算；不能變少
---    ・在 Supabase 後台直接改（站長用 SQL）不受限制
+--    ・在 Supabase 後台直接改（負責人用 SQL）不受限制
 create or replace function public.moqi_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare me text := auth.uid()::text; oh int := 0; nh int; ors int; nrs int; u text; a jsonb; b jsonb; ok boolean := false; n int := 0;

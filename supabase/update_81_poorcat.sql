@@ -1,5 +1,5 @@
--- 乞丐貓（站長送大家的小禮物）：每個人開一次禮物盒，伺服器隨機給 12 種顏色其中一種（pc1～pc12），之後不能換
--- 站長小窩（couples.is_owner）裡的人全部顏色都可以用
+-- 乞丐貓（負責人送大家的小禮物）：每個人開一次禮物盒，伺服器隨機給 12 種顏色其中一種（pc1～pc12），之後不能換
+-- 負責人小窩（couples.is_owner）裡的人全部顏色都可以用
 -- 換手機重新加入（同小窩同暱稱）會拿回原本的顏色
 create table if not exists public.poorcat_got (
   couple_id uuid not null references public.couples on delete cascade,

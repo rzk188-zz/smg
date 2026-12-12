@@ -1,4 +1,4 @@
--- 限定禮物：收到「站長去充電」通知的人可以領「睡衣小貓」（11/30 前）
+-- 限定禮物：收到「負責人去充電」通知的人可以領「睡衣小貓」（11/30 前）
 -- 用 小窩＋暱稱 記錄，換手機重新加入也還在
 create table if not exists public.gift_got (
   couple_id uuid not null references public.couples on delete cascade,

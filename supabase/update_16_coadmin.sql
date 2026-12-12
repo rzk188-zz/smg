@@ -1,11 +1,11 @@
--- 喵喵小窩 更新 16（公開版）：站長小窩改成情侶模式，可以多一個管理員一起用
--- 第一個加入站長小窩的人是「站長」，第二個人是「管理員」：可以看名單、回覆信箱，但不能移出別人、刪除小窩、刪回報。
+-- 喵喵小窩 更新 16（公開版）：負責人小窩改成情侶模式，可以多一個管理員一起用
+-- 第一個加入負責人小窩的人是「負責人」，第二個人是「管理員」：可以看名單、回覆信箱，但不能移出別人、刪除小窩、刪回報。
 
--- 1. 站長小窩改成情侶模式（這樣第二個人才能加入）
+-- 1. 負責人小窩改成情侶模式（這樣第二個人才能加入）
 update public.game_state set state = jsonb_set(state, '{mode}', '"couple"'), updated_at = now()
 where game = 'room' and couple_id = (select id from couples where is_owner limit 1) and state->>'mode' = 'solo';
 
--- 2. 誰是站長本人（站長小窩裡最早加入的人）
+-- 2. 誰是負責人本人（負責人小窩裡最早加入的人）
 create or replace function public.is_site_boss() returns boolean
 language sql stable security definer set search_path = public as $$
   select is_site_owner() and auth.uid() = (select user_id from members
@@ -21,7 +21,7 @@ $$;
 revoke all on function public.my_admin_role() from public, anon;
 grant execute on function public.my_admin_role() to authenticated;
 
--- 3. 只有站長本人能刪除小窩、移出別人、刪除回報
+-- 3. 只有負責人本人能刪除小窩、移出別人、刪除回報
 create or replace function public.admin_delete_couple(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin

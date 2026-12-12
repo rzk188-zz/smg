@@ -5,7 +5,7 @@
 --   2. user_merge(舊, 新)：把舊帳號的東西搬到新帳號（遊戲存檔裡的 uid、訊息、股票、生日、打字紀錄…）
 --      新帳號今晚自己玩的存檔如果跟舊的撞到，以舊的為主，新的備份在 user_merge_log
 --   3. user_merge_recent(小時)：把找到的、只有一個舊帳號的人全部接回去
---   這些函式不開權限給任何使用者，只能由站長在 SQL 頁面跑。可以重複執行。
+--   這些函式不開權限給任何使用者，只能由負責人在 SQL 頁面跑。可以重複執行。
 
 create table if not exists public.user_merge_log (
   id bigserial primary key,
@@ -127,7 +127,7 @@ language plpgsql security definer set search_path = public as $$
 declare c record; done int := 0; skipped int := 0; res json; out jsonb := '[]'::jsonb;
 begin
   for c in select * from user_merge_candidates(p_hours) loop
-    if c.olds_for_this <> 1 then skipped := skipped + 1; continue; end if;   -- 有好幾個舊帳號的，請站長自己確認
+    if c.olds_for_this <> 1 then skipped := skipped + 1; continue; end if;   -- 有好幾個舊帳號的，請負責人自己確認
     res := user_merge(c.old_uid, c.new_uid);
     out := out || jsonb_build_object('new', left(c.new_uid::text, 8), 'old', left(c.old_uid::text, 8), 'res', res::jsonb);
     done := done + 1;

@@ -1,8 +1,8 @@
 -- ======================== update_61_week_rank.sql ========================
 -- 喵喵小窩 更新 61：本週排行榜
 --  1. lv_week：每個小窩「這個禮拜」拿到幾條小魚乾（每週一 00:00 台灣時間重新開始）
---  2. 小魚乾變多的時候自動記到這週（在 SQL 編輯器手動改的不算，所以站長送的不會灌進排行）
---  3. lv_rank_week()：照這週拿到的數量排名（一樣只跟同模式比、站長小窩不參加）
+--  2. 小魚乾變多的時候自動記到這週（在 SQL 編輯器手動改的不算，所以負責人送的不會灌進排行）
+--  3. lv_rank_week()：照這週拿到的數量排名（一樣只跟同模式比、負責人小窩不參加）
 
 create table if not exists public.lv_week (couple_id uuid not null references public.couples(id) on delete cascade, wk date not null, n int not null default 0, primary key (couple_id, wk));
 alter table public.lv_week enable row level security;

@@ -1,5 +1,5 @@
--- update_92：站長可以自己在後台發「緊急公告」（最上面的跑馬燈）和開關「省電模式」
--- site_notice 只有一列（id=1），大家都能讀；只有站長能用 admin_notice_set 改
+-- update_92：負責人可以自己在後台發「緊急公告」（最上面的跑馬燈）和開關「省電模式」
+-- site_notice 只有一列（id=1），大家都能讀；只有負責人能用 admin_notice_set 改
 create table if not exists public.site_notice (
   id int primary key default 1 check (id = 1),
   is_on boolean not null default false,
@@ -7,8 +7,8 @@ create table if not exists public.site_notice (
   lite boolean not null default false,
   updated_at timestamptz not null default now()
 );
--- 第一次建立時，把現在掛著的公告和省電模式搬進來（之後站長在後台改）
-insert into public.site_notice (id, is_on, txt, lite) values (1, true, '🐾 緊急公告：小窩今晚比較卡，是伺服器太累了，站長正在修理中！先不要一直重新整理，聊天和遊戲紀錄都不會不見喔～修好會再通知大家 🧡', true) on conflict (id) do nothing;
+-- 第一次建立時，把現在掛著的公告和省電模式搬進來（之後負責人在後台改）
+insert into public.site_notice (id, is_on, txt, lite) values (1, true, '🐾 緊急公告：小窩今晚比較卡，是伺服器太累了，負責人正在修理中！先不要一直重新整理，聊天和遊戲紀錄都不會不見喔～修好會再通知大家 🧡', true) on conflict (id) do nothing;
 alter table public.site_notice enable row level security;
 drop policy if exists site_notice_read on public.site_notice;
 create policy site_notice_read on public.site_notice for select to anon, authenticated using (true);

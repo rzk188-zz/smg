@@ -144,7 +144,7 @@ begin
 end $$;
 
 -- stock_story（股東小故事的內容）不放在公開的程式庫裡，避免故事被提前看到。
--- 完整的 SQL 由站長另外保存、直接貼到 Supabase 執行。
+-- 完整的 SQL 由負責人另外保存、直接貼到 Supabase 執行。
 
 revoke all on function public.stock_check(text[]) from public, anon, authenticated;
 revoke all on function public.stock_status() from public, anon;

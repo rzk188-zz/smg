@@ -1,9 +1,9 @@
 -- 配對檢舉修正：
--- 1. 檢舉的人看不到對方的真實暱稱和邀請碼了（以前寫在回報裡，檢舉的人在「我和站長的對話」看得到）
---    真實身分只有站長在後台「配對檢舉」看得到；以前的檢舉回報也一起把真實身分拿掉
+-- 1. 檢舉的人看不到對方的真實暱稱和邀請碼了（以前寫在回報裡，檢舉的人在「我和負責人的對話」看得到）
+--    真實身分只有負責人在後台「配對檢舉」看得到；以前的檢舉回報也一起把真實身分拿掉
 -- 2. 記下「最後一步是誰下的、多久沒動」：party_rooms.last_by／moved_at（party_cas 會寫）
 --    檢舉「一直不動」時，如果最後一步是對方下的（＝輪到自己），就擋下來，提醒「現在輪到你喔」
---    每筆檢舉記下當時的情況（party_reports.note），站長後台看得到，可以判斷是誰在掛機
+--    每筆檢舉記下當時的情況（party_reports.note），負責人後台看得到，可以判斷是誰在掛機
 alter table public.party_rooms add column if not exists last_by uuid;
 alter table public.party_rooms add column if not exists moved_at timestamptz;
 alter table public.party_reports add column if not exists note text;
@@ -47,10 +47,10 @@ begin
     select count(*) into n from party_reports where target = v_other;
     select mm.name, c.code, c.id into my_name, my_code, my_cid from members mm join couples c on c.id = mm.couple_id where mm.user_id = auth.uid();
     if (select count(*) from feedback where user_id = auth.uid() and created_at > now() - interval '1 day' and body like '【配對檢舉】%') < 10 then
-      -- 這則回報檢舉的人自己也看得到，所以只寫匿名名字；真實身分在站長後台「配對檢舉」
+      -- 這則回報檢舉的人自己也看得到，所以只寫匿名名字；真實身分在負責人後台「配對檢舉」
       insert into feedback(couple_id, user_id, name, code, body) values (my_cid, auth.uid(), coalesce(my_name, ''), coalesce(my_code, ''),
         left('【配對檢舉】' || party_anon(v_other) || '・遊戲 ' || v_game || '・原因：' || v_reason || '・' || v_note
-          || '・ta 總共被檢舉 ' || n || ' 次（真實身分和禁止配對在站長後台「配對檢舉」）', 500));
+          || '・ta 總共被檢舉 ' || n || ' 次（真實身分和禁止配對在負責人後台「配對檢舉」）', 500));
     end if;
   end if;
   perform party_out(auth.uid());

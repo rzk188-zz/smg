@@ -1,8 +1,8 @@
 -- 喵喵小窩 更新 88：小窩刪除紀錄＋快被刪除的小窩
---   1. 每刪掉一個小窩，就記下什麼時候、為什麼被刪（couple_dellog，只有站長看得到）
+--   1. 每刪掉一個小窩，就記下什麼時候、為什麼被刪（couple_dellog，只有負責人看得到）
 --      原因：wait14 等人超過 14 天、idle90 90 天沒人用、empty 沒有人的空小窩、
---            self 自己按刪除、left 最後一個人離開、join 加入別的小窩、admin 站長刪除
---   2. admin_nest_watch()：站長後台看「快被刪掉的等人小窩」和「最近被刪的小窩」
+--            self 自己按刪除、left 最後一個人離開、join 加入別的小窩、admin 負責人刪除
+--   2. admin_nest_watch()：負責人後台看「快被刪掉的等人小窩」和「最近被刪的小窩」
 --   可以重複跑。
 
 create table if not exists public.couple_dellog (
@@ -39,7 +39,7 @@ declare v_n int; v_why text; v_uid uuid := auth.uid(); v_mine uuid;
 begin
   select count(*) into v_n from members where couple_id = old.id;
   if v_uid is null then
-    -- 排程（每天清理）或站長在 SQL 頁面刪的
+    -- 排程（每天清理）或負責人在 SQL 頁面刪的
     v_why := case when v_n = 0 then 'empty'
                   when old.created_at < now() - interval '90 days' and nest_last_at(old.id) < now() - interval '90 days' then 'idle90'
                   else 'wait14' end;
@@ -65,7 +65,7 @@ revoke all on function public.couple_dellog_trg() from public, anon, authenticat
 drop trigger if exists couple_dellog_trg on public.couples;
 create trigger couple_dellog_trg before delete on public.couples for each row execute function public.couple_dellog_trg();
 
--- 站長後台：快被刪掉的等人小窩（5 天內）＋最近 100 個被刪的小窩
+-- 負責人後台：快被刪掉的等人小窩（5 天內）＋最近 100 個被刪的小窩
 create or replace function public.admin_nest_watch() returns json
 language plpgsql security definer set search_path = public as $$
 declare res json;

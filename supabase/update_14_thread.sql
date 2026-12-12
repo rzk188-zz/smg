@@ -1,4 +1,4 @@
--- 喵喵小窩 更新 14（公開版）：站長信箱變成對話，使用者看得到站長回覆、也能再回覆
+-- 喵喵小窩 更新 14（公開版）：負責人信箱變成對話，使用者看得到負責人回覆、也能再回覆
 -- 到 Supabase → SQL Editor → New query，整段貼上按 Run（重複執行也沒關係）。
 
 alter table public.feedback add column if not exists reply text;
@@ -7,7 +7,7 @@ alter table public.feedback add column if not exists thread jsonb not null defau
 alter table public.feedback add column if not exists user_seen boolean not null default true;
 alter table public.feedback add column if not exists last_at timestamptz not null default now();
 
--- 舊的回報搬進對話裡（已經有站長回覆的，標成使用者還沒看過）
+-- 舊的回報搬進對話裡（已經有負責人回覆的，標成使用者還沒看過）
 update public.feedback set
   thread = jsonb_build_array(jsonb_build_object('by', 'u', 'body', body, 'at', created_at))
            || case when reply is not null then jsonb_build_array(jsonb_build_object('by', 'a', 'body', reply, 'at', replied_at)) else '[]'::jsonb end,
@@ -15,7 +15,7 @@ update public.feedback set
   last_at = coalesce(replied_at, created_at)
 where thread = '[]'::jsonb;
 
--- 推播通知站長（站長自己傳的不用通知）
+-- 推播通知負責人（負責人自己傳的不用通知）
 create or replace function public.notify_owner(p_text text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_owner uuid; v_ouid uuid;
@@ -55,7 +55,7 @@ end $$;
 revoke all on function public.send_feedback(text) from public, anon;
 grant execute on function public.send_feedback(text) to authenticated;
 
--- 2. 使用者在同一則回報裡再回覆站長
+-- 2. 使用者在同一則回報裡再回覆負責人
 create or replace function public.feedback_followup(p_id bigint, p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare f record; v_body text := left(trim(coalesce(p_body, '')), 500);
@@ -72,7 +72,7 @@ end $$;
 revoke all on function public.feedback_followup(bigint, text) from public, anon;
 grant execute on function public.feedback_followup(bigint, text) to authenticated;
 
--- 3. 站長回覆（加進對話、標成已處理、推播給對方）
+-- 3. 負責人回覆（加進對話、標成已處理、推播給對方）
 create or replace function public.admin_reply(p_id bigint, p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare f record; v_body text := left(trim(coalesce(p_body, '')), 500); v_sender uuid;
@@ -87,13 +87,13 @@ begin
     -- 推播不會送給寄件人：雙人小窩用另一個人當寄件人；單人小窩推播會送給自己
     select coalesce((select user_id from members where couple_id = f.couple_id and user_id <> f.user_id limit 1), f.user_id) into v_sender;
     insert into messages(couple_id, sender, name, cat, body, kind)
-      values (f.couple_id, v_sender, '喵喵小窩', 'orange', '📮 站長回覆了你的回報：' || left(v_body, 200), 'memo');
+      values (f.couple_id, v_sender, '喵喵小窩', 'orange', '📮 負責人回覆了你的回報：' || left(v_body, 200), 'memo');
   end if;
 end $$;
 revoke all on function public.admin_reply(bigint, text) from public, anon;
 grant execute on function public.admin_reply(bigint, text) to authenticated;
 
--- 4. 站長看回報（含整段對話；最近有動靜的在上面）
+-- 4. 負責人看回報（含整段對話；最近有動靜的在上面）
 create or replace function public.admin_feedback(p_all boolean default false) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -103,7 +103,7 @@ begin
     where p_all or not done order by last_at desc limit 200) f), '[]'::json);
 end $$;
 
--- 5. 使用者看自己的回報和站長的回覆
+-- 5. 使用者看自己的回報和負責人的回覆
 create or replace function public.my_feedback() returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(f), '[]'::json) from (
@@ -113,7 +113,7 @@ $$;
 revoke all on function public.my_feedback() from public, anon;
 grant execute on function public.my_feedback() to authenticated;
 
--- 6. 有幾則站長回覆還沒看
+-- 6. 有幾則負責人回覆還沒看
 create or replace function public.my_feedback_unread() returns int
 language sql stable security definer set search_path = public as $$
   select count(*)::int from feedback where user_id = auth.uid() and not user_seen

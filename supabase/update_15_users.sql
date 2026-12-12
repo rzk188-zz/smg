@@ -1,4 +1,4 @@
--- 喵喵小窩 更新 15（公開版）：站長後台看使用者名單、刪除小窩、把人移出小窩
+-- 喵喵小窩 更新 15（公開版）：負責人後台看使用者名單、刪除小窩、把人移出小窩
 -- 到 Supabase → SQL Editor → New query，整段貼上按 Run（重複執行也沒關係）。
 
 -- 1. 使用者名單（每個小窩、裡面的人、最後上線時間）
@@ -18,7 +18,7 @@ end $$;
 revoke all on function public.admin_users() from public, anon;
 grant execute on function public.admin_users() to authenticated;
 
--- 2. 刪除整個小窩（聊天、遊戲紀錄、記事一起刪；站長自己的小窩不能刪）
+-- 2. 刪除整個小窩（聊天、遊戲紀錄、記事一起刪；負責人自己的小窩不能刪）
 create or replace function public.admin_delete_couple(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin

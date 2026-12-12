@@ -1,5 +1,5 @@
 -- 喵喵小窩 更新 69：看得到「現在有誰在等連線」，可以直接點一位喵友一起玩
---   只會看到喵友編號和貓咪；自己小窩的人、封鎖過的、被站長禁止配對的都不會出現
+--   只會看到喵友編號和貓咪；自己小窩的人、封鎖過的、被負責人禁止配對的都不會出現
 
 -- 這個等待房間我能不能進去（共用條件）
 create or replace function public.party_can_meet(p_room party_rooms, p_cid uuid) returns boolean

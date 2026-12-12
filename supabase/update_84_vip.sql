@@ -1,8 +1,8 @@
--- 喵喵小窩 更新 84：VIP 小窩（站長送的特別待遇）
---   couples 多一欄 vip。vip 的小窩跟站長小窩一樣：乞丐貓 12 種顏色都能選。
---   （站長後台只有站長小窩有，vip 不會有。排行榜照常參加。）
+-- 喵喵小窩 更新 84：VIP 小窩（負責人送的特別待遇）
+--   couples 多一欄 vip。vip 的小窩跟負責人小窩一樣：乞丐貓 12 種顏色都能選。
+--   （負責人後台只有負責人小窩有，vip 不會有。排行榜照常參加。）
 --   貓幣、家具、娃娃、壽星貓這些是另外跑 supabase/vip_fill.sql 一次給。
---   要把某個小窩設成 VIP：站長在 SQL 頁面跑 update couples set vip = true where code = '邀請碼';（邀請碼不寫進倉庫）
+--   要把某個小窩設成 VIP：負責人在 SQL 頁面跑 update couples set vip = true where code = '邀請碼';（邀請碼不寫進倉庫）
 --   可以重複跑。
 
 alter table public.couples add column if not exists vip boolean not null default false;

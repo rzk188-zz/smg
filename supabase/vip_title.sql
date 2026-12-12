@@ -1,5 +1,5 @@
 -- ======================== vip_title.sql（不用加進 all.sql）========================
--- 把「所有」VIP 小窩（不含站長小窩）的默契愛心升到至少站長小窩的、最少 3525（Lv40，翅膀名牌最華麗的那一級）
+-- 把「所有」VIP 小窩（不含負責人小窩）的默契愛心升到至少負責人小窩的、最少 3525（Lv40，翅膀名牌最華麗的那一級）
 -- 只會往上不會往下。不想要稱號的 VIP 小窩，就不要跑這個（跑了會一起升）。
 insert into public.game_state (couple_id, game, state)
 select id, 'moqi', '{"hearts":0,"round":0}'::jsonb from public.couples where vip and not is_owner

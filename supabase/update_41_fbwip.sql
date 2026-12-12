@@ -1,5 +1,5 @@
 -- ======================== update_41_fbwip.sql ========================
--- 回報信箱多一個「處理中」：站長標記後，使用者那邊也看得到「站長正在處理中」
+-- 回報信箱多一個「處理中」：負責人標記後，使用者那邊也看得到「負責人正在處理中」
 
 alter table public.feedback add column if not exists wip boolean not null default false;
 

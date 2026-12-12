@@ -1,4 +1,4 @@
--- 喵喵小窩 更新 11（公開版）：站長後台＋回報信箱
+-- 喵喵小窩 更新 11（公開版）：負責人後台＋回報信箱
 -- 到 Supabase → SQL Editor → New query，整段貼上按 Run（重複執行也沒關係）。
 
 -- 1. 回報信箱（只能透過下面的函式讀寫，一般使用者看不到別人的回報）
@@ -14,7 +14,7 @@ create table if not exists public.feedback (
 );
 alter table public.feedback enable row level security;
 
--- 2. 我是不是站長
+-- 2. 我是不是負責人
 create or replace function public.is_site_owner() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select is_owner from couples where id = my_couple()), false)
@@ -22,7 +22,7 @@ $$;
 revoke all on function public.is_site_owner() from public, anon;
 grant execute on function public.is_site_owner() to authenticated;
 
--- 3. 使用者傳回報給站長（每個人一小時最多 3 則），同時推播通知站長
+-- 3. 使用者傳回報給負責人（每個人一小時最多 3 則），同時推播通知負責人
 create or replace function public.send_feedback(p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_cid uuid := my_couple(); v_name text; v_code text; v_owner uuid; v_ouid uuid; v_body text := left(trim(coalesce(p_body, '')), 500);
@@ -45,7 +45,7 @@ end $$;
 revoke all on function public.send_feedback(text) from public, anon;
 grant execute on function public.send_feedback(text) to authenticated;
 
--- 4. 站長看回報、標記已處理、刪除
+-- 4. 負責人看回報、標記已處理、刪除
 create or replace function public.admin_feedback(p_all boolean default false) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -65,7 +65,7 @@ revoke all on function public.admin_feedback_set(bigint, boolean, boolean) from 
 grant execute on function public.admin_feedback(boolean) to authenticated;
 grant execute on function public.admin_feedback_set(bigint, boolean, boolean) to authenticated;
 
--- 5. 全站使用狀況（只給站長；只有數字，看不到任何人的聊天內容）
+-- 5. 全站使用狀況（只給負責人；只有數字，看不到任何人的聊天內容）
 create or replace function public.admin_stats() returns json
 language plpgsql security definer set search_path = public as $$
 declare r json;
