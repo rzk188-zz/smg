@@ -194,7 +194,9 @@ const App = (function(){
     let playing = false, startedAt = 0, offset = 0;   // offset=暫停時記下的播放位置，續播從這裡接
     let interacted = false, fab = null, pop = null;
     const gainVal = () => Math.pow(vol / 100, 2);   // 平方曲線：小音量時調整更細
-    // AudioContext 在第一次互動時建立/resume（iOS 規定）；進站也會先嘗試建立，被擋（suspended）等互動再 resume
+    // AudioContext 進站就先建立（被擋 suspended 也沒關係，decodeAudioData 照樣可運作，先把 buffer 預載好）；
+    // 真正出聲要等使用者手勢內 resume 成功。注意：source 絕不能在 suspended 時先 start，
+    // iOS 上那種 source 之後 resume 也不出聲（就是「點畫面沒聲音、要點開關才播」的元兇）
     function ensureCtx(){
       try{
         if(!ctx){
@@ -204,7 +206,7 @@ const App = (function(){
           gain = ctx.createGain(); gain.gain.value = gainVal();
           gain.connect(ctx.destination);
         }
-        if(ctx.state === "suspended") ctx.resume().catch(() => {});
+        if(ctx.state !== "running") ctx.resume().then(() => { if(on && buffer && !playing && !document.hidden) startSource(); }).catch(() => {});
       }catch(e){}
       return ctx;
     }
@@ -230,11 +232,12 @@ const App = (function(){
       playing = true;
       if(ctx.state === "running") dropTouch();   // 真的出聲了才移除互動監聽
     }
-    // 最佳努力自動播放：載入後直接試播放；ctx 被擋（suspended）就等第一次互動 resume 後播
+    // 最佳努力自動播放：進站先預載 buffer；ctx 已 running（桌面/允許自動播放）就直接播，
+    // 被擋（suspended）就只預載、不 start，等第一次互動在手勢內 resume＋start
     function tryPlay(){
       if(!on || missing || document.hidden || playing) return;
       if(!ensureCtx()) return;
-      loadBuffer().then(b => { if(b && on && !document.hidden && !playing) startSource(); });
+      loadBuffer().then(b => { if(b && on && !document.hidden && !playing && ctx.state === "running") startSource(); });
     }
     function play(){ tryPlay(); }
     function pause(){
@@ -271,19 +274,35 @@ const App = (function(){
       if(on){ missing = false; ensureCtx(); play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
       paint(); return on;
     }
-    // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時 resume 開聲
-    const dropTouch = () => { ["pointerdown","keydown","touchstart","touchend","click"].forEach(t => document.removeEventListener(t, firstTouch, true)); };
+    // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時開聲：
+    // resume 與 start 都要在手勢的同步呼叫鏈內做（buffer 已預載好通常可立即 start）；
+    // buffer 還沒好就先 resume，載入完成且 ctx 已 running 再 start
+    const TOUCH_EV = ["pointerdown","keydown","touchstart","touchend","click"];
+    const dropTouch = () => { TOUCH_EV.forEach(t => document.removeEventListener(t, firstTouch, true)); };
+    const armTouch = () => { TOUCH_EV.forEach(t => document.addEventListener(t, firstTouch, true)); };
     const firstTouch = e => {
       if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
       interacted = true;
-      if(on && !document.hidden){
-        ensureCtx();
-        if(ctx && ctx.state === "suspended") ctx.resume().then(() => { tryPlay(); if(ctx.state === "running" && playing) dropTouch(); }).catch(() => {});
-        else { tryPlay(); if(ctx && ctx.state === "running" && playing) dropTouch(); }
-      }
+      if(!on || document.hidden) return;
+      if(!ensureCtx()) return;
+      const p = ctx.resume().catch(() => {});   // 手勢同步鏈內 resume
+      if(buffer && !playing) startSource();     // buffer 已預載：同一個手勢內立即 start
+      else if(!buffer) loadBuffer().then(b => { if(b && on && !document.hidden && !playing && ctx.state === "running") startSource(); });
+      const started = source;
+      p.then(() => {
+        if(ctx.state === "running"){
+          if(on && buffer && !playing && !document.hidden) startSource();
+          if(playing) dropTouch();   // 真的出聲了才移除監聽
+        } else if(playing && source === started){
+          pause();   // 這個手勢沒能 resume（例如 pointerdown 不算啟用）：重置，讓下一個手勢（touchend/click）重試
+        }
+      });
     };
-    ["pointerdown","keydown","touchstart","touchend","click"].forEach(t => document.addEventListener(t, firstTouch, true));
-    document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
+    armTouch();
+    document.addEventListener("visibilitychange", () => {
+      if(document.hidden) pause();
+      else { play(); if(on && ctx && ctx.state !== "running") armTouch(); }   // iOS 回前景可能把 ctx suspend，重新等互動開聲
+    });
     // 主畫面角落的快速開關（左下、導覽列上方）：點按展開小面板（開關＋音量滑桿），點外面收起
     fab = document.createElement("button");
     fab.id = "bgmFab"; fab.type = "button";
