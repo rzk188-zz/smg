@@ -662,6 +662,42 @@ const App = (function(){
     o.querySelector("#tzBook").addEventListener("click", ()=>{ o.remove(); lvBook(); });
     o.querySelector("#tzRank").addEventListener("click", ()=>{ o.remove(); lvRank(); });
   }
+  // ---------- Discord /小窩 卡片頁（card.html）：用遊戲本身的 DOM/CSS 渲染，給機器人截圖 ----------
+  // 資料只含卡片公開欄位（成員名字/貓/狀態、等級、模式、翅膀選擇），不連後端、不登入。
+  // 舞台走 renderHeader()、稱號牌走 ttlHtml()，跟首頁同一份程式，截圖才會跟遊戲內一模一樣。
+  // 不顯示標題與模式行（負責人要求），只留舞台＋稱號牌。
+  function cardRender(data){
+    const list = (Array.isArray(data && data.members) ? data.members : []).slice(0, 6);
+    const now = Date.now();
+    members = list.map((m, i) => ({ user_id: "card" + i, name: String((m && m.name) || "小貓"), cat: (m && m.cat) || "orange" }));
+    const mi = Math.max(0, list.findIndex(m => m && m.me));
+    me.uid = "card" + mi; me.name = members[mi] ? members[mi].name : "我"; me.cat = members[mi] ? members[mi].cat : "orange";
+    roomMode = validMode(data && data.mode); viewSolo = false; buddyId = null;
+    online = new Set([me.uid]);   // 後端查不到即時在線：自己在線、其他人照離線顯示（同首頁離線）
+    const status = {}, moods = {};
+    list.forEach((m, i) => {
+      const k = m && m.status && (typeof m.status === "string" ? m.status : m.status.key);
+      if(k && STATUS_BY[k]) status["card" + i] = { s: k, at: now, until: now + 3600e3 };
+      if(m && m.mood && MOOD_BY[m.mood]) moods["card" + i] = { m: m.mood, at: now };
+    });
+    moodSt = { status, moods };
+    roomWing = data && data.wing === "devil" ? "devil" : "angel";
+    roomWc = validWc(data && data.wc); roomDc = validDc(data && data.dc);
+    const hearts = Math.max(0, Math.floor(Number(data && data.hearts) || 0)) || lvNeed(Math.max(1, Math.floor(Number(data && data.level) || 1)));
+    stateCache.moqi = { state: { hearts } };
+    const b = document.body;
+    b.classList.add("onHome"); b.classList.remove("compact", "ingame", "kbd");
+    b.classList.toggle("solo", roomMode === "solo");
+    const theme = data && typeof data.theme === "string" && /^[a-z]+$/.test(data.theme) ? data.theme : "night";
+    if(theme === "cream") delete b.dataset.theme; else b.dataset.theme = theme;
+    delete b.dataset.font;   // 像素字（遊戲預設）
+    xmasApply();
+    lastHdr = ""; lastFamTop = ""; wasOnline = null;
+    renderHeader();
+    const tr = $("ttlRow");
+    if(tr) tr.innerHTML = `<span class="ttlBig">${ttlHtml(hearts, roomWing)}</span>`;
+    return { hearts, level: lvOf(hearts), mode: roomMode };
+  }
   // ---------- 家人模式：選「現在一起玩的家人」＋首頁的全家福 ----------
   function setBuddy(uid){
     if(uid === buddyId) return; buddyId = uid; try{ localStorage.setItem("mw_buddy", uid); }catch(e){}
@@ -5863,5 +5899,5 @@ const App = (function(){
 
   function clearNotifs(){ try{ if(navigator.serviceWorker) navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(ns=>ns.forEach(n=>n.close())).catch(()=>{}); }catch(e){} }
   function registerGame(g){ games.push(g); }
-  return { start, registerGame, ctx, svCheck: () => maybeSurvey() };
+  return { start, registerGame, ctx, cardRender, svCheck: () => maybeSurvey() };
 })();

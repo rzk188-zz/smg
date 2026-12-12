@@ -219,14 +219,27 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
   const mode = validMode(room?.state?.mode);
   const statusMap = (mood?.state?.status && typeof mood.state.status === "object")
     ? mood.state.status : {};
+  const moodMap = (mood?.state?.moods && typeof mood.state.moods === "object")
+    ? mood.state.moods : {};
   const now = Date.now();
+  const moodFor = (uid: string): string | null => {
+    const m = moodMap[uid] as { m?: unknown; at?: unknown } | null;
+    // 心情 36 小時過期（同 app.js moodOf）；只回 key，卡片頁自己對照表情
+    return m && typeof m.m === "string" && /^[a-z]+$/.test(m.m)
+      && Number.isFinite(Number(m.at)) && now - Number(m.at) < 36 * 3600e3 ? m.m : null;
+  };
   return json({
     ok: true, linked: true, mode, mode_label: MODE_LABELS[mode],
     level, title: titleFor(level, mode), hearts,
+    // 稱號翅膀選擇（room state）：卡片截圖要跟遊戲內選的一樣
+    wing: room?.state?.wing === "devil" ? "devil" : "angel",
+    wc: typeof room?.state?.wc === "string" ? room.state.wc : "gold",
+    dc: typeof room?.state?.dc === "string" ? room.state.dc : "red",
     members: (membersR.data || []).map((m) => ({
       name: m.name || "", cat: m.cat || "orange",
       me: m.user_id === link.user_id,
       status: statusFor(statusMap[m.user_id], now),
+      mood: moodFor(m.user_id),
     })),
   });
 }
