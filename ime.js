@@ -247,10 +247,10 @@ const IME = (function(){
   const SKIN = () => { const v = (document.body && document.body.dataset.kbstyle) || "meow"; return v === "meow" || /-meow$/.test(v) ? "meow" : "real"; };   // 外觀：喵喵（含 iPhone／Android 排版的喵喵風）或手機內建的樣子
   function mount(root, opt){
     imeBase = String(opt.dictUrl || "").replace(/[^/]*$/, "");
-    const LL = () => opt.plain ? ["zh", "en"] : langsOn();   // 打字遊戲只用注音、英文
+    const LL = () => langsOn();   // 打字遊戲（plain）也跟隨自己開的輸入法（含拼音），plain 只擋貼上／語音／表情／自動大寫
     const TEXT = m => m === "zh" || m === "en" || ROM(m);
     const RS = { raw: "" };   // 拼音：打了還沒選的字母
-    let mode = opt.startMode === "en" ? "en" : (LL().includes("zh") ? "zh" : LL()[0]), shift = false, caps = !!opt.startCaps, lastText = mode, pickTab = "recent", kaoCat = null, assoc = null, lastShiftAt = 0, lastSpaceAt = 0;
+    let mode = LL().includes(opt.startMode) ? opt.startMode : (LL().includes("zh") ? "zh" : LL()[0]), shift = false, caps = !!opt.startCaps, lastText = mode, pickTab = "recent", kaoCat = null, assoc = null, lastShiftAt = 0, lastSpaceAt = 0;
     const pref = k => (opt.prefs && opt.prefs()[k]);
     let probs = null, lastXY = null, likelyEls = [], keyMap = new Map(), kRects = null, geo = { bx: 0, by: 0 };
     // 按鍵位置先量好存起來（相對鍵盤本體），每按一下就不用重新量全部的鍵（手機上會卡）
