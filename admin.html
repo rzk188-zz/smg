@@ -48,6 +48,11 @@
   .bar i{display:block;height:100%;background:#7fc4ff}
   .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
   @media(max-width:560px){.qgrid{grid-template-columns:1fr}}
+  a.btn{text-decoration:none;display:inline-block}
+  .playBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin-bottom:10px}
+  .playWrap{display:flex;flex-direction:column;align-items:center}
+  #playFrame{width:min(420px,100%);height:min(820px,calc(100dvh - 180px));min-height:480px;border:2.5px solid #3d2c22;border-radius:18px;box-shadow:4px 4px 0 rgba(61,44,34,.18);background:#fff}
+  .playHint{max-width:min(420px,100%);text-align:center;margin-top:10px}
 </style>
 </head>
 <body>
@@ -66,11 +71,22 @@
       <button data-t="stats" class="on">📊 總覽</button>
       <button data-t="users">🏠 小窩與使用者</button>
       <button data-t="fb">📮 站長信箱</button>
+      <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
     </div>
     <div id="v-stats"></div>
     <div id="v-users" class="hidden"></div>
     <div id="v-fb" class="hidden"></div>
+    <div id="v-play" class="hidden">
+      <div class="playBar">
+        <button class="btn sub" id="playReload">🔄 重新整理</button>
+        <a class="btn sub" href="./index.html" target="_blank" rel="noopener">↗ 在新分頁開啟</a>
+      </div>
+      <div class="playWrap">
+        <iframe id="playFrame" title="喵喵小窩遊玩畫面" allow="geolocation"></iframe>
+        <p class="small playHint">遊玩畫面與主站共用登入狀態，打開就是你自己的小窩。若顯示建立/加入小窩，代表這個瀏覽器還沒加入小窩，先在主站建窩或輸入邀請碼加入。</p>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -114,8 +130,10 @@ $("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
 $("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
 document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
-  ["stats","users","fb"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  ["stats","users","fb","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  if (b.dataset.t === "play" && !$("playFrame").src) $("playFrame").src = "./index.html"; // 第一次切到遊玩分頁才載入遊戲
 }));
+$("playReload").addEventListener("click", () => { const f = $("playFrame"); if (f.src) f.src = f.src; else f.src = "./index.html"; });
 
 async function showStats() {
   const el = $("v-stats"); el.innerHTML = '<div class="box">讀取中…</div>';
