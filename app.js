@@ -885,10 +885,11 @@ const App = (function(){
       const stale = Date.now() - new Date(pr.updated_at).getTime() > 10*60*1000;
       const dist = (mineOn && LOC.myPos) ? `・離你 ${locDistTxt(locDistM(LOC.myPos, pr))}` : "";
       body = `<div class="locCx"><b>📍 ${esc(p.name)} 在這裡</b><i>${stale ? "最後位置・" : ""}${locAgoTxt(pr.updated_at)}${dist}</i></div>
-        <a class="btn mint locMapB" href="https://www.google.com/maps?q=${pr.lat},${pr.lng}" target="_blank" rel="noopener">開啟地圖</a>`;
+        <button class="btn mint locMapB" id="locMapB">開啟地圖</button>`;
     } else {
       body = `<div class="locCx"><b>📍 我們在哪</b><i>${esc(p.name)} 還沒開啟定位分享</i></div>`;
     }
+    if(mineOn && !(pr && pr.sharing && pr.lat != null)) body += `<button class="btn mint locMapB" id="locMapB">開啟地圖</button>`;
     if(!mineOn) body += `<button class="btn locOnB" id="locOnB">開啟我的定位分享</button>`;
     return `<div class="box locCard" id="locCard">${body}</div>`;
   }
@@ -915,14 +916,15 @@ const App = (function(){
     if(isSolo() || !p){ toast("單人模式沒有對方可以分享定位"); return; }
     if(!LOC.ok){ toast("定位功能準備中"); return; }
     const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
-    if(pr && pr.sharing && pr.lat != null){ window.open(`https://www.google.com/maps?q=${pr.lat},${pr.lng}`, "_blank", "noopener"); return; }
-    if(!mineOn){ locEnable(); return; }
-    go("home"); setTimeout(()=>{ const c = $("locCard"); if(c) c.scrollIntoView({ behavior:"smooth", block:"center" }); }, 350);
+    if(mineOn || (pr && pr.sharing && pr.lat != null)){ go("locmap"); return; }
+    locEnable();
   }
   function locPaint(){
     const gs = $("locGSub"); if(gs) gs.textContent = locGameSub();
     const w = $("locCardW"); if(w){ w.innerHTML = locCardHtml();
-      const b = $("locOnB"); if(b) b.addEventListener("click", async ()=>{ SFX.tap(); b.disabled = true; await locEnable(); }); }
+      const b = $("locOnB"); if(b) b.addEventListener("click", async ()=>{ SFX.tap(); b.disabled = true; await locEnable(); });
+      const mb = $("locMapB"); if(mb) mb.addEventListener("click", ()=>{ SFX.tap(); go("locmap"); }); }
+    if(route === "locmap") locMapSync();
     const sb2 = $("locSetBox"); if(sb2){ const show = LOC.ok && !isSolo(); sb2.classList.toggle("hidden", !show);
       const t = $("bLocTog"); if(t){ const on = !!(LOC.mine && LOC.mine.sharing);
         t.textContent = on ? "📍 定位分享 開（點我關掉）" : "📍 開啟定位分享"; t.classList.toggle("mint", !on); } }
@@ -931,7 +933,90 @@ const App = (function(){
     if(LOC.booted) return; LOC.booted = true;
     await locLoad();
     if(LOC.ok && LOC.mine && LOC.mine.sharing) locStartWatch();   // 上次開著：自動恢復（權限已給才會成功）
-    setInterval(()=>{ if(document.visibilityState === "visible" && (route === "home" || route === "chat")) locLoad(); }, 30000);
+    setInterval(()=>{ if(document.visibilityState === "visible" && (route === "home" || route === "chat" || route === "locmap")) locLoad(); }, 30000);
+  }
+
+  // ---------- 站內地圖頁（route locmap）：自己畫 OSM 圖磚，不用外部函式庫 ----------
+  const LM = { z:15, cx:0, cy:0, tiles:new Map(), timer:null };
+  const lmWorld = z => 256 * Math.pow(2, z);
+  function lmPx(lat, lng, z){ const s = lmWorld(z), la = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI/180;
+    return { x:(lng+180)/360*s, y:(1 - Math.log(Math.tan(la) + 1/Math.cos(la))/Math.PI)/2*s }; }
+  function lmPoints(){ const p = partner(), pr = locPartnerRow(), pts = [];
+    if(LOC.mine && LOC.mine.sharing && LOC.myPos) pts.push({ who:"me", name:me.name||"我", cat:me.cat||"orange", lat:LOC.myPos.lat, lng:LOC.myPos.lng });
+    if(p && pr && pr.sharing && pr.lat != null) pts.push({ who:"them", name:p.name, cat:p.cat||"white", lat:pr.lat, lng:pr.lng });
+    return pts; }
+  function lmFit(){ const el = $("lmMap"); if(!el) return; const w = el.clientWidth||320, h = el.clientHeight||320, pts = lmPoints();
+    if(!pts.length){ LM.z = 8; const c = lmPx(23.7, 120.9, LM.z); LM.cx = c.x; LM.cy = c.y; return; }
+    if(pts.length === 1){ LM.z = 15; const c = lmPx(pts[0].lat, pts[0].lng, LM.z); LM.cx = c.x; LM.cy = c.y; return; }
+    const a = lmPx(pts[0].lat, pts[0].lng, 18), b = lmPx(pts[1].lat, pts[1].lng, 18);
+    const dx = Math.abs(a.x-b.x), dy = Math.abs(a.y-b.y);
+    let z = 16;
+    if(dx > 0) z = Math.min(z, Math.floor(18 + Math.log2(Math.max(60, w-90)/dx)));
+    if(dy > 0) z = Math.min(z, Math.floor(18 + Math.log2(Math.max(60, h-140)/dy)));
+    LM.z = Math.max(3, Math.min(16, z));
+    const c1 = lmPx(pts[0].lat, pts[0].lng, LM.z), c2 = lmPx(pts[1].lat, pts[1].lng, LM.z);
+    LM.cx = (c1.x+c2.x)/2; LM.cy = (c1.y+c2.y)/2; }
+  function lmDraw(){ const el = $("lmMap"); if(!el) return; const w = el.clientWidth, h = el.clientHeight; if(!w || !h) return;
+    const n = Math.pow(2, LM.z), tlx = LM.cx - w/2, tly = LM.cy - h/2;
+    const x0 = Math.floor(tlx/256), x1 = Math.floor((tlx+w)/256), y0 = Math.floor(tly/256), y1 = Math.floor((tly+h)/256);
+    const want = new Set();
+    for(let tx=x0; tx<=x1; tx++) for(let ty=y0; ty<=y1; ty++){ if(ty<0 || ty>=n) continue;
+      const wx = ((tx % n) + n) % n, key = LM.z+"/"+wx+"/"+ty; want.add(key);
+      let img = LM.tiles.get(key);
+      if(!img){ img = document.createElement("img"); img.className = "lmTile"; img.alt = ""; img.draggable = false;
+        img.src = "https://tile.openstreetmap.org/" + key + ".png"; LM.tiles.set(key, img); $("lmTiles").appendChild(img); }
+      img.style.transform = "translate(" + Math.round(tx*256-tlx) + "px," + Math.round(ty*256-tly) + "px)"; }
+    LM.tiles.forEach((img, key)=>{ if(!want.has(key)){ img.remove(); LM.tiles.delete(key); } });
+    const mk = $("lmMks"); if(mk){ mk.innerHTML = lmPoints().map(pt=>{ const q = lmPx(pt.lat, pt.lng, LM.z);
+      return `<div class="lmMk ${pt.who}" style="left:${Math.round(q.x-tlx)}px;top:${Math.round(q.y-tly)}px"><span class="lmMkN">${esc(pt.name)}</span><span class="lmMkC">${sprite(pt.cat,"wave")}</span><i class="lmMkP"></i></div>`; }).join(""); } }
+  function lmZoom(dz, ax, ay){ const el = $("lmMap"); if(!el) return; const nz = Math.max(3, Math.min(18, LM.z+dz)); if(nz === LM.z) return;
+    const w = el.clientWidth, h = el.clientHeight, px = (ax==null ? w/2 : ax), py = (ay==null ? h/2 : ay);
+    const wx = LM.cx + (px - w/2), wy = LM.cy + (py - h/2), s = Math.pow(2, nz - LM.z);
+    LM.cx = wx*s - (px - w/2); LM.cy = wy*s - (py - h/2); LM.z = nz; lmDraw(); }
+  function lmInfo(){ const box = $("lmInfo"); if(!box) return; const p = partner(), pr = locPartnerRow();
+    const mineOn = !!(LOC.mine && LOC.mine.sharing), themOn = !!(pr && pr.sharing && pr.lat != null);
+    let main = "", sub = "";
+    if(p && themOn){ const stale = Date.now() - new Date(pr.updated_at).getTime() > 10*60*1000;
+      main = `📍 ${esc(p.name)}`; sub = `${stale ? "最後位置・" : ""}${locAgoTxt(pr.updated_at)}${(mineOn && LOC.myPos) ? "・離你 " + locDistTxt(locDistM(LOC.myPos, pr)) : ""}`; }
+    else if(p){ main = `📍 ${esc(p.name)} 還沒開啟定位分享`; sub = mineOn ? "你的位置分享中，ta 開啟後就看得到彼此" : "兩個人都開啟才看得到彼此"; }
+    else { main = "📍 我們在哪"; }
+    const g = themOn ? pr : (mineOn && LOC.myPos ? LOC.myPos : null);
+    box.innerHTML = `<div class="lmInfoT"><b>${main}</b>${sub ? `<i>${sub}</i>` : ""}<em>${mineOn ? "我的分享：開" : "我的分享：關"}${p ? "・" + esc(p.name) + "：" + (themOn ? "開" : "關") : ""}</em></div>`
+      + (g ? `<a class="btn sub lmG" href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener">用 Google 地圖開啟</a>` : "")
+      + (!mineOn ? `<button class="btn mint lmG" id="lmOn">開啟我的定位分享</button>` : "");
+    const on = $("lmOn"); if(on) on.addEventListener("click", async ()=>{ SFX.tap(); on.disabled = true; await locEnable(); lmFit(); lmDraw(); lmInfo(); }); }
+  function locMapSync(){ if(route !== "locmap" || !$("lmMap")) return; lmDraw(); lmInfo(); }
+  function viewLocMap(v){
+    v.innerHTML = `<div class="locPage"><div class="gtop"><button class="btn sub" id="lmBack">◀ 回小窩</button><span class="gname">我們在哪 📍</span></div>
+      <div class="box lmMap" id="lmMap"><div class="lmTiles" id="lmTiles"></div><div class="lmMks" id="lmMks"></div>
+      <div class="lmCtl"><button id="lmZin" aria-label="放大">＋</button><button id="lmZout" aria-label="縮小">－</button><button id="lmFit" aria-label="回到我們" title="回到我們">◎</button></div>
+      <div class="lmAttr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div></div>
+      <div class="box lmInfo" id="lmInfo"></div></div>`;
+    $("lmBack").addEventListener("click", ()=>{ SFX.tap(); go("home"); });
+    $("lmZin").addEventListener("click", ()=>{ SFX.tap(); lmZoom(1); });
+    $("lmZout").addEventListener("click", ()=>{ SFX.tap(); lmZoom(-1); });
+    $("lmFit").addEventListener("click", ()=>{ SFX.tap(); lmFit(); lmDraw(); });
+    const el = $("lmMap"), ptrs = new Map(); let pinchD = 0;
+    el.addEventListener("pointerdown", e=>{ if(e.target.closest(".lmCtl,.lmAttr")) return;
+      try{ el.setPointerCapture(e.pointerId); }catch(err){} ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+      if(ptrs.size === 2){ const a = [...ptrs.values()]; pinchD = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); } });
+    el.addEventListener("pointermove", e=>{ const prev = ptrs.get(e.pointerId); if(!prev) return;
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y; ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+      if(ptrs.size === 1){ LM.cx -= dx; LM.cy -= dy; lmDraw(); }
+      else if(ptrs.size === 2){ const a = [...ptrs.values()], d = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y);
+        const r = el.getBoundingClientRect(), mx = (a[0].x+a[1].x)/2 - r.left, my = (a[0].y+a[1].y)/2 - r.top;
+        if(pinchD && d > pinchD * 1.35){ lmZoom(1, mx, my); pinchD = d; }
+        else if(pinchD && d < pinchD / 1.35){ lmZoom(-1, mx, my); pinchD = d; } } });
+    const up = e=>{ ptrs.delete(e.pointerId); if(ptrs.size < 2) pinchD = 0; };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", e=>{ e.preventDefault(); const r = el.getBoundingClientRect();
+      lmZoom(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive:false });
+    LM.tiles.clear();
+    lmFit(); lmDraw(); lmInfo();
+    locLoad().then(()=>{ if(route === "locmap"){ lmFit(); lmDraw(); lmInfo(); } });
+    clearInterval(LM.timer);
+    LM.timer = setInterval(()=>{ if(route !== "locmap"){ clearInterval(LM.timer); LM.timer = null; return; }
+      if(document.visibilityState === "visible") locLoad(); }, 30000);
   }
 
   // ---------- chat ----------
@@ -1147,8 +1232,8 @@ const App = (function(){
     $("bStk").addEventListener("click", ()=>{ showKb(false); $("stk").classList.toggle("hidden"); });
     if($("bSched")) $("bSched").addEventListener("click", ()=>{ SFX.tap(); showKb(false); schedWriter(); });
     if($("bLoc")) $("bLoc").addEventListener("click", async ()=>{ SFX.tap(); showKb(false); await locLoad();
-      const pr = locPartnerRow();
-      if(pr && pr.sharing && pr.lat != null) window.open(`https://www.google.com/maps?q=${pr.lat},${pr.lng}`, "_blank");
+      const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
+      if(mineOn || (pr && pr.sharing && pr.lat != null)) go("locmap");
       else { go("home"); setTimeout(()=>{ const c = $("locCard"); if(c) c.scrollIntoView({ behavior:"smooth", block:"center" }); }, 350); } });
     if($("bSearch")){ $("bSearch").addEventListener("click", ()=>{ SFX.tap(); showKb(false); openSearch(); });
       $("bCallA").addEventListener("click", ()=>{ showKb(false); startCall(false); });
@@ -5184,6 +5269,7 @@ const App = (function(){
     else if(route==="watch"){ const fb = $("famBan"); if(fb) fb.remove(); viewWatch(v); }
     else if(route==="xmas") viewXmas(v);
     else if(route==="album"){ if(NO_MEDIA) viewHome(v); else viewAlbum(v); }
+    else if(route==="locmap") viewLocMap(v);
     else if(route==="game"){
       const g = games.find(x=>x.id===r.slice(5));
       if(!g || (g.wip && !isAdmin)){ go("home"); return; }

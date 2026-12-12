@@ -5659,3 +5659,27 @@ body.dockKb .mnSh{max-height:calc(calc(100dvh / var(--z,1)) - var(--dockH,300px)
 .locCx b{font-weight:400;font-size:18px;letter-spacing:1px}
 .locCx i{font-style:normal;font-size:13px;opacity:.75}
 .locCard .locMapB,.locCard .locOnB{text-decoration:none;flex:none}
+
+/* 站內地圖頁（locmap） */
+.locPage{display:flex;flex-direction:column;gap:10px;height:calc(calc(100dvh / var(--z,1)) - 238px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:440px}
+.locPage .gtop .btn{width:auto}
+.lmMap{flex:1;min-height:260px;overflow:hidden;padding:0;touch-action:none;background:#e8e4d8;cursor:grab}
+.lmMap:active{cursor:grabbing}
+.lmTiles,.lmMks{position:absolute;inset:0}
+.lmTile{position:absolute;left:0;top:0;width:256px;height:256px;pointer-events:none}
+.lmMk{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.3))}
+.lmMkN{background:var(--paper);border:2px solid var(--line);padding:1px 7px;font-size:12px;white-space:nowrap}
+.lmMk.me .lmMkN{background:var(--pinkL)}
+.lmMkC{width:44px;height:44px;margin-top:-2px}
+.lmMkC svg{width:100%;height:100%}
+.lmMkP{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid #e2574c;margin-top:-4px}
+.lmCtl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.lmCtl button{width:40px;height:40px;font-size:20px;line-height:1;background:var(--paper);border:3px solid var(--line);box-shadow:3px 3px 0 var(--shadow);color:inherit;padding:0}
+.lmAttr{position:absolute;right:6px;bottom:4px;z-index:3;font-size:10px;background:rgba(255,255,255,.75);padding:1px 5px;color:#333}
+.lmAttr a{color:#333}
+.lmInfo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px}
+.lmInfoT{flex:1;min-width:170px;display:flex;flex-direction:column;gap:2px}
+.lmInfoT b{font-weight:400;font-size:17px}
+.lmInfoT i{font-style:normal;font-size:13px;opacity:.8}
+.lmInfoT em{font-style:normal;font-size:12px;opacity:.65}
+.lmInfo .lmG{width:auto;text-decoration:none;flex:none;padding:9px 12px;font-size:14px}
