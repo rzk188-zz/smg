@@ -248,7 +248,7 @@ const App = (function(){
     getState: g => getState(gk(g)), update: (g, fn) => { soloPlayed(g); return update(gk(g), fn); }, onState: (g, h) => onState(gk(g), h), notifyPartner, back: ()=>go("home") };
   ctx.rawGetState = getState; ctx.rawOnState = onState;
   // 只補還沒問過的（設定頁問過就不再問伺服器）
-  ctx.myCats = async () => { try{ await Promise.all([SV.ok ? 0 : svLoad(), GIFT.ok ? 0 : giftLoad(), PC.ok ? 0 : pcLoad(), BD.ok ? 0 : bdLoad(), QS.ok ? 0 : qsLoad()].map(p => Promise.resolve(p).catch(() => {}))); }catch(e){} return ownedCats(); };
+  ctx.myCats = async () => { try{ await Promise.all([SV.ok ? 0 : svLoad(), GIFT.ok ? 0 : giftLoad(), PC.ok ? 0 : pcLoad(), BD.ok ? 0 : bdLoad(), QS.ok ? 0 : qsLoad(), Q2.ok ? 0 : q2Load()].map(p => Promise.resolve(p).catch(() => {}))); }catch(e){} return ownedCats(); };
   // 用自己的名字在聊天室說一句話（例如轉盤結果「傳給 ta」）；成功回傳 true
   ctx.say = async text => { try{ const row = await B.send(String(text).slice(0, 500), "text", me.name, me.cat); addMessage(row); return true; }catch(e){ return false; } };
   ctx.allMembers = () => members.map(m => ({ uid: m.user_id, name: m.name, cat: m.cat }));   // 全部成員（家人模式也是全家，記帳分帳用）
@@ -3488,6 +3488,7 @@ const App = (function(){
     (PC.cats ? [1,2,3,4,5,6,7,8,9] : (BD.cols || [])).forEach(i => out.push("bd" + i));
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
+    Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
   }
@@ -3509,6 +3510,7 @@ const App = (function(){
     toast(`<span class="qsToast">${qsSnow(true)}</span> 冬日任務 ${n}/${QTv().length}${QS.done ? "・全部完成！去領雪之女王喵" : ""}`, 3400); }
   const qsLast = {};
   async function questTick(task, ref){
+    q2Tick(task, ref);
     if(!QS.on || QS.got || !QT.some(([k]) => k === task || (task === "game" && k === "play"))) return;
     const key = task + ":" + (ref || ""); if(Date.now() - (qsLast[key] || 0) < 20000) return; qsLast[key] = Date.now();
     const before = qsN(); let r; try{ r = await B.rpc("quest_tick", { p_task: task, p_ref: String(ref || "").slice(0, 20) }); }catch(e){ return; }
@@ -3517,19 +3519,21 @@ const App = (function(){
   if(window.__mock) window.__qsDbg = { tick: questTick, QS, load: qsLoad, open: questOpen };   // 只有測試用假後端才有
   // 聊天的訊息、貼圖是伺服器自己算的：傳完過一下再問一次進度
   let qsPokeT = null;
-  function qsPoke(){ if(!QS.on || QS.got) return; clearTimeout(qsPokeT); qsPokeT = setTimeout(async () => { const before = qsN(); await qsLoad(); qsToastUp(before); qsCardRefresh(); }, 2500); }
+  function qsPoke(){ clearTimeout(qsPokeT); qsPokeT = setTimeout(async () => { q2Poke(); if(!QS.on || QS.got) return; const before = qsN(); await qsLoad(); qsToastUp(before); qsCardRefresh(); }, 2500); }
   let qsGameT = null;
-  function qsGameStart(g){ clearTimeout(qsGameT); if(!QS.on || QS.got || !g || g.hidden || g.id === "notes") return; qsGameT = setTimeout(() => { if(curGame === g && !document.hidden) questTick("game", g.id); }, 20000); }
-  async function qsBoot(){ await qsLoad(); qsCardRefresh(); if(QS.on && !QS.got) questTick("day"); }
+  function qsGameStart(g){ clearTimeout(qsGameT); if((!QS.on && !Q2.on) || !g || g.hidden || g.id === "notes") return; qsGameT = setTimeout(() => { if(curGame === g && !document.hidden) questTick("game", g.id); }, 20000); }
+  async function qsBoot(){ await qsLoad(); qsCardRefresh(); if(QS.on && !QS.got) questTick("day"); q2Boot(); }
   // 首頁第 1 頁的任務卡（還沒領之前才顯示）
   const qsPrev = () => (isAdmin || !!window.__mock) && store.get("mw_qsPrev") === "1";   // 站長預覽任務卡（設定 → 其他）
   function qsCardRefresh(){ const w = $("qsCardW"); if(!w) return;
-    if(!QS.on || (QS.got && !qsPrev())){ w.innerHTML = ""; return; }
+    if(!QS.on || (QS.got && !qsPrev())){ w.innerHTML = q2CardHtml(); const qc = $("q2Card"); if(qc) qc.addEventListener("click", () => { SFX.tap(); q2Open(); }); return; }
     const n = qsN(), all = QS.done;
     w.innerHTML = `<button class="box qsCard ${all ? "ready" : ""}" id="qsCard"><span class="qsCc ${all ? "" : "lock"}">${sprite("qn1", "happy")}</span>
       <span class="qsCx"><b>冬日任務</b><i>${all ? "8 片雪花都集滿了，快來領！" : "集滿 8 片雪花，拿限定「雪之女王喵」"}</i>
       <span class="qsDots">${QTv().map(([k]) => `<em class="${(QS.p[k] || 0) >= (QS.need[k] || 1) ? "on" : ""}">${qsSnow((QS.p[k] || 0) >= (QS.need[k] || 1))}</em>`).join("")}<small>${n}/${QTv().length}</small></span></span></button>`;
-    $("qsCard").addEventListener("click", () => { SFX.tap(); questOpen(); }); }
+    w.innerHTML += q2CardHtml();
+    $("qsCard").addEventListener("click", () => { SFX.tap(); questOpen(); });
+    const qc = $("q2Card"); if(qc) qc.addEventListener("click", () => { SFX.tap(); q2Open(); }); }
   async function questOpen(){
     if(document.querySelector(".qsModal")) return;
     const o = modal(`<div class="qsBox"><div class="qsLoad">${qsSnow(true)}<span>讀取中…</span></div></div>`, "qsModal");
@@ -3576,6 +3580,74 @@ const App = (function(){
     const close = () => { ov.classList.add("out"); setTimeout(() => ov.remove(), 260); if(route === "settings") render(); };
     ov.querySelector("#qsWear").addEventListener("click", async () => { SFX.select && SFX.select(); await wearCat(id); toast(`${sprite(id, "happy")} 換上「${esc(CNAME[id] || "")}」了！`); close(); });
     ov.querySelector("#qsLater").addEventListener("click", () => { SFX.tap(); close(); });
+  }
+  // ---------- 成就任務貓（update_112）：星空貓／彩虹貓／電競貓／金幣貓，每隻一個成就 ----------
+  const Q2 = { ok: false, on: false, solo: false, cats: {} };
+  function q2Set(r){ if(!r || r.on !== true || !r.cats || typeof r.cats !== "object"){ Q2.on = false; return; }
+    Q2.on = true; Q2.solo = !!r.solo; Q2.cats = {};
+    Pix.Q2_IDS.forEach(id => { const c = r.cats[id] || {}; const need = Math.max(1, +c.need || 1);
+      Q2.cats[id] = { p: Math.max(0, Math.min(need, +c.p || 0)), need, got: !!c.got }; }); }
+  async function q2Load(){ try{ q2Set(await B.rpc("quest2_status")); }catch(e){ Q2.on = false; } Q2.ok = true; return Q2; }
+  const q2Ready = id => Q2.on && Q2.cats[id] && !Q2.cats[id].got && Q2.cats[id].p >= Q2.cats[id].need;
+  const q2AnyReady = () => Pix.Q2_IDS.some(q2Ready);
+  const q2GotCount = () => Pix.Q2_IDS.filter(id => Q2.cats[id] && Q2.cats[id].got).length;
+  function q2ToastReady(before){ Pix.Q2_IDS.forEach(id => { if(q2Ready(id) && !before[id]){ SFX.level && SFX.level();
+    toast(`${sprite(id, "wave")} 成就達成！可以領「${Pix.Q2_META[id][0]}」了，去設定 → 我的貓領取`, 4200); } }); }
+  const q2Last = {};
+  async function q2Tick(task, ref){
+    if(!Q2.on || !["day","game","save","note"].includes(task)) return;
+    if(Pix.Q2_IDS.every(id => Q2.cats[id] && Q2.cats[id].got)) return;
+    const key = task + ":" + (ref || ""); if(Date.now() - (q2Last[key] || 0) < 20000) return; q2Last[key] = Date.now();
+    const before = {}; Pix.Q2_IDS.forEach(id => before[id] = q2Ready(id));
+    let r; try{ r = await B.rpc("quest2_tick", { p_task: task, p_ref: String(ref || "").slice(0, 20) }); }catch(e){ return; }
+    q2Set(r); q2ToastReady(before); qsCardRefresh(); }
+  async function q2Poke(){ if(!Q2.on) return; const before = {}; Pix.Q2_IDS.forEach(id => before[id] = q2Ready(id));
+    await q2Load(); q2ToastReady(before); qsCardRefresh(); }
+  async function q2Boot(){ await q2Load(); qsCardRefresh(); if(Q2.on) q2Tick("day"); }
+  function q2CardHtml(){
+    if(!Q2.on || q2GotCount() >= Pix.Q2_IDS.length) return "";
+    const ready = Pix.Q2_IDS.find(q2Ready);
+    const show = ready || Pix.Q2_IDS.find(id => !(Q2.cats[id] && Q2.cats[id].got)) || "q2star";
+    const c = Q2.cats[show] || { p: 0, need: 1 };
+    return `<button class="box qsCard q2Card ${ready ? "ready" : ""}" id="q2Card"><span class="qsCc ${ready ? "" : "lock"}">${sprite(show, "happy")}</span>
+      <span class="qsCx"><b>成就任務貓</b><i>${ready ? `「${Pix.Q2_META[ready][0]}」可以領了！` : `做成就拿限定貓咪・已領 ${q2GotCount()}/${Pix.Q2_IDS.length} 隻`}</i>
+      <span class="qsDots">${Pix.Q2_IDS.map(id => `<em class="${Q2.cats[id] && Q2.cats[id].got ? "on" : ""}">${sprite(id, "normal")}</em>`).join("")}<small>${ready ? "可領取" : `${Pix.Q2_META[show][0]} ${c.p}/${c.need}`}</small></span></span></button>`;
+  }
+  async function q2Open(){
+    if(document.querySelector(".q2Modal")) return;
+    const o = modal(`<div class="qsBox"><div class="qsLoad">${icon("paw")}<span>讀取中…</span></div></div>`, "q2Modal");
+    await q2Load(); if(!o.isConnected) return;
+    if(!Q2.on){ o.remove(); toast("成就任務準備中，過幾天再來看看～"); return; }
+    q2Paint(o);
+  }
+  function q2Paint(o){
+    const box = o.querySelector(".cmBox");
+    box.innerHTML = `<div class="qsBox"><button class="qsX" aria-label="關閉">×</button>
+      <div class="qsHd"><span class="qsCat">${sprite("q2star", "happy")}</span>
+        <div class="qsHt"><span class="qsTag">成就任務</span><b>成就任務貓</b><i>每隻貓一個成就，達成就能領回家</i></div></div>
+      <div class="qsList">${Pix.Q2_IDS.map(id => { const c = Q2.cats[id] || { p: 0, need: 1, got: false };
+        const meta = Pix.Q2_META[id]; const task = id === "q2star" && Q2.solo ? "寫 10 張記事" : meta[1]; const hint = id === "q2star" && Q2.solo ? "記事本 → 記事" : meta[2];
+        return `<div class="qsT ${c.got ? "ok" : ""}"><span class="q2Ic">${sprite(id, c.got ? "happy" : "normal")}</span>
+          <span class="qsTx"><b>${meta[0]}</b><i>${task}・${hint}</i>
+          <span class="q2Bar"><i style="width:${Math.round(c.p / c.need * 100)}%"></i></span></span>
+          <span class="qsN">${c.got ? icon("check", { G: "#5fb4f0" }) : c.p >= c.need ? `<button class="btn q2Go" data-q2c="${id}">領取</button>` : `${c.p}/${c.need}`}</span></div>`; }).join("")}</div>
+      <div class="qsTip">每個人自己集・一直都能領・領到後到「設定 → 我的貓」換上</div></div>`;
+    box.querySelector(".qsX").addEventListener("click", () => o.remove());
+    box.querySelectorAll("[data-q2c]").forEach(b => b.addEventListener("click", async () => { const id = b.dataset.q2c; b.disabled = true;
+      let r; try{ r = await B.rpc("quest2_claim", { p_cat: id }); }catch(e){ r = null; }
+      if(!r || !r.ok){ b.disabled = false; toast(r && r.error === "not_done" ? "還沒達成喔" : "領取失敗，請再試一次"); await q2Load(); q2Paint(o); return; }
+      if(Q2.cats[id]) Q2.cats[id].got = true; o.remove(); qsCardRefresh(); q2Reveal(id); }));
+  }
+  function q2Reveal(id){
+    const ov = document.createElement("div"); ov.className = "qsRev";
+    ov.innerHTML = `<div class="qsRvFlake">${icon("paw")}</div><div class="qsRvFlash"></div>
+      <div class="qsRvCat"><span>${sprite(id, "wave")}</span></div><div class="qsRvSp">${Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--d:${(i % 3) * .12}s"></i>`).join("")}</div>
+      <div class="qsRvTx"><small>成就達成</small><b>${esc(CNAME[id] || "")}</b><span>來到你的小窩了！</span>
+        <button class="btn qsGo" id="q2Wear">馬上換上</button><button class="btn sub" id="q2Later">之後再說（設定 → 我的貓）</button></div>`;
+    document.body.appendChild(ov); SFX.level && setTimeout(() => SFX.level(), 1300);
+    const close = () => { ov.classList.add("out"); setTimeout(() => ov.remove(), 260); if(route === "settings") render(); };
+    ov.querySelector("#q2Wear").addEventListener("click", async () => { SFX.select && SFX.select(); await wearCat(id); toast(`${sprite(id, "happy")} 換上「${esc(CNAME[id] || "")}」了！`); close(); });
+    ov.querySelector("#q2Later").addEventListener("click", () => { SFX.tap(); close(); });
   }
   let pcShown = false;
   // 開過但還沒看到開箱結果（例如開到一半關掉 app）：下次再演一次，顏色還是同一個
@@ -5045,16 +5117,21 @@ const App = (function(){
         + [...new Set(pcOwned().concat(Pix.isPc(me.cat) ? [me.cat] : []))].map(c=>`<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${PC.all ? Pix.PC_N[+c.slice(2)-1] : "乞丐貓"}</i></button>`).join("")
         + (PC.ok && !PC.all && !PC.col ? `<button class="svPk lock" data-pcg="1">${sprite("pc1","normal")}<i>禮物盒</i></button>` : "")
         + (QS.got ? Pix.QN_IDS.map((c, i) => `<button class="${pick===c?"on":""} svPk qnPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.QN_COL[i][0]}</i></button>`).join("")
-          : Pix.isQn(pick) ? `<button class="on svPk qnPk" data-c="${pick}">${sprite(pick,"normal")}<i>女王</i></button>` : QS.on ? `<button class="svPk lock qnPk" data-qs="1">${sprite("qn1","normal")}<i>任務限定</i></button>` : "");
+          : Pix.isQn(pick) ? `<button class="on svPk qnPk" data-c="${pick}">${sprite(pick,"normal")}<i>女王</i></button>` : QS.on ? `<button class="svPk lock qnPk" data-qs="1">${sprite("qn1","normal")}<i>任務限定</i></button>` : "")
+        + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
+            ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
+            : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();}));
       const lk=pk.querySelector("[data-sv]"); if(lk) lk.addEventListener("click", ()=>{ SFX.tap(); svDeclined = true; svForm(false); });
       const pg=pk.querySelector("[data-pcg]"); if(pg) pg.addEventListener("click", ()=>{ SFX.tap(); pcGiftOpen(true); });
       const qg=pk.querySelector("[data-qs]"); if(qg) qg.addEventListener("click", ()=>{ SFX.tap(); questOpen(); });
+      pk.querySelectorAll("[data-q2]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); q2Open(); }));
       const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
     bdSetBox(); bdLoad().then(()=>{ if($("pk")) drawPk(); bdSetBox(); });
     giftLoad().then(()=>{ if($("pk")) drawPk(); });
     pcLoad().then(()=>{ if($("pk")) drawPk(); });
     qsLoad().then(()=>{ if($("pk")) drawPk(); });
+    q2Load().then(()=>{ if($("pk")) drawPk(); });
     drawPk(); svLoad().then(()=>{ if($("pk")) drawPk(); const sb=$("svSet"); if(sb) sb.classList.toggle("hidden", !(SV.on && !SV.done)); });
     $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); try{ await B.updateMe({name:n,cat:pick}); }catch(e){} B.track({name:n,cat:pick}); lastHdr=""; renderHeader(); toast(`${sprite(pick,"wave")} 已儲存！`); });
     const svo=$("svOpen"); if(svo) svo.addEventListener("click", ()=>{ SFX.select(); svDeclined = true; svForm(false); });

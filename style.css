@@ -5797,3 +5797,11 @@ body.dockKb .mnSh{max-height:calc(calc(100dvh / var(--z,1)) - var(--dockH,300px)
 .crFeel{font-weight:400;font-size:13px;padding:1px 8px;border:2px solid #5a3b2e;background:#fff3c4;color:#5a3b2e}
 .crFeel.burst{background:#ffd2bf}.crFeel.soft{background:#f3dcfb}
 .crTabs::after{content:"";flex:0 0 2px}
+.q2Card .qsDots em svg{width:22px;height:22px;display:block}
+.q2Card .qsDots em{opacity:.45}
+.q2Card .qsDots em.on{opacity:1}
+.q2Ic{flex:0 0 auto;width:44px;height:44px}
+.q2Ic svg{width:100%;height:100%;display:block}
+.q2Bar{display:block;height:8px;background:#e9e2f2;border:1.5px solid #8f7ce8;margin-top:4px;max-width:220px}
+.q2Bar i{display:block;height:100%;background:linear-gradient(90deg,#5fb4f0,#9fdcff);transition:width .4s}
+.q2Go{padding:6px 12px;font-size:13px}

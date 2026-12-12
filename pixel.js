@@ -293,9 +293,29 @@ const PC_IDS = Array.from({length:12}, (_, i) => "pc" + (i + 1));   // 乞丐貓
 const PC_N = ["奶油","橘子","灰灰","雪白","可可","黑糖","虎斑","蜜桃","檸檬","薄荷","天空","薰衣草"];
 const isPc = c => /^pc([1-9]|1[0-2])$/.test(c || "");
 PC_IDS.forEach((id, i) => { CNAME[id] = "乞丐貓・" + PC_N[i]; });
-const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
+// ---- 成就任務貓（update_112）：星空貓／彩虹貓／電競貓／金幣貓，做任務領取 ----
+const Q2_IDS = ["q2star","q2rainbow","q2game","q2gold"];
+const Q2_META = {q2star:["星空貓","在聊天室傳 50 則訊息","訊息和貼圖都算，傳了就會自己累積"], q2rainbow:["彩虹貓","來小窩報到 7 天","每天打開 App 就會自動報到"], q2game:["電競貓","玩遊戲 20 次","每次隔 3 分鐘以上才算新的一次"], q2gold:["金幣貓","存錢到撲滿 5 次","記事本 → 存錢"]};
+const Q2_PAL = {
+  q2star:   {O:'#1c2350',Y:'#2b3566',S:'#232c58',D:'#252f5e',P:'#8f7ce8',E:'#ffd45c',H:'#fff6c8',B:'#7a6fd0',N:'#e88aa8',M:'#aab4e8',W:'#3d4a85',K:'#ff8fab',T:'#9fdcff',G:'#ffe27a',L:'#c8d4ff'},
+  q2rainbow:{O:'#5a4a63',Y:'#fffaf2',S:'#f2b8c6',D:'#f6e3d8',P:'#f6b2bf',E:'#2b1d18',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#5a4a63',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff','1':'#ff8fab','2':'#ffb36b','3':'#ffe27a','4':'#8fe3a8','5':'#7fc4ff','6':'#b79bff'},
+  q2game:   {O:'#1d1a22',Y:'#3a3542',S:'#2c2833',D:'#2f2a36',P:'#5ff2e0',E:'#5ff2e0',H:'#ffffff',B:'#ff6fd8',N:'#ff6fd8',M:'#9a92a8',W:'#4a4457',K:'#ff6fd8',T:'#7fc4ff',C:'#5ff2e0',X:'#ff6fd8'},
+  q2gold:   {O:'#7a5a1e',Y:'#f2c14e',S:'#d99a2b',D:'#e8b23e',P:'#f6b2bf',E:'#4a3310',H:'#fff6c8',B:'#f0a08a',N:'#d96a4a',M:'#7a5a1e',W:'#ffe9a8',K:'#ec5f7e',T:'#7fc4ff',G:'#c98a1e',L:'#fff3b0'},
+};
+Q2_IDS.forEach(id => { CNAME[id] = Q2_META[id][0]; });
+const isQ2 = c => Q2_IDS.includes(c);
+function q2Mark(c, rows){
+  rows = rows.map(r=>[...r]);
+  const put=(x,y,ch)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]=ch; };
+  if(c==="q2star"){ [[5,4],[16,4],[8,12],[17,13],[6,15],[13,10],[4,10]].forEach(([x,y])=>{ put(x,y,'G'); put(x-1,y,'L'); put(x+1,y,'L'); put(x,y-1,'L'); put(x,y+1,'L'); }); }
+  if(c==="q2rainbow"){ const seq=['1','2','3','4','5','6']; rows.forEach((r,y)=>{ r.forEach((ch,x)=>{ if(ch==='S') rows[y][x]=seq[y%6]; else if(y>=11 && ch==='Y') rows[y][x]=seq[(y-11)%6]; }); }); }
+  if(c==="q2game"){ for(let x=4;x<=16;x++) put(x,3,'C'); [4,5,6].forEach(y=>{ put(2,y,'C'); put(3,y,'X'); put(17,y,'X'); put(18,y,'C'); }); put(16,8,'C'); put(17,8,'C'); put(17,9,'C'); }
+  if(c==="q2gold"){ [[10,3],[11,3],[9,4],[12,4],[9,5],[12,5],[10,6],[11,6]].forEach(([x,y])=>put(x,y,'G')); put(10,4,'L'); put(11,4,'L'); put(10,5,'L'); put(11,5,'L'); }
+  return rows.map(r=>r.join(''));
+}
+const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS, Q2_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
 const PC_YS = [["#efe3d3","#d7c3a8"],["#ffc68c","#f0a060"],["#c9ccd8","#a3a7b9"],["#ffffff","#e4e0ea"],["#a8775e","#8a5e48"],["#4a4452","#37323e"],["#e8c9a0","#b98d5c"],["#ffd6c8","#f4aa96"],["#fff0b0","#efd36c"],["#cdeedd","#9fd5bc"],["#d2e6fb","#9fc4ec"],["#e2d8f6","#bcaee6"]];
-const palOf = c => c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : PAL[c];
+const palOf = c => c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQ2(c) ? Q2_PAL[c] : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : PAL[c];
 function siameseMark(rows){
   rows = rows.map(r=>[...r]);
   const put=(x,y)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]='S'; };
@@ -306,9 +326,10 @@ function siameseMark(rows){
   return rows.map(r=>r.join(''));
 }
 function baseSit(c, face){
-  let r = setEyes(c==="black"||c==="calico"||c==="cow"||c==="siamese" ? plain(sit) : sit, face);
+  let r = setEyes(c==="black"||c==="calico"||c==="cow"||c==="siamese"||c==="q2star"||c==="q2game"||c==="q2gold" ? plain(sit) : sit, face);
   if(c==="white"||c==="calico"||c==="cow") r = calicoize(r);
   if(c==="siamese") r = siameseMark(r);
+  if(isQ2(c)) r = q2Mark(c, r);
   if(c==="star") r = starMark(r);
   return r;
 }
@@ -429,4 +450,4 @@ ICON.cup = ["O.....O","OWWWWWO","OKKKKKO","OKWKKKO",".OKKKO.","..OKO..","...O...
 ICON.horn = ["........OO","......OOKO","....OOYYKO","OOOOYYYYKO","OKKYYYYYKO","OOOOYYYYKO","....OOYYKO","......OOKO","........OO"];
 ICON.snow = ["....O....",".O..O..O.","..O.O.O..","...OOO...","OOOOOOOOO","...OOO...","..O.O.O..",".O..O..O.","....O...."];   // 雪花（任務卡）
 ICON.yarn = ["..OOOOO..",".OKKWKKO.","OKWKKWKKO","OKKWKKWKO","OWKKWKKKO","OKWKKWKWO",".OKKWKKO.","..OOOOOO.","......OOO"];   // 毛線球
-const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn };
+const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2 };
