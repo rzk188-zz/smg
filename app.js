@@ -192,6 +192,7 @@ const App = (function(){
     let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
     let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 30;   // 音量 0–100，預設 30
     let frame = null, interacted = false, fab = null, pop = null;
+    let audible = false, mutedAuto = false, pState = -1, fbTimer = null;   // 自動播放狀態：audible=已確認有聲播放；mutedAuto=被擋後靜音先播，等互動開聲
     const cmd = (func, args) => { try{ if(frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"command", func, args:args||[]}), "https://www.youtube.com"); }catch(e){} };
     function ensureFrame(){
       if(frame) return frame;
@@ -202,16 +203,39 @@ const App = (function(){
       frame.setAttribute("aria-hidden", "true");
       frame.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;z-index:-1";
       document.body.appendChild(frame);
-      // 播放器還沒 ready 時指令會被吃掉，載入後補送幾次音量＋播放
-      frame.addEventListener("load", () => { [300, 1200, 3000].forEach(t => setTimeout(() => { if(on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); } }, t)); });
+      // 播放器還沒 ready 時指令會被吃掉，載入後訂閱狀態事件並補送播放指令
+      frame.addEventListener("load", () => { listen(); [300, 1200].forEach(t => setTimeout(() => tryPlay(), t)); });
       return frame;
     }
+    const listen = () => { try{ if(frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"listening", id:1, channel:"widget"}), "https://www.youtube.com"); }catch(e){} };
     window.addEventListener("message", e => {
       if(e.origin !== "https://www.youtube.com" || !frame || e.source !== frame.contentWindow) return;
       let d = e.data; try{ if(typeof d === "string") d = JSON.parse(d); }catch(_){ return; }
-      if(d && d.event === "onReady" && on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); }
+      if(!d) return;
+      if(d.event === "onReady"){ listen(); tryPlay(); }
+      else if(d.event === "onStateChange"){ pState = d.info; noteState(); }
+      else if(d.event === "infoDelivery" && d.info){ if(typeof d.info.playerState === "number") pState = d.info.playerState; noteState(d.info); }
     });
-    function play(){ if(!on || !interacted || document.hidden) return; ensureFrame(); cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); }
+    // 依播放器回報判斷：有聲播放中就不用等互動；靜音播放中就等第一次互動開聲
+    function noteState(info){
+      if(pState !== 1) return;   // 1 = playing
+      const muted = info ? !!info.muted : null;
+      if(muted === false){ audible = true; mutedAuto = false; dropTouch(); }
+      else if(muted === true && !interacted){ mutedAuto = true; }
+    }
+    // 最佳努力自動播放：先試有聲；若被瀏覽器擋（沒在播），改靜音先播起來，互動後再開聲
+    function tryPlay(){
+      if(!on || document.hidden || (audible && pState === 1)) return;   // 已有聲播放中就不重複送指令；被暫停（切背景回來）要續播
+      ensureFrame();
+      if(interacted){ cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); return; }
+      cmd("setVolume", [vol]); cmd("playVideo");
+      clearTimeout(fbTimer);
+      fbTimer = setTimeout(() => {
+        if(!on || interacted || audible || document.hidden) return;
+        if(pState !== 1){ mutedAuto = true; cmd("mute"); cmd("playVideo"); }   // 有聲被擋：靜音自動播放
+      }, 2500);
+    }
+    function play(){ tryPlay(); }
     function pause(){ cmd("pauseVideo"); }
     function paint(){
       const audible = on && vol > 0;
@@ -235,16 +259,14 @@ const App = (function(){
       if(on){ play(); toast("🎵 聖誕背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
       paint(); return on;
     }
-    // 瀏覽器擋自動播放有聲媒體：第一次互動（點按/按鍵）後才建立 iframe 開始播
+    // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時自動開聲
+    const dropTouch = () => { ["pointerdown","keydown","touchstart"].forEach(t => document.removeEventListener(t, firstTouch, true)); };
     const firstTouch = e => {
       if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
-      interacted = true;
-      document.removeEventListener("pointerdown", firstTouch, true);
-      document.removeEventListener("keydown", firstTouch, true);
-      play();
+      interacted = true; dropTouch();
+      if(on && !document.hidden){ ensureFrame(); cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); }
     };
-    document.addEventListener("pointerdown", firstTouch, true);
-    document.addEventListener("keydown", firstTouch, true);
+    ["pointerdown","keydown","touchstart"].forEach(t => document.addEventListener(t, firstTouch, true));
     document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
     // 主畫面角落的快速開關（左下、導覽列上方）：點按展開小面板（開關＋音量滑桿），點外面收起
     fab = document.createElement("button");
@@ -266,6 +288,7 @@ const App = (function(){
     document.body.appendChild(fab);
     document.body.appendChild(pop);
     paint();
+    if(on) tryPlay();   // 一進來就播（最佳努力；被擋會靜音先播、互動後開聲）
     return { get on(){ return on; }, get vol(){ return vol; }, toggle, paint, setVol };
   })();
 
@@ -4940,7 +4963,7 @@ const App = (function(){
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
       <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button></div>
-      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">聖誕背景音樂，進小窩點一下畫面就會開始播，循環播放。切到背景會自動暫停，回來繼續播。左下角的 🎵 按鈕也能快速開關和調音量。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
+      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">聖誕背景音樂，進小窩就會開始播、循環播放；若瀏覽器擋住，點一下畫面就會出聲。切到背景會自動暫停，回來繼續播。左下角的 🎵 按鈕也能快速開關和調音量。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
