@@ -5683,3 +5683,8 @@ body.dockKb .mnSh{max-height:calc(calc(100dvh / var(--z,1)) - var(--dockH,300px)
 .lmInfoT i{font-style:normal;font-size:13px;opacity:.8}
 .lmInfoT em{font-style:normal;font-size:12px;opacity:.65}
 .lmInfo .lmG{width:auto;text-decoration:none;flex:none;padding:9px 12px;font-size:14px}
+.lmBadge{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;max-width:calc(100% - 130px);background:rgba(255,250,242,.9);border:3px solid var(--line);border-radius:16px;box-shadow:3px 3px 0 var(--shadow);padding:7px 18px 8px;text-align:center;pointer-events:none;display:flex;flex-direction:column;gap:1px}
+.lmBadge b{font-weight:400;font-size:27px;letter-spacing:1px;line-height:1.15;white-space:nowrap}
+.lmBadge b.sm{font-size:17px;white-space:normal}
+.lmBadge i{font-style:normal;font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lmBadge.clickable{pointer-events:auto;cursor:pointer;background:var(--pinkL)}

@@ -973,7 +973,18 @@ const App = (function(){
     const w = el.clientWidth, h = el.clientHeight, px = (ax==null ? w/2 : ax), py = (ay==null ? h/2 : ay);
     const wx = LM.cx + (px - w/2), wy = LM.cy + (py - h/2), s = Math.pow(2, nz - LM.z);
     LM.cx = wx*s - (px - w/2); LM.cy = wy*s - (py - h/2); LM.z = nz; lmDraw(); }
-  function lmInfo(){ const box = $("lmInfo"); if(!box) return; const p = partner(), pr = locPartnerRow();
+  function lmBadge(){ const bd = $("lmBadge"); if(!bd) return; const p = partner(), pr = locPartnerRow();
+    const mineOn = !!(LOC.mine && LOC.mine.sharing), themOn = !!(pr && pr.sharing && pr.lat != null);
+    bd.classList.remove("clickable"); bd.onclick = null;
+    if(!p){ bd.style.display = "none"; return; }
+    bd.style.display = "";
+    if(themOn && LOC.myPos){ const stale = Date.now() - new Date(pr.updated_at).getTime() > 10*60*1000;
+      bd.innerHTML = `<b>相距 ${locDistTxt(locDistM(LOC.myPos, pr))}</b><i>${esc(p.name)}・${stale ? "最後位置・" : ""}${locAgoTxt(pr.updated_at)}${mineOn ? "" : "・以你的最後位置計算"}</i>`; }
+    else if(themOn){ bd.classList.add("clickable");
+      bd.innerHTML = `<b class="sm">開啟你的定位就能看到距離</b><i>${esc(p.name)}・${locAgoTxt(pr.updated_at)}・點我開啟</i>`;
+      bd.onclick = async ()=>{ SFX.tap(); await locEnable(); lmFit(); lmDraw(); lmInfo(); }; }
+    else { bd.innerHTML = `<b class="sm">對方還沒開啟定位分享</b><i>${mineOn ? "你的位置分享中，ta 開啟後就看得到距離" : "兩個人都開啟才看得到彼此的距離"}</i>`; } }
+  function lmInfo(){ const box = $("lmInfo"); if(!box) return; lmBadge(); const p = partner(), pr = locPartnerRow();
     const mineOn = !!(LOC.mine && LOC.mine.sharing), themOn = !!(pr && pr.sharing && pr.lat != null);
     let main = "", sub = "";
     if(p && themOn){ const stale = Date.now() - new Date(pr.updated_at).getTime() > 10*60*1000;
@@ -989,6 +1000,7 @@ const App = (function(){
   function viewLocMap(v){
     v.innerHTML = `<div class="locPage"><div class="gtop"><button class="btn sub" id="lmBack">◀ 回小窩</button><span class="gname">我們在哪 📍</span></div>
       <div class="box lmMap" id="lmMap"><div class="lmTiles" id="lmTiles"></div><div class="lmMks" id="lmMks"></div>
+      <div class="lmBadge" id="lmBadge"></div>
       <div class="lmCtl"><button id="lmZin" aria-label="放大">＋</button><button id="lmZout" aria-label="縮小">－</button><button id="lmFit" aria-label="回到我們" title="回到我們">◎</button></div>
       <div class="lmAttr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div></div>
       <div class="box lmInfo" id="lmInfo"></div></div>`;
@@ -997,7 +1009,7 @@ const App = (function(){
     $("lmZout").addEventListener("click", ()=>{ SFX.tap(); lmZoom(-1); });
     $("lmFit").addEventListener("click", ()=>{ SFX.tap(); lmFit(); lmDraw(); });
     const el = $("lmMap"), ptrs = new Map(); let pinchD = 0;
-    el.addEventListener("pointerdown", e=>{ if(e.target.closest(".lmCtl,.lmAttr")) return;
+    el.addEventListener("pointerdown", e=>{ if(e.target.closest(".lmCtl,.lmAttr,.lmBadge.clickable")) return;
       try{ el.setPointerCapture(e.pointerId); }catch(err){} ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
       if(ptrs.size === 2){ const a = [...ptrs.values()]; pinchD = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); } });
     el.addEventListener("pointermove", e=>{ const prev = ptrs.get(e.pointerId); if(!prev) return;
