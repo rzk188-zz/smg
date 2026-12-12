@@ -152,7 +152,7 @@ const IME = (function(){
 
   // ---------- 拼音／粵拼／日文（12/10）：打羅馬字母，跟注音一樣選字 ----------
   // 拼音直接借注音字典（拼音一個音＝注音一個音，不分聲調）；粵拼、日文、繁轉簡各自另外的字典（ime/，用到才下載）
-  const LANGS = { zh:{ n:"注音", s:"注" }, py:{ n:"拼音", s:"拼" }, yue:{ n:"粵拼", s:"粵" }, ja:{ n:"日本語", s:"あ" }, en:{ n:"English", s:"ABC" }, kk:{ n:"KK 音標", s:"KK" } };
+  const LANGS = { zh:{ n:"注音", s:"注" }, py:{ n:"拼音", s:"拼" }, yue:{ n:"粵拼", s:"粵" }, ja:{ n:"日本語", s:"あ" }, en:{ n:"English", s:"ABC" } };
   const ROM = m => m === "py" || m === "yue" || m === "ja";
   function langsOn(){ let v = String(LS_.get("mw_kbLangs") || "zh,en").split(",").filter((x, i, a) => LANGS[x] && a.indexOf(x) === i); if(!v.length) v = ["zh", "en"]; return v; }
   const wantHans = () => LS_.get("mw_kbHans") === "1";
@@ -316,7 +316,7 @@ const IME = (function(){
   function mount(root, opt){
     imeBase = String(opt.dictUrl || "").replace(/[^/]*$/, "");
     const LL = () => opt.plain ? ["zh", "en"] : langsOn();   // 打字遊戲只用注音、英文
-    const TEXT = m => m === "zh" || m === "en" || m === "kk" || ROM(m);
+    const TEXT = m => m === "zh" || m === "en" || ROM(m);
     const RS = { raw: "" };   // 拼音／粵拼／日文：打了還沒選的字母
     let mode = opt.startMode === "en" ? "en" : (LL().includes("zh") ? "zh" : LL()[0]), shift = false, caps = !!opt.startCaps, lastText = mode, pickTab = "recent", kaoCat = null, assoc = null, lastShiftAt = 0, lastSpaceAt = 0;
     const pref = k => (opt.prefs && opt.prefs()[k]);
@@ -504,7 +504,7 @@ const IME = (function(){
         }
         const canPaste = !opt.plain && !!(navigator.clipboard && navigator.clipboard.readText);   // opt.plain：打字遊戲用，沒有貼上、語音、表情
         const gear = opt.settings ? `<button class="sysk setk${LS_.get("mw_kbSetSeen")?"":" new"}" aria-label="鍵盤設定">${art("gear")}<span>設定</span></button>` : "";
-        const idle = `${gear}<span class="hint">${ROM(mode) ? (ENG[mode].ready() ? ({ py:"打拼音，空白鍵選第一個", yue:"打粵拼，唔使打聲調", ja:"ローマ字で入力" })[mode] : "字典載入中…") : dictReady ? (mode==="zh"?"免聲調也能打":mode==="en"?"⇧ 點兩下＝大寫鎖定":mode==="kk"?"KK 音標，點符號直接打":"") : "字典載入中…"}</span>${mode==="py"||mode==="yue" ? `<button class="sysk hansk">${wantHans()?"簡體":"繁體"}</button>` : ""}${canPaste?`<button class="sysk pastek">📋 貼上</button>`:""}${opt.toSys?`<button class="sysk syskb">📱 手機鍵盤</button>`:""}${opt.hide?`<button class="sysk hidek">收起 ▾</button>`:""}`;
+        const idle = `${gear}<span class="hint">${ROM(mode) ? (ENG[mode].ready() ? ({ py:"打拼音，空白鍵選第一個", yue:"打粵拼，唔使打聲調", ja:"ローマ字で入力" })[mode] : "字典載入中…") : dictReady ? (mode==="zh"?"免聲調也能打":mode==="en"?"⇧ 點兩下＝大寫鎖定":"") : "字典載入中…"}</span>${mode==="py"||mode==="yue" ? `<button class="sysk hansk">${wantHans()?"簡體":"繁體"}</button>` : ""}${canPaste?`<button class="sysk pastek">📋 貼上</button>`:""}${opt.toSys?`<button class="sysk syskb">📱 手機鍵盤</button>`:""}${opt.hide?`<button class="sysk hidek">收起 ▾</button>`:""}`;
         if(candEl._idle !== idle){ candEl.innerHTML = idle; candEl._idle = idle; } else if(!candEl.querySelector(".hint")) candEl.innerHTML = idle;
         { const h = candEl.querySelector(".hint"); if(h){ h.style.visibility = ""; requestAnimationFrame(() => { if(h.isConnected && h.scrollWidth > h.clientWidth + 1) h.style.visibility = "hidden"; }); } }   // 位置不夠放整句提示就不顯示（不要只剩「免…」）
         if(moreEl) moreEl.hidden = true;
@@ -612,9 +612,6 @@ const IME = (function(){
         h += EN_ROWS.map((r,i)=>`<div class="row r${i}">${i===2?key(caps?"⇪":"⇧","fn"+(up?" on":"")+(caps?" caps":""),"shift"):""}${[...r].map((k,j)=>key(up?k.toUpperCase():k, "", "", undefined, ALT_EN[i][j]||null)).join("")}${i===2?key(KS()==="ios"?IOS_IC.back:"⌫","fn","back"):""}</div>`).join("");
       } else if(ROM(mode)){   // 拼音／粵拼／日文：字母鍵盤，左下是分隔號（日文是長音 ー）
         h += EN_ROWS.map((r,i)=>`<div class="row r${i}">${i===2?key(mode==="ja"?"ー":"分隔","fn"+(mode==="ja"?"":" sep"),"romsep","'"):""}${[...r].map((k,j)=>key(k, "", "", undefined, ALT_EN[i][j]||null)).join("")}${i===2?key(KS()==="ios"?IOS_IC.back:"⌫","fn","back"):""}</div>`).join("");
-      } else if(mode==="kk"){   // KK 音標：點符號直接打（雙母音、tʃ／dʒ 整顆鍵一次出）
-        const KK_ROWS = [["i","ɪ","e","ɛ","æ","a","ɑ","ɔ","o","ʊ"],["u","ʌ","ə","ɚ","ɝ","aɪ","aʊ","ɔɪ","eɪ","oʊ"],["p","b","t","d","k","g","f","v","θ","ð"],["s","z","ʃ","ʒ","tʃ","dʒ","m","n","ŋ","l"],["r","w","j","h","ˈ","ˌ","ː","[","]","."]];
-        h += KK_ROWS.map((r,i)=>`<div class="row r${i}">${r.map(k=>key(esc(k), "", "symk", k)).join("")}${i===4?key(KS()==="ios"?IOS_IC.back:"⌫","fn","back"):""}</div>`).join("");
       } else if(mode==="sym"){
         const P = SYM_PAGES[lastText==="en" ? "en" : "zh"][symPage ? 1 : 0];
         h += P.map((r,i)=>`<div class="row r${i}">${i===2?key(symPage?"123":"#+=","fn sw sympg","sympg"):""}${r.map(k=>key(esc(k), "", "symk", k)).join("")}${i===2?key("⌫","fn","back"):""}</div>`).join("");

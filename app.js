@@ -1838,8 +1838,8 @@ const App = (function(){
     const vs = root.querySelector("[data-kbvol]"); if(vs) vs.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kbvol", b.dataset.v); vs.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); SFX.kb("key"); setTimeout(()=>SFX.kb("key"), 120); }));
   }
   const KB_TOGS = [["mw_kbvib","按鍵震動"],["mw_kbpop","按鍵放大預覽"],["mw_kbsmart","智慧觸控（猜下一個注音）"],["mw_kbhint","微微提示下一個注音"],["mw_kbnum","長按第一排打數字"]];
-  /* 鍵盤的輸入法（12/10）：注音、拼音、粵拼、日文、英文、KK 音標，可以開好幾個（ime.js 讀 mw_kbLangs、mw_kbHans） */
-  const KB_LANGS = [["zh","注","注音"],["py","拼","拼音"],["yue","粵","粵拼"],["ja","あ","日文"],["en","A","英文"],["kk","KK","KK 音標"]];
+  /* 鍵盤的輸入法（12/10）：注音、拼音、粵拼、日文、英文，可以開好幾個（ime.js 讀 mw_kbLangs、mw_kbHans） */
+  const KB_LANGS = [["zh","注","注音"],["py","拼","拼音"],["yue","粵","粵拼"],["ja","あ","日文"],["en","A","英文"]];
   const kbLangs = () => { const v = String(store.get("mw_kbLangs") || "zh,en").split(",").filter(x => KB_LANGS.some(l => l[0] === x)); return v.length ? v : ["zh","en"]; };
   function kbQuickSettings(host, close, redraw){
     const KST = [["meow","喵喵",["#fff0f3","#fff","#f28ba3"]],["ios","像 iPhone",["#d1d4da","#fff","#0a7aff"]],["android","像 Android",["#eef0f6","#fff","#0b57d0"]]];
