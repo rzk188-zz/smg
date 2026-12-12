@@ -3655,7 +3655,7 @@ const App = (function(){
     if(!live) return "";
     return `<div class="svGift nwGift" data-gk="${esc(n.gift)}">${sprite(n.gift,"wave")}<div><b>限定「${esc(CNAME[n.gift]||"")}」送給你！</b><small class="nwGs">正在送到你的小窩…</small></div></div><button class="btn sub nwWear hidden" data-wear="${esc(n.gift)}" style="width:100%;margin:-4px 0 4px">馬上換上</button>`;
   }
-  function newsHtml(n){ return `<div class="nwItem"><div class="nwHd"><span class="nwI">${icon(n.icon||"star")}</span><b>${esc(n.title)}</b><i>${esc(n.date||"")}</i></div><ul>${n.items.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>${giftHtml(n)}</div>`; }
+  function newsHtml(n){ return `<div class="nwItem"><div class="nwHd"><span class="nwI">${icon(n.icon||"star")}</span><b>${esc(n.title)}</b><i>${esc(n.date||"")}</i></div>${n.img?`<img class="nwImg" src="${esc(n.img)}" alt="" loading="lazy" onerror="this.remove()">`:""}<ul>${n.items.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>${giftHtml(n)}</div>`; }
   function newsGifts(o){
     o.querySelectorAll(".nwGift").forEach(async box=>{
       const k = box.dataset.gk, ok = await giftClaim(k), sm = box.querySelector(".nwGs"), w = o.querySelector(`[data-wear="${k}"]`);

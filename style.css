@@ -1218,6 +1218,7 @@ body[data-kbsize="l"] .ime .k{height:59px}body[data-kbsize="l"] .ime .kv{font-si
 .nwHd b{font-weight:400;font-size:16px;flex:1}
 .nwHd i{font-style:normal;font-size:12px;color:var(--muted)}
 .nwI{width:22px;height:22px;display:inline-flex}.nwI svg{width:100%;height:100%}
+.nwImg{width:100%;height:auto;display:block;border-radius:10px;margin-top:8px}
 .nwItem ul{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.6}
 /* 海戰貓貓 */
 .bsGrid button{position:relative}

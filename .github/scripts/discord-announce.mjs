@@ -140,6 +140,9 @@ function payloadFor(entry, index) {
         url: "https://meow.haowan.pro/",
         description: items.map((line) => `• ${line}`).join("\n"),
         color: 0xff8fab, // 粉紅
+        ...(entry.img
+          ? { image: { url: /^https?:\/\//.test(entry.img) ? entry.img : "https://meow.haowan.pro/" + String(entry.img).replace(/^\//, "") } }
+          : {}),
         footer: { text: "喵喵小窩 meow.haowan.pro" },
         ...(entry.date
           ? { fields: [{ name: "日期", value: String(entry.date), inline: true }] }
