@@ -2131,7 +2131,7 @@ const App = (function(){
     o.querySelector("#mvOk").addEventListener("click", ()=>o.remove());
   }
   // ---- 連結裝置：手機＋電腦一起用同一個帳號（需求 docs/link_device.md，後端 link_*）----
-  // 舊裝置：設定 → 換手機 →「連結另一台裝置」產生 6 位數＋QR；新裝置輸入 → 舊裝置按允許 → 新裝置拿到同一個帳號的登入憑證
+  // 舊裝置：設定 → 換手機 →「連結另一台裝置」產生 6 位數；新裝置輸入 → 舊裝置按允許 → 新裝置拿到同一個帳號的登入憑證
   const LINK_KEYS = ["mw_theme","mw_font","mw_anim","mw_wall","mw_sfx","mw_chStyle","mw_tapfx","mw_snow","mw_lobOff","mw_pins","mw_pick_mode",
     "mw_sysKb","mw_kbLangs","mw_kbHans","mw_kb","mw_kbsize","mw_kbline","mw_kbkeya","mw_kbdark","mw_kbvol","mw_kbvib","mw_kbstyle","mw_kbnum","mw_kbhint","mw_caret","mw_kbsnd","mw_kbsmart","mw_kbsfx","mw_kbpop","mw_imeLearn",
     "mw_newsSeen","mw_offSeen","mw_pcSeen","mw_gSeen","mw_kbSetSeen","mw_instHide"];
@@ -2153,7 +2153,7 @@ const App = (function(){
   // 舊裝置：產生數字、等人輸入、問要不要允許
   function linkShow(){
     SFX.tap();
-    const o = modal(`<h3>連結另一台裝置</h3><div class="k lkTip">在另一台裝置（例如電腦）打開喵喵小窩，按<b>「用已登入的裝置連結」</b>，輸入下面的數字；手機也可以直接用相機掃 QR code。</div>
+    const o = modal(`<h3>連結另一台裝置</h3><div class="k lkTip">在另一台裝置（例如電腦）打開喵喵小窩，按<b>「用已登入的裝置連結」</b>，輸入下面的數字。</div>
       <div class="lkBody" id="lkB"><div class="lkWait">${sprite(me.cat || "orange", "loaf")}<div>產生中…</div></div></div>
       <button class="btn sub" id="lkX" style="width:100%;margin-top:10px">取消</button>`, "lkModal");
     const body = o.querySelector("#lkB"); let code = null, exp = 0, done = false, pollT = 0, tickT = 0, asked = false;
@@ -2162,9 +2162,7 @@ const App = (function(){
     o.querySelector("#lkX").addEventListener("click", close);
     o.addEventListener("click", e => { if(e.target === o && !done && code) B.rpc("link_cancel").catch(() => {}); if(e.target === o) stop(); });
     const showCode = () => {
-      const url = location.origin + location.pathname + "?link=" + code;
-      let qr = ""; try{ qr = QR.svg(url, { px: 4, fg: "#3a2a22", bg: "#fffdf7" }); }catch(e){}
-      body.innerHTML = `<div class="lkCode">${linkCodeFmt(code)}</div><div class="lkQr">${qr}</div><div class="lkLeft" id="lkLeft"></div>`;
+      body.innerHTML = `<div class="lkCode">${linkCodeFmt(code)}</div><div class="lkLeft" id="lkLeft"></div>`;
       tickT = setInterval(paintLeft, 1000); paintLeft();
     };
     const paintLeft = () => { const el = o.querySelector("#lkLeft"); if(!el) return; const s = Math.max(0, Math.round((exp - Date.now()) / 1000));
@@ -5796,12 +5794,9 @@ const App = (function(){
       B = makeBackend(cfg);
       me.uid = await B.init();
       const code = new URLSearchParams(location.search).get("join");
-      const lk = new URLSearchParams(location.search).get("link");   // 掃 QR code 進來：連結裝置
-      if(lk){ try{ const u = new URL(location.href); u.searchParams.delete("link"); history.replaceState(null, "", u.pathname + u.search + u.hash); }catch(e){} }
       const mem = await B.membership();
       if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = me.name||mem.name; me.cat = me.cat||mem.cat; await enterNest(false); }
       else onboarding(code||"");
-      if(lk) setTimeout(() => linkJoin(lk), 400);
     }catch(e){
       console.error(e);
       $("view").innerHTML = `<div class="box form"><div class="preview">${sprite("orange","surprised")}</div><h2>連不上小窩</h2><div class="err">${esc(e.message||e)}</div><button class="btn" data-reload="1">再試一次</button>${miniCard()}</div>`; const rl = $("view").querySelector("[data-reload]"); if(rl) rl.addEventListener("click", ()=>location.reload());

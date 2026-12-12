@@ -5395,8 +5395,6 @@ body.compact .famTop .ftC{width:56px}
 .lkTip{margin:0 0 10px;line-height:1.6}
 .lkBody{display:flex;flex-direction:column;align-items:center;gap:10px}
 .lkCode{font-size:40px;letter-spacing:8px;color:var(--ink);background:var(--paper);border:3px solid var(--line);box-shadow:4px 4px 0 var(--shadow);padding:6px 16px 4px 24px;font-variant-numeric:tabular-nums}
-.lkQr{background:#fffdf7;border:3px solid var(--line);padding:4px;line-height:0;box-shadow:4px 4px 0 var(--shadow)}
-.lkQr svg{width:176px;height:176px;image-rendering:pixelated}
 .lkLeft{font-size:13px;color:var(--sub,#8a7466)}
 .lkWait,.lkAsk{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;line-height:1.6;padding:6px 0}
 .lkWait svg,.lkAsk svg{width:84px;height:84px}
