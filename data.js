@@ -87,7 +87,6 @@
     // 定位分享（update_116）：讀同小窩所有人的位置、寫自己的位置
     B.locList = async () => { const { data, error } = await sb.from("member_loc").select("user_id,lat,lng,acc,sharing,updated_at").eq("couple_id", B.coupleId); if (error) throw error; return data || []; };
     B.locUpsert = async (p) => { const row = { user_id: B.uid, couple_id: B.coupleId, lat: p.lat ?? null, lng: p.lng ?? null, acc: p.acc ?? null, sharing: !!p.sharing, updated_at: new Date().toISOString() }; const { error } = await sb.from("member_loc").upsert(row, { onConflict: "user_id" }); if (error) throw error; return row; };
-    // 我的單人區（update_119）：私人資料，只讀寫自己那一列（RLS 也只放行本人）
     B.adminOnline = () => rpcOrThrow("admin_online");   // 記錄「最後上線時間」（後台統計用）
     B.adminDeleteNest = (id) => rpcOrThrow("admin_delete_couple", { p_id: id });
     B.adminRemoveMember = (uid) => rpcOrThrow("admin_remove_member", { p_uid: uid });
@@ -103,6 +102,8 @@
       if (error) { if (/delete_my_couple|function/i.test(error.message || "")) throw new Error("NEED_SQL"); throw error; }
       try { await sb.auth.signOut(); } catch (e) {}
     };
+    // 移除同小窩成員（update_119）：小窩和紀錄留著，只有對方被移出
+    B.removeMember = (uid) => rpcOrThrow("remove_member", { p_uid: uid });
     // 家人模式：自己離開這個家（其他人的資料留著）
     B.leaveNest = async () => {
       const { error } = await sb.rpc("leave_couple");
@@ -394,6 +395,7 @@
     B.locUpsert = async () => { throw new Error("no_loc"); };
     B.deleteNest = async () => call("delnest", { cid: B.coupleId });
     B.leaveNest = async () => call("leavenest", { cid: B.coupleId, uid: B.uid });
+    B.removeMember = async (uid) => call("removemember", { cid: B.coupleId, uid });
     B.deletePhotos = async (rows) => call("delphotos", { cid: B.coupleId, ids: rows.map(r => r.id) });
     B.getState = async (game) => call("get", { cid: B.coupleId, game });
     B.liveGames = async (games, mins) => call("live", { cid: B.coupleId, games, mins });

@@ -2513,6 +2513,24 @@ const App = (function(){
     });
   }
   function askLeaveFam(){ askLeave(); }
+  // 移除同小窩成員（判斷用真實 members，單人畫面切換不影響）
+  function askRemoveMember(m){
+    if(!m) return;
+    SFX.tap();
+    const o = modal(`<h3>要移除「${esc(m.name || "對方")}」嗎？</h3><p>把「${esc(m.name || "對方")}」移出小窩後，ta 就看不到聊天和遊戲了，小窩和紀錄會留著。<br>ta 如果還記得邀請碼，還是可以重新加入。</p>
+      <button class="btn" id="rmGo" style="width:100%">確定移除</button><button class="btn sub" id="rmNo" style="width:100%;margin-top:8px">先不要</button>`);
+    o.querySelector("#rmNo").addEventListener("click", ()=>o.remove());
+    o.querySelector("#rmGo").addEventListener("click", async ()=>{
+      const b = o.querySelector("#rmGo"); b.disabled = true; b.textContent = "移除中…";
+      try{
+        try{ await B.send(`${me.name||"我"} 把 ${m.name||"對方"} 移出了小窩`, "game", me.name, me.cat); }catch(e){}
+        await B.removeMember(m.user_id);
+        members = members.filter(x => x.user_id !== m.user_id);
+        o.remove(); toast(`已經把「${esc(m.name || "對方")}」移出小窩了`); render();
+      }catch(e){ console.error(e); b.disabled = false; b.textContent = "確定移除";
+        toast(/remove_member|function|schema/i.test(String(e && e.message || e)) ? "網站還沒設定好移除功能，請聯絡負責人" : "移除失敗，請檢查網路再試一次", 4000); }
+    });
+  }
   function askDeleteNest(){
     if(isFam() && members.length > 2) return askLeaveFam();
     SFX.tap();
@@ -5114,6 +5132,7 @@ const App = (function(){
       ${lockBox()}
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
+        ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}</b><button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button></div>`).join("")}<div class="k">移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。</div></div>` : ""}
         <div class="delNest">${roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
         </div>`;
     let pick = me.cat||"orange";
@@ -5182,7 +5201,8 @@ const App = (function(){
     $("bTapFx").addEventListener("click", e=>{ const on = store.get("mw_tapfx")==="0"; store.set("mw_tapfx", on ? "1" : "0"); e.target.textContent = on ? "點螢幕特效 開" : "點螢幕特效 關"; toast(on ? "點螢幕會冒出小貓掌" : "點螢幕不會再冒出小貓掌了"); });
     $("bLob").addEventListener("click", e=>{ const off = !lobOff(); try{ localStorage.setItem("mw_lobOff", off ? "1" : "0"); }catch(_){} e.target.textContent = off ? "配對提醒 關" : "配對提醒 開"; toast(off ? "不會再跳出「有喵友在等配對」" : "有喵友在等配對時會提醒你"); lobbyPaint(); });
     { const blv = $("bLeaveNest"); if(blv) blv.addEventListener("click", ()=>askLeave());
-      const bdn = $("bDelNest"); if(bdn) bdn.addEventListener("click", ()=>askDeleteNest()); }
+      const bdn = $("bDelNest"); if(bdn) bdn.addEventListener("click", ()=>askDeleteNest());
+      v.querySelectorAll("[data-rmuid]").forEach(b=>b.addEventListener("click", ()=>askRemoveMember(members.find(m=>m.user_id===b.dataset.rmuid)))); }
     $("bFeedback").addEventListener("click", ()=>askFeedback());
     const bis=$("bInstS"); if(bis) bis.addEventListener("click", doInstall);
     $("bMove").addEventListener("click", copyMove);
