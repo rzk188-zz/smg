@@ -467,7 +467,7 @@ App.registerGame({
         box.querySelector("#tyRankB").addEventListener("click", () => { SFX.tap(); rankLang = lang; rankDev = dev; rank(); });
         setTimeout(() => setKeys(e => { const k = e.key.toLowerCase(); if(k === "enter"){ e.preventDefault(); oneMin(); } else if(k === "l"){ rankLang = lang; rankDev = dev; rank(); } else if(k === "escape") lobby(); }), 900);
         if(st.acc >= 80 && st.n > 0){
-          let r = null, err = ""; try{ r = await ctx.rpc("typing_submit", { p_lang: lang, p_dev: dev, p_n: st.n, p_acc: st.acc }); }catch(e){ err = /typing_/i.test(String(e.message || e)) ? "排行榜還在準備中，等站長更新資料庫" : "連不上排行榜，等一下再試"; }
+          let r = null, err = ""; try{ r = await ctx.rpc("typing_submit", { p_lang: lang, p_dev: dev, p_n: st.n, p_acc: st.acc }); }catch(e){ err = /typing_/i.test(String(e.message || e)) ? "排行榜還在準備中，等負責人更新資料庫" : "連不上排行榜，等一下再試"; }
           const e = el.querySelector("#tyRk"); if(!e) return;
           e.textContent = err || (r && r.ok ? (r.rank ? `全站第 ${r.rank} 名（${DEVS[dev]}）` : "已經記錄") : r && r.why === "time" ? "這次沒有記到排行榜（開始的時間沒對上）" : "這次沒有記到排行榜");
         }
@@ -606,7 +606,7 @@ App.registerGame({
       el.querySelectorAll("[data-kd]").forEach(b => b.addEventListener("click", () => { SFX.tap(); rankDev = b.dataset.kd; rank(); }));
       setKeys(e => { const k = e.key.toLowerCase(); if(k === "escape") lobby(); else if(k === "tab" || k === "arrowleft" || k === "arrowright"){ e.preventDefault(); rankLang = rankLang === "zh" ? "en" : "zh"; rank(); } });
       const L0 = rankLang, D0 = rankDev;
-      let r; try{ r = await ctx.rpc("typing_rank", { p_lang: L0, p_dev: D0 }); }catch(e){ const L = el.querySelector("#tyRL"); if(L) L.innerHTML = monitor(`<div class="tyTerm center"><p>${/typing_/i.test(String(e.message || e)) ? "排行榜還在準備中，等站長更新資料庫" : "讀不到排行榜，等一下再試"}</p></div>`, { face: "cry" }); return; }
+      let r; try{ r = await ctx.rpc("typing_rank", { p_lang: L0, p_dev: D0 }); }catch(e){ const L = el.querySelector("#tyRL"); if(L) L.innerHTML = monitor(`<div class="tyTerm center"><p>${/typing_/i.test(String(e.message || e)) ? "排行榜還在準備中，等負責人更新資料庫" : "讀不到排行榜，等一下再試"}</p></div>`, { face: "cry" }); return; }
       const L = el.querySelector("#tyRL"); if(!L || L0 !== rankLang || D0 !== rankDev || !r) return;
       const top = r.top || [], mine = r.mine, U = LANGS[L0].unit;
       const row = (x, my) => `<div class="tyRk${my ? " me" : ""}${x.rk <= 3 ? " t" + x.rk : ""}"><b class="tyRkN">${x.rk}</b><span class="c">${ctx.sprite(x.cat || cat(), x.rk === 1 ? "love" : "happy")}</span><span class="n">${my ? esc(ctx.me.name) + "（你）" : esc(x.name)}</span><em>${x.s}<small>${U}・${x.a}%</small></em></div>`;

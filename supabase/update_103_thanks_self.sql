@@ -1,8 +1,8 @@
--- 喵喵小窩 更新 103：感謝便利貼改成「贊助者自己貼」（需求：docs/thanks/self_post.md，12/8 站長決定）
---  流程：站長在後台產生「便利貼券」（8 碼）私訊給贊助者 → 對方用券寫便利貼（等站長看）→ 站長通過（可以寫感謝語）才出現在走廊；
+-- 喵喵小窩 更新 103：感謝便利貼改成「贊助者自己貼」（需求：docs/thanks/self_post.md，12/8 負責人決定）
+--  流程：負責人在後台產生「便利貼券」（8 碼）私訊給贊助者 → 對方用券寫便利貼（等負責人看）→ 負責人通過（可以寫感謝語）才出現在走廊；
 --        退回的話那張券可以再用。不記金額、不排名。
 --  表格：thanks_notes 加 status（wait／ok／no）、color（0～4，null＝照 id 算）、by_uid、ticket_id；新表 thanks_tickets、thanks_redeem_fail（輸錯券碼的紀錄）。
---  API（都要登入；admin_* 不是站長小窩 → 例外 not_owner）：
+--  API（都要登入；admin_* 不是負責人小窩 → 例外 not_owner）：
 --    thanks_list()                                      → [{id, name, wish, reply, color, at}]，只有通過的，舊的在前面，最多 500
 --    thanks_redeem(p_code, p_name, p_wish, p_color)     → {ok, id}／{error: bad_code|used|too_long|too_many|slow|bad_color}
 --    thanks_mine()                                      → [{id, name, wish, reply, color, status, at}]，自己用券貼的，新的在前面，最多 20
@@ -84,7 +84,7 @@ language sql stable security definer set search_path = public as $$
     from (select * from thanks_notes where by_uid = auth.uid() order by created_at desc, id desc limit 20) t
 $$;
 
--- 4. 站長：便利貼券
+-- 4. 負責人：便利貼券
 create or replace function public.admin_thanks_ticket_new(p_memo text) returns json
 language plpgsql security definer set search_path = public as $$
 declare A constant text := '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; b bytea; c text; m text := btrim(coalesce(p_memo, '')); v_id bigint; i int;
@@ -122,7 +122,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 5. 站長：審核
+-- 5. 負責人：審核
 create or replace function public.admin_thanks_pending() returns json
 language plpgsql stable security definer set search_path = public as $$
 begin
@@ -148,7 +148,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 6. 站長自己貼／改：add 照舊（status 預設 ok），edit 多一個 p_color（-1＝沒傳、不改）
+-- 6. 負責人自己貼／改：add 照舊（status 預設 ok），edit 多一個 p_color（-1＝沒傳、不改）
 drop function if exists public.admin_thanks_edit(bigint, text, text, text);
 create or replace function public.admin_thanks_edit(p_id bigint, p_name text, p_wish text, p_reply text, p_color int default -1) returns json
 language plpgsql security definer set search_path = public as $$

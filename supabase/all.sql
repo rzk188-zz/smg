@@ -205,7 +205,7 @@ select cron.schedule('meow-truce', '* * * * *', 'select public.truce_tick()');
 select '休戰旗提醒設定完成 🏳️' as result;
 
 -- ======================== update_8_site.sql ========================
--- 喵喵小窩 更新 8：限制整個網站最多幾組小窩＋站長看得到全站用量
+-- 喵喵小窩 更新 8：限制整個網站最多幾組小窩＋負責人看得到全站用量
 -- 到 Supabase → SQL Editor → New query，整段貼上，
 -- 先把下面的 你的邀請碼 換成你們自己的 6 碼邀請碼，再按 Run。
 
@@ -230,11 +230,11 @@ end $$;
 drop trigger if exists couples_limit on public.couples;
 create trigger couples_limit before insert on public.couples for each row execute function public.limit_couples();
 
--- 3. 標記站長那一組（只有這一組看得到全站用量）
+-- 3. 標記負責人那一組（只有這一組看得到全站用量）
 alter table public.couples add column if not exists is_owner boolean not null default false;
 update public.couples set is_owner = true where code = upper('你的邀請碼');
 
--- 4. 全站用量（只回傳給站長那一組）
+-- 4. 全站用量（只回傳給負責人那一組）
 create or replace function public.site_usage() returns json
 language plpgsql security definer set search_path = public, storage as $$
 declare ok boolean; b bigint; n int; mx int;
@@ -329,7 +329,7 @@ drop trigger if exists members_solo on public.members;
 create trigger members_solo before insert or update of couple_id on public.members
   for each row execute function public.solo_guard();
 
--- 3. 90 天都沒有人打開的小窩自動刪除（聊天、遊戲紀錄、記事一起刪掉；站長那一組不會刪）
+-- 3. 90 天都沒有人打開的小窩自動刪除（聊天、遊戲紀錄、記事一起刪掉；負責人那一組不會刪）
 create or replace function public.cleanup_idle() returns int
 language plpgsql security definer set search_path = public as $$
 declare n int;
@@ -355,7 +355,7 @@ select '更新 10 完成 🐾' as result;
 
 
 -- ======================== update_11_admin.sql ========================
--- 喵喵小窩 更新 11（公開版）：站長後台＋回報信箱
+-- 喵喵小窩 更新 11（公開版）：負責人後台＋回報信箱
 -- 到 Supabase → SQL Editor → New query，整段貼上按 Run（重複執行也沒關係）。
 
 -- 1. 回報信箱（只能透過下面的函式讀寫，一般使用者看不到別人的回報）
@@ -371,7 +371,7 @@ create table if not exists public.feedback (
 );
 alter table public.feedback enable row level security;
 
--- 2. 我是不是站長
+-- 2. 我是不是負責人
 create or replace function public.is_site_owner() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select is_owner from couples where id = my_couple()), false)
@@ -379,7 +379,7 @@ $$;
 revoke all on function public.is_site_owner() from public, anon;
 grant execute on function public.is_site_owner() to authenticated;
 
--- 3. 使用者傳回報給站長（每個人一小時最多 3 則），同時推播通知站長
+-- 3. 使用者傳回報給負責人（每個人一小時最多 3 則），同時推播通知負責人
 create or replace function public.send_feedback(p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_cid uuid := my_couple(); v_name text; v_code text; v_owner uuid; v_ouid uuid; v_body text := left(trim(coalesce(p_body, '')), 500);
@@ -402,7 +402,7 @@ end $$;
 revoke all on function public.send_feedback(text) from public, anon;
 grant execute on function public.send_feedback(text) to authenticated;
 
--- 4. 站長看回報、標記已處理、刪除
+-- 4. 負責人看回報、標記已處理、刪除
 create or replace function public.admin_feedback(p_all boolean default false) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -422,7 +422,7 @@ revoke all on function public.admin_feedback_set(bigint, boolean, boolean) from 
 grant execute on function public.admin_feedback(boolean) to authenticated;
 grant execute on function public.admin_feedback_set(bigint, boolean, boolean) to authenticated;
 
--- 5. 全站使用狀況（只給站長；只有數字，看不到任何人的聊天內容）
+-- 5. 全站使用狀況（只給負責人；只有數字，看不到任何人的聊天內容）
 create or replace function public.admin_stats() returns json
 language plpgsql security definer set search_path = public as $$
 declare r json;
@@ -460,13 +460,13 @@ grant execute on function public.admin_stats() to authenticated;
 select '更新 11 完成 🐾' as result;
 
 -- ======================== update_12_reply.sql ========================
--- 喵喵小窩 更新 12（公開版）：站長可以回覆回報，使用者會收到通知
+-- 喵喵小窩 更新 12（公開版）：負責人可以回覆回報，使用者會收到通知
 -- 到 Supabase → SQL Editor → New query，整段貼上按 Run（重複執行也沒關係）。
 
 alter table public.feedback add column if not exists reply text;
 alter table public.feedback add column if not exists replied_at timestamptz;
 
--- 站長看回報（多了回覆內容）
+-- 負責人看回報（多了回覆內容）
 create or replace function public.admin_feedback(p_all boolean default false) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -476,7 +476,7 @@ begin
     where p_all or not done order by created_at desc limit 200) f), '[]'::json);
 end $$;
 
--- 站長回覆：存起來、標成已處理，並在對方的小窩放一則通知（會推播到傳回報的那個人）
+-- 負責人回覆：存起來、標成已處理，並在對方的小窩放一則通知（會推播到傳回報的那個人）
 create or replace function public.admin_reply(p_id bigint, p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare f record; v_body text := left(trim(coalesce(p_body, '')), 500); v_sender uuid;
@@ -490,13 +490,13 @@ begin
     -- 推播不會送給寄件人：雙人小窩用另一個人當寄件人；單人小窩推播會送給自己
     select coalesce((select user_id from members where couple_id = f.couple_id and user_id <> f.user_id limit 1), f.user_id) into v_sender;
     insert into messages(couple_id, sender, name, cat, body, kind)
-      values (f.couple_id, v_sender, '喵喵小窩', 'orange', '📮 站長回覆了你的回報：' || left(v_body, 200), 'memo');
+      values (f.couple_id, v_sender, '喵喵小窩', 'orange', '📮 負責人回覆了你的回報：' || left(v_body, 200), 'memo');
   end if;
 end $$;
 revoke all on function public.admin_reply(bigint, text) from public, anon;
 grant execute on function public.admin_reply(bigint, text) to authenticated;
 
--- 使用者看自己的回報和站長的回覆
+-- 使用者看自己的回報和負責人的回覆
 create or replace function public.my_feedback() returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(f), '[]'::json) from (
@@ -534,7 +534,7 @@ alter table public.feedback add column if not exists thread jsonb not null defau
 alter table public.feedback add column if not exists user_seen boolean not null default true;
 alter table public.feedback add column if not exists last_at timestamptz not null default now();
 
--- 舊的回報搬進對話裡（已經有站長回覆的，標成使用者還沒看過）
+-- 舊的回報搬進對話裡（已經有負責人回覆的，標成使用者還沒看過）
 update public.feedback set
   thread = jsonb_build_array(jsonb_build_object('by', 'u', 'body', body, 'at', created_at))
            || case when reply is not null then jsonb_build_array(jsonb_build_object('by', 'a', 'body', reply, 'at', replied_at)) else '[]'::jsonb end,
@@ -542,7 +542,7 @@ update public.feedback set
   last_at = coalesce(replied_at, created_at)
 where thread = '[]'::jsonb;
 
--- 推播通知站長（站長自己傳的不用通知）
+-- 推播通知負責人（負責人自己傳的不用通知）
 create or replace function public.notify_owner(p_text text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_owner uuid; v_ouid uuid;
@@ -582,7 +582,7 @@ end $$;
 revoke all on function public.send_feedback(text) from public, anon;
 grant execute on function public.send_feedback(text) to authenticated;
 
--- 2. 使用者在同一則回報裡再回覆站長
+-- 2. 使用者在同一則回報裡再回覆負責人
 create or replace function public.feedback_followup(p_id bigint, p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare f record; v_body text := left(trim(coalesce(p_body, '')), 500);
@@ -599,7 +599,7 @@ end $$;
 revoke all on function public.feedback_followup(bigint, text) from public, anon;
 grant execute on function public.feedback_followup(bigint, text) to authenticated;
 
--- 3. 站長回覆（加進對話、標成已處理、推播給對方）
+-- 3. 負責人回覆（加進對話、標成已處理、推播給對方）
 create or replace function public.admin_reply(p_id bigint, p_body text) returns void
 language plpgsql security definer set search_path = public as $$
 declare f record; v_body text := left(trim(coalesce(p_body, '')), 500); v_sender uuid;
@@ -614,13 +614,13 @@ begin
     -- 推播不會送給寄件人：雙人小窩用另一個人當寄件人；單人小窩推播會送給自己
     select coalesce((select user_id from members where couple_id = f.couple_id and user_id <> f.user_id limit 1), f.user_id) into v_sender;
     insert into messages(couple_id, sender, name, cat, body, kind)
-      values (f.couple_id, v_sender, '喵喵小窩', 'orange', '📮 站長回覆了你的回報：' || left(v_body, 200), 'memo');
+      values (f.couple_id, v_sender, '喵喵小窩', 'orange', '📮 負責人回覆了你的回報：' || left(v_body, 200), 'memo');
   end if;
 end $$;
 revoke all on function public.admin_reply(bigint, text) from public, anon;
 grant execute on function public.admin_reply(bigint, text) to authenticated;
 
--- 4. 站長看回報（含整段對話；最近有動靜的在上面）
+-- 4. 負責人看回報（含整段對話；最近有動靜的在上面）
 create or replace function public.admin_feedback(p_all boolean default false) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -630,7 +630,7 @@ begin
     where p_all or not done order by last_at desc limit 200) f), '[]'::json);
 end $$;
 
--- 5. 使用者看自己的回報和站長的回覆
+-- 5. 使用者看自己的回報和負責人的回覆
 create or replace function public.my_feedback() returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(f), '[]'::json) from (
@@ -640,7 +640,7 @@ $$;
 revoke all on function public.my_feedback() from public, anon;
 grant execute on function public.my_feedback() to authenticated;
 
--- 6. 有幾則站長回覆還沒看
+-- 6. 有幾則負責人回覆還沒看
 create or replace function public.my_feedback_unread() returns int
 language sql stable security definer set search_path = public as $$
   select count(*)::int from feedback where user_id = auth.uid() and not user_seen
@@ -677,7 +677,7 @@ end $$;
 revoke all on function public.admin_users() from public, anon;
 grant execute on function public.admin_users() to authenticated;
 
--- 2. 刪除整個小窩（聊天、遊戲紀錄、記事一起刪；站長自己的小窩不能刪）
+-- 2. 刪除整個小窩（聊天、遊戲紀錄、記事一起刪；負責人自己的小窩不能刪）
 create or replace function public.admin_delete_couple(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -708,11 +708,11 @@ select '更新 15 完成 🐾' as result;
 
 -- ======================== update_16_coadmin.sql ========================
 
--- 1. 站長小窩改成情侶模式（這樣第二個人才能加入）
+-- 1. 負責人小窩改成情侶模式（這樣第二個人才能加入）
 update public.game_state set state = jsonb_set(state, '{mode}', '"couple"'), updated_at = now()
 where game = 'room' and couple_id = (select id from couples where is_owner limit 1) and state->>'mode' = 'solo';
 
--- 2. 誰是站長本人（站長小窩裡最早加入的人）
+-- 2. 誰是負責人本人（負責人小窩裡最早加入的人）
 create or replace function public.is_site_boss() returns boolean
 language sql stable security definer set search_path = public as $$
   select is_site_owner() and auth.uid() = (select user_id from members
@@ -728,7 +728,7 @@ $$;
 revoke all on function public.my_admin_role() from public, anon;
 grant execute on function public.my_admin_role() to authenticated;
 
--- 3. 只有站長本人能刪除小窩、移出別人、刪除回報
+-- 3. 只有負責人本人能刪除小窩、移出別人、刪除回報
 create or replace function public.admin_delete_couple(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -878,7 +878,7 @@ begin
     'plays', coalesce(p.plays, 0), 'wins', coalesce(p.wins, 0), 'admin', is_site_owner());
 end $$;
 
--- 投幣：站長無限次；一般人每天 10 次免費，之後 1 次扣 1 個貓幣（伺服器扣）
+-- 投幣：負責人無限次；一般人每天 10 次免費，之後 1 次扣 1 個貓幣（伺服器扣）
 create or replace function public.claw_pay() returns json
 language plpgsql security definer set search_path = public as $$
 declare c uuid := my_couple(); d date := tw_today(); p claw_plays;
@@ -1024,7 +1024,7 @@ select '防作弊更新完成 🐾' as result;
 -- ======================== update_19_security.sql ========================
 -- 喵喵小窩 更新 19：防網站被攻擊
 --  1. 只有伺服器自己用的功能，外面的人不能直接呼叫
---  2. 暱稱、貓咪顏色、訊息欄位有長度上限；只能改自己的暱稱／顏色，不能改加入時間（避免冒充站長）
+--  2. 暱稱、貓咪顏色、訊息欄位有長度上限；只能改自己的暱稱／顏色，不能改加入時間（避免冒充負責人）
 --  3. 洗版保護：每人每分鐘最多 40 則訊息、每天最多 3000 則
 --  4. 備忘錄提醒只能設給同一個小窩的人，每個小窩最多 100 個還沒響的提醒
 --  5. 遊戲存檔：每個小窩最多 80 種，名字只能是英文數字
@@ -1314,7 +1314,7 @@ begin
   select couple_id into v_old from members where user_id = auth.uid();
   insert into members(user_id, couple_id, name, cat) values (auth.uid(), v_cid, left(p_name, 10), left(coalesce(p_cat, 'orange'), 20))
     on conflict (user_id) do update set couple_id = excluded.couple_id, name = excluded.name, cat = excluded.cat, updated_at = now();
-  -- 原本的小窩如果已經沒有人了，就刪掉（站長的小窩不刪）
+  -- 原本的小窩如果已經沒有人了，就刪掉（負責人的小窩不刪）
   if v_old is not null and v_old <> v_cid then
     delete from couples c where c.id = v_old and not coalesce(c.is_owner, false)
       and not exists (select 1 from members m where m.couple_id = c.id);
@@ -2600,7 +2600,7 @@ begin
 end $$;
 
 -- stock_story（股東小故事的內容）不放在公開的程式庫裡，避免故事被提前看到。
--- 完整的 SQL 由站長另外保存、直接貼到 Supabase 執行。
+-- 完整的 SQL 由負責人另外保存、直接貼到 Supabase 執行。
 
 revoke all on function public.stock_check(text[]) from public, anon, authenticated;
 revoke all on function public.stock_status() from public, anon;
@@ -3261,7 +3261,7 @@ select '新家具上架完成' as result;
 
 -- ======================== update_38_survey.sql ========================
 -- 喵喵小窩 更新 38：意見問卷＋填完送「博士貓（黑框眼鏡）」
---   問卷要站長在後台按「開始問卷」才會跳出來；每個人只能填一次，結果不會顯示是誰填的
+--   問卷要負責人在後台按「開始問卷」才會跳出來；每個人只能填一次，結果不會顯示是誰填的
 --   博士貓（黑框眼鏡）只有填過問卷的人能選（伺服器檢查，改程式也拿不到）
 
 create table if not exists public.survey_resp (user_id uuid not null, sid text not null, ans jsonb not null, at timestamptz not null default now(), primary key (user_id, sid));
@@ -3338,7 +3338,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 站長：開始／結束問卷
+-- 負責人：開始／結束問卷
 create or replace function public.survey_toggle(p_on boolean) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -3347,7 +3347,7 @@ begin
   return json_build_object('ok', true, 'on', p_on);
 end $$;
 
--- 站長：看結果（只有統計和留言，不會顯示是誰填的）
+-- 負責人：看結果（只有統計和留言，不會顯示是誰填的）
 create or replace function public.survey_results() returns json
 language plpgsql security definer set search_path = public as $$
 declare cnt jsonb := '{}'::jsonb; k text;
@@ -3393,7 +3393,7 @@ grant execute on function public.survey_submit(jsonb) to authenticated;
 grant execute on function public.survey_toggle(boolean) to authenticated;
 grant execute on function public.survey_results() to authenticated;
 
-select '問卷功能完成（還沒開始，要到站長後台按「開始問卷」）' as result;
+select '問卷功能完成（還沒開始，要到負責人後台按「開始問卷」）' as result;
 
 
 -- ======================== update_39_survey2.sql ========================
@@ -3653,7 +3653,7 @@ revoke all on public.party_log from anon, authenticated;
 select '開房間一起玩 已加上' as result;
 
 -- ======================== update_41_fbwip.sql ========================
--- 回報信箱多一個「處理中」：站長標記後，使用者那邊也看得到「站長正在處理中」
+-- 回報信箱多一個「處理中」：負責人標記後，使用者那邊也看得到「負責人正在處理中」
 
 alter table public.feedback add column if not exists wip boolean not null default false;
 
@@ -3963,7 +3963,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 站長幫忙改填錯的生日（用邀請碼＋暱稱找人）
+-- 負責人幫忙改填錯的生日（用邀請碼＋暱稱找人）
 create or replace function public.admin_bday_reset(p_code text, p_name text) returns json
 language plpgsql security definer set search_path = public as $$
 declare u uuid;
@@ -4042,7 +4042,7 @@ select '生日限定壽星貓 已加上' as result;
 -- 1. 默契大考驗的檢查：
 --    ・不能改 ta 的答案（換下一題時清空可以）
 --    ・小魚乾一次最多 +1，而且要兩個人上一題的答案真的一樣、換到下一題才算；不能變少
---    ・在 Supabase 後台直接改（站長用 SQL）不受限制
+--    ・在 Supabase 後台直接改（負責人用 SQL）不受限制
 create or replace function public.moqi_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare me text := auth.uid()::text; oh int := 0; nh int; ors int; nrs int; u text; a jsonb; b jsonb; ok boolean := false; n int := 0;
@@ -4104,7 +4104,7 @@ grant execute on function public.lv_rank() to authenticated;
 select '親密等級排行榜 已加上' as result;
 
 -- ======================== update_48_rank_noowner.sql ========================
--- 親密等級排行榜：站長小窩不列入排名
+-- 親密等級排行榜：負責人小窩不列入排名
 create or replace function public.lv_rank() returns json
 language plpgsql security definer set search_path = public as $$
 declare cid uuid := my_couple(); md text; res json;
@@ -4131,7 +4131,7 @@ end $$;
 revoke all on function public.lv_rank() from public, anon;
 grant execute on function public.lv_rank() to authenticated;
 
-select '站長小窩不列入排名' as result;
+select '負責人小窩不列入排名' as result;
 
 -- ======================== update_49_rank_wing.sql ========================
 -- 親密等級排行榜：多回傳每對的翅膀（小天使／小惡魔），排行榜上的稱號才會顯示對的翅膀
@@ -4397,7 +4397,7 @@ begin
   if c is null then return; end if;
   delete from push_subs where user_id = auth.uid();
   delete from members where user_id = auth.uid();
-  -- 最後一個人離開的話，整個小窩就刪掉（站長的小窩不刪）
+  -- 最後一個人離開的話，整個小窩就刪掉（負責人的小窩不刪）
   delete from couples x where x.id = c and not coalesce(x.is_owner, false)
     and not exists (select 1 from members m where m.couple_id = x.id);
 end $$;
@@ -4738,7 +4738,7 @@ grant execute on function public.lv_rank() to authenticated;
 select '排行榜會顯示惡魔翅膀的顏色了' as result;
 
 -- ======================== update_60_owner_show.sql ========================
--- 喵喵小窩 更新 60：讓大家看得到「站長小窩」的稱號（只給稱號、翅膀和貓咪顏色，不給名字和其他資料；站長小窩一樣不參加排名）
+-- 喵喵小窩 更新 60：讓大家看得到「負責人小窩」的稱號（只給稱號、翅膀和貓咪顏色，不給名字和其他資料；負責人小窩一樣不參加排名）
 
 create or replace function public.owner_show() returns json
 language plpgsql security definer set search_path = public as $$
@@ -4764,13 +4764,13 @@ end $$;
 revoke all on function public.owner_show() from public, anon;
 grant execute on function public.owner_show() to authenticated;
 
-select '大家看得到站長小窩的稱號了' as result;
+select '大家看得到負責人小窩的稱號了' as result;
 
 -- ======================== update_61_week_rank.sql ========================
 -- 喵喵小窩 更新 61：本週排行榜
 --  1. lv_week：每個小窩「這個禮拜」拿到幾條小魚乾（每週一 00:00 台灣時間重新開始）
---  2. 小魚乾變多的時候自動記到這週（在 SQL 編輯器手動改的不算，所以站長送的不會灌進排行）
---  3. lv_rank_week()：照這週拿到的數量排名（一樣只跟同模式比、站長小窩不參加）
+--  2. 小魚乾變多的時候自動記到這週（在 SQL 編輯器手動改的不算，所以負責人送的不會灌進排行）
+--  3. lv_rank_week()：照這週拿到的數量排名（一樣只跟同模式比、負責人小窩不參加）
 
 create table if not exists public.lv_week (couple_id uuid not null references public.couples(id) on delete cascade, wk date not null, n int not null default 0, primary key (couple_id, wk));
 alter table public.lv_week enable row level security;
@@ -4830,7 +4830,7 @@ grant execute on function public.lv_rank_week() to authenticated;
 
 select '本週排行榜開好了' as result;
 
--- 限定禮物：收到「站長去充電」通知的人可以領「睡衣小貓」（11/30 前）
+-- 限定禮物：收到「負責人去充電」通知的人可以領「睡衣小貓」（11/30 前）
 -- 用 小窩＋暱稱 記錄，換手機重新加入也還在
 create table if not exists public.gift_got (
   couple_id uuid not null references public.couples on delete cascade,
@@ -5185,7 +5185,7 @@ select count(*) as "上市公司數" from stock_defs();
 -- 喵喵小窩 更新 66：單人小窩可以「隨機配對」陌生的單人小窩一起玩
 --   * 只有單人小窩能配對；配到的人只看得到對方的貓咪和「喵友＋4 個數字」，看不到真正的暱稱
 --   * 配對房間不能用房間碼加入，也不能打字聊天（前端只有固定短句）
---   * 可以檢舉：會自動封鎖對方（以後不會再配到），並寄到站長的回報信箱
+--   * 可以檢舉：會自動封鎖對方（以後不會再配到），並寄到負責人的回報信箱
 --   * 開房間、配對都多了雙人遊戲：五子棋、西洋棋、暗棋、喵喵海戰
 
 alter table public.party_rooms add column if not exists pub boolean not null default false;
@@ -5335,7 +5335,7 @@ begin
   return party_info(v_id);
 end $$;
 
--- 檢舉配對到的人：封鎖對方、離開房間、寄給站長
+-- 檢舉配對到的人：封鎖對方、離開房間、寄給負責人
 create or replace function public.party_report(p_reason text) returns json
 language plpgsql security definer set search_path = public as $$
 declare v_room uuid; v_other uuid; v_game text; on_name text; on_code text; my_name text; my_code text; my_cid uuid;
@@ -5419,8 +5419,8 @@ select '所有小窩都能隨機配對了' as result;
 
 -- 喵喵小窩 更新 68：配對檢舉名單
 --   * 使用者：看得到自己檢舉（封鎖）過的喵友，可以解除封鎖、之後又能配到
---   * 站長：看得到每個人被檢舉幾次、被幾個人檢舉，可以「禁止配對」或解除
---   （解除封鎖不會刪掉檢舉紀錄，站長那邊的次數還在）
+--   * 負責人：看得到每個人被檢舉幾次、被幾個人檢舉，可以「禁止配對」或解除
+--   （解除封鎖不會刪掉檢舉紀錄，負責人那邊的次數還在）
 
 alter table public.party_blocks add column if not exists reason text not null default '';
 alter table public.party_blocks add column if not exists game text not null default '';
@@ -5442,7 +5442,7 @@ create table if not exists public.party_bans (
 );
 alter table public.party_bans enable row level security;
 
--- 檢舉：記一筆檢舉、封鎖對方、離開房間、寄到站長回報信箱
+-- 檢舉：記一筆檢舉、封鎖對方、離開房間、寄到負責人回報信箱
 create or replace function public.party_report(p_reason text) returns json
 language plpgsql security definer set search_path = public as $$
 declare v_room uuid; v_other uuid; v_game text; on_name text; on_code text; my_name text; my_code text; my_cid uuid; v_reason text := left(coalesce(nullif(trim(p_reason), ''), '沒寫'), 40); n int;
@@ -5463,7 +5463,7 @@ begin
     if (select count(*) from feedback where user_id = auth.uid() and created_at > now() - interval '1 day' and body like '【配對檢舉】%') < 10 then
       insert into feedback(couple_id, user_id, name, code, body) values (my_cid, auth.uid(), coalesce(my_name, ''), coalesce(my_code, ''),
         left('【配對檢舉】' || party_anon(v_other) || '（暱稱「' || coalesce(on_name, '?') || '」，小窩 ' || coalesce(on_code, '?') || '）・遊戲 ' || v_game || '・原因：' || v_reason
-          || '・ta 總共被檢舉 ' || n || ' 次（站長後台「配對檢舉」可以禁止 ta 配對）', 500));
+          || '・ta 總共被檢舉 ' || n || ' 次（負責人後台「配對檢舉」可以禁止 ta 配對）', 500));
     end if;
   end if;
   perform party_out(auth.uid());
@@ -5486,7 +5486,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 隨機配對：被站長禁止的人不能配對
+-- 隨機配對：被負責人禁止的人不能配對
 create or replace function public.party_match(p_game text) returns json
 language plpgsql security definer set search_path = public as $$
 declare me record; r party_rooms; v_code text; v_id uuid; i int;
@@ -5523,7 +5523,7 @@ begin
   return party_info(v_id);
 end $$;
 
--- 站長：被檢舉的人（依被檢舉次數排）
+-- 負責人：被檢舉的人（依被檢舉次數排）
 create or replace function public.admin_party_reports() returns json
 language plpgsql stable security definer set search_path = public as $$
 begin
@@ -5571,7 +5571,7 @@ insert into public.party_reports(reporter, target, reason, game, at)
 select '配對檢舉名單上線' as result;
 
 -- 喵喵小窩 更新 69：看得到「現在有誰在等連線」，可以直接點一位喵友一起玩
---   只會看到喵友編號和貓咪；自己小窩的人、封鎖過的、被站長禁止配對的都不會出現
+--   只會看到喵友編號和貓咪；自己小窩的人、封鎖過的、被負責人禁止配對的都不會出現
 
 -- 這個等待房間我能不能進去（共用條件）
 create or replace function public.party_can_meet(p_room party_rooms, p_cid uuid) returns boolean
@@ -5810,7 +5810,7 @@ select '產業分類和事件連動上線' as result;
 -- 以前：同小窩同暱稱重新加入時，舊帳號會被移出小窩，舊的股票帳戶一分鐘內就被刪掉，只能從 10000 重來。
 -- 現在：舊帳號被移出小窩前，先把股票帳戶存一份；同小窩同暱稱的人加入時自動接回去。
 --       如果新帳號已經玩了一點，就把兩邊合在一起（現金加上新帳號賺賠的部分、持股相加）。
--- 另外有 stock_restore_lost(舊帳號前 8 碼, 暱稱)：給站長在 SQL 頁面用，照還留著的交易紀錄把已經被刪掉的帳戶算回來。
+-- 另外有 stock_restore_lost(舊帳號前 8 碼, 暱稱)：給負責人在 SQL 頁面用，照還留著的交易紀錄把已經被刪掉的帳戶算回來。
 -- 可以重複執行。
 
 create table if not exists public.stock_move (couple_id uuid not null, name text not null, uid uuid not null, acct jsonb not null, at timestamptz not null default now());
@@ -5892,7 +5892,7 @@ end $$;
 drop trigger if exists stock_member_back on public.members;
 create trigger stock_member_back after insert or update of couple_id on public.members for each row execute function public.stock_member_back();
 
--- 站長在 SQL 頁面用：已經被刪掉的帳戶，照交易紀錄（保留 30 天）算回來，接到現在叫這個暱稱的人
+-- 負責人在 SQL 頁面用：已經被刪掉的帳戶，照交易紀錄（保留 30 天）算回來，接到現在叫這個暱稱的人
 -- 用法：select stock_restore_lost('舊帳號前8碼', '暱稱');
 create or replace function public.stock_restore_lost(p_old8 text, p_name text) returns text
 language plpgsql security definer set search_path = public as $$
@@ -6138,7 +6138,7 @@ grant execute on function public.party_mine() to authenticated;
 select '全站飄屏準備好了' as result;
 
 -- 喵喵小窩 更新 76：貓貓股市全站紅包，每個人的現金 +20000
---   理由：站長輸得很慘，可是站長都沒作弊，所以很棒，獎勵自己（順便大家一起）兩萬！
+--   理由：負責人輸得很慘，可是負責人都沒作弊，所以很棒，獎勵自己（順便大家一起）兩萬！
 --   只會發一次：用 stock_gift_log 記住發過了，不小心跑兩次也不會重複加。
 --   紅包不算「賺到的」：今天、這週的起跑資產一起加 20000，排行榜的賺錢比例不會被灌水。
 
@@ -6318,9 +6318,9 @@ end $$;
 
 select count(*) as "上市公司數" from stock_defs();
 
--- 站長後台：直接幫使用者改生日（不用叫 ta 重填），再加一個「大家的生日」列表確認有沒有改到
--- admin_bday_set(邀請碼, 暱稱, 'MM-DD')：有填過就改掉、沒填過就幫 ta 填；admin_at 記下是站長改的
--- admin_bday_list()：最近填／改的生日（最多 200 筆），站長改過的會標出來
+-- 負責人後台：直接幫使用者改生日（不用叫 ta 重填），再加一個「大家的生日」列表確認有沒有改到
+-- admin_bday_set(邀請碼, 暱稱, 'MM-DD')：有填過就改掉、沒填過就幫 ta 填；admin_at 記下是負責人改的
+-- admin_bday_list()：最近填／改的生日（最多 200 筆），負責人改過的會標出來
 alter table public.user_bday add column if not exists admin_at timestamptz;
 
 create or replace function public.admin_bday_set(p_code text, p_name text, p_md text) returns json
@@ -6355,11 +6355,11 @@ grant execute on function public.admin_bday_set(text, text, text) to authenticat
 grant execute on function public.admin_bday_list() to authenticated;
 
 -- 配對檢舉修正：
--- 1. 檢舉的人看不到對方的真實暱稱和邀請碼了（以前寫在回報裡，檢舉的人在「我和站長的對話」看得到）
---    真實身分只有站長在後台「配對檢舉」看得到；以前的檢舉回報也一起把真實身分拿掉
+-- 1. 檢舉的人看不到對方的真實暱稱和邀請碼了（以前寫在回報裡，檢舉的人在「我和負責人的對話」看得到）
+--    真實身分只有負責人在後台「配對檢舉」看得到；以前的檢舉回報也一起把真實身分拿掉
 -- 2. 記下「最後一步是誰下的、多久沒動」：party_rooms.last_by／moved_at（party_cas 會寫）
 --    檢舉「一直不動」時，如果最後一步是對方下的（＝輪到自己），就擋下來，提醒「現在輪到你喔」
---    每筆檢舉記下當時的情況（party_reports.note），站長後台看得到，可以判斷是誰在掛機
+--    每筆檢舉記下當時的情況（party_reports.note），負責人後台看得到，可以判斷是誰在掛機
 alter table public.party_rooms add column if not exists last_by uuid;
 alter table public.party_rooms add column if not exists moved_at timestamptz;
 alter table public.party_reports add column if not exists note text;
@@ -6403,10 +6403,10 @@ begin
     select count(*) into n from party_reports where target = v_other;
     select mm.name, c.code, c.id into my_name, my_code, my_cid from members mm join couples c on c.id = mm.couple_id where mm.user_id = auth.uid();
     if (select count(*) from feedback where user_id = auth.uid() and created_at > now() - interval '1 day' and body like '【配對檢舉】%') < 10 then
-      -- 這則回報檢舉的人自己也看得到，所以只寫匿名名字；真實身分在站長後台「配對檢舉」
+      -- 這則回報檢舉的人自己也看得到，所以只寫匿名名字；真實身分在負責人後台「配對檢舉」
       insert into feedback(couple_id, user_id, name, code, body) values (my_cid, auth.uid(), coalesce(my_name, ''), coalesce(my_code, ''),
         left('【配對檢舉】' || party_anon(v_other) || '・遊戲 ' || v_game || '・原因：' || v_reason || '・' || v_note
-          || '・ta 總共被檢舉 ' || n || ' 次（真實身分和禁止配對在站長後台「配對檢舉」）', 500));
+          || '・ta 總共被檢舉 ' || n || ' 次（真實身分和禁止配對在負責人後台「配對檢舉」）', 500));
     end if;
   end if;
   perform party_out(auth.uid());
@@ -6437,8 +6437,8 @@ grant execute on function public.party_cas(uuid, int, jsonb) to authenticated;
 grant execute on function public.party_report(text) to authenticated;
 grant execute on function public.admin_party_reports() to authenticated;
 
--- 乞丐貓（站長送大家的小禮物）：每個人開一次禮物盒，伺服器隨機給 12 種顏色其中一種（pc1～pc12），之後不能換
--- 站長小窩（couples.is_owner）裡的人全部顏色都可以用
+-- 乞丐貓（負責人送大家的小禮物）：每個人開一次禮物盒，伺服器隨機給 12 種顏色其中一種（pc1～pc12），之後不能換
+-- 負責人小窩（couples.is_owner）裡的人全部顏色都可以用
 -- 換手機重新加入（同小窩同暱稱）會拿回原本的顏色
 create table if not exists public.poorcat_got (
   couple_id uuid not null references public.couples on delete cascade,
@@ -6641,11 +6641,11 @@ end $$;
 revoke all on function public.stock_status() from public, anon;
 grant execute on function public.stock_status() to authenticated;
 
--- 喵喵小窩 更新 84：VIP 小窩（站長送的特別待遇）
---   couples 多一欄 vip。vip 的小窩跟站長小窩一樣：乞丐貓 12 種顏色都能選。
---   （站長後台只有站長小窩有，vip 不會有。排行榜照常參加。）
+-- 喵喵小窩 更新 84：VIP 小窩（負責人送的特別待遇）
+--   couples 多一欄 vip。vip 的小窩跟負責人小窩一樣：乞丐貓 12 種顏色都能選。
+--   （負責人後台只有負責人小窩有，vip 不會有。排行榜照常參加。）
 --   貓幣、家具、娃娃、壽星貓這些是另外跑 supabase/vip_fill.sql 一次給。
---   要把某個小窩設成 VIP：站長在 SQL 頁面跑 update couples set vip = true where code = '邀請碼';（邀請碼不寫進倉庫）
+--   要把某個小窩設成 VIP：負責人在 SQL 頁面跑 update couples set vip = true where code = '邀請碼';（邀請碼不寫進倉庫）
 --   可以重複跑。
 
 alter table public.couples add column if not exists vip boolean not null default false;
@@ -6717,7 +6717,7 @@ revoke all on function public.poorcat_open() from public, anon;
 grant execute on function public.poorcat_me() to authenticated;
 grant execute on function public.poorcat_open() to authenticated;
 
--- 喵喵小窩 更新 85：VIP 小窩不參加等級排行榜（跟站長小窩一樣）
+-- 喵喵小窩 更新 85：VIP 小窩不參加等級排行榜（跟負責人小窩一樣）
 --   lv_rank()（總排行）、lv_rank_week()（本週排行）都不列 VIP 小窩；VIP 小窩自己打開排行榜會看到「VIP 小窩不參加排名」。
 --   要先跑過 update_84（nest_vip）。可以重複跑。
 
@@ -6855,8 +6855,8 @@ select '貓貓的一生排行榜升級好了' as result;
 
 -- 喵喵小窩 更新 87：「全部小貓解鎖」的小窩
 --   couples 多一欄 allcats。打開的小窩，每個人都能選所有限定貓：博士貓、睡衣小貓、9 隻壽星貓、12 色乞丐貓。
---   其他東西（貓幣、家具、排行榜）都照舊，不是 VIP。站長小窩、VIP 小窩也一起算進來。
---   要打開某個小窩：站長在 SQL 頁面跑 update couples set allcats = true where code = '邀請碼';（邀請碼不寫進倉庫）
+--   其他東西（貓幣、家具、排行榜）都照舊，不是 VIP。負責人小窩、VIP 小窩也一起算進來。
+--   要打開某個小窩：負責人在 SQL 頁面跑 update couples set allcats = true where code = '邀請碼';（邀請碼不寫進倉庫）
 --   前端看 poorcat_me() 回傳的 cats。可以重複跑。
 
 alter table public.couples add column if not exists allcats boolean not null default false;
@@ -6898,7 +6898,7 @@ end $$;
 create or replace function public.member_cat_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  -- 全部小貓解鎖的小窩（allcats）、站長小窩、VIP 小窩：限定貓都能選（只檢查名字是不是真的有這隻）
+  -- 全部小貓解鎖的小窩（allcats）、負責人小窩、VIP 小窩：限定貓都能選（只檢查名字是不是真的有這隻）
   if nest_allcats(new.couple_id) and (new.cat in ('star','pj') or new.cat ~ '^bd[1-9]$' or new.cat ~ '^pc([1-9]|1[0-2])$') then return new; end if;
   if new.cat = 'star' and (tg_op = 'INSERT' or old.cat is distinct from 'star')
      and not exists (select 1 from survey_resp where user_id = new.user_id and sid = 's1')
@@ -6931,10 +6931,10 @@ grant execute on function public.poorcat_me() to authenticated;
 grant execute on function public.poorcat_open() to authenticated;
 
 -- 喵喵小窩 更新 88：小窩刪除紀錄＋快被刪除的小窩
---   1. 每刪掉一個小窩，就記下什麼時候、為什麼被刪（couple_dellog，只有站長看得到）
+--   1. 每刪掉一個小窩，就記下什麼時候、為什麼被刪（couple_dellog，只有負責人看得到）
 --      原因：wait14 等人超過 14 天、idle90 90 天沒人用、empty 沒有人的空小窩、
---            self 自己按刪除、left 最後一個人離開、join 加入別的小窩、admin 站長刪除
---   2. admin_nest_watch()：站長後台看「快被刪掉的等人小窩」和「最近被刪的小窩」
+--            self 自己按刪除、left 最後一個人離開、join 加入別的小窩、admin 負責人刪除
+--   2. admin_nest_watch()：負責人後台看「快被刪掉的等人小窩」和「最近被刪的小窩」
 --   可以重複跑。
 
 create table if not exists public.couple_dellog (
@@ -6971,7 +6971,7 @@ declare v_n int; v_why text; v_uid uuid := auth.uid(); v_mine uuid;
 begin
   select count(*) into v_n from members where couple_id = old.id;
   if v_uid is null then
-    -- 排程（每天清理）或站長在 SQL 頁面刪的
+    -- 排程（每天清理）或負責人在 SQL 頁面刪的
     v_why := case when v_n = 0 then 'empty'
                   when old.created_at < now() - interval '90 days' and nest_last_at(old.id) < now() - interval '90 days' then 'idle90'
                   else 'wait14' end;
@@ -6997,7 +6997,7 @@ revoke all on function public.couple_dellog_trg() from public, anon, authenticat
 drop trigger if exists couple_dellog_trg on public.couples;
 create trigger couple_dellog_trg before delete on public.couples for each row execute function public.couple_dellog_trg();
 
--- 站長後台：快被刪掉的等人小窩（5 天內）＋最近 100 個被刪的小窩
+-- 負責人後台：快被刪掉的等人小窩（5 天內）＋最近 100 個被刪的小窩
 create or replace function public.admin_nest_watch() returns json
 language plpgsql security definer set search_path = public as $$
 declare res json;
@@ -7235,8 +7235,8 @@ end $$;
 revoke all on function public.stock_history(text, text) from public, anon;
 grant execute on function public.stock_history(text, text) to authenticated;
 
--- update_92：站長可以自己在後台發「緊急公告」（最上面的跑馬燈）和開關「省電模式」
--- site_notice 只有一列（id=1），大家都能讀；只有站長能用 admin_notice_set 改
+-- update_92：負責人可以自己在後台發「緊急公告」（最上面的跑馬燈）和開關「省電模式」
+-- site_notice 只有一列（id=1），大家都能讀；只有負責人能用 admin_notice_set 改
 create table if not exists public.site_notice (
   id int primary key default 1 check (id = 1),
   is_on boolean not null default false,
@@ -7244,8 +7244,8 @@ create table if not exists public.site_notice (
   lite boolean not null default false,
   updated_at timestamptz not null default now()
 );
--- 第一次建立時，把現在掛著的公告和省電模式搬進來（之後站長在後台改）
-insert into public.site_notice (id, is_on, txt, lite) values (1, true, '🐾 緊急公告：小窩今晚比較卡，是伺服器太累了，站長正在修理中！先不要一直重新整理，聊天和遊戲紀錄都不會不見喔～修好會再通知大家 🧡', true) on conflict (id) do nothing;
+-- 第一次建立時，把現在掛著的公告和省電模式搬進來（之後負責人在後台改）
+insert into public.site_notice (id, is_on, txt, lite) values (1, true, '🐾 緊急公告：小窩今晚比較卡，是伺服器太累了，負責人正在修理中！先不要一直重新整理，聊天和遊戲紀錄都不會不見喔～修好會再通知大家 🧡', true) on conflict (id) do nothing;
 alter table public.site_notice enable row level security;
 drop policy if exists site_notice_read on public.site_notice;
 create policy site_notice_read on public.site_notice for select to anon, authenticated using (true);
@@ -7271,7 +7271,7 @@ grant execute on function public.admin_notice_set(boolean, text, boolean) to aut
 --   2. user_merge(舊, 新)：把舊帳號的東西搬到新帳號（遊戲存檔裡的 uid、訊息、股票、生日、打字紀錄…）
 --      新帳號今晚自己玩的存檔如果跟舊的撞到，以舊的為主，新的備份在 user_merge_log
 --   3. user_merge_recent(小時)：把找到的、只有一個舊帳號的人全部接回去
---   這些函式不開權限給任何使用者，只能由站長在 SQL 頁面跑。可以重複執行。
+--   這些函式不開權限給任何使用者，只能由負責人在 SQL 頁面跑。可以重複執行。
 
 create table if not exists public.user_merge_log (
   id bigserial primary key,
@@ -7393,7 +7393,7 @@ language plpgsql security definer set search_path = public as $$
 declare c record; done int := 0; skipped int := 0; res json; out jsonb := '[]'::jsonb;
 begin
   for c in select * from user_merge_candidates(p_hours) loop
-    if c.olds_for_this <> 1 then skipped := skipped + 1; continue; end if;   -- 有好幾個舊帳號的，請站長自己確認
+    if c.olds_for_this <> 1 then skipped := skipped + 1; continue; end if;   -- 有好幾個舊帳號的，請負責人自己確認
     res := user_merge(c.old_uid, c.new_uid);
     out := out || jsonb_build_object('new', left(c.new_uid::text, 8), 'old', left(c.old_uid::text, 8), 'res', res::jsonb);
     done := done + 1;
@@ -7621,9 +7621,9 @@ end $$;
 
 select '省硬碟更新好了（更新 96）' as result;
 
--- 喵喵小窩 更新 97：小窩客滿時「跟站長抗議」按鈕
---   客滿畫面上的人還沒有小窩，進不了回報信箱。按「跟站長抗議！」就記一筆（同一個人 3 小時內只算一次），
---   站長後台「用量」會顯示今天／這 7 天有幾位想開小窩但客滿。不記名字、不記任何個人資料。可以重複執行。
+-- 喵喵小窩 更新 97：小窩客滿時「跟負責人抗議」按鈕
+--   客滿畫面上的人還沒有小窩，進不了回報信箱。按「跟負責人抗議！」就記一筆（同一個人 3 小時內只算一次），
+--   負責人後台「用量」會顯示今天／這 7 天有幾位想開小窩但客滿。不記名字、不記任何個人資料。可以重複執行。
 
 create table if not exists public.full_knock (
   id bigserial primary key,
@@ -7666,8 +7666,8 @@ select '客滿抗議按鈕的資料庫裝好了（更新 97）' as result;
 
 -- 喵喵小窩 更新 98：VIP 小窩可以個別打開「參加等級排行榜」
 --   couples 多一欄 rank_ok（預設 false）。VIP 小窩 rank_ok = true 時，跟一般小窩一樣排進
---   lv_rank()（總排行）、lv_rank_week()（本週排行）。站長小窩照舊不參加（站長不要設 rank_ok）。
---   打開方法：站長在 SQL 頁面跑 update couples set rank_ok = true where code = '邀請碼';（邀請碼不寫進倉庫）
+--   lv_rank()（總排行）、lv_rank_week()（本週排行）。負責人小窩照舊不參加（負責人不要設 rank_ok）。
+--   打開方法：負責人在 SQL 頁面跑 update couples set rank_ok = true where code = '邀請碼';（邀請碼不寫進倉庫）
 --   要先跑過 update_84、85。可以重複跑。
 
 alter table public.couples add column if not exists rank_ok boolean not null default false;
@@ -7732,10 +7732,10 @@ grant execute on function public.lv_rank() to authenticated;
 revoke all on function public.lv_rank_week() from public, anon;
 grant execute on function public.lv_rank_week() to authenticated;
 
--- 喵喵小窩 更新 99：限定小貓（睡衣小貓）的領取紀錄不會再跟著小窩一起被刪掉＋站長後台查詢／補發
+-- 喵喵小窩 更新 99：限定小貓（睡衣小貓）的領取紀錄不會再跟著小窩一起被刪掉＋負責人後台查詢／補發
 --   以前 gift_got 跟小窩綁在一起（on delete cascade），小窩被刪掉（離開、等人太久、加入別的小窩）
 --   領取紀錄就一起消失，換手機或換小窩後就找不回來。現在拿掉這個連動，紀錄會留著（用 uid 或 小窩＋暱稱 都還認得）。
---   站長後台「限定小貓」：admin_gift_lookup(邀請碼) 看這個小窩每個人什麼時候加入、12/1 前有沒有說過話、有沒有領過；
+--   負責人後台「限定小貓」：admin_gift_lookup(邀請碼) 看這個小窩每個人什麼時候加入、12/1 前有沒有說過話、有沒有領過；
 --   admin_gift_give(邀請碼, 暱稱) 補發睡衣小貓。可以重複跑。
 
 do $$ declare c text; begin
@@ -7784,13 +7784,13 @@ grant execute on function public.admin_gift_lookup(text) to authenticated;
 grant execute on function public.admin_gift_give(text, text) to authenticated;
 
 -- 喵喵小窩 更新 100：感謝便利貼（贊助感謝名單）
---  站長小窩在後台新增便利貼：贊助者的名字＋ta 的祝福（最多 30 字）＋我們的感謝語（最多 30 字），不記金額。
+--  負責人小窩在後台新增便利貼：贊助者的名字＋ta 的祝福（最多 30 字）＋我們的感謝語（最多 30 字），不記金額。
 --  大家（有登入的）都能看全部便利貼。畫面由前端自己設計，這裡只提供資料和 API：
 --    thanks_list()                                   → [{id, name, wish, reply, at}]，舊的在前面，最多 500 張
 --    admin_thanks_add(p_name, p_wish, p_reply)       → {ok, id} 或 {error}
 --    admin_thanks_edit(p_id, p_name, p_wish, p_reply)→ {ok} 或 {error}
 --    admin_thanks_delete(p_id)                       → {ok} 或 {error}
---  名字空白＝「匿名喵友」（最多 12 字）；錯誤：too_long（超過字數）、not_found、too_many（已經 500 張）；不是站長小窩 → 例外 not_owner。
+--  名字空白＝「匿名喵友」（最多 12 字）；錯誤：too_long（超過字數）、not_found、too_many（已經 500 張）；不是負責人小窩 → 例外 not_owner。
 --  ⚠ 2026/12/8 起正式資料在新主機：這個檔案要在新主機的資料庫跑，不是 Supabase。可以重複執行。
 
 create table if not exists public.thanks_notes (
@@ -7864,7 +7864,7 @@ grant execute on function public.admin_thanks_delete(bigint) to authenticated;
 
 select '更新 100：感謝便利貼 🐾' as result;
 
--- 喵喵小窩 更新 101：貓貓股市「破產重來」改成回到 30,000（12/8 站長決定）
+-- 喵喵小窩 更新 101：貓貓股市「破產重來」改成回到 30,000（12/8 負責人決定）
 --   以前重來只回到 10,000（11/22 全站紅包 +20,000 不會再給），重來的人比大家少 2 萬。
 --   現在重來 = 本金 10,000 + 紅包 20,000：gift 記 20000，總損益、排行榜照舊扣掉紅包，不會被灌水。
 --   其他照舊：3 天只能重來一次、持股清空、掛單取消、交易紀錄刪掉、3 天後才回排行榜。
@@ -7891,16 +7891,16 @@ grant execute on function public.stock_reset() to authenticated;
 
 select '更新 101：破產重來改成 30,000 🐾' as result;
 
--- 喵喵小窩 更新 102：贊助的付款方式（收款碼／收款連結），站長在後台自己新增、修改、關掉
+-- 喵喵小窩 更新 102：贊助的付款方式（收款碼／收款連結），負責人在後台自己新增、修改、關掉
 --  為什麼不放在前端倉庫：倉庫是公開的，推上去就會一直留在 GitHub 紀錄裡；放在資料庫，想撤掉就真的刪得掉，換碼也不用發布新版。
---  不存圖片：存 QR code 裡面的「內容文字」（用手機掃站長的收款碼就看得到那串字），前端自己畫成 QR code。
+--  不存圖片：存 QR code 裡面的「內容文字」（用手機掃負責人的收款碼就看得到那串字），前端自己畫成 QR code。
 --  API：
 --    pay_list()                                                        → [{id, label, qr, url, note}]，只列開著的，照 sort 排；有登入的人都能看
 --    admin_pay_list()                                                  → 全部（含關著的），多 on、sort
 --    admin_pay_save(p_id, p_label, p_qr, p_url, p_note, p_on, p_sort)  → {ok, id}／{error}；p_id 傳 null＝新增
 --    admin_pay_delete(p_id)                                            → {ok}／{error}
 --  限制：label（例如「街口支付」）1～12 字；qr 最多 1000 字；url 空白或 https:// 開頭、最多 500 字；note 最多 40 字；最多 10 個。
---  錯誤：too_long、bad_url（不是 https://）、empty（qr 和 url 都空白）、not_found、too_many；不是站長小窩 → 例外 not_owner。
+--  錯誤：too_long、bad_url（不是 https://）、empty（qr 和 url 都空白）、not_found、too_many；不是負責人小窩 → 例外 not_owner。
 --  ⚠ 跑在新主機的資料庫。可以重複執行。
 
 create table if not exists public.pay_methods (
@@ -7967,11 +7967,11 @@ grant execute on function public.admin_pay_delete(bigint) to authenticated;
 
 select '更新 102：贊助的付款方式 🐾' as result;
 
--- 喵喵小窩 更新 103：感謝便利貼改成「贊助者自己貼」（需求：docs/thanks/self_post.md，12/8 站長決定）
---  流程：站長在後台產生「便利貼券」（8 碼）私訊給贊助者 → 對方用券寫便利貼（等站長看）→ 站長通過（可以寫感謝語）才出現在走廊；
+-- 喵喵小窩 更新 103：感謝便利貼改成「贊助者自己貼」（需求：docs/thanks/self_post.md，12/8 負責人決定）
+--  流程：負責人在後台產生「便利貼券」（8 碼）私訊給贊助者 → 對方用券寫便利貼（等負責人看）→ 負責人通過（可以寫感謝語）才出現在走廊；
 --        退回的話那張券可以再用。不記金額、不排名。
 --  表格：thanks_notes 加 status（wait／ok／no）、color（0～4，null＝照 id 算）、by_uid、ticket_id；新表 thanks_tickets、thanks_redeem_fail（輸錯券碼的紀錄）。
---  API（都要登入；admin_* 不是站長小窩 → 例外 not_owner）：
+--  API（都要登入；admin_* 不是負責人小窩 → 例外 not_owner）：
 --    thanks_list()                                      → [{id, name, wish, reply, color, at}]，只有通過的，舊的在前面，最多 500
 --    thanks_redeem(p_code, p_name, p_wish, p_color)     → {ok, id}／{error: bad_code|used|too_long|too_many|slow|bad_color}
 --    thanks_mine()                                      → [{id, name, wish, reply, color, status, at}]，自己用券貼的，新的在前面，最多 20
@@ -8053,7 +8053,7 @@ language sql stable security definer set search_path = public as $$
     from (select * from thanks_notes where by_uid = auth.uid() order by created_at desc, id desc limit 20) t
 $$;
 
--- 4. 站長：便利貼券
+-- 4. 負責人：便利貼券
 create or replace function public.admin_thanks_ticket_new(p_memo text) returns json
 language plpgsql security definer set search_path = public as $$
 declare A constant text := '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; b bytea; c text; m text := btrim(coalesce(p_memo, '')); v_id bigint; i int;
@@ -8091,7 +8091,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 5. 站長：審核
+-- 5. 負責人：審核
 create or replace function public.admin_thanks_pending() returns json
 language plpgsql stable security definer set search_path = public as $$
 begin
@@ -8117,7 +8117,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- 6. 站長自己貼／改：add 照舊（status 預設 ok），edit 多一個 p_color（-1＝沒傳、不改）
+-- 6. 負責人自己貼／改：add 照舊（status 預設 ok），edit 多一個 p_color（-1＝沒傳、不改）
 drop function if exists public.admin_thanks_edit(bigint, text, text, text);
 create or replace function public.admin_thanks_edit(p_id bigint, p_name text, p_wish text, p_reply text, p_color int default -1) returns json
 language plpgsql security definer set search_path = public as $$
@@ -8171,7 +8171,7 @@ grant execute on function public.admin_thanks_add(text, text, text) to authentic
 
 select '更新 103：感謝便利貼改成贊助者自己貼 🐾' as result;
 
--- 喵喵小窩 更新 104：連結裝置（手機＋電腦同時登入同一個帳號）。需求：docs/link_device.md（12/9 站長）
+-- 喵喵小窩 更新 104：連結裝置（手機＋電腦同時登入同一個帳號）。需求：docs/link_device.md（12/9 負責人）
 --  舊裝置 link_new 發 6 位數碼（5 分鐘）→ 新裝置 link_claim 輸入 → 舊裝置 link_approve 按允許 → 新裝置 link_poll 拿到「同一個 user_id」的登入憑證。
 --  沒有舊裝置按允許就拿不到憑證（6 位數猜中也沒用）。碼只存雜湊（sha256(碼‖密鑰)）；輸錯有限制（uid 10 分鐘 5 次、IP 10 次、全站 300 次）。
 --  link_poll 在這裡建好 session＋refresh token，回傳 session_id；主機（server/src/rpc.ts）看到 state='ok' 會簽 access token、拿掉 session_id 再回給前端。
@@ -8324,7 +8324,7 @@ grant execute on function public.link_cancel() to authenticated;
 
 select '更新 104：連結裝置 🐾' as result;
 
--- 喵喵小窩 更新 105：後台「用量」改成新主機的上限（12/9 站長要求）
+-- 喵喵小窩 更新 105：後台「用量」改成新主機的上限（12/9 負責人要求）
 --  以前寫死的是 Supabase 免費方案的數字（同時在線 200、資料庫 500 MB）。現在都放在 app_settings，以後改數字不用改函式：
 --    online_limit  同時在線上限（admin_online() 回傳的 limit）
 --    db_limit_mb   資料庫容量警戒線，單位 MB（admin_stats() 多回傳 db_limit_mb）
@@ -8401,7 +8401,7 @@ select '問卷選項更新好了（update_106）' as result;
 --   只算 2026-12-10 00:00（台灣時間）之後做的事；那之前 quest_status 回 on:false（前端整個藏起來，時間到自動出現）。
 --   day／game／play／note／ledger／save：前端用 quest_tick 回報；text／sticker：伺服器自己數 messages。
 --   API：quest_status()、quest_tick(p_task, p_ref)、quest_claim(p_color)
---   防作弊：member_cat_guard 多檢查 qn1～qn6（領過的人，或站長／VIP／allcats 小窩）
+--   防作弊：member_cat_guard 多檢查 qn1～qn6（領過的人，或負責人／VIP／allcats 小窩）
 --   新主機的 rpc-allowlist.json 也要加 quest_status、quest_tick、quest_claim
 --   可以重複執行
 
@@ -8991,9 +8991,9 @@ grant execute on function public.quest2_claim(text) to authenticated;
 select '成就任務貓好了（update_112）' as result;
 
 -- ======================== update_113_boss_only.sql ========================
--- 喵喵小窩 更新 113（12/12）：後台只給站長本人
---   以前：站長小窩裡的兩個人都會看到後台（一個是站長 boss、一個是管理員 admin）。
---   現在：is_site_owner() 改成「站長本人」才算（站長小窩最早加入的人），
+-- 喵喵小窩 更新 113（12/12）：後台只給負責人本人
+--   以前：負責人小窩裡的兩個人都會看到後台（一個是負責人 boss、一個是管理員 admin）。
+--   現在：is_site_owner() 改成「負責人本人」才算（負責人小窩最早加入的人），
 --         同小窩的另一半打開 App 只會看到一般畫面，後台功能全部關閉。
 --   另外多一個獨立後台頁 admin.html（用 ADMIN_KEY 密碼進 Edge Function admin），
 --   只有知道密碼的人能用。可以重複執行。
@@ -9009,10 +9009,10 @@ language sql stable security definer set search_path = public as $$
   select is_site_boss()
 $$;
 
-select '後台只給站長本人好了（update_113）' as result;
+select '後台只給負責人本人好了（update_113）' as result;
 
 -- ======================== update_114_quest2_credit.sql ========================
--- 喵喵小窩 更新 114（12/12）：成就任務貓的「訊息數」可以由站長後台補登
+-- 喵喵小窩 更新 114（12/12）：成就任務貓的「訊息數」可以由負責人後台補登
 --   星空貓的訊息數本來是伺服器自己數 messages；後台編輯進度時，
 --   用 quest2_prog 的 msgcredit 記錄補登的數量，quest2_state 把它加進去。
 --   一般使用者不會有 msgcredit（quest2_tick 不收這個 task）。可以重複執行。
@@ -9060,7 +9060,7 @@ end $$;
 select '成就任務貓後台補登好了（update_114）' as result;
 
 -- ======================== update_115_setup_all.sql ========================
--- 喵喵小窩 一次設定包（12/12）：成就任務貓（112）＋後台只給站長本人（113）＋任務訊息數後台補登（114）
+-- 喵喵小窩 一次設定包（12/12）：成就任務貓（112）＋後台只給負責人本人（113）＋任務訊息數後台補登（114）
 -- 用法：整份貼到 Supabase SQL Editor 按 Run，一次完成。可以重複執行，跑過的段落不會出錯。
 -- 跑完看到最後一行「一次設定包好了」就成功。
 
@@ -9249,9 +9249,9 @@ grant execute on function public.quest2_claim(text) to authenticated;
 
 select '成就任務貓好了（update_112）' as result;
 
--- 喵喵小窩 更新 113（12/12）：後台只給站長本人
---   以前：站長小窩裡的兩個人都會看到後台（一個是站長 boss、一個是管理員 admin）。
---   現在：is_site_owner() 改成「站長本人」才算（站長小窩最早加入的人），
+-- 喵喵小窩 更新 113（12/12）：後台只給負責人本人
+--   以前：負責人小窩裡的兩個人都會看到後台（一個是負責人 boss、一個是管理員 admin）。
+--   現在：is_site_owner() 改成「負責人本人」才算（負責人小窩最早加入的人），
 --         同小窩的另一半打開 App 只會看到一般畫面，後台功能全部關閉。
 --   另外多一個獨立後台頁 admin.html（用 ADMIN_KEY 密碼進 Edge Function admin），
 --   只有知道密碼的人能用。可以重複執行。
@@ -9267,9 +9267,9 @@ language sql stable security definer set search_path = public as $$
   select is_site_boss()
 $$;
 
-select '後台只給站長本人好了（update_113）' as result;
+select '後台只給負責人本人好了（update_113）' as result;
 
--- 喵喵小窩 更新 114（12/12）：成就任務貓的「訊息數」可以由站長後台補登
+-- 喵喵小窩 更新 114（12/12）：成就任務貓的「訊息數」可以由負責人後台補登
 --   星空貓的訊息數本來是伺服器自己數 messages；後台編輯進度時，
 --   用 quest2_prog 的 msgcredit 記錄補登的數量，quest2_state 把它加進去。
 --   一般使用者不會有 msgcredit（quest2_tick 不收這個 task）。可以重複執行。
@@ -9374,10 +9374,10 @@ select '定位分享好了（update_116）' as result;
 
 -- ======================== update_117_vip_cleanup.sql ========================
 -- 喵喵小窩 更新 117：VIP 小窩不被自動清理
--- 原因：站長後台可以先建好小窩、產生邀請碼給玩家加入；
+-- 原因：負責人後台可以先建好小窩、產生邀請碼給玩家加入；
 --       還沒人加入的空小窩原本會在 1 小時後被 cleanup_idle 刪掉，
 --       VIP 小窩也可能在 90 天沒活動／雙人等 14 天時被清掉。
--- 改法：cleanup_idle 三段刪除都加上 VIP 豁免（跟站長小窩一樣不刪）。
+-- 改法：cleanup_idle 三段刪除都加上 VIP 豁免（跟負責人小窩一樣不刪）。
 -- 後台建立小窩預設就是 VIP，所以邀請碼放著也不會被清掉。
 -- 可以重複執行。
 
@@ -9385,7 +9385,7 @@ create or replace function public.cleanup_idle() returns int
 language plpgsql security definer set search_path = public as $$
 declare n int; n2 int; n3 int;
 begin
-  -- 90 天都沒人打開的小窩（站長／VIP 小窩不刪）
+  -- 90 天都沒人打開的小窩（負責人／VIP 小窩不刪）
   delete from couples c
   where not coalesce(c.is_owner, false)
     and not coalesce(c.vip, false)
@@ -9394,7 +9394,7 @@ begin
     and not exists (select 1 from game_state g where g.couple_id = c.id and g.updated_at > now() - interval '90 days')
     and not exists (select 1 from messages x where x.couple_id = c.id and x.created_at > now() - interval '90 days');
   get diagnostics n = row_count;
-  -- 雙人小窩（情侶／閨蜜／兄弟）開了 14 天還是只有一個人，而且 14 天都沒打開（站長／VIP 小窩不刪）
+  -- 雙人小窩（情侶／閨蜜／兄弟）開了 14 天還是只有一個人，而且 14 天都沒打開（負責人／VIP 小窩不刪）
   delete from couples c
   where not coalesce(c.is_owner, false)
     and not coalesce(c.vip, false)
@@ -9405,7 +9405,7 @@ begin
     and not exists (select 1 from game_state g where g.couple_id = c.id and g.game <> 'room' and g.updated_at > now() - interval '14 days')
     and not exists (select 1 from messages x where x.couple_id = c.id and x.created_at > now() - interval '14 days');
   get diagnostics n2 = row_count;
-  -- 沒有人的空小窩（開了超過 1 小時；站長／VIP 小窩不刪，後台先建的邀請碼才留得住）
+  -- 沒有人的空小窩（開了超過 1 小時；負責人／VIP 小窩不刪，後台先建的邀請碼才留得住）
   delete from couples c
   where not coalesce(c.is_owner, false)
     and not coalesce(c.vip, false)

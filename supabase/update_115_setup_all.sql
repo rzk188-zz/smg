@@ -1,4 +1,4 @@
--- 喵喵小窩 一次設定包（12/12）：成就任務貓（112）＋後台只給站長本人（113）＋任務訊息數後台補登（114）
+-- 喵喵小窩 一次設定包（12/12）：成就任務貓（112）＋後台只給負責人本人（113）＋任務訊息數後台補登（114）
 -- 用法：整份貼到 Supabase SQL Editor 按 Run，一次完成。可以重複執行，跑過的段落不會出錯。
 -- 跑完看到最後一行「一次設定包好了」就成功。
 
@@ -187,9 +187,9 @@ grant execute on function public.quest2_claim(text) to authenticated;
 
 select '成就任務貓好了（update_112）' as result;
 
--- 喵喵小窩 更新 113（12/12）：後台只給站長本人
---   以前：站長小窩裡的兩個人都會看到後台（一個是站長 boss、一個是管理員 admin）。
---   現在：is_site_owner() 改成「站長本人」才算（站長小窩最早加入的人），
+-- 喵喵小窩 更新 113（12/12）：後台只給負責人本人
+--   以前：負責人小窩裡的兩個人都會看到後台（一個是負責人 boss、一個是管理員 admin）。
+--   現在：is_site_owner() 改成「負責人本人」才算（負責人小窩最早加入的人），
 --         同小窩的另一半打開 App 只會看到一般畫面，後台功能全部關閉。
 --   另外多一個獨立後台頁 admin.html（用 ADMIN_KEY 密碼進 Edge Function admin），
 --   只有知道密碼的人能用。可以重複執行。
@@ -205,9 +205,9 @@ language sql stable security definer set search_path = public as $$
   select is_site_boss()
 $$;
 
-select '後台只給站長本人好了（update_113）' as result;
+select '後台只給負責人本人好了（update_113）' as result;
 
--- 喵喵小窩 更新 114（12/12）：成就任務貓的「訊息數」可以由站長後台補登
+-- 喵喵小窩 更新 114（12/12）：成就任務貓的「訊息數」可以由負責人後台補登
 --   星空貓的訊息數本來是伺服器自己數 messages；後台編輯進度時，
 --   用 quest2_prog 的 msgcredit 記錄補登的數量，quest2_state 把它加進去。
 --   一般使用者不會有 msgcredit（quest2_tick 不收這個 task）。可以重複執行。

@@ -24,7 +24,7 @@ drop trigger if exists members_solo on public.members;
 create trigger members_solo before insert or update of couple_id on public.members
   for each row execute function public.solo_guard();
 
--- 3. 90 天都沒有人打開的小窩自動刪除（聊天、遊戲紀錄、記事一起刪掉；站長那一組不會刪）
+-- 3. 90 天都沒有人打開的小窩自動刪除（聊天、遊戲紀錄、記事一起刪掉；負責人那一組不會刪）
 create or replace function public.cleanup_idle() returns int
 language plpgsql security definer set search_path = public as $$
 declare n int;

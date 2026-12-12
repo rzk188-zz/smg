@@ -1,5 +1,5 @@
 -- 唯讀檢查：等級排行榜有沒有漏掉人（每種小窩模式各算一次）
--- 上榜條件：小魚乾 > 0、不是站長／VIP 小窩、人數符合模式（情侶／閨蜜／兄弟 2 人、家人 2～6 人、單人 1 人）
+-- 上榜條件：小魚乾 > 0、不是負責人／VIP 小窩、人數符合模式（情侶／閨蜜／兄弟 2 人、家人 2～6 人、單人 1 人）
 -- Lv40 ＝ 小魚乾 3525
 with g as (
   select c.id, nest_vip(c.id) as vip,
@@ -10,7 +10,7 @@ with g as (
   from couples c
 ), t as (
   select *, case
-    when vip then '站長／VIP（不排）'
+    when vip then '負責人／VIP（不排）'
     when h <= 0 then '小魚乾 0（還沒上榜）'
     when md = 'solo' and n <> 1 then '人數不對'
     when md = 'family' and n not between 2 and 6 then '人數不對'

@@ -18,7 +18,7 @@ const CO = {
   TUNA: ["鮪魚王食品", "老闆阿鮪", "gray", "主打高級鮪魚罐，和罐罐食品搶貓咪的胃"],
   LASR: ["紅點點遊戲", "製作人閃閃", "orange", "只做雷射紅點遊戲，一款紅了就大賺"],
   YARN: ["毛線球紡織", "廠長捲捲", "white", "老字號毛線球工廠，冬天生意特別好"],
-  SUN:  ["曬太陽能源", "站長暖暖", "orange", "出租窗邊曬太陽的位子，陰天就沒收入"],
+  SUN:  ["曬太陽能源", "負責人暖暖", "orange", "出租窗邊曬太陽的位子，陰天就沒收入"],
   MILK: ["奶泡咖啡", "店長拿鐵", "black", "貓咪咖啡廳連鎖店，展店超快但還在燒錢"],
   MAIL: ["宅喵快遞", "隊長包包", "orange", "騎著紙箱滑板到處送包裹，購物節的時候最忙"],
   VET:  ["肉墊動物醫院", "院長聽聽", "white", "全城最溫柔的動物醫院，打針都不會痛，生意很穩"],
@@ -272,7 +272,7 @@ App.registerGame({
     const spark = s => { const pts = S.spark.map(x => x[s]).filter(v => v > 0); if(pts.length < 2) return ""; const lo = Math.min(...pts), hi = Math.max(...pts), sp = (hi - lo) || 1;
       return `<svg class="skSpark ${cls(chg(s))}" viewBox="0 0 60 22" preserveAspectRatio="none"><polyline fill="none" stroke-width="1.6" points="${pts.map((v, i) => `${(i/(pts.length - 1)*60).toFixed(1)},${(20 - (v - lo)/sp*18).toFixed(1)}`).join(" ")}"/></svg>`; };
     const badge = s => { const l = lim(s); return l > 0 ? `<i class="skLim up">漲停</i>` : l < 0 ? `<i class="skLim dn">跌停</i>` : ""; };
-    const pnl = () => S.assets - START - S.bail*2000 - (S.gift || 0);   // 救濟金、站長紅包都不算賺到的
+    const pnl = () => S.assets - START - S.bail*2000 - (S.gift || 0);   // 救濟金、負責人紅包都不算賺到的
     const newsTxt = n => { if(n.sec) return (n.good ? SEC_GOOD : SEC_BAD)[n.k - 50](SEC[n.sec][0]);
       const c = CO[n.sym];
       if(n.k === 100){ const a = CO[n.src][0]; return n.rival ? (n.good ? `對手${a}出包，客人都跑來${c[0]}這邊` : `對手${a}生意大好，搶走了${c[0]}不少客人`) : (n.good ? `${a}生意大好，${c[0]}也跟著接到更多訂單` : `${a}出狀況，${c[0]}的生意也被拖累了`); }

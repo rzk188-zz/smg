@@ -1,4 +1,4 @@
--- 唯讀檢查：站長小窩還在不在、有幾個人、最近有沒有小窩被刪（不改任何資料）
+-- 唯讀檢查：負責人小窩還在不在、有幾個人、最近有沒有小窩被刪（不改任何資料）
 select 'owner' as what, c.id::text, '' as info, c.created_at,
        (select count(*) from public.members m where m.couple_id = c.id) as people,
        (select max(m.updated_at) from public.members m where m.couple_id = c.id) as last_seen

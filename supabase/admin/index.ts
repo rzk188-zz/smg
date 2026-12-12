@@ -1,4 +1,4 @@
-// 喵喵小窩：站長專用後台 API（給 admin.html 用）
+// 喵喵小窩：負責人專用後台 API（給 admin.html 用）
 // 驗證方式：請求要帶 x-admin-key，跟 Supabase Secrets 裡的 ADMIN_KEY 一樣才放行。
 // 部署：Edge Functions → Deploy a new function → 名稱 admin → 貼上這份 → Deploy
 // Secrets 要設：ADMIN_KEY（自己想一組長密碼，不要跟任何人說）
@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
         const { data: ms } = await supabase.from("members").select("user_id").eq("couple_id", f.couple_id);
         if ((ms || []).some((m) => m.user_id === f.user_id)) {
           const sender = (ms || []).find((m) => m.user_id !== f.user_id)?.user_id || f.user_id;
-          await supabase.from("messages").insert({ couple_id: f.couple_id, sender, name: "喵喵小窩", cat: "orange", body: "📮 站長回覆了你的回報：" + text.slice(0, 200), kind: "memo" });
+          await supabase.from("messages").insert({ couple_id: f.couple_id, sender, name: "喵喵小窩", cat: "orange", body: "📮 負責人回覆了你的回報：" + text.slice(0, 200), kind: "memo" });
         }
       }
       return json({ ok: true });
@@ -292,7 +292,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, qn: await qnView(uid) });
     }
     if (a === "create_nest") {
-      // 站長在後台先建好小窩、產生邀請碼，玩家（或站長自己）再用邀請碼加入。
+      // 負責人在後台先建好小窩、產生邀請碼，玩家（或負責人自己）再用邀請碼加入。
       // 不建假 member：join_couple 會在加入時建 member，滿員判斷（家人 6 人、其他 2 人）也靠 room mode。
       const mode = ["couple", "bestie", "bro", "family", "solo"].includes(body.mode) ? body.mode : "couple";
       const vip = body.vip !== false; // 預設 VIP：還沒人加入的空小窩才不會被 cleanup_idle 清掉（需 update_117）

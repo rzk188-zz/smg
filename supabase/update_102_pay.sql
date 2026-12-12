@@ -1,13 +1,13 @@
--- 喵喵小窩 更新 102：贊助的付款方式（收款碼／收款連結），站長在後台自己新增、修改、關掉
+-- 喵喵小窩 更新 102：贊助的付款方式（收款碼／收款連結），負責人在後台自己新增、修改、關掉
 --  為什麼不放在前端倉庫：倉庫是公開的，推上去就會一直留在 GitHub 紀錄裡；放在資料庫，想撤掉就真的刪得掉，換碼也不用發布新版。
---  不存圖片：存 QR code 裡面的「內容文字」（用手機掃站長的收款碼就看得到那串字），前端自己畫成 QR code。
+--  不存圖片：存 QR code 裡面的「內容文字」（用手機掃負責人的收款碼就看得到那串字），前端自己畫成 QR code。
 --  API：
 --    pay_list()                                                        → [{id, label, qr, url, note}]，只列開著的，照 sort 排；有登入的人都能看
 --    admin_pay_list()                                                  → 全部（含關著的），多 on、sort
 --    admin_pay_save(p_id, p_label, p_qr, p_url, p_note, p_on, p_sort)  → {ok, id}／{error}；p_id 傳 null＝新增
 --    admin_pay_delete(p_id)                                            → {ok}／{error}
 --  限制：label（例如「街口支付」）1～12 字；qr 最多 1000 字；url 空白或 https:// 開頭、最多 500 字；note 最多 40 字；最多 10 個。
---  錯誤：too_long、bad_url（不是 https://）、empty（qr 和 url 都空白）、not_found、too_many；不是站長小窩 → 例外 not_owner。
+--  錯誤：too_long、bad_url（不是 https://）、empty（qr 和 url 都空白）、not_found、too_many；不是負責人小窩 → 例外 not_owner。
 --  ⚠ 跑在新主機的資料庫。可以重複執行。
 
 create table if not exists public.pay_methods (

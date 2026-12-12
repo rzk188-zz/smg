@@ -1,4 +1,4 @@
--- 唯讀檢查：VIP 小窩（不含站長小窩）的人今天有沒有打卡（不會改任何資料）
+-- 唯讀檢查：VIP 小窩（不含負責人小窩）的人今天有沒有打卡（不會改任何資料）
 -- 「今天」跟網站一樣：台灣時間凌晨 4 點換日。顯示每個人今天說早安／晚安的時間，和最近一次打卡訊息。
 with k as (
   select to_char((now() at time zone 'Asia/Taipei') - interval '4 hours', 'FMYYYY-FMMM-FMDD') as dk

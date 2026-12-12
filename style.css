@@ -2309,11 +2309,11 @@ body.solo #nav [data-go=chat],body.solo #top .duo .mid,body.solo #top .duo .who:
 .soloList li::before{content:"🐾";position:absolute;left:0;font-size:13px}
 .soloList b{font-weight:400;color:var(--pinkT)}
 .soloTip{margin:6px 0 12px;font-size:14px;line-height:1.7;color:var(--muted)}
-/* 回報給站長 */
+/* 回報給負責人 */
 .fbRow{margin-top:12px}.fbRow .k{margin-top:4px}
 .fbTxt{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.6;padding:8px;border:3px solid var(--line);background:var(--card);color:var(--ink);resize:vertical;min-height:110px}
 .fbCnt{text-align:right;font-size:12px;color:var(--muted);margin:2px 0 8px}
-/* 站長後台 */
+/* 負責人後台 */
 .adm{display:flex;flex-direction:column;gap:10px}
 .admHead{display:flex;align-items:center;gap:10px}.admHead>div{flex:1}.admHead h2{margin:0;font-weight:400}.admHead .btn{width:auto;padding:6px 12px;font-size:14px}
 .admGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -2356,7 +2356,7 @@ body.admsolo #top .duo .mid,body.admsolo #top .duo .who:last-child,body.admsolo 
 /* 所有輸入框都要能打字、選字（body 設了不能選字，iPhone 會連帶打不了字） */
 input,textarea,[contenteditable]{user-select:text;-webkit-user-select:text}
 .admReBox textarea,.fbTxt{font-size:16px}
-/* 站長信箱對話 */
+/* 負責人信箱對話 */
 .fbTh{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
 .fbT{max-width:86%;border:2px solid var(--line);padding:4px 8px;text-align:left;font-size:14px;line-height:1.6;background:var(--card);color:var(--ink)}
 .fbT.u{align-self:flex-end}
@@ -2369,7 +2369,7 @@ input,textarea,[contenteditable]{user-select:text;-webkit-user-select:text}
 .fbRe textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.6;padding:6px;border:2px solid var(--line);background:var(--paper);color:var(--ink);margin:4px 0 6px}
 .fbBan .bi{font-size:28px;line-height:1}
 .fbModal .cmBox{text-align:left}.fbModal h3{text-align:center}
-/* 站長後台：使用者 */
+/* 負責人後台：使用者 */
 .admQ{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:2px solid var(--line);background:var(--paper);color:var(--ink);margin:4px 0 6px}
 .admN{border:2px solid var(--line);background:var(--card);padding:6px 8px;margin-bottom:6px}
 .admN.own{border-color:var(--pinkT)}
@@ -2905,7 +2905,7 @@ body[data-theme="night"] .mdBox input{color:#5a3b2e;background:#fff}
 .mdRow em{color:var(--muted);text-align:center}
 @keyframes mdBreak{0%{transform:scale(1)}30%{transform:scale(1.3) rotate(-10deg)}100%{transform:scale(.85);filter:grayscale(1) brightness(1.4);opacity:.45}}
 
-/* 站長後台：可以收起來的區塊 */
+/* 負責人後台：可以收起來的區塊 */
 .admFH{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;margin:0}
 .admFH small{margin-left:auto;font-size:14px;color:var(--pinkT,#d35d7b)}.admFH .admArr{font-style:normal;transition:transform .2s;opacity:.7}
 .admFold:not(.open) .admFB{display:none}.admFold:not(.open) .admArr{transform:rotate(-90deg)}
@@ -3596,7 +3596,7 @@ body[data-theme="night"] .box.ckCard{background:var(--card)}
 .ime.candGrid .cands button{font-size:22px;min-width:0;padding:5px 6px}
 .ime.candGrid .ime-body{visibility:hidden}
 .ime .imeMore{z-index:5}.ime.candGrid .imeMore{position:fixed;z-index:61}
-/* ---------- 站長小窩的稱號展示 ---------- */
+/* ---------- 負責人小窩的稱號展示 ---------- */
 .ownCard{display:flex;flex-direction:column;align-items:center;width:100%;font:inherit;color:var(--ink);background:linear-gradient(180deg,#2e2538,#1d1822);border:3px solid #e8b93a;border-radius:12px;padding:8px 4px 6px;margin:6px 0 8px;cursor:pointer;box-shadow:0 3px 0 #b8862a;overflow:hidden}
 .ownCard .ownTag{display:flex;align-items:center;gap:4px;font-size:12px;color:#ffe08a}.ownCard .ownTag svg{width:14px;height:auto}
 .ownCard .ownT{display:flex;justify-content:center;max-width:100%}
@@ -3609,14 +3609,14 @@ body[data-theme="night"] .box.ckCard{background:var(--card)}
 .lrTabs button.on{background:var(--card);color:var(--pinkT);box-shadow:0 2px 0 var(--line)}
 .lrWkNote{text-align:center;font-size:12px;margin:2px 0 4px}
 
-/* 站長小窩：天使／惡魔切換 */
+/* 負責人小窩：天使／惡魔切換 */
 .ownSw{display:flex;justify-content:center;gap:8px;margin:-2px 0 8px}
 .ownSw button{display:flex;align-items:center;gap:4px;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:999px;padding:3px 12px 3px 8px;cursor:pointer}
 .ownSw button svg{width:22px;height:auto;display:block}
 .ownSw button.on{background:#2e2538;color:#ffe08a;border-color:#e8b93a;box-shadow:0 2px 0 #b8862a}
 .tzModal .ownSw{margin:8px 0 2px}
 
-/* 站長：使用者依小窩模式分開看 */
+/* 負責人：使用者依小窩模式分開看 */
 .admModes{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 4px}
 .admModes button{font:inherit;font-size:13px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:2px 8px;display:flex;align-items:center;gap:4px}
 .admModes button small{font-size:11px;color:var(--muted)}
@@ -3786,7 +3786,7 @@ body.dockKb .careModal .ltWrap .ltBody{height:clamp(56px,calc(calc(100dvh / var(
 .ptBar .ptWho>span{min-width:0}
 .ptBar #ptQp,.ptBar #ptRep,.ptBar.pub #ptOut{padding:6px 8px}
 
-/* 配對檢舉：使用者的封鎖名單、站長的檢舉列表（更新 68） */
+/* 配對檢舉：使用者的封鎖名單、負責人的檢舉列表（更新 68） */
 .ptBlkB{margin-top:8px;font-size:14px}
 .ptBlkL{max-height:calc(52vh / var(--z,1));overflow:auto;display:grid;gap:6px;margin-top:6px}
 .ptBlkR{text-align:left;display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--card);padding:4px 6px}
@@ -4722,7 +4722,7 @@ body[data-wall="photo"] .chat .list{background:linear-gradient(rgba(255,255,255,
 .nbRk.me{border-color:var(--pink);box-shadow:3px 3px 0 var(--shadow)}
 .nbGap{text-align:center;color:var(--muted)}
 
-/* 站長後台：小窩刪除（update_88） */
+/* 負責人後台：小窩刪除（update_88） */
 .admDelWk{margin:8px 0;padding:6px 8px;border:2px dashed var(--shadow);font-size:13px;line-height:1.5}.admDelWk b{font-weight:400;color:var(--pinkT)}.admDelWk small{color:var(--muted)}
 .admDelL{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:380px;overflow-y:auto;overscroll-behavior:contain}
 .admDelI{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border:2px solid var(--shadow);background:var(--card);padding:5px 8px;font-size:13px}
@@ -4971,7 +4971,7 @@ body[data-kbimg][data-kbdark] .ime .row .k.tone .kv{color:#fff}
 #emNotice .emTrack span{padding-right:80px;text-shadow:0 1px 0 rgba(255,255,255,.5)}
 @keyframes emRun{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){#emNotice .emTrack{animation-duration:60s}}
-/* 站長後台：緊急公告 */
+/* 負責人後台：緊急公告 */
 #admNotice .ntNow{background:#f4ede4;border:2px dashed var(--line);padding:8px 10px;font-size:13px;margin-bottom:8px;color:#5a3b2e}
 #admNotice .ntNow.on{background:#fff6d6;border-style:solid}
 #admNotice .ntTpl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
@@ -5039,7 +5039,7 @@ body[data-kbimg][data-kbdark] .ime .row .k.tone .kv{color:#fff}
 #emNotice.fold .emRun,#emNotice.fold .emX{display:none}
 #emNotice.fold .emOpen{display:inline-flex;pointer-events:auto;border:3px solid #5a3b2e;border-top:0;background:repeating-linear-gradient(-45deg,#ffd23f 0 8px,#ffc61a 8px 16px);padding:0 8px;line-height:22px;font-size:12px;box-shadow:2px 2px 0 rgba(90,59,46,.25)}
 
-/* 站長後台：限定小貓查詢（update_99） */
+/* 負責人後台：限定小貓查詢（update_99） */
 .gfRow{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px;border:2px solid var(--line);background:var(--card)}
 .gfCat{width:40px;height:40px;flex:none}.gfCat svg{width:100%;height:100%}
 .gfWho{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.gfWho i{font-style:normal;font-size:12px;opacity:.75}
@@ -5123,7 +5123,7 @@ body[data-kbstyle^="android"] .ime .row.bottom .k.fn .kv{font-size:13px}
 body[data-kbstyle^="android"] .ime .row.bottom .k.send{flex:1.9}
 body[data-kbstyle]:not([data-kbstyle="meow"]):not([data-kbstyle$="-meow"]) .ime .k.mic .kv svg,body[data-kbstyle]:not([data-kbstyle="meow"]):not([data-kbstyle$="-meow"]) .ime .cands svg{filter:grayscale(1) brightness(.45)}
 body[data-kbstyle$="-dark"] .ime .k.mic .kv svg,body[data-kbstyle$="-dark"] .ime .cands svg{filter:grayscale(1) brightness(2.2)}
-/* 像 iPhone 第二版（12/8，照站長給的 iOS 注音鍵盤截圖）：圓角鍵、第 2/3 排內縮、⌫ 在第 4 排、下面一排地球和麥克風 */
+/* 像 iPhone 第二版（12/8，照負責人給的 iOS 注音鍵盤截圖）：圓角鍵、第 2/3 排內縮、⌫ 在第 4 排、下面一排地球和麥克風 */
 body[data-kbstyle="ios"]{--kb-radius:8px;--kb-ks:0 1px 0 rgba(0,0,0,.28);--kb-send:#acb0ba;--kb-send-text:#000}
 body[data-kbstyle="ios-dark"]{--kb-bg:#2a2a2c;--kb-top:#2a2a2c;--kb-key:#4e4e51;--kb-tone:#4e4e51;--kb-fn:#4e4e51;--kb-radius:8px;--kb-ks:none;--kb-down:#6d6d71;--kb-send:#8b8b8f;--kb-send-text:#d6d6d8}
 body[data-kbstyle^="ios"] .ime .ka{display:none}
@@ -5196,7 +5196,7 @@ body.xmasEve .xmTree .xmLt{animation-duration:.6s}
 .xmOrnBig{display:flex;justify-content:center;padding:6px 0 10px}.xmOrnBig svg{width:84px;height:84px}
 .xmMsgB{margin-top:10px;background:#fff6d6;color:#5a3b2e;border:2px dashed #c9a06a;padding:8px;font-size:15px}
 
-/* ===== 聖誕首頁（12/8 站長選：B 紅綠格紋＋A 的雪夜選單＋C 的薑餅）===== */
+/* ===== 聖誕首頁（12/8 負責人選：B 紅綠格紋＋A 的雪夜選單＋C 的薑餅）===== */
 body.xmas{--xs-cap:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9' shape-rendering='crispEdges'><path d='M0 5h16v1h-16zM0 6h6v1h-6zM8 6h8v1h-8zM2 7h3v1h-3zM10 7h2v1h-2zM3 8h1v1h-1z' fill='%23cfe3f5'/><path d='M3 0h4v1h-4zM1 1h8v1h-8zM10 1h5v1h-5zM0 2h16v3h-16zM11 0h3v1h-3z' fill='%23fff'/></svg>");
   --xs-holly:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='14' shape-rendering='crispEdges'><path d='M1 4h2v-1h3v-1h3v2h1v3h-1v1h-3v1h-3v-1h-1v-1h-1z' fill='%232f7d4a'/><path d='M19 4h-2v-1h-3v-1h-3v2h-1v3h1v1h3v1h3v-1h1v-1h1z' fill='%233c9a5c'/><path d='M3 5h5M12 5h5' stroke='%231f5c35'/><path d='M8 7h4v4h-4zM10 10h4v4h-4zM6 10h4v4h-4z' fill='%23d93b3b'/><path d='M8 7h1v1h-1zM10 10h1v1h-1zM6 10h1v1h-1z' fill='%23ff9a8a'/></svg>");
   --xs-bell:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='16' shape-rendering='crispEdges'><path d='M6 0h2v2h2v1h1v4h1v4h1v2h-12v-2h1v-4h1v-4h1v-1h2z' fill='%23f2b632'/><path d='M5 3h2v6h-2z' fill='%23ffe08a'/><path d='M1 12h12v1h-12z' fill='%23b8801c'/><path d='M6 13h2v2h-2z' fill='%23b8801c'/></svg>");

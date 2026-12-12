@@ -1,11 +1,11 @@
 -- 喵喵小窩 更新 100：感謝便利貼（贊助感謝名單）
---  站長小窩在後台新增便利貼：贊助者的名字＋ta 的祝福（最多 30 字）＋我們的感謝語（最多 30 字），不記金額。
+--  負責人小窩在後台新增便利貼：贊助者的名字＋ta 的祝福（最多 30 字）＋我們的感謝語（最多 30 字），不記金額。
 --  大家（有登入的）都能看全部便利貼。畫面由前端自己設計，這裡只提供資料和 API：
 --    thanks_list()                                   → [{id, name, wish, reply, at}]，舊的在前面，最多 500 張
 --    admin_thanks_add(p_name, p_wish, p_reply)       → {ok, id} 或 {error}
 --    admin_thanks_edit(p_id, p_name, p_wish, p_reply)→ {ok} 或 {error}
 --    admin_thanks_delete(p_id)                       → {ok} 或 {error}
---  名字空白＝「匿名喵友」（最多 12 字）；錯誤：too_long（超過字數）、not_found、too_many（已經 500 張）；不是站長小窩 → 例外 not_owner。
+--  名字空白＝「匿名喵友」（最多 12 字）；錯誤：too_long（超過字數）、not_found、too_many（已經 500 張）；不是負責人小窩 → 例外 not_owner。
 --  ⚠ 2026/12/8 起正式資料在新主機：這個檔案要在新主機的資料庫跑，不是 Supabase。可以重複執行。
 
 create table if not exists public.thanks_notes (

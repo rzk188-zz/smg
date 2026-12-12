@@ -1,4 +1,4 @@
--- 喵喵小窩 更新 105：後台「用量」改成新主機的上限（12/9 站長要求）
+-- 喵喵小窩 更新 105：後台「用量」改成新主機的上限（12/9 負責人要求）
 --  以前寫死的是 Supabase 免費方案的數字（同時在線 200、資料庫 500 MB）。現在都放在 app_settings，以後改數字不用改函式：
 --    online_limit  同時在線上限（admin_online() 回傳的 limit）
 --    db_limit_mb   資料庫容量警戒線，單位 MB（admin_stats() 多回傳 db_limit_mb）

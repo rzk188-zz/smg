@@ -1,5 +1,5 @@
--- 唯讀檢查：站長小窩每個人的推播訂閱（不會改任何資料）
--- 看站長自己的手機有沒有登記到通知、登記的是哪種手機、什麼時候登記的
+-- 唯讀檢查：負責人小窩每個人的推播訂閱（不會改任何資料）
+-- 看負責人自己的手機有沒有登記到通知、登記的是哪種手機、什麼時候登記的
 select m.name as 暱稱,
   count(s.endpoint) as 訂閱數,
   coalesce(string_agg(case when s.endpoint is null then null when s.endpoint like '%fcm.googleapis.com%' then 'Android' when s.endpoint like '%push.apple.com%' then 'iPhone' else '其他' end, '、'), '沒有登記') as 手機,

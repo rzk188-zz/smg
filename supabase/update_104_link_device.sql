@@ -1,4 +1,4 @@
--- 喵喵小窩 更新 104：連結裝置（手機＋電腦同時登入同一個帳號）。需求：docs/link_device.md（12/9 站長）
+-- 喵喵小窩 更新 104：連結裝置（手機＋電腦同時登入同一個帳號）。需求：docs/link_device.md（12/9 負責人）
 --  舊裝置 link_new 發 6 位數碼（5 分鐘）→ 新裝置 link_claim 輸入 → 舊裝置 link_approve 按允許 → 新裝置 link_poll 拿到「同一個 user_id」的登入憑證。
 --  沒有舊裝置按允許就拿不到憑證（6 位數猜中也沒用）。碼只存雜湊（sha256(碼‖密鑰)）；輸錯有限制（uid 10 分鐘 5 次、IP 10 次、全站 300 次）。
 --  link_poll 在這裡建好 session＋refresh token，回傳 session_id；主機（server/src/rpc.ts）看到 state='ok' 會簽 access token、拿掉 session_id 再回給前端。

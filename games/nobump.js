@@ -563,7 +563,7 @@ App.registerGame({
     async function rank(){
       el.innerHTML = `<div class="box nbLob"><h3 class="nbH">全站排行榜・無盡模式</h3><div class="k" style="text-align:center">比誰在無盡模式撐最久</div><div id="nbRL"><div class="k" style="text-align:center;padding:20px">讀取中…</div></div><button class="btn" id="nbBack">回去</button></div>`;
       el.querySelector("#nbBack").addEventListener("click", () => { SFX.tap(); lobby(); });
-      let r; try{ r = await ctx.rpc("nobump_rank"); }catch(e){ const L = el.querySelector("#nbRL"); if(L) L.innerHTML = `<div class="k" style="text-align:center;padding:20px">${/nobump_rank|function/i.test(String(e.message || e)) ? "排行榜還在準備中，等站長更新資料庫" : "讀不到排行榜，等一下再試"}</div>`; return; }
+      let r; try{ r = await ctx.rpc("nobump_rank"); }catch(e){ const L = el.querySelector("#nbRL"); if(L) L.innerHTML = `<div class="k" style="text-align:center;padding:20px">${/nobump_rank|function/i.test(String(e.message || e)) ? "排行榜還在準備中，等負責人更新資料庫" : "讀不到排行榜，等一下再試"}</div>`; return; }
       const L = el.querySelector("#nbRL"); if(!L || !r) return;
       const top = r.top || [], me = r.mine;
       const row = (x, mine) => `<div class="nbRk${mine ? " me" : ""}${x.rk <= 3 ? " t" + x.rk : ""}"><b>${x.rk <= 3 ? `<i>${ART.crown}</i>` : ""}${x.rk}</b><span class="c">${Pix.sprite(x.cat || cat(), x.rk === 1 ? "love" : "happy")}</span><span class="n">${mine ? esc(ctx.me.name) + "（你）" : esc(x.name)}</span><em>${(x.best / 10).toFixed(1)} 秒<small>連擊 ${x.ic}</small></em></div>`;

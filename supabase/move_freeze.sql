@@ -11,7 +11,7 @@ update public.site_notice
  where id = 1;
 
 -- 2. 擋住使用者的寫入：每張表加一個「寫入前」檢查。
---    只擋使用者（有登入的請求，auth.uid() 不是空的）；站長在 SQL 頁面、匯出資料都不受影響。
+--    只擋使用者（有登入的請求，auth.uid() 不是空的）；負責人在 SQL 頁面、匯出資料都不受影響。
 create or replace function public.move_lock() returns trigger
 language plpgsql as $$
 begin

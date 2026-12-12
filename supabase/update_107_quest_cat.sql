@@ -4,7 +4,7 @@
 --   只算 2026-12-10 00:00（台灣時間）之後做的事；那之前 quest_status 回 on:false（前端整個藏起來，時間到自動出現）。
 --   day／game／play／note／ledger／save：前端用 quest_tick 回報；text／sticker：伺服器自己數 messages。
 --   API：quest_status()、quest_tick(p_task, p_ref)、quest_claim(p_color)
---   防作弊：member_cat_guard 多檢查 qn1～qn6（領過的人，或站長／VIP／allcats 小窩）
+--   防作弊：member_cat_guard 多檢查 qn1～qn6（領過的人，或負責人／VIP／allcats 小窩）
 --   新主機的 rpc-allowlist.json 也要加 quest_status、quest_tick、quest_claim
 --   可以重複執行
 

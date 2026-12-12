@@ -634,7 +634,7 @@ const IME = (function(){
       const en = (isText?mode:lastText)==="en";
       const kPunct = key(en?",":"，","fn punct","punct", en?",":"，", en?PUNCT_EN:PUNCT_ZH);
       const ks = KS(), kBack = mode==="zh"||mode==="pick" ? key("⌫","fn","back") : "", kMic = opt.plain ? "" : key(art("mic")||"🎤","fn mic","mic","");
-      if(ks === "ios"){   // 像 iPhone（照站長給的 iOS 注音鍵盤）：123・表情・長空白（右下小字「注」）・傳送；下面一排地球（換注音／英文）和麥克風
+      if(ks === "ios"){   // 像 iPhone（照負責人給的 iOS 注音鍵盤）：123・表情・長空白（右下小字「注」）・傳送；下面一排地球（換注音／英文）和麥克風
         const kEmo = opt.plain ? "" : key(IOS_IC.emo,"fn sw"+(mode==="pick"?" on":""), mode==="pick" ? "mode:"+lastText : "mode:pick");
         const zhNow = curL!=="en";
         h += `<div class="row bottom">${k123}${kEmo}${key(`<i class="spL">${zhNow?(LANGS[curL]||LANGS.zh).s:""}</i>`,"space","space")}${mode==="pick"?kBack:""}${key(composing()?"確定":(opt.enterLabel||"傳送"),"send","enter")}</div>`;
