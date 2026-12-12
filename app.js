@@ -190,7 +190,8 @@ const App = (function(){
   const BGM = (function(){
     const VID = "nOWTT0DNCFo";
     let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
-    let frame = null, interacted = false, fab = null;
+    let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 30;   // 音量 0–100，預設 30
+    let frame = null, interacted = false, fab = null, pop = null;
     const cmd = (func, args) => { try{ if(frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"command", func, args:args||[]}), "https://www.youtube.com"); }catch(e){} };
     function ensureFrame(){
       if(frame) return frame;
@@ -202,20 +203,32 @@ const App = (function(){
       frame.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;z-index:-1";
       document.body.appendChild(frame);
       // 播放器還沒 ready 時指令會被吃掉，載入後補送幾次音量＋播放
-      frame.addEventListener("load", () => { [300, 1200, 3000].forEach(t => setTimeout(() => { if(on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [30]); cmd("playVideo"); } }, t)); });
+      frame.addEventListener("load", () => { [300, 1200, 3000].forEach(t => setTimeout(() => { if(on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); } }, t)); });
       return frame;
     }
     window.addEventListener("message", e => {
       if(e.origin !== "https://www.youtube.com" || !frame || e.source !== frame.contentWindow) return;
       let d = e.data; try{ if(typeof d === "string") d = JSON.parse(d); }catch(_){ return; }
-      if(d && d.event === "onReady" && on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [30]); cmd("playVideo"); }
+      if(d && d.event === "onReady" && on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); }
     });
-    function play(){ if(!on || !interacted || document.hidden) return; ensureFrame(); cmd("unMute"); cmd("setVolume", [30]); cmd("playVideo"); }
+    function play(){ if(!on || !interacted || document.hidden) return; ensureFrame(); cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); }
     function pause(){ cmd("pauseVideo"); }
     function paint(){
-      if(fab){ fab.textContent = on ? "🎵" : "🔇"; fab.classList.toggle("off", !on);
-        fab.setAttribute("aria-label", on ? "關掉背景音樂" : "開啟背景音樂"); fab.title = on ? "背景音樂 開（點我關掉）" : "背景音樂 關（點我開啟）"; }
+      const audible = on && vol > 0;
+      if(fab){ fab.textContent = audible ? "🎵" : "🔇"; fab.classList.toggle("off", !audible);
+        fab.setAttribute("aria-label", "背景音樂與音量"); fab.title = on ? `背景音樂 開・音量 ${vol}%（點我調整）` : "背景音樂 關（點我開啟）"; }
       const b = $("bBgmTog"); if(b){ b.textContent = on ? "🎵 背景音樂 開（點我關掉）" : "🔇 開啟背景音樂"; b.classList.toggle("mint", !on); }
+      const sv = $("bBgmVol"); if(sv && +sv.value !== vol) sv.value = vol;
+      const sn = $("bBgmVolN"); if(sn) sn.textContent = vol + "%";
+      if(pop){ const pv = pop.querySelector(".bgmPopVol"); if(pv && +pv.value !== vol) pv.value = vol;
+        const pn = pop.querySelector(".bgmPopN"); if(pn) pn.textContent = vol + "%";
+        const pt = pop.querySelector(".bgmPopTog"); if(pt) pt.textContent = on ? "🎵 開" : "🔇 關"; }
+    }
+    function setVol(v){
+      vol = Math.max(0, Math.min(100, Math.round(+v) || 0));
+      store.set("meow_bgm_vol", String(vol));
+      cmd("setVolume", [vol]);   // iframe 還沒建也沒關係，建好時會用目前 vol 補送
+      paint(); return vol;
     }
     function toggle(){
       on = !on; store.set("meow_bgm", on ? "on" : "off"); interacted = true;
@@ -224,7 +237,7 @@ const App = (function(){
     }
     // 瀏覽器擋自動播放有聲媒體：第一次互動（點按/按鍵）後才建立 iframe 開始播
     const firstTouch = e => {
-      if(e.target && e.target.closest && e.target.closest("#bgmFab")) return;   // 點音樂鈕本身交給 toggle 處理
+      if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
       interacted = true;
       document.removeEventListener("pointerdown", firstTouch, true);
       document.removeEventListener("keydown", firstTouch, true);
@@ -233,13 +246,27 @@ const App = (function(){
     document.addEventListener("pointerdown", firstTouch, true);
     document.addEventListener("keydown", firstTouch, true);
     document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
-    // 主畫面角落的快速開關（左下、導覽列上方）
+    // 主畫面角落的快速開關（左下、導覽列上方）：點按展開小面板（開關＋音量滑桿），點外面收起
     fab = document.createElement("button");
     fab.id = "bgmFab"; fab.type = "button";
-    fab.addEventListener("click", () => toggle());
+    pop = document.createElement("div");
+    pop.id = "bgmPop"; pop.hidden = true;
+    pop.innerHTML = `<div class="bgmPopRow"><button type="button" class="bgmPopTog">🎵 開</button><span class="bgmPopLab">音量</span><b class="bgmPopN"></b></div><input type="range" class="bgmPopVol" min="0" max="100" step="1" aria-label="背景音樂音量">`;
+    pop.querySelector(".bgmPopTog").addEventListener("click", () => toggle());
+    pop.querySelector(".bgmPopVol").addEventListener("input", e => setVol(e.target.value));
+    const closePop = () => { pop.hidden = true; };
+    fab.addEventListener("click", () => {
+      pop.hidden = !pop.hidden;
+      if(!pop.hidden){ paint(); if(on && !interacted){ interacted = true; play(); } }   // 第一次點音樂鈕也算互動，開著就開始播
+    });
+    document.addEventListener("pointerdown", e => {
+      if(!pop.hidden && e.target && e.target.closest && !e.target.closest("#bgmFab,#bgmPop")) closePop();
+    }, true);
+    document.addEventListener("keydown", e => { if(e.key === "Escape") closePop(); });
     document.body.appendChild(fab);
+    document.body.appendChild(pop);
     paint();
-    return { get on(){ return on; }, toggle, paint };
+    return { get on(){ return on; }, get vol(){ return vol; }, toggle, paint, setVol };
   })();
 
   // ---------- tap fx + haptics ----------
@@ -4913,7 +4940,7 @@ const App = (function(){
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
       <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button></div>
-      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">聖誕背景音樂，進小窩點一下畫面就會開始播，循環播放。切到背景會自動暫停，回來繼續播。左下角的 🎵 按鈕也能快速開關。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button></div>
+      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">聖誕背景音樂，進小窩點一下畫面就會開始播，循環播放。切到背景會自動暫停，回來繼續播。左下角的 🎵 按鈕也能快速開關和調音量。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
@@ -4970,7 +4997,8 @@ const App = (function(){
     { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }
-    { const bb = $("bBgmTog"); if(bb) bb.addEventListener("click", ()=>{ BGM.toggle(); }); BGM.paint(); }
+    { const bb = $("bBgmTog"); if(bb) bb.addEventListener("click", ()=>{ BGM.toggle(); });
+      const bv = $("bBgmVol"); if(bv) bv.addEventListener("input", e=>{ BGM.setVol(e.target.value); }); BGM.paint(); }
     // wallpaper previews reuse the real CSS by scoping data-wall on each swatch
     $("wls").querySelectorAll(".wv").forEach(v=>{ const id=v.dataset.wall; v.querySelector(".list").style.cssText = wallCss(id); });
     { const adj=$("wpAdj"); if(adj) adj.addEventListener("click", async ()=>{ SFX.tap(); const ok = await wallEditor(store.get("mw_wall_src"), wallPos()); if(ok){ $("wls").querySelectorAll(".wv").forEach(v=>{ v.querySelector(".list").style.cssText = wallCss(v.dataset.wall); }); toast(`${sprite(me.cat||"orange","love")} 聊天背景調整好了！`); } }); }
