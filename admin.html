@@ -74,15 +74,17 @@
   </div>
 </div>
 
+<script src="config.js"></script>
 <script>
-const API = "https://lgiskdxypwpkvppforym.supabase.co/functions/v1/admin";
+const CFG = window.MEOW_CONFIG || {};
+const API = (CFG.SUPABASE_URL || "https://lgiskdxypwpkvppforym.supabase.co") + "/functions/v1/admin";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CATS = {orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓",q2star:"星空貓",q2rainbow:"彩虹貓",q2game:"電競貓",q2gold:"金幣貓"};
 const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
 async function api(action, extra = {}) {
-  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": KEY }, body: JSON.stringify({ action, ...extra }) });
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": KEY, "apikey": CFG.SUPABASE_ANON_KEY || "", "Authorization": "Bearer " + (CFG.SUPABASE_ANON_KEY || "") }, body: JSON.stringify({ action, ...extra }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
   return d;
