@@ -252,6 +252,14 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     ? mood.state.status : {};
   const moodMap = (mood?.state?.moods && typeof mood.state.moods === "object")
     ? mood.state.moods : {};
+  const hatMap = (mood?.state?.hats && typeof mood.state.hats === "object")
+    ? mood.state.hats : {};
+  const HAT_IDS = ["bow","beanie","crown","santa","chef","fisher","wreath","grad","wizard","frog","straw"];
+  // 帽子選擇：""＝不戴、合法 id＝戴那頂；沒選過回 null（卡片頁聖誕期間預設聖誕帽）
+  const hatFor = (uid: string): string | null => {
+    const h = hatMap[uid];
+    return typeof h === "string" && (h === "" || HAT_IDS.includes(h)) ? h : null;
+  };
   const now = Date.now();
   const moodFor = (uid: string): string | null => {
     const m = moodMap[uid] as { m?: unknown; at?: unknown } | null;
@@ -274,6 +282,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
       me: m.user_id === link.user_id,
       status: statusFor(statusMap[m.user_id], now),
       mood: moodFor(m.user_id),
+      hat: hatFor(m.user_id),
     })),
   });
 }

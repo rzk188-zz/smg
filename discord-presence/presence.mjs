@@ -210,7 +210,7 @@ async function handleNestCommand(d) {
     if (!r.ok) throw new Error(`edit_http_${r.status}`);
     const ci = img.cardInfo || {};
     const kb = ci.bytes ? `${(ci.bytes / 1024).toFixed(0)}KB` : "?KB";
-    log(`🐾 /小窩 已回覆圖片卡（Lv${card.level}，翅膀 ${card.wing || "未回傳(預設天使)"}，主題 ${card.theme || "未回傳(預設夜間)"}，字體 ${card.font || "未回傳(預設像素字)"}，${ci.format || filename} ${ci.width || "?"}x${ci.height || "?"}，${ci.frames || "?"}幀${ci.fps ? ` ${ci.fps}fps` : ""}，${kb}，轉檔 ${ci.method || "?"}，${ci.version || CARD_VERSION}）`);
+    log(`🐾 /小窩 已回覆圖片卡（Lv${card.level}，翅膀 ${card.wing || "未回傳(預設天使)"}，主題 ${card.theme || "未回傳(預設夜間)"}，字體 ${card.font || "未回傳(預設像素字)"}，帽子 ${(card.members||[]).map(m=>m.hat===null||m.hat===undefined?"未選":m.hat||"不戴").join("/")}，${ci.format || filename} ${ci.width || "?"}x${ci.height || "?"}，${ci.frames || "?"}幀${ci.fps ? ` ${ci.fps}fps` : ""}，${kb}，轉檔 ${ci.method || "?"}，${ci.version || CARD_VERSION}）`);
   } catch (e) {
     log(`⚠️ /小窩 處理失敗：${e.message}`);
     await editText("🐾 小窩卡片產生失敗，等等再試一次；一直失敗請告訴負責人。").catch(() => {});

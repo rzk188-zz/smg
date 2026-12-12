@@ -435,26 +435,26 @@ const App = (function(){
     const box = $("famTop"), duo = document.querySelector("#top .duo");
     if(!isFam()){ if(box) box.remove(); if(duo) duo.hidden = false; lastFamTop = ""; return; }
     const list = [{ user_id: me.uid, name: me.name || "我", cat: me.cat || "orange", me: true }].concat(others());
-    const k = (xmOn() ? "x" : "") + list.map(m => m.user_id + m.cat + m.name + (m.me || isOnline(m.user_id)) + (moodOf(m.user_id) || [""])[2] + ((statusOf(m.user_id) || {}).def || [""])[0]).join("|");
+    const k = (xmOn() ? "x" : "") + list.map(m => m.user_id + m.cat + m.name + (m.me || isOnline(m.user_id)) + (moodOf(m.user_id) || [""])[2] + ((statusOf(m.user_id) || {}).def || [""])[0] + (hatOf(m.user_id) || "")).join("|");
     if(duo) duo.hidden = true;
     let b = box; if(!b){ b = document.createElement("div"); b.id = "famTop"; document.getElementById("top").prepend(b); }
     if(k === lastFamTop) return; lastFamTop = k;
     b.className = "famTop n" + list.length;
     b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
       const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
-      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${xmSprite(m.cat || "white", face, { moodFace: moodFaceOf(m.user_id) })}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${hatSprite(m.cat || "white", face, m.user_id, { moodFace: moodFaceOf(m.user_id) })}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
     // 乞丐貓在家人模式最上面也會動、換裝
-    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl"), moodFace: moodFaceOf(m.user_id) }, xmLive(c))); } });
+    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl"), moodFace: moodFaceOf(m.user_id) }, hatLive(c, hatOf(m.user_id)))); } });
   }
   function renderHeader(){
     famTopRender();
     { const mh = $("midHeart"), mi = MI().mid || "heart"; if(mh && mh.dataset.m !== mi){ mh.dataset.m = mi; mh.innerHTML = icon(mi); } }
     const p = partner(); const here = p && isOnline(p.user_id);
-    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{});
+    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
-      const put = (el, c, f, uid, o) => { const mf = moodFaceOf(uid); if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f, moodFace: mf }, xmLive(c))); else { el._pc = null; el.innerHTML = xmSprite(c, f, { moodFace: mf }); } };
+      const put = (el, c, f, uid, o) => { const mf = moodFaceOf(uid), hat = hatOf(uid); if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f, moodFace: mf }, hatLive(c, hat))); else { el._pc = null; el.innerHTML = sprite(c, f, { moodFace: mf, hat }); } };
       put($("catMe"), me.cat||"orange", fMe, me.uid);
       if(p) put($("catThem"), p.cat, fTh, p.user_id, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = sprite("white","normal",{soft:true}); }
       $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
@@ -679,13 +679,14 @@ const App = (function(){
     me.uid = "card" + mi; me.name = members[mi] ? members[mi].name : "我"; me.cat = members[mi] ? members[mi].cat : "orange";
     roomMode = validMode(data && data.mode); viewSolo = false; buddyId = null;
     online = new Set([me.uid]);   // 後端查不到即時在線：自己在線、其他人照離線顯示（同首頁離線）
-    const status = {}, moods = {};
+    const status = {}, moods = {}, hats = {};
     list.forEach((m, i) => {
       const k = m && m.status && (typeof m.status === "string" ? m.status : m.status.key);
       if(k && STATUS_BY[k]) status["card" + i] = { s: k, at: now, until: now + 3600e3 };
       if(m && m.mood && MOOD_BY[m.mood]) moods["card" + i] = { m: m.mood, at: now };
+      if(m && typeof m.hat === "string") hats["card" + i] = m.hat;   // ""＝不戴；沒傳＝沒選過（聖誕期間卡片預設聖誕帽）
     });
-    moodSt = { status, moods };
+    moodSt = { status, moods, hats };
     roomWing = data && data.wing === "devil" ? "devil" : "angel";
     roomWc = validWc(data && data.wc); roomDc = validDc(data && data.dc);
     const hearts = Math.max(0, Math.floor(Number(data && data.hearts) || 0)) || lvNeed(Math.max(1, Math.floor(Number(data && data.level) || 1)));
@@ -1404,17 +1405,17 @@ const App = (function(){
     if(m.kind==="memo") return String(m.body||"").startsWith("📮 負責人回覆") ? `<div class="msg sys memoMsg"><button class="bub" data-gofb="1">${esc(m.body)}</button></div>` : `<div class="msg sys memoMsg"><button class="bub" data-gonotes="1">${esc(m.body)}</button></div>`;
     if(m.kind==="call") return `<div class="msg sys callMsg"><span class="bub">${esc(m.body)}</span><button class="cbk" data-callback="${m.body.includes("視訊")?1:0}">${m.sender===me.uid ? "再打一次" : "回撥"}</button></div>`;
     if(m.kind==="album") return `<div class="msg sys albumMsg"><button class="bub" data-goalbum>${esc(m.body)}<br><small>點我去整理相簿 ▶</small></button></div>`;
-    if(m.kind==="photo_gone") return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${sprite(m.cat||catOf(m.sender),"normal")}</span>`}<div class="bub gone">📷 照片已刪除</div><span class="tm">${hhmm(m.created_at)}</span></div>`;
+    if(m.kind==="photo_gone") return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${hatSprite(m.cat||catOf(m.sender),"normal",m.sender)}</span>`}<div class="bub gone">📷 照片已刪除</div><span class="tm">${hhmm(m.created_at)}</span></div>`;
     if(m.kind==="pin") return `<div class="msg sys pinMsg"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="greet") return `<div class="msg sys greet"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="status") return `<div class="msg sys status"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="miss") return `<div class="msg sys missMsg"><div class="bub">🐾 ${mine ? "你戳了 ta 一下，想 ta 了" : `${esc(m.name||"ta")} 想你了，戳了你一下`} 💗 <span class="missTm">${hhmm(m.created_at)}</span></div></div>`;
     if(m.kind==="truce") return `<div class="msg sys truce"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="letter"){ const opened = mine || openedLetters.has(m.id);
-      return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${sprite(m.cat||catOf(m.sender),"normal")}</span>`}<button class="letterBub ${opened?"":"new"}" data-letter="${m.id}"><span class="lb1">💌</span><span><b>${mine?"你寫的信":"一封信"}</b><i>${opened?"點開再看一次":"點我拆信"}</i></span></button><span class="tm">${hhmm(m.created_at)}</span></div>`; }
+      return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${hatSprite(m.cat||catOf(m.sender),"normal",m.sender)}</span>`}<button class="letterBub ${opened?"":"new"}" data-letter="${m.id}"><span class="lb1">💌</span><span><b>${mine?"你寫的信":"一封信"}</b><i>${opened?"點開再看一次":"點我拆信"}</i></span></button><span class="tm">${hhmm(m.created_at)}</span></div>`; }
     if(m.kind==="makeup"){ const mk = (moodSt&&moodSt.makeup)||{}; const pending = !mine && mk.req && mk.req[m.sender] && Date.now()-mk.req[m.sender] < 864e5;
-      return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${sprite(m.cat||catOf(m.sender),"cry")}</span>`}<div class="bub makeupBub">${mine?"你說：想跟 ta 和好 🤝":`${esc(m.name||"")} 想跟你和好 🥺`}${pending?`<button class="btn" data-makeup>🤝 好，我們和好</button>`:""}${!mk.req||!mk.req[m.sender]?`<i class="mkDone">${m.created_at && mk.last && mk.last.at > new Date(m.created_at).getTime() ? "已和好 💗" : "（已取消）"}</i>`:""}</div><span class="tm">${hhmm(m.created_at)}</span></div>`; }
-    const av = `<span class="av">${sprite(m.cat||catOf(m.sender), m.kind==="poke"?"wave":"normal")}</span>`;
+      return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${hatSprite(m.cat||catOf(m.sender),"cry",m.sender)}</span>`}<div class="bub makeupBub">${mine?"你說：想跟 ta 和好 🤝":`${esc(m.name||"")} 想跟你和好 🥺`}${pending?`<button class="btn" data-makeup>🤝 好，我們和好</button>`:""}${!mk.req||!mk.req[m.sender]?`<i class="mkDone">${m.created_at && mk.last && mk.last.at > new Date(m.created_at).getTime() ? "已和好 💗" : "（已取消）"}</i>`:""}</div><span class="tm">${hhmm(m.created_at)}</span></div>`; }
+    const av = `<span class="av">${hatSprite(m.cat||catOf(m.sender), m.kind==="poke"?"wave":"normal", m.sender)}</span>`;
     let bub;
     const rq = replyOf(m), quote = rq ? `<button class="rq" data-jump="${esc(String(rq.r))}"><b>${esc(rq.n||"")}</b><span>${esc(rq.t||"")}</span></button>` : "";
     if(m.kind==="sticker") bub = quote ? `<div class="bub rqBub">${quote}<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender))}</span></div>` : `<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender))}</span>`;
@@ -1988,6 +1989,11 @@ const App = (function(){
   const MOODS = [["happy","開心","😊","happy"],["love","超愛你","🥰","love"],["ok","普通","🙂","normal"],["tired","好累","😴","sleep"],["sad","難過","😢","cry"],["angry","生氣","😠","angry"],["hug","需要抱抱","🫂","hug"]];
   const MOOD_BY = Object.fromEntries(MOODS.map(m=>[m[0],m]));
   let moodSt = null, truceTimer = null;
+  // 貓咪帽子：選擇存 mood state.hats[uid]（""＝不戴）；沒選過的人聖誕期間預設戴聖誕帽，可以換掉或不戴，不再強制
+  const hatOf = uid => { const h = moodSt && moodSt.hats && moodSt.hats[uid];
+    if(typeof h === "string") return Pix.HATS[h] ? h : null;
+    return xmOn() ? "santa" : null; };
+  const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: hatOf(uid) }));
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
   const moodFaceOf = uid => { const m = moodOf(uid); return m ? m[3] : null; };   // 場景用：心情只換臉，狀態姿勢/道具不動（36 小時過期自動消失）
@@ -2078,10 +2084,13 @@ const App = (function(){
     return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</svg>");
   }
   // 小窩最上面、家人那排、聖誕樹旁邊的貓用這個：聖誕節期間戴聖誕帽
-  function xmSprite(c, kind, opts){ if(!xmOn() || (Pix.isQn && Pix.isQn(c))) return sprite(c, kind, opts);   // 雪之女王喵已經戴皇冠了，不戴聖誕帽
-    return xmHatIn(sprite(c, kind, Object.assign({}, opts, { xm: 1 })), c, kind); }
+  function xmSprite(c, kind, opts){ opts = opts || {};
+    if(opts.hat !== undefined) return sprite(c, kind, opts);   // 有選帽子（或選不戴）就照選擇，不再強制聖誕帽
+    if(!xmOn()) return sprite(c, kind, opts);
+    return sprite(c, kind, Object.assign({}, opts, { hat: "santa" })); }   // 沒選過：聖誕期間預設聖誕帽
   if(window.__mock) window.__xmSprite = (c, k, o) => xmSprite(c, k, o);
-  const xmLive = c => xmOn() ? { xm: true, wrap: (svg, f) => xmHatIn(svg, c, f) } : {};
+  const xmLive = c => xmOn() ? { xm: true, hat: "santa", wrap: (svg, f) => Pix.hatOverlay(svg, c, f, "santa") } : {};
+  const hatLive = (c, hat) => hat ? { xm: true, hat, wrap: (svg, f) => Pix.hatOverlay(svg, c, f, hat) } : {};
   const ORN = {   // 樹上的裝飾（10×10）
     red:  ["....OO....","...OYYO...","..OOOOOO..",".OCHCCCCO.","OCHCCCCCDO","OCCCCCCCDO","OCCCCCCCDO",".OCCCCCDO.","..OODDOO..","....OO...."],
     star: ["....OO....","...OYYO...","OOOOYYOOOO","OYYYHYYYYO",".OYYYYYYO.","..OYYYYO..",".OYYOOYYO.",".OYO..OYO.",".OO....OO.",".........."],
@@ -5210,7 +5219,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div>
+    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪帽子</h2><div class="picks hatPick" id="hatPk"></div><div class="k" id="hatNote">全部免費，選好馬上戴上，首頁、聊天頭像和 Discord 卡片都會跟著換。聖誕期間沒選過會預設戴聖誕帽，可以換成其他帽子或不戴。</div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -5248,12 +5257,22 @@ const App = (function(){
         + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
             : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "");
-      pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();}));
+      pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawHat==="function") drawHat();}));
       const lk=pk.querySelector("[data-sv]"); if(lk) lk.addEventListener("click", ()=>{ SFX.tap(); svDeclined = true; svForm(false); });
       const pg=pk.querySelector("[data-pcg]"); if(pg) pg.addEventListener("click", ()=>{ SFX.tap(); pcGiftOpen(true); });
       const qg=pk.querySelector("[data-qs]"); if(qg) qg.addEventListener("click", ()=>{ SFX.tap(); questOpen(); });
       pk.querySelectorAll("[data-q2]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); q2Open(); }));
       const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
+    const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid) || "";
+      hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null})}<i>不戴</i></button>`]
+        .concat(Pix.HAT_IDS.map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
+      const note=$("hatNote"); if(note && Pix.isQn(pick)) note.textContent="雪之女王喵已經戴著冰晶皇冠了，帽子會先收起來，換其他貓就會戴上。";
+      hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return; SFX.select();
+        moodSt = moodSt || {}; moodSt.hats = moodSt.hats || {}; moodSt.hats[me.uid] = id;
+        lastHdr=""; lastFamTop=""; renderHeader(); drawHat();
+        try{ await update("mood", st=>{ st = st || {}; st.hats = st.hats || {}; st.hats[me.uid] = id; return st; }); }catch(e){}
+        toast(id ? `戴上「${Pix.HATS[id].name}」了 🎩` : "帽子拿下來了"); })); };
+    drawHat();
     bdSetBox(); bdLoad().then(()=>{ if($("pk")) drawPk(); bdSetBox(); });
     giftLoad().then(()=>{ if($("pk")) drawPk(); });
     pcLoad().then(()=>{ if($("pk")) drawPk(); });
@@ -5334,10 +5353,10 @@ const App = (function(){
   function setSummary(t){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
-    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
+    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪帽子": hatOf(me.uid) ? Pix.HATS[hatOf(me.uid)].name : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
       "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服" })[t] || "";
   }
-  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
+  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪帽子":()=>hatSprite(me.cat||"orange","happy",me.uid), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
     "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
