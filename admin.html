@@ -138,6 +138,7 @@ async function showStats() {
 }
 
 let USERS = [];
+let CN = { mode: "couple", vip: true, allcats: false, code: "", msg: "" }; // 建立小窩表單狀態（列表重畫時保留）
 async function loadUsers() {
   const el = $("v-users"); el.innerHTML = '<div class="box">讀取中…</div>';
   try { USERS = await api("users"); drawUsers(""); }
@@ -146,7 +147,17 @@ async function loadUsers() {
 function drawUsers(q) {
   const el = $("v-users");
   const list = USERS.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q)));
-  el.innerHTML = `<div class="box"><div class="row"><input id="uq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadUsers()">🔄 更新</button></div>
+  el.innerHTML = `<div class="box"><b>🏠 建立小窩</b>
+    <p class="small" style="margin:6px 0">先建好小窩、產生邀請碼，玩家在加入畫面輸入邀請碼就能進來，你自己也能用邀請碼加入玩。</p>
+    <div class="row">
+      <label class="small">模式 <select id="cn-mode" style="width:auto;padding:4px 6px">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${CN.mode === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="small"><input type="checkbox" id="cn-vip" ${CN.vip ? "checked" : ""} style="width:auto"> VIP（不勾的話，沒人加入的空小窩可能會被自動清理刪掉）</label>
+      <label class="small"><input type="checkbox" id="cn-all" ${CN.allcats ? "checked" : ""} style="width:auto"> 全貓解鎖</label>
+      <button class="btn mint" id="cn-go">建立小窩</button>
+    </div>
+    <div id="cn-out">${CN.code ? `<div class="row" style="margin-top:10px"><span class="small">邀請碼</span><b style="font-size:30px;letter-spacing:3px">${esc(CN.code)}</b><button class="btn sub" id="cn-copy" style="padding:4px 10px">📋 複製邀請碼</button><span class="small" id="cn-cmsg"></span></div>` : ""}${CN.msg}</div>
+  </div>
+  <div class="box"><div class="row"><input id="uq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadUsers()">🔄 更新</button></div>
     <p class="small">共 ${list.length} 個小窩</p>
     ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
       <div class="nh"><b>${esc(n.code || "")}</b>
@@ -170,6 +181,25 @@ function drawUsers(q) {
         <span class="small" data-nmsg="${n.id}"></span>
       </div></div>`).join("") || '<p class="small">找不到</p>'}
   </div>`;
+  $("cn-mode").addEventListener("change", e => { CN.mode = e.target.value; });
+  $("cn-vip").addEventListener("change", e => { CN.vip = e.target.checked; });
+  $("cn-all").addEventListener("change", e => { CN.allcats = e.target.checked; });
+  $("cn-go").addEventListener("click", async e => {
+    e.target.disabled = true;
+    try {
+      const r = await api("create_nest", { mode: CN.mode, vip: CN.vip, allcats: CN.allcats });
+      CN.code = r.code; CN.msg = `<p class="small ok" style="margin:6px 0">建好了！把邀請碼給玩家，或自己在加入畫面輸入就能進去玩。</p>`;
+      await loadUsers();
+    } catch (err) {
+      CN.msg = `<p class="small err" style="margin:6px 0">建立失敗：${esc(err.message === "bad_action" ? "後台函式還沒更新，請重新部署 admin 函式" : err.message)}</p>`;
+      drawUsers(q);
+    }
+  });
+  const cnCopy = $("cn-copy");
+  if (cnCopy) cnCopy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(CN.code); $("cn-cmsg").innerHTML = '<span class="ok">已複製</span>'; }
+    catch (e) { $("cn-cmsg").innerHTML = '<span class="err">複製失敗，請手動抄下邀請碼</span>'; }
+  });
   $("uq").addEventListener("input", e => drawUsers(e.target.value.trim().toLowerCase()));
   el.querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => {
     const box = el.querySelector(`[data-edbox="${b.dataset.ed}"]`);

@@ -291,6 +291,25 @@ Deno.serve(async (req) => {
       if (rows.length) await supabase.from("quest_prog").insert(rows);
       return json({ ok: true, qn: await qnView(uid) });
     }
+    if (a === "create_nest") {
+      // 站長在後台先建好小窩、產生邀請碼，玩家（或站長自己）再用邀請碼加入。
+      // 不建假 member：join_couple 會在加入時建 member，滿員判斷（家人 6 人、其他 2 人）也靠 room mode。
+      const mode = ["couple", "bestie", "bro", "family", "solo"].includes(body.mode) ? body.mode : "couple";
+      const vip = body.vip !== false; // 預設 VIP：還沒人加入的空小窩才不會被 cleanup_idle 清掉（需 update_117）
+      const allcats = body.allcats === true;
+      const CH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 不用 0/O/1/I/L，唸給玩家聽不會搞混
+      let created: { id: string; code: string } | null = null;
+      for (let t = 0; t < 20 && !created; t++) {
+        const code = Array.from({ length: 6 }, () => CH[Math.floor(Math.random() * CH.length)]).join("");
+        const { data, error } = await supabase.from("couples").insert({ code, vip, allcats }).select("id, code").single();
+        if (!error && data) created = data;
+        else if (error && !/duplicate|unique/i.test(String(error.message || error))) return json({ error: String(error.message || error) }, 400);
+      }
+      if (!created) return json({ error: "code_taken" }, 500);
+      const { error: rerr } = await supabase.from("game_state").insert({ couple_id: created.id, game: "room", state: { mode }, version: 1, updated_at: new Date().toISOString() });
+      if (rerr) { await supabase.from("couples").delete().eq("id", created.id); return json({ error: String(rerr.message || rerr) }, 400); }
+      return json({ ok: true, code: created.code, couple_id: created.id, mode, vip, allcats });
+    }
     if (a === "set_nest") {
       const id = String(body.id || "");
       const patch: Record<string, unknown> = {};
