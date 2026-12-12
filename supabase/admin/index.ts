@@ -53,7 +53,7 @@ function lvOf(h: number) {
 }
 
 async function users() {
-  const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats").order("created_at", { ascending: false });
+  const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats, rank_ok").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
   const { data: rooms } = await supabase.from("game_state").select("couple_id, state").eq("game", "room");
   const { data: pets } = await supabase.from("game_state").select("couple_id, state").eq("game", "pet");
@@ -66,7 +66,7 @@ async function users() {
     const ms = (members || []).filter((m) => m.couple_id === c.id);
     const { count } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("couple_id", c.id);
     out.push({
-      id: c.id, code: c.code, created_at: c.created_at, owner: !!c.is_owner, vip: !!c.vip, allcats: !!c.allcats,
+      id: c.id, code: c.code, created_at: c.created_at, owner: !!c.is_owner, vip: !!c.vip, allcats: !!c.allcats, rank_ok: !!c.rank_ok,
       mode: modeOf.get(c.id) || "couple", msgs: count || 0, coins: coinsOf.get(c.id) || 0,
       hearts: heartsOf.get(c.id) || 0, lv: lvOf(heartsOf.get(c.id) || 0),
       last_at: ms.reduce((a, m) => Math.max(a, +new Date(m.updated_at)), +new Date(c.created_at)),
@@ -315,6 +315,7 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = {};
       if (typeof body.vip === "boolean") patch.vip = body.vip;
       if (typeof body.allcats === "boolean") patch.allcats = body.allcats;
+      if (typeof body.rank_ok === "boolean") patch.rank_ok = body.rank_ok; // 負責人/VIP 小窩勾了才進排行榜（lv_rank 篩選 not (nest_vip and not rank_ok)）
       if (typeof body.code === "string" && body.code) {
         const code = body.code.trim().toUpperCase();
         if (!/^[A-Z0-9]{4,10}$/.test(code)) return json({ error: "bad_code" }, 400);
