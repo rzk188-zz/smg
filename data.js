@@ -114,10 +114,29 @@
     B.removeMember = (uid) => rpcOrThrow("remove_member", { p_uid: uid });
     // Discord 等級同步（Edge Function discord）：status/link/sync/unlink
     B.discord = async (action, payload) => {
-      const { data, error } = await sb.functions.invoke("discord", { body: Object.assign({ action }, payload || {}) });
-      if (error) { let msg = error.message || "discord_failed";
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
-        throw new Error(msg); }
+      const call = () => sb.functions.invoke("discord", { body: Object.assign({ action }, payload || {}) });
+      let { data, error } = await call();
+      if (error) {
+        // 錯誤代碼要帶出來（函式回 {error}、閘道回 {code,message}），畫面才看得出原因
+        const parse = async (err) => {
+          let msg = err.message || "discord_failed", status = 0;
+          try { status = err.context && err.context.status || 0;
+            const j = await err.context.clone().json();
+            if (j && (j.error || j.message || j.code)) msg = String(j.error || j.message || j.code);
+          } catch (e) {}
+          return { msg, status };
+        };
+        let { msg, status } = await parse(error);
+        // session 過期（401/unauthorized/Invalid JWT）：先 refresh 再重試一次
+        if (status === 401 || /unauthorized|invalid jwt|jwt expired/i.test(msg)) {
+          try { const { error: rErr } = await sb.auth.refreshSession();
+            if (!rErr) { ({ data, error } = await call());
+              if (!error) return data;
+              ({ msg, status } = await parse(error)); }
+          } catch (e) {}
+        }
+        throw new Error(status ? `${msg} (${status})` : msg);
+      }
       return data;
     };
     // 家人模式：自己離開這個家（其他人的資料留著）

@@ -604,7 +604,8 @@ const App = (function(){
     const st = await dcLoad(force);
     if(!box.isConnected) return;
     if(!st || st.error || !st.enabled){   // 不留白：顯示原因小字，點了清快取重抓 status
-      box.innerHTML = `<button class="btn sub" id="bDcRetry" style="font-size:13px">${st && !st.error ? "🐾 等級同步尚未開放，點此重試" : "🐾 等級同步載入失敗，點此重試"}</button>`;
+      const dcErr = st && st.error ? String(st.error).slice(0, 80) : "";
+      box.innerHTML = `<button class="btn sub" id="bDcRetry" style="font-size:13px">${st && !st.error ? "🐾 等級同步尚未開放，點此重試" : `🐾 等級同步載入失敗${dcErr ? `（${esc(dcErr)}）` : ""}，點此重試`}</button>`;
       box.querySelector("#bDcRetry").addEventListener("click", e=>{ e.target.disabled = true; e.target.textContent = "🐾 重新載入中…"; dcStatus = null; dcPaint(true); });
       return;
     }
