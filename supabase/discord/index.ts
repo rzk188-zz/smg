@@ -1,4 +1,4 @@
-// 喵喵小窩：遊戲等級同步 Discord 身分組（每一級一個「🐾 Lv{n}」身分組）
+// 喵喵小窩：遊戲等級同步 Discord 身分組（每一級一個「🐾 Lv{n} {遊戲內稱號}」身分組）
 // 部署（單檔版）：Edge Functions → Deploy a new function → 名稱 discord → 只貼這一份 index.ts → Deploy
 //   不需要另外新增 logic.js（邏輯已併入本檔；同目錄 logic.js 只供本機測試，改邏輯時兩邊要同步）
 // Secrets 要設：DISCORD_CLIENT_ID、DISCORD_CLIENT_SECRET、DISCORD_BOT_TOKEN、DISCORD_GUILD_ID
@@ -19,11 +19,34 @@ function lvOf(h: unknown): number {
   return n;
 }
 
-// 身分組命名：🐾 Lv{n}（一眼看出是小窩等級，也方便程式辨認舊等級組）
-const roleName = (n: number) => `🐾 Lv${n}`;
+// 遊戲內稱號（與 app.js LV_C/LV_B/LV_S/LV_F/LV_M、lvName 一致）
+const LV_TITLES: Record<string, string[]> = {
+  couple: ["陌生小貓", "開始蹭蹭", "心有靈喵", "默契滿喵", "靈魂貓伴", "宇宙第一喵情侶"],
+  bestie: ["剛認識的貓", "一起喝珍奶", "心有靈喵", "默契滿喵", "靈魂姊妹喵", "宇宙第一喵閨蜜"],
+  solo: ["一個人的小窩", "自得其樂", "慢活小貓", "生活達人喵", "自在靈魂喵", "宇宙第一喵獨行俠"],
+  family: ["剛搬進來的貓", "一起吃晚餐", "心有靈喵", "默契滿喵", "溫暖貓窩", "宇宙第一喵家庭"],
+  bro: ["點頭之交喵", "一起打電動", "心有靈喵", "默契滿喵", "換帖兄弟喵", "宇宙第一喵兄弟"],
+};
+const LV_WHO: Record<string, string> = { couple: "情侶", bestie: "閨蜜", family: "一家人", solo: "獨行俠", bro: "兄弟" };
+const validMode = (m: unknown): string => (typeof m === "string" && LV_TITLES[m] ? m : "couple");
+function titleFor(n: number, mode?: unknown): string {
+  n = Math.max(1, Math.floor(Number(n) || 1));
+  const md = validMode(mode);
+  if (n <= 6) return LV_TITLES[md][n - 1];
+  return `${["銀河", "流星", "彩虹", "永恆"][n - 7] || "傳說"}喵${LV_WHO[md]}`;
+}
+
+// 身分組命名：🐾 Lv{n} {遊戲內稱號}（例：🐾 Lv5 靈魂貓伴、🐾 Lv40 傳說喵情侶）
+const roleName = (n: number, mode?: unknown) => `🐾 Lv${n} ${titleFor(n, mode)}`;
+// 辨認等級組：舊格式「🐾 Lv{n}」與新格式「🐾 Lv{n} {稱號}」都算；
+// 稱號必須是該等級任一模式的真稱號，避免誤刪管理員自建的相似名稱身分組。
 function parseLvRole(name: unknown): number | null {
-  const m = /^🐾 Lv(\d+)$/.exec(String(name || ""));
-  return m ? +m[1] : null;
+  const m = /^🐾 Lv(\d+)(?: (.+))?$/.exec(String(name || ""));
+  if (!m) return null;
+  const n = +m[1];
+  if (n < 1) return null;
+  if (!m[2]) return n;
+  return Object.keys(LV_TITLES).some((mode) => titleFor(n, mode) === m[2]) ? n : null;
 }
 
 // 顏色依等級漸層：Lv1 淺粉 → 越高越紫金（簡單 HSL 換算）
@@ -41,11 +64,13 @@ type GuildRole = { id: string; name: string };
 
 // 規劃同步：給伺服器全部身分組、成員現有身分組 id、目標等級
 // 回傳 { create: 是否要建目標組, addRoleId: 要給的組 id（已建好時）, removeRoleIds: 要移除的舊等級組 }
-function planRoleSync(guildRoles: GuildRole[], memberRoleIds: string[], level: number) {
+function planRoleSync(guildRoles: GuildRole[], memberRoleIds: string[], level: number, mode?: unknown) {
   const mine = new Set(memberRoleIds || []);
-  const target = (guildRoles || []).find((r) => parseLvRole(r.name) === level);
+  const targetName = roleName(level, mode);
+  const target = (guildRoles || []).find((r) => r.name === targetName);
+  // 舊格式、同級其他模式稱號、其他等級的組都要清掉，只留目標組
   const removeRoleIds = (guildRoles || [])
-    .filter((r) => { const lv = parseLvRole(r.name); return lv !== null && lv !== level && mine.has(r.id); })
+    .filter((r) => parseLvRole(r.name) !== null && mine.has(r.id) && (!target || r.id !== target.id))
     .map((r) => r.id);
   return {
     create: !target,
@@ -91,27 +116,30 @@ async function discord(path: string, init: RequestInit = {}) {
   return { ok: r.ok, status: r.status, body };
 }
 
-async function myLevel(uid: string): Promise<number> {
+// 讀自己的等級與小窩模式（模式存 game_state game="room" 的 state.mode，讀不到預設情侶）
+async function myInfo(uid: string): Promise<{ level: number; mode: string }> {
   const { data: m } = await supabase.from("members").select("couple_id").eq("user_id", uid).maybeSingle();
-  if (!m) return 1;
-  const { data: g } = await supabase.from("game_state").select("state")
-    .eq("couple_id", m.couple_id).eq("game", "moqi").maybeSingle();
-  return lvOf(g?.state?.hearts || 0);
+  if (!m) return { level: 1, mode: "couple" };
+  const { data: rows } = await supabase.from("game_state").select("game,state")
+    .eq("couple_id", m.couple_id).in("game", ["moqi", "room"]);
+  const moqi = (rows || []).find((r) => r.game === "moqi");
+  const room = (rows || []).find((r) => r.game === "room");
+  return { level: lvOf(moqi?.state?.hearts || 0), mode: validMode(room?.state?.mode) };
 }
 
 // 把某個 Discord 成員的身分組換成目前等級（建組/移除舊組/給新組）
-async function syncRoles(discordId: string, level: number) {
+async function syncRoles(discordId: string, level: number, mode: string) {
   const rolesR = await discord(`/guilds/${GUILD_ID}/roles`);
   if (!rolesR.ok) return { error: "bot_roles_failed" };
   const memberR = await discord(`/guilds/${GUILD_ID}/members/${discordId}`);
   if (memberR.status === 404) return { error: "not_in_guild" };
   if (!memberR.ok) return { error: "bot_member_failed" };
-  const plan = planRoleSync(rolesR.body, memberR.body.roles || [], level);
+  const plan = planRoleSync(rolesR.body, memberR.body.roles || [], level, mode);
   let addId = plan.addRoleId;
   if (plan.create) {
     const c = await discord(`/guilds/${GUILD_ID}/roles`, {
       method: "POST",
-      body: JSON.stringify({ name: roleName(level), color: colorForLevel(level), mentionable: false }),
+      body: JSON.stringify({ name: roleName(level, mode), color: colorForLevel(level), mentionable: false }),
     });
     if (!c.ok) return { error: "bot_create_role_failed" };
     addId = c.body.id;
@@ -147,7 +175,7 @@ Deno.serve(async (req) => {
       .select("discord_name,last_level").eq("user_id", user.id).maybeSingle();
     return json({ enabled, client_id: enabled ? CLIENT_ID : "", redirect_uri: REDIRECT_URI,
       linked: !!link, discord_name: link?.discord_name || "", last_level: link?.last_level ?? null,
-      level: await myLevel(user.id) });
+      level: (await myInfo(user.id)).level });
   }
   if (!enabled) return json({ error: "not_enabled" }, 503);
 
@@ -174,8 +202,8 @@ Deno.serve(async (req) => {
       if (/duplicate|unique/i.test(error.message || "")) return json({ error: "discord_taken" }, 409);
       return json({ error: "save_failed" }, 500);
     }
-    const level = await myLevel(user.id);
-    const s = await syncRoles(du.id, level);
+    const { level, mode } = await myInfo(user.id);
+    const s = await syncRoles(du.id, level, mode);
     if (s.ok) await supabase.from("discord_links").update({ last_level: level }).eq("user_id", user.id);
     return json({ ok: true, discord_name: name, level, sync_error: s.error || null });
   }
@@ -184,8 +212,8 @@ Deno.serve(async (req) => {
     const { data: link } = await supabase.from("discord_links")
       .select("discord_id,last_level").eq("user_id", user.id).maybeSingle();
     if (!link) return json({ ok: true, linked: false });
-    const level = await myLevel(user.id);
-    const s = await syncRoles(link.discord_id, level);
+    const { level, mode } = await myInfo(user.id);
+    const s = await syncRoles(link.discord_id, level, mode);
     if (!s.ok) return json({ ok: false, level, sync_error: s.error });
     await supabase.from("discord_links")
       .update({ last_level: level, updated_at: new Date().toISOString() }).eq("user_id", user.id);
