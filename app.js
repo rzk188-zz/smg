@@ -199,7 +199,7 @@ const App = (function(){
       audio.loop = true; audio.preload = "auto";
       audio.volume = vol / 100;   // GainNode 建好前的備援（iOS 無效，靠 GainNode）
       audio.addEventListener("error", () => { missing = true; });   // 檔案還沒上傳：安靜失敗，不壞版
-      audio.addEventListener("playing", () => dropTouch());
+      audio.addEventListener("playing", () => { if(!ctx || ctx.state === "running") dropTouch(); });   // ctx 還 suspended 時其實沒聲音，保留互動監聽等開聲
       return audio;
     }
     // AudioContext 必須在使用者互動時建立/resume，否則 iOS 會靜音；MediaElementSource 只能建一次
@@ -254,13 +254,13 @@ const App = (function(){
       paint(); return on;
     }
     // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時自動開聲
-    const dropTouch = () => { ["pointerdown","keydown","touchstart"].forEach(t => document.removeEventListener(t, firstTouch, true)); };
+    const dropTouch = () => { ["pointerdown","keydown","touchstart","touchend","click"].forEach(t => document.removeEventListener(t, firstTouch, true)); };
     const firstTouch = e => {
       if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
-      interacted = true; dropTouch();
-      if(on && !document.hidden){ ensureCtx(); tryPlay(); }
+      interacted = true;
+      if(on && !document.hidden){ ensureCtx(); tryPlay(); if(!ctx || ctx.state === "running") dropTouch(); }
     };
-    ["pointerdown","keydown","touchstart"].forEach(t => document.addEventListener(t, firstTouch, true));
+    ["pointerdown","keydown","touchstart","touchend","click"].forEach(t => document.addEventListener(t, firstTouch, true));
     document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
     // 主畫面角落的快速開關（左下、導覽列上方）：點按展開小面板（開關＋音量滑桿），點外面收起
     fab = document.createElement("button");
