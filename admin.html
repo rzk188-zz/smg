@@ -278,9 +278,6 @@ async function loadDetail(uid, box) {
     <div style="margin-top:10px"><b class="small">雪之女王喵進度</b> <span class="small">${d.qn.got ? "已領取（顏色 " + d.qn.got + "）" : "未領取"}・傳訊息 ${d.qn.p.text}/${d.qn.need.text}・貼圖 ${d.qn.p.sticker}/${d.qn.need.sticker}（這兩項由伺服器數訊息，不能改）</span><div class="qgrid">
       ${qnrows.map(([t, label]) => `<div class="small">${label}（目標 ${d.qn.need[t]}）<div class="row"><input data-qn="${t}" type="number" min="0" max="${d.qn.need[t]}" value="${d.qn.p[t]}" style="width:70px;padding:4px 6px"><button class="btn sub" data-qnset="${t}" style="padding:4px 10px">設定</button></div></div>`).join("")}
     </div></div>
-    <div style="margin-top:10px"><b class="small">最近的訊息</b>
-      ${d.messages.length ? d.messages.map(x => `<div class="row" style="border-top:1px dashed #e3cfba;padding:4px 0"><span class="small">${new Date(x.created_at).toLocaleString("zh-TW")}</span><span style="flex:1;min-width:160px">${esc(String(x.body || "").slice(0, 80))}</span><button class="btn danger" data-dmsg="${x.id}" style="padding:2px 8px">刪除</button></div>`).join("") : '<p class="small">還沒傳過訊息</p>'}
-    </div>
   </div>`;
   const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
   box.querySelector("[data-savenm]").addEventListener("click", async () => {
@@ -318,10 +315,6 @@ async function loadDetail(uid, box) {
     const t = b.dataset.qnset;
     try { await api("qn_set", { uid, task: t, value: +box.querySelector(`[data-qn="${t}"]`).value || 0 }); loadDetail(uid, box); }
     catch (e) { alert("失敗：" + e.message); }
-  }));
-  box.querySelectorAll("[data-dmsg]").forEach(b => b.addEventListener("click", async () => {
-    if (!confirm("確定要刪除這則訊息嗎？")) return;
-    try { await api("delete_message", { id: +b.dataset.dmsg }); loadDetail(uid, box); } catch (e) { alert("失敗：" + e.message); }
   }));
 }
 

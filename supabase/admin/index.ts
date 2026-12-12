@@ -231,12 +231,10 @@ Deno.serve(async (req) => {
       const uid = String(body.uid || "");
       const m = await memberOf(uid);
       if (!m) return json({ error: "not_found" }, 404);
-      const { data: msgs } = await supabase.from("messages").select("id, body, kind, created_at").eq("sender", uid).order("created_at", { ascending: false }).limit(30);
       const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "pet").maybeSingle();
       const { data: stock } = await supabase.from("stock_acct").select("cash, trades, bail").eq("user_id", uid).maybeSingle();
       const { data: bday } = await supabase.from("user_bday").select("md").eq("user_id", uid).maybeSingle();
-      return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), messages: msgs || [],
-        coins: Math.floor(+(pet?.state?.coins) || 0),
+      return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), coins: Math.floor(+(pet?.state?.coins) || 0),
         stock: stock ? { cash: +stock.cash, trades: stock.trades || 0, bail: stock.bail || 0 } : null,
         bday: bday?.md || "" });
     }
@@ -359,10 +357,6 @@ Deno.serve(async (req) => {
       if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(md)) return json({ error: "bad_bday" }, 400);
       await supabase.from("user_bday").upsert({ user_id: uid, md, set_at: new Date().toISOString() }, { onConflict: "user_id" });
       return json({ ok: true, bday: md });
-    }
-    if (a === "delete_message") {
-      await supabase.from("messages").delete().eq("id", body.id);
-      return json({ ok: true });
     }
     if (a === "quest_view") return json(await questView(String(body.uid || "")));
     return json({ error: "bad_action" }, 400);
