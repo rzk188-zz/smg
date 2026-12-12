@@ -442,6 +442,12 @@ const App = (function(){
     fx: (k)=>SFX.kb(k) }, o));
 
   // ---------- header ----------
+  // 點頂部雙人場景回主頁（家人模式點對方換人的互動保留）
+  document.getElementById("top").addEventListener("click", e => {
+    if(isFam() && others().length > 1 && e.target.closest(".famPick")) return;
+    if(route !== "home"){ SFX.tap(); go("home"); }
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  });
   let lastHdr="", wasOnline=null;
   // 家人模式：最上面一次排出全家的貓（不用選一個人）
   let lastFamTop = "";
