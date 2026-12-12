@@ -251,6 +251,8 @@ const App = (function(){
     function setVol(v){
       vol = Math.max(0, Math.min(100, Math.round(+v) || 0));
       store.set("meow_bgm_vol", String(vol));
+      interacted = true;   // 拉滑桿本身就是互動，順便開聲
+      if(on && vol > 0){ ensureFrame(); cmd("unMute"); }
       cmd("setVolume", [vol]);   // iframe 還沒建也沒關係，建好時會用目前 vol 補送
       paint(); return vol;
     }
