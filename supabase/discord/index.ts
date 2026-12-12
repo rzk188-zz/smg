@@ -138,15 +138,26 @@ const STATUS_DEFS: Record<string, [string, string]> = {
   bath: ["洗澡中", "🛁"], sleep: ["睡覺中", "🌙"], charge: ["充電中", "🔋"],
   out: ["出門中", "🚶"], game: ["打遊戲", "🎮"],
 };
-// 整體風格（個人設定，前端同步時傳入存 discord_links.theme；卡片以打指令者自己的主題渲染）
+// 整體風格＋字體（個人設定，前端同步時傳入存 discord_links.theme/font；卡片以打指令者自己的設定渲染）
 const THEMES = ["cream", "strawberry", "mint", "sky", "lavender", "honey", "gameboy", "night", "mono"];
 const validTheme = (t: unknown): string | null =>
   (typeof t === "string" && THEMES.includes(t) ? t : null);
-// 存主題：欄位還沒加（update_124 未跑）就靜默略過，不擋等級同步
-async function saveTheme(userId: string, theme: unknown) {
-  const t = validTheme(theme);
-  if (!t) return;
-  await supabase.from("discord_links").update({ theme: t }).eq("user_id", userId);
+const FONTS = ["pixel", "sys", "huninn", "jason"];
+const validFont = (f: unknown): string | null =>
+  (typeof f === "string" && FONTS.includes(f) ? f : null);
+// 存主題/字體：欄位還沒加（update_124 未跑或只跑舊版）就靜默略過/退回單欄，不擋等級同步
+async function savePrefs(userId: string, theme: unknown, font: unknown) {
+  const patch: Record<string, string> = {};
+  const t = validTheme(theme), f = validFont(font);
+  if (t) patch.theme = t;
+  if (f) patch.font = f;
+  if (!Object.keys(patch).length) return;
+  const { error } = await supabase.from("discord_links").update(patch).eq("user_id", userId);
+  if (error && t && f) {
+    // 其中一欄還不存在：逐欄再試，有哪欄存哪欄
+    await supabase.from("discord_links").update({ theme: t }).eq("user_id", userId);
+    await supabase.from("discord_links").update({ font: f }).eq("user_id", userId);
+  }
 }
 const MODE_LABELS: Record<string, string> = {
   couple: "情侶模式", bestie: "閨蜜模式", family: "家人模式", bro: "兄弟模式", solo: "單人模式",
@@ -203,9 +214,13 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
   if (typeof discordId !== "string" || !/^\d+$/.test(discordId)) {
     return json({ error: "bad_discord_id" }, 400);
   }
-  // theme 欄位還沒加（update_124 未跑）時退回不查 theme，卡片用預設夜間主題
+  // theme/font 欄位還沒加（update_124 未跑或只跑舊版）時逐級退回，卡片用預設夜間主題＋像素字
   let linkR = await supabase.from("discord_links")
-    .select("user_id,theme").eq("discord_id", discordId).maybeSingle();
+    .select("user_id,theme,font").eq("discord_id", discordId).maybeSingle();
+  if (linkR.error) {
+    linkR = await supabase.from("discord_links")
+      .select("user_id,theme").eq("discord_id", discordId).maybeSingle();
+  }
   if (linkR.error) {
     linkR = await supabase.from("discord_links")
       .select("user_id").eq("discord_id", discordId).maybeSingle();
@@ -250,6 +265,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     // 稱號翅膀選擇（room state）：卡片截圖要跟遊戲內選的一樣
     // 打指令者自己的整體風格（沒同步過就維持原本的夜間主題）
     theme: validTheme((link as { theme?: unknown }).theme) || "night",
+    font: validFont((link as { font?: unknown }).font) || "pixel",
     wing: room?.state?.wing === "devil" ? "devil" : "angel",
     wc: typeof room?.state?.wc === "string" ? room.state.wc : "gold",
     dc: typeof room?.state?.dc === "string" ? room.state.dc : "red",
@@ -321,9 +337,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   // 先 parse body 分流：card 走 bot 驗證（不驗 JWT），其餘維持原 JWT 流程不變
   const body = await req.json().catch(() => ({}));
-  const { action, code, discord_id, theme } =
+  const { action, code, discord_id, theme, font } =
     (body && typeof body === "object" ? body : {}) as
-      { action?: string; code?: string; discord_id?: unknown; theme?: unknown };
+      { action?: string; code?: string; discord_id?: unknown; theme?: unknown; font?: unknown };
   if (action === "card") return handleCard(req, discord_id);
 
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -362,7 +378,7 @@ Deno.serve(async (req) => {
       if (/duplicate|unique/i.test(error.message || "")) return json({ error: "discord_taken" }, 409);
       return json({ error: "save_failed" }, 500);
     }
-    await saveTheme(user.id, theme);
+    await savePrefs(user.id, theme, font);
     const { level, mode } = await myInfo(user.id);
     const s = await syncRoles(du.id, level, mode);
     if (s.ok) await supabase.from("discord_links").update({ last_level: level }).eq("user_id", user.id);
@@ -373,7 +389,7 @@ Deno.serve(async (req) => {
     const { data: link } = await supabase.from("discord_links")
       .select("discord_id,last_level").eq("user_id", user.id).maybeSingle();
     if (!link) return json({ ok: true, linked: false });
-    await saveTheme(user.id, theme);
+    await savePrefs(user.id, theme, font);
     const { level, mode } = await myInfo(user.id);
     const s = await syncRoles(link.discord_id, level, mode);
     if (!s.ok) return json({ ok: false, level, sync_error: s.error });

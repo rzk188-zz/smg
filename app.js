@@ -587,20 +587,22 @@ const App = (function(){
   // 首頁：稱號自己佔一整行（點一下可以放大看）；下面是「今日簽到」和「小魚乾」左右並排
 
   // ---------- Discord 等級同步（綁定後身分組跟著親密等級走）----------
-  let dcStatus = null, dcSyncT = 0, dcLastLv = null, dcLastTheme = null;
-  // 整體風格是個人設定（localStorage mw_theme）：同步時一併傳給後端存，/小窩 卡片以打指令者自己的主題渲染
+  let dcStatus = null, dcSyncT = 0, dcLastLv = null, dcLastTheme = null, dcLastFont = null;
+  // 整體風格/字體是個人設定（localStorage mw_theme/mw_font）：同步時一併傳給後端存，/小窩 卡片以打指令者自己的設定渲染
   const DC_THEMES = ["cream","strawberry","mint","sky","lavender","honey","gameboy","night","mono"];
   const dcTheme = () => { const t = store.get("mw_theme") || "cream"; return DC_THEMES.includes(t) ? t : "cream"; };
+  const DC_FONTS = ["pixel","sys","huninn","jason"];
+  const dcFont = () => { const f = store.get("mw_font") || "pixel"; return DC_FONTS.includes(f) ? f : "pixel"; };
   async function dcCall(action, payload){ try{ return await B.discord(action, payload); }catch(e){ return { error: String(e && e.message || e) }; } }
   // 未啟用/失敗不快取：下次進設定頁（或點重試）重新抓，後端剛開通不用重開頁面
   async function dcLoad(force){ if(force || !dcStatus || dcStatus.error || !dcStatus.enabled) dcStatus = await dcCall("status"); return dcStatus; }
   async function dcSyncSoon(force){
     const s = stateCache.moqi && stateCache.moqi.state; if(!s) return;
-    const lv = lvOf(s.hearts || 0), theme = dcTheme();
-    if(!force && dcLastLv === lv && dcLastTheme === theme && Date.now() - dcSyncT < 600000) return;   // 同等級同主題 10 分鐘內不重打
-    dcLastLv = lv; dcLastTheme = theme; dcSyncT = Date.now();
+    const lv = lvOf(s.hearts || 0), theme = dcTheme(), font = dcFont();
+    if(!force && dcLastLv === lv && dcLastTheme === theme && dcLastFont === font && Date.now() - dcSyncT < 600000) return;   // 同等級同主題同字體 10 分鐘內不重打
+    dcLastLv = lv; dcLastTheme = theme; dcLastFont = font; dcSyncT = Date.now();
     const st = await dcLoad(); if(!st || !st.enabled || !st.linked) return;
-    dcCall("sync", { theme }).then(r=>{ if(r && r.ok) dcStatus.last_level = r.level; });
+    dcCall("sync", { theme, font }).then(r=>{ if(r && r.ok) dcStatus.last_level = r.level; });
   }
   async function dcPaint(force){
     const box = $("dcLinkBox"); if(!box) return;
@@ -615,7 +617,7 @@ const App = (function(){
     if(st.linked){
       box.innerHTML = `<div class="k">✅ 已綁定 Discord：<b>${esc(st.discord_name || "")}</b>，身分組會跟著親密等級自動換（現在 Lv${st.level}）。</div><button class="btn sub" id="bDcSync">🔄 馬上同步一次</button> <button class="btn sub" id="bDcUnlink">解除綁定</button>`;
       box.querySelector("#bDcSync").addEventListener("click", async e=>{ e.target.disabled = true;
-        const r = await dcCall("sync", { theme: dcTheme() });
+        const r = await dcCall("sync", { theme: dcTheme(), font: dcFont() });
         toast(r && r.ok ? `🐾 同步好了，現在是 Lv${r.level}` : r && r.sync_error === "not_in_guild" ? "先加入 Discord 社群，身分組才給得出去喔" : "同步失敗，等一下再試試");
         e.target.disabled = false; });
       box.querySelector("#bDcUnlink").addEventListener("click", async e=>{ e.target.disabled = true;
@@ -639,7 +641,7 @@ const App = (function(){
     let saved = ""; try{ saved = sessionStorage.getItem("mw_dc_state") || ""; sessionStorage.removeItem("mw_dc_state"); }catch(e){}
     try{ const u = new URL(location.href); u.searchParams.delete("code"); u.searchParams.delete("state"); history.replaceState(null, "", u.pathname + u.search + "#settings"); }catch(e){}
     if(!saved || saved !== state) return;
-    const r = await dcCall("link", { code, theme: dcTheme() });
+    const r = await dcCall("link", { code, theme: dcTheme(), font: dcFont() });
     dcStatus = null;
     if(r && r.ok) toast(r.sync_error === "not_in_guild" ? "綁定好了！先加入 Discord 社群，身分組就會出現" : `🐾 Discord 綁定好了，現在是 Lv${r.level}`, 4500);
     else toast(r && r.error === "discord_taken" ? "這個 Discord 已經綁了另一個小窩帳號" : "綁定失敗，再試一次看看", 4500);
@@ -693,7 +695,8 @@ const App = (function(){
     b.classList.toggle("solo", roomMode === "solo");
     const theme = data && DC_THEMES.includes(data.theme) ? data.theme : "night";
     if(theme === "cream") delete b.dataset.theme; else b.dataset.theme = theme;
-    delete b.dataset.font;   // 像素字（遊戲預設）
+    const font = data && ["sys","huninn","jason"].includes(data.font) ? data.font : null;
+    if(font) b.dataset.font = font; else delete b.dataset.font;   // 沒同步字體就像素字（遊戲預設）
     xmasApply();
     lastHdr = ""; lastFamTop = ""; wasOnline = null;
     renderHeader();
@@ -5323,7 +5326,7 @@ const App = (function(){
       roomWc = c; $("wcPick").querySelectorAll("[data-wc]").forEach(x=>x.classList.toggle("on", x===b)); lastHdr = ""; renderHeader(); renderMeter();
       try{ await update("room", st=>Object.assign(st||{}, { wc:c })); }catch(e){} toast(`Lv40 翅膀換成「${S40C[c].n}」了`); }));
     v.querySelectorAll("[data-tog]").forEach(b=>b.addEventListener("click", ()=>{ const k = b.dataset.tog, on = store.get(k)==="0"; store.set(k, on?"1":"0"); b.classList.toggle("on", on); SFX.select(); }));
-    $("fPick").querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_font", b.dataset.f); applyFont(); SFX.select(); $("fPick").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
+    $("fPick").querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_font", b.dataset.f); applyFont(); SFX.select(); dcSyncSoon(true); $("fPick").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
     $("sthm").querySelectorAll("[data-st]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_theme", b.dataset.st); applyTheme(); SFX.select(); dcSyncSoon(true); $("sthm").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
   }
   // settings: every section folds away behind its title; tap the title to open it
