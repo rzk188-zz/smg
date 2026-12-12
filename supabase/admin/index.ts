@@ -46,13 +46,21 @@ async function stats() {
   };
 }
 
+// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級多 5 條）
+function lvOf(h: number) {
+  const need = (n: number) => n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 15 * (n - 6) + 5 * (n - 6) * (n - 5) / 2;
+  let n = 1; while (h >= need(n + 1) && n < 9999) n++; return n;
+}
+
 async function users() {
   const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
   const { data: rooms } = await supabase.from("game_state").select("couple_id, state").eq("game", "room");
   const { data: pets } = await supabase.from("game_state").select("couple_id, state").eq("game", "pet");
+  const { data: moqis } = await supabase.from("game_state").select("couple_id, state").eq("game", "moqi");
   const modeOf = new Map((rooms || []).map((r) => [r.couple_id, r.state?.mode || "couple"]));
   const coinsOf = new Map((pets || []).map((r) => [r.couple_id, Math.floor(+(r.state?.coins) || 0)]));
+  const heartsOf = new Map((moqis || []).map((r) => [r.couple_id, Math.max(0, Math.floor(+(r.state?.hearts) || 0))]));
   const out = [];
   for (const c of couples || []) {
     const ms = (members || []).filter((m) => m.couple_id === c.id);
@@ -60,6 +68,7 @@ async function users() {
     out.push({
       id: c.id, code: c.code, created_at: c.created_at, owner: !!c.is_owner, vip: !!c.vip, allcats: !!c.allcats,
       mode: modeOf.get(c.id) || "couple", msgs: count || 0, coins: coinsOf.get(c.id) || 0,
+      hearts: heartsOf.get(c.id) || 0, lv: lvOf(heartsOf.get(c.id) || 0),
       last_at: ms.reduce((a, m) => Math.max(a, +new Date(m.updated_at)), +new Date(c.created_at)),
       members: ms.map((m) => ({ uid: m.user_id, name: m.name, cat: m.cat, seen: m.updated_at, joined: m.created_at })),
     });
@@ -306,6 +315,14 @@ Deno.serve(async (req) => {
         const { data: pet } = await supabase.from("game_state").select("state, version").eq("couple_id", id).eq("game", "pet").maybeSingle();
         const state = pet ? { ...(pet.state || {}), coins } : { v: 2, cats: [], spent: 0, gift: 0, log: [], petDay: {}, playDay: {}, coins };
         await supabase.from("game_state").upsert({ couple_id: id, game: "pet", state, version: (pet?.version || 0) + 1, updated_at: new Date().toISOString() }, { onConflict: "couple_id,game" });
+      }
+      if (body.hearts !== undefined && body.hearts !== null && body.hearts !== "") {
+        // 親密小魚乾存 game_state moqi 列 state.hearts；moqi_guard 對 service role（auth.uid() 為空）放行
+        const hearts = Math.max(0, Math.min(999999, Math.floor(+body.hearts || 0)));
+        const { data: moqi } = await supabase.from("game_state").select("state, version").eq("couple_id", id).eq("game", "moqi").maybeSingle();
+        const state = moqi ? { ...(moqi.state || {}), hearts } : { hearts, round: 0, ans: {} };
+        const { error } = await supabase.from("game_state").upsert({ couple_id: id, game: "moqi", state, version: (moqi?.version || 0) + 1, updated_at: new Date().toISOString() }, { onConflict: "couple_id,game" });
+        if (error) return json({ error: String(error.message || error) }, 400);
       }
       return json({ ok: true });
     }

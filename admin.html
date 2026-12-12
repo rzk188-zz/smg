@@ -152,7 +152,7 @@ function drawUsers(q) {
       <div class="nh"><b>${esc(n.code || "")}</b>
         <span class="tag">${n.owner ? "👑 站長小窩" : esc(MODES[n.mode] || n.mode)}</span>
         ${n.vip ? '<span class="tag vip">VIP</span>' : ""}${n.allcats ? '<span class="tag all">全貓解鎖</span>' : ""}
-        <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・🪙 ${n.coins || 0} 貓幣・最後活動 ${ago(n.last_at)}</span></div>
+        <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・🪙 ${n.coins || 0} 貓幣・🐟 ${n.hearts || 0} 親密小魚乾（Lv${n.lv || 1}）・最後活動 ${ago(n.last_at)}</span></div>
       ${n.members.map(m => `<div class="mem"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span>
         <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・上線 ${ago(m.seen)}</span>
         <button class="btn mint" data-ed="${m.uid}" style="padding:4px 10px">✏️ 編輯玩家</button>
@@ -162,6 +162,7 @@ function drawUsers(q) {
         <label class="small">模式 <select data-mode="${n.id}" style="width:auto;padding:4px 6px">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${n.mode === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="small">邀請碼 <input data-code="${n.id}" value="${esc(n.code || "")}" style="width:110px;padding:4px 6px"></label>
         <label class="small">🪙 貓幣 <input data-coins="${n.id}" type="number" min="0" value="${n.coins || 0}" style="width:90px;padding:4px 6px"></label>
+        <label class="small">🐟 親密小魚乾 <input data-hearts="${n.id}" type="number" min="0" value="${n.hearts || 0}" style="width:90px;padding:4px 6px">（Lv${n.lv || 1}）</label>
         <button class="btn sub" data-nest="${n.id}" style="padding:4px 10px">儲存小窩設定</button>
         <button class="btn sub" data-vip="${n.id}" data-v="${n.vip ? 0 : 1}" style="padding:4px 10px">${n.vip ? "取消 VIP" : "設為 VIP"}</button>
         <button class="btn sub" data-all="${n.id}" data-v="${n.allcats ? 0 : 1}" style="padding:4px 10px">${n.allcats ? "取消全貓解鎖" : "全貓解鎖"}</button>
@@ -178,7 +179,7 @@ function drawUsers(q) {
   el.querySelectorAll("[data-nest]").forEach(b => b.addEventListener("click", async () => {
     const id = b.dataset.nest, msg = el.querySelector(`[data-nmsg="${id}"]`);
     try {
-      await api("set_nest", { id, mode: el.querySelector(`[data-mode="${id}"]`).value, code: el.querySelector(`[data-code="${id}"]`).value, coins: el.querySelector(`[data-coins="${id}"]`).value });
+      await api("set_nest", { id, mode: el.querySelector(`[data-mode="${id}"]`).value, code: el.querySelector(`[data-code="${id}"]`).value, coins: el.querySelector(`[data-coins="${id}"]`).value, hearts: el.querySelector(`[data-hearts="${id}"]`).value });
       msg.innerHTML = '<span class="ok">已儲存</span>'; loadUsers();
     } catch (e) { msg.innerHTML = '<span class="err">' + esc(e.message === "bad_code" ? "邀請碼要是 4-10 個英數字" : e.message) + "</span>"; }
   }));
