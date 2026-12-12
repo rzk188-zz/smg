@@ -189,7 +189,7 @@ const App = (function(){
   // ---------- 背景音樂（mp3 檔案 sounds/bgm.mp3，GainNode 控制音量，iOS 也有效）----------
   const BGM = (function(){
     let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
-    let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 30;   // 音量 0–100，預設 30
+    let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 10;   // 音量 0–100，預設 30
     let audio = null, ctx = null, gain = null, missing = false;
     let interacted = false, fab = null, pop = null;
     const gainVal = () => Math.pow(vol / 100, 2);   // 平方曲線：小音量時調整更細
