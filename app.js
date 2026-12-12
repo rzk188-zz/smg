@@ -442,11 +442,10 @@ const App = (function(){
     fx: (k)=>SFX.kb(k) }, o));
 
   // ---------- header ----------
-  // 點頂部雙人場景回主頁（家人模式點對方換人的互動保留）
+  // 遊戲頁（主頁分頁的第 2 頁之後）點頂部雙人場景，快速回到第一頁；聊天等其他頁不動
   document.getElementById("top").addEventListener("click", e => {
     if(isFam() && others().length > 1 && e.target.closest(".famPick")) return;
-    if(route !== "home"){ SFX.tap(); go("home"); }
-    else window.scrollTo({ top: 0, behavior: "smooth" });
+    if((route === "home" || route === "games") && hPage > 0 && hGoFirst){ SFX.tap(); hGoFirst(); }
   });
   let lastHdr="", wasOnline=null;
   // 家人模式：最上面一次排出全家的貓（不用選一個人）
@@ -856,7 +855,7 @@ const App = (function(){
   let pinEdit = false;
   const gPins = () => { try{ const a = JSON.parse(localStorage.getItem("mw_pins") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0, 40) : []; }catch(e){ return []; } };
   const gPinToggle = id => { const a = gPins(), k = a.indexOf(id); if(k >= 0) a.splice(k, 1); else a.push(id); try{ localStorage.setItem("mw_pins", JSON.stringify(a)); }catch(e){} };
-  let hPage = 0; try{ hPage = +sessionStorage.getItem("mw_hpg") || 0; }catch(e){}
+  let hPage = 0, hGoFirst = null;   // hGoFirst：遊戲頁快速回第一頁（homePagesBind 設定） try{ hPage = +sessionStorage.getItem("mw_hpg") || 0; }catch(e){}
   function homePagesHtml(top, cards, note){
     // 一頁 G_PER 格；定位卡（.gWide）佔兩格
     const gp = []; let cur = [], used = 0;
@@ -914,6 +913,7 @@ const App = (function(){
     box.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); ok = !e.target.closest("input,textarea,.noSwipe"); }, { passive:true });
     box.addEventListener("touchend", e => { if(!ok) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
       if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st < 800){ show(hPage + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); } }, { passive:true });
+    hGoFirst = () => show(0, -1);
     show(hPage, 0);
   }
   function viewHome(v, force){
