@@ -192,7 +192,6 @@ const App = (function(){
     let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 10;   // 音量 0–100，預設 10
     let ctx = null, gain = null, buffer = null, bufPromise = null, source = null, missing = false;
     let playing = false, startedAt = 0, offset = 0;   // offset=暫停時記下的播放位置，續播從這裡接
-    let interacted = false, fab = null, pop = null;
     const gainVal = () => Math.pow(vol / 100, 2);   // 平方曲線：小音量時調整更細
     // AudioContext 進站就先建立（被擋 suspended 也沒關係，decodeAudioData 照樣可運作，先把 buffer 預載好）；
     // 真正出聲要等使用者手勢內 resume 成功。注意：source 絕不能在 suspended 時先 start，
@@ -247,16 +246,10 @@ const App = (function(){
       try{ source.disconnect(); }catch(e){}
       source = null; playing = false;
     }
-    function paint(){
-      const audible = on && vol > 0;
-      if(fab){ fab.textContent = audible ? "🎵" : "🔇"; fab.classList.toggle("off", !audible);
-        fab.setAttribute("aria-label", "背景音樂與音量"); fab.title = on ? `背景音樂 開・音量 ${vol}%（點我調整）` : "背景音樂 關（點我開啟）"; }
+    function paint(){   // 只同步設定頁的開關與音量滑桿（左下角浮動音樂鈕已移除）
       const b = $("bBgmTog"); if(b){ b.textContent = on ? "🎵 背景音樂 開（點我關掉）" : "🔇 開啟背景音樂"; b.classList.toggle("mint", !on); }
       const sv = $("bBgmVol"); if(sv && +sv.value !== vol) sv.value = vol;
       const sn = $("bBgmVolN"); if(sn) sn.textContent = vol + "%";
-      if(pop){ const pv = pop.querySelector(".bgmPopVol"); if(pv && +pv.value !== vol) pv.value = vol;
-        const pn = pop.querySelector(".bgmPopN"); if(pn) pn.textContent = vol + "%";
-        const pt = pop.querySelector(".bgmPopTog"); if(pt) pt.textContent = on ? "🎵 開" : "🔇 關"; }
     }
     function applyVol(){
       if(gain && ctx) gain.gain.setTargetAtTime(gainVal(), ctx.currentTime, 0.03);
@@ -264,13 +257,12 @@ const App = (function(){
     function setVol(v){
       vol = Math.max(0, Math.min(100, Math.round(+v) || 0));
       store.set("meow_bgm_vol", String(vol));
-      interacted = true;   // 拉滑桿本身就是互動，順便開聲
       if(on && vol > 0){ ensureCtx(); tryPlay(); }
       applyVol();
       paint(); return vol;
     }
     function toggle(){
-      on = !on; store.set("meow_bgm", on ? "on" : "off"); interacted = true;
+      on = !on; store.set("meow_bgm", on ? "on" : "off");
       if(on){ missing = false; ensureCtx(); play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
       paint(); return on;
     }
@@ -281,8 +273,6 @@ const App = (function(){
     const dropTouch = () => { TOUCH_EV.forEach(t => document.removeEventListener(t, firstTouch, true)); };
     const armTouch = () => { TOUCH_EV.forEach(t => document.addEventListener(t, firstTouch, true)); };
     const firstTouch = e => {
-      if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
-      interacted = true;
       if(!on || document.hidden) return;
       if(!ensureCtx()) return;
       const p = ctx.resume().catch(() => {});   // 手勢同步鏈內 resume
@@ -303,25 +293,6 @@ const App = (function(){
       if(document.hidden) pause();
       else { play(); if(on && ctx && ctx.state !== "running") armTouch(); }   // iOS 回前景可能把 ctx suspend，重新等互動開聲
     });
-    // 主畫面角落的快速開關（左下、導覽列上方）：點按展開小面板（開關＋音量滑桿），點外面收起
-    fab = document.createElement("button");
-    fab.id = "bgmFab"; fab.type = "button";
-    pop = document.createElement("div");
-    pop.id = "bgmPop"; pop.hidden = true;
-    pop.innerHTML = `<div class="bgmPopRow"><button type="button" class="bgmPopTog">🎵 開</button><span class="bgmPopLab">音量</span><b class="bgmPopN"></b></div><input type="range" class="bgmPopVol" min="0" max="100" step="1" aria-label="背景音樂音量">`;
-    pop.querySelector(".bgmPopTog").addEventListener("click", () => toggle());
-    pop.querySelector(".bgmPopVol").addEventListener("input", e => setVol(e.target.value));
-    const closePop = () => { pop.hidden = true; };
-    fab.addEventListener("click", () => {
-      pop.hidden = !pop.hidden;
-      if(!pop.hidden){ paint(); if(on && !interacted){ interacted = true; ensureCtx(); play(); } }   // 第一次點音樂鈕也算互動，開著就開始播
-    });
-    document.addEventListener("pointerdown", e => {
-      if(!pop.hidden && e.target && e.target.closest && !e.target.closest("#bgmFab,#bgmPop")) closePop();
-    }, true);
-    document.addEventListener("keydown", e => { if(e.key === "Escape") closePop(); });
-    document.body.appendChild(fab);
-    document.body.appendChild(pop);
     paint();
     if(on) tryPlay();   // 一進來就播（最佳努力；被擋等第一次互動開聲）
     return { get on(){ return on; }, get vol(){ return vol; }, toggle, paint, setVol };
@@ -331,7 +302,9 @@ const App = (function(){
   const SPARK_COLS=['#f08aa0','#f6c45f','#7cc7a5','#8fc4e8','#c6a8f0','#ffb38a'];
   ICON.sq=["OO","OO"]; ICON.spark=[".O.","OOO",".O."];
   function pawSvg(){ const p=palOf(me.cat||"orange"); return icon("bigpaw",{F:p.Y,O:p.O,P:'#f7a7b8'}); }
+  let tapFxAt = 0;
   function tapFx(x,y){
+    const now = Date.now(); if(now - tapFxAt < 90) return; tapFxAt = now;   // 連點時不要每一下都生 10 個元素＋動畫，手機會越點越卡
     const L=document.createElement("div"); L.style.cssText=`position:fixed;left:${x}px;top:${y}px;width:0;height:0;pointer-events:none;z-index:70`;
     const paw=document.createElement("div"); const rot=(Math.random()*24-12).toFixed(0);
     paw.style.cssText="position:absolute;width:50px;height:50px;left:-25px;top:-25px;filter:drop-shadow(2px 2px 0 rgba(90,59,46,.25))"; paw.innerHTML=pawSvg(); L.appendChild(paw);
@@ -1299,7 +1272,7 @@ const App = (function(){
   function closeSheet(){
     if(!sheetOpen) return;
     sheetOpen = false; kb = null; document.body.classList.remove("kbd");
-    const sh=$("sheet"); if(sh){ const a=sh.querySelector(".sheetIn").animate([{transform:"translateY(0)"},{transform:"translateY(100%)"}],{duration:200,easing:"ease-in"}); a.onfinish=()=>sh.remove(); }
+    const sh=$("sheet"); if(sh){ sh.style.pointerEvents="none"; const a=sh.querySelector(".sheetIn").animate([{transform:"translateY(0)"},{transform:"translateY(100%)"}],{duration:200,easing:"ease-in"}); a.onfinish=()=>sh.remove(); setTimeout(()=>sh.remove(), 350); }   // 關閉動畫中就先放行點擊；動畫被取消時也有備援移除，不留透明遮罩
     const f=$("fab"); if(f) f.classList.remove("hidden");
     renderBadge();
   }
@@ -1500,7 +1473,7 @@ const App = (function(){
     L.animate(walk,{duration:1300,easing:"steps(8,end)",fill:"forwards"});
     R.animate(walk.map(k=>({transform:k.transform.replace("translateX(","translateX(-")})),{duration:1300,easing:"steps(8,end)",fill:"forwards"});
     SFX.meow(1); setTimeout(()=>SFX.meow(1.15), 350);
-    const done = () => { o.animate([{opacity:1},{opacity:0}],{duration:350,fill:"forwards"}).onfinish=()=>{ o.remove(); loveBusy=false; }; };
+    const done = () => { o.style.pointerEvents="none"; const fin=()=>{ o.remove(); loveBusy=false; }; o.animate([{opacity:1},{opacity:0}],{duration:350,fill:"forwards"}).onfinish=fin; setTimeout(fin, 500); };
     let finished = false; const finish = ()=>{ if(finished) return; finished=true; done(); };
     o.addEventListener("click", finish);
     setTimeout(()=>{
@@ -1949,7 +1922,9 @@ const App = (function(){
     if(q("cmYes")) q("cmYes").addEventListener("click", askMakeup);
   }
   function modal(html, cls){
-    const o = document.createElement("div"); o.className = "careModal "+(cls||""); o.innerHTML = `<div class="cmBox">${html}</div>`;
+    // 連點同一個按鈕會疊出兩個一模一樣的彈窗，關掉一個底下還有一個，看起來像關不掉／卡住：同內容的舊彈窗先移除，只留最新的一個
+    document.querySelectorAll(".careModal").forEach(x => { if(x._mh === html) x.remove(); });
+    const o = document.createElement("div"); o.className = "careModal "+(cls||""); o._mh = html; o.innerHTML = `<div class="cmBox">${html}</div>`;
     o.addEventListener("click", e=>{ if(e.target===o) o.remove(); }); document.body.appendChild(o);
     o.firstChild.animate([{transform:"translateY(40px) scale(.95)",opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});
     return o;
@@ -3725,7 +3700,7 @@ const App = (function(){
     paper.animate([{transform:"translateY(0)"},{transform:"translateY(-62%)"}],{duration:600,delay:750,fill:"forwards",easing:"ease-out"});
     setTimeout(()=>{ paper.classList.add("up"); SFX.heart(); }, 1350);
     SFX.select();
-    o.addEventListener("click", ()=>{ o.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>o.remove(); drawList(false); });
+    o.addEventListener("click", ()=>{ o.style.pointerEvents="none"; o.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>o.remove(); setTimeout(()=>o.remove(), 400); drawList(false); });
   }
   // ---- make up ----
   async function askMakeup(){
@@ -3769,7 +3744,7 @@ const App = (function(){
     R.animate([{transform:"translateX(0)"},{transform:"translateX(-118%)"}],{duration:1200,easing:"steps(8,end)",fill:"forwards"});
     setTimeout(()=>{ L.innerHTML=sprite(me.cat||"orange","love"); R.innerHTML=sprite(p.cat,"love"); const t=o.querySelector("#hgTxt"); t.classList.remove("hidden"); t.animate([{transform:"translate(-50%,0) scale(.3)",opacity:0},{transform:"translate(-50%,-20px) scale(1.2)",opacity:1}],{duration:400,fill:"forwards"}); SFX.level(); burst(); haptic(); }, 1250);
     setTimeout(()=>{ const b=o.querySelector("#hgBig"); b.classList.remove("hidden"); b.animate([{transform:"translate(-50%,-50%) scale(0)"},{transform:"translate(-50%,-50%) scale(1.3)",offset:.6},{transform:"translate(-50%,-50%) scale(1)"}],{duration:500,fill:"forwards"}); }, 1800);
-    const close=()=>{ o.animate([{opacity:1},{opacity:0}],{duration:300}).onfinish=()=>o.remove(); };
+    const close=()=>{ o.style.pointerEvents="none"; o.animate([{opacity:1},{opacity:0}],{duration:300}).onfinish=()=>o.remove(); setTimeout(()=>o.remove(), 450); };
     o.addEventListener("click", close); setTimeout(close, 4200);
   }
   // ---- status board (上班中 / 開會中 …) ----
@@ -3825,14 +3800,21 @@ const App = (function(){
     const b = $("missBtn"); if(!b) return;
     const p = partner(), wait = missWait(), today = missToday(me.uid), total = (missOf(me.uid) || {}).total || 0;
     b.classList.toggle("cool", wait > 0);
-    b.innerHTML = `<span class="missPaw">${icon("paw")}</span><span class="missTx"><b>想你</b><i>${wait > 0 ? `貓爪休息中・${Math.ceil(wait/1000)} 秒後可以再戳` : p ? `戳 ${esc(p.name)} 一下，ta 手機馬上跳通知` : "戳一下"}</i></span><span class="missCnt">今天 ${today} 次${total ? `<br>累計 ${total} 次` : ""}</span>`;
+    const sub = wait > 0 ? `貓爪休息中・${Math.ceil(wait/1000)} 秒後可以再戳` : p ? `戳 ${p.name} 一下，ta 手機馬上跳通知` : "戳一下";
+    const cnt = `今天 ${today} 次${total ? `<br>累計 ${total} 次` : ""}`;
+    // 冷卻倒數每秒只改那行小字，不要整顆按鈕 innerHTML 重畫（重畫會讓正在點的手指點空、也耗效能）
+    const tx = b.querySelector(".missTx i");
+    if(tx && b.dataset.cnt === cnt){ if(tx.textContent !== sub) tx.textContent = sub; return; }
+    b.dataset.cnt = cnt;
+    b.innerHTML = `<span class="missPaw">${icon("paw")}</span><span class="missTx"><b>想你</b><i>${esc(sub)}</i></span><span class="missCnt">${cnt}</span>`;
   }
   function bindMiss(){
     const b = $("missBtn"); if(!b) return;
     paintMiss();
     b.addEventListener("click", pokeMiss);
     clearInterval(missTimer);
-    missTimer = setInterval(()=>{ if(route !== "home" || !$("missBtn")){ clearInterval(missTimer); return; } if(missWait() > 0 || b.classList.contains("cool")) paintMiss(); }, 1000);
+    // 用畫面上現在這顆按鈕判斷，不要抓舊的：首頁重畫後舊按鈕的 cool class 會讓倒數永遠每秒重畫
+    missTimer = setInterval(()=>{ const cur = $("missBtn"); if(route !== "home" || !cur){ clearInterval(missTimer); return; } if(missWait() > 0 || cur.classList.contains("cool")) paintMiss(); }, 1000);
   }
   // 頂部場景兩隻貓靠在一起冒愛心（自己戳、收到戳都播）
   function missFx(){
@@ -3965,7 +3947,7 @@ const App = (function(){
     if(up){ const d = new Date(up.rem.at); return `⏰ ${d.toDateString()===new Date().toDateString() ? "" : (d.getMonth()+1)+"/"+d.getDate()+" "}${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
     return mnNew() ? "記帳存錢" : L.length ? `${L.length} 則` : "寫點什麼"; }
   function bindTiles(){ const h = $("hTiles"); if(!h) return; h.querySelectorAll("[data-tile]").forEach(b=>b.addEventListener("click", ()=>openTile(b.dataset.tile))); }
-  function refreshTiles(){ const h = $("hTiles"); if(!h || route!=="home") return; h.innerHTML = homeTiles(); bindTiles(); }
+  function refreshTiles(){ const h = $("hTiles"); if(!h || route!=="home") return; const html = homeTiles(); if(h._h === html) return; h._h = html; h.innerHTML = html; bindTiles(); }   // 內容沒變不要重畫，不然手指正點下去時按鈕被換掉、點擊就消失（點了沒反應）
   function openTile(k){
     SFX.tap();
     if(k==="pet"){ go("game-pet"); return; }
@@ -3975,7 +3957,7 @@ const App = (function(){
     o.innerHTML = `<div class="hsIn"><button class="hsX">收起 ▾</button>${html}</div>`;
     document.body.appendChild(o);
     o.querySelector(".hsIn").animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:220,easing:"ease-out"});
-    const close = ()=>{ const a = o.querySelector(".hsIn").animate([{transform:"none"},{transform:"translateY(100%)"}],{duration:180,easing:"ease-in"}); a.onfinish = ()=>o.remove(); };
+    const close = ()=>{ o.style.pointerEvents="none"; const a = o.querySelector(".hsIn").animate([{transform:"none"},{transform:"translateY(100%)"}],{duration:180,easing:"ease-in"}); a.onfinish = ()=>o.remove(); setTimeout(()=>o.remove(), 320); };
     o.addEventListener("click", e=>{ if(e.target===o) close(); });
     o.querySelector(".hsX").addEventListener("click", close);
     if(k==="status") bindStatus(o); else if(k==="daily") bindDaily(o); else bindCare(o);
@@ -4068,9 +4050,9 @@ const App = (function(){
     const mk = st && st.makeup && st.makeup.last;
     if(mk && shownMakeup!==null && mk.n !== shownMakeup) playHug(mk.n);
     if(mk) shownMakeup = mk.n; else if(shownMakeup===null) shownMakeup = 0;
-    lastHdr = ""; renderHeader();
-    if(route==="home"){ const c=$("care"); if(c){ const tmp=document.createElement("div"); tmp.innerHTML=careCard(); c.replaceWith(tmp.firstChild); bindCare(document); } refreshTiles(); const tb=$("truceHome"); if(tb) tb.innerHTML = truceBar(); }
-    document.querySelectorAll(".chatTruce").forEach(e=>e.innerHTML = truceBar()+busyBar());
+    renderHeader();
+    if(route==="home"){ const c=$("care"); if(c){ const html = careCard(); if(c._h !== html){ const tmp=document.createElement("div"); tmp.innerHTML=html; tmp.firstChild._h = html; c.replaceWith(tmp.firstChild); bindCare(document); } } refreshTiles(); const tb=$("truceHome"); if(tb){ const th = truceBar(); if(tb._h !== th){ tb._h = th; tb.innerHTML = th; } } }
+    document.querySelectorAll(".chatTruce").forEach(e=>{ const th = truceBar()+busyBar(); if(e._h !== th){ e._h = th; e.innerHTML = th; } });
     refreshStatus(true); paintMiss();
     if(chatVisible()) drawList(false);
   }
@@ -4111,11 +4093,12 @@ const App = (function(){
     };
     const sched = () => { if(!raf) raf = requestAnimationFrame(place); };
     const bump = () => { sched(); c.classList.remove("typing"); requestAnimationFrame(() => c.classList.add("typing")); };   /* 不用 offsetWidth 強迫重排（每打一字都卡一下） */
-    document.addEventListener("selectionchange", ()=>{ if(document.activeElement===txt) sched(); });
+    const onSel = ()=>{ if(document.activeElement===txt) sched(); };
+    document.addEventListener("selectionchange", onSel);
     ["input","focus","blur","click","keyup","scroll","pointerup"].forEach(ev=>txt.addEventListener(ev, ev==="input"?bump:sched));
     window.addEventListener("resize", sched);
     txt._caretUpdate = bump;
-    const iv = setInterval(()=>{ if(!txt.isConnected){ clearInterval(iv); c.remove(); mirror.remove(); return; } sched(); }, 400);
+    const iv = setInterval(()=>{ if(!txt.isConnected){ clearInterval(iv); document.removeEventListener("selectionchange", onSel); window.removeEventListener("resize", sched); c.remove(); mirror.remove(); return; } sched(); }, 400);   // 框框被換掉時把全域監聽一起清掉，不然每開一次聊天/寫信就累積一組
     sched();
   }
   // A real text box that the meow keyboard types into AT THE CARET, like the chat box:
@@ -5040,7 +5023,7 @@ const App = (function(){
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
       <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button></div>
-      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">進小窩就會開始播、循環播放；若瀏覽器擋住，點一下畫面就會出聲。切到背景會自動暫停，回來繼續播。左下角的 🎵 按鈕也能快速開關和調音量。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
+      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">進小窩就會開始播、循環播放；若瀏覽器擋住，點一下畫面就會出聲。切到背景會自動暫停，回來繼續播。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
@@ -5450,6 +5433,7 @@ const App = (function(){
     document.body.classList.toggle("solo", isSolo());
     const r = (location.hash||"#home").slice(1) || "home";
     document.querySelectorAll(".hSheet").forEach(x=>x.remove()); { const tt = $("topTools"); if(tt) tt.innerHTML = ""; }
+    document.querySelectorAll(".careModal").forEach(x=>x.remove());   // 換頁時把彈窗收掉，不然遮罩會留在新頁面上擋住所有點擊（像卡住）
     { const ab=$("alBar"); if(ab) ab.remove(); const vr=$("vrec"); if(vr){ const c=vr.querySelector("#vrX"); if(c) c.click(); else vr.remove(); } }
     ptLeaveView();
     if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; document.body.classList.remove("kbd"); const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
