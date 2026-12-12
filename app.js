@@ -618,12 +618,11 @@ const App = (function(){
     const s = stateCache.moqi && stateCache.moqi.state; const h = s ? (s.hearts||0) : 0; const L = lvInfo(h);
     const o = modal(`<div class="tzStage"><span class="tzBadge">${ttlHtml(h, roomWing)}</span></div>
       <div class="tzInfo"><b>${esc(L.name)}</b><span>${icon("fish")} ${h} 條・再 ${L.next-h} 條升 Lv${L.n+1}</span></div>
-      <div class="tzBtns"><button class="btn sub" id="tzBook">${icon("star")} 稱號圖鑑</button><button class="btn sub" id="tzRank">${icon("crown")} 排行榜</button></div><button class="btn sub tzOwn" id="tzOwn">${icon("crown")} 看負責人小窩的稱號</button>
+      <div class="tzBtns"><button class="btn sub" id="tzBook">${icon("star")} 稱號圖鑑</button><button class="btn sub" id="tzRank">${icon("crown")} 排行榜</button></div>
       <button class="btn" id="tzOk" style="width:100%;margin-top:8px">關閉</button>`, "tzModal");
     o.querySelector("#tzOk").addEventListener("click", ()=>o.remove());
     o.querySelector("#tzBook").addEventListener("click", ()=>{ o.remove(); lvBook(); });
     o.querySelector("#tzRank").addEventListener("click", ()=>{ o.remove(); lvRank(); });
-    const tw = o.querySelector("#tzOwn"); if(tw) tw.addEventListener("click", async ()=>{ const ow = await ownerShow(); if(!ow){ toast("負責人小窩的稱號還沒開放喔"); return; } o.remove(); ownerZoom(ow); });
   }
   // ---------- 家人模式：選「現在一起玩的家人」＋首頁的全家福 ----------
   function setBuddy(uid){
@@ -2867,37 +2866,6 @@ const App = (function(){
   ctx.lvBook = () => lvBook();
 
   // ---------- 全站親密等級排行榜（更新 47）：只跟同一種模式比（情侶／閨蜜／兄弟） ----------
-  // ---------- 負責人小窩的稱號（給大家看，當作努力的目標；負責人小窩不參加排名）----------
-  let ownerCache = null, ownerAt = 0;
-  async function ownerShow(){
-    if(ownerCache && Date.now() - ownerAt < 300000) return ownerCache;
-    try{ const r = await B.rpc("owner_show"); if(r && typeof r.h === "number"){ ownerCache = r; ownerAt = Date.now(); } }catch(e){}
-    return ownerCache;
-  }
-  let ownWing = null;   // 大家看負責人小窩時選的翅膀（天使／惡魔都能切換）
-  const ownW = o => ownWing || (o.wing === "devil" ? "devil" : "angel");
-  const ownSw = o => `<div class="ownSw">${[["angel","天使"],["devil","惡魔"]].map(([w,t])=>`<button data-ow="${w}" class="${ownW(o)===w?"on":""}">${WING_SVG[w] ? WING_SVG[w](w==="devil"?"#b43a5a":"#8a7cf0") : ""}${t}</button>`).join("")}</div>`;
-  // 切換後，放大看的稱號一起換
-  function ownPaint(o){
-    document.querySelectorAll("#owBadge").forEach(t=>t.innerHTML = ownerTtl(o));
-    document.querySelectorAll(".ownSw [data-ow]").forEach(x=>x.classList.toggle("on", x.dataset.ow===ownW(o)));
-  }
-  function ownSwBind(box, o){ box.querySelectorAll("[data-ow]").forEach(b=>b.addEventListener("click", e=>{ e.stopPropagation(); if(ownW(o)===b.dataset.ow) return; SFX.tap(); ownWing = b.dataset.ow; ownPaint(o); })); }
-  function ownerTtl(o, sm){
-    const old = roomMode; roomMode = validMode(o.mode);
-    try{ const dv = ownW(o) === "devil"; return ttlHtml(o.h, dv ? "devil" : "angel", sm, dv ? { dc: validDc(o.dc) } : validWc(o.wc)); } finally { roomMode = old; }
-  }
-  function ownerZoom(o){
-    const L = lvInfo(o.h), cats = (o.cats || []).slice(0, 2).map(c=>`<span>${sprite(c || "orange", "love", { plain:true })}</span>`).join(`<i>${icon("heart")}</i>`);
-    const old = roomMode; roomMode = validMode(o.mode); const nm = lvName(L.n); roomMode = old;
-    const m = modal(`<div class="ownHd">${icon("crown")}<b>負責人小窩</b></div><div class="ownCats">${cats}</div>
-      <div class="tzStage"><span class="tzBadge" id="owBadge">${ownerTtl(o)}</span></div>${ownSw(o)}
-      <div class="tzInfo"><b>${esc(nm)}</b><span>${icon("fish")} ${o.h} 條小魚乾</span></div>
-      <div class="k" style="text-align:center;margin-top:6px">每天來小窩、一起玩遊戲就能拿小魚乾升等級，總有一天也能長出這樣的翅膀！<br>負責人小窩不參加排名，把名次留給大家～</div>
-      <button class="btn" id="owOk" style="width:100%;margin-top:10px">我也要努力！</button>`, "tzModal ownModal");
-    m.querySelector("#owOk").addEventListener("click", ()=>m.remove());
-    ownSwBind(m, o);
-  }
   async function lvRank(){
     const who = roomMode==="bro" ? "兄弟" : roomMode==="bestie" ? "閨蜜" : roomMode==="family" ? "家人" : roomMode==="solo" ? "單人" : "情侶";
     const o = modal(`<div class="lrHd">${icon("crown")}<h3>${who}貓貓等級排行榜</h3></div><button class="lbOpen" id="lrBook">${icon("star")}看所有稱號</button><div class="lrTabs"><button data-t="week" class="on">本週排行</button><button data-t="all">總排行</button></div><div class="k lrWkNote" id="lrWk"></div><div class="lrList" id="lrL"><div class="k" style="text-align:center;padding:20px">讀取中…</div></div>
@@ -2925,7 +2893,7 @@ const App = (function(){
     const top = (r && r.top) || [], me = r && r.mine;
     o.querySelector("#lrL").innerHTML = (top.length ? top.map(x=>row(x, x.me)).join("") : `<div class="k" style="text-align:center;padding:20px">還沒有人上榜，快去玩默契大考驗！</div>`)
       + (me && !top.some(x=>x.me) ? `<div class="lrGap">⋯</div>${row(me, true)}` : "")
-      + (r && r.owner ? `<div class="k" style="text-align:center;margin-top:8px">${r.vip ? "VIP 小窩" : "負責人小窩"}不參加排名，把名次留給大家～</div>` : !me ? `<div class="k" style="text-align:center;margin-top:8px">${wk ? "這週還沒拿到小魚乾，今天來簽到、一起玩遊戲就上榜囉！" : "你們還沒上榜，默契大考驗答對一題就上榜囉！"}</div>` : "");
+      + (r && r.owner ? "" : !me ? `<div class="k" style="text-align:center;margin-top:8px">${wk ? "這週還沒拿到小魚乾，今天來簽到、一起玩遊戲就上榜囉！" : "你們還沒上榜，默契大考驗答對一題就上榜囉！"}</div>` : "");
     if(wk && !top.length) o.querySelector("#lrL").innerHTML = `<div class="k" style="text-align:center;padding:20px">這週還沒有人拿到小魚乾，現在衝就是第一名！</div>` + (r && r.owner ? "" : `<div class="k" style="text-align:center">今天來簽到、一起玩遊戲就上榜囉！</div>`);
     };
     load();
