@@ -2492,15 +2492,19 @@ const App = (function(){
     const go2 = ()=>{ wipeLocal(); location.replace(location.pathname); };
     o.querySelector("#ngOk").addEventListener("click", go2); setTimeout(go2, 8000);
   }
-  function askLeaveFam(){
+  // 離開小窩：只有自己離開，對方和紀錄都留著（判斷用真實模式 roomMode／成員，單人畫面切換不影響）
+  function askLeave(){
     SFX.tap();
-    const o = modal(`<h3>要離開這個家嗎？</h3><p>離開之後你就看不到家裡的聊天和遊戲了，其他家人的紀錄都會留著。<br>想回來的話，再請家人給你邀請碼就好。</p>
+    const fam = roomMode === "family", other = others()[0];
+    const place = fam ? "這個家" : "小窩";
+    const who = fam ? "其他家人" : esc(other ? other.name : "對方");
+    const o = modal(`<h3>要離開${place}嗎？</h3><p>離開之後你就看不到${fam ? "家裡" : "小窩裡"}的聊天和遊戲了，${who}和聊天、遊戲紀錄都會留著。<br>想回來的話，再請${fam ? "家人" : who}給你邀請碼，重新加入就好。</p>
       <button class="btn" id="lvGo" style="width:100%">確定離開</button><button class="btn sub" id="lvNo" style="width:100%;margin-top:8px">先不要</button>`);
     o.querySelector("#lvNo").addEventListener("click", ()=>o.remove());
     o.querySelector("#lvGo").addEventListener("click", async ()=>{
       const b = o.querySelector("#lvGo"); b.disabled = true; b.textContent = "離開中…";
       try{
-        try{ await B.send(`${me.name||"家人"} 離開了這個家`, "game", me.name, me.cat); }catch(e){}
+        try{ await B.send(`${me.name||(fam ? "家人" : "我")} 離開了${place}`, "game", me.name, me.cat); }catch(e){}
         await B.leaveNest(); wipeLocal();
         o.querySelector(".cmBox").innerHTML = `<h3>已經離開了 🐾</h3><p>謝謝你來玩！</p>`;
         setTimeout(()=>location.replace(location.pathname), 1800);
@@ -2508,6 +2512,7 @@ const App = (function(){
         toast(String(e.message||e).includes("NEED_SQL") ? "網站還沒設定好離開功能，請聯絡負責人" : "離開失敗，請檢查網路再試一次", 4000); }
     });
   }
+  function askLeaveFam(){ askLeave(); }
   function askDeleteNest(){
     if(isFam() && members.length > 2) return askLeaveFam();
     SFX.tap();
@@ -5109,7 +5114,7 @@ const App = (function(){
       ${lockBox()}
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
-        <div class="delNest">${isFam() && members.length > 2 ? `<button class="btn sub" id="bDelNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
+        <div class="delNest">${roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
         </div>`;
     let pick = me.cat||"orange";
     const drawPk=()=>{ const pk=$("pk"); if(!pk) return; const star = SV.done || me.cat==="star" || PC.cats;
@@ -5176,7 +5181,8 @@ const App = (function(){
     $("bSnd").addEventListener("click", e=>{ SFX.toggle(); e.target.textContent = SFX.on?"♪ 音效 開":"♪ 音效 關"; });
     $("bTapFx").addEventListener("click", e=>{ const on = store.get("mw_tapfx")==="0"; store.set("mw_tapfx", on ? "1" : "0"); e.target.textContent = on ? "點螢幕特效 開" : "點螢幕特效 關"; toast(on ? "點螢幕會冒出小貓掌" : "點螢幕不會再冒出小貓掌了"); });
     $("bLob").addEventListener("click", e=>{ const off = !lobOff(); try{ localStorage.setItem("mw_lobOff", off ? "1" : "0"); }catch(_){} e.target.textContent = off ? "配對提醒 關" : "配對提醒 開"; toast(off ? "不會再跳出「有喵友在等配對」" : "有喵友在等配對時會提醒你"); lobbyPaint(); });
-    $("bDelNest").addEventListener("click", ()=>askDeleteNest());
+    { const blv = $("bLeaveNest"); if(blv) blv.addEventListener("click", ()=>askLeave());
+      const bdn = $("bDelNest"); if(bdn) bdn.addEventListener("click", ()=>askDeleteNest()); }
     $("bFeedback").addEventListener("click", ()=>askFeedback());
     const bis=$("bInstS"); if(bis) bis.addEventListener("click", doInstall);
     $("bMove").addEventListener("click", copyMove);
