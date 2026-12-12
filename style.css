@@ -956,6 +956,35 @@ body[data-theme="mono"] svg{filter:grayscale(.85)}
 .hSheet{position:fixed;inset:0;z-index:80;background:rgba(60,35,30,.35);display:flex;align-items:flex-end;justify-content:center}
 .hsIn{width:100%;max-width:460px;max-height:calc(85vh / var(--z,1));overflow-y:auto;background:var(--bg);border-top:3px solid var(--line);padding:10px 12px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .hsX{align-self:center;background:none;border:0;font:inherit;font-size:13px;color:var(--muted);padding:2px 10px}
+/* 天氣格子（小格子下一行，整排寬） */
+.hTile.wx{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px;padding:8px 12px;text-align:left}
+.hTile.wx .wxI{font-size:28px;line-height:1}
+.hTile.wx .wxTx{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.hTile.wx .wxGo{color:var(--muted);font-size:13px}
+.wxBox{display:flex;flex-direction:column;gap:8px}
+.wxHd{font-size:16px}
+.wxWait{color:var(--muted);font-size:14px;line-height:1.7;text-align:center;padding:14px 0}
+.wxNow{display:flex;align-items:center;gap:14px}
+.wxNowI{font-size:52px;line-height:1}
+.wxNowT{display:flex;flex-direction:column;gap:2px}
+.wxNowT b{font-size:34px;font-weight:400;line-height:1.1}
+.wxNowT i{font-style:normal;font-size:13px;color:var(--muted)}
+.wxSub{font-size:13px;color:var(--muted);margin-top:4px}
+.wxHours{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.wxH{flex:0 0 auto;min-width:50px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--paper);border:2px solid var(--line);padding:6px 2px}
+.wxH.now{border-color:var(--pink);background:var(--pinkL)}
+.wxH i{font-style:normal;font-size:11px;color:var(--muted)}
+.wxH span{font-size:18px;line-height:1.2}
+.wxH b{font-weight:400;font-size:14px}
+.wxP{color:#4a90c4}
+.wxD{display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px dashed var(--line);font-size:14px}
+.wxD:last-of-type{border-bottom:0}
+.wxD b{font-weight:400}
+.wxDI{font-size:18px}
+.wxDT{flex:1;color:var(--muted);font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxD .wxP{font-size:12px;min-width:52px;text-align:right}
+.wxTmp{min-width:74px;text-align:right}
+.wxFoot{font-size:11px;color:var(--muted);text-align:center}
 
 /* glowing tile instead of a red dot */
 .hTile.alert{background:var(--pinkL);border-color:var(--pink)}

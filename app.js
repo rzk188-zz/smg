@@ -3920,8 +3920,8 @@ const App = (function(){
     if(isSolo()){ const P = window.PetLogic, pet = P && stateCache.pet ? P.norm(stateCache.pet.state) : null, cats = (pet && pet.cats) || [];
       const T = [["notes", notesIc(), "記事", notesSub(), notesDue()],
         ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : "看看牠", false]];
-      return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i></button>`).join(""); }
-    if(!p) return "";
+      return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i></button>`).join("") + weatherTile(); }
+    if(!p) return weatherTile();
     const ps = statusOf(p.user_id), pm = moodOf(p.user_id), mk = (moodSt && moodSt.makeup) || {};
     const slot = greetSlot(), dst = stateCache.daily && stateCache.daily.state, dk = dayKeyOf(), dx = (dst && dst.days && dst.days[dk] && slot && dst.days[dk][slot]) || {};
     const n = streak(dst, slot || "m"), needGreet = !!slot && !dx[me.uid];
@@ -3936,7 +3936,7 @@ const App = (function(){
       ["notes", notesIc(), "記事", notesSub(), notesDue()],
       ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : hungry.length ? "肚子餓了" : cats.map(c=>c.name).join("・"), !cats.length || hungry.length>0],
     ];
-    return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i>${dot?`<span class="tSpark a">${icon("spark",{O:"#ffd36b"})}</span><span class="tSpark b">${icon("spark",{O:"#ffffff"})}</span>`:""}</button>`).join("");
+    return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i>${dot?`<span class="tSpark a">${icon("spark",{O:"#ffd36b"})}</span><span class="tSpark b">${icon("spark",{O:"#ffffff"})}</span>`:""}</button>`).join("") + weatherTile();
   }
   // 記事本多了記帳、存錢（12/9）：還沒點進去看過的人，小格子掛 NEW、圖示多一枚金幣（到 12/23）
   function mnNew(){ try{ return !localStorage.getItem("mw_mnSeen") && Date.now() < new Date("2026-12-23T00:00:00+08:00").getTime(); }catch(e){ return false; } }
@@ -3951,6 +3951,7 @@ const App = (function(){
   function refreshTiles(){ const h = $("hTiles"); if(!h || route!=="home") return; const html = homeTiles(); if(h._h === html) return; h._h = html; h.innerHTML = html; bindTiles(); }   // 內容沒變不要重畫，不然手指正點下去時按鈕被換掉、點擊就消失（點了沒反應）
   function openTile(k){
     SFX.tap();
+    if(k==="weather"){ openWeather(); return; }
     if(k==="pet"){ go("game-pet"); return; }
     if(k==="notes"){ go("game-notes"); return; }
     const html = k==="status" ? statusCard() : k==="daily" ? dailyCard() : careCard();
@@ -3962,6 +3963,75 @@ const App = (function(){
     o.addEventListener("click", e=>{ if(e.target===o) close(); });
     o.querySelector(".hsX").addEventListener("click", close);
     if(k==="status") bindStatus(o); else if(k==="daily") bindDaily(o); else bindCare(o);
+  }
+  // ---------- 天氣（點開才定位，座標只抓天氣、不存不分享） ----------
+  let wxCache = null;   // 只記在記憶體：{temp, code, isDay, at}
+  const WX = { 0:["☀️","晴天"], 1:["🌤️","大致晴朗"], 2:["⛅","多雲時晴"], 3:["☁️","陰天"],
+    45:["🌫️","霧"], 48:["🌫️","霧凇"], 51:["🌦️","毛毛雨"], 53:["🌦️","毛毛雨"], 55:["🌦️","毛毛雨"],
+    56:["🌧️","凍毛毛雨"], 57:["🌧️","凍毛毛雨"], 61:["🌧️","小雨"], 63:["🌧️","下雨"], 65:["🌧️","大雨"],
+    66:["🌧️","凍雨"], 67:["🌧️","凍雨"], 71:["🌨️","小雪"], 73:["🌨️","下雪"], 75:["❄️","大雪"], 77:["🌨️","雪粒"],
+    80:["🌦️","陣雨"], 81:["🌧️","陣雨"], 82:["⛈️","強陣雨"], 85:["🌨️","陣雪"], 86:["🌨️","陣雪"],
+    95:["⛈️","雷雨"], 96:["⛈️","雷雨夾冰雹"], 99:["⛈️","雷雨夾冰雹"] };
+  function wxInfo(code, isDay){ const w = WX[code] || ["🌤️","天氣"]; return (code===0 && isDay===0) ? ["🌙","晴朗夜空"] : (code===1 && isDay===0) ? ["🌙","大致晴朗"] : w; }
+  function weatherTile(){
+    const w = wxCache, info = w ? wxInfo(w.code, w.isDay) : null;
+    const sub = w ? `${info[1]} ${Math.round(w.temp)}°C・點開看預報` : "點開看預報（需要定位）";
+    return `<button class="hTile wx" data-tile="weather"><span class="tI wxI">${info ? info[0] : "🌤️"}</span><span class="wxTx"><b>天氣</b><i>${esc(sub)}</i></span><span class="wxGo">▶</span></button>`;
+  }
+  function openWeather(){
+    if(document.querySelector(".hSheet.wxSheet")) return;
+    const o = document.createElement("div"); o.className = "hSheet wxSheet";
+    o.innerHTML = `<div class="hsIn"><button class="hsX">收起 ▾</button><div class="box wxBox" id="wxBody"></div></div>`;
+    document.body.appendChild(o);
+    o.querySelector(".hsIn").animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:220,easing:"ease-out"});
+    const close = ()=>{ o.style.pointerEvents="none"; const a = o.querySelector(".hsIn").animate([{transform:"none"},{transform:"translateY(100%)"}],{duration:180,easing:"ease-in"}); a.onfinish = ()=>o.remove(); setTimeout(()=>o.remove(), 320); };
+    o.addEventListener("click", e=>{ if(e.target===o) close(); });
+    o.querySelector(".hsX").addEventListener("click", close);
+    wxLoad(o.querySelector("#wxBody"));
+  }
+  function wxMsg(body, html){ body.innerHTML = html; const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body)); }
+  function wxLoad(body){
+    if(!body || !body.isConnected) return;
+    wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">📍 定位中…</div>`);
+    if(!navigator.geolocation){ wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">這個瀏覽器不支援定位，沒辦法看天氣 🥺</div>`); return; }
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      if(!body.isConnected) return;
+      wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">☁️ 抓天氣中…</div>`);
+      try{
+        const la = pos.coords.latitude.toFixed(3), lo = pos.coords.longitude.toFixed(3);
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=7`;
+        const r = await fetch(url); if(!r.ok) throw new Error("http "+r.status);
+        const d = await r.json(); if(!body.isConnected) return;
+        wxCache = { temp:d.current.temperature_2m, code:d.current.weather_code, isDay:d.current.is_day, at:Date.now() };
+        wxMsg(body, wxHtml(d)); refreshTiles();
+      }catch(e){ if(body.isConnected) wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">天氣抓不到，檢查一下網路再試一次 🥺</div><button class="btn" id="wxRetry">再試一次</button>`); }
+    }, err=>{
+      if(!body.isConnected) return;
+      const denied = err && err.code === 1;
+      wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">${denied ? "需要開啟定位才能看天氣 📍<br>到手機設定把定位權限打開，再回來點一次" : "定位失敗了，再試一次看看 🥺"}</div><button class="btn" id="wxRetry">再試一次</button>`);
+    }, { timeout:10000, maximumAge:600000 });
+  }
+  function wxHtml(d){
+    const c = d.current, info = wxInfo(c.weather_code, c.is_day);
+    const nowH = c.time.slice(0,13);
+    let hi = d.hourly.time.findIndex(t=>t.slice(0,13)===nowH); if(hi<0) hi = 0;
+    const hours = [];
+    for(let i=hi; i<Math.min(hi+24, d.hourly.time.length); i++){
+      const t = d.hourly.time[i], hh = +t.slice(11,13), w = wxInfo(d.hourly.weather_code[i], d.hourly.is_day ? d.hourly.is_day[i] : 1);
+      const pp = d.hourly.precipitation_probability ? d.hourly.precipitation_probability[i] : null;
+      hours.push(`<div class="wxH${i===hi?" now":""}"><i>${i===hi?"現在":hh+"時"}</i><span>${w[0]}</span><b>${Math.round(d.hourly.temperature_2m[i])}°</b><i class="wxP">${pp==null?"":`💧${pp}%`}</i></div>`);
+    }
+    const WK = ["日","一","二","三","四","五","六"];
+    const days = d.daily.time.map((t,i)=>{
+      const w = wxInfo(d.daily.weather_code[i], 1), pp = d.daily.precipitation_probability_max ? d.daily.precipitation_probability_max[i] : null;
+      const wd = i===0 ? "今天" : "週"+WK[new Date(t+"T12:00:00").getDay()];
+      return `<div class="wxD"><b>${wd}</b><span class="wxDI">${w[0]}</span><span class="wxDT">${w[1]}</span><span class="wxP">${pp==null?"":`💧${pp}%`}</span><b class="wxTmp">${Math.round(d.daily.temperature_2m_min[i])}° ~ ${Math.round(d.daily.temperature_2m_max[i])}°</b></div>`;
+    }).join("");
+    return `<div class="wxHd">🌤️ 天氣預報</div>
+      <div class="wxNow"><span class="wxNowI">${info[0]}</span><span class="wxNowT"><b>${Math.round(c.temperature_2m)}°C</b><i>${info[1]}・體感 ${Math.round(c.apparent_temperature)}°C</i><i>💧 濕度 ${c.relative_humidity_2m}%・🌬️ 風速 ${Math.round(c.wind_speed_10m)} km/h</i></span></div>
+      <div class="wxSub">未來 24 小時</div><div class="wxHours">${hours.join("")}</div>
+      <div class="wxSub">未來 7 天</div>${days}
+      <div class="wxFoot">定位只用來抓天氣，不會存起來也不會分享給對方</div>`;
   }
   // ---- home box helper ----
   function refreshHomeBox(id, html, bind){
