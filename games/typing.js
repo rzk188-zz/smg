@@ -8,7 +8,7 @@
 // 比賽存檔在 game_state「typing」（家人模式會自動變成兩個人的那份、房間是房間的存檔）：{ r 第幾場, lang, idx 句子序號, ph: wait/go/end, by 邀請的人, pl 兩個人, ready:{uid:1}, res:{uid:{ms,acc,n,give,late}} }
 //   進度用廣播 {ty:"p", r, n}（最多每 0.3 秒一次）。自己的紀錄存 localStorage mw_typing＋game_state「typing:uid前8碼」。
 // 排行榜（update_90）：typing_start 先記開始時間 → 打完 typing_submit（伺服器檢查真的過了一分鐘、速度沒超過人類上限）→ typing_rank。
-// 遊戲裡的喵喵鍵盤用 plain（沒有貼上、語音、表情），一次最多收 16 個字；電腦版不能貼上。
+// 遊戲裡的喵喵鍵盤用 plain（沒有貼上、語音、表情），一次最多收 16 個字；也可以切換用手機內建鍵盤（mw_tySysKb 記住選擇，組字完成才計分、不能貼上）。
 // 題庫：手寫的 ZH（68 句，注音在 ZHU）、EN（40 句）＋自動組句 GZH／GEN（句型 GZH_TPL／GEN_TPL，中文約 167 萬種、英文約 10 萬種）。
 // 新增手寫句子：加在 ZH 最後面，同時在 ZHU 最後面加那句的注音（一個字一個音、空白隔開、標點不算）；英文加在 EN 最後面。
 // 自動組句的詞只能加在每一組的最後面（不然同一個編號會變成別的句子，比賽中的兩個人會看到不一樣的句）；中文的詞要附上注音。
@@ -293,27 +293,71 @@ App.registerGame({
     const play = host => { document.body.classList.add("tyPlaying"); if(host && wide()){ document.body.classList.add("tyWide"); host.classList.add("tySide"); } };
     const unplay = host => { document.body.classList.remove("tyPlaying", "tyWide"); if(host) host.classList.remove("tySide"); };
     const toTop = () => { const host = el.querySelector(".tyDeck"); if(!host) return; const g = document.querySelector(".gtop"), gh = g && getComputedStyle(g).position === "sticky" ? g.getBoundingClientRect().height : 0, r = host.getBoundingClientRect(); if(r.top < gh) window.scrollTo({ top: Math.max(0, window.scrollY + r.top - gh - 4), behavior: "smooth" }); };
+
+    // ---------- 手機內建鍵盤（打字遊戲可切換，選擇記在 mw_tySysKb）----------
+    // host 裡要有 .tyKbSw（切換鈕）＋.tySys（輸入區，含 input）＋.tyKb（喵喵鍵盤）
+    const sysHtml = l => `<div class="tyKbSw"><button class="tyX tySysBtn" type="button"></button></div><div class="tySys" data-nokb hidden><span class="tySysHint">點這裡用手機鍵盤打字</span><input class="tySysIn" type="text" lang="${l === "en" ? "en" : "zh-Hant"}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-label="用手機鍵盤打字"></div>`;
+    function attachSys(host, o){
+      const btn = host.querySelector(".tySysBtn"), box = host.querySelector(".tySys"), inp = host.querySelector(".tySysIn"), kbEl = host.querySelector(".tyKb");
+      if(!btn || !box || !inp || !kbEl) return { stop(){}, isSys: () => false };
+      let sys = false; try{ sys = localStorage.getItem("mw_tySysKb") === "1"; }catch(e){}
+      let comp = false, delAt = 0, deadS = false;
+      const scrollMon = () => setTimeout(() => { const d = el.querySelector(".tyDeck"); if(!d) return; const g = document.querySelector(".gtop"), gh = g && getComputedStyle(g).position === "sticky" ? g.getBoundingClientRect().height : 0;
+        const r = d.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, window.scrollY + r.top - gh - 4), behavior: "auto" }); }, 80);
+      const vv = window.visualViewport, onVv = () => { if(sys && document.activeElement === inp) scrollMon(); };
+      function paint(focusIt){
+        btn.textContent = sys ? "⌨ 喵喵鍵盤" : "📱 手機鍵盤";
+        kbEl.style.display = sys ? "none" : "";
+        box.hidden = !sys;
+        if(sys){ if(focusIt){ inp.focus(); scrollMon(); } }
+        else if(document.activeElement === inp) inp.blur();
+      }
+      btn.addEventListener("click", () => { SFX.tap(); sys = !sys; try{ localStorage.setItem("mw_tySysKb", sys ? "1" : "0"); }catch(e){} paint(true); if(!sys) fit(); });
+      box.addEventListener("click", () => inp.focus());
+      inp.addEventListener("focus", scrollMon);
+      if(vv) vv.addEventListener("resize", onVv);
+      // 組字中不計分；組字完成（compositionend）才把字送進遊戲（iOS 注音/拼音、Android 選字都走這條）
+      inp.addEventListener("compositionstart", () => { comp = true; });
+      inp.addEventListener("compositionend", e => { comp = false; const t = e.data || inp.value; inp.value = ""; if(t && !deadS) o.commit(t); });
+      inp.addEventListener("beforeinput", e => {
+        const ty = e.inputType || "";
+        if(ty === "deleteContentBackward"){ e.preventDefault(); delAt = Date.now(); if(!comp && !deadS) o.backspace(); }
+        else if(ty === "insertFromPaste" || ty === "insertFromDrop" || ty === "insertParagraph" || ty === "insertLineBreak") e.preventDefault();   // 不能貼上、Enter 不換行
+        else if(ty === "insertText" && !comp){ e.preventDefault(); if(e.data && !deadS) o.commit(e.data); }   // 一般打字直接計分，不進 input（不會重複）
+        // insertCompositionText 等組字事件放行，讓系統鍵盤正常組字
+      });
+      inp.addEventListener("input", () => { if(comp || deadS) return; const v = inp.value; if(v){ inp.value = ""; o.commit(v); } });   // 沒有 beforeinput 的瀏覽器備援
+      inp.addEventListener("keydown", e => {
+        if(e.key === "Enter"){ e.preventDefault(); return; }
+        if(e.key === "Backspace"){ const t0 = Date.now(); setTimeout(() => { if(!deadS && !comp && delAt < t0) o.backspace(); }, 40); }   // beforeinput 已處理就不重複刪
+      });
+      inp.addEventListener("paste", e => e.preventDefault());
+      inp.addEventListener("drop", e => e.preventDefault());
+      paint(false);
+      return { isSys: () => sys, stop(){ deadS = true; if(vv) vv.removeEventListener("resize", onVv); if(document.activeElement === inp) inp.blur(); } };
+    }
     // ---------- 鍵盤設定・試打 ----------
     function kbSetup(back, open){
       stop(); setKeys(null);
       el.innerHTML = `<div class="tyDeck play"><div class="tyBar"><button class="tyX" id="tyBack">✕ 好了</button><span>鍵盤設定・試打</span><b></b></div><div id="tyHost"></div></div>`;
       const host = el.querySelector("#tyHost");
-      host.innerHTML = monitor(`<div class="tyStat"><span>隨便打打看，這裡不算成績</span></div><div class="tyLine tyFree" id="tyFree"></div><div class="tyNext">按鍵盤上的「設定」可以換按鍵聲音、音量、配色、按鍵大小、打字動畫，跟聊天室是同一套設定</div>`, { cls: "play", face: "happy" }) + `<div class="tyKb" id="tyKb"></div>`;
+      host.innerHTML = monitor(`<div class="tyStat"><span>隨便打打看，這裡不算成績</span></div><div class="tyLine tyFree" id="tyFree"></div><div class="tyNext">按鍵盤上的「設定」可以換按鍵聲音、音量、配色、按鍵大小、打字動畫，跟聊天室是同一套設定</div>`, { cls: "play", face: "happy" }) + sysHtml(lang) + `<div class="tyKb" id="tyKb"></div>`;
       let T = []; play(host);
       const line = host.querySelector("#tyFree"), paint = () => { line.innerHTML = esc(T.join("")) + '<span class="cur">&nbsp;</span>'; };
       const kbEl = host.querySelector("#tyKb");
       const kb = ctx.keyboard(kbEl, { plain: true, startMode: lang === "en" ? "en" : "zh", enterLabel: "喵～",
         textBefore: () => T.join(""), commit: t => { T = T.concat([...String(t)]).slice(-40); paint(); peek("happy"); }, backspace: () => { T.pop(); paint(); }, send: () => { T = []; paint(); } });
+      const sysK = attachSys(host, { commit: t => { T = T.concat([...String(t)]).slice(-40); paint(); peek("happy"); }, backspace: () => { T.pop(); paint(); } });
       paint(); fit();
-      // 電腦：實體鍵盤一樣會按畫面上的鍵
-      const phys = e => { if(e.ctrlKey || e.metaKey || e.altKey) return; let b = null;
+      // 電腦：實體鍵盤一樣會按畫面上的鍵（手機鍵盤模式打在 input 裡的不攔）
+      const phys = e => { if(e.ctrlKey || e.metaKey || e.altKey || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return; let b = null;
         if(e.key === "Backspace") b = kbEl.querySelector('.k[data-a="back"]'); else if(e.key === " ") b = kbEl.querySelector('.k[data-a="space"]'); else if(e.key === "Enter") b = kbEl.querySelector('.k[data-a="enter"]'); else if(e.key === "Escape"){ done(); return; } else if(e.repeat) return;
         else { const keys = [...kbEl.querySelectorAll(".row:not(.bottom) .k")], z = CODE2Z[e.code]; b = (z && keys.find(k => k.dataset.k === z)) || (e.key.length === 1 && keys.find(k => (k.dataset.k || "").toLowerCase() === e.key.toLowerCase())) || null; }
         if(!b) return; e.preventDefault(); const r = b.getBoundingClientRect(), ev = { bubbles:true, cancelable:true, clientX: (r.left + r.width / 2) * ZM(), clientY: (r.top + r.height / 2) * ZM(), pointerId: 7, isPrimary: true, pointerType: "touch" };
         b.dispatchEvent(new PointerEvent("pointerdown", ev)); b.dispatchEvent(new PointerEvent("pointerup", ev)); b.dispatchEvent(new PointerEvent("pointercancel", ev)); };
       document.addEventListener("keydown", phys);
       const done = () => { SFX.tap(); stop(); back(); };
-      stop = () => { document.removeEventListener("keydown", phys); unplay(host); stop = () => {}; };
+      stop = () => { document.removeEventListener("keydown", phys); sysK.stop(); unplay(host); stop = () => {}; };
       el.querySelector("#tyBack").addEventListener("click", done);
       if(open) setTimeout(() => { const g = kbEl.querySelector(".setk"); if(g) g.click(); }, 250);   // 直接打開鍵盤設定
     }
@@ -325,7 +369,7 @@ App.registerGame({
       let si = 0, cur = prep(o.lang, o.idx[0]), T = [], ok = 0, bad = 0, started = 0, dead = false, comp = false, streak = 0, lastBad = 0;
       host.innerHTML = `${monitor(`<div class="tyStat" id="tyStat">${o.status || ""}</div><div class="tyLine${o.lang === "en" ? " en" : ""}" id="tyLine"></div><div class="tyNext" id="tyNext"></div><div class="tySpark" id="tySpark"></div>
 `, { cls: "play" })}
-        <div class="tyKb" id="tyKb"></div>${dev === "p" ? `<div class="tyTip">${o.lang === "zh" ? "用電腦鍵盤直接打注音（大千排列）：空白＝第一聲、再按空白或 Enter 送出，也可以用滑鼠點候選字" : "用電腦鍵盤直接打，畫面上的鍵盤會跟著按"}</div>` : ""}`;
+        ${sysHtml(o.lang)}<div class="tyKb" id="tyKb"></div>${dev === "p" ? `<div class="tyTip">${o.lang === "zh" ? "用電腦鍵盤直接打注音（大千排列）：空白＝第一聲、再按空白或 Enter 送出，也可以用滑鼠點候選字" : "用電腦鍵盤直接打，畫面上的鍵盤會跟著按"}</div>` : ""}`;
       const line = host.querySelector("#tyLine"), nx = host.querySelector("#tyNext"), spark = host.querySelector("#tySpark");
       const cmp = () => { let n = 0; for(let j = 0; j < T.length && j < cur.want.length; j++) if(T[j] === cur.want[j]) n++; return n; };
       function paint(){
@@ -384,11 +428,11 @@ App.registerGame({
         paint(); if(good || wrong) burst(!wrong); peek(wrong ? "surprised" : streak >= 8 ? "love" : "happy");
         o.onChar && o.onChar(ok + cmp());
       }
+      const doCommit = t => { t = [...String(t)]; if(o.lang === "zh") t = t.filter(c => !/\s/.test(c)); else t = t.map(c => c.toLowerCase()); if(!t.length || t.length > 16) return; const p = T.length; T = T.concat(t); changed(p); };   // 可以一個字一個字打，也可以打一整串注音一次送出（鍵盤最多組 12 個音）；中文按空白送出時多打的空白不算；手機鍵盤組字完成送進來也走這裡
+      const doBack = () => { if(T.length){ T.pop(); paint(); o.onChar && o.onChar(ok + cmp()); } };
       kb = ctx.keyboard(host.querySelector("#tyKb"), { plain: true, startMode: o.lang === "en" ? "en" : "zh", enterLabel: "喵～",
-        textBefore: () => T.join(""),
-        commit: t => { t = [...String(t)]; if(o.lang === "zh") t = t.filter(c => !/\s/.test(c)); else t = t.map(c => c.toLowerCase()); if(!t.length || t.length > 16) return; const p = T.length; T = T.concat(t); changed(p); },   // 可以一個字一個字打，也可以打一整串注音一次送出（鍵盤最多組 12 個音）；中文按空白送出時多打的空白不算
-        backspace: () => { if(T.length){ T.pop(); paint(); o.onChar && o.onChar(ok + cmp()); } },
-        send: () => {} });
+        textBefore: () => T.join(""), commit: doCommit, backspace: doBack, send: () => {} });
+      const sysK = attachSys(host, { commit: doCommit, backspace: doBack });
       // 喵喵鍵盤每次重畫按鍵後，把提示重新加上去
       const kbEl = host.querySelector("#tyKb"); let q = 0;
       mo = new MutationObserver(() => { if(q) return; q = requestAnimationFrame(() => { q = 0; if(!kbEl.querySelector(".tyH")) showHint(); }); });
@@ -414,7 +458,7 @@ App.registerGame({
       return {
         stats: () => { const n = ok + cmp(); return { n, bad, ms: started ? performance.now() - started : 0, acc: n + bad ? Math.round(n / (n + bad) * 100) : 100, started: !!started }; },
         status: h => { const s = host.querySelector("#tyStat"); if(s) s.innerHTML = h; },
-        stop: () => { dead = true; unplay(host); if(phys) document.removeEventListener("keydown", phys); if(mo) mo.disconnect(); const k = host.querySelector("#tyKb"); if(k) k.classList.add("off"); },
+        stop: () => { dead = true; sysK.stop(); unplay(host); if(phys) document.removeEventListener("keydown", phys); if(mo) mo.disconnect(); const k = host.querySelector("#tyKb"); if(k) k.classList.add("off"); },
       };
     }
 
