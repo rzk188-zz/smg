@@ -985,6 +985,33 @@ body[data-theme="mono"] svg{filter:grayscale(.85)}
 .wxD .wxP{font-size:12px;min-width:52px;text-align:right}
 .wxTmp{min-width:74px;text-align:right}
 .wxFoot{font-size:11px;color:var(--muted);text-align:center}
+/* 我的單人區（天氣格下一行，整排寬；sheet 內容） */
+.soloBox{display:flex;flex-direction:column;gap:8px}
+.soloHd{font-size:16px}
+.soloSub{font-size:12px;color:var(--muted)}
+.soloSec{font-size:13px;color:var(--muted);margin-top:6px}
+.soloRow{display:flex;gap:6px}
+.soloRow input,.soloBox textarea{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:2px solid var(--line);padding:8px}
+.soloBox textarea{resize:vertical;width:100%}
+.soloAdd{font:inherit;font-size:14px;color:var(--onPink);background:var(--pink);border:2px solid var(--line);padding:8px 14px;box-shadow:3px 3px 0 var(--shadow);flex:0 0 auto}
+.soloAdd:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.soloWide{width:100%}
+.soloItem{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px dashed var(--line);font-size:14px}
+.soloItem:last-child{border-bottom:0}
+.soloItem.done .soloTx{text-decoration:line-through;color:var(--muted)}
+.soloTx{flex:1;min-width:0;word-break:break-word}
+.soloChk{background:none;border:0;font:inherit;font-size:17px;color:var(--ink);padding:2px}
+.soloDel{background:none;border:0;font:inherit;font-size:13px;color:var(--muted);padding:2px 4px}
+.soloNote{padding:6px 2px;border-bottom:1px dashed var(--line)}
+.soloNote:last-child{border-bottom:0}
+.soloNoteHd{display:flex;align-items:center;justify-content:space-between}
+.soloNoteHd i{font-style:normal;font-size:11px;color:var(--muted)}
+.soloNoteTx{font-size:14px;white-space:pre-wrap;word-break:break-word}
+.soloEmpty{font-size:13px;color:var(--muted);padding:4px 2px}
+.soloGames{display:grid;grid-template-columns:1fr;gap:6px}
+.soloGames button{font:inherit;font-size:14px;text-align:left;color:var(--ink);background:var(--paper);border:2px solid var(--line);padding:9px 12px;box-shadow:3px 3px 0 var(--shadow)}
+.soloGames button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.soloFoot{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
 
 /* glowing tile instead of a red dot */
 .hTile.alert{background:var(--pinkL);border-color:var(--pink)}

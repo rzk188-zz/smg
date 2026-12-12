@@ -3921,7 +3921,7 @@ const App = (function(){
       const T = [["notes", notesIc(), "記事", notesSub(), notesDue()],
         ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : "看看牠", false]];
       return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i></button>`).join("") + weatherTile(); }
-    if(!p) return weatherTile();
+    if(!p) return weatherTile() + soloTile();
     const ps = statusOf(p.user_id), pm = moodOf(p.user_id), mk = (moodSt && moodSt.makeup) || {};
     const slot = greetSlot(), dst = stateCache.daily && stateCache.daily.state, dk = dayKeyOf(), dx = (dst && dst.days && dst.days[dk] && slot && dst.days[dk][slot]) || {};
     const n = streak(dst, slot || "m"), needGreet = !!slot && !dx[me.uid];
@@ -3936,7 +3936,7 @@ const App = (function(){
       ["notes", notesIc(), "記事", notesSub(), notesDue()],
       ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : hungry.length ? "肚子餓了" : cats.map(c=>c.name).join("・"), !cats.length || hungry.length>0],
     ];
-    return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i>${dot?`<span class="tSpark a">${icon("spark",{O:"#ffd36b"})}</span><span class="tSpark b">${icon("spark",{O:"#ffffff"})}</span>`:""}</button>`).join("") + weatherTile();
+    return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i>${dot?`<span class="tSpark a">${icon("spark",{O:"#ffd36b"})}</span><span class="tSpark b">${icon("spark",{O:"#ffffff"})}</span>`:""}</button>`).join("") + weatherTile() + soloTile();
   }
   // 記事本多了記帳、存錢（12/9）：還沒點進去看過的人，小格子掛 NEW、圖示多一枚金幣（到 12/23）
   function mnNew(){ try{ return !localStorage.getItem("mw_mnSeen") && Date.now() < new Date("2026-12-23T00:00:00+08:00").getTime(); }catch(e){ return false; } }
@@ -3952,6 +3952,7 @@ const App = (function(){
   function openTile(k){
     SFX.tap();
     if(k==="weather"){ openWeather(); return; }
+    if(k==="solo"){ openSolo(); return; }
     if(k==="pet"){ go("game-pet"); return; }
     if(k==="notes"){ go("game-notes"); return; }
     const html = k==="status" ? statusCard() : k==="daily" ? dailyCard() : careCard();
@@ -3988,6 +3989,93 @@ const App = (function(){
     o.addEventListener("click", e=>{ if(e.target===o) close(); });
     o.querySelector(".hsX").addEventListener("click", close);
     wxLoad(o.querySelector("#wxBody"));
+  }
+  // ---------- 我的單人區（雙人小窩裡的私人空間，只有自己看得到） ----------
+  function soloTile(){
+    return `<button class="hTile wx solo" data-tile="solo"><span class="tI wxI">🧍</span><span class="wxTx"><b>我的單人區</b><i>只有你看得到・私人記事與小目標</i></span><span class="wxGo">▶</span></button>`;
+  }
+  const soloKey = () => "mw_solo_" + (me && me.uid ? me.uid : "me");
+  function soloNorm(x){
+    const g = x && Array.isArray(x.goals) ? x.goals : [], n = x && Array.isArray(x.notes) ? x.notes : [];
+    return {
+      goals: g.filter(v=>v && typeof v.t==="string").slice(0,50).map(v=>({ id:String(v.id||Math.random().toString(36).slice(2)), t:v.t.slice(0,60), done:!!v.done, at:+v.at||Date.now() })),
+      notes: n.filter(v=>v && typeof v.t==="string").slice(0,100).map(v=>({ id:String(v.id||Math.random().toString(36).slice(2)), t:v.t.slice(0,500), at:+v.at||Date.now() })),
+    };
+  }
+  function soloLocal(){ try{ return soloNorm(JSON.parse(localStorage.getItem(soloKey()) || "null")); }catch(e){ return soloNorm(null); } }
+  function soloSaveLocal(st){ try{ localStorage.setItem(soloKey(), JSON.stringify(st)); }catch(e){} }
+  function openSolo(){
+    if(document.querySelector(".hSheet.soloSheet")) return;
+    const o = document.createElement("div"); o.className = "hSheet soloSheet";
+    o.innerHTML = `<div class="hsIn"><button class="hsX">收起 ▾</button><div class="box soloBox">
+      <div class="soloHd">🧍 我的單人區</div>
+      <div class="soloSub">只有你看得到，不會出現在雙人小窩裡</div>
+      <div class="soloSec">🎯 今日小目標</div>
+      <div class="soloRow"><input id="soloGoalIn" type="text" maxlength="60" placeholder="例如：喝水 2000cc、早點睡"><button class="soloAdd" id="soloGoalAdd">新增</button></div>
+      <div id="soloGoals"></div>
+      <div class="soloSec">📝 私人記事</div>
+      <textarea id="soloNoteIn" maxlength="500" rows="2" placeholder="寫給自己看的，什麼都可以"></textarea>
+      <button class="soloAdd soloWide" id="soloNoteAdd">新增記事</button>
+      <div id="soloNotes"></div>
+      <div class="soloSec">🍵 一個人放鬆一下</div>
+      <div class="soloGames">
+        <button data-go="game-claw">🧸 喵喵夾娃娃機</button>
+        <button data-go="game-stock">📈 貓貓股市</button>
+        <button data-go="game-catlife">🐱 貓貓的一生</button>
+      </div>
+      <div class="soloFoot" id="soloFoot"></div>
+    </div></div>`;
+    document.body.appendChild(o);
+    o.querySelector(".hsIn").animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:220,easing:"ease-out"});
+    const close = ()=>{ o.style.pointerEvents="none"; const a = o.querySelector(".hsIn").animate([{transform:"none"},{transform:"translateY(100%)"}],{duration:180,easing:"ease-in"}); a.onfinish = ()=>o.remove(); setTimeout(()=>o.remove(), 320); };
+    o.addEventListener("click", e=>{ if(e.target===o) close(); });
+    o.querySelector(".hsX").addEventListener("click", close);
+    let st = soloLocal(), cloudOk = false;
+    const foot = o.querySelector("#soloFoot");
+    const setFoot = ()=>{ foot.textContent = cloudOk ? "資料存在你的帳號裡，換手機也看得到" : "資料先存在這支手機；跑完設定後會同步到你的帳號"; };
+    const save = async ()=>{
+      soloSaveLocal(st);
+      try{ await B.soloSet(st); if(!cloudOk){ cloudOk = true; setFoot(); } }
+      catch(e){ if(cloudOk){ cloudOk = false; setFoot(); } }
+    };
+    const fmtAt = at => { const d = new Date(at); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+    function renderLists(){
+      const gEl = o.querySelector("#soloGoals"), nEl = o.querySelector("#soloNotes");
+      gEl.innerHTML = st.goals.length ? st.goals.map(g=>`<div class="soloItem${g.done?" done":""}"><button class="soloChk" data-g="${esc(g.id)}" aria-label="完成">${g.done?"☑":"☐"}</button><span class="soloTx">${esc(g.t)}</span><button class="soloDel" data-gd="${esc(g.id)}" aria-label="刪除">✕</button></div>`).join("") : `<div class="soloEmpty">還沒有小目標，寫一個今天想完成的事吧</div>`;
+      nEl.innerHTML = st.notes.length ? st.notes.map(n=>`<div class="soloNote"><div class="soloNoteHd"><i>${fmtAt(n.at)}</i><button class="soloDel" data-nd="${esc(n.id)}" aria-label="刪除">✕</button></div><div class="soloNoteTx">${esc(n.t)}</div></div>`).join("") : `<div class="soloEmpty">還沒有記事，這裡只有你看得到</div>`;
+      gEl.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click", ()=>{ const g = st.goals.find(v=>v.id===b.dataset.g); if(g){ g.done = !g.done; renderLists(); save(); } }));
+      gEl.querySelectorAll("[data-gd]").forEach(b=>b.addEventListener("click", ()=>{ st.goals = st.goals.filter(v=>v.id!==b.dataset.gd); renderLists(); save(); }));
+      nEl.querySelectorAll("[data-nd]").forEach(b=>b.addEventListener("click", ()=>{ st.notes = st.notes.filter(v=>v.id!==b.dataset.nd); renderLists(); save(); }));
+    }
+    const goalIn = o.querySelector("#soloGoalIn"), noteIn = o.querySelector("#soloNoteIn");
+    const addGoal = ()=>{
+      const t = goalIn.value.trim().slice(0,60); if(!t) return;
+      if(st.goals.length >= 50){ toast("小目標最多 50 個，先完成或刪掉一些吧"); return; }
+      st.goals.unshift({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), t, done:false, at:Date.now() });
+      goalIn.value = ""; renderLists(); save();
+    };
+    const addNote = ()=>{
+      const t = noteIn.value.trim().slice(0,500); if(!t) return;
+      if(st.notes.length >= 100){ toast("私人記事最多 100 則，先刪掉一些吧"); return; }
+      st.notes.unshift({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), t, at:Date.now() });
+      noteIn.value = ""; renderLists(); save();
+    };
+    o.querySelector("#soloGoalAdd").addEventListener("click", addGoal);
+    goalIn.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addGoal(); } });
+    o.querySelector("#soloNoteAdd").addEventListener("click", addNote);
+    o.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click", ()=>{ const r = b.dataset.go; o.remove(); go(r); }));
+    renderLists(); setFoot();
+    (async ()=>{
+      try{
+        const cloud = await B.soloGet();
+        cloudOk = true; setFoot();
+        if(cloud && ((cloud.goals||[]).length || (cloud.notes||[]).length)){
+          st = soloNorm(cloud); soloSaveLocal(st); if(o.isConnected) renderLists();
+        } else if(st.goals.length || st.notes.length){
+          await B.soloSet(st);   // 雲端還空的，把這支手機先存的搬上去
+        }
+      }catch(e){ cloudOk = false; setFoot(); }   // 表還沒建就先存本機，不打擾使用者
+    })();
   }
   function wxMsg(body, html){ body.innerHTML = html; const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body)); }
   function wxLoad(body){
