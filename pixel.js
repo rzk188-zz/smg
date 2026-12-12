@@ -77,6 +77,12 @@ const PAL = {
   star:   {O:'#5a3b2e',Y:'#ead6b8',S:'#b98d62',D:'#d4b994',P:'#f2a1ae',E:'#2b1d18',H:'#ffffff',B:'#f59aa6',N:'#e8798a',M:'#5a3b2e',W:'#fff8ee',K:'#ec5f7e',T:'#7fc4ff',G:'#231c1f',L:'#f4f9ff'},
   pj:     {O:'#5a4a63',Y:'#fff4e6',S:'#f0d9c2',D:'#e9d3bd',P:'#f6b2bf',E:'#2b1d18',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#5a4a63',W:'#fff8ee',K:'#ec5f7e',T:'#7fc4ff',J:'#a9c6f2',I:'#ffffff',Q:'#ffe27a',U:'#ffd35c'},
   gray:   {O:'#4a4f60',Y:'#a7aec2',S:'#868da3',D:'#9097ab',P:'#f2b1bc',E:'#232631',H:'#ffffff',B:'#f0a5b2',N:'#e8798a',M:'#4a4f60',W:'#e9ecf3',K:'#ec5f7e',T:'#7fc4ff'},
+  cow:    {O:'#3a3438',Y:'#fdfbf8',S:'#3a3438',D:'#e8e2da',P:'#f2a1ae',E:'#2b2630',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#3a3438',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  siamese:{O:'#5a4234',Y:'#f3e3cb',S:'#6b4a36',D:'#7a5a44',P:'#d99a8a',E:'#4a7fd4',H:'#ffffff',B:'#e8a08a',N:'#8a5a4a',M:'#5a4234',W:'#fbf0dd',K:'#ec5f7e',T:'#7fc4ff'},
+  tabby:  {O:'#4f3a28',Y:'#c49a6b',S:'#7a5a38',D:'#a87f52',P:'#f2a1ae',E:'#2b1d18',H:'#ffffff',B:'#f0a08a',N:'#d96a7a',M:'#4f3a28',W:'#f3e2c8',K:'#ec5f7e',T:'#7fc4ff'},
+  milktea:{O:'#6b4f3a',Y:'#eccd9f',S:'#d3a978',D:'#deb887',P:'#f6b2bf',E:'#2b1d18',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#6b4f3a',W:'#fdf3e0',K:'#ec5f7e',T:'#7fc4ff'},
+  blue:   {O:'#3d4a63',Y:'#9db1d1',S:'#7288ad',D:'#8499bd',P:'#f2b1bc',E:'#e8a83a',H:'#fff6c8',B:'#f0a5b2',N:'#d96a7a',M:'#3d4a63',W:'#dbe4f2',K:'#ec5f7e',T:'#7fc4ff'},
+  pink:   {O:'#7a4a5e',Y:'#f8cfdd',S:'#efaec4',D:'#f2bdd0',P:'#ff9eb8',E:'#7a2b4a',H:'#ffffff',B:'#ff8fab',N:'#e85a7e',M:'#7a4a5e',W:'#fff0f5',K:'#ec5f7e',T:'#7fc4ff'},
 };
 const soft = p => Object.assign({}, p, {O: p.D});      // no-outline soft version
 const gb = {O:'#0f380f',Y:'#8bac0f',S:'#306230',D:'#306230',P:'#9bbc0f',E:'#0f380f',H:'#9bbc0f',B:'#306230',N:'#0f380f',M:'#0f380f',W:'#9bbc0f',K:'#0f380f',T:'#7fc4ff'};
@@ -175,7 +181,7 @@ function wave(rows){
 }
 
 
-const COLORS = ["orange","white","calico","black","gray","off"];   // off＝斷線喵（11/30 伺服器很卡時站長送大家的，大家都能選）
+const COLORS = ["orange","white","calico","black","gray","cow","siamese","tabby","milktea","blue","pink","off"];   // off＝斷線喵（11/30 伺服器很卡時站長送大家的，大家都能選）
 // ---- 生日限定「壽星貓」：九種顏色，壽星每年可以挑一隻 ----
 const BD_BASE = [".OO.OO.......OVQQ.........", "ORROhRO.....OAVQQ...O.....", "ORRRRRO.....OVAO...OYO....", "ORRRRROO...OAVAO..OYYO....", ".ORRROYYOO.OVAVAOOYYYO....", "..OROYPYYYOAVAVAYYYPYO....", "...OYYPPPYOQQQQQQOPPYYO...", "...OYPPPIIYSYSYSYYPPPYO...", "...OYYIIIIIYYYYYYYYYYYO...", "..OOYYIIIIIYYYYYYYYYYYO...", "..OYYYYYIIYYYYYYYYYYYYYO..", ".OYYYYYYYYYYYYYYYYYYYYYYO.", ".OYYYYYEEYYYYYYYYEEYYYYYO.", ".OYYYYEHEEYYYYYYEHEEYYYSO.", ".OYYYYEEEEYYWWYYEEEEYYYSO.", ".OSYYYEELEWWWWWWEELEYYYSO.", ".OSYBBYEEWWWWWWWWEEYYBBSYO", "..OSYYYYYWWWWWWWWYYYYYSOYO", "..OSSYYYYWWWWWWWWYYYYSSYYO", "...OSSYWWWWWWWWWWWWSSSSYO.", "....OSSWWWWWFWWWWWWSSOOO..", ".....OOWWWWWCWWWWWWOO.....", "......OSWOOOOOOOWWSO......", ".......OOKKKKKKKOWO.......", "........OKQKKQKKOO........", "........ODDDDDDDO.........", "........ODDDDDDDO.........", ".........OOOOOOO.........."];
 const BD_DIFF = {"surprised":{"15":".OSYYYEEEEWWWWWWEEEEYYYSO.","17":"..OSYYYYYWWWMMWWWYYYYYSOYO","18":"..OSSYYYYWWWMMWWWYYYYSSYYO"},"happy":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYYEEYYYYYYYYEEYYYYSO.","14":".OYYYYEYYEYYWWYYEYYEYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"love":{"12":".OYYYYKYYKYYYYYYKYYKYYYYO.","13":".OYYYYKKKKYYYYYYKKKKYYYSO.","14":".OYYYYKKKKYYWWYYKKKKYYYSO.","15":".OSYYYYKKYWWWWWWYKKYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"sleep":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYYYYYYYYYYYYYYYYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"angry":{"12":".OYYYYEYYYYYYYYYYYYEYYYYO.","13":".OYYYYYEEYYYYYYYYEEYYYYSO.","14":".OYYYYYYEEYYWWYYEEYYYYYSO.","15":".OSYYYYYYYWWWWWWYYYYYYYSO.","16":".OSYBBYYYWWWWWWWWYYYYBBSYO"},"cry":{"12":".OYYYYYYYYYYYYYYYYYYYYYYO.","13":".OYYYYEEEEYYYYYYEEEEYYYSO.","14":".OYYYYYYYYYYWWYYYYYYYYYSO.","15":".OSYYYTYYTWWWWWWTYYTYYYSO.","16":".OSYBBTYYTWWWWWWTYYTYBBSYO"}};
@@ -221,7 +227,7 @@ function bdSprite(c, kind, plain, xm){
   if(xm) rows = bdNoHat(rows);
   return pix(rows, pal, {pad: 1}).replace("</svg>", bdMouth(face, pal) + "</svg>");
 }
-const CNAME = Object.assign({orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓"}, Object.fromEntries(BD_IDS.map((id, i) => [id, "壽星貓・" + BD_COL[i][0]])));
+const CNAME = Object.assign({orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓"}, Object.fromEntries(BD_IDS.map((id, i) => [id, "壽星貓・" + BD_COL[i][0]])));
 // ---- 任務限定「雪之女王喵」（12/9）：冰晶皇冠＋金邊披風＋毛領＋寶石胸針，身邊會閃閃發亮；qn1～qn6 六種配色 ----
 const QN_COL = [
   ["冰雪銀",  {O:'#3f4a6e',Y:'#f7fbff',S:'#cfe2f5',D:'#dce8f6',W:'#ffffff',P:'#c9b8f0',E:'#3a5fa8',H:'#ffffff',B:'#f3c1d6',N:'#e88aa8',M:'#3f4a6e',V:'#4f7fd4',U:'#8f7ce8',G:'#ffd45c',F:'#ffffff',X:'#b9c6e0',C:'#9fdcff',L:'#f0fbff',R:'#8c6cff',r:'#c8b8ff',c:'#5fb4f0',Q:'#ffd45c',q:'#e8a83a',Z:'#fff7c2'}],
@@ -290,9 +296,19 @@ PC_IDS.forEach((id, i) => { CNAME[id] = "乞丐貓・" + PC_N[i]; });
 const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
 const PC_YS = [["#efe3d3","#d7c3a8"],["#ffc68c","#f0a060"],["#c9ccd8","#a3a7b9"],["#ffffff","#e4e0ea"],["#a8775e","#8a5e48"],["#4a4452","#37323e"],["#e8c9a0","#b98d5c"],["#ffd6c8","#f4aa96"],["#fff0b0","#efd36c"],["#cdeedd","#9fd5bc"],["#d2e6fb","#9fc4ec"],["#e2d8f6","#bcaee6"]];
 const palOf = c => c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : PAL[c];
+function siameseMark(rows){
+  rows = rows.map(r=>[...r]);
+  const put=(x,y)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]='S'; };
+  for(let y=0;y<=3;y++){ for(let x=3;x<=6;x++) put(x,y); for(let x=14;x<=17;x++) put(x,y); }
+  for(let y=13;y<=17;y++){ for(let x=18;x<=20;x++) put(x,y); }
+  for(let y=17;y<=19;y++){ for(let x=3;x<=20;x++){ if(rows[y][x]==='D'||rows[y][x]==='W') rows[y][x]='S'; } }
+  for(let y=7;y<=9;y++){ for(let x=8;x<=12;x++){ if(rows[y][x]==='Y') rows[y][x]='S'; } }
+  return rows.map(r=>r.join(''));
+}
 function baseSit(c, face){
-  let r = setEyes(c==="black"||c==="calico" ? plain(sit) : sit, face);
-  if(c==="white"||c==="calico") r = calicoize(r);
+  let r = setEyes(c==="black"||c==="calico"||c==="cow"||c==="siamese" ? plain(sit) : sit, face);
+  if(c==="white"||c==="calico"||c==="cow") r = calicoize(r);
+  if(c==="siamese") r = siameseMark(r);
   if(c==="star") r = starMark(r);
   return r;
 }
