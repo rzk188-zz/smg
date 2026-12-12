@@ -186,57 +186,49 @@ const App = (function(){
   })();
 
 
-  // ---------- 背景音樂（YouTube 嵌入，Infraction 無版權聖誕音樂 Christmas Night）----------
+  // ---------- 背景音樂（mp3 檔案 sounds/bgm.mp3，GainNode 控制音量，iOS 也有效）----------
   const BGM = (function(){
-    const VID = "nOWTT0DNCFo";
     let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
     let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 30;   // 音量 0–100，預設 30
-    let frame = null, interacted = false, fab = null, pop = null;
-    let audible = false, mutedAuto = false, pState = -1, fbTimer = null;   // 自動播放狀態：audible=已確認有聲播放；mutedAuto=被擋後靜音先播，等互動開聲
-    const cmd = (func, args) => { try{ if(frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"command", func, args:args||[]}), "https://www.youtube.com"); }catch(e){} };
-    function ensureFrame(){
-      if(frame) return frame;
-      frame = document.createElement("iframe");
-      frame.src = "https://www.youtube.com/embed/" + VID + "?autoplay=1&loop=1&playlist=" + VID + "&controls=0&playsinline=1&enablejsapi=1&rel=0&origin=" + encodeURIComponent(location.origin);
-      frame.allow = "autoplay; encrypted-media";
-      frame.title = "背景音樂";
-      frame.setAttribute("aria-hidden", "true");
-      frame.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;z-index:-1";
-      document.body.appendChild(frame);
-      // 播放器還沒 ready 時指令會被吃掉，載入後訂閱狀態事件並補送播放指令
-      frame.addEventListener("load", () => { listen(); [300, 1200].forEach(t => setTimeout(() => tryPlay(), t)); });
-      return frame;
+    let audio = null, ctx = null, gain = null, missing = false;
+    let interacted = false, fab = null, pop = null;
+    const gainVal = () => Math.pow(vol / 100, 2);   // 平方曲線：小音量時調整更細
+    function ensureAudio(){
+      if(audio) return audio;
+      audio = new Audio("sounds/bgm.mp3");
+      audio.loop = true; audio.preload = "auto";
+      audio.volume = vol / 100;   // GainNode 建好前的備援（iOS 無效，靠 GainNode）
+      audio.addEventListener("error", () => { missing = true; });   // 檔案還沒上傳：安靜失敗，不壞版
+      audio.addEventListener("playing", () => dropTouch());
+      return audio;
     }
-    const listen = () => { try{ if(frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"listening", id:1, channel:"widget"}), "https://www.youtube.com"); }catch(e){} };
-    window.addEventListener("message", e => {
-      if(e.origin !== "https://www.youtube.com" || !frame || e.source !== frame.contentWindow) return;
-      let d = e.data; try{ if(typeof d === "string") d = JSON.parse(d); }catch(_){ return; }
-      if(!d) return;
-      if(d.event === "onReady"){ listen(); tryPlay(); }
-      else if(d.event === "onStateChange"){ pState = d.info; noteState(); }
-      else if(d.event === "infoDelivery" && d.info){ if(typeof d.info.playerState === "number") pState = d.info.playerState; noteState(d.info); }
-    });
-    // 依播放器回報判斷：有聲播放中就不用等互動；靜音播放中就等第一次互動開聲
-    function noteState(info){
-      if(pState !== 1) return;   // 1 = playing
-      const muted = info ? !!info.muted : null;
-      if(muted === false){ audible = true; mutedAuto = false; dropTouch(); }
-      else if(muted === true && !interacted){ mutedAuto = true; }
+    // AudioContext 必須在使用者互動時建立/resume，否則 iOS 會靜音；MediaElementSource 只能建一次
+    function ensureCtx(){
+      try{
+        if(!ctx){
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if(!AC) return;
+          ctx = new AC();
+          gain = ctx.createGain(); gain.gain.value = gainVal();
+          ctx.createMediaElementSource(ensureAudio()).connect(gain);
+          gain.connect(ctx.destination);
+        }
+        if(ctx.state === "suspended") ctx.resume().catch(() => {});
+      }catch(e){}
     }
-    // 最佳努力自動播放：先試有聲；若被瀏覽器擋（沒在播），改靜音先播起來，互動後再開聲
+    function applyVol(){
+      if(gain && ctx) gain.gain.setTargetAtTime(gainVal(), ctx.currentTime, 0.03);
+      if(audio) audio.volume = vol / 100;
+    }
+    // 最佳努力自動播放：載入後直接試有聲播放；被瀏覽器擋就等第一次互動再播
     function tryPlay(){
-      if(!on || document.hidden || (audible && pState === 1)) return;   // 已有聲播放中就不重複送指令；被暫停（切背景回來）要續播
-      ensureFrame();
-      if(interacted){ cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); return; }
-      cmd("setVolume", [vol]); cmd("playVideo");
-      clearTimeout(fbTimer);
-      fbTimer = setTimeout(() => {
-        if(!on || interacted || audible || document.hidden) return;
-        if(pState !== 1){ mutedAuto = true; cmd("mute"); cmd("playVideo"); }   // 有聲被擋：靜音自動播放
-      }, 2500);
+      if(!on || missing || document.hidden) return;
+      ensureAudio();
+      if(interacted) ensureCtx();
+      if(audio.paused) audio.play().catch(() => {});   // 被擋或檔案不存在都不報錯
     }
     function play(){ tryPlay(); }
-    function pause(){ cmd("pauseVideo"); }
+    function pause(){ if(audio && !audio.paused) audio.pause(); }
     function paint(){
       const audible = on && vol > 0;
       if(fab){ fab.textContent = audible ? "🎵" : "🔇"; fab.classList.toggle("off", !audible);
@@ -252,13 +244,13 @@ const App = (function(){
       vol = Math.max(0, Math.min(100, Math.round(+v) || 0));
       store.set("meow_bgm_vol", String(vol));
       interacted = true;   // 拉滑桿本身就是互動，順便開聲
-      if(on && vol > 0){ ensureFrame(); cmd("unMute"); }
-      cmd("setVolume", [vol]);   // iframe 還沒建也沒關係，建好時會用目前 vol 補送
+      if(on && vol > 0){ ensureCtx(); tryPlay(); }
+      applyVol();
       paint(); return vol;
     }
     function toggle(){
       on = !on; store.set("meow_bgm", on ? "on" : "off"); interacted = true;
-      if(on){ play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
+      if(on){ ensureCtx(); play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
       paint(); return on;
     }
     // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時自動開聲
@@ -266,7 +258,7 @@ const App = (function(){
     const firstTouch = e => {
       if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
       interacted = true; dropTouch();
-      if(on && !document.hidden){ ensureFrame(); cmd("unMute"); cmd("setVolume", [vol]); cmd("playVideo"); }
+      if(on && !document.hidden){ ensureCtx(); tryPlay(); }
     };
     ["pointerdown","keydown","touchstart"].forEach(t => document.addEventListener(t, firstTouch, true));
     document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
@@ -281,7 +273,7 @@ const App = (function(){
     const closePop = () => { pop.hidden = true; };
     fab.addEventListener("click", () => {
       pop.hidden = !pop.hidden;
-      if(!pop.hidden){ paint(); if(on && !interacted){ interacted = true; play(); } }   // 第一次點音樂鈕也算互動，開著就開始播
+      if(!pop.hidden){ paint(); if(on && !interacted){ interacted = true; ensureCtx(); play(); } }   // 第一次點音樂鈕也算互動，開著就開始播
     });
     document.addEventListener("pointerdown", e => {
       if(!pop.hidden && e.target && e.target.closest && !e.target.closest("#bgmFab,#bgmPop")) closePop();
@@ -290,7 +282,7 @@ const App = (function(){
     document.body.appendChild(fab);
     document.body.appendChild(pop);
     paint();
-    if(on) tryPlay();   // 一進來就播（最佳努力；被擋會靜音先播、互動後開聲）
+    if(on) tryPlay();   // 一進來就播（最佳努力；被擋等第一次互動開聲）
     return { get on(){ return on; }, get vol(){ return vol; }, toggle, paint, setVol };
   })();
 
