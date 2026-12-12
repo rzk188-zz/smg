@@ -18,7 +18,12 @@ const App = (function(){
   // 家人模式（最多 6 人）：partner() 是「現在一起玩的家人」（可以在上面點貓咪換人），其他模式就是另一個人
   const others = () => members.filter(m => m.user_id !== me.uid);
   let buddyId = null; try{ buddyId = localStorage.getItem("mw_buddy") || null; }catch(e){}
-  const partner = () => { const o = others(); if(o.length < 2 || roomMode !== "family") return o[0] || null; return o.find(m => m.user_id === buddyId) || o[0]; };
+  const realPartner = () => { const o = others(); if(o.length < 2 || roomMode !== "family") return o[0] || null; return o.find(m => m.user_id === buddyId) || o[0]; };
+  // 個人單人／多人畫面切換（設定頁）：只改這支手機看到的畫面，不改小窩共用的 roomMode、對方不受影響
+  let viewSolo = store.get("mw_viewSolo") === "1";
+  const viewSoloOn = () => viewSolo && roomMode !== "solo";   // 真單人小窩本來就單人，不算檢視切換
+  const effMode = () => viewSoloOn() ? "solo" : roomMode;
+  const partner = () => viewSoloOn() ? null : realPartner();   // 單人畫面就跟真單人一樣：沒有對方（頂部、聊天、想你、定位都隱藏）
   const isOnline = uid => online.has(uid);
   let roomMode = "couple";                       // "couple" | "bestie" | "bro" (stored in game_state "room")
   const MODES = {
@@ -28,24 +33,26 @@ const App = (function(){
     family: { name:"家人模式", desc:"一家人一起", pw:"家人", qk:"家人", love:"抱抱～", a:["orange","happy"], b:["white","happy"], mid:"home", fam:true },
     solo:   { name:"單人模式", desc:"一個人慢慢玩", pw:"你", qk:"常用語", love:"喵～", a:["orange","happy"], b:["orange","happy"], mid:"star", solo:true },
   };
-  const MI = () => MODES[roomMode] || MODES.couple;
+  const MI = () => MODES[effMode()] || MODES.couple;
   const validMode = m => MODES[m] ? m : "couple";
-  const isBestie = () => roomMode==="bestie" || roomMode==="bro";      // any friends mode (閨蜜 / 兄弟)
-  const isSolo = () => roomMode==="solo";
-  const isFam = () => roomMode==="family";
+  const isBestie = () => effMode()==="bestie" || effMode()==="bro";      // any friends mode (閨蜜 / 兄弟)
+  const isSolo = () => effMode()==="solo";
+  const isFam = () => effMode()==="family";
   const FAM_MAX = 6;        // 單人模式：只有單人遊戲，沒有聊天和邀請
   const pw = () => MI().pw;
   function modeArt(m){ const d = MODES[m]; if(d.solo) return `<span class="mpArt solo"><span class="mpA">${sprite(me.cat||d.a[0], d.a[1])}</span><span class="mpMid">${icon(d.mid)}</span></span>`; return `<span class="mpArt${d.fam ? " fam" : ""}"><span class="mpA">${sprite(d.a[0], d.a[1])}</span><span class="mpMid">${icon(d.mid)}</span><span class="mpB">${sprite(d.b[0], d.b[1])}</span></span>`; }
   const nameOf = uid => uid===me.uid ? (me.name||"我") : ((members.find(m=>m.user_id===uid)||{}).name || pw());
   const catOf = uid => uid===me.uid ? (me.cat||"orange") : ((members.find(m=>m.user_id===uid)||{}).cat || "white");
-  const players = () => { if(isFam()){ const p = partner(); return (p ? [me.uid, p.user_id] : [me.uid]).sort(); } return members.map(m=>m.user_id).sort(); };
+  const players = () => { if(isSolo()) return [me.uid]; if(isFam()){ const p = partner(); return (p ? [me.uid, p.user_id] : [me.uid]).sort(); } return members.map(m=>m.user_id).sort(); };
   // 家人模式：雙人遊戲的存檔分開存（每一對家人各自一份），才不會兩組人同時玩同一個遊戲互相打架
   // 單人模式：玩完單人遊戲（遊戲存成績的時候）就算玩了一局，可以升等級（伺服器每天最多算 3 次）
   const SOLO_LV = new Set(["catlife","catstack","runaway","runner","blast","fishing","memory","bingo"]);
   let soloLvAt = 0;
-  const soloPlayed = g => { if(!isSolo() || !SOLO_LV.has(g) || Date.now() - soloLvAt < 60000) return; soloLvAt = Date.now(); setTimeout(() => ctx.lvPlay(g), 800); };
+  // 單人遊戲小魚乾只給真單人小窩；多人小窩切單人畫面玩不能刷（資料還是共用的親密小魚乾）
+  const soloPlayed = g => { if(roomMode!=="solo" || !SOLO_LV.has(g) || Date.now() - soloLvAt < 60000) return; soloLvAt = Date.now(); setTimeout(() => ctx.lvPlay(g), 800); };
   const PAIR_GAMES = new Set(["banqi","battleship","bingo","boat","chess","defense","draw","fight","gomoku","guess","kitchen","meld","memoryduo","quickdraw","pool"]);
-  const gk = g => { if(!isFam() || !PAIR_GAMES.has(g)) return g; const p = partner(); if(!p) return g; return g + ":" + [me.uid, p.user_id].map(u => String(u).slice(0, 8)).sort().join("-"); };
+  // 存檔 key 看真實模式：家人小窩切單人畫面玩賓果，還是原本那份存檔，不會多出一份共用存檔跟家人打架
+  const gk = g => { if(roomMode!=="family" || !PAIR_GAMES.has(g)) return g; const p = realPartner(); if(!p) return g; return g + ":" + [me.uid, p.user_id].map(u => String(u).slice(0, 8)).sort().join("-"); };
   const clone = o => o==null ? o : JSON.parse(JSON.stringify(o));
   function toast(html, ms=2600){ const t=$("toast"); t.innerHTML=html; t.classList.remove("hidden"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.add("hidden"),ms); }
   const hhmm = d => { const x=new Date(d); return String(x.getHours()).padStart(2,"0")+":"+String(x.getMinutes()).padStart(2,"0"); };
@@ -367,7 +374,7 @@ const App = (function(){
   // 用自己的名字在聊天室說一句話（例如轉盤結果「傳給 ta」）；成功回傳 true
   ctx.say = async text => { try{ const row = await B.send(String(text).slice(0, 500), "text", me.name, me.cat); addMessage(row); return true; }catch(e){ return false; } };
   ctx.allMembers = () => members.map(m => ({ uid: m.user_id, name: m.name, cat: m.cat }));   // 全部成員（家人模式也是全家，記帳分帳用）
-  ctx.rpc = (fn, args) => B.rpc ? B.rpc(fn, args) : Promise.reject(new Error("no_rpc")); ctx.mode = () => roomMode; ctx.pw = pw; ctx.isAdmin = () => isAdmin;
+  ctx.rpc = (fn, args) => B.rpc ? B.rpc(fn, args) : Promise.reject(new Error("no_rpc")); ctx.mode = () => effMode(); ctx.pw = pw; ctx.isAdmin = () => isAdmin;
   // 負責人測試模式：只改自己這支手機看到的畫面（家具、房間、龍舟賽道全部當作已解鎖），不會動到伺服器上的資料
   ctx.testAll = () => { try{ return isAdmin && localStorage.getItem("mw_testAll") === "1"; }catch(e){ return false; } }; ctx.isBusy = uid => isBusy(uid); Object.defineProperty(ctx, "backend", { get: () => B });
   // fast, unsaved messages between the two phones (real-time co-op games)
@@ -581,7 +588,7 @@ const App = (function(){
     const s = stateCache.moqi && stateCache.moqi.state; const h = s ? (s.hearts||0) : 0; const L=lvInfo(h);
     const frac = L.next ? (h-L.cur)/(L.next-L.cur) : 1;
     const tr = $("ttlRow");
-    if(tr){ const sig = h + roomWing + roomWc + roomDc + roomMode; if(tr.dataset.sig !== sig){ tr.dataset.sig = sig; tr.innerHTML = `<span class="ttlBig">${ttlHtml(h, roomWing)}</span><span class="ttlTap">點一下放大看</span>`; }
+    if(tr){ const sig = h + roomWing + roomWc + roomDc + effMode(); if(tr.dataset.sig !== sig){ tr.dataset.sig = sig; tr.innerHTML = `<span class="ttlBig">${ttlHtml(h, roomWing)}</span><span class="ttlTap">點一下放大看</span>`; }
       if(!tr.dataset.b){ tr.dataset.b = "1"; tr.addEventListener("click", ()=>{ SFX.tap(); ttlZoom(); }); } }
     const el=$("meter"); if(!el) return;
     el.innerHTML = `<div class="fcH">${icon("fish")}<b>${h}</b></div><div class="fcT">${isSolo() ? "小魚乾" : "親密小魚乾"}</div><span class="segs">${[...Array(8)].map((_,i)=>`<i class="${i<Math.round(frac*8)?'f':''}"></i>`).join("")}</span><div class="fcN">再 <b>${L.next-h}</b> 條升 Lv${L.n+1}</div><div class="fcR">${icon("crown")}排行榜</div>`;
@@ -895,7 +902,7 @@ const App = (function(){
   function viewHome(v, force){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
-    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(roomMode)}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && !isSolo() ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && !isSolo() ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>14 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
@@ -2808,7 +2815,7 @@ const App = (function(){
 
   // ---------- 親密小魚乾的其他拿法（更新 50）：簽到、一起玩、連續 7 天 ----------
   async function lvCheckin(){
-    if(!partner() && !isSolo()) return;
+    if(!realPartner() && roomMode!=="solo") return;
     let r; try{ r = await B.rpc("lv_checkin"); }catch(e){ return; }
     ckRefresh();
     if(!r || !r.got) return;
@@ -2817,7 +2824,7 @@ const App = (function(){
   }
   let lvPlayBusy = false;
   ctx.lvPlay = async (game) => {
-    if(lvPlayBusy || (!partner() && !isSolo())) return; lvPlayBusy = true;
+    if(lvPlayBusy || viewSoloOn() || (!realPartner() && roomMode!=="solo")) return; lvPlayBusy = true;
     try{ const r = await B.rpc("lv_play", { p_game: String(game || "").slice(0, 20) }); if(r && r.ok) setTimeout(()=>toast(`${icon("fish")} ${isSolo() ? "玩遊戲，小魚乾" : "一起玩遊戲，親密小魚乾"} +1（今天 ${r.n}/3）`), 1200); }catch(e){}
     lvPlayBusy = false;
   };
@@ -2828,10 +2835,10 @@ const App = (function(){
     const rows = Array.from({ length: 12 }, (_, i) => i + 1).concat([40]).map(n => {
       const need = lvNeed(n), got = h >= need;
       return `<div class="lbRow ${n === cur ? "cur" : ""} ${got ? "got" : ""}"><div class="lbT">${ttlHtml(need, roomWing)}</div>
-        <small>${n === cur ? `<b>${isSolo() ? "你" : "你們"}在這裡！</b>` : got ? "已經解鎖" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === 12 ? "<br>之後每一級都是傳說喵，一直升下去" : n === 40 ? `<br>Lv40 起${roomWing === "devil" ? "換成會變色的惡魔大翅膀，還有尾巴纏著" : "換成會發光的熾天使大翅膀"}` : ""}</small></div>`; }).join("");
-    const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${isSolo() ? `<b>怎麼拿小魚乾升等級</b>
+        <small>${n === cur ? `<b>${roomMode==="solo" ? "你" : "你們"}在這裡！</b>` : got ? "已經解鎖" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === 12 ? "<br>之後每一級都是傳說喵，一直升下去" : n === 40 ? `<br>Lv40 起${roomWing === "devil" ? "換成會變色的惡魔大翅膀，還有尾巴纏著" : "換成會發光的熾天使大翅膀"}` : ""}</small></div>`; }).join("");
+    const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${roomMode==="solo" ? `<b>怎麼拿小魚乾升等級</b>
         <span>每天打開小窩 +2<i id="lbB"></i></span><span>玩單人遊戲 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天都有來 +5<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
-        ${isFam() && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${isFam() ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${isFam() && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
+        ${roomMode==="family" && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${roomMode==="family" ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${roomMode==="family" && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
       <div class="k" style="text-align:center">Lv7 開始會長出小翅膀（到設定選小天使或小惡魔）</div>
       <div class="lbList">${rows}</div><button class="btn sub" id="lbOk" style="width:100%;margin-top:8px">關閉</button>`, "svModal lbModal");
     o.querySelector("#lbOk").addEventListener("click", ()=>o.remove());
@@ -2845,7 +2852,7 @@ const App = (function(){
   async function lvRank(){
     const who = roomMode==="bro" ? "兄弟" : roomMode==="bestie" ? "閨蜜" : roomMode==="family" ? "家人" : roomMode==="solo" ? "單人" : "情侶";
     const o = modal(`<div class="lrHd">${icon("crown")}<h3>${who}貓貓等級排行榜</h3></div><button class="lbOpen" id="lrBook">${icon("star")}看所有稱號</button><div class="lrTabs"><button data-t="week" class="on">本週排行</button><button data-t="all">總排行</button></div><div class="k lrWkNote" id="lrWk"></div><div class="lrList" id="lrL"><div class="k" style="text-align:center;padding:20px">讀取中…</div></div>
-      <div class="k lrNote">${isSolo() ? "只跟單人小窩比。每天來、玩遊戲就會得到小魚乾、升等級。" : isFam() ? "只跟家人小窩比。家人每天都來、一起玩就會得到小魚乾、升等級。" : "默契大考驗答得一樣就會得到小魚乾、升等級。"}名字只會顯示第一個字。</div>
+      <div class="k lrNote">${roomMode==="solo" ? "只跟單人小窩比。每天來、玩遊戲就會得到小魚乾、升等級。" : roomMode==="family" ? "只跟家人小窩比。家人每天都來、一起玩就會得到小魚乾、升等級。" : "默契大考驗答得一樣就會得到小魚乾、升等級。"}名字只會顯示第一個字。</div>
       <button class="btn sub" id="lrOk" style="width:100%;margin-top:8px">關閉</button>`, "svModal lrModal");
     o.querySelector("#lrOk").addEventListener("click", ()=>o.remove());
     o.querySelector("#lrBook").addEventListener("click", ()=>{ SFX.tap(); lvBook(); });
@@ -3587,6 +3594,7 @@ const App = (function(){
     if(ok){ try{ const row = await B.send(early ? `🏳️ ${me.name} 冷靜好了，想跟你聊聊 💗` : "🏳️ 冷靜時間到了，可以聊聊了嗎？💗", "game", me.name, me.cat); addMessage(row); }catch(e){} }
   }
   function truceBar(){
+    if(isSolo()) return "";
     const t = truce(); if(!t) return "";
     const mine = t.by===me.uid;
     return `<div class="truceBar" data-truce>🏳️ <span>${mine?"你正在冷靜":esc(nameOf(t.by))+" 想先冷靜一下"}</span><b class="tLeft">${fmtLeft(t.until-Date.now())}</b></div>`;
@@ -3921,7 +3929,7 @@ const App = (function(){
       const T = [["notes", notesIc(), "記事", notesSub(), notesDue()],
         ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : "看看牠", false]];
       return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i></button>`).join("") + weatherTile(); }
-    if(!p) return weatherTile() + soloTile();
+    if(!p) return weatherTile();
     const ps = statusOf(p.user_id), pm = moodOf(p.user_id), mk = (moodSt && moodSt.makeup) || {};
     const slot = greetSlot(), dst = stateCache.daily && stateCache.daily.state, dk = dayKeyOf(), dx = (dst && dst.days && dst.days[dk] && slot && dst.days[dk][slot]) || {};
     const n = streak(dst, slot || "m"), needGreet = !!slot && !dx[me.uid];
@@ -3936,7 +3944,7 @@ const App = (function(){
       ["notes", notesIc(), "記事", notesSub(), notesDue()],
       ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : hungry.length ? "肚子餓了" : cats.map(c=>c.name).join("・"), !cats.length || hungry.length>0],
     ];
-    return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i>${dot?`<span class="tSpark a">${icon("spark",{O:"#ffd36b"})}</span><span class="tSpark b">${icon("spark",{O:"#ffffff"})}</span>`:""}</button>`).join("") + weatherTile() + soloTile();
+    return T.map(([k,ic,name,sub,dot])=>`<button class="hTile ${dot?"alert":""}" data-tile="${k}">${ic}<b>${name}</b><i>${esc(sub)}</i>${dot?`<span class="tSpark a">${icon("spark",{O:"#ffd36b"})}</span><span class="tSpark b">${icon("spark",{O:"#ffffff"})}</span>`:""}</button>`).join("") + weatherTile();
   }
   // 記事本多了記帳、存錢（12/9）：還沒點進去看過的人，小格子掛 NEW、圖示多一枚金幣（到 12/23）
   function mnNew(){ try{ return !localStorage.getItem("mw_mnSeen") && Date.now() < new Date("2026-12-23T00:00:00+08:00").getTime(); }catch(e){ return false; } }
@@ -3952,7 +3960,6 @@ const App = (function(){
   function openTile(k){
     SFX.tap();
     if(k==="weather"){ openWeather(); return; }
-    if(k==="solo"){ openSolo(); return; }
     if(k==="pet"){ go("game-pet"); return; }
     if(k==="notes"){ go("game-notes"); return; }
     const html = k==="status" ? statusCard() : k==="daily" ? dailyCard() : careCard();
@@ -3989,93 +3996,6 @@ const App = (function(){
     o.addEventListener("click", e=>{ if(e.target===o) close(); });
     o.querySelector(".hsX").addEventListener("click", close);
     wxLoad(o.querySelector("#wxBody"));
-  }
-  // ---------- 我的單人區（雙人小窩裡的私人空間，只有自己看得到） ----------
-  function soloTile(){
-    return `<button class="hTile wx solo" data-tile="solo"><span class="tI wxI">🧍</span><span class="wxTx"><b>我的單人區</b><i>只有你看得到・私人記事與小目標</i></span><span class="wxGo">▶</span></button>`;
-  }
-  const soloKey = () => "mw_solo_" + (me && me.uid ? me.uid : "me");
-  function soloNorm(x){
-    const g = x && Array.isArray(x.goals) ? x.goals : [], n = x && Array.isArray(x.notes) ? x.notes : [];
-    return {
-      goals: g.filter(v=>v && typeof v.t==="string").slice(0,50).map(v=>({ id:String(v.id||Math.random().toString(36).slice(2)), t:v.t.slice(0,60), done:!!v.done, at:+v.at||Date.now() })),
-      notes: n.filter(v=>v && typeof v.t==="string").slice(0,100).map(v=>({ id:String(v.id||Math.random().toString(36).slice(2)), t:v.t.slice(0,500), at:+v.at||Date.now() })),
-    };
-  }
-  function soloLocal(){ try{ return soloNorm(JSON.parse(localStorage.getItem(soloKey()) || "null")); }catch(e){ return soloNorm(null); } }
-  function soloSaveLocal(st){ try{ localStorage.setItem(soloKey(), JSON.stringify(st)); }catch(e){} }
-  function openSolo(){
-    if(document.querySelector(".hSheet.soloSheet")) return;
-    const o = document.createElement("div"); o.className = "hSheet soloSheet";
-    o.innerHTML = `<div class="hsIn"><button class="hsX">收起 ▾</button><div class="box soloBox">
-      <div class="soloHd">🧍 我的單人區</div>
-      <div class="soloSub">只有你看得到，不會出現在雙人小窩裡</div>
-      <div class="soloSec">🎯 今日小目標</div>
-      <div class="soloRow"><input id="soloGoalIn" type="text" maxlength="60" placeholder="例如：喝水 2000cc、早點睡"><button class="soloAdd" id="soloGoalAdd">新增</button></div>
-      <div id="soloGoals"></div>
-      <div class="soloSec">📝 私人記事</div>
-      <textarea id="soloNoteIn" maxlength="500" rows="2" placeholder="寫給自己看的，什麼都可以"></textarea>
-      <button class="soloAdd soloWide" id="soloNoteAdd">新增記事</button>
-      <div id="soloNotes"></div>
-      <div class="soloSec">🍵 一個人放鬆一下</div>
-      <div class="soloGames">
-        <button data-go="game-claw">🧸 喵喵夾娃娃機</button>
-        <button data-go="game-stock">📈 貓貓股市</button>
-        <button data-go="game-catlife">🐱 貓貓的一生</button>
-      </div>
-      <div class="soloFoot" id="soloFoot"></div>
-    </div></div>`;
-    document.body.appendChild(o);
-    o.querySelector(".hsIn").animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:220,easing:"ease-out"});
-    const close = ()=>{ o.style.pointerEvents="none"; const a = o.querySelector(".hsIn").animate([{transform:"none"},{transform:"translateY(100%)"}],{duration:180,easing:"ease-in"}); a.onfinish = ()=>o.remove(); setTimeout(()=>o.remove(), 320); };
-    o.addEventListener("click", e=>{ if(e.target===o) close(); });
-    o.querySelector(".hsX").addEventListener("click", close);
-    let st = soloLocal(), cloudOk = false;
-    const foot = o.querySelector("#soloFoot");
-    const setFoot = ()=>{ foot.textContent = cloudOk ? "資料存在你的帳號裡，換手機也看得到" : "資料先存在這支手機；跑完設定後會同步到你的帳號"; };
-    const save = async ()=>{
-      soloSaveLocal(st);
-      try{ await B.soloSet(st); if(!cloudOk){ cloudOk = true; setFoot(); } }
-      catch(e){ if(cloudOk){ cloudOk = false; setFoot(); } }
-    };
-    const fmtAt = at => { const d = new Date(at); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
-    function renderLists(){
-      const gEl = o.querySelector("#soloGoals"), nEl = o.querySelector("#soloNotes");
-      gEl.innerHTML = st.goals.length ? st.goals.map(g=>`<div class="soloItem${g.done?" done":""}"><button class="soloChk" data-g="${esc(g.id)}" aria-label="完成">${g.done?"☑":"☐"}</button><span class="soloTx">${esc(g.t)}</span><button class="soloDel" data-gd="${esc(g.id)}" aria-label="刪除">✕</button></div>`).join("") : `<div class="soloEmpty">還沒有小目標，寫一個今天想完成的事吧</div>`;
-      nEl.innerHTML = st.notes.length ? st.notes.map(n=>`<div class="soloNote"><div class="soloNoteHd"><i>${fmtAt(n.at)}</i><button class="soloDel" data-nd="${esc(n.id)}" aria-label="刪除">✕</button></div><div class="soloNoteTx">${esc(n.t)}</div></div>`).join("") : `<div class="soloEmpty">還沒有記事，這裡只有你看得到</div>`;
-      gEl.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click", ()=>{ const g = st.goals.find(v=>v.id===b.dataset.g); if(g){ g.done = !g.done; renderLists(); save(); } }));
-      gEl.querySelectorAll("[data-gd]").forEach(b=>b.addEventListener("click", ()=>{ st.goals = st.goals.filter(v=>v.id!==b.dataset.gd); renderLists(); save(); }));
-      nEl.querySelectorAll("[data-nd]").forEach(b=>b.addEventListener("click", ()=>{ st.notes = st.notes.filter(v=>v.id!==b.dataset.nd); renderLists(); save(); }));
-    }
-    const goalIn = o.querySelector("#soloGoalIn"), noteIn = o.querySelector("#soloNoteIn");
-    const addGoal = ()=>{
-      const t = goalIn.value.trim().slice(0,60); if(!t) return;
-      if(st.goals.length >= 50){ toast("小目標最多 50 個，先完成或刪掉一些吧"); return; }
-      st.goals.unshift({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), t, done:false, at:Date.now() });
-      goalIn.value = ""; renderLists(); save();
-    };
-    const addNote = ()=>{
-      const t = noteIn.value.trim().slice(0,500); if(!t) return;
-      if(st.notes.length >= 100){ toast("私人記事最多 100 則，先刪掉一些吧"); return; }
-      st.notes.unshift({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), t, at:Date.now() });
-      noteIn.value = ""; renderLists(); save();
-    };
-    o.querySelector("#soloGoalAdd").addEventListener("click", addGoal);
-    goalIn.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addGoal(); } });
-    o.querySelector("#soloNoteAdd").addEventListener("click", addNote);
-    o.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click", ()=>{ const r = b.dataset.go; o.remove(); go(r); }));
-    renderLists(); setFoot();
-    (async ()=>{
-      try{
-        const cloud = await B.soloGet();
-        cloudOk = true; setFoot();
-        if(cloud && ((cloud.goals||[]).length || (cloud.notes||[]).length)){
-          st = soloNorm(cloud); soloSaveLocal(st); if(o.isConnected) renderLists();
-        } else if(st.goals.length || st.notes.length){
-          await B.soloSet(st);   // 雲端還空的，把這支手機先存的搬上去
-        }
-      }catch(e){ cloudOk = false; setFoot(); }   // 表還沒建就先存本機，不打擾使用者
-    })();
   }
   function wxMsg(body, html){ body.innerHTML = html; const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body)); }
   function wxLoad(body){
@@ -5170,6 +5090,7 @@ const App = (function(){
   function viewSettings(v){
     const ps=pushState();
     v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div>
+      ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
       <h3 class="wcH" id="dcH" ${roomWing==="devil"?"":"hidden"}>Lv40 惡魔翅膀・選顏色</h3><div class="wcPick g3" id="dcPick" ${roomWing==="devil"?"":"hidden"}>${Object.keys(D40C).map(k=>`<button data-dc="${k}" class="${roomDc===k?"on":""}"><span class="wcPrev dcPrev">${d40Html(40, "", true, k)}</span><b>${D40C[k].n}</b></button>`).join("")}</div>
@@ -5263,6 +5184,7 @@ const App = (function(){
     $("bReload").addEventListener("click", ()=>location.reload());
     $("bNews").addEventListener("click", ()=>{ SFX.tap(); showNews(true); });
     setTimeout(()=>collapseSettings(v), 0);
+    { const vp=$("vPick"); if(vp) vp.querySelectorAll("[data-vs]").forEach(b=>b.addEventListener("click", ()=>{ const on=b.dataset.vs==="1"; if(on===viewSoloOn()) return; viewSolo=on; store.set("mw_viewSolo", on?"1":"0"); SFX.select(); setOpen.add("單人／多人切換"); render(); toast(on ? "切到單人畫面了，這支手機現在跟單人模式一樣" : "切回多人畫面了"); setTimeout(()=>{ const h=document.querySelector('.setHd[data-t="單人／多人切換"]'); if(h) h.scrollIntoView({block:"start"}); }, 90); })); }
     $("mSet").querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", async ()=>{ const m=b.dataset.m; if(m===roomMode) return;
       if(roomMode==="family" && members.length > 2){ SFX.miss(); toast(`家裡有 ${members.length} 個人，其他模式最多 2 個人，所以不能換喔`); return; }
       SFX.select();
@@ -5287,10 +5209,10 @@ const App = (function(){
   function setSummary(t){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
-    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "小窩模式": MI().name, "整體風格": th?th[1]:"", "字體": store.get("mw_font")==="sys"?"一般字":"像素字",
+    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": store.get("mw_font")==="sys"?"一般字":"像素字",
       "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟" })[t] || "";
   }
-  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
+  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
     "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人

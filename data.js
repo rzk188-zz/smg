@@ -88,8 +88,6 @@
     B.locList = async () => { const { data, error } = await sb.from("member_loc").select("user_id,lat,lng,acc,sharing,updated_at").eq("couple_id", B.coupleId); if (error) throw error; return data || []; };
     B.locUpsert = async (p) => { const row = { user_id: B.uid, couple_id: B.coupleId, lat: p.lat ?? null, lng: p.lng ?? null, acc: p.acc ?? null, sharing: !!p.sharing, updated_at: new Date().toISOString() }; const { error } = await sb.from("member_loc").upsert(row, { onConflict: "user_id" }); if (error) throw error; return row; };
     // 我的單人區（update_119）：私人資料，只讀寫自己那一列（RLS 也只放行本人）
-    B.soloGet = async () => { const { data, error } = await sb.from("solo_state").select("state").eq("user_id", B.uid).maybeSingle(); if (error) throw error; return data ? data.state : null; };
-    B.soloSet = async (state) => { const { error } = await sb.from("solo_state").upsert({ user_id: B.uid, state, updated_at: new Date().toISOString() }, { onConflict: "user_id" }); if (error) throw error; };
     B.adminOnline = () => rpcOrThrow("admin_online");   // 記錄「最後上線時間」（後台統計用）
     B.adminDeleteNest = (id) => rpcOrThrow("admin_delete_couple", { p_id: id });
     B.adminRemoveMember = (uid) => rpcOrThrow("admin_remove_member", { p_uid: uid });
@@ -394,8 +392,6 @@
     B.touch = async () => {};
     B.locList = async () => { throw new Error("no_loc"); };   // mock 沒有定位表，前端會自動隱藏
     B.locUpsert = async () => { throw new Error("no_loc"); };
-    B.soloGet = async () => { throw new Error("no_solo"); };   // mock 沒有單人區表，前端退回存本機
-    B.soloSet = async () => { throw new Error("no_solo"); };
     B.deleteNest = async () => call("delnest", { cid: B.coupleId });
     B.leaveNest = async () => call("leavenest", { cid: B.coupleId, uid: B.uid });
     B.deletePhotos = async (rows) => call("delphotos", { cid: B.coupleId, ids: rows.map(r => r.id) });
