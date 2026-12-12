@@ -1,0 +1,27 @@
+name: Discord 公告
+
+# 觸發條件：push 到 main、changelog.js 有變動，且 commit message 含 [公告]。
+# 也可到 GitHub → Actions 手動觸發測試（workflow_dispatch 不受 commit message 限制）。
+# 需要在 repo Settings → Secrets and variables → Actions 設定 DISCORD_WEBHOOK_URL。
+on:
+  push:
+    branches: [main]
+    paths: [changelog.js]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[公告]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 發送最新公告到 Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node .github/scripts/discord-announce.mjs
