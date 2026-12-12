@@ -1,7 +1,7 @@
 // 喵喵小窩 Discord 等級同步純邏輯測試：node --test supabase/discord/logic.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lvOf, titleFor, roleName, parseLvRole, planRoleSync, planUnlink } from "./logic.js";
+import { lvOf, titleFor, roleName, parseLvRole, colorForLevel, planRoleSync, planUnlink } from "./logic.js";
 
 test("各模式 Lv1-6 稱號", () => {
   assert.equal(roleName(5, "couple"), "🐾 Lv5 靈魂貓伴");
@@ -94,6 +94,51 @@ test("planUnlink：新舊格式全移除、其他組保留", () => {
     { id: "d", name: "🐾 Lv5 管理員" },
   ];
   assert.deepEqual(planUnlink(roles, ["a", "b", "c", "d"]), ["a", "b"]);
+});
+
+test("colorForLevel：錨點色、超過 40 沿用 40", () => {
+  assert.equal(colorForLevel(1), 0xB8A0A8);
+  assert.equal(colorForLevel(5), 0xE88BB0);
+  assert.equal(colorForLevel(10), 0xF0708D);
+  assert.equal(colorForLevel(20), 0xC77DFF);
+  assert.equal(colorForLevel(30), 0xFFD166);
+  assert.equal(colorForLevel(40), 0xFFB703);
+  assert.equal(colorForLevel(41), 0xFFB703);
+  assert.equal(colorForLevel(60), 0xFFB703);
+  assert.equal(colorForLevel(999), 0xFFB703);
+});
+
+test("colorForLevel：錨點間平滑內插（每級變化小、方向一致）", () => {
+  const ch = (c, s) => (c >> s) & 255;
+  for (let n = 1; n < 40; n++) {
+    const a = colorForLevel(n), b = colorForLevel(n + 1);
+    for (const s of [16, 8, 0]) {
+      assert.ok(Math.abs(ch(b, s) - ch(a, s)) <= 24, `Lv${n}->${n + 1} 通道 ${s} 跳太陡`);
+    }
+  }
+  // 區間內每通道單調（不來回跳）：以 Lv10->20 為例 R 遞減、G 遞增、B 遞增
+  for (let n = 10; n < 20; n++) {
+    assert.ok(ch(colorForLevel(n + 1), 16) <= ch(colorForLevel(n), 16));
+    assert.ok(ch(colorForLevel(n + 1), 8) >= ch(colorForLevel(n), 8));
+    assert.ok(ch(colorForLevel(n + 1), 0) >= ch(colorForLevel(n), 0));
+  }
+  // 中點約在兩錨點之間
+  const mid = colorForLevel(15);
+  assert.ok(ch(mid, 16) < 0xF0 && ch(mid, 16) > 0xC7);
+});
+
+test("planRoleSync：既有目標組舊顏色要更新、新顏色不動", () => {
+  const old = [{ id: "a", name: "🐾 Lv5 靈魂貓伴", color: 0xDD5F5F }];
+  const p1 = planRoleSync(old, ["a"], 5, "couple");
+  assert.deepEqual(p1.updateColor, { roleId: "a", color: 0xE88BB0 });
+  const fresh = [{ id: "a", name: "🐾 Lv5 靈魂貓伴", color: 0xE88BB0 }];
+  assert.equal(planRoleSync(fresh, ["a"], 5, "couple").updateColor, null);
+  // 目標組不存在（要新建）不規劃更新；非等級組顏色永遠不動
+  const none = [{ id: "b", name: "🐾 小窩成員", color: 0x123456 }];
+  assert.equal(planRoleSync(none, ["b"], 5, "couple").updateColor, null);
+  // 超過 40 的目標組顏色也是皇冠金
+  const lv41 = [{ id: "a", name: "🐾 Lv41 傳說喵情侶", color: 0x5FDD89 }];
+  assert.deepEqual(planRoleSync(lv41, ["a"], 41, "couple").updateColor, { roleId: "a", color: 0xFFB703 });
 });
 
 test("lvOf 門檻不變", () => {
