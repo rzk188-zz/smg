@@ -112,6 +112,14 @@
     };
     // 移除同小窩成員（update_119）：小窩和紀錄留著，只有對方被移出
     B.removeMember = (uid) => rpcOrThrow("remove_member", { p_uid: uid });
+    // Discord 等級同步（Edge Function discord）：status/link/sync/unlink
+    B.discord = async (action, payload) => {
+      const { data, error } = await sb.functions.invoke("discord", { body: Object.assign({ action }, payload || {}) });
+      if (error) { let msg = error.message || "discord_failed";
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
+        throw new Error(msg); }
+      return data;
+    };
     // 家人模式：自己離開這個家（其他人的資料留著）
     B.leaveNest = async () => {
       const { error } = await sb.rpc("leave_couple");
@@ -404,6 +412,7 @@
     B.deleteNest = async () => call("delnest", { cid: B.coupleId });
     B.leaveNest = async () => call("leavenest", { cid: B.coupleId, uid: B.uid });
     B.removeMember = async (uid) => call("removemember", { cid: B.coupleId, uid });
+    B.discord = async () => { throw new Error("not_enabled"); };
     B.deletePhotos = async (rows) => call("delphotos", { cid: B.coupleId, ids: rows.map(r => r.id) });
     B.getState = async (game) => call("get", { cid: B.coupleId, game });
     B.liveGames = async (games, mins) => call("live", { cid: B.coupleId, games, mins });

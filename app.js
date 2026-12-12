@@ -343,7 +343,7 @@ const App = (function(){
     if(r && (!stateCache[game] || r.version > stateCache[game].version)) stateCache[game] = { version:r.version, state:r.state };
     return stateCache[game] || null;
   }
-  function emitState(game){ (stateSubs[game]||[]).forEach(h=>{ try{ h(stateCache[game] ? clone(stateCache[game].state) : null); }catch(e){ console.error(e); } }); if(game==="moqi") renderMeter(); if(game==="notes") refreshTiles(); }
+  function emitState(game){ (stateSubs[game]||[]).forEach(h=>{ try{ h(stateCache[game] ? clone(stateCache[game].state) : null); }catch(e){ console.error(e); } }); if(game==="moqi"){ renderMeter(); dcSyncSoon(); } if(game==="notes") refreshTiles(); }
   async function update(game, fn){
     for(let i=0;i<6;i++){
       const cur = await getState(game);
@@ -585,6 +585,57 @@ const App = (function(){
     if(document.body) go2(); else document.addEventListener("DOMContentLoaded", go2);
   })();
   // 首頁：稱號自己佔一整行（點一下可以放大看）；下面是「今日簽到」和「小魚乾」左右並排
+
+  // ---------- Discord 等級同步（綁定後身分組跟著親密等級走）----------
+  let dcStatus = null, dcSyncT = 0, dcLastLv = null;
+  async function dcCall(action, payload){ try{ return await B.discord(action, payload); }catch(e){ return { error: String(e && e.message || e) }; } }
+  async function dcLoad(){ if(!dcStatus || dcStatus.error) dcStatus = await dcCall("status"); return dcStatus; }
+  async function dcSyncSoon(){
+    const s = stateCache.moqi && stateCache.moqi.state; if(!s) return;
+    const lv = lvOf(s.hearts || 0);
+    if(dcLastLv === lv && Date.now() - dcSyncT < 600000) return;   // 同等級 10 分鐘內不重打
+    dcLastLv = lv; dcSyncT = Date.now();
+    const st = await dcLoad(); if(!st || !st.enabled || !st.linked) return;
+    dcCall("sync").then(r=>{ if(r && r.ok) dcStatus.last_level = r.level; });
+  }
+  async function dcPaint(){
+    const box = $("dcLinkBox"); if(!box) return;
+    const st = await dcLoad();
+    if(!box.isConnected) return;
+    if(!st || st.error || !st.enabled){ box.innerHTML = ""; return; }   // 還沒開放就不顯示
+    if(st.linked){
+      box.innerHTML = `<div class="k">✅ 已綁定 Discord：<b>${esc(st.discord_name || "")}</b>，身分組會跟著親密等級自動換（現在 Lv${st.level}）。</div><button class="btn sub" id="bDcSync">🔄 馬上同步一次</button> <button class="btn sub" id="bDcUnlink">解除綁定</button>`;
+      box.querySelector("#bDcSync").addEventListener("click", async e=>{ e.target.disabled = true;
+        const r = await dcCall("sync");
+        toast(r && r.ok ? `🐾 同步好了，現在是 Lv${r.level}` : r && r.sync_error === "not_in_guild" ? "先加入 Discord 社群，身分組才給得出去喔" : "同步失敗，等一下再試試");
+        e.target.disabled = false; });
+      box.querySelector("#bDcUnlink").addEventListener("click", async e=>{ e.target.disabled = true;
+        await dcCall("unlink"); dcStatus = null; toast("已解除綁定，等級身分組也移除了"); dcPaint(); });
+    } else {
+      box.innerHTML = `<div class="k">綁定 Discord 後，你在社群的身分組會跟著小窩等級走（Lv1、Lv2…每一級一個）。</div><button class="btn" id="bDcLink" style="background:#5865F2;color:#fff">🔗 綁定 Discord 同步等級</button>`;
+      box.querySelector("#bDcLink").addEventListener("click", ()=>{
+        const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        try{ sessionStorage.setItem("mw_dc_state", state); }catch(e){}
+        location.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(st.client_id)
+          + "&response_type=code&scope=identify&redirect_uri=" + encodeURIComponent(st.redirect_uri)
+          + "&state=" + encodeURIComponent(state);
+      });
+    }
+  }
+  // Discord OAuth 回來：?code=...&state=...（跟 join/room 參數分開處理）
+  async function dcOAuthBack(){
+    const q = new URLSearchParams(location.search);
+    const code = q.get("code"), state = q.get("state");
+    if(!code || !state) return;
+    let saved = ""; try{ saved = sessionStorage.getItem("mw_dc_state") || ""; sessionStorage.removeItem("mw_dc_state"); }catch(e){}
+    try{ const u = new URL(location.href); u.searchParams.delete("code"); u.searchParams.delete("state"); history.replaceState(null, "", u.pathname + u.search + "#settings"); }catch(e){}
+    if(!saved || saved !== state) return;
+    const r = await dcCall("link", { code });
+    dcStatus = null;
+    if(r && r.ok) toast(r.sync_error === "not_in_guild" ? "綁定好了！先加入 Discord 社群，身分組就會出現" : `🐾 Discord 綁定好了，現在是 Lv${r.level}`, 4500);
+    else toast(r && r.error === "discord_taken" ? "這個 Discord 已經綁了另一個小窩帳號" : "綁定失敗，再試一次看看", 4500);
+    location.hash = "settings"; render();
+  }
   function renderMeter(){
     const s = stateCache.moqi && stateCache.moqi.state; const h = s ? (s.hearts||0) : 0; const L=lvInfo(h);
     const frac = L.next ? (h-L.cur)/(L.next-L.cur) : 1;
@@ -5129,7 +5180,7 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
-      <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a></div>
+      <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
         ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
@@ -5180,7 +5231,7 @@ const App = (function(){
     const bxe=$("bXmEve"); if(bxe) bxe.addEventListener("click", ()=>{ store.set("mw_xmasEve", store.get("mw_xmasEve")==="1"?"0":"1"); SFX.tap(); xmasApply(); render(); });
     const bph=$("bPushHelp"); if(bph) bph.addEventListener("click", ()=>showPushHelp());
     const bt=$("bTest"); if(bt) bt.addEventListener("click", ()=>{ sendMsg("（測試通知）喵～收到了嗎？","text"); toast("已送出，看看 ta 的手機有沒有跳通知"); });
-    $("bInv2").addEventListener("click", shareInvite); bindLockBox();
+    $("bInv2").addEventListener("click", shareInvite); bindLockBox(); dcPaint();
     { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }
@@ -5738,6 +5789,7 @@ const App = (function(){
         try{ const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u.pathname + u.search + "#party"); }catch(e){}
         location.hash = "party"; } }
     render();
+    dcOAuthBack(); dcSyncSoon();
     if(justCreated && isSolo()) setTimeout(showMoveTip, 900);
     if(justCreated) setTimeout(()=>toast(isSolo() ? `${sprite(me.cat,"wave")} 小窩建好了！挑一個遊戲開始玩吧` : `${sprite(me.cat,"wave")} 小窩建好了！把邀請碼傳給${pw()}吧`, 5000), 300);
     if(pushState()==="on") subscribePush().catch(()=>{});
