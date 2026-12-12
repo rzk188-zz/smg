@@ -5688,3 +5688,9 @@ body.dockKb .mnSh{max-height:calc(calc(100dvh / var(--z,1)) - var(--dockH,300px)
 .lmBadge b.sm{font-size:17px;white-space:normal}
 .lmBadge i{font-style:normal;font-size:12px;color:var(--ink);opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lmBadge.clickable{pointer-events:auto;cursor:pointer;background:var(--pinkL);color:var(--ink)}
+
+/* 背景音樂快速開關（左下角、導覽列上方） */
+#bgmFab{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(78px + env(safe-area-inset-bottom));z-index:25;width:44px;height:44px;border-radius:50%;border:3px solid var(--line);background:var(--card);box-shadow:3px 3px 0 var(--shadow);font-size:20px;line-height:1;padding:0;cursor:pointer;color:var(--ink)}
+#bgmFab.off{opacity:.55;filter:grayscale(.6)}
+body.ingame #bgmFab{bottom:calc(18px + env(safe-area-inset-bottom))}
+body.kbd #bgmFab{display:none}

@@ -185,6 +185,63 @@ const App = (function(){
       meow(p){ meow(p||1); }, join(){ meow(1.05); tone(N.E6,.18,{vol:.15,type:"triangle",delay:.45}); } };
   })();
 
+
+  // ---------- 背景音樂（YouTube 嵌入，Infraction 無版權聖誕音樂 Christmas Night）----------
+  const BGM = (function(){
+    const VID = "nOWTT0DNCFo";
+    let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
+    let frame = null, interacted = false, fab = null;
+    const cmd = (func, args) => { try{ if(frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"command", func, args:args||[]}), "https://www.youtube.com"); }catch(e){} };
+    function ensureFrame(){
+      if(frame) return frame;
+      frame = document.createElement("iframe");
+      frame.src = "https://www.youtube.com/embed/" + VID + "?autoplay=1&loop=1&playlist=" + VID + "&controls=0&playsinline=1&enablejsapi=1&rel=0&origin=" + encodeURIComponent(location.origin);
+      frame.allow = "autoplay; encrypted-media";
+      frame.title = "背景音樂";
+      frame.setAttribute("aria-hidden", "true");
+      frame.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;z-index:-1";
+      document.body.appendChild(frame);
+      // 播放器還沒 ready 時指令會被吃掉，載入後補送幾次音量＋播放
+      frame.addEventListener("load", () => { [300, 1200, 3000].forEach(t => setTimeout(() => { if(on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [30]); cmd("playVideo"); } }, t)); });
+      return frame;
+    }
+    window.addEventListener("message", e => {
+      if(e.origin !== "https://www.youtube.com" || !frame || e.source !== frame.contentWindow) return;
+      let d = e.data; try{ if(typeof d === "string") d = JSON.parse(d); }catch(_){ return; }
+      if(d && d.event === "onReady" && on && interacted && !document.hidden){ cmd("unMute"); cmd("setVolume", [30]); cmd("playVideo"); }
+    });
+    function play(){ if(!on || !interacted || document.hidden) return; ensureFrame(); cmd("unMute"); cmd("setVolume", [30]); cmd("playVideo"); }
+    function pause(){ cmd("pauseVideo"); }
+    function paint(){
+      if(fab){ fab.textContent = on ? "🎵" : "🔇"; fab.classList.toggle("off", !on);
+        fab.setAttribute("aria-label", on ? "關掉背景音樂" : "開啟背景音樂"); fab.title = on ? "背景音樂 開（點我關掉）" : "背景音樂 關（點我開啟）"; }
+      const b = $("bBgmTog"); if(b){ b.textContent = on ? "🎵 背景音樂 開（點我關掉）" : "🔇 開啟背景音樂"; b.classList.toggle("mint", !on); }
+    }
+    function toggle(){
+      on = !on; store.set("meow_bgm", on ? "on" : "off"); interacted = true;
+      if(on){ play(); toast("🎵 聖誕背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
+      paint(); return on;
+    }
+    // 瀏覽器擋自動播放有聲媒體：第一次互動（點按/按鍵）後才建立 iframe 開始播
+    const firstTouch = e => {
+      if(e.target && e.target.closest && e.target.closest("#bgmFab")) return;   // 點音樂鈕本身交給 toggle 處理
+      interacted = true;
+      document.removeEventListener("pointerdown", firstTouch, true);
+      document.removeEventListener("keydown", firstTouch, true);
+      play();
+    };
+    document.addEventListener("pointerdown", firstTouch, true);
+    document.addEventListener("keydown", firstTouch, true);
+    document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
+    // 主畫面角落的快速開關（左下、導覽列上方）
+    fab = document.createElement("button");
+    fab.id = "bgmFab"; fab.type = "button";
+    fab.addEventListener("click", () => toggle());
+    document.body.appendChild(fab);
+    paint();
+    return { get on(){ return on; }, toggle, paint };
+  })();
+
   // ---------- tap fx + haptics ----------
   const SPARK_COLS=['#f08aa0','#f6c45f','#7cc7a5','#8fc4e8','#c6a8f0','#ffb38a'];
   ICON.sq=["OO","OO"]; ICON.spark=[".O.","OOO",".O."];
@@ -4856,6 +4913,7 @@ const App = (function(){
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
       <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button></div>
+      <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">聖誕背景音樂，進小窩點一下畫面就會開始播，循環播放。切到背景會自動暫停，回來繼續播。左下角的 🎵 按鈕也能快速開關。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
@@ -4912,6 +4970,7 @@ const App = (function(){
     { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }
+    { const bb = $("bBgmTog"); if(bb) bb.addEventListener("click", ()=>{ BGM.toggle(); }); BGM.paint(); }
     // wallpaper previews reuse the real CSS by scoping data-wall on each swatch
     $("wls").querySelectorAll(".wv").forEach(v=>{ const id=v.dataset.wall; v.querySelector(".list").style.cssText = wallCss(id); });
     { const adj=$("wpAdj"); if(adj) adj.addEventListener("click", async ()=>{ SFX.tap(); const ok = await wallEditor(store.get("mw_wall_src"), wallPos()); if(ok){ $("wls").querySelectorAll(".wv").forEach(v=>{ v.querySelector(".list").style.cssText = wallCss(v.dataset.wall); }); toast(`${sprite(me.cat||"orange","love")} 聊天背景調整好了！`); } }); }
@@ -4959,10 +5018,10 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "小窩模式": MI().name, "整體風格": th?th[1]:"", "字體": store.get("mw_font")==="sys"?"一般字":"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
-    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "其他":()=>icon("gear") };
+    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
     v.querySelectorAll(".box.set").forEach(box=>{ const h = box.querySelector("h2"), t = h ? h.textContent.trim() : "";
