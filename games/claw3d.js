@@ -360,13 +360,13 @@ App.registerGame({
     let state = "idle", tLeft = TIME, dir = { x: 0, z: 0 }, lastPlay = -1e9;
     function info(){
       const tl = triesLeft(), l = luck(), c = myCol(), adm = isAdm();
-      el.querySelector("#cwInfo").innerHTML = `<div>${adm ? `${I("wrench")} <b>站長測試</b>：無限次數` : `今天免費 <b>${tl}</b> / ${FREE} 次`}</div><div class="cwDay">今天剩 <b>${leftToday()}</b> 隻・0 點換新</div><div class="cwLuck">幸運值 <i>${Array.from({ length: PITY }, (_, i) => `<span class="${i < l ? "on" : ""}"></span>`).join("")}</i></div>`;
+      el.querySelector("#cwInfo").innerHTML = `<div>${adm ? `${I("wrench")} <b>負責人測試</b>：無限次數` : `今天免費 <b>${tl}</b> / ${FREE} 次`}</div><div class="cwDay">今天剩 <b>${leftToday()}</b> 隻・0 點換新</div><div class="cwLuck">幸運值 <i>${Array.from({ length: PITY }, (_, i) => `<span class="${i < l ? "on" : ""}"></span>`).join("")}</i></div>`;
       el.querySelector("#cwCol").innerHTML = `${I("trophy")} 蒐集櫃 ${owned(c)}/${PRIZES.length}`;
       if(state === "idle"){ const free = adm || tl > 0; goBtn.innerHTML = free ? "投幣" : `1${I("coin")} 投幣`; goBtn.classList.toggle("paid", !free); goBtn.classList.remove("grab"); }
     }
     function soldOut(){
       const adm = isAdm();
-      msg(`今天的娃娃都被你夾完了！<br>明天 0 點會換一批新的${adm ? `<br><button class="btn sub" id="cwRestock" style="margin-top:4px">站長補貨（測試用）</button>` : ""}`, "good");
+      msg(`今天的娃娃都被你夾完了！<br>明天 0 點會換一批新的${adm ? `<br><button class="btn sub" id="cwRestock" style="margin-top:4px">負責人補貨（測試用）</button>` : ""}`, "good");
       const b = msgEl.querySelector("#cwRestock"); if(b) b.addEventListener("click", async () => {
         await ctx.update("claw3d", st => { st = st || {}; if(st.day) delete st.day[me()]; return st; }); await new Promise(r => setTimeout(r, 250));
         arrange(); msg("補貨完成！"); info(); });

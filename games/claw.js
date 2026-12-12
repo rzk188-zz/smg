@@ -321,13 +321,13 @@ App.registerGame({
     function info(){
       const tl = triesLeft(), l = luck(), c = myCol();
       const adm = ctx.isAdmin && ctx.isAdmin();
-      el.querySelector("#cwInfo").innerHTML = `<div>${adm ? `${I("wrench")} <b>站長測試</b>：無限次數` : `今天免費 <b>${tl}</b> / ${FREE} 次`}</div><div class="cwDay">今天剩 <b>${leftToday()}</b> 隻・0 點換新</div><div class="cwLuck">幸運值 <i>${Array.from({ length: PITY }, (_, i) => `<span class="${i < l ? "on" : ""}"></span>`).join("")}</i></div>`;
+      el.querySelector("#cwInfo").innerHTML = `<div>${adm ? `${I("wrench")} <b>負責人測試</b>：無限次數` : `今天免費 <b>${tl}</b> / ${FREE} 次`}</div><div class="cwDay">今天剩 <b>${leftToday()}</b> 隻・0 點換新</div><div class="cwLuck">幸運值 <i>${Array.from({ length: PITY }, (_, i) => `<span class="${i < l ? "on" : ""}"></span>`).join("")}</i></div>`;
       el.querySelector("#cwCol").innerHTML = `${I("trophy")} 蒐集櫃 ${owned(c)}/${PRIZES.length}`;
       if(state === "idle"){ const free = adm || tl > 0; goBtn.innerHTML = free ? "投幣" : `1${I("coin")} 投幣`; goBtn.classList.toggle("paid", !free); goBtn.classList.remove("grab"); }
     }
     function soldOut(){
       const adm = ctx.isAdmin && ctx.isAdmin();
-      msg(`今天的娃娃都被你夾完了！<br>明天 0 點會換一批新的${adm ? `<br><button class="btn sub" id="cwRestock" style="margin-top:4px">站長補貨（測試用）</button>` : ""}`, "good");
+      msg(`今天的娃娃都被你夾完了！<br>明天 0 點會換一批新的${adm ? `<br><button class="btn sub" id="cwRestock" style="margin-top:4px">負責人補貨（測試用）</button>` : ""}`, "good");
       const b = msgEl.querySelector("#cwRestock"); if(b) b.addEventListener("click", async () => {
         await ctx.update("claw", st => { st = st || {}; if(st.day) delete st.day[me()]; return st; }); await new Promise(r => setTimeout(r, 250));
         arrange(); msg("補貨完成！"); info(); });
@@ -338,7 +338,7 @@ App.registerGame({
         if(!r){ ctx.toast("連不上伺服器，等一下再試試看"); return false; }
         if(!r.ok){ ctx.toast("今天的免費次數用完了，貓幣也不夠～<br>明天再來，或玩其他遊戲賺貓幣吧", 4000); return false; }
         srv.free_left = r.free_left; return true; }
-      if(ctx.isAdmin && ctx.isAdmin()) return true;   // 站長／管理員測試：不扣次數也不扣貓幣
+      if(ctx.isAdmin && ctx.isAdmin()) return true;   // 負責人／管理員測試：不扣次數也不扣貓幣
       if(triesLeft() > 0){ let ok = false; await ctx.update("claw", st => { st = st || {}; st.tries = st.tries || {}; const t = st.tries[me()];
           const cur = t && t.day === today() ? t : { day: today(), n: 0 }; if(cur.n >= FREE) return undefined; cur.n++; st.tries[me()] = cur; ok = true; return st; }); return ok; }
       let ok = false;

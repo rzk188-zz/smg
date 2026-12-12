@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>喵喵小窩・站長後台</title>
+<title>喵喵小窩・負責人後台</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif;background:#fdf6ec;color:#3d2c22;font-size:15px}
@@ -57,7 +57,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>👑 喵喵小窩・站長後台</h1>
+  <h1>👑 喵喵小窩・負責人後台</h1>
   <div class="sub">只有知道管理密碼的人進得來。密碼只存在這個瀏覽器分頁，關掉就忘記。</div>
 
   <div id="login" class="box">
@@ -70,7 +70,7 @@
     <div class="tabs">
       <button data-t="stats" class="on">📊 總覽</button>
       <button data-t="users">🏠 小窩與使用者</button>
-      <button data-t="fb">📮 站長信箱</button>
+      <button data-t="fb">📮 負責人信箱</button>
       <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
     </div>
@@ -179,7 +179,7 @@ function drawUsers(q) {
     <p class="small">共 ${list.length} 個小窩</p>
     ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
       <div class="nh"><b>${esc(n.code || "")}</b>
-        <span class="tag">${n.owner ? "👑 站長小窩" : esc(MODES[n.mode] || n.mode)}</span>
+        <span class="tag">${n.owner ? "👑 負責人小窩" : esc(MODES[n.mode] || n.mode)}</span>
         ${n.vip ? '<span class="tag vip">VIP</span>' : ""}${n.allcats ? '<span class="tag all">全貓解鎖</span>' : ""}
         <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・🪙 ${n.coins || 0} 貓幣・🐟 ${n.hearts || 0} 親密小魚乾（Lv${n.lv || 1}）・最後活動 ${ago(n.last_at)}</span></div>
       ${n.members.map(m => `<div class="mem"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span>

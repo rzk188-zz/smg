@@ -7,7 +7,7 @@
 > - `link_poll` 回 `ok` 時的欄位：`state, access_token, expires_in, expires_at, token_type, refresh_token, user_id, prefs`。
 > - **前端發布前，要先確認新主機跑過更新 104、主機程式也更新了**。
 
-給負責主機／後端的人看的。前端由站長那邊做，照這份 API 接。
+給負責主機／後端的人看的。前端由負責人那邊做，照這份 API 接。
 
 ## 為什麼要做
 

@@ -19,7 +19,7 @@
 2. **開一個 Supabase 專案**（免費方案就夠）。
 3. **打開匿名登入**：Authentication → Sign In / Providers → 打開 **Allow anonymous sign-ins**。
 4. **建立資料庫**：到 SQL Editor，把 `supabase/all.sql` 整段貼上執行（內容就是 `setup.sql` 和各個 `update_*.sql` 依序合在一起）。
-   想當站長的話，先在網站上開一個單人小窩，再到 SQL Editor 執行 `update public.couples set is_owner = true where code = '你的邀請碼';`，重新打開網站就會變成站長後台。
+   想當負責人的話，先在網站上開一個單人小窩，再到 SQL Editor 執行 `update public.couples set is_owner = true where code = '你的邀請碼';`，重新打開網站就會變成負責人後台。
    `update_8` 要先把裡面的「你的邀請碼」換成你們小窩的邀請碼（第一次打開網站建立小窩後，在「設定」裡看得到），裡面的 `max_couples` 是整個網站最多可以有幾組小窩。
 5. **填設定**：打開 `config.js`，填上 Supabase 專案的網址（Project URL）和公開金鑰（Publishable key／anon key）。這兩個值本來就是公開用的，可以放在網站上。
    **絕對不要**把 service_role／secret key 或資料庫密碼放進任何檔案。
@@ -29,7 +29,7 @@
 
 喵喵小窩原由 [jeanlike-catanddog](https://github.com/jeanlike-catanddog) 與 AI 工具（Claude）協作開發，後期由 [YouCheng0617](https://github.com/YouCheng0617) 一起合作。
 
-本站（https://rzk188-zz.github.io/smg/）是站長自己架設的版本，2026/12/12 開張，網站與資料庫由本站站長自行維護。
+本站（https://rzk188-zz.github.io/smg/）是負責人自己架設的版本，2026/12/12 開張，網站與資料庫由本站負責人自行維護。
 
 ## 使用的開放資源
 
@@ -45,4 +45,4 @@
 ## 聲明
 
 本站是個人的非營利作品，沒有廣告也不收費。像素貓咪、圖示、介面、題目與文字大部分是自行創作（與 AI 工具協作完成），與任何公司、品牌、角色或作品無關；部分圖案（例如稱號的翅膀）參考網路圖片重新繪製成像素風格，如有侵權請來信，會立即修改或移除。詳見網站裡的〈網站聲明〉（`about.html`）。
-想刪除資料、回報問題，或認為本站內容侵害了你的權益，請用 App 裡的「設定 → 其他 → 📮 回報問題給站長」聯絡站長。
+想刪除資料、回報問題，或認為本站內容侵害了你的權益，請用 App 裡的「設定 → 其他 → 📮 回報問題給負責人」聯絡負責人。

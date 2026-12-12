@@ -69,7 +69,7 @@
       const { data, error } = await sb.from("messages").insert(row).select().single();
       if (error) throw error; return data;
     };
-    // 站長後台＋回報信箱
+    // 負責人後台＋回報信箱
     const rpcOrThrow = async (fn, args) => { const { data, error } = await sb.rpc(fn, args || {}); if (error) throw error; return data; };
     B.sendFeedback = (body) => rpcOrThrow("send_feedback", { p_body: body });
     B.rpc = (fn, args) => rpcOrThrow(fn, args);   // 遊戲用（例如夾娃娃機的投幣，由伺服器處理）

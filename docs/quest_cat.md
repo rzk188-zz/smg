@@ -49,8 +49,8 @@
 
 ## 防作弊
 
-- `member_cat_guard`：`cat` 是 `qn1`～`qn6` 時，只有**領過的人**（或 `nest_allcats` 的小窩：站長、VIP、allcats）可以用，其他人擋掉。
-- `nest_allcats` 的小窩也讓 `quest_status` 回傳的 `got` 有值（例如 1），前端就會顯示 6 種顏色可以換，不用做任務。（可選，不做也沒關係：站長可以自己做任務）
+- `member_cat_guard`：`cat` 是 `qn1`～`qn6` 時，只有**領過的人**（或 `nest_allcats` 的小窩：負責人、VIP、allcats）可以用，其他人擋掉。
+- `nest_allcats` 的小窩也讓 `quest_status` 回傳的 `got` 有值（例如 1），前端就會顯示 6 種顏色可以換，不用做任務。（可選，不做也沒關係：負責人可以自己做任務）
 - `text`／`sticker` 是伺服器從 `messages` 算的，改不了；其他幾項是前端回報的，用 API 硬打可以作弊，但只是外觀的貓，可以接受。
 
 ## 建議的表
