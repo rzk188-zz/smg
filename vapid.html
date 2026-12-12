@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>喵喵小窩推播金鑰產生器</title>
+<style>
+  body{font-family:system-ui,"Noto Sans TC",sans-serif;background:#fff8ee;color:#3a2a22;margin:0;padding:20px;line-height:1.7}
+  .box{max-width:640px;margin:0 auto;background:#fffdf7;border:2px solid #f2d8b8;border-radius:16px;padding:20px}
+  h1{font-size:20px;margin:0 0 8px}
+  button{background:#ff8fab;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:16px;cursor:pointer;width:100%}
+  button.sub{background:#f2d8b8;color:#3a2a22;padding:8px 12px;font-size:14px;width:auto}
+  textarea{width:100%;box-sizing:border-box;font-family:monospace;font-size:13px;padding:10px;border:1px solid #e5cfa8;border-radius:8px;background:#fff;word-break:break-all}
+  .k{font-weight:700;margin-top:16px}
+  .warn{background:#ffeef2;border:1px solid #ffb3c6;border-radius:10px;padding:10px 12px;font-size:14px}
+  ol{padding-left:20px}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🐾 喵喵小窩推播金鑰（VAPID）產生器</h1>
+  <p>金鑰在你的瀏覽器裡產生，不會傳到任何地方。產生後：</p>
+  <ol>
+    <li><b>公鑰</b>貼回聊天給諾諾（公鑰可以公開，沒關係）。</li>
+    <li><b>私鑰</b>自己貼到 Supabase 的 Edge Function Secrets，不要貼到聊天。</li>
+  </ol>
+  <button id="gen">產生一組金鑰</button>
+  <div id="out" style="display:none">
+    <div class="k">公鑰 VAPID_PUBLIC_KEY（貼回聊天給諾諾）</div>
+    <textarea id="pub" rows="3" readonly></textarea>
+    <button class="sub" data-copy="pub">複製公鑰</button>
+    <div class="k">私鑰 VAPID_PRIVATE_KEY（只貼到 Supabase Secrets）</div>
+    <textarea id="pri" rows="3" readonly></textarea>
+    <button class="sub" data-copy="pri">複製私鑰</button>
+    <p class="warn">⚠️ 私鑰只會在這個頁面顯示。貼到 Supabase 後就可以關掉這頁；如果弄丟了，重新產生一組、兩邊都換掉即可。</p>
+  </div>
+</div>
+<script>
+function b64u(buf){let s="";const b=new Uint8Array(buf);for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+function b64uToBuf(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const bin=atob(s);const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b;}
+document.getElementById("gen").addEventListener("click",async()=>{
+  const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const jwk=await crypto.subtle.exportKey("jwk",kp.privateKey);
+  const x=b64uToBuf(jwk.x), y=b64uToBuf(jwk.y), d=b64uToBuf(jwk.d);
+  const pub=new Uint8Array(65); pub[0]=4; pub.set(x,1); pub.set(y,33);
+  document.getElementById("pub").value=b64u(pub.buffer);
+  document.getElementById("pri").value=b64u(d.buffer);
+  document.getElementById("out").style.display="block";
+});
+document.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",async()=>{
+  const el=document.getElementById(btn.dataset.copy);
+  try{await navigator.clipboard.writeText(el.value);btn.textContent="複製好了 ✓";}catch(e){el.select();document.execCommand("copy");btn.textContent="複製好了 ✓";}
+  setTimeout(()=>btn.textContent=btn.dataset.copy==="pub"?"複製公鑰":"複製私鑰",2000);
+}));
+</script>
+</body>
+</html>
