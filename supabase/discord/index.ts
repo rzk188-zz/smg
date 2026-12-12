@@ -4,6 +4,8 @@
 // Secrets 要設：DISCORD_CLIENT_ID、DISCORD_CLIENT_SECRET、DISCORD_BOT_TOKEN、DISCORD_GUILD_ID
 //   （DISCORD_REDIRECT_URI 選填，預設 https://meow.haowan.pro/，要跟 Discord 後台填的一模一樣）
 // 前端帶 Supabase JWT 呼叫，只能綁定/同步/解除自己。
+// 例外：action="card" 供 Mac 常駐機器人呼叫（/小窩 指令查卡片），不走 JWT，
+//   改帶 header x-bot-token: <Bot Token> 驗證（見下方 verifyBot/handleCard）。
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // ---- 純邏輯（原 logic.js，併入單檔方便網頁編輯器部署；logic.js 保留供本機測試，改這裡要同步那邊）----
@@ -112,7 +114,7 @@ const enabled = !!(CLIENT_ID && CLIENT_SECRET && BOT_TOKEN && GUILD_ID);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, apikey, authorization",
+  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-bot-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (o: unknown, status = 200) =>
@@ -125,6 +127,108 @@ async function discord(path: string, init: RequestInit = {}) {
   });
   const body = r.status === 204 ? null : await r.json().catch(() => null);
   return { ok: r.ok, status: r.status, body };
+}
+
+// ---- action="card"：Mac 常駐機器人查 /小窩 卡片（不走 JWT）----
+// 狀態牌對照表抄 app.js STATUSES（key → [label, emoji]）；有效性規則同 app.js statusOf。
+// 這段只在 index.ts（logic.js 是等級同步純邏輯，不含卡片邏輯，不用同步）。
+const STATUS_DEFS: Record<string, [string, string]> = {
+  free: ["有空", "🟢"], work: ["上班中", "💼"], meeting: ["開會中", "🗣️"],
+  drive: ["開車中", "🚗"], busy: ["忙碌中", "⏳"], eat: ["吃飯中", "🍙"],
+  bath: ["洗澡中", "🛁"], sleep: ["睡覺中", "🌙"], charge: ["充電中", "🔋"],
+  out: ["出門中", "🚶"], game: ["打遊戲", "🎮"],
+};
+const MODE_LABELS: Record<string, string> = {
+  couple: "情侶模式", bestie: "閨蜜模式", family: "家人模式", bro: "兄弟模式", solo: "單人模式",
+};
+
+// mood state.status[uid] = { s, until, at } → { key, label, emoji } | null
+// free：設定後 3 小時內有效；其他：until（或沒 until 時 at+12h）為止，
+// 有 until 的過期後 3 小時 grace 內仍顯示（at+12h 的沒有 grace，與 app.js 一致）。
+function statusFor(raw: unknown, now = Date.now()): { key: string; label: string; emoji: string } | null {
+  const s = raw as { s?: unknown; at?: unknown; until?: unknown } | null;
+  if (!s || typeof s.s !== "string" || !STATUS_DEFS[s.s]) return null;
+  const GRACE = 3 * 3600e3;
+  const at = Number(s.at), until = Number(s.until) || null;
+  if (s.s === "free") {
+    if (!Number.isFinite(at) || now - at >= GRACE) return null;
+  } else {
+    const end = until || (Number.isFinite(at) ? at + 12 * 3600e3 : null);
+    if (!end || now > end + (until ? GRACE : 0)) return null;
+  }
+  const [label, emoji] = STATUS_DEFS[s.s];
+  return { key: s.s, label, emoji };
+}
+
+// Bot 驗證：x-bot-token 必須等於 Secrets 的 DISCORD_BOT_TOKEN，
+// 且該 token 向 Discord GET /users/@me 查到的 bot id 必須等於 DISCORD_CLIENT_ID。
+// 身分驗證成功後模組層快取（同一 isolate 不再打 Discord）；失敗不快取，下次重試。
+let botIdentityOk = false;
+let botIdentityPromise: Promise<boolean> | null = null;
+function tokenEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+async function verifyBot(req: Request): Promise<boolean> {
+  const presented = req.headers.get("x-bot-token") || "";
+  if (!BOT_TOKEN || !CLIENT_ID || !tokenEqual(presented, BOT_TOKEN)) return false;
+  if (botIdentityOk) return true;
+  botIdentityPromise ??= discord("/users/@me")
+    .then((r) => r.ok && r.body?.id === CLIENT_ID)
+    .catch(() => false);
+  const ok = await botIdentityPromise;
+  if (ok) botIdentityOk = true;
+  else botIdentityPromise = null;
+  return ok;
+}
+
+// 依 discord_id 查綁定小窩，回卡片需要的欄位（不回訊息/邀請碼/user_id，me 用 boolean）。
+// enabled=false 時在 bot 驗證通過後才回 503，避免未授權者探測設定狀態；
+// secrets 缺 BOT_TOKEN/CLIENT_ID 時驗證直接失敗回 401。
+async function handleCard(req: Request, discordId: unknown): Promise<Response> {
+  if (!(await verifyBot(req))) return json({ error: "bot_unauthorized" }, 401);
+  if (!enabled) return json({ error: "not_enabled" }, 503);
+  if (typeof discordId !== "string" || !/^\d+$/.test(discordId)) {
+    return json({ error: "bad_discord_id" }, 400);
+  }
+  const { data: link, error: linkErr } = await supabase.from("discord_links")
+    .select("user_id").eq("discord_id", discordId).maybeSingle();
+  if (linkErr) return json({ error: "card_failed" }, 500);
+  if (!link) return json({ ok: true, linked: false });
+  const { data: meRow, error: meErr } = await supabase.from("members")
+    .select("couple_id").eq("user_id", link.user_id).maybeSingle();
+  if (meErr) return json({ error: "card_failed" }, 500);
+  // 有綁定但已不在任何小窩（離開小窩）：視同未綁定，讓機器人提示重新加入/綁定
+  if (!meRow) return json({ ok: true, linked: false });
+
+  const [membersR, statesR] = await Promise.all([
+    supabase.from("members").select("name,cat,user_id,updated_at")
+      .eq("couple_id", meRow.couple_id).order("created_at", { ascending: true }),
+    supabase.from("game_state").select("game,state")
+      .eq("couple_id", meRow.couple_id).in("game", ["moqi", "room", "mood"]),
+  ]);
+  if (membersR.error || statesR.error) return json({ error: "card_failed" }, 500);
+  const rows = statesR.data || [];
+  const moqi = rows.find((r) => r.game === "moqi");
+  const room = rows.find((r) => r.game === "room");
+  const mood = rows.find((r) => r.game === "mood");
+  const hearts = Math.max(0, Math.floor(Number(moqi?.state?.hearts) || 0));
+  const level = lvOf(hearts);
+  const mode = validMode(room?.state?.mode);
+  const statusMap = (mood?.state?.status && typeof mood.state.status === "object")
+    ? mood.state.status : {};
+  const now = Date.now();
+  return json({
+    ok: true, linked: true, mode, mode_label: MODE_LABELS[mode],
+    level, title: titleFor(level, mode), hearts,
+    members: (membersR.data || []).map((m) => ({
+      name: m.name || "", cat: m.cat || "orange",
+      me: m.user_id === link.user_id,
+      status: statusFor(statusMap[m.user_id], now),
+    })),
+  });
 }
 
 // 讀自己的等級與小窩模式（模式存 game_state game="room" 的 state.mode，讀不到預設情侶）
@@ -184,10 +288,16 @@ async function removeAllLvRoles(discordId: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  // 先 parse body 分流：card 走 bot 驗證（不驗 JWT），其餘維持原 JWT 流程不變
+  const body = await req.json().catch(() => ({}));
+  const { action, code, discord_id } =
+    (body && typeof body === "object" ? body : {}) as
+      { action?: string; code?: string; discord_id?: unknown };
+  if (action === "card") return handleCard(req, discord_id);
+
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: { user } } = await supabase.auth.getUser(token);
   if (!user) return json({ error: "unauthorized" }, 401);
-  const { action, code } = await req.json().catch(() => ({}));
 
   if (action === "status") {
     const { data: link } = await supabase.from("discord_links")
