@@ -618,7 +618,7 @@ const App = (function(){
       box.querySelector("#bDcUnlink").addEventListener("click", async e=>{ e.target.disabled = true;
         await dcCall("unlink"); dcStatus = null; toast("已解除綁定，等級身分組也移除了"); dcPaint(); });
     } else {
-      box.innerHTML = `<div class="k">綁定 Discord 後，你在社群的身分組會跟著小窩等級走（Lv1、Lv2…每一級一個）。</div><button class="btn" id="bDcLink" style="background:#5865F2;color:#fff">🔗 綁定 Discord 同步等級</button>`;
+      box.innerHTML = `<div class="k">綁定 Discord 後，你在社群的身分組會跟著小窩等級走。</div><button class="btn" id="bDcLink" style="background:#5865F2;color:#fff">🔗 綁定 Discord 同步等級</button>`;
       box.querySelector("#bDcLink").addEventListener("click", ()=>{
         const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
         try{ sessionStorage.setItem("mw_dc_state", state); }catch(e){}
