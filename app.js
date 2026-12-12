@@ -923,7 +923,7 @@ const App = (function(){
   function viewHome(v, force){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
-    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(roomMode)}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div><div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(roomMode)}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && !isSolo() ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>14 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
@@ -960,7 +960,7 @@ const App = (function(){
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
     const glc = $("gLoc"); if(glc) glc.addEventListener("click", () => { SFX.tap(); if(pinEdit){ toast("定位卡一直都在最前面，不用置頂喔"); return; } locGameTap(); });
-    ptEntryBind(); homePagesBind(v);
+    ptEntryBind(); homePagesBind(v); bindMiss();
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
     const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
@@ -1329,6 +1329,7 @@ const App = (function(){
     if(m.kind==="pin") return `<div class="msg sys pinMsg"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="greet") return `<div class="msg sys greet"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="status") return `<div class="msg sys status"><div class="bub">${esc(m.body)}</div></div>`;
+    if(m.kind==="miss") return `<div class="msg sys missMsg"><div class="bub">🐾 ${mine ? "你戳了 ta 一下，想 ta 了" : `${esc(m.name||"ta")} 想你了，戳了你一下`} 💗 <span class="missTm">${hhmm(m.created_at)}</span></div></div>`;
     if(m.kind==="truce") return `<div class="msg sys truce"><div class="bub">${esc(m.body)}</div></div>`;
     if(m.kind==="letter"){ const opened = mine || openedLetters.has(m.id);
       return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${sprite(m.cat||catOf(m.sender),"normal")}</span>`}<button class="letterBub ${opened?"":"new"}" data-letter="${m.id}"><span class="lb1">💌</span><span><b>${mine?"你寫的信":"一封信"}</b><i>${opened?"點開再看一次":"點我拆信"}</i></span></button><span class="tm">${hhmm(m.created_at)}</span></div>`; }
@@ -1655,10 +1656,11 @@ const App = (function(){
     if(chatVisible()){ if(!appendMsg(m)) drawList(false); markSeen(); if(isLove(m)) queueLove(m.sender); }
     else renderBadge();
     if(m.sender!==me.uid){
-      if(m.kind==="poke"){ SFX.meow(1.12); haptic(); floatSvg(sprite(m.cat||"white","wave")); }
+      if(m.kind==="miss"){ SFX.meow(1.12); haptic(); missFx(); toast(`${sprite(m.cat||"white","love")}<span><b style="font-weight:400">${esc(m.name||pw())}</b> 想你了，戳了你一下 🐾</span>`, 3600); }
+      else if(m.kind==="poke"){ SFX.meow(1.12); haptic(); floatSvg(sprite(m.cat||"white","wave")); }
       else if(m.kind==="sticker"){ SFX.heart(); }
       else SFX.msg();
-      if(!chatVisible() && m.kind!=="game" && m.kind!=="ping"){
+      if(!chatVisible() && m.kind!=="game" && m.kind!=="ping" && m.kind!=="miss"){
         const txt = m.kind==="poke"?"戳了你一下 🐾":m.kind==="sticker"?"傳了一張貼圖":m.kind==="image"?"傳了一張照片 📷":m.kind==="voice"?"傳了一段語音 🎤":m.kind==="pin"?m.body:m.kind==="letter"?"寫了一封信給你 💌":m.body;
         toast(`${sprite(m.cat||"white","happy")}<span><b style="font-weight:400">${esc(m.name||pw())}</b>：${esc(txt.slice(0,40))}</span>`);
       }
@@ -3850,6 +3852,69 @@ const App = (function(){
     if(q("stStars")) q("stStars").addEventListener("click", ()=>{ SFX.tap(); go("game-stars"); });
     if(q("stMore")) q("stMore").addEventListener("click", ()=>{ const cur = moodSt.status[me.uid]; setStatus(cur.s, Date.now()+3600e3, true); });
   }
+  // ---- 「想你」一鍵戳一下：送 kind="miss" 訊息，推播函式預設組「{暱稱} 🐾 / 想你了 🐾」，不用改函式 ----
+  // 次數與上次時間存在 mood 的 game_state（st.miss[uid]），不用新開表、不用跑 SQL
+  let missLastAt = 0, missBusy = false, missTimer = 0;
+  const missOf = uid => (moodSt && moodSt.miss && moodSt.miss[uid]) || null;
+  const missToday = uid => { const m = missOf(uid); return m && m.d === tpDay() ? (m.n || 0) : 0; };
+  const missWait = () => { const m = missOf(me.uid); const last = Math.max(missLastAt, (m && m.last) || 0); return Math.max(0, 30000 - (Date.now() - last)); };
+  function paintMiss(){
+    const b = $("missBtn"); if(!b) return;
+    const p = partner(), wait = missWait(), today = missToday(me.uid), total = (missOf(me.uid) || {}).total || 0;
+    b.classList.toggle("cool", wait > 0);
+    b.innerHTML = `<span class="missPaw">${icon("paw")}</span><span class="missTx"><b>想你</b><i>${wait > 0 ? `貓爪休息中・${Math.ceil(wait/1000)} 秒後可以再戳` : p ? `戳 ${esc(p.name)} 一下，ta 手機馬上跳通知` : "戳一下"}</i></span><span class="missCnt">今天 ${today} 次${total ? `<br>累計 ${total} 次` : ""}</span>`;
+  }
+  function bindMiss(){
+    const b = $("missBtn"); if(!b) return;
+    paintMiss();
+    b.addEventListener("click", pokeMiss);
+    clearInterval(missTimer);
+    missTimer = setInterval(()=>{ if(route !== "home" || !$("missBtn")){ clearInterval(missTimer); return; } if(missWait() > 0 || b.classList.contains("cool")) paintMiss(); }, 1000);
+  }
+  // 頂部場景兩隻貓靠在一起冒愛心（自己戳、收到戳都播）
+  function missFx(){
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(!reduce){
+      const whos = document.querySelectorAll("#top .duo .who");
+      const fam = document.querySelectorAll("#famTop .ftW");
+      const pair = whos.length >= 2 && !document.querySelector("#top .duo").hidden ? whos : fam;
+      if(pair.length >= 2){
+        pair[0].animate([{transform:"translateX(0)"},{transform:"translateX(20px)",offset:.35},{transform:"translateX(20px)",offset:.65},{transform:"translateX(0)"}],{duration:1600,easing:"ease-in-out"});
+        pair[1].animate([{transform:"translateX(0)"},{transform:"translateX(-20px)",offset:.35},{transform:"translateX(-20px)",offset:.65},{transform:"translateX(0)"}],{duration:1600,easing:"ease-in-out"});
+      }
+      const mh = $("midHeart"); if(mh) mh.animate([{transform:"scale(1)"},{transform:"scale(1.7)",offset:.4},{transform:"scale(1)"}],{duration:900,easing:"ease-out"});
+    }
+    for(let i=0;i<5;i++) setTimeout(()=>floatSvg(icon("heart"), 38 + Math.random()*24), i*140);
+  }
+  function pokeMiss(){
+    const p = partner(); if(!p || isSolo() || missBusy) return;
+    const wait = missWait();
+    if(wait > 0){ SFX.tap(); const b = $("missBtn"); if(b) b.animate([{transform:"translateX(0)"},{transform:"translateX(-4px)"},{transform:"translateX(4px)"},{transform:"translateX(0)"}],{duration:280}); toast(`🐾 貓爪休息一下，${Math.ceil(wait/1000)} 秒後可以再戳`); return; }
+    const ps = statusOf(p.user_id);
+    if(ps && (ps.def[0] === "sleep" || ps.def[0] === "charge")){
+      const o = modal(`<h3>${ps.def[2]} ${esc(p.name)} ${ps.def[0] === "sleep" ? "在睡覺" : "在充電中"}，還是要戳嗎？</h3><div class="k">戳了 ta 手機還是會跳通知喔</div><button class="btn" id="missYes" style="width:100%;margin-top:10px">🐾 還是要戳</button><button class="btn sub" id="missNo" style="width:100%;margin-top:8px">先不要，讓 ta 休息</button>`);
+      o.querySelector("#missYes").addEventListener("click", ()=>{ o.remove(); doMiss(); });
+      o.querySelector("#missNo").addEventListener("click", ()=>o.remove());
+      return;
+    }
+    doMiss();
+  }
+  async function doMiss(){
+    const p = partner(); if(!p || missBusy) return;
+    missBusy = true; missLastAt = Date.now(); paintMiss();
+    SFX.heart(); haptic(); missFx();
+    try{
+      const row = await B.send("想你了 🐾", "miss", me.name, me.cat); addMessage(row);
+    }catch(e){
+      missBusy = false; missLastAt = 0; paintMiss();
+      toast("戳不出去，請檢查網路再試一次", 4000); return;
+    }
+    const ns = await update("mood", st=>{ st = st || {}; st.miss = st.miss || {}; const cur = st.miss[me.uid] || {};
+      st.miss[me.uid] = { d: tpDay(), n: (cur.d === tpDay() ? (cur.n || 0) : 0) + 1, total: (cur.total || 0) + 1, last: missLastAt }; return st; });
+    missBusy = false; paintMiss();
+    const today = ns && ns.miss && ns.miss[me.uid] ? ns.miss[me.uid].n : missToday(me.uid);
+    toast(`${sprite(me.cat||"orange","love")} 戳了 ${esc(p.name)} 一下，想 ta 了 🐾${today ? `（今天第 ${today} 次）` : ""}`, 3200);
+  }
   function busyBar(){
     const p = partner(); if(!p) return ""; const x = statusOf(p.user_id);
     if(!x || x.def[0]==="free") return "";
@@ -4043,7 +4108,7 @@ const App = (function(){
     lastHdr = ""; renderHeader();
     if(route==="home"){ const c=$("care"); if(c){ const tmp=document.createElement("div"); tmp.innerHTML=careCard(); c.replaceWith(tmp.firstChild); bindCare(document); } refreshTiles(); const tb=$("truceHome"); if(tb) tb.innerHTML = truceBar(); }
     document.querySelectorAll(".chatTruce").forEach(e=>e.innerHTML = truceBar()+busyBar());
-    refreshStatus(true);
+    refreshStatus(true); paintMiss();
     if(chatVisible()) drawList(false);
   }
 
