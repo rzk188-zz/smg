@@ -11,7 +11,7 @@ const supabase = createClient(
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-admin-key",
+  "Access-Control-Allow-Headers": "content-type, x-admin-key, apikey, authorization",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (o: unknown, status = 200) =>
@@ -50,14 +50,16 @@ async function users() {
   const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
   const { data: rooms } = await supabase.from("game_state").select("couple_id, state").eq("game", "room");
+  const { data: pets } = await supabase.from("game_state").select("couple_id, state").eq("game", "pet");
   const modeOf = new Map((rooms || []).map((r) => [r.couple_id, r.state?.mode || "couple"]));
+  const coinsOf = new Map((pets || []).map((r) => [r.couple_id, Math.floor(+(r.state?.coins) || 0)]));
   const out = [];
   for (const c of couples || []) {
     const ms = (members || []).filter((m) => m.couple_id === c.id);
     const { count } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("couple_id", c.id);
     out.push({
       id: c.id, code: c.code, created_at: c.created_at, owner: !!c.is_owner, vip: !!c.vip, allcats: !!c.allcats,
-      mode: modeOf.get(c.id) || "couple", msgs: count || 0,
+      mode: modeOf.get(c.id) || "couple", msgs: count || 0, coins: coinsOf.get(c.id) || 0,
       last_at: ms.reduce((a, m) => Math.max(a, +new Date(m.updated_at)), +new Date(c.created_at)),
       members: ms.map((m) => ({ uid: m.user_id, name: m.name, cat: m.cat, seen: m.updated_at, joined: m.created_at })),
     });
@@ -126,10 +128,11 @@ async function questView(uid: string) {
   const { data: got } = await supabase.from("quest2_got").select("cat").eq("user_id", uid);
   const n = (t: string) => (prog || []).filter((p) => p.task === t).length;
   return {
-    q2star: { p: Math.min(msg || 0, 50), need: 50 },
+    q2star: { p: Math.min((msg || 0) + n("msgcredit"), 50), need: 50, real: Math.min(msg || 0, 50), credit: n("msgcredit") },
     q2rainbow: { p: Math.min(n("day"), 7), need: 7 },
     q2game: { p: Math.min(n("play"), 20), need: 20 },
     q2gold: { p: Math.min(n("save"), 5), need: 5 },
+    q2note: { p: Math.min(n("note"), 10), need: 10 },
     got: (got || []).map((g) => g.cat),
   };
 }
@@ -220,7 +223,13 @@ Deno.serve(async (req) => {
       const m = await memberOf(uid);
       if (!m) return json({ error: "not_found" }, 404);
       const { data: msgs } = await supabase.from("messages").select("id, body, kind, created_at").eq("sender", uid).order("created_at", { ascending: false }).limit(30);
-      return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), messages: msgs || [] });
+      const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "pet").maybeSingle();
+      const { data: stock } = await supabase.from("stock_acct").select("cash, trades, bail").eq("user_id", uid).maybeSingle();
+      const { data: bday } = await supabase.from("user_bday").select("md").eq("user_id", uid).maybeSingle();
+      return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), messages: msgs || [],
+        coins: Math.floor(+(pet?.state?.coins) || 0),
+        stock: stock ? { cash: +stock.cash, trades: stock.trades || 0, bail: stock.bail || 0 } : null,
+        bday: bday?.md || "" });
     }
     if (a === "set_member") {
       const uid = String(body.uid || "");
@@ -249,8 +258,12 @@ Deno.serve(async (req) => {
       const value = Math.max(0, Math.min(60, +body.value || 0));
       if (!["msg", "day", "play", "save", "note"].includes(task)) return json({ error: "bad_task" }, 400);
       if (task === "msg") {
+        // 輸入的是「總數」：補登 = 總數 − 實際傳的訊息數
+        const { count: real } = await supabase.from("messages").select("id", { count: "exact", head: true })
+          .eq("sender", uid).in("kind", ["text", "sticker"]).gte("created_at", "2026-12-12T00:00:00+08:00");
+        const credit = Math.max(0, Math.min(50, value - (real || 0)));
         await supabase.from("quest2_prog").delete().eq("user_id", uid).eq("task", "msgcredit");
-        const rows = Array.from({ length: Math.min(value, 50) }, (_, i) => ({ user_id: uid, task: "msgcredit", ref: "c" + (i + 1) }));
+        const rows = Array.from({ length: credit }, (_, i) => ({ user_id: uid, task: "msgcredit", ref: "c" + (i + 1) }));
         if (rows.length) await supabase.from("quest2_prog").insert(rows);
       } else {
         await supabase.from("quest2_prog").delete().eq("user_id", uid).eq("task", task);
@@ -288,7 +301,27 @@ Deno.serve(async (req) => {
         const state = { ...(room?.state || {}), mode: body.mode };
         await supabase.from("game_state").upsert({ couple_id: id, game: "room", state, updated_at: new Date().toISOString() }, { onConflict: "couple_id,game" });
       }
+      if (body.coins !== undefined && body.coins !== null && body.coins !== "") {
+        const coins = Math.max(0, Math.min(999999, Math.floor(+body.coins || 0)));
+        const { data: pet } = await supabase.from("game_state").select("state, version").eq("couple_id", id).eq("game", "pet").maybeSingle();
+        const state = pet ? { ...(pet.state || {}), coins } : { v: 2, cats: [], spent: 0, gift: 0, log: [], petDay: {}, playDay: {}, coins };
+        await supabase.from("game_state").upsert({ couple_id: id, game: "pet", state, version: (pet?.version || 0) + 1, updated_at: new Date().toISOString() }, { onConflict: "couple_id,game" });
+      }
       return json({ ok: true });
+    }
+    if (a === "stock_set") {
+      const uid = String(body.uid || "");
+      const cash = Math.max(0, Math.min(999999999, +body.cash || 0));
+      const { error } = await supabase.from("stock_acct").upsert({ user_id: uid, cash }, { onConflict: "user_id" });
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, cash });
+    }
+    if (a === "bday_set") {
+      const uid = String(body.uid || ""), md = String(body.md || "").trim();
+      if (!md) { await supabase.from("user_bday").delete().eq("user_id", uid); return json({ ok: true, bday: "" }); }
+      if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(md)) return json({ error: "bad_bday" }, 400);
+      await supabase.from("user_bday").upsert({ user_id: uid, md, set_at: new Date().toISOString() }, { onConflict: "user_id" });
+      return json({ ok: true, bday: md });
     }
     if (a === "delete_message") {
       await supabase.from("messages").delete().eq("id", body.id);
