@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>喵喵小窩・站長後台</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif;background:#fdf6ec;color:#3d2c22;font-size:15px}
+  .wrap{max-width:860px;margin:0 auto;padding:16px 14px 60px}
+  h1{font-size:22px;margin:8px 0 2px}
+  .sub{color:#8a7460;font-size:13px;margin-bottom:14px}
+  .box{background:#fff;border:2.5px solid #3d2c22;box-shadow:4px 4px 0 rgba(61,44,34,.18);padding:14px;margin-bottom:14px}
+  .btn{font:inherit;font-weight:700;background:#ffb36b;border:2.5px solid #3d2c22;box-shadow:3px 3px 0 rgba(61,44,34,.25);padding:8px 16px;cursor:pointer}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(61,44,34,.25)}
+  .btn.sub{background:#fff;font-weight:400}
+  .btn.danger{background:#ff8f8f}
+  .btn.mint{background:#a8e6c9}
+  .btn:disabled{opacity:.5}
+  input,select,textarea{font:inherit;border:2px solid #3d2c22;padding:8px 10px;background:#fff;width:100%}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{font:inherit;font-weight:700;background:#fff;border:2.5px solid #3d2c22;padding:8px 14px;cursor:pointer;box-shadow:3px 3px 0 rgba(61,44,34,.18)}
+  .tabs button.on{background:#ffd9a0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:#fff8ee;border:2px solid #3d2c22;padding:10px;text-align:center}
+  .stat b{display:block;font-size:24px}
+  .stat span{font-size:12px;color:#8a7460}
+  .nest{border:2px solid #e3cfba;padding:10px;margin-bottom:10px;background:#fffdf8}
+  .nest.own{border-color:#ffb36b;background:#fff6e8}
+  .nh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .nh b{font-size:16px}
+  .tag{font-size:11px;background:#ffe9c9;border:1.5px solid #3d2c22;padding:1px 6px}
+  .tag.vip{background:#e3d4ff}.tag.all{background:#c9f2d8}
+  .mem{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed #e3cfba;flex-wrap:wrap}
+  .mem .nm{font-weight:700}
+  .mem .meta{color:#8a7460;font-size:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .small{font-size:12px;color:#8a7460}
+  .fb{border:2px solid #e3cfba;padding:10px;margin-bottom:10px;background:#fffdf8}
+  .fb.done{opacity:.65}
+  .th{margin:6px 0;padding:8px;background:#fff8ee;border:1.5px solid #e3cfba;white-space:pre-wrap}
+  .th.a{background:#eef6ff}
+  .err{color:#c0392b;font-weight:700}
+  .ok{color:#1e8449;font-weight:700}
+  .hidden{display:none}
+  .bar{height:8px;background:#f0e6d8;border:1.5px solid #3d2c22;margin-top:3px}
+  .bar i{display:block;height:100%;background:#7fc4ff}
+  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+  @media(max-width:560px){.qgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👑 喵喵小窩・站長後台</h1>
+  <div class="sub">只有知道管理密碼的人進得來。密碼只存在這個瀏覽器分頁，關掉就忘記。</div>
+
+  <div id="login" class="box">
+    <p style="margin-top:0">輸入管理密碼（Supabase Secrets 裡的 <b>ADMIN_KEY</b>）：</p>
+    <div class="row"><input id="key" type="password" placeholder="管理密碼" style="flex:1;min-width:200px"><button class="btn" id="go">進入後台</button></div>
+    <p id="lerr" class="err hidden"></p>
+  </div>
+
+  <div id="main" class="hidden">
+    <div class="tabs">
+      <button data-t="stats" class="on">📊 總覽</button>
+      <button data-t="users">🏠 小窩與使用者</button>
+      <button data-t="fb">📮 站長信箱</button>
+      <button id="logout" style="margin-left:auto">登出</button>
+    </div>
+    <div id="v-stats"></div>
+    <div id="v-users" class="hidden"></div>
+    <div id="v-fb" class="hidden"></div>
+  </div>
+</div>
+
+<script>
+const API = "https://lgiskdxypwpkvppforym.supabase.co/functions/v1/admin";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CATS = {orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓",q2star:"星空貓",q2rainbow:"彩虹貓",q2game:"電競貓",q2gold:"金幣貓"};
+const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
+let KEY = sessionStorage.getItem("mw_admin_key") || "";
+async function api(action, extra = {}) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": KEY }, body: JSON.stringify({ action, ...extra }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+const ago = t => { const d = (Date.now() - new Date(t).getTime()) / 1000; return d < 3600 ? "1 小時內" : d < 86400 ? Math.floor(d/3600) + " 小時前" : Math.floor(d/86400) + " 天前"; };
+const days = t => Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 86400000));
+
+async function enter() {
+  KEY = $("key").value.trim() || KEY;
+  try {
+    await api("stats");
+    sessionStorage.setItem("mw_admin_key", KEY);
+    $("login").classList.add("hidden"); $("main").classList.remove("hidden");
+    showStats(); loadUsers(); loadFb();
+  } catch (e) {
+    $("lerr").textContent = e.message === "bad_key" ? "密碼不對喔" : e.message === "no_admin_key" ? "還沒在 Supabase Secrets 設定 ADMIN_KEY" : "連不上後台：" + e.message;
+    $("lerr").classList.remove("hidden");
+  }
+}
+$("go").addEventListener("click", enter);
+$("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
+$("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
+document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
+  ["stats","users","fb"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+}));
+
+async function showStats() {
+  const el = $("v-stats"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try {
+    const s = await api("stats");
+    const modes = Object.entries(s.modes || {}).map(([k, v]) => `${MODES[k] || k} ${v}`).join("・") || "—";
+    el.innerHTML = `<div class="box"><div class="grid">
+      <div class="stat"><b>${s.total}</b><span>小窩</span></div>
+      <div class="stat"><b>${s.people}</b><span>使用者</span></div>
+      <div class="stat"><b>${s.waiting}</b><span>等人加入中</span></div>
+      <div class="stat"><b>${s.active1}</b><span>今天有活動</span></div>
+      <div class="stat"><b>${s.active7}</b><span>7 天內有活動</span></div>
+      <div class="stat"><b>${s.new7}</b><span>7 天內新開</span></div>
+      <div class="stat"><b>${s.msgs7}</b><span>7 天訊息數</span></div>
+      <div class="stat"><b>${s.unread}</b><span>未處理回報</span></div>
+      <div class="stat"><b>${s.idle60}</b><span>60 天沒人用</span></div>
+    </div><p class="small">小窩模式：${esc(modes)}</p>
+    <button class="btn sub" onclick="showStats()">🔄 更新</button></div>`;
+  } catch (e) { el.innerHTML = `<div class="box err">讀不到：${esc(e.message)}</div>`; }
+}
+
+let USERS = [];
+async function loadUsers() {
+  const el = $("v-users"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try { USERS = await api("users"); drawUsers(""); }
+  catch (e) { el.innerHTML = `<div class="box err">讀不到：${esc(e.message)}</div>`; }
+}
+function drawUsers(q) {
+  const el = $("v-users");
+  const list = USERS.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q)));
+  el.innerHTML = `<div class="box"><div class="row"><input id="uq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadUsers()">🔄 更新</button></div>
+    <p class="small">共 ${list.length} 個小窩</p>
+    ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
+      <div class="nh"><b>${esc(n.code || "")}</b>
+        <span class="tag">${n.owner ? "👑 站長小窩" : esc(MODES[n.mode] || n.mode)}</span>
+        ${n.vip ? '<span class="tag vip">VIP</span>' : ""}${n.allcats ? '<span class="tag all">全貓解鎖</span>' : ""}
+        <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・最後活動 ${ago(n.last_at)}</span></div>
+      ${n.members.map(m => `<div class="mem"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span>
+        <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・上線 ${ago(m.seen)}</span>
+        <select data-gc="${m.uid}" style="width:auto;padding:4px 6px">
+          <option value="">送一隻限定貓…</option><option value="q2star">星空貓</option><option value="q2rainbow">彩虹貓</option>
+          <option value="q2game">電競貓</option><option value="q2gold">金幣貓</option><option value="qn">雪之女王喵</option><option value="pj">睡衣小貓</option>
+        </select>
+        <button class="btn sub" data-qv="${m.uid}" style="padding:4px 10px">任務進度</button>
+        ${!n.owner ? `<button class="btn danger" data-rm="${m.uid}" data-nm="${esc(m.name || "")}" style="padding:4px 10px">移出</button>` : ""}
+        <span class="small" data-gmsg="${m.uid}"></span>
+        <div style="flex-basis:100%" data-qbox="${m.uid}"></div></div>`).join("")}
+      <div class="row" style="margin-top:8px">
+        <button class="btn sub" data-vip="${n.id}" data-v="${n.vip ? 0 : 1}" style="padding:4px 10px">${n.vip ? "取消 VIP" : "設為 VIP"}</button>
+        <button class="btn sub" data-all="${n.id}" data-v="${n.allcats ? 0 : 1}" style="padding:4px 10px">${n.allcats ? "取消全貓解鎖" : "全貓解鎖"}</button>
+        ${!n.owner ? `<button class="btn danger" data-del="${n.id}" data-code="${esc(n.code || "")}" style="padding:4px 10px">🗑 刪除小窩</button>` : ""}
+      </div></div>`).join("") || '<p class="small">找不到</p>'}
+  </div>`;
+  $("uq").addEventListener("input", e => drawUsers(e.target.value.trim().toLowerCase()));
+  el.querySelectorAll("[data-gc]").forEach(sel => sel.addEventListener("change", async () => {
+    if (!sel.value) return;
+    const msg = el.querySelector(`[data-gmsg="${sel.dataset.gc}"]`);
+    try { await api("grant_cat", { uid: sel.dataset.gc, cat: sel.value }); msg.innerHTML = '<span class="ok">送出去了！對方到「設定 → 我的貓」就能換上</span>'; }
+    catch (e) { msg.innerHTML = '<span class="err">失敗：' + esc(e.message) + "</span>"; }
+    sel.value = "";
+  }));
+  el.querySelectorAll("[data-qv]").forEach(b => b.addEventListener("click", async () => {
+    const box = el.querySelector(`[data-qbox="${b.dataset.qv}"]`); box.innerHTML = '<span class="small">讀取中…</span>';
+    try {
+      const q = await api("quest_view", { uid: b.dataset.qv });
+      const names = { q2star: "星空貓（傳訊息）", q2rainbow: "彩虹貓（報到）", q2game: "電競貓（玩遊戲）", q2gold: "金幣貓（存錢）" };
+      box.innerHTML = '<div class="qgrid">' + Object.entries(names).map(([k, t]) => { const c = q[k]; const got = (q.got || []).includes(k);
+        return `<div class="small">${t}：${got ? '<span class="ok">已領取</span>' : c.p + " / " + c.need}<div class="bar"><i style="width:${Math.round(c.p / c.need * 100)}%"></i></div></div>`; }).join("") + "</div>";
+    } catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+  }));
+  el.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm(`確定要把「${b.dataset.nm}」移出小窩嗎？ta 下次打開會回到一開始的畫面。`)) return;
+    try { await api("remove_member", { uid: b.dataset.rm }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
+  }));
+  el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm(`確定要刪除小窩 ${b.dataset.code} 嗎？聊天、遊戲紀錄、記事都會一起刪掉，沒辦法復原！`)) return;
+    try { await api("delete_nest", { id: b.dataset.del }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
+  }));
+  el.querySelectorAll("[data-vip]").forEach(b => b.addEventListener("click", async () => {
+    try { await api("set_flags", { id: b.dataset.vip, vip: b.dataset.v === "1" }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
+  }));
+  el.querySelectorAll("[data-all]").forEach(b => b.addEventListener("click", async () => {
+    try { await api("set_flags", { id: b.dataset.all, allcats: b.dataset.v === "1" }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
+  }));
+}
+
+async function loadFb() {
+  const el = $("v-fb"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try {
+    const list = await api("feedback");
+    el.innerHTML = `<div class="box"><div class="row"><b>共 ${list.length} 則回報</b><button class="btn sub" onclick="loadFb()" style="margin-left:auto">🔄 更新</button></div>
+    ${list.map(f => `<div class="fb ${f.done ? "done" : ""}">
+      <div class="row"><b>${esc(f.name || "（沒有暱稱）")}</b><span class="small">${esc(f.code || "")}・${ago(f.last_at)}${f.alive ? "" : "・小窩已刪除"}</span>
+      <span style="margin-left:auto">${f.done ? '<span class="ok">已處理</span>' : '<span class="err">未處理</span>'}</span></div>
+      ${(Array.isArray(f.thread) && f.thread.length ? f.thread : [{ by: "u", body: f.body }]).map(t => `<div class="th ${t.by === "a" ? "a" : ""}">${t.by === "a" ? "👑 " : ""}${esc(t.body)}</div>`).join("")}
+      <div class="row"><input data-rp="${f.id}" placeholder="回覆使用者…" style="flex:1;min-width:180px">
+      <button class="btn mint" data-send="${f.id}">回覆</button>
+      <button class="btn sub" data-done="${f.id}" data-v="${f.done ? 0 : 1}">${f.done ? "標回未處理" : "標記完成"}</button>
+      <button class="btn danger" data-fdel="${f.id}">刪除</button></div>
+      <span class="small" data-fmsg="${f.id}"></span></div>`).join("") || '<p class="small">還沒有回報</p>'}
+    </div>`;
+    el.querySelectorAll("[data-send]").forEach(b => b.addEventListener("click", async () => {
+      const inp = el.querySelector(`[data-rp="${b.dataset.send}"]`); const msg = el.querySelector(`[data-fmsg="${b.dataset.send}"]`);
+      if (!inp.value.trim()) return;
+      b.disabled = true;
+      try { await api("reply", { id: +b.dataset.send, body: inp.value }); loadFb(); }
+      catch (e) { msg.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; b.disabled = false; }
+    }));
+    el.querySelectorAll("[data-done]").forEach(b => b.addEventListener("click", async () => {
+      try { await api("feedback_set", { id: +b.dataset.done, done: b.dataset.v === "1" }); loadFb(); } catch (e) { alert("失敗：" + e.message); }
+    }));
+    el.querySelectorAll("[data-fdel]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("確定要刪除這則回報嗎？")) return;
+      try { await api("feedback_set", { id: +b.dataset.fdel, delete: true }); loadFb(); } catch (e) { alert("失敗：" + e.message); }
+    }));
+  } catch (e) { el.innerHTML = `<div class="box err">讀不到：${esc(e.message)}</div>`; }
+}
+
+if (KEY) { $("key").value = KEY; enter(); }
+</script>
+</body>
+</html>
