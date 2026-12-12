@@ -186,51 +186,64 @@ const App = (function(){
   })();
 
 
-  // ---------- 背景音樂（mp3 檔案 sounds/bgm.mp3，GainNode 控制音量，iOS 也有效）----------
+  // ---------- 背景音樂（mp3 檔案 sounds/bgm.mp3，Web Audio BufferSource 播放，不註冊媒體資訊、手機不顯示 Now Playing；GainNode 控制音量，iOS 也有效）----------
   const BGM = (function(){
     let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
-    let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 10;   // 音量 0–100，預設 30
-    let audio = null, ctx = null, gain = null, missing = false;
+    let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 10;   // 音量 0–100，預設 10
+    let ctx = null, gain = null, buffer = null, bufPromise = null, source = null, missing = false;
+    let playing = false, startedAt = 0, offset = 0;   // offset=暫停時記下的播放位置，續播從這裡接
     let interacted = false, fab = null, pop = null;
     const gainVal = () => Math.pow(vol / 100, 2);   // 平方曲線：小音量時調整更細
-    function ensureAudio(){
-      if(audio) return audio;
-      audio = new Audio("sounds/bgm.mp3");
-      audio.loop = true; audio.preload = "auto";
-      audio.volume = vol / 100;   // GainNode 建好前的備援（iOS 無效，靠 GainNode）
-      audio.addEventListener("error", () => { missing = true; });   // 檔案還沒上傳：安靜失敗，不壞版
-      audio.addEventListener("playing", () => { if(!ctx || ctx.state === "running") dropTouch(); });   // ctx 還 suspended 時其實沒聲音，保留互動監聽等開聲
-      return audio;
-    }
-    // AudioContext 必須在使用者互動時建立/resume，否則 iOS 會靜音；MediaElementSource 只能建一次
+    // AudioContext 在第一次互動時建立/resume（iOS 規定）；進站也會先嘗試建立，被擋（suspended）等互動再 resume
     function ensureCtx(){
       try{
         if(!ctx){
           const AC = window.AudioContext || window.webkitAudioContext;
-          if(!AC) return;
+          if(!AC) return null;
           ctx = new AC();
           gain = ctx.createGain(); gain.gain.value = gainVal();
-          ctx.createMediaElementSource(ensureAudio()).connect(gain);
           gain.connect(ctx.destination);
         }
         if(ctx.state === "suspended") ctx.resume().catch(() => {});
       }catch(e){}
+      return ctx;
     }
-    function applyVol(){
-      if(gain && ctx) gain.gain.setTargetAtTime(gainVal(), ctx.currentTime, 0.03);
-      if(audio) audio.volume = vol / 100;
+    // mp3 只抓取＋解碼一次並快取 buffer；檔案不存在或解碼失敗就安靜失敗，不壞版
+    function loadBuffer(){
+      if(buffer) return Promise.resolve(buffer);
+      if(bufPromise) return bufPromise;
+      bufPromise = fetch("sounds/bgm.mp3")
+        .then(r => { if(!r.ok) throw new Error("bgm " + r.status); return r.arrayBuffer(); })
+        .then(ab => new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if(p && p.catch) p.catch(rej); }))
+        .then(b => { buffer = b; return b; })
+        .catch(() => { missing = true; bufPromise = null; return null; });
+      return bufPromise;
     }
-    // 最佳努力自動播放：載入後直接試有聲播放；被瀏覽器擋就等第一次互動再播
-    function hideMediaTitle(){ try{ if("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: "🎵", artist: "", album: "" }); }catch(e){} }
+    function startSource(){
+      if(playing || !buffer || !ctx) return;
+      source = ctx.createBufferSource();
+      source.buffer = buffer; source.loop = true;
+      source.connect(gain);
+      const off = buffer.duration ? offset % buffer.duration : 0;
+      source.start(0, off);
+      startedAt = ctx.currentTime - off;
+      playing = true;
+      if(ctx.state === "running") dropTouch();   // 真的出聲了才移除互動監聽
+    }
+    // 最佳努力自動播放：載入後直接試播放；ctx 被擋（suspended）就等第一次互動 resume 後播
     function tryPlay(){
-      if(!on || missing || document.hidden) return;
-      hideMediaTitle();
-      ensureAudio();
-      if(interacted) ensureCtx();
-      if(audio.paused) audio.play().catch(() => {});   // 被擋或檔案不存在都不報錯
+      if(!on || missing || document.hidden || playing) return;
+      if(!ensureCtx()) return;
+      loadBuffer().then(b => { if(b && on && !document.hidden && !playing) startSource(); });
     }
     function play(){ tryPlay(); }
-    function pause(){ if(audio && !audio.paused) audio.pause(); }
+    function pause(){
+      if(!playing || !source) return;
+      if(buffer && buffer.duration) offset = (ctx.currentTime - startedAt) % buffer.duration;   // 記下位置，續播接著播
+      try{ source.stop(); }catch(e){}
+      try{ source.disconnect(); }catch(e){}
+      source = null; playing = false;
+    }
     function paint(){
       const audible = on && vol > 0;
       if(fab){ fab.textContent = audible ? "🎵" : "🔇"; fab.classList.toggle("off", !audible);
@@ -242,6 +255,9 @@ const App = (function(){
         const pn = pop.querySelector(".bgmPopN"); if(pn) pn.textContent = vol + "%";
         const pt = pop.querySelector(".bgmPopTog"); if(pt) pt.textContent = on ? "🎵 開" : "🔇 關"; }
     }
+    function applyVol(){
+      if(gain && ctx) gain.gain.setTargetAtTime(gainVal(), ctx.currentTime, 0.03);
+    }
     function setVol(v){
       vol = Math.max(0, Math.min(100, Math.round(+v) || 0));
       store.set("meow_bgm_vol", String(vol));
@@ -252,15 +268,19 @@ const App = (function(){
     }
     function toggle(){
       on = !on; store.set("meow_bgm", on ? "on" : "off"); interacted = true;
-      if(on){ ensureCtx(); play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
+      if(on){ missing = false; ensureCtx(); play(); toast("🎵 背景音樂開啟了"); } else { pause(); toast("🔇 背景音樂關掉了"); }
       paint(); return on;
     }
-    // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時自動開聲
+    // 進小窩就先嘗試播放；若瀏覽器擋有聲自動播放，第一次互動（點按/按鍵/觸控）時 resume 開聲
     const dropTouch = () => { ["pointerdown","keydown","touchstart","touchend","click"].forEach(t => document.removeEventListener(t, firstTouch, true)); };
     const firstTouch = e => {
       if(e.target && e.target.closest && e.target.closest("#bgmFab,#bgmPop")) return;   // 點音樂鈕/面板交給面板處理
       interacted = true;
-      if(on && !document.hidden){ ensureCtx(); tryPlay(); if(!ctx || ctx.state === "running") dropTouch(); }
+      if(on && !document.hidden){
+        ensureCtx();
+        if(ctx && ctx.state === "suspended") ctx.resume().then(() => { tryPlay(); if(ctx.state === "running" && playing) dropTouch(); }).catch(() => {});
+        else { tryPlay(); if(ctx && ctx.state === "running" && playing) dropTouch(); }
+      }
     };
     ["pointerdown","keydown","touchstart","touchend","click"].forEach(t => document.addEventListener(t, firstTouch, true));
     document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else play(); });
