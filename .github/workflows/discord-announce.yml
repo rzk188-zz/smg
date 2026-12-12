@@ -25,4 +25,5 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_RULES_WEBHOOK_URL: ${{ secrets.DISCORD_RULES_WEBHOOK_URL }}
+          DISCORD_FAQ_WEBHOOK_URL: ${{ secrets.DISCORD_FAQ_WEBHOOK_URL }}
         run: node .github/scripts/discord-announce.mjs
