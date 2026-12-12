@@ -1,4 +1,6 @@
-// 喵喵小窩 Discord 等級同步：純邏輯（Edge Function 與本機測試共用）
+// 喵喵小窩 Discord 等級同步：純邏輯（本機測試用）
+// 注意：部署用的是單檔版 index.ts，邏輯已併入該檔；改這裡的邏輯時要同步 index.ts，反之亦然。
+// Supabase 網頁編輯器部署時不需要貼這份，只貼 index.ts。
 
 // 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級多 5 條）
 export function lvNeed(n) {
