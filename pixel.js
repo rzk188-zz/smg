@@ -288,7 +288,7 @@ function qnCrown(P, cx, base){   // cx＝皇冠中間兩格的左邊那格，bas
   [[cx - 1, base - 3], [cx + 2, base - 3], [cx - 4, base - 2], [cx + 5, base - 2], [cx - 4, base - 3], [cx + 5, base - 3], [cx - 1, base - 4], [cx + 2, base - 4]].forEach(([x, y]) => P(x, y, 'O'));
   P(cx, base - 2, 'R'); P(cx + 1, base - 2, 'R'); P(cx, base - 3, 'R'); P(cx + 1, base - 3, 'R'); P(cx, base - 3, 'r');
 }
-function qnMark(rows, kind){
+function qnMark(rows, kind, noCrown){   // noCrown：選了帽子時冰晶皇冠先拿掉，戴選的帽子
   const loaf = kind === "loaf", curl = kind === "curl";
   const TOP = 6, LEFT = loaf || curl ? 1 : 5, g = qnGrid(rows, TOP, LEFT, 36, rows.length + TOP + 3);
   const at = (x, y) => g[y + TOP] && g[y + TOP][x + LEFT];
@@ -296,12 +296,12 @@ function qnMark(rows, kind){
   if(loaf){   // 趴著：背上蓋披風、頭上戴皇冠
     for(let y = 3; y <= 9; y++) for(let x = 2; x <= 13; x++){ const c = at(x, y); if(c === 'Y' || c === 'S') P(x, y, y === 9 ? 'G' : (x + y) % 7 ? 'V' : 'U'); }
     for(let x = 3; x <= 13; x++) P(x, 3, 'F'); P(13, 4, 'F'); P(13, 5, 'F');
-    qnCrown(P, 17, 2);
+    if(!noCrown) qnCrown(P, 17, 2);
     return qnTrim(g); }
   if(curl){   // 捲著睡：披風蓋在身上當被子、頭上戴皇冠
     for(let y = 3; y <= 8; y++) for(let x = 11; x <= 19; x++){ const c = at(x, y); if(c === 'Y' || c === 'S' || c === 'W') P(x, y, y === 8 ? 'G' : 'V'); }
     for(let y = 3; y <= 8; y++) if(at(11, y) === 'V') P(11, y, 'F');
-    qnCrown(P, 7, 2);
+    if(!noCrown) qnCrown(P, 7, 2);
     return qnTrim(g); }
   // 坐著：披風只畫在貓後面的空格，越往下越寬
   for(let y = 11; y <= 20; y++){ const w = Math.min(5, 1 + Math.floor((y - 10) * 0.6));
@@ -312,8 +312,7 @@ function qnMark(rows, kind){
   P(1, 11, 'O'); P(18, 11, 'O'); P(1, 12, 'O'); P(18, 12, 'O');
   P(9, 13, 'c'); P(10, 13, 'c'); P(9, 14, 'c'); P(10, 14, 'c'); P(9, 13, 'L');
   [[8, 13], [11, 13], [8, 14], [11, 14], [9, 12], [10, 12], [9, 15], [10, 15]].forEach(([x, y]) => P(x, y, 'Q'));
-  qnCrown(P, 9, 3);
-  P(6, 3, 'O'); P(13, 3, 'O');
+  if(!noCrown){ qnCrown(P, 9, 3); P(6, 3, 'O'); P(13, 3, 'O'); }
   if(at(19, 13) === 'Y' || at(19, 13) === 'O') { P(19, 13, 'C'); P(20, 13, 'C'); }
   return qnTrim(g);
 }
@@ -436,7 +435,7 @@ function propOverlay(svg, c, kind){
   rows.forEach((row, ry) => [...row].forEach((ch, rx) => { const col = PROP_PAL[ch]; if(col) g += `<rect x="${rx}" y="${ry}" width="1.02" height="1.02" fill="${col}"/>`; }));
   return svg.replace(/<\/svg>\s*$/, g + "</g></svg>");
 }
-// ---- 貓咪換裝・帽子（11 款，全部免費）：像素圖疊在頭上，姿勢/狀態/心情共用同一套錨點 ----
+// ---- 貓咪換裝・帽子（11 款）：像素圖疊在頭上，姿勢/狀態/心情共用同一套錨點 ----
 // rows 最下面一排是帽緣（貼著頭頂）；dx/dy 微調位置，w 是帽子寬度（像素圖格子）
 const HATS = {
   bow:    { name:"蝴蝶結", w:12, dx:3, dy:-1, pal:{O:'#4a3428',K:'#ff7fa5',D:'#e85a86',W:'#ffffff'}, rows:[
@@ -465,6 +464,10 @@ const HATS = {
 const HAT_IDS = Object.keys(HATS);
 // 頭部錨點 [中心x, 帽緣y, 寬度倍率, 外框留白]（座標是像素圖格子，不含留白；同聖誕帽 xmHatSpec 的座標系）
 function hatAnchor(c, kind){
+  if(isQn(c)){   // 女王畫布有披風、裁切不同，座標是拿掉皇冠後的絕對格子（pad 0）
+    if(kind === "curl") return [8.5, 4.8, .85, 0];
+    if(kind === "loaf" || kind === "charge") return [19.5, 5.2, .85, 0];
+    return [14.5, 5.2, 1, 0]; }
   if(kind === "curl") return [8.5, 3.8, .85, 3];
   if(kind === "loaf" || kind === "charge") return [18.5, 4.2, .85, 3];
   if(isPc(c)) return [22, 9, 2, 1];
@@ -472,7 +475,7 @@ function hatAnchor(c, kind){
   return [10.5, 4.2, 1, 2];
 }
 function hatOverlay(svg, c, kind, hat){
-  const def = HATS[hat]; if(!def || !svg || isQn(c)) return svg;   // 雪之女王喵已經戴冰晶皇冠，不疊帽子
+  const def = HATS[hat]; if(!def || !svg) return svg;   // 雪之女王喵選帽時皇冠已先拿掉（sprite xm），帽子照戴
   const [cx, by, mul, pad] = hatAnchor(c, kind);
   const gw = Math.max(...def.rows.map(r => r.length)), gh = def.rows.length;
   const w = def.w * mul, k = w / gw;
@@ -499,7 +502,7 @@ function sprite(c, kind, opts){
     return window.PoorCat ? PoorCat.sprite(c, kind, opts, opts && opts.look) : sprite("orange", kind, opts); }
   if(isQn(c)){ let qp = qnPal(c); if(opts && opts.soft) qp = Object.assign({}, qp, {O: qp.D});
     const qr = kind === "wave" ? wave(baseSit("white", mf || "happy")) : kind === "loaf" || kind === "curl" ? lieFace(kind === "loaf" ? LOAF : CURL, kind, mf) : setEyes(sit, mf || (FACE_KINDS.includes(kind) ? kind : "normal"));
-    return cache[key] = qnTwinkle(pix(qnMark(qr.map(r => r.replace(/S/g, 'Y')), kind), qp, {pad: 1})); }
+    return cache[key] = qnTwinkle(pix(qnMark(qr.map(r => r.replace(/S/g, 'Y')), kind, xm), qp, {pad: 1})); }   // xm＝戴選的帽子，冰晶皇冠先拿掉
   let rows;
   if(c==="pj" && kind!=="loaf" && kind!=="curl") return cache[key] = pix(pjMark(kind==="wave" ? wave(baseSit(c, mf || "happy")) : baseSit(c, mf || kind), xm), pal, {pad: xm ? 2 : 1});   // 睡衣小貓醒著睜眼、好累才閉眼（以前 normal 和 sleep 同一張臉）
   if(c==="pj"){ rows = (kind==="curl" ? CURL : LOAF).map((r, y) => [...r].map((ch, x) =>   // 趴著也穿條紋睡衣
