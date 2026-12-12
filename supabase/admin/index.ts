@@ -66,6 +66,58 @@ async function users() {
   return out;
 }
 
+
+const Q2CATS = ["q2star", "q2rainbow", "q2game", "q2gold"];
+async function memberOf(uid: string) {
+  const { data } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").eq("user_id", uid).single();
+  return data;
+}
+async function grantCat(uid: string, cat: string) {
+  const m = await memberOf(uid);
+  if (!m) throw new Error("not_found");
+  const gift = (k: string) => supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid });
+  if (Q2CATS.includes(cat)) { await supabase.from("quest2_got").upsert({ user_id: uid, cat }); await gift(cat); }
+  else if (cat === "qn") { await supabase.from("quest_got").upsert({ user_id: uid, color: 1 }); await gift("qn"); }
+  else if (cat === "pj") await gift("pj");
+  else if (cat === "star") await supabase.from("survey_resp").upsert({ user_id: uid, sid: "s1", ans: {} });
+  else if (/^bd[1-9]$/.test(cat)) {
+    const yr = +new Date().toLocaleString("en-US", { timeZone: "Asia/Taipei", year: "numeric" });
+    await supabase.from("bday_got").upsert({ user_id: uid, yr, col: +cat.slice(2) });
+  } else if (/^pc([1-9]|1[0-2])$/.test(cat)) {
+    await supabase.from("poorcat_got").upsert({ couple_id: m.couple_id, name: m.name, uid, col: +cat.slice(2) });
+  } else throw new Error("bad_cat");
+}
+async function ownedCats(uid: string) {
+  const m = await memberOf(uid);
+  if (!m) return [];
+  const out: string[] = [];
+  const { data: sv } = await supabase.from("survey_resp").select("sid").eq("user_id", uid).eq("sid", "s1");
+  if ((sv || []).length) out.push("star");
+  const { data: gifts } = await supabase.from("gift_got").select("k").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
+  (gifts || []).forEach((g) => { if (g.k === "pj" || g.k === "qn" || Q2CATS.includes(g.k)) out.push(g.k); });
+  const { data: q2 } = await supabase.from("quest2_got").select("cat").eq("user_id", uid);
+  (q2 || []).forEach((g) => out.push(g.cat));
+  const { data: qn } = await supabase.from("quest_got").select("color").eq("user_id", uid);
+  if ((qn || []).length) out.push("qn");
+  const { data: bd } = await supabase.from("bday_got").select("col").eq("user_id", uid);
+  (bd || []).forEach((b) => out.push("bd" + b.col));
+  const { data: pc } = await supabase.from("poorcat_got").select("col").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
+  (pc || []).forEach((p) => out.push("pc" + p.col));
+  return [...new Set(out)];
+}
+async function qnView(uid: string) {
+  const need: Record<string, number> = { day: 3, game: 3, play: 5, note: 1, ledger: 1, save: 1, text: 10, sticker: 1 };
+  const { data: prog } = await supabase.from("quest_prog").select("task").eq("user_id", uid);
+  const start = "2026-12-10T00:00:00+08:00";
+  const { count: text } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("sender", uid).eq("kind", "text").gte("created_at", start);
+  const { count: sticker } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("sender", uid).eq("kind", "sticker").gte("created_at", start);
+  const p: Record<string, number> = {};
+  for (const k of ["day", "game", "play", "note", "ledger", "save"]) p[k] = Math.min((prog || []).filter((x) => x.task === k).length, need[k]);
+  p.text = Math.min(text || 0, 10); p.sticker = Math.min(sticker || 0, 1);
+  const { data: got } = await supabase.from("quest_got").select("color").eq("user_id", uid);
+  return { p, need, got: (got || []).length ? got![0].color : 0 };
+}
+
 async function questView(uid: string) {
   const start = "2026-12-12T00:00:00+08:00";
   const { count: msg } = await supabase.from("messages").select("id", { count: "exact", head: true })
@@ -145,18 +197,101 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (a === "grant_cat") {
-      const cat = String(body.cat || "");
-      const { data: m } = await supabase.from("members").select("couple_id, name").eq("user_id", body.uid).single();
+      try { await grantCat(String(body.uid || ""), String(body.cat || "")); } catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
+      return json({ ok: true });
+    }
+    if (a === "revoke_cat") {
+      const uid = String(body.uid || ""), cat = String(body.cat || "");
+      const m = await memberOf(uid);
       if (!m) return json({ error: "not_found" }, 404);
-      if (["q2star", "q2rainbow", "q2game", "q2gold"].includes(cat)) {
-        await supabase.from("quest2_got").upsert({ user_id: body.uid, cat });
-        await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: cat, uid: body.uid });
-      } else if (cat === "qn") {
-        await supabase.from("quest_got").upsert({ user_id: body.uid, color: 1 });
-        await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "qn", uid: body.uid });
-      } else if (cat === "pj") {
-        await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "pj", uid: body.uid });
-      } else return json({ error: "bad_cat" }, 400);
+      if (Q2CATS.includes(cat)) { await supabase.from("quest2_got").delete().eq("user_id", uid).eq("cat", cat); await supabase.from("gift_got").delete().eq("k", cat).or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`); }
+      else if (cat === "qn") { await supabase.from("quest_got").delete().eq("user_id", uid); await supabase.from("gift_got").delete().eq("k", "qn").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`); }
+      else if (cat === "pj") await supabase.from("gift_got").delete().eq("k", "pj").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
+      else if (cat === "star") await supabase.from("survey_resp").delete().eq("user_id", uid).eq("sid", "s1");
+      else if (/^bd[1-9]$/.test(cat)) await supabase.from("bday_got").delete().eq("user_id", uid).eq("col", +cat.slice(2));
+      else if (/^pc([1-9]|1[0-2])$/.test(cat)) await supabase.from("poorcat_got").delete().eq("col", +cat.slice(2)).or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
+      else return json({ error: "bad_cat" }, 400);
+      const wearing = m.cat === cat || (cat === "qn" && /^qn[1-6]$/.test(m.cat || ""));
+      if (wearing) await supabase.from("members").update({ cat: "orange" }).eq("user_id", uid);
+      return json({ ok: true });
+    }
+    if (a === "member_detail") {
+      const uid = String(body.uid || "");
+      const m = await memberOf(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      const { data: msgs } = await supabase.from("messages").select("id, body, kind, created_at").eq("sender", uid).order("created_at", { ascending: false }).limit(30);
+      return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), messages: msgs || [] });
+    }
+    if (a === "set_member") {
+      const uid = String(body.uid || "");
+      const m = await memberOf(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      const patch: Record<string, string> = {};
+      if (typeof body.name === "string") {
+        const nm = body.name.trim().slice(0, 20);
+        if (!nm) return json({ error: "empty_name" }, 400);
+        patch.name = nm;
+      }
+      if (typeof body.cat === "string" && body.cat) {
+        const cat = body.cat;
+        const base = ["orange", "white", "calico", "black", "gray", "cow", "siamese", "tabby", "milktea", "blue", "pink", "off"];
+        if (!base.includes(cat)) {
+          try { await grantCat(uid, /^qn[1-6]$/.test(cat) ? "qn" : cat); } catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
+        }
+        patch.cat = cat;
+      }
+      if (Object.keys(patch).length) await supabase.from("members").update(patch).eq("user_id", uid);
+      const after = await memberOf(uid);
+      return json({ ok: true, member: after, cat_reverted: typeof body.cat === "string" && body.cat !== "" && after?.cat !== body.cat });
+    }
+    if (a === "quest2_set") {
+      const uid = String(body.uid || ""), task = String(body.task || "");
+      const value = Math.max(0, Math.min(60, +body.value || 0));
+      if (!["msg", "day", "play", "save", "note"].includes(task)) return json({ error: "bad_task" }, 400);
+      if (task === "msg") {
+        await supabase.from("quest2_prog").delete().eq("user_id", uid).eq("task", "msgcredit");
+        const rows = Array.from({ length: Math.min(value, 50) }, (_, i) => ({ user_id: uid, task: "msgcredit", ref: "c" + (i + 1) }));
+        if (rows.length) await supabase.from("quest2_prog").insert(rows);
+      } else {
+        await supabase.from("quest2_prog").delete().eq("user_id", uid).eq("task", task);
+        const rows = Array.from({ length: value }, (_, i) => ({ user_id: uid, task, ref: "c" + (i + 1) }));
+        if (rows.length) await supabase.from("quest2_prog").insert(rows);
+      }
+      return json({ ok: true, q2: await questView(uid) });
+    }
+    if (a === "qn_set") {
+      const uid = String(body.uid || ""), task = String(body.task || "");
+      const need: Record<string, number> = { day: 3, game: 3, play: 5, note: 1, ledger: 1, save: 1 };
+      if (!(task in need)) return json({ error: "bad_task" }, 400);
+      const value = Math.max(0, Math.min(need[task], +body.value || 0));
+      await supabase.from("quest_prog").delete().eq("user_id", uid).eq("task", task);
+      const rows = Array.from({ length: value }, (_, i) => ({ user_id: uid, task, ref: task === "day" ? new Date(Date.now() - i * 86400e3).toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }) : task === "game" ? "g" + (i + 1) : String(i + 1) }));
+      if (rows.length) await supabase.from("quest_prog").insert(rows);
+      return json({ ok: true, qn: await qnView(uid) });
+    }
+    if (a === "set_nest") {
+      const id = String(body.id || "");
+      const patch: Record<string, unknown> = {};
+      if (typeof body.vip === "boolean") patch.vip = body.vip;
+      if (typeof body.allcats === "boolean") patch.allcats = body.allcats;
+      if (typeof body.code === "string" && body.code) {
+        const code = body.code.trim().toUpperCase();
+        if (!/^[A-Z0-9]{4,10}$/.test(code)) return json({ error: "bad_code" }, 400);
+        patch.code = code;
+      }
+      if (Object.keys(patch).length) {
+        const { error } = await supabase.from("couples").update(patch).eq("id", id);
+        if (error) return json({ error: String(error.message || error) }, 400);
+      }
+      if (typeof body.mode === "string" && ["couple", "bestie", "bro", "family", "solo"].includes(body.mode)) {
+        const { data: room } = await supabase.from("game_state").select("state").eq("couple_id", id).eq("game", "room").single();
+        const state = { ...(room?.state || {}), mode: body.mode };
+        await supabase.from("game_state").upsert({ couple_id: id, game: "room", state, updated_at: new Date().toISOString() }, { onConflict: "couple_id,game" });
+      }
+      return json({ ok: true });
+    }
+    if (a === "delete_message") {
+      await supabase.from("messages").delete().eq("id", body.id);
       return json({ ok: true });
     }
     if (a === "quest_view") return json(await questView(String(body.uid || "")));

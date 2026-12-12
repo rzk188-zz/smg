@@ -80,7 +80,12 @@ const CFG = window.MEOW_CONFIG || {};
 const API = (CFG.SUPABASE_URL || "https://lgiskdxypwpkvppforym.supabase.co") + "/functions/v1/admin";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const CATS = {orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓",q2star:"星空貓",q2rainbow:"彩虹貓",q2game:"電競貓",q2gold:"金幣貓"};
+const CATS = {orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓",q2star:"星空貓",q2rainbow:"彩虹貓",q2game:"電競貓",q2gold:"金幣貓",qn:"雪之女王喵"};
+for (let i = 1; i <= 6; i++) CATS["qn" + i] = "雪之女王喵 " + i;
+for (let i = 1; i <= 9; i++) CATS["bd" + i] = "壽星貓 " + i;
+for (let i = 1; i <= 12; i++) CATS["pc" + i] = "乞丐貓 " + i;
+const ALL_CATS = ["orange","white","calico","black","gray","cow","siamese","tabby","milktea","blue","pink","off","star","pj","qn1","qn2","qn3","qn4","qn5","qn6","q2star","q2rainbow","q2game","q2gold",...Array.from({length:9},(_,i)=>"bd"+(i+1)),...Array.from({length:12},(_,i)=>"pc"+(i+1))];
+const GRANT_CATS = ["star","pj","qn","q2star","q2rainbow","q2game","q2gold",...Array.from({length:9},(_,i)=>"bd"+(i+1)),...Array.from({length:12},(_,i)=>"pc"+(i+1))];
 const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
 async function api(action, extra = {}) {
@@ -150,36 +155,31 @@ function drawUsers(q) {
         <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・最後活動 ${ago(n.last_at)}</span></div>
       ${n.members.map(m => `<div class="mem"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span>
         <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・上線 ${ago(m.seen)}</span>
-        <select data-gc="${m.uid}" style="width:auto;padding:4px 6px">
-          <option value="">送一隻限定貓…</option><option value="q2star">星空貓</option><option value="q2rainbow">彩虹貓</option>
-          <option value="q2game">電競貓</option><option value="q2gold">金幣貓</option><option value="qn">雪之女王喵</option><option value="pj">睡衣小貓</option>
-        </select>
-        <button class="btn sub" data-qv="${m.uid}" style="padding:4px 10px">任務進度</button>
+        <button class="btn mint" data-ed="${m.uid}" style="padding:4px 10px">✏️ 編輯玩家</button>
         ${!n.owner ? `<button class="btn danger" data-rm="${m.uid}" data-nm="${esc(m.name || "")}" style="padding:4px 10px">移出</button>` : ""}
-        <span class="small" data-gmsg="${m.uid}"></span>
-        <div style="flex-basis:100%" data-qbox="${m.uid}"></div></div>`).join("")}
+        <div style="flex-basis:100%" data-edbox="${m.uid}"></div></div>`).join("")}
       <div class="row" style="margin-top:8px">
+        <label class="small">模式 <select data-mode="${n.id}" style="width:auto;padding:4px 6px">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${n.mode === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label class="small">邀請碼 <input data-code="${n.id}" value="${esc(n.code || "")}" style="width:110px;padding:4px 6px"></label>
+        <button class="btn sub" data-nest="${n.id}" style="padding:4px 10px">儲存小窩設定</button>
         <button class="btn sub" data-vip="${n.id}" data-v="${n.vip ? 0 : 1}" style="padding:4px 10px">${n.vip ? "取消 VIP" : "設為 VIP"}</button>
         <button class="btn sub" data-all="${n.id}" data-v="${n.allcats ? 0 : 1}" style="padding:4px 10px">${n.allcats ? "取消全貓解鎖" : "全貓解鎖"}</button>
         ${!n.owner ? `<button class="btn danger" data-del="${n.id}" data-code="${esc(n.code || "")}" style="padding:4px 10px">🗑 刪除小窩</button>` : ""}
+        <span class="small" data-nmsg="${n.id}"></span>
       </div></div>`).join("") || '<p class="small">找不到</p>'}
   </div>`;
   $("uq").addEventListener("input", e => drawUsers(e.target.value.trim().toLowerCase()));
-  el.querySelectorAll("[data-gc]").forEach(sel => sel.addEventListener("change", async () => {
-    if (!sel.value) return;
-    const msg = el.querySelector(`[data-gmsg="${sel.dataset.gc}"]`);
-    try { await api("grant_cat", { uid: sel.dataset.gc, cat: sel.value }); msg.innerHTML = '<span class="ok">送出去了！對方到「設定 → 我的貓」就能換上</span>'; }
-    catch (e) { msg.innerHTML = '<span class="err">失敗：' + esc(e.message) + "</span>"; }
-    sel.value = "";
+  el.querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => {
+    const box = el.querySelector(`[data-edbox="${b.dataset.ed}"]`);
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    loadDetail(b.dataset.ed, box);
   }));
-  el.querySelectorAll("[data-qv]").forEach(b => b.addEventListener("click", async () => {
-    const box = el.querySelector(`[data-qbox="${b.dataset.qv}"]`); box.innerHTML = '<span class="small">讀取中…</span>';
+  el.querySelectorAll("[data-nest]").forEach(b => b.addEventListener("click", async () => {
+    const id = b.dataset.nest, msg = el.querySelector(`[data-nmsg="${id}"]`);
     try {
-      const q = await api("quest_view", { uid: b.dataset.qv });
-      const names = { q2star: "星空貓（傳訊息）", q2rainbow: "彩虹貓（報到）", q2game: "電競貓（玩遊戲）", q2gold: "金幣貓（存錢）" };
-      box.innerHTML = '<div class="qgrid">' + Object.entries(names).map(([k, t]) => { const c = q[k]; const got = (q.got || []).includes(k);
-        return `<div class="small">${t}：${got ? '<span class="ok">已領取</span>' : c.p + " / " + c.need}<div class="bar"><i style="width:${Math.round(c.p / c.need * 100)}%"></i></div></div>`; }).join("") + "</div>";
-    } catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+      await api("set_nest", { id, mode: el.querySelector(`[data-mode="${id}"]`).value, code: el.querySelector(`[data-code="${id}"]`).value });
+      msg.innerHTML = '<span class="ok">已儲存</span>'; loadUsers();
+    } catch (e) { msg.innerHTML = '<span class="err">' + esc(e.message === "bad_code" ? "邀請碼要是 4-10 個英數字" : e.message) + "</span>"; }
   }));
   el.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", async () => {
     if (!confirm(`確定要把「${b.dataset.nm}」移出小窩嗎？ta 下次打開會回到一開始的畫面。`)) return;
@@ -196,6 +196,71 @@ function drawUsers(q) {
     try { await api("set_flags", { id: b.dataset.all, allcats: b.dataset.v === "1" }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
   }));
 }
+
+async function loadDetail(uid, box) {
+  box.innerHTML = '<span class="small">讀取玩家資料中…</span>';
+  let d;
+  try { d = await api("member_detail", { uid }); }
+  catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; return; }
+  const m = d.member;
+  const q2rows = [["msg", "星空貓・訊息數（補登）", d.q2.q2star.p, 50], ["day", "彩虹貓・報到天數", d.q2.q2rainbow.p, 7], ["play", "電競貓・玩遊戲次數", d.q2.q2game.p, 20], ["save", "金幣貓・存錢次數", d.q2.q2gold.p, 5], ["note", "單人星空貓・記事數", 0, 10]];
+  const qnrows = [["day", "報到天數"], ["game", "玩過的遊戲種類"], ["play", "玩遊戲次數"], ["note", "寫記事"], ["ledger", "記帳"], ["save", "存錢"]];
+  box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">
+    <div class="row"><b>編輯玩家</b><span class="small">加入 ${new Date(m.created_at).toLocaleDateString("zh-TW")}・上線 ${ago(m.updated_at)}</span></div>
+    <div class="row" style="margin-top:8px"><label class="small">暱稱 <input data-nm value="${esc(m.name || "")}" style="width:140px;padding:4px 6px"></label>
+      <button class="btn sub" data-savenm style="padding:4px 10px">儲存暱稱</button><span class="small" data-m1></span></div>
+    <div class="row" style="margin-top:8px"><label class="small">目前的貓 <select data-cat style="width:auto;padding:4px 6px">${ALL_CATS.map(c => `<option value="${c}" ${m.cat === c ? "selected" : ""}>${CATS[c] || c}</option>`).join("")}</select></label>
+      <button class="btn sub" data-savecat style="padding:4px 10px">換上這隻貓</button><span class="small" data-m2></span></div>
+    <p class="small" style="margin:4px 0">換上限定貓會自動把擁有權一起給他。</p>
+    <div style="margin-top:8px"><b class="small">已擁有的限定貓</b><div class="row" style="margin-top:4px">
+      ${d.owned.length ? d.owned.map(c => `<span class="tag">${CATS[c] || c} <button data-rev="${c}" style="border:none;background:none;cursor:pointer;color:#c0392b;font-weight:700">✕</button></span>`).join("") : '<span class="small">還沒有</span>'}
+    </div></div>
+    <div class="row" style="margin-top:8px"><label class="small">送一隻限定貓 <select data-gc style="width:auto;padding:4px 6px"><option value="">選一隻…</option>${GRANT_CATS.map(c => `<option value="${c}">${CATS[c] || c}</option>`).join("")}</select></label><span class="small" data-m3></span></div>
+    <div style="margin-top:10px"><b class="small">成就任務進度</b><div class="qgrid">
+      ${q2rows.map(([t, label, p, need]) => `<div class="small">${label}（目標 ${need}）<div class="row"><input data-q2="${t}" type="number" min="0" max="60" value="${p}" style="width:70px;padding:4px 6px"><button class="btn sub" data-q2set="${t}" style="padding:4px 10px">設定</button></div><div class="bar"><i style="width:${Math.round(p / need * 100)}%"></i></div></div>`).join("")}
+    </div><p class="small">訊息數是「補登」數量，會加在玩家實際傳的訊息上（上限 50）。其他項目直接設定總數。</p></div>
+    <div style="margin-top:10px"><b class="small">雪之女王喵進度</b> <span class="small">${d.qn.got ? "已領取（顏色 " + d.qn.got + "）" : "未領取"}・傳訊息 ${d.qn.p.text}/${d.qn.need.text}・貼圖 ${d.qn.p.sticker}/${d.qn.need.sticker}（這兩項由伺服器數訊息，不能改）</span><div class="qgrid">
+      ${qnrows.map(([t, label]) => `<div class="small">${label}（目標 ${d.qn.need[t]}）<div class="row"><input data-qn="${t}" type="number" min="0" max="${d.qn.need[t]}" value="${d.qn.p[t]}" style="width:70px;padding:4px 6px"><button class="btn sub" data-qnset="${t}" style="padding:4px 10px">設定</button></div></div>`).join("")}
+    </div></div>
+    <div style="margin-top:10px"><b class="small">最近的訊息</b>
+      ${d.messages.length ? d.messages.map(x => `<div class="row" style="border-top:1px dashed #e3cfba;padding:4px 0"><span class="small">${new Date(x.created_at).toLocaleString("zh-TW")}</span><span style="flex:1;min-width:160px">${esc(String(x.body || "").slice(0, 80))}</span><button class="btn danger" data-dmsg="${x.id}" style="padding:2px 8px">刪除</button></div>`).join("") : '<p class="small">還沒傳過訊息</p>'}
+    </div>
+  </div>`;
+  const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
+  box.querySelector("[data-savenm]").addEventListener("click", async () => {
+    try { await api("set_member", { uid, name: box.querySelector("[data-nm]").value }); say("[data-m1]", '<span class="ok">已儲存</span>'); loadUsers(); }
+    catch (e) { say("[data-m1]", '<span class="err">' + esc(e.message) + "</span>"); }
+  });
+  box.querySelector("[data-savecat]").addEventListener("click", async () => {
+    try { const r = await api("set_member", { uid, cat: box.querySelector("[data-cat]").value });
+      say("[data-m2]", r.cat_reverted ? '<span class="err">被系統擋下了</span>' : '<span class="ok">換好了</span>'); loadUsers(); }
+    catch (e) { say("[data-m2]", '<span class="err">' + esc(e.message) + "</span>"); }
+  });
+  box.querySelectorAll("[data-rev]").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm("確定要收回「" + (CATS[b.dataset.rev] || b.dataset.rev) + "」嗎？")) return;
+    try { await api("revoke_cat", { uid, cat: b.dataset.rev }); loadDetail(uid, box); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
+  }));
+  box.querySelector("[data-gc]").addEventListener("change", async e => {
+    if (!e.target.value) return;
+    try { await api("grant_cat", { uid, cat: e.target.value }); say("[data-m3]", '<span class="ok">送出去了</span>'); loadDetail(uid, box); }
+    catch (err) { say("[data-m3]", '<span class="err">' + esc(err.message) + "</span>"); }
+  });
+  box.querySelectorAll("[data-q2set]").forEach(b => b.addEventListener("click", async () => {
+    const t = b.dataset.q2set;
+    try { await api("quest2_set", { uid, task: t, value: +box.querySelector(`[data-q2="${t}"]`).value || 0 }); loadDetail(uid, box); }
+    catch (e) { alert("失敗：" + e.message); }
+  }));
+  box.querySelectorAll("[data-qnset]").forEach(b => b.addEventListener("click", async () => {
+    const t = b.dataset.qnset;
+    try { await api("qn_set", { uid, task: t, value: +box.querySelector(`[data-qn="${t}"]`).value || 0 }); loadDetail(uid, box); }
+    catch (e) { alert("失敗：" + e.message); }
+  }));
+  box.querySelectorAll("[data-dmsg]").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm("確定要刪除這則訊息嗎？")) return;
+    try { await api("delete_message", { id: +b.dataset.dmsg }); loadDetail(uid, box); } catch (e) { alert("失敗：" + e.message); }
+  }));
+}
+
 
 async function loadFb() {
   const el = $("v-fb"); el.innerHTML = '<div class="box">讀取中…</div>';
