@@ -220,8 +220,20 @@ function bdNoHat(rows){
   for(let x = 10; x <= 17; x++) R[6][x] = 'Y';
   return R.map(r => r.join(''));
 }
+// 趴著/捲著時在頭上加一頂小帽子（派對帽/睡帽）：先在上面補空列再畫，不動原本的姿勢
+function lieHat(rows, cx, hat){
+  const w = Math.max(...rows.map(r => r.length));
+  const out = hat.map(() => Array(w).fill('.')).concat(rows.map(r => [...r.padEnd(w, '.')]));
+  hat.forEach((ln, dy) => [...ln].forEach((ch, dx) => { const x = cx - Math.floor(ln.length / 2) + dx; if(ch !== '.' && out[dy][x] !== undefined) out[dy][x] = ch; }));
+  return out.map(r => r.join(''));
+}
 function bdSprite(c, kind, plain, xm){
-  const face = {wave:"happy", loaf:"sleep", curl:"sleep"}[kind] || (BD_DIFF[kind] || kind === "normal" ? kind : "normal");
+  if(kind === "curl" || kind === "loaf"){   // 睡著要真的趴下捲起來（以前只換睡臉、還坐著）
+    let rows = kind === "curl" ? CURL : LOAF;
+    if(!xm) rows = lieHat(rows, kind === "curl" ? 8 : 17, [".QQ.", ".AA.", "OAAO", "OAVAO", "OAVAVAO"]);
+    return pix(rows, bdPal(c), {pad: 3});
+  }
+  const face = {wave:"happy"}[kind] || (BD_DIFF[kind] || kind === "normal" ? kind : "normal");
   let rows = BD_BASE.map((r, i) => (plain && BD_PLAIN[i]) || (BD_DIFF[face] || {})[i] || r), pal = bdPal(c);
   if(plain) rows = rows.slice(0, 25);
   if(xm) rows = bdNoHat(rows);
@@ -308,7 +320,7 @@ function q2Mark(c, rows){
   rows = rows.map(r=>[...r]);
   const put=(x,y,ch)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]=ch; };
   if(c==="q2star"){ [[5,4],[16,4],[8,12],[17,13],[6,15],[13,10],[4,10]].forEach(([x,y])=>{ put(x,y,'G'); put(x-1,y,'L'); put(x+1,y,'L'); put(x,y-1,'L'); put(x,y+1,'L'); }); }
-  if(c==="q2rainbow"){ const seq=['1','2','3','4','5','6']; rows.forEach((r,y)=>{ r.forEach((ch,x)=>{ if(ch==='S') rows[y][x]=seq[y%6]; else if(y>=11 && ch==='Y') rows[y][x]=seq[(y-11)%6]; }); }); }
+  if(c==="q2rainbow"){ const seq=['1','2','3','4','5','6'], lie = rows.length <= 13; rows.forEach((r,y)=>{ r.forEach((ch,x)=>{ if(ch==='S') rows[y][x]=seq[y%6]; else if((lie ? y>=3 : y>=11) && ch==='Y') rows[y][x]=seq[(lie ? y-3 : y-11)%6]; }); }); }
   if(c==="q2game"){ for(let x=4;x<=16;x++) put(x,3,'C'); [4,5,6].forEach(y=>{ put(2,y,'C'); put(3,y,'X'); put(17,y,'X'); put(18,y,'C'); }); put(16,8,'C'); put(17,8,'C'); put(17,9,'C'); }
   if(c==="q2gold"){ [[10,3],[11,3],[9,4],[12,4],[9,5],[12,5],[10,6],[11,6]].forEach(([x,y])=>put(x,y,'G')); put(10,4,'L'); put(11,4,'L'); put(10,5,'L'); put(11,5,'L'); }
   return rows.map(r=>r.join(''));
@@ -323,6 +335,15 @@ function siameseMark(rows){
   for(let y=13;y<=17;y++){ for(let x=18;x<=20;x++) put(x,y); }
   for(let y=17;y<=19;y++){ for(let x=3;x<=20;x++){ if(rows[y][x]==='D'||rows[y][x]==='W') rows[y][x]='S'; } }
   for(let y=7;y<=9;y++){ for(let x=8;x<=12;x++){ if(rows[y][x]==='Y') rows[y][x]='S'; } }
+  return rows.map(r=>r.join(''));
+}
+function siameseLie(rows, kind){   // 趴著/捲著的暹羅：耳朵和臉罩還在
+  rows = rows.map(r=>[...r]);
+  const put=(x,y)=>{ if(rows[y] && rows[y][x] && rows[y][x]==='Y') rows[y][x]='S'; };
+  if(kind==="loaf"){ for(let y=0;y<=2;y++){ for(let x=14;x<=17;x++) put(x,y); for(let x=19;x<=22;x++) put(x,y); }
+    for(let y=4;y<=8;y++) for(let x=17;x<=22;x++) put(x,y); }
+  else { for(let y=0;y<=2;y++){ for(let x=5;x<=8;x++) put(x,y); for(let x=9;x<=12;x++) put(x,y); }
+    for(let y=4;y<=7;y++) for(let x=4;x<=9;x++) put(x,y); }
   return rows.map(r=>r.join(''));
 }
 function baseSit(c, face){
@@ -362,17 +383,24 @@ function sprite(c, kind, opts){
   const key = c+kind+(opts&&opts.soft?'s':'')+(opts&&opts.plain?'p':'')+(xm?'x':'');
   if(cache[key]) return cache[key];
   if(isBd(c)) return cache[key] = bdSprite(c, kind, opts && opts.plain, xm);
-  if(isPc(c)) return window.PoorCat ? PoorCat.sprite(c, kind, opts, opts && opts.look) : sprite("orange", kind, opts);
+  let pal = palOf(c);
+  if(opts && opts.soft) pal = Object.assign({}, pal, {O: pal.D});
+  if(isPc(c)){ if(kind==="curl" || kind==="loaf") return cache[key] = pix(kind==="curl" ? CURL : LOAF, pal, {pad: 3});   // 乞丐貓睡著也要趴下（以前只閉眼坐著）
+    return window.PoorCat ? PoorCat.sprite(c, kind, opts, opts && opts.look) : sprite("orange", kind, opts); }
   if(isQn(c)){ let qp = qnPal(c); if(opts && opts.soft) qp = Object.assign({}, qp, {O: qp.D});
     const qr = kind === "wave" ? wave(baseSit("white", "happy")) : kind === "loaf" ? LOAF : kind === "curl" ? CURL : setEyes(sit, ["normal","happy","sleep","love","angry","cry","surprised"].includes(kind) ? kind : "normal");
     return cache[key] = qnTwinkle(pix(qnMark(qr.map(r => r.replace(/S/g, 'Y')), kind), qp, {pad: 1})); }
-  let pal = palOf(c);
-  if(opts && opts.soft) pal = Object.assign({}, pal, {O: pal.D});
   let rows;
-  if(c==="pj" && kind!=="loaf" && kind!=="curl") return cache[key] = pix(pjMark(kind==="wave" ? wave(baseSit(c,"happy")) : baseSit(c, kind==="normal" ? "sleep" : kind), xm), pal, {pad: xm ? 2 : 1});
+  if(c==="pj" && kind!=="loaf" && kind!=="curl") return cache[key] = pix(pjMark(kind==="wave" ? wave(baseSit(c,"happy")) : baseSit(c, kind), xm), pal, {pad: xm ? 2 : 1});   // 睡衣小貓醒著睜眼、好累才閉眼（以前 normal 和 sleep 同一張臉）
+  if(c==="pj"){ rows = (kind==="curl" ? CURL : LOAF).map((r, y) => [...r].map((ch, x) =>   // 趴著也穿條紋睡衣
+      ch === 'Y' && (kind==="curl" ? x >= 11 && y >= 3 : x <= 13 && y >= 3) ? (y % 2 ? 'I' : 'J') : ch).join(''));
+    if(!xm) rows = lieHat(rows, kind==="curl" ? 8 : 17, [".QQ.", ".JJ.", "OJJJO", "OJIJJO"]);
+    return cache[key] = pix(rows, pal, {pad: 3}); }
   if(kind==="wave") rows = wave(baseSit(c,"happy"));
-  else if(kind==="loaf") rows = LOAF;   // 趴著睡覺時眼鏡拿下來了
-  else if(kind==="curl") rows = CURL;
+  else if(kind==="loaf" || kind==="curl"){ rows = kind==="loaf" ? LOAF : CURL;   // 趴著睡覺時眼鏡拿下來了
+    if(c==="white"||c==="calico"||c==="cow") rows = calicoize(rows);   // 趴下花紋還在
+    if(c==="siamese") rows = siameseLie(rows, kind);
+    if(isQ2(c)) rows = q2Mark(c, rows); }
   else rows = baseSit(c, kind);
   return cache[key] = pix(rows, pal, {pad: kind==="loaf"||kind==="curl" ? 3 : 2});
 }

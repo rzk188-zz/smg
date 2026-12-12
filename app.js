@@ -1976,10 +1976,10 @@ const App = (function(){
   // 座標是像素圖的格子（不含外框留白）：[帽緣中心 x, 帽緣 y, 寬, 旋轉, 外框留白, 左右翻]
   function xmHatSpec(c, kind){
     const lie = kind === "curl" ? "curl" : kind === "loaf" ? "loaf" : "";
+    if(lie === "curl") return [9.5, 3.5, 10.5, 8, 3];   // 趴著的貓（含壽星/乞丐）帽子戴在趴姿的頭上
+    if(lie === "loaf") return [19, 4, 10.5, 10, 3];
     if(Pix.isPc(c)) return [27.5, 9.5, 23, 10, 1];
     if(Pix.isBd(c)) return [17.5, 7.5, 15, 10, 1];
-    if(lie === "curl") return [9.5, 3.5, 10.5, 8, 3];
-    if(lie === "loaf") return [19, 4, 10.5, 10, 3];
     if(c === "off") return [6, 5, 11.5, -14, 2, 1];   // 斷線喵右上角有 Wi-Fi，帽子戴左邊
     return [14.5, 4.3, 11, 14, 2];
   }

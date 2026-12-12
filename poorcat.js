@@ -55,8 +55,11 @@ const heart = () => (window.Pix && Pix.icon) ? Pix.icon("heart") : "";
 function live(el, c, o){
   o = o || {};
   const base = FACE[o.face] || "normal";
-  if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && el.querySelector(".pcL")){ if(el._pc.base !== base){ el._pc.base = base; if(!el._pc.busy) el._pc.setFace(base); } return; }
+  const lie = o.face === "curl" || o.face === "loaf";   // 睡著（不在線）：真的趴下捲起來，不坐著閉眼
+  if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && !!el._pc.lie === lie && el.querySelector(".pcL")){ if(el._pc.base !== base){ el._pc.base = base; if(!el._pc.busy && el._pc.setFace) el._pc.setFace(base); } return; }
   if(el._pc) clearInterval(el._pc.tm);
+  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, base, lie: true, busy: 0, tm: 0 };
+    el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, o.xm ? { xm: 1 } : null), o.face)}</span><span class="pcFx"></span></span>`; return; }
   const S = el._pc = { c, xm: !!o.xm, base, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
   el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(sprite(c, base, o.xm ? { xm: 1 } : null, 0), base)}</span><span class="pcFx"></span></span>`;
   const L = el.querySelector(".pcL"), Bd = el.querySelector(".pcB"), Fx = el.querySelector(".pcFx");
