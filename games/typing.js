@@ -296,16 +296,19 @@ App.registerGame({
 
     // ---------- 手機內建鍵盤（打字遊戲可切換，選擇記在 mw_tySysKb）----------
     // host 裡要有 .tyKbSw（切換鈕）＋.tySys（輸入區，含 input）＋.tyKb（喵喵鍵盤）
-    const sysHtml = l => `<div class="tyKbSw"><button class="tyX tySysBtn" type="button"></button></div><div class="tySys" data-nokb hidden><span class="tySysHint">點這裡用手機鍵盤打字</span><input class="tySysIn" type="text" lang="${l === "en" ? "en" : "zh-Hant"}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-label="用手機鍵盤打字"></div>`;
+    const sysHtml = l => `<div class="tyKbSw"><button class="tyX tySysBtn" type="button"></button></div><div class="tySys" data-nokb hidden><span class="tySysHint">點這裡用手機鍵盤打字</span><span class="tySysComp" hidden></span><input class="tySysIn" type="text" lang="${l === "en" ? "en" : "zh-Hant"}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-label="用手機鍵盤打字"></div>`;
     function attachSys(host, o){
-      const btn = host.querySelector(".tySysBtn"), box = host.querySelector(".tySys"), inp = host.querySelector(".tySysIn"), kbEl = host.querySelector(".tyKb");
+      const btn = host.querySelector(".tySysBtn"), box = host.querySelector(".tySys"), inp = host.querySelector(".tySysIn"), kbEl = host.querySelector(".tyKb"), hintEl = host.querySelector(".tySysHint"), compEl = host.querySelector(".tySysComp");
       if(!btn || !box || !inp || !kbEl) return { stop(){}, isSys: () => false };
       let sys = false; try{ sys = localStorage.getItem("mw_tySysKb") === "1"; }catch(e){}
       let comp = false, delAt = 0, deadS = false;
+      // 組字顯示：手機拼音/注音組字中的英文字母即時顯示在輸入區（input 本身透明看不到）
+      const showComp = t => { t = String(t || ""); if(compEl){ compEl.textContent = t; compEl.hidden = !t; } if(hintEl) hintEl.hidden = !!t; };
       const scrollMon = () => setTimeout(() => { const d = el.querySelector(".tyDeck"); if(!d) return; const g = document.querySelector(".gtop"), gh = g && getComputedStyle(g).position === "sticky" ? g.getBoundingClientRect().height : 0;
         const r = d.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, window.scrollY + r.top - gh - 4), behavior: "auto" }); }, 80);
       const vv = window.visualViewport, onVv = () => { if(sys && document.activeElement === inp) scrollMon(); };
       function paint(focusIt){
+        comp = false; inp.value = ""; showComp("");
         btn.textContent = sys ? "⌨ 喵喵鍵盤" : "📱 手機鍵盤";
         kbEl.style.display = sys ? "none" : "";
         box.hidden = !sys;
@@ -317,16 +320,17 @@ App.registerGame({
       inp.addEventListener("focus", scrollMon);
       if(vv) vv.addEventListener("resize", onVv);
       // 組字中不計分；組字完成（compositionend）才把字送進遊戲（iOS 注音/拼音、Android 選字都走這條）
-      inp.addEventListener("compositionstart", () => { comp = true; });
-      inp.addEventListener("compositionend", e => { comp = false; const t = e.data || inp.value; inp.value = ""; if(t && !deadS) o.commit(t); });
+      inp.addEventListener("compositionstart", e => { comp = true; showComp(e.data || inp.value); });
+      inp.addEventListener("compositionupdate", e => { comp = true; showComp(e.data || inp.value); });   // 拼音字母即時顯示（iOS 沒給 data 時用 input value）
+      inp.addEventListener("compositionend", e => { comp = false; const t = e.data || inp.value; inp.value = ""; showComp(""); if(t && !deadS) o.commit(t); });
       inp.addEventListener("beforeinput", e => {
         const ty = e.inputType || "";
-        if(ty === "deleteContentBackward"){ e.preventDefault(); delAt = Date.now(); if(!comp && !deadS) o.backspace(); }
+        if(ty === "deleteContentBackward"){ if(comp){ setTimeout(() => { if(comp) showComp(inp.value); }, 0); return; } e.preventDefault(); delAt = Date.now(); if(!deadS) o.backspace(); }   // 組字中退格放行給系統改拼音，顯示跟著更新
         else if(ty === "insertFromPaste" || ty === "insertFromDrop" || ty === "insertParagraph" || ty === "insertLineBreak") e.preventDefault();   // 不能貼上、Enter 不換行
         else if(ty === "insertText" && !comp){ e.preventDefault(); if(e.data && !deadS) o.commit(e.data); }   // 一般打字直接計分，不進 input（不會重複）
         // insertCompositionText 等組字事件放行，讓系統鍵盤正常組字
       });
-      inp.addEventListener("input", () => { if(comp || deadS) return; const v = inp.value; if(v){ inp.value = ""; o.commit(v); } });   // 沒有 beforeinput 的瀏覽器備援
+      inp.addEventListener("input", e => { if(comp || e.isComposing){ showComp(inp.value || e.data); return; } if(deadS) return; const v = inp.value; if(v){ inp.value = ""; showComp(""); o.commit(v); } });   // 組字中顯示拼音；沒有 beforeinput 的瀏覽器備援
       inp.addEventListener("keydown", e => {
         if(e.key === "Enter"){ e.preventDefault(); return; }
         if(e.key === "Backspace"){ const t0 = Date.now(); setTimeout(() => { if(!deadS && !comp && delAt < t0) o.backspace(); }, 40); }   // beforeinput 已處理就不重複刪
@@ -334,7 +338,7 @@ App.registerGame({
       inp.addEventListener("paste", e => e.preventDefault());
       inp.addEventListener("drop", e => e.preventDefault());
       paint(false);
-      return { isSys: () => sys, stop(){ deadS = true; if(vv) vv.removeEventListener("resize", onVv); if(document.activeElement === inp) inp.blur(); } };
+      return { isSys: () => sys, stop(){ deadS = true; comp = false; inp.value = ""; showComp(""); if(vv) vv.removeEventListener("resize", onVv); if(document.activeElement === inp) inp.blur(); } };
     }
     // ---------- 鍵盤設定・試打 ----------
     function kbSetup(back, open){
