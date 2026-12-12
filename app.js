@@ -710,7 +710,7 @@ const App = (function(){
   const gPinToggle = id => { const a = gPins(), k = a.indexOf(id); if(k >= 0) a.splice(k, 1); else a.push(id); try{ localStorage.setItem("mw_pins", JSON.stringify(a)); }catch(e){} };
   let hPage = 0; try{ hPage = +sessionStorage.getItem("mw_hpg") || 0; }catch(e){}
   function homePagesHtml(top, cards, note){
-    // 一頁 G_PER 格；感謝走廊卡（.gWide）佔兩格
+    // 一頁 G_PER 格；定位卡（.gWide）佔兩格
     const gp = []; let cur = [], used = 0;
     cards.forEach(c => { const w = c.indexOf("gWide") >= 0 ? 2 : 1; if(used + w > G_PER){ gp.push(cur); cur = []; used = 0; } cur.push(c); used += w; });
     if(cur.length) gp.push(cur);
@@ -791,9 +791,9 @@ const App = (function(){
     // 置頂（每個人存在自己的手機）：照置頂的先後排在最前面
     const pins = gPins(); gl.sort((a,b)=>{ const x = pins.indexOf(a.id), y = pins.indexOf(b.id); return (x<0?1e9:x) - (y<0?1e9:y); });
     const gCards = gl.map(g=>g.wip && !isAdmin ? `<div class="gcard soon wip" data-wip="1"><span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span><span class="gn">${esc(g.name)}</span><span class="gd">🚧 待開發中</span></div>` : `<button class="gcard${waitingTa && !canAlone(g) ? " needTa" : ""}${pins.includes(g.id) ? " pinned" : ""}" data-g="${g.id}">${pins.includes(g.id) || pinEdit ? `<span class="gPin">${pins.includes(g.id) ? "置頂" : "＋置頂"}</span>` : ""}<span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span>${isNewG(g) ? `<span class="gNew">NEW</span>` : ""}<span class="gn">${esc(g.name)}</span><span class="gd">${esc(g.desc)}</span>${waitingTa && !canAlone(g) ? `<span class="gb gWait">等 ta 加入</span>` : g.wip?`<span class="gb">🚧 測試中</span>`:g.badge&&g.badge()?`<span class="gb">${esc(g.badge())}</span>`:""}</button>`).concat(`<div class="gcard soon"><span class="gi">${sprite("gray","sleep",{soft:true})}</span><span class="gn">新遊戲</span><span class="gd">敬請期待…</span></div>`);
-    // 感謝走廊：不是遊戲，但放在遊戲第 1 頁最前面（有置頂的遊戲時排在置頂後面），佔兩格
+    // 定位入口卡：不是遊戲，但放在遊戲第 1 頁最前面（有置頂的遊戲時排在置頂後面），佔兩格
     const nPin = gl.filter(g => pins.includes(g.id)).length;
-    gCards.splice(nPin, 0, thxCard());
+    gCards.splice(nPin, 0, locGameCard());
     const gNote = `<p class="gNote">本站遊戲純屬娛樂，不是賭博。貓幣、股市資金等都是虛擬的，不能儲值、不能換成現金或獎品。</p>`;
     if(fbUnread > 0) html = html.replace('<div id="truceHome">', `<div class="box banner fbBan" id="fbBan"><span class="bi">📮</span><div style="flex:1">站長回覆你的回報了！</div><button class="btn" id="bFbH">看看</button></div><div id="truceHome">`);
     // 第 1 頁最下面：大大的「去玩遊戲」卡片（新來的人才找得到遊戲在第 2 頁），3 個遊戲的小圖＋有幾個遊戲；還沒翻過遊戲頁的人箭頭會跳
@@ -807,7 +807,7 @@ const App = (function(){
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
-    const thc = $("gThx"); if(thc) thc.addEventListener("click", () => { SFX.tap(); if(pinEdit){ toast("感謝走廊一直都在最前面，不用置頂喔"); return; } thxFrom = "home"; go("thanks"); });
+    const glc = $("gLoc"); if(glc) glc.addEventListener("click", () => { SFX.tap(); if(pinEdit){ toast("定位卡一直都在最前面，不用置頂喔"); return; } locGameTap(); });
     ptEntryBind(); homePagesBind(v);
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
@@ -892,7 +892,35 @@ const App = (function(){
     if(!mineOn) body += `<button class="btn locOnB" id="locOnB">開啟我的定位分享</button>`;
     return `<div class="box locCard" id="locCard">${body}</div>`;
   }
+
+  // 遊戲頁第 1 頁最前面的定位入口寬卡
+  function locGameSub(){
+    const p = partner();
+    if(isSolo() || !p) return "單人模式沒有對方可以分享定位";
+    if(!LOC.ok) return "定位功能準備中";
+    const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
+    if(pr && pr.sharing && pr.lat != null){
+      const dist = (mineOn && LOC.myPos) ? `距離 ${locDistTxt(locDistM(LOC.myPos, pr))}・` : "";
+      return `${dist}${locAgoTxt(pr.updated_at)}更新，點我看地圖`;
+    }
+    if(!mineOn) return "開啟定位分享，互相看位置";
+    return `${p.name} 還沒開啟定位分享`;
+  }
+  function locGameCard(){
+    const art = `<svg viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true"><rect width="120" height="64" fill="#dff3e4"/><rect y="26" width="120" height="10" fill="#fff6d6"/><rect x="52" width="12" height="64" fill="#fff6d6"/><rect y="30" width="120" height="2" fill="#e8b84a"/><rect x="57" width="2" height="64" fill="#e8b84a"/><rect x="6" y="6" width="16" height="12" fill="#b5e3a8"/><rect x="92" y="8" width="18" height="12" fill="#ffd6e3"/><rect x="10" y="44" width="18" height="12" fill="#d6e9ff"/><rect x="94" y="44" width="16" height="12" fill="#ead9ff"/><g class="locPin"><path d="M58 8h8v2h2v8h-2v2h-2v3h-1v3h-2v-3h-1v-3h-2v-2h-2V10h2z" fill="#e2574c"/><rect x="60" y="12" width="4" height="4" fill="#fff"/></g></svg>`;
+    return `<button class="gcard gWide" id="gLoc"><span class="locGw"><span class="locGa">${art}<span class="locGcat">${sprite(me.cat||"orange","wave")}</span></span><span class="locGt"><span class="locGtag">定位</span><b class="gn">我們在哪 📍</b><span class="gd" id="locGSub">${esc(locGameSub())}</span></span></span></button>`;
+  }
+  function locGameTap(){
+    const p = partner();
+    if(isSolo() || !p){ toast("單人模式沒有對方可以分享定位"); return; }
+    if(!LOC.ok){ toast("定位功能準備中"); return; }
+    const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
+    if(pr && pr.sharing && pr.lat != null){ window.open(`https://www.google.com/maps?q=${pr.lat},${pr.lng}`, "_blank", "noopener"); return; }
+    if(!mineOn){ locEnable(); return; }
+    go("home"); setTimeout(()=>{ const c = $("locCard"); if(c) c.scrollIntoView({ behavior:"smooth", block:"center" }); }, 350);
+  }
   function locPaint(){
+    const gs = $("locGSub"); if(gs) gs.textContent = locGameSub();
     const w = $("locCardW"); if(w){ w.innerHTML = locCardHtml();
       const b = $("locOnB"); if(b) b.addEventListener("click", async ()=>{ SFX.tap(); b.disabled = true; await locEnable(); }); }
     const sb2 = $("locSetBox"); if(sb2){ const show = LOC.ok && !isSolo(); sb2.classList.toggle("hidden", !show);
@@ -1676,473 +1704,16 @@ const App = (function(){
     o.firstChild.animate([{transform:"translateY(40px) scale(.95)",opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});
     return o;
   }
-  // ---- 感謝走廊（update_100＋贊助者自己貼，需求 docs/thanks/self_post.md）：3D 走廊，往上滑往前走；不記金額、不排名 ----
-  const THX_COL = [["#fff3a8","#f0d860"],["#ffd6e3","#f2a6bd"],["#d4f2dd","#93d3a8"],["#d6e9ff","#9cc3ee"],["#ead9ff","#c4a6ee"]];
-  const THX_TAPE = ["#f6a5b8","#9fd4f0","#ffd36b","#b5e3a8","#c9b1f0"];
-  const thxLen = t => [...String(t||"").trim()].length;
-  const thxCi = n => (n && n.color != null && n.color >= 0 && n.color < 5) ? +n.color : ((+(n && n.id) || 0) % 5);
-  function thxNote(n, opt){
-    const id = +n.id || 0, c = THX_COL[thxCi(n)], rot = ((id * 37) % 7) - 3, tape = THX_TAPE[(id * 3) % 5], pin = id % 3 === 0;
-    const day = n.at ? new Date(n.at).toLocaleDateString("zh-TW", { year:"numeric", month:"numeric", day:"numeric" }) : "";
-    const name = String(n.name||"").trim() || "匿名喵友";
-    return `<div class="thxNote${opt && opt.preview ? " pv" : ""}" data-id="${id}" style="--nb:${c[0]};--ns:${c[1]};--rot:${opt && opt.preview ? 0 : rot}deg">
-      ${pin ? `<span class="thxPin">${icon("pin")}</span>` : `<span class="thxTape" style="--tp:${tape}"></span>`}
-      <div class="thxWho"><span class="thxPaw">${icon("bigpaw")}</span><b>${esc(name)}</b></div>
-      ${String(n.wish||"").trim() ? `<div class="thxWish">「${esc(String(n.wish).trim())}」</div>` : ""}
-      ${String(n.reply||"").trim() ? `<div class="thxReply"><span class="thxCat">${sprite("orange","happy")}</span><span>${esc(String(n.reply).trim())}</span></div>` : ""}
-      ${day && !(opt && opt.noDay) ? `<div class="thxDay">${esc(day)}</div>` : ""}
-      ${opt && opt.admin ? `<div class="thxAdm"><button class="btn sub" data-te="${id}">修改</button><button class="btn sub" data-td="${id}">撕掉</button></div>` : ""}
-    </div>`;
-  }
-  function thxForm(n, keys){
-    const L = { name:["名字（空白＝匿名喵友）",12], wish:["想說的話（祝福）",30], reply:["我們的感謝語",30], code:["便利貼券碼",12], memo:["小備註（只有你看得到）",20] };
-    return (keys || ["name","wish","reply"]).map(k => `<label class="thxF"><span>${L[k][0]}</span><input data-tf="${k}" data-max="${L[k][1]}" value="${esc((n&&n[k])||"")}" autocomplete="off"${k==="code" ? ` autocapitalize="characters" spellcheck="false"` : ""}><i data-tc="${k}">0/${L[k][1]}</i></label>`).join("");
-  }
-  function thxBindForm(box, onChange){
+  // 字數計數表單（聖誕樹留言共用）：輸入框即時顯示 n/max，超字數回報 ok=false
+  const cntLen = t => [...String(t||"").trim()].length;
+  function cntBindForm(box, onChange){
     const read = () => { const o = {}; box.querySelectorAll("[data-tf]").forEach(i => o[i.dataset.tf] = i.value); return o; };
     const upd = () => { let ok = true;
-      box.querySelectorAll("[data-tf]").forEach(i => { const n = thxLen(i.value), m = +i.dataset.max, c = box.querySelector(`[data-tc="${i.dataset.tf}"]`); if(c){ c.textContent = n + "/" + m; c.classList.toggle("over", n > m); } if(n > m) ok = false; });
+      box.querySelectorAll("[data-tf]").forEach(i => { const n = cntLen(i.value), m = +i.dataset.max, c = box.querySelector(`[data-tc="${i.dataset.tf}"]`); if(c){ c.textContent = n + "/" + m; c.classList.toggle("over", n > m); } if(n > m) ok = false; });
       onChange(read(), ok); };
     box.querySelectorAll("[data-tf]").forEach(i => { i.addEventListener("input", upd); i.addEventListener("change", upd); i.addEventListener("keyup", upd); });
     upd(); return { read, upd };
   }
-  const thxColPick = cur => `<div class="thxCols">${THX_COL.map((c, i) => `<button class="thxCol${i===cur ? " on" : ""}" data-col="${i}" style="--nb:${c[0]};--ns:${c[1]}" aria-label="顏色 ${i+1}"></button>`).join("")}</div>`;
-  const thxErr = (r, e) => { const m = String((e && (e.message||e)) || ""), k = r && r.error;
-    if(k === "too_long") return "字太多了，名字最多 12 字、想說的話最多 30 字";
-    if(k === "too_many") return "走廊貼滿了，請跟站長說一聲"; if(k === "not_found") return "這張已經不在了";
-    if(k === "bad_code") return "券碼不對，再確認一下（不分大小寫）"; if(k === "used") return "這張券已經用過了，或是正在等站長看（可以在「我的便利貼」看狀態）";
-    if(k === "slow") return "試太多次了，休息一下再試"; if(k === "bad_color") return "顏色選錯了，再選一次"; if(/not_owner/.test(m)) return "只有站長可以用";
-    if(/thanks|function|404|allow/i.test(m)) return "伺服器還沒有這個功能，等站長更新一下"; return "連線有點問題，等一下再試"; };
-  const PAY_IC = {   // 贊助的兩個選項小圖示（自己畫的線條圖）
-    globe: `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#5a3b2e" stroke-width="1.8"><circle cx="12" cy="12" r="10" fill="#d6e9ff"/><ellipse cx="12" cy="12" rx="4.3" ry="10"/><path d="M2 12h20M4 6.5h16M4 17.5h16"/></svg>`,
-    home: `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#5a3b2e" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11 12 3l9 8" /><path d="M5.5 9.5V21h13V9.5" fill="#ffe1e8"/><path d="M10 21v-6h4v6" fill="#fff6d6"/><path d="M12 13.2c-1.6-1.4-3-.2-2 1 .6.7 2 1.6 2 1.6s1.4-.9 2-1.6c1-1.2-.4-2.4-2-1z" fill="#f28ba3" stroke="none"/></svg>` };
-  const THX_ST = { wait:["等站長看","wait"], ok:["貼上走廊了","ok"], no:["沒有通過，券可以再用一次","no"] };
-
-  // 遊戲頁最前面的「感謝走廊」卡片：小小的 3D 走廊畫（像素風），自己的貓站在走廊口
-  let thxFrom = "settings";
-  // 卡片圖的款式（站長挑選中）：a 走廊遠景、b 夜晚燈串、c 軟木板特寫、d 走廊門口、e 愛心便利貼牆
-  const THX_ART = "a";
-  const thxArtPick = () => { try{ if(window.__mock && localStorage.getItem("mw_thxArt")) return localStorage.getItem("mw_thxArt"); }catch(e){} return THX_ART; };
-  const thxSV = (inner, bg) => `<svg class="thxArt" viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true"><rect width="120" height="64" fill="${bg||"#2b1d16"}"/>${inner}</svg>`;
-  const thxST = (x, y, t, sz, col, ls) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${sz}" fill="${col}" font-family="Cubic11,monospace" letter-spacing="${ls||.6}">${t}</text>`;
-  const NOTES = [["4,15 15,19 15,29 4,27","#ead9ff",0],["5,33 15,34 15,44 5,46","#d4f2dd",1],["19,21 26,23 26,30 19,29","#fff3a8",2],["19,34 26,34 26,40 19,41","#ffd6e3",0],["30,24 34,25 34,30 30,30","#d6e9ff",1],
-    ["116,15 105,19 105,29 116,27","#d4f2dd",2],["115,33 105,34 105,44 115,46","#ffd6e3",0],["101,21 94,23 94,30 101,29","#d6e9ff",1],["101,34 94,34 94,40 101,41","#fff3a8",2],["90,24 86,25 86,30 90,30","#ead9ff",0]];
-  const notesSvg = (op) => NOTES.map(n => `<polygon class="thxNt n${n[2]}" points="${n[0]}" fill="${n[1]}" stroke="rgba(90,59,46,.35)" stroke-width=".5"${op ? ` opacity="${op}"` : ""}/>`).join("");
-  const THX_ARTS = {
-    b: () => thxSV(`<polygon points="0,0 120,0 80,22 40,22" fill="#3a3560"/>
-      <polygon points="0,64 120,64 80,40 40,40" fill="#7a5040"/><g stroke="#5a3628" stroke-width=".8" opacity=".6"><line x1="60" y1="40" x2="60" y2="64"/><line x1="50" y1="40" x2="36" y2="64"/><line x1="70" y1="40" x2="84" y2="64"/></g>
-      <polygon points="0,0 40,22 40,40 0,64" fill="#4b4478"/><polygon points="120,0 80,22 80,40 120,64" fill="#433d6c"/>
-      <rect x="40" y="22" width="40" height="18" fill="#2e2a4e"/><circle cx="60" cy="31" r="6" fill="#fff3a8"/><circle cx="62.5" cy="29.5" r="5" fill="#2e2a4e"/>
-      <g fill="#fff9d8"><rect x="47" y="26" width="1" height="1" class="thxTw"/><rect x="72" y="27" width="1" height="1" class="thxTw d1"/><rect x="69" y="35" width="1" height="1" class="thxTw d2"/></g>
-      ${notesSvg()}
-      <polyline points="0,4 8,9 16,9 24,14 32,15 40,20" fill="none" stroke="#2b2440" stroke-width=".6"/><polyline points="120,4 112,9 104,9 96,14 88,15 80,20" fill="none" stroke="#2b2440" stroke-width=".6"/>
-      ${[[4,7,"#ffd36b"],[12,10,"#f6a5b8"],[20,12,"#9fd4f0"],[28,15,"#b5e3a8"],[36,18,"#ffd36b"],[116,7,"#f6a5b8"],[108,10,"#9fd4f0"],[100,12,"#ffd36b"],[92,15,"#c9b1f0"],[84,18,"#f6a5b8"]].map((l,i)=>`<rect class="thxBulb d${i%3}" x="${l[0]-1}" y="${l[1]-1}" width="2" height="2" fill="${l[2]}"/>`).join("")}
-      <rect x="37" y="7" width="46" height="9" fill="#2b2440" stroke="#f6a5b8" stroke-width="1"/>${thxST(60,14.2,"感謝走廊",6.2,"#ffd6e3")}`, "#1e1a33"),
-    c: () => thxSV(`<rect width="120" height="64" fill="#f3e2c4"/><rect y="52" width="120" height="12" fill="#c99a6b"/><rect y="51" width="120" height="2" fill="#8a5a3a"/>
-      <rect x="9" y="4" width="102" height="46" fill="#8a5a3a"/><rect x="12" y="7" width="96" height="40" fill="#c99a6b"/>
-      <g fill="#7a4a2a" opacity=".35">${Array.from({length:40},(_,i)=>`<rect x="${14+(i*23)%92}" y="${9+(i*17)%36}" width="1" height="1"/>`).join("")}</g>
-      <rect x="40" y="2" width="40" height="9" fill="#fff6d6" stroke="#5a3b2e" stroke-width="1"/>${thxST(60,8.8,"THANK YOU",5,"#c46a4a",.8)}
-      ${[[16,13,"#fff3a8",-6],[31,11,"#ffd6e3",5],[84,12,"#d4f2dd",-4],[98,14,"#ead9ff",6],[17,30,"#d6e9ff",4],[93,30,"#fff3a8",-5],[32,29,"#d4f2dd",-3],[78,29,"#ffd6e3",3]].map((n,i)=>`<g class="thxNt n${i%3}" transform="rotate(${n[3]} ${n[0]+6} ${n[1]+6})"><rect x="${n[0]}" y="${n[1]}" width="12" height="12" fill="${n[2]}" stroke="rgba(90,59,46,.35)" stroke-width=".5"/><rect x="${n[0]+2}" y="${n[1]+4}" width="8" height="1" fill="rgba(90,59,46,.35)"/><rect x="${n[0]+2}" y="${n[1]+7}" width="6" height="1" fill="rgba(90,59,46,.35)"/><rect x="${n[0]+5}" y="${n[1]-1}" width="2" height="2" fill="${["#e2574c","#6fb7e8","#ffd36b"][i%3]}"/></g>`).join("")}
-      <g transform="translate(51 16)"><path d="M2 0h5v1h2v-1h5v1h1v1h1v5h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-2v1h-1v-1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-5h1v-1h1z" fill="#f2a6bd" class="thxBeat" style="transform-box:fill-box;transform-origin:50% 50%"/><rect x="3" y="2" width="2" height="2" fill="#fff"/></g>`, "#f3e2c4"),
-    d: () => thxSV(`<rect width="120" height="64" fill="#e9d6b6"/>
-      <g fill="#d8bf98">${Array.from({length:24},(_,i)=>`<rect x="${(i%6)*20+((i/6|0)%2?10:0)}" y="${(i/6|0)*8+2}" width="18" height="6"/>`).join("")}</g>
-      <rect y="54" width="120" height="10" fill="#b9784a"/><rect y="53" width="120" height="2" fill="#8a5a3a"/>
-      <path d="M40 54V26q0-14 20-14t20 14v28z" fill="#5a3b2e"/><path d="M43 54V27q0-12 17-12t17 12v27z" fill="#2b1d16"/>
-      <polygon points="45,54 75,54 66,38 54,38" fill="#9a663f"/><polygon points="45,22 54,30 54,38 45,46" fill="#a8714a"/><polygon points="75,22 66,30 66,38 75,46" fill="#9a663f"/>
-      <rect x="54" y="30" width="12" height="8" fill="#c99a6b"/>
-      <g class="thxNt n1"><rect x="46" y="31" width="4" height="4" fill="#fff3a8"/></g><g class="thxNt n2"><rect x="70" y="30" width="4" height="4" fill="#ffd6e3"/></g><rect x="48" y="38" width="3" height="3" fill="#d4f2dd"/><rect x="69" y="38" width="3" height="3" fill="#d6e9ff"/>
-      <rect x="36" y="3" width="48" height="8" fill="#3a2a40" stroke="#5a3b2e" stroke-width="1"/><g class="thxNeon">${thxST(60,9.4,"THANK YOU",5.4,"#ff8fb3",1)}</g>
-      <rect x="47" y="55" width="26" height="4" fill="#e2574c"/><rect x="49" y="56" width="22" height="2" fill="#f2a6bd"/>
-      <rect x="22" y="46" width="10" height="8" fill="#c46a4a"/><rect x="21" y="45" width="12" height="2" fill="#a8553a"/><g fill="#6fbf73"><rect x="24" y="37" width="2" height="8"/><rect x="21" y="39" width="3" height="2"/><rect x="26" y="40" width="4" height="2"/><rect x="27" y="35" width="2" height="5"/></g>
-      <rect x="88" y="46" width="10" height="8" fill="#c46a4a"/><rect x="87" y="45" width="12" height="2" fill="#a8553a"/><g fill="#6fbf73"><rect x="92" y="36" width="2" height="9"/><rect x="89" y="38" width="3" height="2"/><rect x="94" y="40" width="3" height="2"/></g><rect x="92" y="34" width="2" height="2" fill="#f6a5b8"/>`, "#e9d6b6"),
-    e: () => { const H = ["..XX...XX..",".XXXX.XXXX.","XXXXXXXXXXX","XXXXXXXXXXX",".XXXXXXXXX.","..XXXXXXX..","...XXXXX...","....XXX....",".....X....."]; const C = ["#fff3a8","#ffd6e3","#d4f2dd","#d6e9ff","#ead9ff","#f6a5b8"];
-      let r = ""; H.forEach((row, y) => [...row].forEach((ch, x) => { if(ch === "X"){ const k = (x*7 + y*3) % 6; r += `<rect class="thxHc d${(x+y)%3}" x="${27+x*6}" y="${4+y*5.4}" width="5.2" height="4.8" fill="${C[k]}" stroke="rgba(90,59,46,.3)" stroke-width=".4"/>`; } }));
-      return thxSV(`<g fill="#7a4a2a" opacity=".3">${Array.from({length:50},(_,i)=>`<rect x="${(i*29)%120}" y="${(i*13)%64}" width="1" height="1"/>`).join("")}</g>${r}
-        <rect x="11" y="40" width="13" height="12" fill="#fff6d6" transform="rotate(-8 17 46)" stroke="rgba(90,59,46,.35)" stroke-width=".5"/><rect x="96" y="40" width="13" height="12" fill="#fff6d6" transform="rotate(7 102 46)" stroke="rgba(90,59,46,.35)" stroke-width=".5"/>
-        ${thxST(17.5,48.5,"謝",6,"#c46a4a")}${thxST(102.5,48.5,"謝",6,"#c46a4a")}`, "#c99a6b"); }
-  };
-  function thxCardArt(){ const k = thxArtPick(); if(THX_ARTS[k]) return THX_ARTS[k]();
-    const N = [ // 牆上的便利貼（左牆、右牆，越裡面越小）
-      ["4,15 15,19 15,29 4,27","#ead9ff",0],["5,33 15,34 15,44 5,46","#d4f2dd",1],["19,21 26,23 26,30 19,29","#fff3a8",2],["19,34 26,34 26,40 19,41","#ffd6e3",0],["30,24 34,25 34,30 30,30","#d6e9ff",1],
-      ["116,15 105,19 105,29 116,27","#d4f2dd",2],["115,33 105,34 105,44 115,46","#ffd6e3",0],["101,21 94,23 94,30 101,29","#d6e9ff",1],["101,34 94,34 94,40 101,41","#fff3a8",2],["90,24 86,25 86,30 90,30","#ead9ff",0]];
-    const G = "#e8b84a", GD = "#a8741e", GL = "#fff0b8";   // 金色點綴
-    const spark = (x, y, d) => `<g class="thxTw d${d}" fill="${GL}"><rect x="${x}" y="${y-1}" width="1" height="3"/><rect x="${x-1}" y="${y}" width="3" height="1"/></g>`;
-    const post = (x, y, h) => `<rect x="${x}" y="${y}" width="1.6" height="${h}" fill="${G}"/><rect x="${x+1}" y="${y}" width=".6" height="${h}" fill="${GD}"/><rect x="${x-.6}" y="${y-1.6}" width="2.8" height="2" fill="${GL}"/><rect x="${x-1}" y="${y+h-1}" width="3.6" height="1.4" fill="${GD}"/>`;
-    return `<svg class="thxArt" viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
-      <defs><linearGradient id="thxCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cc" stop-opacity=".75"/><stop offset="1" stop-color="#fff6cc" stop-opacity="0"/></linearGradient></defs>
-      <rect width="120" height="64" fill="#2b1d16"/>
-      <polygon points="0,0 120,0 80,22 40,22" fill="#f3e2c4"/><polygon points="0,0 120,0 116,2 4,2" fill="#e9d6b6"/>
-      <polygon points="0,1 120,1 119,2 1,2" fill="${G}" opacity=".8"/>
-      <polygon points="0,64 120,64 80,40 40,40" fill="#b9784a"/>
-      <g stroke="#8a5434" stroke-width=".8" opacity=".55"><line x1="44" y1="40" x2="12" y2="64"/><line x1="76" y1="40" x2="108" y2="64"/></g>
-      <polygon points="53,40 67,40 86,64 34,64" fill="#b8323f"/><polygon points="54.5,40 65.5,40 82,64 38,64" fill="#d24a55"/>
-      <g stroke="${G}" stroke-width=".7"><line x1="54.5" y1="40" x2="38" y2="64"/><line x1="65.5" y1="40" x2="82" y2="64"/></g>
-      <g fill="#b8323f" opacity=".7"><rect x="59" y="44" width="2" height="1"/><rect x="58.5" y="50" width="3" height="1"/><rect x="58" y="57" width="4" height="1.4"/></g>
-      <polygon points="0,0 40,22 40,40 0,64" fill="#c99a6b"/><polygon points="120,0 80,22 80,40 120,64" fill="#b88a5e"/>
-      <polygon points="0,52 40,37 40,40 0,64" fill="#a8714a"/><polygon points="120,52 80,37 80,40 120,64" fill="#9a663f"/>
-      <polygon points="0,51 40,36.6 40,37.2 0,52" fill="${G}"/><polygon points="120,51 80,36.6 80,37.2 120,52" fill="${GD}"/>
-      <g fill="#7a4a2a" opacity=".35"><rect x="7" y="9" width="1" height="1"/><rect x="22" y="16" width="1" height="1"/><rect x="12" y="38" width="1" height="1"/><rect x="31" y="33" width="1" height="1"/><rect x="110" y="9" width="1" height="1"/><rect x="97" y="16" width="1" height="1"/><rect x="108" y="38" width="1" height="1"/><rect x="88" y="33" width="1" height="1"/></g>
-      <rect x="40" y="22" width="40" height="18" fill="#a8714a"/>
-      <rect class="thxGlow" x="48" y="23.5" width="24" height="15" fill="#ffd6e3"/>
-      <rect x="50" y="25" width="20" height="12" fill="${G}"/><rect x="51" y="26" width="18" height="10" fill="#fff6d6"/><rect x="50" y="36" width="20" height="1" fill="${GD}"/>
-      <path class="thxBeat" style="transform-box:fill-box;transform-origin:50% 50%" d="M57 28h2v1h2v-1h2v1h1v2h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-2h1z" fill="#e2574c"/><rect x="57" y="29" width="1" height="1" fill="#fff"/>
-      ${N.map((n, i) => `<polygon class="thxNt n${n[2]}" points="${n[0]}" fill="${n[1]}" stroke="rgba(90,59,46,.35)" stroke-width=".5"/>`).join("")}
-      <polygon class="thxCone" points="52,11 68,11 90,46 30,46" fill="url(#thxCone)"/>
-      <ellipse class="thxLamp" cx="60" cy="18.5" rx="5" ry="1.3" fill="#fff9d8" opacity=".9"/>
-      <path d="M44 50q-5 4 -10 3" fill="none" stroke="#b8323f" stroke-width="1.4"/><path d="M76 50q5 4 10 3" fill="none" stroke="#b8323f" stroke-width="1.4"/>
-      ${post(43.2, 46, 7)}${post(32.4, 50, 11)}${post(75.2, 46, 7)}${post(86, 50, 11)}
-      <line x1="42" y1="2" x2="42" y2="6" stroke="${GD}"/><line x1="78" y1="2" x2="78" y2="6" stroke="${GD}"/>
-      <rect x="35.5" y="5.5" width="49" height="11" fill="${G}"/><rect x="36.5" y="6.5" width="47" height="9" fill="#fff6d6"/><rect x="35.5" y="15.5" width="49" height="1" fill="${GD}"/>
-      <rect x="34.5" y="4.5" width="2" height="2" fill="${GL}"/><rect x="83.5" y="4.5" width="2" height="2" fill="${GL}"/><rect x="34.5" y="15.5" width="2" height="2" fill="${GD}"/><rect x="83.5" y="15.5" width="2" height="2" fill="${GD}"/>
-      <text x="60" y="13.6" text-anchor="middle" font-size="6.2" fill="#5a3b2e" font-family="Cubic11,monospace" letter-spacing=".6">感謝走廊</text>
-      <g fill="${G}"><rect x="38.5" y="10" width="1.4" height="1.4"/><rect x="80.1" y="10" width="1.4" height="1.4"/></g>
-      ${spark(10, 8, 0)}${spark(27, 12, 1)}${spark(98, 7, 2)}${spark(110, 20, 0)}${spark(20, 44, 2)}${spark(102, 46, 1)}
-    </svg>`;
-  }
-  function thxCard(){ let n = 0; try{ n = +localStorage.getItem("mw_thxN") || 0; }catch(e){}
-    return `<button class="gcard gWide" id="gThx"><span class="thxShine"></span><i class="thxCo c1"></i><i class="thxCo c2"></i><i class="thxCo c3"></i><i class="thxCo c4"></i><span class="thxCw"><span class="thxCa">${thxCardArt()}<span class="thxCcat">${sprite(me.cat||"orange","wave")}</span><i class="thxHt h1"></i><i class="thxHt h2"></i><i class="thxHt h3"></i></span>
-      <span class="thxCt"><span class="thxCtag"><i class="thxCtS"></i>特別感謝<i class="thxCtS"></i></span><b class="gn">感謝走廊</b><span class="gd">貼滿喵友們的祝福便利貼，往裡面走走看</span>${n ? `<span class="thxCn">${n} 張便利貼</span>` : ""}</span></span></button>`; }
-  // 3D 走廊的尺寸（場景座標，眼睛在原點）
-  const HL = { HW:150, CY:-175, FY:165, SEG:120, BAY:200, NW:110, NH:116, FAR:2300 };
-  async function viewThanks(v){
-    const from = thxFrom; thxFrom = "settings";
-    v.innerHTML = `<div class="gtop"><button class="btn sub" id="bBack">◀ ${from === "home" ? "回遊戲" : "回設定"}</button><span class="gname">感謝走廊</span>${isAdmin ? `<button class="btn sub thxAdmB" id="thxAdm">管理<i id="thxPend"></i></button>` : ""}</div>
-      <div class="thxHall" id="thxHall"><div class="thxCam"><div class="thxWorld" id="thxW"></div></div>
-        <div class="thxFog"></div>
-        <div class="thxHud"><span id="thxCnt">讀取中…</span></div>
-        <div class="thxBar"><i id="thxBarI"></i></div>
-        <div class="thxHint" id="thxHint"><span class="thxHA">▲</span>往上滑，往前走</div>
-        <div class="thxMe" id="thxMe">${sprite(me.cat||"orange","normal")}</div></div>
-      <button class="thxPayB" id="thxPay"><span class="thxPayC">${sprite(me.cat||"orange","love")}</span><span class="thxPayT"><b>贊助喵喵小窩</b><i>為什麼需要贊助？點進來看看</i></span><span class="thxPayA">▶</span></button>
-      <div class="thxBtns"><button class="btn sub" id="thxRed">${icon("memo")} 用便利貼券</button><button class="btn sub" id="thxMine" hidden>我的便利貼</button></div>
-      <div class="thxSmall">贊助喵喵小窩之後，站長會給你一張「便利貼券」，就能寫一張便利貼貼在這條走廊上。不記金額、也不排名，謝謝每一位喵友。</div>`;
-    $("bBack").addEventListener("click", () => go(from));
-    const hall = $("thxHall"), W = $("thxW");
-    let fogEl = hall.querySelector(".thxFog"), endZ0 = 0, list = [], items = [], cam = 0, vel = 0, maxZ = 0, raf = 0, alive = true, endEl = null;
-    const gone = () => !alive || !document.body.contains(hall);
-    // ---- 建場景 ----
-    const seg = (cls, tf, w, h) => { const d = document.createElement("div"); d.className = "thxS " + cls; d.style.cssText = `width:${w}px;height:${h}px;transform:${tf}`; return d; };
-    // iPhone／iPad／Safari 的 CSS 3D 會畫不出側面的牆（12/8 站長回報），改用畫布自己算透視（use2d）；其他瀏覽器照舊用 CSS 3D
-    const UA = navigator.userAgent || "";
-    const use2d = /iP(hone|ad|od)/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || (/Safari/.test(UA) && !/Chrome|Chromium|CriOS|Edg|Android|Firefox|FxiOS/.test(UA)) || store.get("mw_thx2d") === "1";
-    let cv = null, cx2 = null, tex = null, notes2 = [], dpr = 1;
-    if(use2d){ hall.querySelector(".thxCam").innerHTML = `<canvas class="thxCv" id="thxCv"></canvas>`; cv = $("thxCv"); cx2 = cv.getContext("2d"); }
-    function build(){
-      if(use2d) return build2d();
-      W.innerHTML = ""; items = [];
-      const L = list.slice().reverse(), nBay = Math.ceil(L.length / 4);
-      const lastZ = 40 + Math.max(0, nBay - 1) * HL.BAY + 120;
-      const endZ = lastZ + 260; endZ0 = endZ; maxZ = Math.max(0, endZ - 420);   // 眼睛在 z=+300（perspective），所以 z 0 的東西其實在前面 300
-      const WH = HL.FY - HL.CY;
-      for(let z0 = -460; z0 < endZ; z0 += HL.SEG){ const len = Math.min(HL.SEG, endZ - z0);
-        items.push({ z: z0, zn: z0, z2: z0 + len, els: [
-          seg("fl", `translate3d(${-HL.HW}px,${HL.FY}px,${-(z0+len)}px) rotateX(90deg)`, HL.HW*2, len + 2),
-          seg("cl", `translate3d(${-HL.HW}px,${HL.CY}px,${-z0}px) rotateX(-90deg)`, HL.HW*2, len + 2),
-          seg("wl", `translate3d(${-HL.HW}px,${HL.CY}px,${-z0}px) rotateY(90deg)`, len + 2, WH),
-          seg("wr", `translate3d(${HL.HW}px,${HL.CY}px,${-(z0+len)}px) rotateY(-90deg)`, len + 2, WH) ] });   /* 每段多 2px 疊在一起，接縫才不會有黑線 */
-      }
-      // 入口的布條
-      const ban = document.createElement("div"); ban.className = "thxS thxBan"; ban.style.transform = `translate3d(-120px,${HL.CY + 34}px,20px)`;
-      ban.innerHTML = `<b>感謝走廊</b><i>THANK YOU</i>`; items.push({ z:-20, z2:-20, els:[ban] });
-      // 盡頭的牆
-      endEl = document.createElement("div"); endEl.className = "thxS thxEnd"; endEl.style.cssText = `width:${HL.HW*2}px;height:${WH}px;transform:translate3d(${-HL.HW}px,${HL.CY}px,${-endZ}px)`;
-      endEl.innerHTML = L.length ? `<div class="thxEndIn"><span>${sprite("calico","love")}</span><b>走到盡頭了</b><i>謝謝你們讓小窩繼續營業</i></div>`
-        : `<div class="thxEndIn"><span>${sprite("pj","sleep")}</span><b>還沒有便利貼</b><i>第一張會是誰呢？</i></div>`;
-      items.push({ z: endZ, z2: endZ, els:[endEl], end:true });
-      // 便利貼：一格 4 張（左上、右上、左下、右下），左右錯開
-      L.forEach((n, i) => { const bay = Math.floor(i / 4), k = i % 4, right = k % 2 === 1, low = k >= 2;
-        const z = 40 + bay * HL.BAY + (right ? HL.BAY/2 : 0) + (low ? 26 : 0), y = low ? -28 : -152;
-        const d = document.createElement("div"); d.className = "thxS thxN3"; d.dataset.id = n.id;
-        d.style.cssText = `width:${HL.NW}px;height:${HL.NH}px;transform:` + (right
-          ? `translate3d(${HL.HW-2}px,${y}px,${-(z + HL.NW/2)}px) rotateY(-90deg)`
-          : `translate3d(${-HL.HW+2}px,${y}px,${-(z - HL.NW/2)}px) rotateY(90deg)`);
-        d._n = n; items.push({ z, zn: z - HL.NW/2, z2: z, els:[d], note:n, idx:i });
-      });
-      items.forEach(it => it.els.forEach(e => { e.style.display = "none"; W.appendChild(e); }));
-      cam = Math.min(cam, maxZ); paint();
-      $("thxCnt").textContent = L.length ? `共 ${L.length} 張便利貼` : "還沒有便利貼";
-    }
-    function fill(d){ if(d._f) return; d._f = 1; const n = d._n, c = THX_COL[thxCi(n)], id = +n.id || 0;
-      d.style.setProperty("--nb", c[0]); d.style.setProperty("--ns", c[1]);
-      d.innerHTML = `<div class="thxN3i" style="--rot:${((id * 37) % 7) - 3}deg">${id % 3 === 0 ? `<span class="thxPin">${icon("pin")}</span>` : `<span class="thxTape" style="--tp:${THX_TAPE[(id*3)%5]}"></span>`}
-        <b>${esc(String(n.name||"").trim() || "匿名喵友")}</b>${String(n.wish||"").trim() ? `<p>${esc(String(n.wish).trim())}</p>` : ""}${String(n.reply||"").trim() ? `<span class="thxN3c">${sprite("orange","happy")}</span>` : ""}</div>`; }
-    function paint(){ raf = 0; if(gone()) return;
-      if(use2d) return paint2d();
-      W.style.transform = `translateZ(${cam}px)`; if(fogEl && endEl) fogEl.style.opacity = Math.max(0.15, Math.min(1, (items.length ? (endZ0 - cam - 300) / 1200 : 1))).toFixed(2);
-      let first = -1;
-      for(const it of items){ const d1 = it.z - cam, d2 = it.z2 - cam, show = (it.zn != null ? it.zn : it.z) - cam > -280 && d1 < HL.FAR + (it.end ? 400 : 0);   /* iPhone（Safari）遇到跨過眼睛的平面會整塊不畫：只畫整塊都在眼睛前面的（牆、地板切成 120 一段） */
-        for(const e of it.els){ if(show){ if(e.style.display) e.style.display = ""; if(it.note){ fill(e); e.style.opacity = d1 > 1500 ? Math.max(0, 1 - (d1 - 1500) / (HL.FAR - 1500)).toFixed(2) : ""; } }
-          else if(!e.style.display) e.style.display = "none"; }
-        if(it.note && first < 0 && d1 > -150) first = it.idx; }
-      const tot = list.length; if(tot){ const p = maxZ ? cam / maxZ : 1; $("thxBarI").style.height = Math.round(8 + p * 92) + "%";
-        $("thxCnt").textContent = cam < 30 ? `共 ${tot} 張便利貼` : `第 ${Math.min(tot, (first < 0 ? tot - 1 : first) + 1)} 張 / 共 ${tot} 張`; } }
-    // ---- 畫布版（iPhone）：自己把 3D 位置換算成畫面位置；牆和便利貼一條一條直的畫（直立的平面每一條的遠近都一樣，所以透視是對的） ----
-    let lastZ2 = 0, endZ2 = 0;
-    function mkTex(w, h, draw){ const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return c; }
-    function wrapTxt(g, t, maxW, maxL){ const out = []; let line = ""; for(const ch of [...t]){ if(g.measureText(line + ch).width > maxW && line){ out.push(line); line = ch; if(out.length >= maxL) break; } else line += ch; } if(out.length < maxL && line) out.push(line); return out; }
-    function noteTex(n){ const S = 2, w = HL.NW * S, h = HL.NH * S, c = THX_COL[thxCi(n)], id = +n.id || 0;
-      return mkTex(w, h, (g) => { g.fillStyle = c[1]; g.fillRect(4, 8, w - 4, h - 8); g.fillStyle = c[0]; g.fillRect(0, 4, w - 6, h - 10);
-        g.fillStyle = THX_TAPE[(id * 3) % 5]; g.globalAlpha = .85; g.fillRect(w / 2 - 46, 0, 92, 24); g.globalAlpha = 1;
-        g.fillStyle = "#4a3326"; g.font = `${28}px Cubic11, sans-serif`; g.textBaseline = "top";
-        const nm = String(n.name || "").trim() || "匿名喵友"; g.fillText(wrapTxt(g, nm, w - 34, 1)[0] || "", 16, 36);
-        g.fillStyle = "#5a3b2e"; g.font = `${22}px Cubic11, sans-serif`;
-        wrapTxt(g, String(n.wish || "").trim(), w - 34, 4).forEach((l, i) => g.fillText(l, 16, 78 + i * 30));
-        if(String(n.reply || "").trim()){ g.fillStyle = "#f28ba3"; g.fillRect(w - 34, h - 36, 8, 6); g.fillRect(w - 24, h - 36, 8, 6); g.fillRect(w - 36, h - 32, 22, 8); g.fillRect(w - 32, h - 24, 14, 6); g.fillRect(w - 28, h - 18, 6, 4); } }); }
-    function wallTex(){ const WH = HL.FY - HL.CY; return mkTex(200, WH, (g, w, h) => { g.fillStyle = "#c99a6b"; g.fillRect(0, 0, w, h);
-      g.fillStyle = "rgba(120,72,36,.35)"; for(let y = 4; y < h - 78; y += 9) for(let x = 4; x < w; x += 9) g.fillRect(x, y, 2, 2);
-      g.fillStyle = "#e9d6b6"; g.fillRect(0, 0, w, 12); g.fillStyle = "#8a5a3a"; g.fillRect(0, 12, w, 6);
-      g.fillStyle = "#8a5a3a"; g.fillRect(0, h - 78, w, 6); g.fillStyle = "#a8714a"; g.fillRect(0, h - 72, w, 72); g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(0, 0, 3, h); }); }
-    function build2d(){
-      const L = list.slice().reverse(), nBay = Math.ceil(L.length / 4);
-      lastZ2 = 40 + Math.max(0, nBay - 1) * HL.BAY + 120; endZ2 = lastZ2 + 260; endZ0 = endZ2; maxZ = Math.max(0, endZ2 - 420);
-      tex = tex || wallTex();
-      notes2 = L.map((n, i) => { const bay = Math.floor(i / 4), k = i % 4, right = k % 2 === 1, low = k >= 2;
-        const z = 40 + bay * HL.BAY + (right ? HL.BAY/2 : 0) + (low ? 26 : 0), y = low ? -28 : -152;
-        return { n, i, right, y, z0: z - HL.NW / 2, z1: z + HL.NW / 2, t: null }; });
-      endEl = { empty: !L.length };
-      cam = Math.min(cam, maxZ); resize2d(); paint();
-      $("thxCnt").textContent = L.length ? `共 ${L.length} 張便利貼` : "還沒有便利貼";
-    }
-    function resize2d(){ dpr = Math.min(2, window.devicePixelRatio || 1); const r = hall.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); cv.style.width = r.width + "px"; cv.style.height = r.height + "px"; }
-    function paint2d(){
-      if(!cv || !tex) return; const Wd = cv.width / dpr, Hd = cv.height / dpr; if(!Wd) return;
-      const g = cx2, F = 300, CX = Wd / 2, CY0 = Hd * 0.46, HW = HL.HW, TOP = HL.CY, BOT = HL.FY, NEAR = 24;
-      const dOf = z => 300 + z - cam, sx = (x, d) => CX + x * F / d, sy = (y, d) => CY0 + y * F / d;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
-      g.fillStyle = "#2b1d16"; g.fillRect(0, 0, Wd, Hd);
-      const dEnd = dOf(endZ2);
-      // 天花板、地板（梯形）
-      const quad = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
-      quad([[sx(-HW, NEAR), sy(TOP, NEAR)], [sx(HW, NEAR), sy(TOP, NEAR)], [sx(HW, dEnd), sy(TOP, dEnd)], [sx(-HW, dEnd), sy(TOP, dEnd)]], "#f3e2c4");
-      quad([[sx(-HW, NEAR), sy(BOT, NEAR)], [sx(HW, NEAR), sy(BOT, NEAR)], [sx(HW, dEnd), sy(BOT, dEnd)], [sx(-HW, dEnd), sy(BOT, dEnd)]], "#b9784a");
-      g.strokeStyle = "rgba(80,40,20,.35)"; g.lineWidth = 1.5;
-      for(let x = -HW + 50; x < HW; x += 50){ g.beginPath(); g.moveTo(sx(x, NEAR), sy(BOT, NEAR)); g.lineTo(sx(x, dEnd), sy(BOT, dEnd)); g.stroke(); }
-      for(let z = Math.ceil((cam - 300 + NEAR) / 80) * 80; dOf(z) < dEnd; z += 80){ const d = dOf(z); if(d < NEAR) continue; g.strokeStyle = "rgba(255,220,170,.14)"; g.beginPath(); g.moveTo(sx(-HW, d), sy(BOT, d)); g.lineTo(sx(HW, d), sy(BOT, d)); g.stroke(); }
-      for(let z = 60; z < endZ2; z += 200){ const d = dOf(z); if(d < NEAR + 20 || d > dEnd) continue; g.fillStyle = "rgba(255,249,216,.95)"; g.beginPath(); g.ellipse(CX, sy(TOP, d), 34 * F / d, 12 * F / d, 0, 0, Math.PI * 2); g.fill(); }
-      // 兩邊的牆：螢幕上一條一條往遠處畫
-      const WH = HL.FY - HL.CY;
-      const wall = side => { const xNear = sx(side * HW, NEAR), xFar = sx(side * HW, dEnd), step = 2;
-        for(let x = side < 0 ? Math.max(0, xNear) : Math.min(Wd, xNear); side < 0 ? x < xFar : x > xFar; x += side < 0 ? step : -step){
-          const d = side * HW * F / (x - CX); if(d < NEAR || d > dEnd) continue;
-          const u = ((d - 300 + cam) % 200 + 200) % 200, y0 = sy(TOP, d), y1 = sy(BOT, d);
-          g.drawImage(tex, Math.floor(u), 0, 1, WH, side < 0 ? x : x - step, y0, step + .6, y1 - y0); }
-        if(side > 0){ g.fillStyle = "rgba(0,0,0,.1)"; quad([[xNear, sy(TOP, NEAR)], [xFar, sy(TOP, dEnd)], [xFar, sy(BOT, dEnd)], [xNear, sy(BOT, NEAR)]], "rgba(0,0,0,.1)"); } };
-      wall(-1); wall(1);
-      // 盡頭的牆
-      { const x0 = sx(-HW, dEnd), x1 = sx(HW, dEnd), y0 = sy(TOP, dEnd), y1 = sy(BOT, dEnd), sc = F / dEnd;
-        g.drawImage(tex, 0, 0, 200, WH, x0, y0, x1 - x0, y1 - y0);
-        g.fillStyle = "#fff6d6"; g.fillRect(CX - 90 * sc, y0 + 90 * sc, 180 * sc, 120 * sc); g.strokeStyle = "#5a3b2e"; g.lineWidth = Math.max(1, 4 * sc); g.strokeRect(CX - 90 * sc, y0 + 90 * sc, 180 * sc, 120 * sc);
-        g.fillStyle = "#5a3b2e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `${Math.max(6, 20 * sc)}px Cubic11, sans-serif`;
-        g.fillText(endEl && endEl.empty ? "還沒有便利貼" : "走到盡頭了", CX, y0 + 135 * sc); g.font = `${Math.max(5, 12 * sc)}px Cubic11, sans-serif`; g.fillStyle = "#8a6a5a";
-        g.fillText(endEl && endEl.empty ? "第一張會是誰呢？" : "謝謝你們讓小窩繼續營業", CX, y0 + 170 * sc); }
-      // 便利貼：遠的先畫
-      const vis = notes2.filter(o => dOf(o.z1) > NEAR + 4 && dOf(o.z0) < HL.FAR + 300).sort((a, b) => dOf(b.z0) - dOf(a.z0));
-      let first = -1;
-      for(const o of notes2){ if(dOf(o.z0) > NEAR + 150){ first = o.i; break; } }
-      g.imageSmoothingEnabled = true;
-      for(const o of vis){ if(!o.t) o.t = noteTex(o.n); const side = o.right ? 1 : -1, X = side * (HW - 2);
-        const da = Math.max(NEAR, dOf(o.z0)), db = dOf(o.z1), tw = o.t.width, th = o.t.height;
-        const fade = da > 1500 ? Math.max(0, 1 - (da - 1500) / (HL.FAR - 1500)) : 1; if(fade <= 0) continue; g.globalAlpha = fade;
-        const xa = sx(X, da), xb = sx(X, db), n = Math.max(2, Math.ceil(Math.abs(xb - xa) / 2));
-        for(let k = 0; k < n; k++){ const xs = xa + (xb - xa) * k / n, xe = xa + (xb - xa) * (k + 1) / n, d = X * F / (((xs + xe) / 2) - CX);
-          const u = (d - dOf(o.z0)) / (HL.NW) * tw; if(u < 0 || u >= tw) continue;
-          g.drawImage(o.t, Math.floor(u), 0, Math.max(1, Math.ceil(tw / n)), th, Math.min(xs, xe), sy(o.y, d), Math.abs(xe - xs) + .6, HL.NH * F / d); }
-        { const ys = [sy(o.y, da), sy(o.y, db), sy(o.y + HL.NH, da), sy(o.y + HL.NH, db)]; o.box = [Math.min(xa, xb), Math.min(...ys), Math.max(xa, xb), Math.max(...ys), da]; } }
-      g.globalAlpha = 1;
-      notes2.forEach(o => { if(!vis.includes(o)) o.box = null; });
-      // 入口布條
-      { const d = dOf(-20); if(d > NEAR + 10){ const sc = F / d, w = 240 * sc, h = 52 * sc, x = CX - w / 2, y = sy(TOP + 34, d);
-        g.fillStyle = "#5a3b2e"; g.fillRect(x + 30 * sc, y - 30 * sc, 3 * sc, 30 * sc); g.fillRect(x + w - 33 * sc, y - 30 * sc, 3 * sc, 30 * sc);
-        g.fillStyle = "#8a5a3a"; g.fillRect(x - 4 * sc, y - 4 * sc, w + 8 * sc, h + 8 * sc); g.fillStyle = "#fff6d6"; g.fillRect(x, y, w, h);
-        g.fillStyle = "#5a3b2e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `${20 * sc}px Cubic11, sans-serif`; g.fillText("感謝走廊", CX, y + h * .42);
-        g.fillStyle = "#c46a4a"; g.font = `${10 * sc}px Cubic11, sans-serif`; g.fillText("THANK YOU", CX, y + h * .78); } }
-      if(fogEl) fogEl.style.opacity = Math.max(0.15, Math.min(1, (endZ0 - cam - 300) / 1200)).toFixed(2);
-      const tot = list.length; if(tot){ const p = maxZ ? cam / maxZ : 1; $("thxBarI").style.height = Math.round(8 + p * 92) + "%";
-        $("thxCnt").textContent = cam < 30 ? `共 ${tot} 張便利貼` : `第 ${Math.min(tot, (first < 0 ? tot - 1 : first) + 1)} 張 / 共 ${tot} 張`; }
-    }
-    if(window.__mock){ window.__thx2d = () => notes2.map(o => o.box); window.__thxHit = (x, y) => { const n = hit2d(x, y); return n ? n.name : null; }; }
-    function hit2d(px, py){ const r = cv.getBoundingClientRect(), x = px - r.left, y = py - r.top; let best = null;
-      for(const o of notes2){ const b = o.box; if(b && x >= b[0] && x <= b[2] && y >= b[1] - 6 && y <= b[3] + 6 && (!best || b[4] < best.box[4])) best = o; }
-      return best ? best.n : null; }
-    if(use2d){ let rt = 0; const ro = () => { clearTimeout(rt); rt = setTimeout(() => { if(gone() || !cv) return; resize2d(); paint(); }, 120); }; window.addEventListener("resize", ro);
-      if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { notes2.forEach(o => o.t = null); if(!gone()) paint(); }); }
-    const req = () => { if(!raf) raf = requestAnimationFrame(paint); };
-    const moveTo = z => { const nz = Math.max(0, Math.min(maxZ, z)); if(nz === cam) return false; cam = nz; req(); return true; };
-    // 慣性
-    let inertia = 0, walkT = 0; const meEl = $("thxMe");
-    const walking = () => { meEl.classList.add("walk"); clearTimeout(walkT); walkT = setTimeout(() => meEl.classList.remove("walk"), 260); };
-    function coast(){ inertia = 0; if(gone()) return; vel *= 0.94; if(Math.abs(vel) < 0.3) return; if(moveTo(cam + vel)) walking(); else vel = 0; inertia = requestAnimationFrame(coast); }
-    // 拖曳：往上滑往前走；點一下看便利貼
-    let pd = null;
-    hall.addEventListener("pointerdown", e => { if(e.button) return; cancelAnimationFrame(inertia); vel = 0;
-      pd = { y: e.clientY, x: e.clientX, y0: e.clientY, t: performance.now(), moved: false, tgt: e.target.closest(".thxN3"), id: e.pointerId }; });
-    hall.addEventListener("pointermove", e => { if(!pd || e.pointerId !== pd.id) return; const dy = e.clientY - pd.y, now = performance.now();
-      if(!pd.moved && Math.abs(e.clientY - pd.y0) + Math.abs(e.clientX - pd.x) > 8){ pd.moved = true; try{ hall.setPointerCapture(e.pointerId); }catch(_){}
-        const h = $("thxHint"); if(h) h.classList.add("off"); }
-      if(!pd.moved) return; const dz = -dy * 1.7; if(moveTo(cam + dz)) walking();
-      const dt = Math.max(8, now - pd.t); vel = vel * 0.6 + (dz / dt * 16) * 0.4; pd.y = e.clientY; pd.t = now; });
-    const up = e => { if(!pd || e.pointerId !== pd.id) return; const p = pd; pd = null;
-      if(!p.moved){ const n = use2d ? hit2d(p.x, p.y0) : (p.tgt && p.tgt._n);
-        /* 手機點一下：放開後瀏覽器還會補一個 click，如果馬上開視窗，那個 click 會點到視窗外面的暗處把視窗關掉 → 等 click 來了再開 */
-        if(n){ SFX.tap(); tapNote = n; clearTimeout(tapT); tapT = setTimeout(() => { if(tapNote){ const m = tapNote; tapNote = null; openNote(m); } }, 450); } return; }
-      if(performance.now() - p.t > 90) vel = 0; inertia = requestAnimationFrame(coast); };
-    let tapNote = null, tapT = 0;
-    hall.addEventListener("click", () => { if(!tapNote) return; clearTimeout(tapT); const m = tapNote; tapNote = null; setTimeout(() => openNote(m), 0); });
-    hall.addEventListener("pointerup", up); hall.addEventListener("pointercancel", e => { pd = null; });
-    hall.addEventListener("wheel", e => { e.preventDefault(); cancelAnimationFrame(inertia); if(moveTo(cam + e.deltaY * 1.4)) walking(); const h = $("thxHint"); if(h) h.classList.add("off"); }, { passive:false });
-    const onKey = e => { if(gone()){ document.removeEventListener("keydown", onKey); return; } if(e.target && /input|textarea/i.test(e.target.tagName)) return;
-      if(e.key === "ArrowUp" || e.key === "ArrowDown"){ e.preventDefault(); vel = e.key === "ArrowUp" ? 22 : -22; cancelAnimationFrame(inertia); inertia = requestAnimationFrame(coast); } };
-    document.addEventListener("keydown", onKey);
-    // ---- 看一張便利貼 ----
-    function openNote(n){ const o = modal(`<div class="thxBig">${thxNote(n, { preview:true, admin:isAdmin })}</div><button class="btn sub" id="thxBC" style="width:100%;margin-top:12px">回走廊</button>`, "thxModal");
-      o.querySelector("#thxBC").addEventListener("click", () => o.remove());
-      const te = o.querySelector("[data-te]"), td = o.querySelector("[data-td]");
-      if(te) te.addEventListener("click", () => { o.remove(); thxEdit(n); }); if(td) td.addEventListener("click", () => { o.remove(); thxDel(n); }); }
-    const load = async () => { try{ const r = await B.rpc("thanks_list"); if(gone()) return; list = Array.isArray(r) ? r : []; try{ localStorage.setItem("mw_thxN", String(list.length)); }catch(_){} build(); }
-      catch(e){ if(gone()) return; list = []; build(); $("thxCnt").textContent = "讀不到便利貼：" + thxErr(null, e); } };
-    // ---- 我有便利貼券 ----
-    function redeem(){ let col = Math.floor(Math.random() * 5), cur = {}, ok = true;
-      const o = modal(`<h3 style="text-align:center;margin:0 0 4px">寫一張便利貼</h3><div class="k" style="text-align:center;margin-bottom:8px">站長看過之後，就會貼上感謝走廊</div>
-        <div class="thxEdF">${thxForm(null, ["code","name","wish"])}</div><div class="thxPvT">便利貼的顏色</div>${thxColPick(col)}
-        <div class="thxPvT">預覽</div><div class="thxPv" id="thxRPv"></div><div class="thxRErr" id="thxRE"></div>
-        <div class="row" style="margin-top:10px"><button class="btn sub" id="thxRC">取消</button><button class="btn" id="thxRS">送出</button></div>`, "thxModal");
-      const pv = o.querySelector("#thxRPv"), sv = o.querySelector("#thxRS"), er = o.querySelector("#thxRE");
-      const draw = () => { pv.innerHTML = thxNote({ id: 1, name: cur.name, wish: cur.wish, color: col }, { preview:true, noDay:true }); sv.disabled = !ok || !String(cur.code||"").trim(); };
-      thxBindForm(o.querySelector(".thxEdF"), (val, good) => { cur = val; ok = good; er.textContent = ""; draw(); });
-      o.querySelectorAll("[data-col]").forEach(b => b.addEventListener("click", () => { col = +b.dataset.col; o.querySelectorAll("[data-col]").forEach(x => x.classList.toggle("on", x === b)); SFX.tap(); draw(); }));
-      o.querySelector("#thxRC").addEventListener("click", () => o.remove());
-      sv.addEventListener("click", async () => { if(sv.disabled) return; sv.disabled = true; er.textContent = "";
-        try{ const r = await B.rpc("thanks_redeem", { p_code: cur.code, p_name: cur.name, p_wish: cur.wish, p_color: col });
-          if(r && r.ok){ SFX.select(); o.remove(); await loadMine(); mine(true); return; }   /* 先讀到剛送出的那張再顯示（以前顯示的是舊的清單） */
-          er.textContent = thxErr(r); }
-        catch(e){ er.textContent = thxErr(null, e); }
-        sv.disabled = false; }); }
-    // ---- 我的便利貼 ----
-    let myList = [];
-    async function loadMine(){ try{ const r = await B.rpc("thanks_mine"); myList = Array.isArray(r) ? r : []; }catch(e){ myList = []; }
-      const b = $("thxMine"); if(b) b.hidden = !myList.length; }
-    function mine(justSent){
-      const o = modal(`${justSent ? `<div class="thxSent"><span>${sprite(me.cat||"orange","love")}</span><b>送出了！</b><i>站長看過之後，就會貼上感謝走廊</i></div>` : `<h3 style="text-align:center;margin:0 0 8px">我的便利貼</h3>`}
-        <div class="thxMyL">${myList.map(n => `<div class="thxMy"><div class="thxMyN">${thxNote(n, { preview:true, noDay:true })}</div><span class="thxTag ${(THX_ST[n.status]||THX_ST.wait)[1]}">${(THX_ST[n.status]||THX_ST.wait)[0]}</span></div>`).join("")}</div>
-        <button class="btn sub" id="thxMC" style="width:100%;margin-top:12px">好</button>`, "thxModal");
-      o.querySelector("#thxMC").addEventListener("click", () => o.remove()); }
-    $("thxRed").addEventListener("click", () => { SFX.tap(); redeem(); });
-    $("thxPay").addEventListener("click", () => { SFX.tap(); payOpen(); });
-    // ---- 贊助（update_102 pay_list）：兩個按鈕，海外喵友＝Ko-fi（網址付款），國內喵友＝之後開放 ----
-    async function payOpen(){
-      let L = []; try{ const r = await B.rpc("pay_list"); L = Array.isArray(r) ? r : []; }catch(e){ L = null; }
-      const isOver = x => /ko-?fi/i.test(String(x.label||"")) || /ko-fi\.com/i.test(String(x.url||""));
-      const over = (L || []).filter(x => isOver(x) && /^https:\/\//.test(String(x.url||""))), home = (L || []).filter(x => !isOver(x));
-      const o = modal(`<div class="payHd"><span>${sprite("calico","love")}</span><div><b>贊助喵喵小窩</b><i>謝謝你願意幫小窩！</i></div></div>
-        <div class="payWhy"><b>小窩為什麼需要贊助？</b>
-          <div class="pwI"><span>${icon("heart")}</span><p>喵喵小窩是兩個學生自己做、自己顧的，沒有公司、也沒有廣告。</p></div>
-          <div class="pwI"><span>${icon("star")}</span><p>為了讓大家不再卡、不用排隊，小窩搬到了自己租的主機，每個月都要付主機的錢。</p></div>
-          <div class="pwI"><span>${icon("bigpaw")}</span><p>贊助會全部用在主機和維持小窩運作；不贊助也能玩全部功能，不會有要付錢才能玩的東西。</p></div></div>
-        ${L === null ? `<div class="k" style="text-align:center;margin:10px 0">${esc(thxErr(null, "network"))}</div>` : ""}
-        <button class="payOpt over" id="payOver"${over.length ? "" : " disabled"}><span class="payIc">${PAY_IC.globe}</span><span class="payTx"><b>海外喵友</b><i>用 Ko-fi 贊助（信用卡、PayPal）</i></span>${over.length ? `<span class="payGo">▶</span>` : `<span class="paySoon">準備中</span>`}</button>
-        <button class="payOpt home" id="payHome"${home.length ? "" : " disabled"}><span class="payIc">${PAY_IC.home}</span><span class="payTx"><b>國內喵友</b><i>${home.length ? esc(home.map(x => x.label).join("、")) : "台灣的付款方式過幾天就開放"}</i></span>${home.length ? `<span class="payGo">▶</span>` : `<span class="paySoon">幾天後開放</span>`}</button>
-        <div class="payKid"><span>${sprite("pj","love")}</span><p>未滿 18 歲的喵友們，想贊助的心我們收到了，但還是希望等你們長大再支持我們喔！</p></div>
-        <div class="payNote">贊助完成後，站長會把「便利貼券」傳給你，就能在感謝走廊貼一張便利貼。<br>不記金額、也不排名，多少都是心意。</div>
-        <button class="btn sub" id="payX" style="width:100%;margin-top:10px">先不要</button>`, "thxModal payModal");
-      o.querySelector("#payX").addEventListener("click", () => o.remove());
-      o.querySelector("#payHome").addEventListener("click", () => { SFX.tap(); if(!home.length){ toast("國內的付款方式過幾天就開放，再等等喔"); return; } payList(home, "國內喵友"); });
-      o.querySelector("#payOver").addEventListener("click", () => { SFX.tap(); if(!over.length){ toast("海外的付款方式還在準備中"); return; } payList(over, "海外喵友"); });
-      function payList(items, title){
-        const box = o.querySelector(".cmBox");
-        box.innerHTML = `<div class="payHd"><span>${sprite(me.cat||"orange","happy")}</span><div><b>${esc(title)}</b><i>點下面的按鈕，會打開付款頁</i></div></div>
-          ${items.map(x => `<div class="payItem"><b>${esc(x.label)}</b>${x.note ? `<i>${esc(x.note)}</i>` : ""}${/^https:\/\//.test(String(x.url||"")) ? `<a class="btn payLink" href="${esc(x.url)}" target="_blank" rel="noopener">打開付款頁 ▶</a>` : `<div class="k">請用另一支手機掃描（QR code 畫面準備中）</div>`}</div>`).join("")}
-          <div class="payNote">付款時可以在留言寫上你在小窩的暱稱，站長比較好找到你、傳便利貼券給你。</div>
-          <div class="row" style="margin-top:10px"><button class="btn sub" id="payB">◀ 回上一步</button><button class="btn sub" id="payX2">關掉</button></div>`;
-        box.querySelector("#payX2").addEventListener("click", () => o.remove());
-        box.querySelector("#payB").addEventListener("click", () => { o.remove(); payOpen(); });
-        box.querySelectorAll(".payLink").forEach(a => a.addEventListener("click", () => SFX.select()));
-      }
-    }
-    $("thxMine").addEventListener("click", async () => { SFX.tap(); await loadMine(); mine(false); });
-    // ---- 站長：修改、撕掉 ----
-    function thxEdit(n){ if(!n) return; let col = thxCi(n);
-      const o = modal(`<h3 style="text-align:center">修改便利貼</h3><div class="thxEdF">${thxForm(n)}</div>${thxColPick(col)}<div class="thxPv" id="thxEPv"></div><div class="row" style="margin-top:10px"><button class="btn sub" id="thxEC">取消</button><button class="btn" id="thxES">存起來</button></div>`, "thxModal");
-      let cur = null, ok = true; const pv = o.querySelector("#thxEPv"), sv = o.querySelector("#thxES");
-      const draw = () => { pv.innerHTML = thxNote(Object.assign({}, n, cur, { color: col }), { preview: true }); sv.disabled = !ok; };
-      thxBindForm(o.querySelector(".thxEdF"), (val, good) => { cur = val; ok = good; draw(); });
-      o.querySelectorAll("[data-col]").forEach(b => b.addEventListener("click", () => { col = +b.dataset.col; o.querySelectorAll("[data-col]").forEach(x => x.classList.toggle("on", x === b)); draw(); }));
-      o.querySelector("#thxEC").addEventListener("click", () => o.remove());
-      sv.addEventListener("click", async () => { if(!ok) return; sv.disabled = true;
-        try{ const r = await B.rpc("admin_thanks_edit", { p_id: n.id, p_name: cur.name, p_wish: cur.wish, p_reply: cur.reply, p_color: col });
-          if(r && r.ok){ SFX.select(); toast("改好了"); o.remove(); load(); } else { toast(thxErr(r)); sv.disabled = false; if(r && r.error === "not_found"){ o.remove(); load(); } } }
-        catch(e){ toast(thxErr(null, e)); sv.disabled = false; } }); }
-    function thxDel(n){ if(!n) return;
-      const o = modal(`<div style="text-align:center"><div class="thxDelPv">${thxNote(n, { preview: true })}</div><b>確定撕掉這張便利貼嗎？</b><div class="k" style="margin-top:4px">撕掉就找不回來了</div>
-        <div class="row" style="margin-top:12px"><button class="btn sub" id="thxDC">先不要</button><button class="btn" id="thxDS">撕掉</button></div></div>`, "thxModal");
-      o.querySelector("#thxDC").addEventListener("click", () => o.remove());
-      o.querySelector("#thxDS").addEventListener("click", async e => { e.target.disabled = true;
-        try{ const r = await B.rpc("admin_thanks_delete", { p_id: n.id }); if(r && r.ok){ SFX.del ? SFX.del() : SFX.tap(); toast("撕掉了"); } else toast(thxErr(r)); }
-        catch(err){ toast(thxErr(null, err)); }
-        o.remove(); load(); }); }
-    // ---- 站長：管理（券、審核、自己貼） ----
-    async function pendCount(){ if(!isAdmin) return; try{ const r = await B.rpc("admin_thanks_pending"); const n = Array.isArray(r) ? r.length : 0, i = $("thxPend"); if(i) i.textContent = n ? n : ""; return r; }catch(e){ return null; } }
-    function admin(tab){
-      const o = modal(`<h3 style="text-align:center;margin:0 0 8px">感謝走廊・站長</h3><div class="thxTabs"><button data-tab="rev">等你看<i id="thxTP"></i></button><button data-tab="tk">便利貼券</button><button data-tab="add">自己貼</button></div><div id="thxAB"></div>
-        <button class="btn sub" id="thxAC" style="width:100%;margin-top:12px">關掉</button>`, "thxModal thxAdmM");
-      const box = o.querySelector("#thxAB"); o.querySelector("#thxAC").addEventListener("click", () => o.remove());
-      const tabs = o.querySelectorAll("[data-tab]"); tabs.forEach(b => b.addEventListener("click", () => { SFX.tap(); show(b.dataset.tab); }));
-      async function show(t){ tab = t; tabs.forEach(b => b.classList.toggle("on", b.dataset.tab === t)); box.innerHTML = `<div class="k" style="text-align:center;padding:16px">讀取中…</div>`;
-        if(t === "rev") return rev(); if(t === "tk") return tk(); return add(); }
-      async function rev(){ const r = await pendCount(), tp = o.querySelector("#thxTP"); if(tab !== "rev") return;
-        if(!Array.isArray(r)){ box.innerHTML = `<div class="k" style="text-align:center;padding:16px">${esc(thxErr(null, "function"))}</div>`; return; }
-        if(tp) tp.textContent = r.length ? r.length : "";
-        if(!r.length){ box.innerHTML = `<div class="thxSent sm"><span>${sprite("orange","sleep")}</span><b>沒有等你看的便利貼</b></div>`; return; }
-        box.innerHTML = r.map(n => `<div class="thxRev" data-rid="${n.id}"><div class="thxMyN">${thxNote(n, { preview:true })}</div>
-          <label class="thxF"><span>回 ta 的感謝語（可以空白）</span><input data-tf="reply" data-max="30" autocomplete="off"><i data-tc="reply">0/30</i></label>
-          <div class="row"><button class="btn sub" data-rno="${n.id}">退回</button><button class="btn" data-rok="${n.id}">通過</button></div></div>`).join("");
-        box.querySelectorAll(".thxRev").forEach(el => { const btn = el.querySelector("[data-rok]"); thxBindForm(el, (v, good) => { btn.disabled = !good; });
-          const go2 = async okv => { el.querySelectorAll("button").forEach(b => b.disabled = true);
-            try{ const x = await B.rpc("admin_thanks_review", { p_id: +el.dataset.rid, p_ok: okv, p_reply: el.querySelector("input").value });
-              if(x && x.ok){ SFX.select(); toast(okv ? "貼上走廊了！" : "退回了，ta 的券可以再用一次"); if(okv) load(); }
-              else toast(thxErr(x)); }
-            catch(e){ toast(thxErr(null, e)); }
-            rev(); };
-          btn.addEventListener("click", () => go2(true)); el.querySelector("[data-rno]").addEventListener("click", () => go2(false)); }); }
-      async function tk(){
-        box.innerHTML = `<div class="thxTkNew"><div id="thxTkF">${thxForm(null, ["memo"])}</div><button class="btn" id="thxTkB">產生一張便利貼券</button><div id="thxTkOut"></div></div><div class="thxTkL" id="thxTkL"></div>`;
-        thxBindForm(box.querySelector("#thxTkF"), (v, good) => { const b = box.querySelector("#thxTkB"); if(b) b.disabled = !good; });
-        box.querySelector("#thxTkB").addEventListener("click", async e => { const b = e.target; b.disabled = true;
-          try{ const r = await B.rpc("admin_thanks_ticket_new", { p_memo: box.querySelector('[data-tf="memo"]').value });
-            if(r && r.ok){ SFX.select(); const msg = `謝謝你贊助喵喵小窩！這是你的便利貼券：${r.code}\n打開喵喵小窩 → 設定 →「其他」→「感謝走廊」→ 按「用便利貼券」，就能寫一張便利貼貼在走廊上喔`;
-              box.querySelector("#thxTkOut").innerHTML = `<div class="thxCode">${esc(r.code)}</div><div class="k">複製下面這段私訊給 ta（券碼只能用一次）</div><div class="thxMsg">${esc(msg).replace(/\n/g,"<br>")}</div><button class="btn sub" id="thxCp" style="width:100%">複製這段話</button>`;
-              box.querySelector("#thxCp").addEventListener("click", async () => { try{ await navigator.clipboard.writeText(msg); toast("複製好了"); }catch(_){ toast("沒辦法自動複製，請長按選取"); } });
-              box.querySelector('[data-tf="memo"]').value = ""; list2(); }
-            else toast(thxErr(r)); }
-          catch(err){ toast(thxErr(null, err)); }
-          b.disabled = false; });
-        list2(); }
-      async function list2(){ const L = box.querySelector("#thxTkL"); if(!L) return;
-        let r; try{ r = await B.rpc("admin_thanks_tickets"); }catch(e){ L.innerHTML = `<div class="k">${esc(thxErr(null, e))}</div>`; return; }
-        if(!Array.isArray(r) || !r.length){ L.innerHTML = `<div class="k" style="text-align:center">還沒有發過券</div>`; return; }
-        const st = k => k.used_at ? ["已貼上","ok"] : k.status === "wait" ? ["等你看","wait"] : k.status === "no" ? ["退回了，可以再用","no"] : ["還沒用","new"];
-        L.innerHTML = `<div class="thxPvT">最近的券</div>` + r.map(k => { const s = st(k); return `<div class="thxTk"><b>${esc(k.code)}</b><span class="thxTkM">${esc(k.memo||"")}<i>${new Date(k.at).toLocaleDateString("zh-TW")}</i></span><span class="thxTag ${s[1]}">${s[0]}</span>${!k.used_at && !k.status ? `<button class="btn sub" data-tkd="${k.id}">作廢</button>` : ""}</div>`; }).join("");
-        L.querySelectorAll("[data-tkd]").forEach(b => b.addEventListener("click", async () => { b.disabled = true;
-          try{ const x = await B.rpc("admin_thanks_ticket_delete", { p_id: +b.dataset.tkd }); if(x && x.ok) toast("作廢了"); else toast(thxErr(x)); }catch(e){ toast(thxErr(null, e)); } list2(); })); }
-      function add(){ let cur = null, ok = true, col = 0;
-        box.innerHTML = `<div class="k" style="margin-bottom:6px">直接幫贊助的人貼（例如 ta 沒有用喵喵小窩）</div><div id="thxF">${thxForm()}</div>${thxColPick(col)}<div class="thxPvT">預覽</div><div class="thxPv" id="thxPv"></div><button class="btn" id="thxAdd" style="width:100%">貼上去</button>`;
-        const pv = box.querySelector("#thxPv"), ad = box.querySelector("#thxAdd");
-        const draw = () => { pv.innerHTML = thxNote({ id: 1, name: cur.name, wish: cur.wish, reply: cur.reply, color: col }, { preview: true, noDay:true }); ad.disabled = !ok; };
-        const F = thxBindForm(box.querySelector("#thxF"), (val, good) => { cur = val; ok = good; draw(); });
-        box.querySelectorAll("[data-col]").forEach(b => b.addEventListener("click", () => { col = +b.dataset.col; box.querySelectorAll("[data-col]").forEach(x => x.classList.toggle("on", x === b)); draw(); }));
-        ad.addEventListener("click", async () => { if(!ok) return; ad.disabled = true;
-          try{ const r = await B.rpc("admin_thanks_add", { p_name: cur.name, p_wish: cur.wish, p_reply: cur.reply });
-            if(r && r.ok){ if(col !== (r.id % 5)) try{ await B.rpc("admin_thanks_edit", { p_id: r.id, p_name: cur.name, p_wish: cur.wish, p_reply: cur.reply, p_color: col }); }catch(_){}
-              SFX.select(); toast("貼上去了！"); box.querySelectorAll("[data-tf]").forEach(i => i.value = ""); F.upd(); load(); }
-            else toast(thxErr(r)); }
-          catch(e){ toast(thxErr(null, e)); }
-          ad.disabled = false; }); }
-      show(tab || "rev"); }
-    if(isAdmin){ $("thxAdm").addEventListener("click", () => { SFX.tap(); admin(); }); pendCount(); }
-    load(); loadMine();
-    const obs = new MutationObserver(() => { if(gone()){ alive = false; obs.disconnect(); document.removeEventListener("keydown", onKey); cancelAnimationFrame(inertia); } });
-    obs.observe(v, { childList: true });
-  }
-  // ================= 聖誕節活動（12/15～12/26）：全站聖誕氣氛＋小窩共用聖誕樹（存檔 game_state「xmastree」，不用 SQL） =================
   const XM = { deco:"2026-12-08", start:"2026-12-15", end:"2026-12-26", viewEnd:"2027-01-10", perDay:2, slots:60 };
   const tpDay = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);   // 台灣日期
   const xmasPrev = () => (isAdmin || !!window.__mock) && store.get("mw_xmasPrev") === "1";   // 站長預覽（設定 → 其他）
@@ -2271,9 +1842,9 @@ const App = (function(){
       P.dataset.ready = "1";
       P.innerHTML = `<h3>選一個裝飾 <small>今天還可以掛 <b id="xmLeft">${left}</b> 個</small></h3>
         <div class="xmPick">${ORN_T.map(([k, nm]) => `<button data-ot="${k}" class="${k === pick ? "on" : ""}" title="${nm}"><svg viewBox="0 0 10 10" shape-rendering="crispEdges">${ornSvg(k)}</svg><i>${nm}</i></button>`).join("")}</div>
-        <label class="thxF"><span>想說的話（可以空白，掛在樹上大家都看得到）</span><input id="xmMsg" data-tf="m" data-max="20" autocomplete="off"><i data-tc="m">0/20</i></label>
+        <label class="cntF"><span>想說的話（可以空白，掛在樹上大家都看得到）</span><input id="xmMsg" data-tf="m" data-max="20" autocomplete="off"><i data-tc="m">0/20</i></label>
         <button class="btn xmGo" id="xmGo">選好了，點樹上的位置掛上去</button>`;
-      thxBindForm(P, (val, ok) => { $("xmGo").disabled = !ok; });
+      cntBindForm(P, (val, ok) => { $("xmGo").disabled = !ok; });
       P.querySelectorAll("[data-ot]").forEach(b => b.addEventListener("click", () => { pick = b.dataset.ot; store.set("mw_xmPick", pick); SFX.tap(); P.querySelectorAll("[data-ot]").forEach(x => x.classList.toggle("on", x === b)); }));
       $("xmGo").addEventListener("click", () => { SFX.tap(); placing = !placing; $("xmGo").textContent = placing ? "先不要掛" : "選好了，點樹上的位置掛上去"; draw(); if(placing) $("xmScene").scrollIntoView({ behavior: "smooth", block: "center" }); });
     };
@@ -5191,7 +4762,7 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
-      <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button><button class="btn sub" id="bThx">💌 感謝走廊</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button><a class="btn sub" href="about.html" style="text-decoration:none;color:inherit">📜 網站聲明</a></div>
+      <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button><a class="btn sub" href="about.html" style="text-decoration:none;color:inherit">📜 網站聲明</a></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 站長信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請站長幫忙，都可以寫給站長。</div></div>
         <div class="delNest">${isFam() && members.length > 2 ? `<button class="btn sub" id="bDelNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
         </div>`;
@@ -5234,7 +4805,6 @@ const App = (function(){
     });
     const pdg=$("pdg"); if(pdg){ pdg.addEventListener("click", ()=>showPushDiag(pdg)); showPushDiag(pdg); }
     const bpo=$("bPushOff"); if(bpo) bpo.addEventListener("click", async ()=>{ if(!confirm(isSolo() ? "確定要關掉通知嗎？關掉後記事提醒時間到了手機不會跳通知。" : "確定要關掉通知嗎？關掉後 ta 傳訊息時手機不會跳通知。")) return; bpo.disabled = true; SFX.tap(); await disablePush(); render(); });
-    const bthx=$("bThx"); if(bthx) bthx.addEventListener("click", ()=>{ SFX.tap(); go("thanks"); });
     const bsn=$("bSnow"); if(bsn) bsn.addEventListener("click", e=>{ const on = store.get("mw_snow")==="0"; store.set("mw_snow", on?"1":"0"); e.target.textContent = on?"下雪 開":"下雪 關"; SFX.tap(); xmasApply(); });
     const bxp=$("bXmPrev"); if(bxp) bxp.addEventListener("click", ()=>{ store.set("mw_xmasPrev", store.get("mw_xmasPrev")==="1"?"0":"1"); SFX.tap(); xmasApply(); render(); });
     const bqp=$("bQsPrev"); if(bqp) bqp.addEventListener("click", ()=>{ store.set("mw_qsPrev", store.get("mw_qsPrev")==="1"?"0":"1"); SFX.tap(); render(); toast(store.get("mw_qsPrev")==="1" ? "首頁會出現任務卡（只有站長看得到）" : "任務卡預覽關了"); });
@@ -5612,7 +5182,6 @@ const App = (function(){
     else if(route==="settings") viewSettings(v);
     else if(route==="party") viewParty(v);
     else if(route==="watch"){ const fb = $("famBan"); if(fb) fb.remove(); viewWatch(v); }
-    else if(route==="thanks") viewThanks(v);
     else if(route==="xmas") viewXmas(v);
     else if(route==="album"){ if(NO_MEDIA) viewHome(v); else viewAlbum(v); }
     else if(route==="game"){
