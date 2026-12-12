@@ -8,7 +8,8 @@ const COLS = [
   ["檸檬","#fff0b0","#efd36c"],["薄荷","#cdeedd","#9fd5bc"],["天空","#d2e6fb","#9fc4ec"],["薰衣草","#e2d8f6","#bcaee6"],
 ];
 const LOOK_N = ["歪草帽・破斗篷","住紙箱的日子","包紮好繼續討飯"];
-const FACE = { normal:"normal", happy:"happy", wave:"happy", sleep:"sleep", loaf:"sleep", curl:"sleep", love:"love", angry:"angry", cry:"cry", surprised:"surprised" };
+const FACE = { normal:"normal", happy:"happy", wave:"happy", sleep:"sleep", loaf:"sleep", curl:"sleep", love:"love", angry:"angry", cry:"cry", surprised:"surprised",
+  work:"normal", meeting:"normal", drive:"normal", busy:"surprised", eat:"happy", bath:"happy", out:"happy", game:"happy", charge:"sleep" };   // 狀態牌姿勢：底圖表情，道具由 Pix.propOverlay 疊
 const colOf = c => Math.max(1, Math.min(12, +String(c).slice(2) || 1));
 const cache = {};
 function rows(look, face){
@@ -55,15 +56,20 @@ const heart = () => (window.Pix && Pix.icon) ? Pix.icon("heart") : "";
 function live(el, c, o){
   o = o || {};
   const base = FACE[o.face] || "normal";
-  const lie = o.face === "curl" || o.face === "loaf";   // 睡著（不在線）：真的趴下捲起來，不坐著閉眼
-  if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && !!el._pc.lie === lie && el.querySelector(".pcL")){ if(el._pc.base !== base){ el._pc.base = base; if(!el._pc.busy && el._pc.setFace) el._pc.setFace(base); } return; }
+  const prop = window.Pix && Pix.ST_BASE && Pix.ST_BASE[o.face] ? o.face : null;   // 狀態道具（公事包、飯碗…）
+  const lie = o.face === "curl" || o.face === "loaf" || o.face === "charge";   // 睡著／充電中：真的趴下，不坐著閉眼
+  if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && !!el._pc.lie === lie && (!lie || el._pc.prop === prop) && el.querySelector(".pcL")){
+    if(el._pc.prop !== prop){ el._pc.prop = prop; if(el._pc.paint) el._pc.paint(); }
+    if(el._pc.base !== base){ el._pc.base = base; if(!el._pc.busy && el._pc.setFace) el._pc.setFace(base); } return; }
   if(el._pc) clearInterval(el._pc.tm);
-  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, base, lie: true, busy: 0, tm: 0 };
+  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, base, prop, lie: true, busy: 0, tm: 0 };
     el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, o.xm ? { xm: 1 } : null), o.face)}</span><span class="pcFx"></span></span>`; return; }
-  const S = el._pc = { c, xm: !!o.xm, base, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
-  el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(sprite(c, base, o.xm ? { xm: 1 } : null, 0), base)}</span><span class="pcFx"></span></span>`;
+  const S = el._pc = { c, xm: !!o.xm, base, prop, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
+  const withProp = svg => S.prop && window.Pix && Pix.propOverlay ? Pix.propOverlay(svg, c, S.prop) : svg;
+  el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(withProp(sprite(c, base, o.xm ? { xm: 1 } : null, 0)), base)}</span><span class="pcFx"></span></span>`;
   const L = el.querySelector(".pcL"), Bd = el.querySelector(".pcB"), Fx = el.querySelector(".pcFx");
-  const paint = () => { Bd.innerHTML = (o.wrap || (x => x))(sprite(c, S.face, o.xm ? { xm: 1 } : null, S.look), S.face); };
+  const paint = () => { Bd.innerHTML = (o.wrap || (x => x))(withProp(sprite(c, S.face, o.xm ? { xm: 1 } : null, S.look)), S.face); };
+  S.paint = paint;
   const setFace = f => { if(S.face !== f){ S.face = f; paint(); } };
   const swap = () => {
     if(S.busy) return; S.busy = 1;

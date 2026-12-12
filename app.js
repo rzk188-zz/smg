@@ -454,16 +454,17 @@ const App = (function(){
     const box = $("famTop"), duo = document.querySelector("#top .duo");
     if(!isFam()){ if(box) box.remove(); if(duo) duo.hidden = false; lastFamTop = ""; return; }
     const list = [{ user_id: me.uid, name: me.name || "我", cat: me.cat || "orange", me: true }].concat(others());
-    const k = (xmOn() ? "x" : "") + list.map(m => m.user_id + m.cat + m.name + (m.me || isOnline(m.user_id)) + (moodOf(m.user_id) || [""])[2]).join("|");
+    const k = (xmOn() ? "x" : "") + list.map(m => m.user_id + m.cat + m.name + (m.me || isOnline(m.user_id)) + (moodOf(m.user_id) || [""])[2] + ((statusOf(m.user_id) || {}).def || [""])[0]).join("|");
     if(duo) duo.hidden = true;
     let b = box; if(!b){ b = document.createElement("div"); b.id = "famTop"; document.getElementById("top").prepend(b); }
     if(k === lastFamTop) return; lastFamTop = k;
     b.className = "famTop n" + list.length;
-    b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id);
-      return `<div class="ftW"><div class="ftC ${i % 2 ? "bob2" : "bob"}" data-ft="${i}">${xmSprite(m.cat || "white", moodFace(m.user_id, on ? "normal" : "curl"))}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+    b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
+      const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
+      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${xmSprite(m.cat || "white", face)}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
     // 乞丐貓在家人模式最上面也會動、換裝
-    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: moodFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl") }, xmLive(c))); } });
+    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl") }, xmLive(c))); } });
   }
   function renderHeader(){
     famTopRender();
@@ -471,10 +472,12 @@ const App = (function(){
     const p = partner(); const here = p && isOnline(p.user_id);
     const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{});
     if(k!==lastHdr){ lastHdr=k;
-      const fMe = moodFace(me.uid,"normal"), fTh = p ? moodFace(p.user_id, here?"normal":"curl") : "normal";
+      const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
       const put = (el, c, f, o) => { if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f }, xmLive(c))); else { el._pc = null; el.innerHTML = xmSprite(c, f); } };
       put($("catMe"), me.cat||"orange", fMe);
       if(p) put($("catThem"), p.cat, fTh, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = sprite("white","normal",{soft:true}); }
+      $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
+      $("catThem").classList.toggle("bob2", fTh !== "curl" && fTh !== "loaf" && fTh !== "charge");
     }
     $("nmMe").textContent = me.name||"我";
     $("nmThem").textContent = p ? p.name : "???";
@@ -484,7 +487,8 @@ const App = (function(){
     const pm = p && moodOf(p.user_id), mm = moodOf(me.uid);
     const st=$("stThem"); const ps = p && statusOf(p.user_id);
     st.textContent = (!p ? "還沒加入" : ps && ps.def[0]!=="free" ? (here?"● ":"○ ")+ps.def[2]+ps.def[1] : here ? "● 在線" : "○ 睡著了") + (pm ? " "+pm[2] : ""); st.className = "st"+(here?" on":"");
-    const sm = document.querySelector("#top .who .st:not(#stThem)"); if(sm) sm.textContent = "● 你" + (mm ? " "+mm[2] : "");
+    const sm = document.querySelector("#top .who .st:not(#stThem)"), ms = statusOf(me.uid);
+    if(sm) sm.textContent = "● 你" + (ms && ms.def[0]!=="free" ? " "+ms.def[2]+ms.def[1] : "") + (mm ? " "+mm[2] : "");
     if(p){ if(wasOnline===false && here){ SFX.join(); toast(`${sprite(p.cat,"wave")} ${esc(p.name)} 上線了！`); } wasOnline = !!here; }
   }
 
@@ -632,7 +636,7 @@ const App = (function(){
   function famHtml(){
     const p = partner(), list = [{ user_id: me.uid, name: me.name || "我", cat: me.cat || "orange", me: true }].concat(others());
     return `<div class="famHd"><b>我們家</b><span>${list.length} / ${FAM_MAX} 人</span></div><div class="famRow">${list.map(m => { const on = m.me || isOnline(m.user_id), sel = p && m.user_id === p.user_id;
-      return `<button class="famCat${sel ? " sel" : ""}${m.me ? " me" : ""}" ${m.me ? "" : `data-bud="${esc(m.user_id)}"`}><span class="fcS">${sprite(m.cat || "white", m.me ? moodFace(me.uid, "normal") : moodFace(m.user_id, on ? "normal" : "curl"))}</span><b>${esc(m.me ? "我" : m.name)}</b><i class="${on ? "on" : ""}"></i>${sel ? `<em>一起玩</em>` : ""}</button>`; }).join("")}
+      return `<button class="famCat${sel ? " sel" : ""}${m.me ? " me" : ""}" ${m.me ? "" : `data-bud="${esc(m.user_id)}"`}><span class="fcS">${sprite(m.cat || "white", statusFace(m.user_id, on ? "normal" : "curl"))}</span><b>${esc(m.me ? "我" : m.name)}</b><i class="${on ? "on" : ""}"></i>${sel ? `<em>一起玩</em>` : ""}</button>`; }).join("")}
       ${list.length < FAM_MAX ? `<button class="famCat add" id="famAdd"><span class="fcS"><span class="fcPlus">+</span></span><b>邀請</b></button>` : ""}</div>
       ${others().length > 1 ? `<div class="k famTip">點家人的貓咪，就能換成跟 ta 一起玩雙人遊戲</div>` : ""}`;
   }
@@ -1975,7 +1979,7 @@ const App = (function(){
   // 聖誕帽直接畫進貓的圖裡（跟著貓一起動）。聖誕節期間壽星貓的派對帽、乞丐貓的草帽、睡衣小貓的睡帽先拿掉，換戴聖誕帽。
   // 座標是像素圖的格子（不含外框留白）：[帽緣中心 x, 帽緣 y, 寬, 旋轉, 外框留白, 左右翻]
   function xmHatSpec(c, kind){
-    const lie = kind === "curl" ? "curl" : kind === "loaf" ? "loaf" : "";
+    const lie = kind === "curl" ? "curl" : kind === "loaf" || kind === "charge" ? "loaf" : "";   // 充電中是趴著，聖誕帽戴在趴姿的頭上
     if(lie === "curl") return [9.5, 3.5, 10.5, 8, 3];   // 趴著的貓（含壽星/乞丐）帽子戴在趴姿的頭上
     if(lie === "loaf") return [19, 4, 10.5, 10, 3];
     if(Pix.isPc(c)) return [27.5, 9.5, 23, 10, 1];
@@ -3804,7 +3808,11 @@ const App = (function(){
     o.addEventListener("click", close); setTimeout(close, 4200);
   }
   // ---- status board (上班中 / 開會中 …) ----
-  const STATUSES = [["free","有空","🟢"],["work","上班中","💼"],["meeting","開會中","🗣️"],["drive","開車中","🚗"],["busy","忙碌中","⏳"],["eat","吃飯中","🍙"],["bath","洗澡中","🛁"],["sleep","睡覺中","🌙"],["out","出門中","🚶"],["game","打遊戲","🎮"]];
+  const STATUSES = [["free","有空","🟢"],["work","上班中","💼"],["meeting","開會中","🗣️"],["drive","開車中","🚗"],["busy","忙碌中","⏳"],["eat","吃飯中","🍙"],["bath","洗澡中","🛁"],["sleep","睡覺中","🌙"],["charge","充電中","🔋"],["out","出門中","🚶"],["game","打遊戲","🎮"]];
+  // 狀態牌 → 頂部場景貓姿勢（kind 見 pixel.js：wave 揮手、curl 捲著睡，其餘是表情＋道具）
+  const STATUS_FACE = { free:"wave", work:"work", meeting:"meeting", drive:"drive", busy:"busy", eat:"eat", bath:"bath", sleep:"curl", charge:"charge", out:"out", game:"game" };
+  // 場景姿勢優先看狀態牌；沒設定狀態才看心情，再來是在線／離線（fallback 由呼叫端給）
+  function statusFace(uid, fallback){ const s = statusOf(uid); return s ? (STATUS_FACE[s.def[0]] || fallback) : moodFace(uid, fallback); }
   const STATUS_BY = Object.fromEntries(STATUSES.map(x=>[x[0],x]));
   const GRACE = 3*3600e3;
   // returns {def, until, over} or null when nothing worth showing

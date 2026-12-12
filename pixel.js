@@ -376,7 +376,47 @@ function offSprite(kind, opts){
   if(vb.length === 4 && (kind === "loaf" || kind === "curl")){ dx = vb[0] + vb[2] - 25 - 1; dy = vb[1] + 0.5 + 1; }
   return sv.replace('</svg>', offWifi(dx, dy) + '</svg>');
 }
+// ---- 狀態牌姿勢：每個狀態一個專屬 kind（底圖表情＋道具），43 隻貓共用同一套道具疊上去 ----
+// free 有空＝揮手（wave）、sleep 睡覺中＝捲著睡（curl）用既有的；其餘在這裡補道具
+const ST_BASE = { work:"normal", meeting:"normal", drive:"normal", busy:"surprised", eat:"happy", bath:"happy", out:"wave", game:"happy", charge:"loaf" };
+const PROP_PAL = {O:'#5a3b2e',N:'#8a5a3a',n:'#b07a4a',Y:'#ffd35c',W:'#ffffff',E:'#2b1d18',s:'#8a97a8',G:'#7fd08a',g:'#3fae6a',B:'#a8dcff',K:'#ff8fab',P:'#9b8cf0'};
+const PROPS = {
+  work:    { at:"bottom", rows:["...OO....OO...","..O..OOOO..O..",".OOOOOOOOOOOO.","ONNNNNNNNNNNNO","ONnnnnnnnnnnNO","OOOOOOYYOOOOOO","ONNNNNNNNNNNNO",".OOOOOOOOOOOO."] },   // 公事包
+  meeting: { at:"topright", rows:[".OOOOOOOOOO.","OWWWWWWWWWWO","OWEOWEOWEWWO","OWWWWWWWWWWO",".OOOOOOOOOO.","..OO........","...O........"] },   // 對話泡泡
+  drive:   { at:"bottom", rows:["..OOOOOOOOO..",".OsssssssssO.","OsO.......OsO","OsO...O...OsO",".OsOOOOOOOsO.","..Os.....sO..","...OOOOOOO..."] },   // 方向盤
+  busy:    { at:"topright", rows:["..OOOOO..",".OYYYYYO.","OYOWWWOYO","OYWWOWWYO","OYWWEEWYO","OYWWWWWYO","OYOWWWOYO",".OYYYYYO.","..OOOOO.."] },   // 時鐘
+  eat:     { at:"bottom", rows:["..B...B...B...",".B...B...B....","..OOOOOOOOOO..",".OWWKWWKWWWO..","ONNNNNNNNNNNO.",".ONnnnnnnnnNO.","..OOOOOOOOOO.."] },   // 飯碗（冒熱氣）
+  bath:    { at:"top", rows:[".OO....OO....OO..","OWBO..OWWBO.OWBO.","OBBBO.OBBBOOBBBO.",".OOO...OOO..OOO..","..OO......OO....."] },   // 泡泡
+  out:     { at:"bottom", rows:["...OO..OO...","..O..OO..O..",".OOOOOOOOOO.","OGGGGGGGGGGO","OGgGGGGGGgGO","OGGGYYYYGGGO","OGGGGGGGGGGO",".OOOOOOOOOO."] },   // 出門包包
+  game:    { at:"bottom", rows:[".OOO......OOO.","OPPPOOOOOOPPPO","OPPEPPPPPPKPPO","OPPPPPPPPPBPPO",".OOPPPPPPPPOO.","..OO......OO.."] },   // 遊戲手把
+  charge:  { at:"charge", rows:[".OOOOOOOO....","OGGGGYGGO....","OGGGYYGGGOO..","OGGYYGGGGOO..","OGGYGGGGGOO..","OGGGGGGGO....",".OOOOOOOO...."] },   // 電池（趴著充電）
+};
+// 道具要疊在哪：依貓種的畫布比例算錨點（中心 x、腳底、頭頂、右緣、縮放）
+function propAnchor(c, vb, kind){
+  const [x0, y0, W, H] = vb;
+  let cx = .48, bottom = .88, top = .03, right = .97, s = W / 25;
+  if(isPc(c)){ cx = .48; bottom = .90; s = W / 24; }
+  else if(isBd(c)){ cx = .50; bottom = .97; s = W / 26; }
+  else if(isQn(c)){ cx = .50; bottom = .96; s = W / 28; }
+  else if(c === "pj"){ cx = .39; bottom = .84; s = W / 29; }
+  if(kind === "charge"){ top = .22; right = c === "off" ? .80 : .94; }   // 電池放在趴著的背右上方
+  if(c === "off" && (kind === "meeting" || kind === "busy")){ right = .82; top = .14; }   // 避開斷線喵右上角的 Wi-Fi
+  return { cx: x0 + W * cx, bottom: y0 + H * bottom, top: y0 + H * top, right: x0 + W * right, s };
+}
+function propOverlay(svg, c, kind){
+  const prop = PROPS[kind]; if(!prop || !svg) return svg;
+  const vb = (svg.match(/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/) || []).slice(1).map(Number);
+  if(vb.length < 4) return svg;
+  const a = propAnchor(c, vb, kind), rows = prop.rows, w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  const x = prop.at === "bottom" || prop.at === "top" ? a.cx - w * a.s / 2 : a.right - w * a.s;
+  const y = prop.at === "bottom" ? a.bottom - h * a.s : a.top;
+  let g = `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${a.s.toFixed(3)})" shape-rendering="crispEdges">`;
+  rows.forEach((row, ry) => [...row].forEach((ch, rx) => { const col = PROP_PAL[ch]; if(col) g += `<rect x="${rx}" y="${ry}" width="1.02" height="1.02" fill="${col}"/>`; }));
+  return svg.replace(/<\/svg>\s*$/, g + "</g></svg>");
+}
 function sprite(c, kind, opts){
+  if(ST_BASE[kind]){ const k0 = c + kind + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':'') + (opts&&opts.xm?'x':'');
+    return cache[k0] || (cache[k0] = propOverlay(sprite(c, ST_BASE[kind], opts), c, kind)); }
   if(c === "off"){ const k2 = "off" + kind + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':''); return cache[k2] || (cache[k2] = offSprite(kind, opts)); }
   c = COLORS.includes(c) || SPECIAL.includes(c) ? c : "orange";
   const xm = !!(opts && opts.xm);
@@ -478,4 +518,5 @@ ICON.cup = ["O.....O","OWWWWWO","OKKKKKO","OKWKKKO",".OKKKO.","..OKO..","...O...
 ICON.horn = ["........OO","......OOKO","....OOYYKO","OOOOYYYYKO","OKKYYYYYKO","OOOOYYYYKO","....OOYYKO","......OOKO","........OO"];
 ICON.snow = ["....O....",".O..O..O.","..O.O.O..","...OOO...","OOOOOOOOO","...OOO...","..O.O.O..",".O..O..O.","....O...."];   // 雪花（任務卡）
 ICON.yarn = ["..OOOOO..",".OKKWKKO.","OKWKKWKKO","OKKWKKWKO","OWKKWKKKO","OKWKKWKWO",".OKKWKKO.","..OOOOOO.","......OOO"];   // 毛線球
-const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2 };
+const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, propOverlay, ST_BASE };
+if(typeof window !== "undefined") window.Pix = Pix;   // poorcat.js 用 window.Pix 判斷（const 不會自動掛上 window，沒這行乞丐貓睡著趴下分支永遠不觸發）
