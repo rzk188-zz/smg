@@ -17,6 +17,7 @@ const App = (function(){
   // ---------- helpers ----------
   // 家人模式（最多 6 人）：partner() 是「現在一起玩的家人」（可以在上面點貓咪換人），其他模式就是另一個人
   const others = () => members.filter(m => m.user_id !== me.uid);
+  const isCreator = () => members.length > 0 && members[0].user_id === me.uid;   // 創立者＝最早加入的人（members 依 created_at 排序）
   let buddyId = null; try{ buddyId = localStorage.getItem("mw_buddy") || null; }catch(e){}
   const realPartner = () => { const o = others(); if(o.length < 2 || roomMode !== "family") return o[0] || null; return o.find(m => m.user_id === buddyId) || o[0]; };
   // 個人單人／多人畫面切換（設定頁）：只改這支手機看到的畫面，不改小窩共用的 roomMode、對方不受影響
@@ -2528,7 +2529,7 @@ const App = (function(){
         members = members.filter(x => x.user_id !== m.user_id);
         o.remove(); toast(`已經把「${esc(m.name || "對方")}」移出小窩了`); render();
       }catch(e){ console.error(e); b.disabled = false; b.textContent = "確定移除";
-        toast(/remove_member|function|schema/i.test(String(e && e.message || e)) ? "網站還沒設定好移除功能，請聯絡負責人" : "移除失敗，請檢查網路再試一次", 4000); }
+        toast(String(e && e.message || e).includes("not_creator") ? "只有創立小窩的人可以這樣做喔" : /remove_member|function|schema/i.test(String(e && e.message || e)) ? "網站還沒設定好移除功能，請聯絡負責人" : "移除失敗，請檢查網路再試一次", 4000); }
     });
   }
   function askDeleteNest(){
@@ -2551,7 +2552,7 @@ const App = (function(){
           o.querySelector(".cmBox").innerHTML = `<h3>小窩刪除了 🐾</h3><p>資料都清掉了，謝謝你們來玩！</p>`;
           setTimeout(()=>location.replace(location.pathname), 1800);
         }catch(e){ console.error(e); b.disabled = false; b.textContent = "確定刪除";
-          toast(String(e.message||e).includes("NEED_SQL") ? "網站還沒設定好刪除功能，請聯絡負責人" : "刪除失敗，請檢查網路再試一次", 4000); }
+          const em = String(e.message||e); toast(em.includes("not_creator") ? "只有創立小窩的人可以這樣做喔" : em.includes("family_leave_instead") ? "家裡人數多的時候不能刪掉整個小窩，可以用離開喔" : em.includes("NEED_SQL") ? "網站還沒設定好刪除功能，請聯絡負責人" : "刪除失敗，請檢查網路再試一次", 4000); }
       });
     });
   }
@@ -5132,8 +5133,8 @@ const App = (function(){
       ${lockBox()}
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
-        ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}</b><button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button></div>`).join("")}<div class="k">移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。</div></div>` : ""}
-        <div class="delNest">${roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
+        ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
+        <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
         </div>`;
     let pick = me.cat||"orange";
     const drawPk=()=>{ const pk=$("pk"); if(!pk) return; const star = SV.done || me.cat==="star" || PC.cats;
