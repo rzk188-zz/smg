@@ -589,7 +589,8 @@ const App = (function(){
   // ---------- Discord 等級同步（綁定後身分組跟著親密等級走）----------
   let dcStatus = null, dcSyncT = 0, dcLastLv = null;
   async function dcCall(action, payload){ try{ return await B.discord(action, payload); }catch(e){ return { error: String(e && e.message || e) }; } }
-  async function dcLoad(){ if(!dcStatus || dcStatus.error) dcStatus = await dcCall("status"); return dcStatus; }
+  // 未啟用/失敗不快取：下次進設定頁（或點重試）重新抓，後端剛開通不用重開頁面
+  async function dcLoad(force){ if(force || !dcStatus || dcStatus.error || !dcStatus.enabled) dcStatus = await dcCall("status"); return dcStatus; }
   async function dcSyncSoon(){
     const s = stateCache.moqi && stateCache.moqi.state; if(!s) return;
     const lv = lvOf(s.hearts || 0);
@@ -598,11 +599,15 @@ const App = (function(){
     const st = await dcLoad(); if(!st || !st.enabled || !st.linked) return;
     dcCall("sync").then(r=>{ if(r && r.ok) dcStatus.last_level = r.level; });
   }
-  async function dcPaint(){
+  async function dcPaint(force){
     const box = $("dcLinkBox"); if(!box) return;
-    const st = await dcLoad();
+    const st = await dcLoad(force);
     if(!box.isConnected) return;
-    if(!st || st.error || !st.enabled){ box.innerHTML = ""; return; }   // 還沒開放就不顯示
+    if(!st || st.error || !st.enabled){   // 不留白：顯示原因小字，點了清快取重抓 status
+      box.innerHTML = `<button class="btn sub" id="bDcRetry" style="font-size:13px">${st && !st.error ? "🐾 等級同步尚未開放，點此重試" : "🐾 等級同步載入失敗，點此重試"}</button>`;
+      box.querySelector("#bDcRetry").addEventListener("click", e=>{ e.target.disabled = true; e.target.textContent = "🐾 重新載入中…"; dcStatus = null; dcPaint(true); });
+      return;
+    }
     if(st.linked){
       box.innerHTML = `<div class="k">✅ 已綁定 Discord：<b>${esc(st.discord_name || "")}</b>，身分組會跟著親密等級自動換（現在 Lv${st.level}）。</div><button class="btn sub" id="bDcSync">🔄 馬上同步一次</button> <button class="btn sub" id="bDcUnlink">解除綁定</button>`;
       box.querySelector("#bDcSync").addEventListener("click", async e=>{ e.target.disabled = true;
