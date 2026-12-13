@@ -500,10 +500,17 @@ App.registerGame({
           ${pic}${x.tag ? `<em class="pdTag ${x.tag}">${x.tag==="i" ? "可互動" : "會動"}</em>` : ""}<b>${esc(x.n)}</b><small>${sub}</small>${x.d ? `<small class="pdD">${esc(x.d)}</small>` : ""}
           ${!ok && isAch(x) ? `<span class="pdBar"><i style="width:${Math.round(pc*100)}%"></i></span>` : ""}</button>`;
       }
+      // 分區：牆壁地板分開，飾品依部位、家具依擺放位置
+      const GROUPS = tab==="room" ? [["w","🧱 牆壁"],["fl","🪵 地板"],["r", curRoom==="yard" ? "🧺 野餐墊" : "🧶 地毯"]]
+        : tab==="a" ? [["hat","🎩 頭上"],["neck","🧣 脖子"],["face","👓 臉上"]]
+        : [["floor","🛋️ 地上"],["wall","🖼️ 牆上"],["window","🪟 窗邊"]];
+      const groupOf = x => tab==="room" ? x.k : tab==="a" ? x.slot : (x.slot||"").startsWith("wall") ? "wall" : (x.slot||"").startsWith("window") ? "window" : "floor";
       function draw(){
         const d = deco(), all = D.ITEMS.filter(inTab);
         const list = all.filter(x => filter==="own" ? owns(x,m) : filter==="buy" ? (!owns(x,m) && x.price) : filter==="ach" ? isAch(x) : true);
-        const cards = list.map(x => (cardHtml[x.id] = card(x, d))), FIRST = 24;
+        const secs = GROUPS.map(([g, gn]) => [gn, list.filter(x => groupOf(x)===g)]).filter(([, xs]) => xs.length);
+        const cards = secs.flatMap(([gn, xs]) => (secs.length>1 || tab!=="room" || curRoom!=="yard" ? [`<div class="pdSec">${gn}<small>${xs.filter(x=>owns(x,m)).length}/${xs.length}</small></div>`] : [])
+          .concat(xs.map(x => (cardHtml[x.id] = card(x, d))))), FIRST = 24;
         const nOwn = all.filter(x=>owns(x,m)).length;
         const keep = ov.querySelector(".pdBox") ? ov.querySelector(".pdBox").scrollTop : 0;
         ov.innerHTML = `<div class="pdBox">
