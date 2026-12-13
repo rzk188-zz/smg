@@ -146,6 +146,32 @@ async function questView(uid: string) {
   };
 }
 
+
+// 喵喵便利商店存檔（game_state game="store"，小窩共用一間店；欄位與 games/store.js norm 一致）
+const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee"];
+const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "sign", "table", "rug", "lamp", "poster"];
+const STORE_DECO = ["sign", "plant", "music", "neon"];
+const STORE_REG = ["r1", "r2", "r3", "r4"];
+function storeView(st: any) {
+  if (!st || typeof st !== "object") return null;
+  const num = (v: unknown) => Math.max(0, Math.floor(+(v as number) || 0));
+  const bag = (o: any) => Object.fromEntries(STORE_PROD.map((id) => [id, num(o?.[id])]));
+  return {
+    money: num(st.money), total: num(st.total), served: num(st.served),
+    lv: Math.min(5, Math.max(1, Math.floor(+st.lv || 1))),
+    staff: Math.min(3, Math.max(0, Math.floor(+st.staff || 0))),
+    petOn: !!st.petOn, opened: !!st.opened,
+    shelf: bag(st.shelf), storage: bag(st.storage),
+    deco: Object.fromEntries(STORE_DECO.map((id) => [id, !!st.deco?.[id]])),
+    letters: Array.isArray(st.letters) ? st.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l)) : [],
+    reg: Object.fromEntries(STORE_REG.map((id) => [id, num(st.reg?.[id])])),
+    regDone: Object.fromEntries(STORE_REG.map((id) => [id, !!st.regDone?.[id]])),
+    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40) : [],
+    layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
+    coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -234,7 +260,9 @@ Deno.serve(async (req) => {
       const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "pet").maybeSingle();
       const { data: stock } = await supabase.from("stock_acct").select("cash, trades, bail").eq("user_id", uid).maybeSingle();
       const { data: bday } = await supabase.from("user_bday").select("md").eq("user_id", uid).maybeSingle();
+      const { data: storeRow } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
       return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), coins: Math.floor(+(pet?.state?.coins) || 0),
+        store: storeView(storeRow?.state),
         stock: stock ? { cash: +stock.cash, trades: stock.trades || 0, bail: stock.bail || 0 } : null,
         bday: bday?.md || "" });
     }
@@ -357,6 +385,64 @@ Deno.serve(async (req) => {
       if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(md)) return json({ error: "bad_bday" }, 400);
       await supabase.from("user_bday").upsert({ user_id: uid, md, set_at: new Date().toISOString() }, { onConflict: "user_id" });
       return json({ ok: true, bday: md });
+    }
+
+    if (a === "store_set") {
+      // 便利商店是小窩共用存檔：用任一成員 uid 找到小窩，整份欄位覆寫（沒給的欄位保留原值）。
+      const uid = String(body.uid || "");
+      const m = await memberOf(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
+      const cur: any = row?.state && typeof row.state === "object" ? { ...row.state } : {};
+      const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
+      if (body.money !== undefined) cur.money = clamp(body.money, 99999999);
+      if (body.total !== undefined) cur.total = clamp(body.total, 999999999);
+      if (body.served !== undefined) cur.served = clamp(body.served, 999999999);
+      if (body.lv !== undefined) cur.lv = Math.min(5, Math.max(1, Math.floor(+body.lv || 1)));
+      if (body.staff !== undefined) cur.staff = Math.min(3, Math.max(0, Math.floor(+body.staff || 0)));
+      if (typeof body.petOn === "boolean") cur.petOn = body.petOn;
+      if (typeof body.opened === "boolean") cur.opened = body.opened;
+      if (body.coinGot !== undefined) cur.coinGot = clamp(body.coinGot, 100000);
+      for (const bagName of ["shelf", "storage"] as const) {
+        if (body[bagName] && typeof body[bagName] === "object") {
+          cur[bagName] = { ...(cur[bagName] || {}) };
+          for (const id of STORE_PROD) if (body[bagName][id] !== undefined) cur[bagName][id] = clamp(body[bagName][id], 9999);
+        }
+      }
+      if (body.deco && typeof body.deco === "object") {
+        cur.deco = { ...(cur.deco || {}) };
+        for (const id of STORE_DECO) if (typeof body.deco[id] === "boolean") cur.deco[id] = body.deco[id];
+      }
+      if (Array.isArray(body.letters)) cur.letters = body.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l));
+      if (body.reg && typeof body.reg === "object") {
+        cur.reg = { ...(cur.reg || {}) };
+        for (const id of STORE_REG) if (body.reg[id] !== undefined) cur.reg[id] = clamp(body.reg[id], 9999);
+      }
+      if (body.regDone && typeof body.regDone === "object") {
+        cur.regDone = { ...(cur.regDone || {}) };
+        for (const id of STORE_REG) if (typeof body.regDone[id] === "boolean") cur.regDone[id] = body.regDone[id];
+      }
+      if (body.clearOrders) cur.orders = [];
+      if (body.layout !== undefined) {
+        if (!Array.isArray(body.layout)) return json({ error: "bad_layout" }, 400);
+        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40).map((i: any, ix: number) => ({
+          id: String(i.id || "adm" + ix), type: i.type,
+          x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
+          r: ((+i.r || 0) % 360 + 360) % 360, sc: Math.min(1.7, Math.max(0.5, +i.sc || 1)), z: Math.floor(+i.z || 0),
+        }));
+        cur.layoutRev = Date.now();
+        // 布置被清空或少了收銀台/貨架就不能營業，跟遊戲內規則一致
+        const types = cur.layout.map((i: any) => i.type);
+        if (!types.includes("counter") || !types.some((x: string) => ["shelf", "fridge", "bakery", "ice", "coffee"].includes(x))) cur.opened = false;
+      }
+      cur.v2empty = 1; // 避免遊戲 norm 把後台設好的布置當新店清空
+      cur.adminRev = Date.now(); // 遊戲端看到 adminRev 變新會採用後台版本，不會被在線存檔蓋掉
+      cur.lastAt = Date.now();
+      const { error } = await supabase.from("game_state").upsert(
+        { couple_id: m.couple_id, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
+        { onConflict: "couple_id,game" });
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, store: storeView(cur) });
     }
     if (a === "quest_view") return json(await questView(String(body.uid || "")));
     return json({ error: "bad_action" }, 400);

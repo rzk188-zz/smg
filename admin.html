@@ -103,6 +103,10 @@ for (let i = 1; i <= 12; i++) CATS["pc" + i] = "乞丐貓 " + i;
 const ALL_CATS = ["orange","white","calico","black","gray","cow","siamese","tabby","milktea","blue","pink","off","star","pj","qn1","qn2","qn3","qn4","qn5","qn6","q2star","q2rainbow","q2game","q2gold",...Array.from({length:9},(_,i)=>"bd"+(i+1)),...Array.from({length:12},(_,i)=>"pc"+(i+1))];
 const GRANT_CATS = ["star","pj","qn","q2star","q2rainbow","q2game","q2gold",...Array.from({length:9},(_,i)=>"bd"+(i+1)),...Array.from({length:12},(_,i)=>"pc"+(i+1))];
 const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
+const STORE_PROD = [["milk","🥛 鮮奶"],["bread","🍞 菠蘿麵包"],["onigiri","🍙 鮭魚飯糰"],["drink","🥤 氣泡飲"],["pudding","🍮 布丁"],["fishcan","🐟 鮪魚罐罐"],["cake","🍰 草莓蛋糕"],["coffee","☕ 貓掌咖啡"]];
+const STORE_FURN = {shelf:"零食貨架",fridge:"飲料冷藏櫃",bakery:"麵包玻璃櫃",ice:"冰品櫃",coffee:"咖啡機台",counter:"收銀台",plant:"盆栽",sign:"霓虹招牌",table:"休閒桌椅",rug:"貓掌地毯",lamp:"暖光吊燈",poster:"門口立牌"};
+const STORE_DECO = [["sign","🪧 霓虹招牌"],["plant","🪴 門口盆栽"],["music","🎵 店內音樂"],["neon","🌈 彩虹燈條"]];
+const STORE_REG = [["r1","奶茶阿姨"],["r2","飯糰控阿橘"],["r3","布丁公主"],["r4","夜貓咖啡控"]];
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
 async function api(action, extra = {}) {
   const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": KEY, "apikey": CFG.SUPABASE_ANON_KEY || "", "Authorization": "Bearer " + (CFG.SUPABASE_ANON_KEY || "") }, body: JSON.stringify({ action, ...extra }) });
@@ -278,6 +282,7 @@ async function loadDetail(uid, box) {
     <div style="margin-top:10px"><b class="small">雪之女王喵進度</b> <span class="small">${d.qn.got ? "已領取（顏色 " + d.qn.got + "）" : "未領取"}・傳訊息 ${d.qn.p.text}/${d.qn.need.text}・貼圖 ${d.qn.p.sticker}/${d.qn.need.sticker}（這兩項由伺服器數訊息，不能改）</span><div class="qgrid">
       ${qnrows.map(([t, label]) => `<div class="small">${label}（目標 ${d.qn.need[t]}）<div class="row"><input data-qn="${t}" type="number" min="0" max="${d.qn.need[t]}" value="${d.qn.p[t]}" style="width:70px;padding:4px 6px"><button class="btn sub" data-qnset="${t}" style="padding:4px 10px">設定</button></div></div>`).join("")}
     </div></div>
+    ${storeHtml(d.store)}
   </div>`;
   const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
   box.querySelector("[data-savenm]").addEventListener("click", async () => {
@@ -316,8 +321,107 @@ async function loadDetail(uid, box) {
     try { await api("qn_set", { uid, task: t, value: +box.querySelector(`[data-qn="${t}"]`).value || 0 }); loadDetail(uid, box); }
     catch (e) { alert("失敗：" + e.message); }
   }));
+  box.querySelectorAll("[data-st-layout]").forEach(b => b.addEventListener("click", () => {
+    const ta = box.querySelector('[data-st="layoutJson"]');
+    if (!ta) return;
+    if (b.dataset.stLayout === "clear") {
+      if (!confirm("確定要清空便利商店布置嗎？按儲存後店面會變回空的、未開店。")) return;
+      ta.value = "[]";
+    } else {
+      ta.value = JSON.stringify([
+        { id: "counter", type: "counter", x: 81, y: 84, r: 0, sc: 1, z: 5 },
+        { id: "d-shelf", type: "shelf", x: 16, y: 38, r: 0, sc: 1, z: 2 },
+        { id: "d-fridge", type: "fridge", x: 15, y: 62, r: 0, sc: 1, z: 3 },
+        { id: "d-bakery", type: "bakery", x: 82, y: 44, r: 0, sc: 1, z: 2 },
+        { id: "d-plant", type: "plant", x: 90, y: 22, r: 0, sc: 0.8, z: 1 },
+        { id: "d-rug", type: "rug", x: 46, y: 88, r: 0, sc: 1, z: 0 },
+      ]);
+    }
+    say("[data-st-msg]", '<span class="small">布置已填好，按「儲存便利商店」才會生效</span>');
+  }));
+  const stSave = box.querySelector("[data-st-save]");
+  if (stSave) stSave.addEventListener("click", async () => {
+    const g = sel => box.querySelector(sel);
+    let layout;
+    try { layout = JSON.parse(g('[data-st="layoutJson"]').value || "[]"); }
+    catch (e) { say("[data-st-msg]", '<span class="err">布置 JSON 格式不對，沒有儲存</span>'); return; }
+    const bag = attr => Object.fromEntries(STORE_PROD.map(([id]) => [id, +g(`[data-st-${attr}="${id}"]`).value || 0]));
+    const payload = {
+      uid,
+      money: +g('[data-st="money"]').value || 0,
+      total: +g('[data-st="total"]').value || 0,
+      served: +g('[data-st="served"]').value || 0,
+      coinGot: +g('[data-st="coinGot"]').value || 0,
+      lv: +g('[data-st="lv"]').value || 1,
+      staff: +g('[data-st="staff"]').value || 0,
+      petOn: g('[data-st="petOn"]').checked,
+      opened: g('[data-st="opened"]').checked,
+      clearOrders: g('[data-st="clearOrders"]').checked,
+      letters: ["M", "E", "O", "W"].filter(l => g(`[data-st-letter="${l}"]`).checked),
+      shelf: bag("shelf"), storage: bag("storage"),
+      deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, g(`[data-st-deco="${id}"]`).checked])),
+      reg: Object.fromEntries(STORE_REG.map(([id]) => [id, +g(`[data-st-reg="${id}"]`).value || 0])),
+      regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, g(`[data-st-regdone="${id}"]`).checked])),
+      layout,
+    };
+    stSave.disabled = true;
+    try {
+      await api("store_set", payload);
+      say("[data-st-msg]", '<span class="ok">便利商店已儲存</span>');
+      loadDetail(uid, box);
+    } catch (e) {
+      say("[data-st-msg]", '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒更新，請重新部署 admin 函式" : e.message) + "</span>");
+      stSave.disabled = false;
+    }
+  });
 }
 
+
+
+function storeHtml(s) {
+  if (s === undefined) return `<div style="margin-top:10px"><b class="small">🏪 喵喵便利商店</b><p class="small err">後台函式還沒更新，重新部署 admin 函式後這裡就能編輯便利商店資料。</p></div>`;
+  const v = s || { money: 0, total: 0, served: 0, lv: 1, staff: 0, petOn: false, opened: false, shelf: {}, storage: {}, deco: {}, letters: [], reg: {}, regDone: {}, layout: [], coinGot: 0, orders: 0 };
+  const layoutCount = {};
+  (v.layout || []).forEach(i => { layoutCount[i.type] = (layoutCount[i.type] || 0) + 1; });
+  const layoutTxt = Object.entries(layoutCount).map(([k, n]) => (STORE_FURN[k] || k) + "×" + n).join("、") || "空店面（還沒布置）";
+  return `<div style="margin-top:10px;border-top:2px dashed #e3cfba;padding-top:8px">
+    <b class="small">🏪 喵喵便利商店（整個小窩共用一間店）</b>
+    ${s ? "" : '<p class="small">這個小窩還沒開過便利商店，下面設定後會直接幫他建好存檔。</p>'}
+    <div class="row" style="margin-top:6px">
+      <label class="small">💰 金錢 <input data-st="money" type="number" min="0" value="${v.money}" style="width:100px;padding:4px 6px"></label>
+      <label class="small">店面等級 <select data-st="lv" style="width:auto;padding:4px 6px">${[1,2,3,4,5].map(n => `<option value="${n}" ${v.lv === n ? "selected" : ""}>Lv${n}</option>`).join("")}</select></label>
+      <label class="small">店員貓 <select data-st="staff" style="width:auto;padding:4px 6px">${[0,1,2,3].map(n => `<option value="${n}" ${v.staff === n ? "selected" : ""}>${n} 位</option>`).join("")}</select></label>
+      <label class="small"><input type="checkbox" data-st="petOn" ${v.petOn ? "checked" : ""} style="width:auto"> 🐾 寵物駐店</label>
+      <label class="small"><input type="checkbox" data-st="opened" ${v.opened ? "checked" : ""} style="width:auto"> 🏪 已開店營業</label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label class="small">累計營收 <input data-st="total" type="number" min="0" value="${v.total}" style="width:110px;padding:4px 6px"></label>
+      <label class="small">服務客人數 <input data-st="served" type="number" min="0" value="${v.served}" style="width:90px;padding:4px 6px"></label>
+      <label class="small">今日已領貓幣 <input data-st="coinGot" type="number" min="0" value="${v.coinGot}" style="width:70px;padding:4px 6px"></label>
+      <span class="small">狂熱字母 ${["M","E","O","W"].map(l => `<label><input type="checkbox" data-st-letter="${l}" ${(v.letters || []).includes(l) ? "checked" : ""} style="width:auto">${l}</label>`).join(" ")}</span>
+      <span class="small">訂貨中 ${v.orders || 0} 筆 <label><input type="checkbox" data-st="clearOrders" style="width:auto"> 清空訂單</label></span>
+    </div>
+    <div style="margin-top:8px"><b class="small">貨架庫存／倉庫庫存</b><div class="qgrid">
+      ${STORE_PROD.map(([id, n]) => `<div class="small">${n}<div class="row"><label>貨架 <input data-st-shelf="${id}" type="number" min="0" value="${(v.shelf || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label>倉庫 <input data-st-storage="${id}" type="number" min="0" value="${(v.storage || {})[id] || 0}" style="width:64px;padding:4px 6px"></label></div></div>`).join("")}
+    </div></div>
+    <div class="row" style="margin-top:8px"><b class="small">裝飾</b>
+      ${STORE_DECO.map(([id, n]) => `<label class="small"><input type="checkbox" data-st-deco="${id}" ${(v.deco || {})[id] ? "checked" : ""} style="width:auto"> ${n}</label>`).join("")}
+    </div>
+    <div style="margin-top:8px"><b class="small">熟客任務</b><div class="qgrid">
+      ${STORE_REG.map(([id, n]) => `<div class="small">${n}<div class="row"><label>進度 <input data-st-reg="${id}" type="number" min="0" value="${(v.reg || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label><input type="checkbox" data-st-regdone="${id}" ${(v.regDone || {})[id] ? "checked" : ""} style="width:auto"> 已完成</label></div></div>`).join("")}
+    </div></div>
+    <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/40 件）</b>
+      <p class="small" style="margin:4px 0">${esc(layoutTxt)}</p>
+      <div class="row">
+        <button class="btn sub" data-st-layout="preset" style="padding:4px 10px">套用預設布置</button>
+        <button class="btn sub" data-st-layout="clear" style="padding:4px 10px">清空布置（變回空店面）</button>
+      </div>
+      <p class="small" style="margin:4px 0">進階：直接改布置 JSON（type/x/y/r/sc/z），按下面「儲存便利商店」一起送出；清空或少了收銀台/貨架會自動變未開店。</p>
+      <textarea data-st="layoutJson" rows="4" style="font-size:12px">${esc(JSON.stringify(v.layout || []))}</textarea>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn mint" data-st-save>💾 儲存便利商店</button><span class="small" data-st-msg></span></div>
+  </div>`;
+}
 
 async function loadFb() {
   const el = $("v-fb"); el.innerHTML = '<div class="box">讀取中…</div>';

@@ -126,13 +126,13 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, v2empty:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, v2empty:0, adminRev:0 }, st);
   PROD.forEach(p=>{ s.shelf[p.id] = Math.max(0, Math.floor(s.shelf[p.id]||0)); s.storage[p.id] = Math.max(0, Math.floor(s.storage[p.id]||0)); });
   if(!st.shelf) { s.shelf.milk = 6; s.shelf.bread = 6; s.shelf.onigiri = 6; }   // 新店開張先上架一點
   s.lv = Math.min(5, Math.max(1, s.lv||1)); s.staff = Math.min(3, Math.max(0, s.staff||0));
   s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]) : [];
   s.letters = Array.isArray(s.letters) ? s.letters.filter(l=>LETTERS.includes(l)) : [];
-  s.layoutRev = Math.max(0, +s.layoutRev || 0);
+  s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0);
   s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
@@ -331,7 +331,7 @@ App.registerGame({
     async function save(now){
       if(!dirty && !now) return; dirty = false;
       const snap = clone(s); snap.lastAt = Date.now();
-      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.layoutRev > snap.layoutRev){ snap.layout = cur.layout; snap.layoutRev = cur.layoutRev; } if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()) return undefined; snap.owner = me(); return snap; });
+      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.adminRev > (snap.adminRev||0)) return cur; if(cur.layoutRev > snap.layoutRev){ snap.layout = cur.layout; snap.layoutRev = cur.layoutRev; } if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()) return undefined; snap.owner = me(); return snap; });
         if(ns) s = norm(clone(ns)); }catch(e){}
     }
     const mark = () => { dirty = true; if(Date.now()-saveT > 6000){ saveT = Date.now(); save(); } };
@@ -680,7 +680,7 @@ App.registerGame({
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     }
     const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s) return;
-      const ns = norm(clone(st)); if(st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev)){ s = ns; shell(); } }) : null;
+      const ns = norm(clone(st)); if(ns.adminRev > (s.adminRev||0) || (st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev))){ s = ns; shell(); } }) : null;
     this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); if(store3d){ store3d.unmount(); store3d = null; } save(true); };
   },
   unmount(){ if(this._stop) this._stop(); }
