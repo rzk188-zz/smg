@@ -679,16 +679,16 @@ App.registerGame({
       timer = setInterval(tick, 900);
       (function loop(){ if(!alive) return; spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })();
     }
-    // 🔒 密碼鎖：輸入正確密碼才載入店面（解鎖記在這次瀏覽 session，關掉重開要再輸入）
-    if(sessionStorage.getItem("mw_store_unlock") === LOCK_HASH){ startGame(); }
-    else {
+    // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入店面（不記住解鎖，避免看起來像沒鎖）
+    try{ sessionStorage.removeItem("mw_store_unlock"); }catch(e){}
+    {
       if(!document.getElementById("stCss")){ const st = document.createElement("style"); st.id = "stCss"; st.textContent = CSS; document.head.appendChild(st); }
       el.innerHTML = `<div class="box stLock"><div class="cat">${sprite("orange","loaf")}</div>
         <h3>🔒 喵喵便利商店</h3><p style="color:#9a7a84">這間店還在準備中，輸入密碼才能進去查看</p>
         <input id="stPw" type="password" placeholder="輸入密碼" autocomplete="off">
         <div class="err" id="stPwErr"></div><button id="stPwGo">開門進店 🏪</button></div>`;
       const tryPw = async () => { const v = el.querySelector("#stPw").value;
-        if(await sha256(v) === LOCK_HASH){ sessionStorage.setItem("mw_store_unlock", LOCK_HASH); SFX.level && SFX.level(); startGame(); }
+        if(await sha256(v) === LOCK_HASH){ SFX.level && SFX.level(); startGame(); }
         else { el.querySelector("#stPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
       el.querySelector("#stPwGo").addEventListener("click", tryPw);
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
