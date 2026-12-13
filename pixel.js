@@ -486,6 +486,41 @@ function hatOverlay(svg, c, kind, hat){
 
 // ---- 貓咪換裝・服飾（紅圍巾／圓框眼鏡／毛衣／睡衣）：三部位可同時穿，與帽子共存 ----
 // 疊加順序：衣服 → 圍巾 → 眼鏡 → 帽子 → 狀態道具
+// 睡姿衣服：不是蓋毯子，而是穿在身上——領口貼著脖子、袖子包住前腳上半部，
+// 下擺沿著趴著/捲著的身體輪廓收邊，頭、腳掌和尾巴都露在衣服外。
+// A 主色、a 深色紋路、C 領口/袖口/下擺、D 小圖案；毛衣和睡衣共用衣型、換配色。
+const LIE_CLOTHES = {
+  loaf: [   // 趴著：頭在右邊，領口和袖子在右側，後背往左收成圓弧
+    "......OOOOOOOOOOOO......",
+    "....OOAAAAAAAAAAAAAAOO..",
+    "...OAAaAAaAAaAAaAAAACCO.",
+    "..OAAAAAAAAAAAAAAAAACCO.",
+    ".OAaAAaAAaAAaAAaAAACO...",
+    "OAADAAAAADAAAAAAAO....",
+    "OAAAAAAAAAAAAAAAAAOAAO..",
+    "OAAaAAaAAaAAaAAaAAOAAO..",
+    ".OAAAAAAAAAAAAAAAAOAAO..",
+    ".OAaAAaAAaAAaAAaAAOCCO..",
+    ".OAAAAAAAAAAAAAAAAOCCO..",
+    "..OaAaAaAaAaAaAaAaAOOOO.",
+    "..OCCCCCCCCCCCCCCCO.....",
+    "...OOOOOOOOOOOOOOO......"],
+  curl: [   // 捲著：頭在左邊，領口在左上，袖子垂在左下，身體往右捲成圓弧
+    "........OOOOOOOOOO......",
+    "......OOAAAAAAAAAAOO....",
+    ".......OCCaAAaAAaAAAAAO.",
+    "......OCAAAAAAAAAAAAAAO.",
+    ".....OAAAAAAAAAAAAAAAACO",
+    "....OAAADAAAAADAAAAAAAAO",
+    "....OAAaAAaAAaAAaAAAAAAO",
+    "..OOOAAAAAAAAAAAAAAAAAAO",
+    ".OAAAOAAaAAaAAaAAaAAAAAO",
+    ".OCCCOaAaAaAaAaAaAaAAAO.",
+    "..OOOOCCCCCCCCCCCCCCCO...",
+    "....OCCCCCCCCCCCCCCCO...",
+    ".....OOOOOOOOOOOOOOO....",
+    "........................"],
+};
 const OUTFITS = {
   neck: { scarf: { name:"紅圍巾", w:17, pal:{O:'#4a3428',R:'#e2574c',r:'#b8323f'}, rows:[
     ".OOOOOOOOOOOOOOO.","ORrRRrRRrRRrRRrRO",".OOOOOOOOOOOOOOO.",
@@ -493,18 +528,12 @@ const OUTFITS = {
   glasses: { round: { name:"圓框眼鏡", w:17, pal:{O:'#4a3428'}, rows:[
     ".OOOO.......OOOO.","O....O.....O....O","O....OOOOOOO....O","O....O.....O....O",".OOOO.......OOOO."] } },
   clothes: {
-    sweater: { name:"毛衣", w:16, pal:{O:'#4a3428',T:'#3fb8a8',t:'#2f9484',W:'#fffaf2'}, rows:[
+    sweater: { name:"毛衣", w:16, pal:{O:'#4a3428',T:'#3fb8a8',t:'#2f9484',W:'#fffaf2',A:'#3fb8a8',a:'#2f9484',C:'#fffaf2',D:'#fffaf2'}, rows:[
       ".OOOOOOOOOOOOOO.","OTtTTtTTtTTtTTTO","OTTTTTTTTTTTTTTO","OWWWWWWWWWWWWWWO","OTTTTTTTTTTTTTTO",".OOOOOOOOOOOOOO."],
-      blanket:[   // 睡姿（趴著/捲著）蓋身上的完整毯子版，不壓扁
-      ".OOOOOOOOOOOOOO.","OTtTTtTTtTTtTTTO","OTTTTTTTTTTTTTTO","OTtTTtTTtTTtTTTO",
-      "OWWWWWWWWWWWWWWO","OTTTTTTTTTTTTTTO","OTtTTtTTtTTtTTTO","OTTTTTTTTTTTTTTO",
-      "OTtTTtTTtTTtTTTO",".OOOOOOOOOOOOOO."] },
-    pajama: { name:"睡衣", w:16, pal:{O:'#4a4a63',B:'#a9c6f2',Y:'#ffe27a',W:'#ffffff'}, rows:[
+      lie:LIE_CLOTHES },
+    pajama: { name:"睡衣", w:16, pal:{O:'#4a4a63',B:'#a9c6f2',Y:'#ffe27a',W:'#ffffff',A:'#a9c6f2',a:'#8fb2e8',C:'#ffffff',D:'#ffe27a'}, rows:[
       ".OOOOOOOOOOOOOO.","OBBBYBBBBBBYBBBO","OBBBBBBBBBBBBBBO","OBBYBBBOOBBYBBBO","OBBBBBBBBBBBBBBO",".OOOOOOOOOOOOOO."],
-      blanket:[
-      ".OOOOOOOOOOOOOO.","OBBBYBBBBBBYBBBO","OBBBBBBBBBBBBBBO","OBBYBBBOOBBYBBBO",
-      "OBBBBBBBBBBBBBBO","OBBBYBBBBBBYBBBO","OBBBBBBBBBBBBBBO","OBBYBBBOOBBYBBBO",
-      "OBBBBBBBBBBBBBBO",".OOOOOOOOOOOOOO."] },
+      lie:LIE_CLOTHES },
   },
 };
 function validOutfit(o){
@@ -518,10 +547,10 @@ function outfitAnchor(c, kind, xm){
   const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
   const dy = (lie || curl) && !xm ? (isBd(c) ? 5 : c === "pj" ? 4 : 0) : 0;   // 壽星/睡衣貓趴著時頭上小帽子補的列數
   const qdy = xm ? -3 : 0;   // 女王戴選的帽子時冰晶皇冠拿掉，裁切後整隻貓上移 3 格，服飾錨點要跟著上移
-  if(isQn(c) && lie) return { cx:19.5, eyeY:8.6+qdy, neckCx:19, neckY:11.8+qdy, clothCx:8.5, clothY:6.6+qdy, mul:.7, clothSx:1.35, clothSy:1.25, lie:true };
-  if(isQn(c) && curl) return { cx:8.5, eyeY:8.8+qdy, neckCx:8, neckY:11.6+qdy, clothCx:14.6, clothY:4.6+qdy, mul:.7, clothSx:1.05, clothSy:1.15, lie:true, glassMul:.82 };
-  if(lie) return { cx:21.5, eyeY:7.6+dy, neckCx:21.5, neckY:11.6+dy, clothCx:9.5, clothY:5.2+dy, mul:.72, clothSx:1.3, clothSy:1.25, lie:true };
-  if(curl) return { cx:10.5, eyeY:7.5+dy, neckCx:8, neckY:11.4+dy, clothCx:16.8, clothY:4.6+dy, mul:.72, clothSx:.95, clothSy:1.1, lie:true, glassMul:.82 };
+  if(isQn(c) && lie) return { cx:19.5, eyeY:8.6+qdy, neckCx:19, neckY:11.8+qdy, clothCx:8.8, clothY:6.0+qdy, mul:.7, clothSx:1.34, clothSy:1.42, lie:"loaf" };
+  if(isQn(c) && curl) return { cx:8.5, eyeY:8.8+qdy, neckCx:8, neckY:11.6+qdy, clothCx:15.6, clothY:4.7+qdy, mul:.7, clothSx:1.08, clothSy:1.38, lie:"curl", glassMul:.82 };
+  if(lie) return { cx:21.5, eyeY:7.6+dy, neckCx:21.5, neckY:11.6+dy, clothCx:10.2, clothY:5.0+dy, mul:.72, clothSx:1.32, clothSy:1.42, lie:"loaf" };
+  if(curl) return { cx:10.5, eyeY:7.5+dy, neckCx:8, neckY:11.4+dy, clothCx:17.8, clothY:4.8+dy, mul:.72, clothSx:1.10, clothSy:1.38, lie:"curl", glassMul:.82 };
   if(isPc(c)) return { cx:23, eyeY:14.6, neckY:24.6, clothY:27, mul:1.9, clothSy:.9 };
   if(isBd(c)) return { cx:14, eyeY:12.6, neckY:20.2, clothY:21.6, mul:1.12, clothSy:.85 };
   if(isQn(c)) return { cx:14.5, eyeY:8.8+qdy, neckY:15.6+qdy, clothY:16.9+qdy, mul:1, clothSy:.85 };
@@ -539,7 +568,7 @@ function outfitOverlay(svg, c, kind, outfit, xm){
   const a = outfitAnchor(c, kind, xm);
   let g = "";
   if(o.clothes){ const def = OUTFITS.clothes[o.clothes];
-    g += outfitDraw(a.lie && def.blanket ? Object.assign({}, def, {rows:def.blanket}) : def, a.clothCx || a.cx, a.clothY, a.mul, a.clothSx, a.clothSy); }
+    g += outfitDraw(a.lie && def.lie ? Object.assign({}, def, {rows:def.lie[a.lie]}) : def, a.clothCx || a.cx, a.clothY, a.mul, a.clothSx, a.clothSy); }
   if(o.neck) g += outfitDraw(OUTFITS.neck[o.neck], a.neckCx || a.cx, a.neckY, a.mul * (a.lie ? .55 : 1));
   if(o.glasses) g += outfitDraw(OUTFITS.glasses[o.glasses], a.cx, a.eyeY, a.mul * (a.glassMul || 1));
   return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</svg>");
