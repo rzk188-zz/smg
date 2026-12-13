@@ -152,8 +152,41 @@ const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "
 const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "sign", "table", "rug", "lamp", "poster"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
-function storeView(st: any) {
-  if (!st || typeof st !== "object") return null;
+// 與 games/store.js norm 一致的上限與異常合理化（2026-12-14 同步暴增事故）：
+// 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
+const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38 };
+const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5 };
+const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, sign: 1200, table: 1000, rug: 500, lamp: 900, poster: 450 };
+const STORE_DECO_COST: Record<string, number> = { sign: 2500, plant: 4500, music: 9000, neon: 18000 };
+function storeSanitize(st: any) {
+  if (!st || typeof st !== "object") return st;
+  const s = { ...st };
+  const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
+  const adminAuthoritative = s.adminRev && Math.abs((+s.rev || 0) - (+s.adminRev || 0)) <= 2;
+  const absurd = !adminAuthoritative && ((+s.money || 0) > 9999999 || (+s.total || 0) > 99999999 || (+s.served || 0) > 9999999
+    || ((+s.total || 0) > 50000 && (+s.total || 0) > (+s.served || 0) * 500 + 20000)
+    || ((+s.money || 0) > 50000 && (+s.money || 0) > (+s.total || 0) + 50000)
+    || STORE_PROD.some((id) => (+(s.storage?.[id]) || 0) > 99999 || (+(s.shelf?.[id]) || 0) > 999));
+  s.lv = Math.min(5, Math.max(1, Math.floor(+s.lv || 1)));
+  s.money = clamp(s.money, 9999999); s.total = clamp(s.total, 99999999); s.served = clamp(s.served, 9999999);
+  s.shelf = { ...(s.shelf || {}) }; s.storage = { ...(s.storage || {}) };
+  for (const id of STORE_PROD) { s.shelf[id] = clamp(s.shelf[id], 8 + (s.lv - 1) * 4); s.storage[id] = clamp(s.storage[id], 9999); }
+  if (absurd) {
+    s.served = Math.min(s.served, 100000);
+    const maxPrice = Math.max(...STORE_PROD.filter((id) => STORE_PROD_LV[id] <= s.lv).map((id) => STORE_PRICE[id]));
+    s.total = Math.min(s.total, s.served * maxPrice * 2 + 3000);
+    const invested = (Array.isArray(s.layout) ? s.layout.reduce((a: number, i: any) => a + (STORE_FURN_COST[i?.type] || 0), 0) : 0)
+      + ((s.staffHire?.snow || (!s.staffHire && (+s.staff || 0) >= 1)) ? 8000 : 0)
+      + ((s.staffHire?.flower || (!s.staffHire && (+s.staff || 0) >= 2)) ? 18000 : 0)
+      + STORE_DECO.reduce((a, id) => a + (s.deco?.[id] ? STORE_DECO_COST[id] : 0), 0);
+    s.money = Math.min(s.money, Math.max(1000, 3000 + s.total - invested));
+    for (const id of STORE_PROD) s.storage[id] = Math.min(s.storage[id], 99);
+  }
+  return s;
+}
+function storeView(st0: any) {
+  if (!st0 || typeof st0 !== "object") return null;
+  const st = storeSanitize(st0);
   const num = (v: unknown) => Math.max(0, Math.floor(+(v as number) || 0));
   const bag = (o: any) => Object.fromEntries(STORE_PROD.map((id) => [id, num(o?.[id])]));
   return {
@@ -397,7 +430,7 @@ Deno.serve(async (req) => {
       const out = (couples || []).map((c) => {
         const ms = (members || []).filter((m) => m.couple_id === c.id);
         const row = storeOf.get(c.id);
-        const st: any = row?.state || null;
+        const st: any = row?.state ? storeSanitize(row.state) : null;
         return {
           id: c.id, code: c.code, owner: !!c.is_owner,
           members: ms.map((m) => ({ uid: m.user_id, name: m.name })),
@@ -440,11 +473,11 @@ Deno.serve(async (req) => {
       const coupleId = String(body.id || "") || (await memberOf(String(body.uid || "")))?.couple_id;
       if (!coupleId) return json({ error: "not_found" }, 404);
       const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", coupleId).eq("game", "store").maybeSingle();
-      const cur: any = row?.state && typeof row.state === "object" ? { ...row.state } : {};
+      const cur: any = row?.state && typeof row.state === "object" ? storeSanitize(row.state) : {}; // 先合理化暴增存檔，後台沒改的欄位也不會把天文數字存回去
       const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
-      if (body.money !== undefined) cur.money = clamp(body.money, 99999999);
-      if (body.total !== undefined) cur.total = clamp(body.total, 999999999);
-      if (body.served !== undefined) cur.served = clamp(body.served, 999999999);
+      if (body.money !== undefined) cur.money = clamp(body.money, 9999999);
+      if (body.total !== undefined) cur.total = clamp(body.total, 99999999);
+      if (body.served !== undefined) cur.served = clamp(body.served, 9999999);
       if (body.lv !== undefined) cur.lv = Math.min(5, Math.max(1, Math.floor(+body.lv || 1)));
       if (body.staffHire && typeof body.staffHire === "object") {
         cur.staffHire = { snow: !!body.staffHire.snow, flower: !!body.staffHire.flower };
@@ -490,8 +523,7 @@ Deno.serve(async (req) => {
         if (!types.includes("counter") || !types.some((x: string) => ["shelf", "fridge", "bakery", "ice", "coffee"].includes(x))) cur.opened = false;
       }
       cur.v2empty = 1; // 避免遊戲 norm 把後台設好的布置當新店清空
-      cur.adminRev = Date.now(); // 遊戲端看到 adminRev 變新會採用後台版本，不會被在線存檔蓋掉
-      cur.rev = Date.now(); // 同步版本戳：小窩所有玩家即時採用後台編輯結果
+      cur.adminRev = cur.rev = Date.now(); // 同一個時間戳：遊戲端認得這是後台有意設定（不當異常存檔修），並即時採用、不被在線存檔蓋掉
       cur.lastAt = Date.now();
       const { error } = await supabase.from("game_state").upsert(
         { couple_id: coupleId, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },

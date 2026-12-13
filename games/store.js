@@ -126,20 +126,65 @@ async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new Te
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const dayKey = () => { const d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
 const clone = o => JSON.parse(JSON.stringify(o));
+// 數值上限與異常偵測（2026-12-14 同步暴增事故）：正常經營不可能達到的量級一律視為壞存檔，
+// norm() 會把它合理化，避免天文數字繼續被差異合併疊加。跨欄位交叉檢查：
+// 累計營收不可能遠超「服務客人數 × 單客最高收入」，金錢不可能遠超「開店基金 + 累計營收」。
+const STORE_CAP = { money:9999999, total:99999999, served:9999999, storage:9999 };
+function absurdStore(st){
+  if(!st || typeof st !== "object") return false;
+  if(st.adminRev && Math.abs((+st.rev||0) - (+st.adminRev||0)) <= 2) return false; // 後台剛編輯的版本是負責人有意設定，不當壞存檔修
+  const money = +st.money || 0, total = +st.total || 0, served = +st.served || 0;
+  if(money > STORE_CAP.money || total > STORE_CAP.total || served > STORE_CAP.served) return true;
+  if(total > 50000 && total > served*500 + 20000) return true;
+  if(money > 50000 && money > total + 50000) return true;
+  return PROD.some(p => (+(st.storage && st.storage[p.id]) || 0) > 99999 || (+(st.shelf && st.shelf[p.id]) || 0) > 999);
+}
 function norm(st){
+  const absurd = absurdStore(st);
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
     lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0 }, st);
-  PROD.forEach(p=>{ s.shelf[p.id] = Math.max(0, Math.floor(s.shelf[p.id]||0)); s.storage[p.id] = Math.max(0, Math.floor(s.storage[p.id]||0)); });
+  if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
+  if(!s.storage || typeof s.storage !== "object") s.storage = {};
+  if(!s.deco || typeof s.deco !== "object") s.deco = {};
+  if(!s.reg || typeof s.reg !== "object") s.reg = {};
+  if(!s.regDone || typeof s.regDone !== "object") s.regDone = {};
+  s.lv = Math.min(5, Math.max(1, Math.floor(+s.lv) || 1));
+  const shelfCap = 8 + (s.lv-1)*4;
+  PROD.forEach(p=>{ s.shelf[p.id] = Math.min(shelfCap, Math.max(0, Math.floor(+s.shelf[p.id] || 0)));
+                    s.storage[p.id] = Math.min(STORE_CAP.storage, Math.max(0, Math.floor(+s.storage[p.id] || 0))); });
   // 初始存貨全為 0：玩家自己訂貨上架
-  s.lv = Math.min(5, Math.max(1, s.lv||1));
+  s.money = Math.min(STORE_CAP.money, Math.max(0, Math.floor(+s.money || 0)));
+  s.total = Math.min(STORE_CAP.total, Math.max(0, Math.floor(+s.total || 0)));
+  s.served = Math.min(STORE_CAP.served, Math.max(0, Math.floor(+s.served || 0)));
+  s.coinGot = Math.min(100000, Math.max(0, Math.floor(+s.coinGot || 0)));
+  s.servedMark = Math.min(STORE_CAP.served, Math.max(0, Math.floor(+s.servedMark || 0)));
+  REGULARS.forEach(r=>{ s.reg[r.id] = Math.min(9999, Math.max(0, Math.floor(+s.reg[r.id] || 0))); });
+  s.feverUntil = Math.min(Date.now()+3600e3, Math.max(0, +s.feverUntil || 0));
+  if(absurd){ // 已暴增的存檔合理化：保留等級/布置/店員/裝飾/任務完成狀態，只把暴增數值壓回經營上可能的範圍
+    s.served = Math.min(s.served, 100000);
+    const maxPrice = Math.max(...PROD.filter(p=>p.lv<=s.lv).map(p=>p.price));
+    s.total = Math.min(s.total, s.served*maxPrice*2 + 3000); // 單客收入上限（狂熱+小費）+ 熟客獎勵/離線營收緩衝
+    // 金錢上限 = 開店基金 + 累計營收 − 已投資（家具/店員/裝飾），用暴增的錢買的東西不能再換回一份錢
+    const invested = (Array.isArray(s.layout) ? s.layout.reduce((a,i)=>a+((i && FBY[i.type]) ? FBY[i.type].cost : 0),0) : 0)
+      + STAFF_DEFS.reduce((a,d)=>a+(((s.staffHire && s.staffHire[d.id]) || (!s.staffHire && d.id==="snow" && (s.staff||0)>=1) || (!s.staffHire && d.id==="flower" && (s.staff||0)>=2)) ? d.cost : 0),0)
+      + DECO.reduce((a,d)=>a+((s.deco && s.deco[d.id]) ? d.cost : 0),0);
+    s.money = Math.min(s.money, Math.max(1000, 3000 + s.total - invested));
+    PROD.forEach(p=>{ s.storage[p.id] = Math.min(s.storage[p.id], 99); });
+    REGULARS.forEach(r=>{ s.reg[r.id] = Math.min(s.reg[r.id], r.goal); });
+    s.coinGot = Math.min(s.coinGot, 100);
+    s.servedMark = Math.min(s.servedMark, s.served);
+  }
   // 店員改版：舊存檔 staff 數量轉成小雪/花花（雇用過的店員不吃虧：1 位→小雪，2 位以上→小雪+花花）
   if(!s.staffHire || typeof s.staffHire !== "object") s.staffHire = { snow:(s.staff||0)>=1, flower:(s.staff||0)>=2 };
   s.staffHire = { snow:!!s.staffHire.snow, flower:!!s.staffHire.flower };
   s.staff = (s.staffHire.snow?1:0) + (s.staffHire.flower?1:0); // 相容後台舊欄位
-  s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]) : [];
-  s.letters = Array.isArray(s.letters) ? s.letters.filter(l=>LETTERS.includes(l)) : [];
+  s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]).slice(0,50)
+    .map(o=>({ oid:String(o.oid || (o.id+"|"+o.at+"|"+o.n)), id:o.id,
+               n:Math.min(30, Math.max(1, Math.floor(+o.n || 1))), at:Math.min(Date.now()+3600e3, Math.max(0, +o.at || 0)) })) : [];
+  s.letters = Array.isArray(s.letters) ? [...new Set(s.letters.filter(l=>LETTERS.includes(l)))] : [];
+  if(+s.lastAt > Date.now()+7*86400e3) s.lastAt = Date.now();
   s.paused = !!s.paused;
   s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0); s.resetRev = Math.max(0, +s.resetRev || 0);
   s.petRev = Math.max(0, +s.petRev || 0); s.petOn = !!s.petOn; s.rev = Math.max(0, +s.rev || 0);
@@ -358,6 +403,12 @@ App.registerGame({
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
     let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false, saving = false;
+    // 自己剛存出去的版本（rev）：app.js 存檔成功會同步 emitState 回來，那是自己的回音、不是對方改動，
+    // 絕不能再把 base→s 的差異套一次（2026-12-14 金錢暴增主因：每存一次就重複加一次差異、還自我觸發下一存）。
+    const ownRevs = new Set();
+    let pendingRemote = null; // 存檔進行中收到的對方版本先排隊，存完再處理，避免與存檔合併重複套用同一份差異
+    let repairedToast = false;
+    const rememberOwn = rev => { if(rev) ownRevs.add(rev); if(ownRevs.size>60) ownRevs.delete(ownRevs.values().next().value); };
     // 便利商店是小窩共用一間店：金錢/庫存/補貨/布置全部共用同步。base=上次同步成功的共用存檔，
     // 存檔時只把「我改了什麼」差異合併進最新共用存檔，兩個人同時玩也不會互相覆蓋出錯。
     let mode = "open", selId = null, drag = null;
@@ -375,14 +426,27 @@ App.registerGame({
         return fresh ? { name:fresh.name, color:fresh.color, born:fresh.born||0 } : s.petCat; }
       return petCat; };
 
-    // 差異合併：把 base→snap 的改動套到最新共用存檔 cur 上（對方同時改的金錢/補貨/訂貨都保留）
+    // 差異合併：把 base→snap 的改動套到最新共用存檔 cur 上（對方同時改的金錢/補貨/訂貨都保留）。
+    // 每個數值差異都限幅在「單次存檔之間正常經營可能發生的範圍」：擴店最貴 $50,000、清空退款最多約 $30,000、
+    // 結帳/熟客獎勵/離線營收合計不到 $5,000；超出的一律截斷，壞差異沒辦法再把金錢/庫存疊到天文數字。
     function mergeDelta(cur, bs, snap){
-      const num = (get, set) => { const d = get(snap) - get(bs); if(d) set(Math.max(0, get(cur) + d)); };
-      ["money","total","served","coinGot","servedMark"].forEach(k=>num(o=>o[k]||0, v=>cur[k]=v));
-      PROD.forEach(pr=>{ num(o=>o.shelf[pr.id]||0, v=>cur.shelf[pr.id]=Math.min(capOf(cur), v));
-                         num(o=>o.storage[pr.id]||0, v=>cur.storage[pr.id]=v); });
-      REGULARS.forEach(r=>num(o=>o.reg[r.id]||0, v=>cur.reg[r.id]=v));
-      if(snap.lv !== bs.lv) cur.lv = Math.min(5, Math.max(1, cur.lv + (snap.lv - bs.lv)));
+      cur = norm(cur); bs = norm(bs); snap = norm(snap);
+      const okey = o => o.oid || (o.id+"|"+o.at+"|"+o.n);
+      const bsKeys = new Set(bs.orders.map(okey)), snapKeys = new Set(snap.orders.map(okey)), curKeys = new Set(cur.orders.map(okey));
+      // 訂單到貨只入庫一次：我這邊到貨移除的訂單若對方已經先移除（他已把貨入庫），倉庫差異要扣掉這批，不能兩邊各加一次
+      const dupArrive = {};
+      bs.orders.forEach(o=>{ if(!snapKeys.has(okey(o)) && !curKeys.has(okey(o))) dupArrive[o.id] = (dupArrive[o.id]||0) + o.n; });
+      const num = (get, set, lo, hi, adj) => { let d = get(snap) - get(bs) - (adj||0);
+        d = Math.min(hi, Math.max(lo, d)); if(d) set(Math.max(0, get(cur) + d)); };
+      num(o=>o.money||0, v=>cur.money=v, -60000, 40000);
+      num(o=>o.total||0, v=>cur.total=v, 0, 5000);       // 累計營收只增不減（重置/後台走權威版本，不走差異）
+      num(o=>o.served||0, v=>cur.served=v, 0, 50);
+      num(o=>o.coinGot||0, v=>cur.coinGot=v, -100, 100);
+      num(o=>o.servedMark||0, v=>cur.servedMark=v, 0, 500);
+      PROD.forEach(pr=>{ num(o=>o.shelf[pr.id]||0, v=>cur.shelf[pr.id]=Math.min(capOf(cur), v), -24, 24);
+                         num(o=>o.storage[pr.id]||0, v=>cur.storage[pr.id]=v, -99, 99, dupArrive[pr.id]||0); });
+      REGULARS.forEach(r=>num(o=>o.reg[r.id]||0, v=>cur.reg[r.id]=v, 0, 10));
+      if(snap.lv !== bs.lv) cur.lv = Math.min(5, Math.max(1, cur.lv + Math.min(1, Math.max(0, snap.lv - bs.lv))));
       if(snap.paused !== bs.paused) cur.paused = snap.paused;
       if(snap.opened !== bs.opened) cur.opened = snap.opened;
       if(snap.coinDay !== bs.coinDay) cur.coinDay = snap.coinDay;
@@ -394,12 +458,10 @@ App.registerGame({
       if(snap.feverUntil > bs.feverUntil){ cur.feverUntil = Math.max(cur.feverUntil||0, snap.feverUntil); cur.letters = []; }
       else if(JSON.stringify(snap.letters) !== JSON.stringify(bs.letters))
         cur.letters = [...new Set([...(cur.letters||[]), ...snap.letters])].filter(l=>LETTERS.includes(l));
-      const okey = o => o.oid || (o.id+"|"+o.at+"|"+o.n);
-      const bsKeys = new Set(bs.orders.map(okey)), snapKeys = new Set(snap.orders.map(okey));
       cur.orders = cur.orders.filter(o=>!(bsKeys.has(okey(o)) && !snapKeys.has(okey(o)))); // 我這邊到貨/清掉的訂單
       snap.orders.forEach(o=>{ if(!bsKeys.has(okey(o)) && !cur.orders.some(x=>okey(x)===okey(o))) cur.orders.push(clone(o)); }); // 我新訂的貨
       if(snap.layoutRev > bs.layoutRev && snap.layoutRev >= cur.layoutRev){ cur.layout = clone(snap.layout); cur.layoutRev = snap.layoutRev; }
-      return cur;
+      return norm(cur); // 合併結果再過一次上限/異常檢查，任何路徑都產不出天文數字
     }
     async function save(now){
       if(!s) return;
@@ -407,22 +469,27 @@ App.registerGame({
       if(!dirty && !now) return;
       saving = true; dirty = false;
       const bs = base ? clone(base) : norm(null);
-      const snap = clone(s); snap.lastAt = Date.now();
+      const snap = norm(clone(s)); snap.lastAt = Date.now();
       snap.rev = Math.max(Date.now(), (bs.rev||0)+1, (snap.rev||0)+1);
+      rememberOwn(snap.rev);
       try{
         const ns = await ctx.update("store", st => {
+          // CAS 衝突時 app.js 會用最新存檔重跑這個函式：每次都從 cur 重新合併同一份 bs→snap 差異，套用次數恆為一次
           const cur = norm(st ? clone(st) : null);
-          if(snap.resetRev > cur.resetRev && snap.resetRev > bs.resetRev){ snap.owner = me(); return snap; } // 我重置商店
-          if(cur.adminRev > bs.adminRev || cur.resetRev > bs.resetRev) return cur; // 後台/對方重置過：採用最新，不用舊差異蓋回去
-          if(cur.rev <= bs.rev && cur.layoutRev <= bs.layoutRev && cur.petRev <= bs.petRev){ snap.owner = me(); return snap; } // 沒人同時改：整份就是最新
-          const merged = mergeDelta(cur, bs, snap); // 對方同時改了：只合併我的差異，金錢/補貨/訂貨全部共用不打架
-          merged.rev = Math.max(Date.now(), (cur.rev||0)+1, snap.rev);
-          merged.lastAt = Date.now(); merged.owner = me();
-          return merged;
+          let out;
+          if(snap.resetRev > cur.resetRev && snap.resetRev > bs.resetRev){ snap.owner = me(); out = snap; } // 我重置商店
+          else if(cur.adminRev > bs.adminRev || cur.resetRev > bs.resetRev) out = cur; // 後台/對方重置過：採用權威版本，丟棄我的舊差異
+          else if(cur.rev <= bs.rev && cur.layoutRev <= bs.layoutRev && cur.petRev <= bs.petRev){ snap.owner = me(); out = snap; } // 沒人同時改：整份就是最新
+          else { const merged = mergeDelta(cur, bs, snap); // 對方同時改了：只合併我的差異，金錢/補貨/訂貨全部共用不打架
+            merged.rev = Math.max(Date.now(), (cur.rev||0)+1, snap.rev);
+            merged.lastAt = Date.now(); merged.owner = me(); out = merged; }
+          rememberOwn(out.rev); // 存檔成功時 app.js 同步 emit 回來的就是這個 rev，onState 要認出是自己回音
+          return out;
         });
         if(ns){
           const merged = norm(clone(ns));
-          // 存檔期間我又改了東西（客人結帳等）：把那段差異保留下來，下一次存檔送出
+          // 存檔期間我又改了東西（客人結帳等）：那段差異是 snap→s，只保留這一段，下一次存檔送出。
+          // 存檔期間收到的對方版本都在 pendingRemote 排隊、沒有先合併進 s，所以這裡不會重複套用對方的差異。
           const sig = o => { const c = clone(o); delete c.rev; delete c.lastAt; delete c.owner; return JSON.stringify(c); };
           const inflight = sig(s) !== sig(snap);
           base = clone(merged);
@@ -430,10 +497,12 @@ App.registerGame({
           s.rev = merged.rev;
           if(inflight) dirty = true;
           if(alive && $("#stScene")){ paintLayout(); paint(); }
-        }
+        } else dirty = true; // 同步失敗（CAS 連續衝突）：保留改動，稍後重試；base 不動，差異不會被重複計算
       }catch(e){ dirty = true; }
       saving = false;
-      if(dirty && alive) setTimeout(()=>save(), 350);
+      const pend = pendingRemote; pendingRemote = null;
+      if(pend && alive) handleRemote(pend); // 存檔期間排隊的對方版本現在才處理（比 base 舊的會在裡面被丟棄）
+      if(dirty && alive) setTimeout(()=>save(), 600);
     }
     const mark = () => { dirty = true; if(Date.now()-saveT > 1200){ saveT = Date.now(); save(); } }; // 頻繁同步，對方馬上看到金錢/庫存變化
 
@@ -859,13 +928,16 @@ App.registerGame({
         if(ps && ps.cats && ps.cats.length){ petCats = ps.cats; petCat = ps.cats[0]; } }catch(e){}
       let st = null;
       try{ const r = await ctx.getState("store"); st = r && r.state; }catch(e){}
+      const wasAbsurd = absurdStore(st); // 已暴增的存檔：norm 已合理化，立刻存回去覆蓋伺服器上的天文數字
       s = norm(st ? clone(st) : null);
       base = clone(s); // 共用存檔基準：之後所有改動都以差異合併同步
+      if(wasAbsurd){ offlineMsg = `🛠️ 偵測到異常存檔，已自動修正：金錢 $${s.money.toLocaleString()}、累計營收 $${s.total.toLocaleString()}，布置與進度保留`;
+        repairedToast = true; dirty = true; save(true); }
       if(s.petOn && !s.petCat && petCat){ s.petCat = { name:petCat.name, color:petCat.color, born:petCat.born||0 }; s.petRev = Math.max(s.petRev, Date.now()); dirty = true; save(true); } // 舊存檔補快照，讓其他人也看到同一隻
       // 離線營收：最高算 4 小時、金額下修，貨架有貨才賣得動（掛 24 小時也不會暴富）。
       // 兩個人同時開店只領一次：先用 lastAt 搶 claim，搶到的人才結算，避免重複入帳不一致。
       const away = Date.now() - (s.lastAt||Date.now());
-      if(st && !s.paused && away > 10*60e3){
+      if(st && !wasAbsurd && !s.paused && away > 10*60e3){
         const hours = Math.min(4, away/3600e3);
         const stockRatio = unlocked(s).filter(p=>s.shelf[p.id]>0).length / Math.max(1, unlocked(s).length);
         const rate = ((s.staffHire.flower?60:0) + (s.staffHire.snow?25:0) + s.lv*12) * stockRatio * (s.petOn?1.15:1);
@@ -875,7 +947,7 @@ App.registerGame({
           let claimed = null;
           try{ claimed = await ctx.update("store", cur0 => { const cur = norm(cur0 ? clone(cur0) : null);
             if(cur.lastAt !== fromAt) return undefined; // 對方已經先開店結算了
-            cur.lastAt = Date.now(); cur.rev = Math.max(Date.now(), (cur.rev||0)+1); cur.owner = me(); return cur; }); }catch(e){}
+            cur.lastAt = Date.now(); cur.rev = Math.max(Date.now(), (cur.rev||0)+1); cur.owner = me(); rememberOwn(cur.rev); return cur; }); }catch(e){}
           if(claimed){ s = norm(clone(claimed)); base = clone(s);
             s.money+=earn; s.total+=earn; offlineMsg = `🌙 你不在的時候，店裡賣了 $${earn}！`;
             unlocked(s).forEach(p=>{ s.shelf[p.id] = Math.max(0, s.shelf[p.id]-Math.floor(hours*3)); });
@@ -905,23 +977,32 @@ App.registerGame({
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     }
     const unP = ctx.onPresence ? ctx.onPresence(()=>{ if(alive && s) push3D(); }) : null; // 成員上下線即時更新櫃檯前店員
-    const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s || !base) return;
-      const ns = norm(clone(st));
+    function handleRemote(st){
+      if(!alive || !st || !s || !base) return;
+      const rawAbsurd = absurdStore(st);
+      const ns = norm(clone(st)); // 對方舊版送來的暴增版本在這裡就被合理化，不會進畫面也不會再被疊加
+      if(ns.owner === me() && ownRevs.has(ns.rev)) return; // 自己剛存出去的回音：save() 結尾會更新 base，這裡再合併就會重複加差異
+      if(saving){ if(!pendingRemote || ns.rev >= (pendingRemote.rev||0)) pendingRemote = clone(st); return; } // 存檔中先排隊，存完再處理
       const newer = ns.rev > (base.rev||0) || ns.adminRev > (base.adminRev||0) || ns.resetRev > (base.resetRev||0)
         || ns.layoutRev > (base.layoutRev||0) || ns.petRev > (base.petRev||0);
-      if(!newer) return; // 自己存檔的回音或舊版本，不處理
+      if(!newer) return; // 舊版本（包含修正前暴增版本的回音），不處理，避免把 base 倒退回去
       const sig2 = o => { const c = clone(o); delete c.rev; delete c.lastAt; delete c.owner; return JSON.stringify(c); };
-      const hadLocal = dirty || sig2(s) !== sig2(base);
+      const authoritative = ns.adminRev > (base.adminRev||0) || ns.resetRev > (base.resetRev||0); // 後台編輯/重置是權威版本
+      const hadLocal = !authoritative && (dirty || sig2(s) !== sig2(base));
       const wasPaused = s.paused, wasOpened = s.opened;
-      // 對方改了金錢/補貨/訂貨/布置/暫停…全部即時同步進來；我還沒送出的改動以差異保留，不被蓋掉
+      // 對方改了金錢/補貨/訂貨/布置/暫停…全部即時同步進來；我還沒送出的改動以差異保留，不被蓋掉。
+      // 後台/重置則整份採用、丟棄我的舊差異，避免重置後又被舊差異把金錢加回去。
       s = hadLocal ? mergeDelta(clone(ns), clone(base), clone(s)) : ns;
       s.rev = ns.rev; base = clone(ns);
       if(s.paused && !wasPaused && guests.length){ clearGuests(); dirty = true; } // 對方暫停營業：我這邊客人也離開
       if(!s.opened || !readyOpen()){ if(mode!=="arrange"){ mode = "arrange"; tab = "arrange"; } }
       else if(!wasOpened && mode==="arrange" && tab==="arrange"){ mode = "open"; tab = "shop"; }
       if($("#stScene")){ paintLayout(); paint(); }
-      if(hadLocal) setTimeout(()=>save(), 300);
-    }) : null;
+      if(rawAbsurd){ dirty = true; // 把合理化後的版本存回去，覆蓋伺服器上的天文數字
+        if(!repairedToast){ repairedToast = true; ctx.toast(`🛠️ 偵測到異常存檔，已自動修正金錢與庫存`, 4200); } }
+      if(hadLocal || rawAbsurd || dirty) setTimeout(()=>save(), 400);
+    }
+    const un = ctx.onState ? ctx.onState("store", handleRemote) : null;
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); if(unP) unP(); if(unPet) unPet(); if(store3d){ store3d.unmount(); store3d = null; } save(true); };
