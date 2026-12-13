@@ -287,6 +287,18 @@ window.StoreSync = { norm, absurdStore, applyStoreOp }; // 同步核心（壓力
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
 
+// 底部導覽圖示（B 版：白底圓角方塊＋彩色描邊圖示，照參考圖 store-nav-icon-sample.png）
+function navIcon(id, c){
+  const P = {
+    box:  `<path d="M8 19l7-8h18l7 8v17a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3Z"/><path d="M8 19h32M15 11l9 8 9-8M24 19v20"/>`,
+    sofa: `<path d="M15 26V17a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v9"/><path d="M9 27a4 4 0 0 1 8 0v4h14v-4a4 4 0 0 1 8 0v7a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3Z"/><path d="M17 31h14M14 37v4M34 37v4"/>`,
+    cat:  `<path d="M14 21 12 10l9 6M34 21l2-11-9 6"/><path d="M14 20a10 8 0 0 1 20 0Z" fill="${c}" stroke="none"/><path d="M10 21h28"/><path d="M13 21v5a11 10 0 0 0 22 0v-5"/><circle cx="19" cy="29" r="1.9" fill="${c}" stroke="none"/><circle cx="29" cy="29" r="1.9" fill="${c}" stroke="none"/><path d="M22.4 33h3.2L24 35Z" fill="${c}" stroke="none"/><path d="M8 31h5M8 35l5-1M40 31h-5M40 35l-5-1"/>`,
+    list: `<rect x="13" y="9" width="22" height="32" rx="4"/><rect x="19" y="5" width="10" height="8" rx="3" fill="${c}" stroke="none"/><path d="m17.5 21 2.5 2.5 4.5-4.5M28 21h4.5M17.5 30l2.5 2.5 4.5-4.5M28 30h4.5"/>`,
+    book: `<path d="M24 15c-4-3-9-4-14-3v25c5-1 10 0 14 3 4-3 9-4 14-3V12c-5-1-10 0-14 3Z"/><path d="M24 15v25M15 19c2.5-.4 4.5-.2 6 .6M15 26c2.5-.4 4.5-.2 6 .6M27 19.6c1.5-.8 3.5-1 6-.6M27 26.6c1.5-.8 3.5-1 6-.6"/>`,
+  };
+  return `<svg viewBox="0 0 48 48" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[id]||""}</svg>`;
+}
+
 const CSS = `
 .stBox{padding:10px}
 .stTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
@@ -421,7 +433,8 @@ background:
 .stDexBar span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:900;color:#7a3b4d;line-height:16px}
 .stNav{display:flex;background:#fff8ee;border-top:2px solid #f0d7c8;padding:6px 2px 4px}
 .stNav button{flex:1;background:none;border:none;cursor:pointer;text-align:center;font-weight:800;color:#5a3c2d;font-size:13px;padding:2px 0;border-radius:14px;position:relative}
-.stNav button .nic{display:block;width:42px;height:42px;margin:0 auto 1px;border-radius:50%;color:#fff;font-size:19px;line-height:42px;font-weight:900}
+.stNav button .nic{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 2px;border-radius:13px;background:#fff;border:2.5px solid;box-sizing:border-box}
+.stNav button .nic svg{width:31px;height:31px;display:block}
 .stNav button.on{background:#ffeede;box-shadow:inset 0 0 0 2px #f5a05a}
 .stCat{position:absolute;z-index:4;text-align:center;filter:drop-shadow(0 6px 5px rgba(90,60,50,.35))}
 .stCat svg{width:100%}
@@ -973,7 +986,7 @@ App.registerGame({
       }
     }
     function shell(){
-      const nav = [["order","箱","訂貨","#f58c46"],["arrange","家","布置","#46beaf"],["up","貓","店員","#5aa5eb"],["reg","星","任務","#a582eb"],["shop","書","圖鑑","#f06e96"]];
+      const nav = [["order","box","訂貨","#f58c46"],["arrange","sofa","布置","#46beaf"],["up","cat","店員","#5aa5eb"],["reg","list","任務","#a582eb"],["shop","book","圖鑑","#f06e96"]];
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv">Lv<b id="stLvN">${s.lv}</b></div>
           <div class="stTitle"><b>喵喵便利商店</b><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
@@ -989,7 +1002,7 @@ App.registerGame({
           <div id="stShelves"></div>
           <div class="stCamBtns"><button id="stCamReset">⟲ 重置視角</button><button disabled style="opacity:.85">拖曳旋轉・雙指縮放平移</button></div>
         </div>
-        <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="background:${n[3]}">${n[1]}</span>${n[2]}</button>`).join("")}</div>
+        <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="border-color:${n[3]}">${navIcon(n[1],n[3])}</span>${n[2]}</button>`).join("")}</div>
       </div>
       <div id="stTab" style="margin-top:8px"></div></div>`;
       el.querySelectorAll(".stNav button").forEach(b=>b.addEventListener("click", ()=>{
