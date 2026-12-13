@@ -722,8 +722,8 @@ App.registerGame({
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv">Lv<b id="stLvN">${s.lv}</b></div>
           <div class="stTitle"><b>喵喵便利商店</b><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
-          <div class="stPill"><span class="ic">$</span><span id="stMoney">0</span><span class="plus">+</span></div>
-          <div class="stPill"><span class="ic gem">◆</span><span id="stGem">0</span><span class="plus">+</span></div>
+          <div class="stPill" title="店裡的錢"><span class="ic">$</span><span id="stMoney">0</span></div>
+          <div class="stPill" title="累計已服務客人數"><span class="ic gem">◆</span><span id="stGem">0</span></div>
         </div>
         <div class="stScene2 st3d" id="stScene"><div id="st3dMount"></div>
           <div class="stFeverPill" id="stFeverPill"></div>
