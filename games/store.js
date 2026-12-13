@@ -130,7 +130,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0 }, st);
   PROD.forEach(p=>{ s.shelf[p.id] = Math.max(0, Math.floor(s.shelf[p.id]||0)); s.storage[p.id] = Math.max(0, Math.floor(s.storage[p.id]||0)); });
   // 初始存貨全為 0：玩家自己訂貨上架
   s.lv = Math.min(5, Math.max(1, s.lv||1));
@@ -142,7 +142,7 @@ function norm(st){
   s.letters = Array.isArray(s.letters) ? s.letters.filter(l=>LETTERS.includes(l)) : [];
   s.paused = !!s.paused;
   s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0); s.resetRev = Math.max(0, +s.resetRev || 0);
-  s.petRev = Math.max(0, +s.petRev || 0); s.petOn = !!s.petOn;
+  s.petRev = Math.max(0, +s.petRev || 0); s.petOn = !!s.petOn; s.rev = Math.max(0, +s.rev || 0);
   // 駐店寵物快照存進共用存檔：多人看到同一隻（名字/顏色），不各讀各的本機 petCat
   s.petCat = (s.petCat && typeof s.petCat === "object" && s.petCat.color)
     ? { name:String(s.petCat.name||"駐店貓").slice(0,20), color:String(s.petCat.color), born:+s.petCat.born||0 } : null;
@@ -357,7 +357,9 @@ App.registerGame({
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
-    let s = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false;
+    let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false, saving = false;
+    // 便利商店是小窩共用一間店：金錢/庫存/補貨/布置全部共用同步。base=上次同步成功的共用存檔，
+    // 存檔時只把「我改了什麼」差異合併進最新共用存檔，兩個人同時玩也不會互相覆蓋出錯。
     let mode = "open", selId = null, drag = null;
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, petCats = [], offlineMsg = "";
@@ -373,20 +375,67 @@ App.registerGame({
         return fresh ? { name:fresh.name, color:fresh.color, born:fresh.born||0 } : s.petCat; }
       return petCat; };
 
-    async function save(now){
-      if(!dirty && !now) return; dirty = false;
-      const snap = clone(s); snap.lastAt = Date.now();
-      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.adminRev > (snap.adminRev||0)) return cur; if((snap.resetRev||0) > (cur.resetRev||0)){ snap.owner = me(); return snap; } if(cur.layoutRev > snap.layoutRev){ snap.layout = cur.layout; snap.layoutRev = cur.layoutRev; }
-        // 寵物駐店以 petRev 新者為準：別人剛開/關駐店，不被我舊存檔蓋掉
-        if(cur.petRev > snap.petRev){ snap.petOn = cur.petOn; snap.petCat = cur.petCat; snap.petRev = cur.petRev; }
-        if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()){
-          // 營收衝突時不整包丟棄：我這次的駐店切換（petRev 較新）仍寫進最新存檔
-          if(snap.petRev > cur.petRev){ cur.petOn = snap.petOn; cur.petCat = snap.petCat; cur.petRev = snap.petRev; cur.owner = me(); return cur; }
-          return undefined; }
-        snap.owner = me(); return snap; });
-        if(ns) s = norm(clone(ns)); }catch(e){}
+    // 差異合併：把 base→snap 的改動套到最新共用存檔 cur 上（對方同時改的金錢/補貨/訂貨都保留）
+    function mergeDelta(cur, bs, snap){
+      const num = (get, set) => { const d = get(snap) - get(bs); if(d) set(Math.max(0, get(cur) + d)); };
+      ["money","total","served","coinGot","servedMark"].forEach(k=>num(o=>o[k]||0, v=>cur[k]=v));
+      PROD.forEach(pr=>{ num(o=>o.shelf[pr.id]||0, v=>cur.shelf[pr.id]=Math.min(capOf(cur), v));
+                         num(o=>o.storage[pr.id]||0, v=>cur.storage[pr.id]=v); });
+      REGULARS.forEach(r=>num(o=>o.reg[r.id]||0, v=>cur.reg[r.id]=v));
+      if(snap.lv !== bs.lv) cur.lv = Math.min(5, Math.max(1, cur.lv + (snap.lv - bs.lv)));
+      if(snap.paused !== bs.paused) cur.paused = snap.paused;
+      if(snap.opened !== bs.opened) cur.opened = snap.opened;
+      if(snap.coinDay !== bs.coinDay) cur.coinDay = snap.coinDay;
+      ["snow","flower"].forEach(k=>{ if(!!snap.staffHire[k] !== !!bs.staffHire[k]) cur.staffHire[k] = !!snap.staffHire[k]; });
+      cur.staff = (cur.staffHire.snow?1:0) + (cur.staffHire.flower?1:0);
+      DECO.forEach(d=>{ if(!!snap.deco[d.id] !== !!bs.deco[d.id]) cur.deco[d.id] = snap.deco[d.id] ? 1 : 0; });
+      REGULARS.forEach(r=>{ if(!!snap.regDone[r.id] !== !!bs.regDone[r.id]) cur.regDone[r.id] = snap.regDone[r.id] ? 1 : 0; });
+      if(snap.petRev > bs.petRev){ cur.petOn = snap.petOn; cur.petCat = snap.petCat; cur.petRev = snap.petRev; }
+      if(snap.feverUntil > bs.feverUntil){ cur.feverUntil = Math.max(cur.feverUntil||0, snap.feverUntil); cur.letters = []; }
+      else if(JSON.stringify(snap.letters) !== JSON.stringify(bs.letters))
+        cur.letters = [...new Set([...(cur.letters||[]), ...snap.letters])].filter(l=>LETTERS.includes(l));
+      const okey = o => o.oid || (o.id+"|"+o.at+"|"+o.n);
+      const bsKeys = new Set(bs.orders.map(okey)), snapKeys = new Set(snap.orders.map(okey));
+      cur.orders = cur.orders.filter(o=>!(bsKeys.has(okey(o)) && !snapKeys.has(okey(o)))); // 我這邊到貨/清掉的訂單
+      snap.orders.forEach(o=>{ if(!bsKeys.has(okey(o)) && !cur.orders.some(x=>okey(x)===okey(o))) cur.orders.push(clone(o)); }); // 我新訂的貨
+      if(snap.layoutRev > bs.layoutRev && snap.layoutRev >= cur.layoutRev){ cur.layout = clone(snap.layout); cur.layoutRev = snap.layoutRev; }
+      return cur;
     }
-    const mark = () => { dirty = true; if(Date.now()-saveT > 6000){ saveT = Date.now(); save(); } };
+    async function save(now){
+      if(!s) return;
+      if(saving){ dirty = true; return; } // 存檔中又有改動：存完再存一次，不遺失
+      if(!dirty && !now) return;
+      saving = true; dirty = false;
+      const bs = base ? clone(base) : norm(null);
+      const snap = clone(s); snap.lastAt = Date.now();
+      snap.rev = Math.max(Date.now(), (bs.rev||0)+1, (snap.rev||0)+1);
+      try{
+        const ns = await ctx.update("store", st => {
+          const cur = norm(st ? clone(st) : null);
+          if(snap.resetRev > cur.resetRev && snap.resetRev > bs.resetRev){ snap.owner = me(); return snap; } // 我重置商店
+          if(cur.adminRev > bs.adminRev || cur.resetRev > bs.resetRev) return cur; // 後台/對方重置過：採用最新，不用舊差異蓋回去
+          if(cur.rev <= bs.rev && cur.layoutRev <= bs.layoutRev && cur.petRev <= bs.petRev){ snap.owner = me(); return snap; } // 沒人同時改：整份就是最新
+          const merged = mergeDelta(cur, bs, snap); // 對方同時改了：只合併我的差異，金錢/補貨/訂貨全部共用不打架
+          merged.rev = Math.max(Date.now(), (cur.rev||0)+1, snap.rev);
+          merged.lastAt = Date.now(); merged.owner = me();
+          return merged;
+        });
+        if(ns){
+          const merged = norm(clone(ns));
+          // 存檔期間我又改了東西（客人結帳等）：把那段差異保留下來，下一次存檔送出
+          const sig = o => { const c = clone(o); delete c.rev; delete c.lastAt; delete c.owner; return JSON.stringify(c); };
+          const inflight = sig(s) !== sig(snap);
+          base = clone(merged);
+          s = inflight ? mergeDelta(clone(merged), snap, clone(s)) : merged;
+          s.rev = merged.rev;
+          if(inflight) dirty = true;
+          if(alive && $("#stScene")){ paintLayout(); paint(); }
+        }
+      }catch(e){ dirty = true; }
+      saving = false;
+      if(dirty && alive) setTimeout(()=>save(), 350);
+    }
+    const mark = () => { dirty = true; if(Date.now()-saveT > 1200){ saveT = Date.now(); save(); } }; // 頻繁同步，對方馬上看到金錢/庫存變化
 
     function floatTxt(txt, x){
       const sc = $("#stScene"); if(!sc) return;
@@ -535,7 +584,8 @@ App.registerGame({
       const shelfF = s.layout.filter(i=>SHELF_TYPES.includes(i.type));
       const sp = storePet();
       if(s.petOn && sp){ const rug = s.layout.find(i=>i.type==="rug");
-        cats.push({ key:"pet", svg:sprite(sp.color,"loaf"),
+        // 駐店寵物隨意走動：地毯是出發/休息點，3D 層自己挑目的地走來走去、停留趴下（走動姿勢與休息姿勢分開給）
+        cats.push({ key:"pet", svg:sprite(sp.color,"loaf"), svgWalk:sprite(sp.color,"happy"), wander:true,
           x:rug?rug.x:46, y:rug?rug.y:84, size:1.25, name:sp.name }); }
       (s.paused ? [] : guests).forEach((g,i)=>{ // 暫停營業不顯示客人
         const f = shelfF.length ? shelfF[i%shelfF.length] : null;
@@ -659,7 +709,7 @@ App.registerGame({
       if(s.storage[id]<=0){ ctx.toast(`${p.e} 倉庫沒有${p.n}，先去「訂貨」`); SFX.tap && SFX.tap(); tab="order"; paint(); return; }
       if(s.shelf[id]>=cap){ ctx.toast("貨架滿了"); return; }
       const mv = Math.min(s.storage[id], cap-s.shelf[id]); s.storage[id]-=mv; s.shelf[id]+=mv;
-      SFX.place ? SFX.place() : SFX.select(); mark(); paint();
+      SFX.place ? SFX.place() : SFX.select(); dirty = true; save(true); paint(); // 補貨立即同步給小窩其他人
     }
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
@@ -716,7 +766,7 @@ App.registerGame({
         box.querySelectorAll("[data-order]").forEach(b=>b.addEventListener("click", ()=>{
           const [id,n] = b.dataset.order.split(":"); const p = PBY[id], cost = p.cost*(+n);
           if(s.money<cost){ ctx.toast("錢不夠訂貨 🥺 先賣東西賺錢"); return; }
-          s.money-=cost; s.orders.push({ id, n:+n, at:Date.now()+12000 }); SFX.select(); mark(); paint();
+          s.money-=cost; s.orders.push({ oid:"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), id, n:+n, at:Date.now()+12000 }); SFX.select(); dirty = true; save(true); paint(); // 訂貨立即同步
           ctx.toast(`📦 已訂 ${p.n} ×${n}，貨車出發！`); }));
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
@@ -724,7 +774,7 @@ App.registerGame({
           `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`店鋪空間變大、家具上限 ${furnCapOf(s)}→${[3,5,8,11,15][s.lv]} 件、解鎖新商品、客人更多`:"已經是旗艦店了"}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
           + STAFF_DEFS.map(d=>`<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>店員 ${d.n}</b><small>${s.staffHire[d.id]?"已雇用："+d.desc:d.desc}</small></div>${s.staffHire[d.id]?"✅ 已雇用":`<button data-up="staff:${d.id}" ${s.money<d.cost?"disabled":""}>雇用 $${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + DECO.map(d=>`<div class="stRow"><span class="e">${d.e}</span><div class="grow"><b>${d.n}</b><small>${d.desc}</small></div>${s.deco[d.id]?"✅":`<button data-up="deco:${d.id}" ${s.money<d.cost?"disabled":""}>$${d.cost.toLocaleString()}</button>`}</div>`).join("")
-          + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${storePet()?`讓 ${esc(storePet().name)} 在店裡招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${storePet()?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
+          + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${storePet()?`讓 ${esc(storePet().name)} 在店裡走來走去招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${storePet()?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
         box.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.up;
           if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return; s.money-=c; s.lv++; ctx.toast(`🎉 店面擴充到 Lv${s.lv}！空間變大了，新商品解鎖`, 4200); }
@@ -736,7 +786,7 @@ App.registerGame({
             s.petRev = Date.now(); dirty = true; save(true); // 立即存檔同步，不等節流
             ctx.toast(s.petOn ? `🐾 ${storePet()?storePet().name:"寵物"} 來駐店了！` : "🐾 駐店寵物休息去了"); }
           else if(k.startsWith("deco:")){ const d = DECO.find(x=>x.id===k.slice(5)); if(s.money<d.cost) return; s.money-=d.cost; s.deco[d.id]=1; ctx.toast(`${d.e} ${d.n} 裝好了！`); }
-          SFX.level && SFX.level(); ctx.burst && ctx.burst(); mark(); paint(); }));
+          SFX.level && SFX.level(); ctx.burst && ctx.burst(); dirty = true; save(true); paint(); })); // 擴店/雇用/裝飾/駐店立即同步
       } else if(tab==="reg"){
         box.innerHTML = `<div class="stHint">熟客會指定買喜歡的東西，服務滿次數拿獎勵 ⭐</div>` + REGULARS.map(r=>{
           const done = s.regDone[r.id], n = Math.min(s.reg[r.id]||0, r.goal), locked = PBY[r.want].lv>s.lv;
@@ -810,16 +860,27 @@ App.registerGame({
       let st = null;
       try{ const r = await ctx.getState("store"); st = r && r.state; }catch(e){}
       s = norm(st ? clone(st) : null);
+      base = clone(s); // 共用存檔基準：之後所有改動都以差異合併同步
       if(s.petOn && !s.petCat && petCat){ s.petCat = { name:petCat.name, color:petCat.color, born:petCat.born||0 }; s.petRev = Math.max(s.petRev, Date.now()); dirty = true; save(true); } // 舊存檔補快照，讓其他人也看到同一隻
-      // 離線營收：最高算 4 小時、金額下修，貨架有貨才賣得動（掛 24 小時也不會暴富）
+      // 離線營收：最高算 4 小時、金額下修，貨架有貨才賣得動（掛 24 小時也不會暴富）。
+      // 兩個人同時開店只領一次：先用 lastAt 搶 claim，搶到的人才結算，避免重複入帳不一致。
       const away = Date.now() - (s.lastAt||Date.now());
       if(st && !s.paused && away > 10*60e3){
         const hours = Math.min(4, away/3600e3);
         const stockRatio = unlocked(s).filter(p=>s.shelf[p.id]>0).length / Math.max(1, unlocked(s).length);
         const rate = ((s.staffHire.flower?60:0) + (s.staffHire.snow?25:0) + s.lv*12) * stockRatio * (s.petOn?1.15:1);
         const earn = Math.floor(rate*hours);
-        if(earn>0){ s.money+=earn; s.total+=earn; offlineMsg = `🌙 你不在的時候，店裡賣了 $${earn}！`;
-          unlocked(s).forEach(p=>{ s.shelf[p.id] = Math.max(0, s.shelf[p.id]-Math.floor(hours*3)); }); mark(); }
+        if(earn>0){
+          const fromAt = s.lastAt;
+          let claimed = null;
+          try{ claimed = await ctx.update("store", cur0 => { const cur = norm(cur0 ? clone(cur0) : null);
+            if(cur.lastAt !== fromAt) return undefined; // 對方已經先開店結算了
+            cur.lastAt = Date.now(); cur.rev = Math.max(Date.now(), (cur.rev||0)+1); cur.owner = me(); return cur; }); }catch(e){}
+          if(claimed){ s = norm(clone(claimed)); base = clone(s);
+            s.money+=earn; s.total+=earn; offlineMsg = `🌙 你不在的時候，店裡賣了 $${earn}！`;
+            unlocked(s).forEach(p=>{ s.shelf[p.id] = Math.max(0, s.shelf[p.id]-Math.floor(hours*3)); });
+            dirty = true; save(true); }
+        }
       }
       if(!alive) return;
       if(!s.opened || !readyOpen()){ mode = "arrange"; tab = "arrange"; }
@@ -844,13 +905,23 @@ App.registerGame({
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     }
     const unP = ctx.onPresence ? ctx.onPresence(()=>{ if(alive && s) push3D(); }) : null; // 成員上下線即時更新櫃檯前店員
-    const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s) return;
+    const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s || !base) return;
       const ns = norm(clone(st));
-      if(ns.petRev > (s.petRev||0) && !(ns.adminRev > (s.adminRev||0) || ns.resetRev > (s.resetRev||0) || (st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev)))){
-        // 別人開/關駐店即時同步：只更新駐店欄位，不重建整個店面
-        s.petOn = ns.petOn; s.petCat = ns.petCat; s.petRev = ns.petRev;
-        paintLayout(); paint(); return; }
-      if(ns.adminRev > (s.adminRev||0) || ns.resetRev > (s.resetRev||0) || (st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev))){ s = ns; if(!s.opened || !readyOpen()){ mode = "arrange"; tab = "arrange"; } shell(); } }) : null;
+      const newer = ns.rev > (base.rev||0) || ns.adminRev > (base.adminRev||0) || ns.resetRev > (base.resetRev||0)
+        || ns.layoutRev > (base.layoutRev||0) || ns.petRev > (base.petRev||0);
+      if(!newer) return; // 自己存檔的回音或舊版本，不處理
+      const sig2 = o => { const c = clone(o); delete c.rev; delete c.lastAt; delete c.owner; return JSON.stringify(c); };
+      const hadLocal = dirty || sig2(s) !== sig2(base);
+      const wasPaused = s.paused, wasOpened = s.opened;
+      // 對方改了金錢/補貨/訂貨/布置/暫停…全部即時同步進來；我還沒送出的改動以差異保留，不被蓋掉
+      s = hadLocal ? mergeDelta(clone(ns), clone(base), clone(s)) : ns;
+      s.rev = ns.rev; base = clone(ns);
+      if(s.paused && !wasPaused && guests.length){ clearGuests(); dirty = true; } // 對方暫停營業：我這邊客人也離開
+      if(!s.opened || !readyOpen()){ if(mode!=="arrange"){ mode = "arrange"; tab = "arrange"; } }
+      else if(!wasOpened && mode==="arrange" && tab==="arrange"){ mode = "open"; tab = "shop"; }
+      if($("#stScene")){ paintLayout(); paint(); }
+      if(hadLocal) setTimeout(()=>save(), 300);
+    }) : null;
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); if(unP) unP(); if(unPet) unPet(); if(store3d){ store3d.unmount(); store3d = null; } save(true); };

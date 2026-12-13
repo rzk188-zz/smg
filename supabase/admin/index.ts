@@ -161,7 +161,7 @@ function storeView(st: any) {
     lv: Math.min(5, Math.max(1, Math.floor(+st.lv || 1))),
     staff: Math.min(2, Math.max(0, Math.floor(+st.staff || 0))),
     staffHire: st.staffHire && typeof st.staffHire === "object" ? { snow: !!st.staffHire.snow, flower: !!st.staffHire.flower } : { snow: (+st.staff || 0) >= 1, flower: (+st.staff || 0) >= 2 },
-    petOn: !!st.petOn, opened: !!st.opened,
+    petOn: !!st.petOn, opened: !!st.opened, paused: !!st.paused,
     shelf: bag(st.shelf), storage: bag(st.storage),
     deco: Object.fromEntries(STORE_DECO.map((id) => [id, !!st.deco?.[id]])),
     letters: Array.isArray(st.letters) ? st.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l)) : [],
@@ -388,32 +388,58 @@ Deno.serve(async (req) => {
       return json({ ok: true, bday: md });
     }
 
+    if (a === "store_list") {
+      // 後台獨立「便利商店」分頁：列出每個小窩的商店摘要（商店是小窩共用，不綁單一玩家）
+      const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner").order("created_at", { ascending: false });
+      const { data: members } = await supabase.from("members").select("user_id, couple_id, name, updated_at").order("created_at");
+      const { data: stores } = await supabase.from("game_state").select("couple_id, state, updated_at").eq("game", "store");
+      const storeOf = new Map((stores || []).map((r) => [r.couple_id, r]));
+      const out = (couples || []).map((c) => {
+        const ms = (members || []).filter((m) => m.couple_id === c.id);
+        const row = storeOf.get(c.id);
+        const st: any = row?.state || null;
+        return {
+          id: c.id, code: c.code, owner: !!c.is_owner,
+          members: ms.map((m) => ({ uid: m.user_id, name: m.name })),
+          last_at: ms.reduce((acc, m) => Math.max(acc, +new Date(m.updated_at)), +new Date(c.created_at)),
+          store: st ? { money: Math.max(0, Math.floor(+st.money || 0)), lv: Math.min(5, Math.max(1, Math.floor(+st.lv || 1))),
+            served: Math.max(0, Math.floor(+st.served || 0)), total: Math.max(0, Math.floor(+st.total || 0)),
+            opened: !!st.opened, paused: !!st.paused, layout: Array.isArray(st.layout) ? st.layout.length : 0,
+            updated_at: row.updated_at } : null,
+        };
+      });
+      out.sort((x, y) => y.last_at - x.last_at);
+      return json(out);
+    }
+    if (a === "store_detail") {
+      const id = String(body.id || "");
+      const { data: row } = await supabase.from("game_state").select("state").eq("couple_id", id).eq("game", "store").maybeSingle();
+      return json({ ok: true, store: storeView(row?.state) });
+    }
     if (a === "store_reset") {
       // 重置整個小窩的便利商店：清空布置與全部進度，回到空店面初始狀態（與 games/store.js resetStore / norm(null) 一致）。
-      const uid = String(body.uid || "");
-      const m = await memberOf(uid);
-      if (!m) return json({ error: "not_found" }, 404);
-      const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
+      const coupleId = String(body.id || "") || (await memberOf(String(body.uid || "")))?.couple_id;
+      if (!coupleId) return json({ error: "not_found" }, 404);
+      const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", coupleId).eq("game", "store").maybeSingle();
       const now = Date.now();
       const cur: any = {
         v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, staffHire: { snow: false, flower: false }, petOn: false,
         shelf: {}, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
         letters: [], feverUntil: 0, lastAt: now, coinDay: "", coinGot: 0, servedMark: 0,
-        layout: [], layoutRev: now, opened: false, v2empty: 1, adminRev: now, resetRev: now,
+        layout: [], layoutRev: now, opened: false, paused: false, v2empty: 1, adminRev: now, resetRev: now, petRev: now, rev: now,
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
-        { couple_id: m.couple_id, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
+        { couple_id: coupleId, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
         { onConflict: "couple_id,game" });
       if (error) return json({ error: String(error.message || error) }, 400);
       return json({ ok: true, store: storeView(cur) });
     }
     if (a === "store_set") {
-      // 便利商店是小窩共用存檔：用任一成員 uid 找到小窩，整份欄位覆寫（沒給的欄位保留原值）。
-      const uid = String(body.uid || "");
-      const m = await memberOf(uid);
-      if (!m) return json({ error: "not_found" }, 404);
-      const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
+      // 便利商店是小窩共用存檔：以小窩 id 指定（獨立分頁），或任一成員 uid 找到小窩（相容舊版）。
+      const coupleId = String(body.id || "") || (await memberOf(String(body.uid || "")))?.couple_id;
+      if (!coupleId) return json({ error: "not_found" }, 404);
+      const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", coupleId).eq("game", "store").maybeSingle();
       const cur: any = row?.state && typeof row.state === "object" ? { ...row.state } : {};
       const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
       if (body.money !== undefined) cur.money = clamp(body.money, 99999999);
@@ -429,6 +455,7 @@ Deno.serve(async (req) => {
       }
       if (typeof body.petOn === "boolean") cur.petOn = body.petOn;
       if (typeof body.opened === "boolean") cur.opened = body.opened;
+      if (typeof body.paused === "boolean") cur.paused = body.paused;
       if (body.coinGot !== undefined) cur.coinGot = clamp(body.coinGot, 100000);
       for (const bagName of ["shelf", "storage"] as const) {
         if (body[bagName] && typeof body[bagName] === "object") {
@@ -464,9 +491,10 @@ Deno.serve(async (req) => {
       }
       cur.v2empty = 1; // 避免遊戲 norm 把後台設好的布置當新店清空
       cur.adminRev = Date.now(); // 遊戲端看到 adminRev 變新會採用後台版本，不會被在線存檔蓋掉
+      cur.rev = Date.now(); // 同步版本戳：小窩所有玩家即時採用後台編輯結果
       cur.lastAt = Date.now();
       const { error } = await supabase.from("game_state").upsert(
-        { couple_id: m.couple_id, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
+        { couple_id: coupleId, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
         { onConflict: "couple_id,game" });
       if (error) return json({ error: String(error.message || error) }, 400);
       return json({ ok: true, store: storeView(cur) });

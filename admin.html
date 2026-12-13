@@ -71,12 +71,14 @@
       <button data-t="stats" class="on">📊 總覽</button>
       <button data-t="users">🏠 小窩與使用者</button>
       <button data-t="fb">📮 負責人信箱</button>
+      <button data-t="store">🏪 便利商店</button>
       <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
     </div>
     <div id="v-stats"></div>
     <div id="v-users" class="hidden"></div>
     <div id="v-fb" class="hidden"></div>
+    <div id="v-store" class="hidden"></div>
     <div id="v-play" class="hidden">
       <div class="playBar">
         <button class="btn sub" id="playReload">🔄 重新整理</button>
@@ -123,7 +125,7 @@ async function enter() {
     await api("stats");
     sessionStorage.setItem("mw_admin_key", KEY);
     $("login").classList.add("hidden"); $("main").classList.remove("hidden");
-    showStats(); loadUsers(); loadFb();
+    showStats(); loadUsers(); loadFb(); loadStores();
   } catch (e) {
     $("lerr").textContent = e.message === "bad_key" ? "密碼不對喔" : e.message === "no_admin_key" ? "還沒在 Supabase Secrets 設定 ADMIN_KEY" : "連不上後台：" + e.message;
     $("lerr").classList.remove("hidden");
@@ -134,7 +136,7 @@ $("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
 $("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
 document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
-  ["stats","users","fb","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  ["stats","users","fb","store","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
   if (b.dataset.t === "play" && !$("playFrame").src) $("playFrame").src = "./index.html"; // 第一次切到遊玩分頁才載入遊戲
 }));
 $("playReload").addEventListener("click", () => { const f = $("playFrame"); if (f.src) f.src = f.src; else f.src = "./index.html"; });
@@ -282,7 +284,7 @@ async function loadDetail(uid, box) {
     <div style="margin-top:10px"><b class="small">雪之女王喵進度</b> <span class="small">${d.qn.got ? "已領取（顏色 " + d.qn.got + "）" : "未領取"}・傳訊息 ${d.qn.p.text}/${d.qn.need.text}・貼圖 ${d.qn.p.sticker}/${d.qn.need.sticker}（這兩項由伺服器數訊息，不能改）</span><div class="qgrid">
       ${qnrows.map(([t, label]) => `<div class="small">${label}（目標 ${d.qn.need[t]}）<div class="row"><input data-qn="${t}" type="number" min="0" max="${d.qn.need[t]}" value="${d.qn.p[t]}" style="width:70px;padding:4px 6px"><button class="btn sub" data-qnset="${t}" style="padding:4px 10px">設定</button></div></div>`).join("")}
     </div></div>
-    ${storeHtml(d.store)}
+    <p class="small" style="margin:8px 0 0">🏪 便利商店是整個小窩共用的，請到上方「🏪 便利商店」分頁編輯。</p>
   </div>`;
   const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
   box.querySelector("[data-savenm]").addEventListener("click", async () => {
@@ -321,6 +323,15 @@ async function loadDetail(uid, box) {
     try { await api("qn_set", { uid, task: t, value: +box.querySelector(`[data-qn="${t}"]`).value || 0 }); loadDetail(uid, box); }
     catch (e) { alert("失敗：" + e.message); }
   }));
+  // 便利商店編輯已移到獨立分頁（bindStore），編輯玩家內不再放
+
+}
+
+
+
+// 便利商店編輯（獨立分頁）：target = { id: 小窩id }（新版函式）或 { uid }（舊版函式相容）
+function bindStore(box, target, reload) {
+  const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
   box.querySelectorAll("[data-st-layout]").forEach(b => b.addEventListener("click", () => {
     const ta = box.querySelector('[data-st="layoutJson"]');
     if (!ta) return;
@@ -347,7 +358,7 @@ async function loadDetail(uid, box) {
     catch (e) { say("[data-st-msg]", '<span class="err">布置 JSON 格式不對，沒有儲存</span>'); return; }
     const bag = attr => Object.fromEntries(STORE_PROD.map(([id]) => [id, +g(`[data-st-${attr}="${id}"]`).value || 0]));
     const payload = {
-      uid,
+      ...target,
       money: +g('[data-st="money"]').value || 0,
       total: +g('[data-st="total"]').value || 0,
       served: +g('[data-st="served"]').value || 0,
@@ -356,6 +367,7 @@ async function loadDetail(uid, box) {
       staffHire: { snow: g('[data-st-staff="snow"]').checked, flower: g('[data-st-staff="flower"]').checked },
       petOn: g('[data-st="petOn"]').checked,
       opened: g('[data-st="opened"]').checked,
+      paused: g('[data-st="paused"]') ? g('[data-st="paused"]').checked : false,
       clearOrders: g('[data-st="clearOrders"]').checked,
       letters: ["M", "E", "O", "W"].filter(l => g(`[data-st-letter="${l}"]`).checked),
       shelf: bag("shelf"), storage: bag("storage"),
@@ -368,7 +380,7 @@ async function loadDetail(uid, box) {
     try {
       await api("store_set", payload);
       say("[data-st-msg]", '<span class="ok">便利商店已儲存</span>');
-      loadDetail(uid, box);
+      reload();
     } catch (e) {
       say("[data-st-msg]", '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒更新，請重新部署 admin 函式" : e.message) + "</span>");
       stSave.disabled = false;
@@ -379,9 +391,9 @@ async function loadDetail(uid, box) {
     if (!confirm("確定要重置這個小窩的便利商店嗎？\n\n布置、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
     stReset.disabled = true;
     try {
-      await api("store_reset", { uid });
+      await api("store_reset", { ...target });
       say("[data-st-msg]", '<span class="ok">商店已重置，回到空店面</span>');
-      loadDetail(uid, box);
+      reload();
     } catch (e) {
       if (e.message !== "bad_action") {
         say("[data-st-msg]", '<span class="err">' + esc(e.message) + "</span>");
@@ -393,7 +405,7 @@ async function loadDetail(uid, box) {
       try {
         const zero = Object.fromEntries(STORE_PROD.map(([id]) => [id, 0]));
         await api("store_set", {
-          uid, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staffHire: { snow: false, flower: false },
+          ...target, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staffHire: { snow: false, flower: false },
           petOn: false, opened: false, clearOrders: true, letters: [],
           shelf: { ...zero }, storage: { ...zero },
           deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
@@ -402,7 +414,7 @@ async function loadDetail(uid, box) {
           layout: [],
         });
         say("[data-st-msg]", '<span class="ok">商店已重置，回到空店面</span>');
-        loadDetail(uid, box);
+        reload();
       } catch (e2) {
         say("[data-st-msg]", '<span class="err">' + esc(e2.message === "bad_action" ? "後台函式還沒更新，請重新部署 admin 函式" : e2.message) + "</span>");
         stReset.disabled = false;
@@ -410,8 +422,6 @@ async function loadDetail(uid, box) {
     }
   });
 }
-
-
 
 function storeHtml(s) {
   if (s === undefined) return `<div style="margin-top:10px"><b class="small">🏪 喵喵便利商店</b><p class="small err">後台函式還沒更新，重新部署 admin 函式後這裡就能編輯便利商店資料。</p></div>`;
@@ -428,6 +438,7 @@ function storeHtml(s) {
       <span class="small">店員 <label><input type="checkbox" data-st-staff="snow" ${(v.staffHire ? v.staffHire.snow : v.staff >= 1) ? "checked" : ""} style="width:auto"> 小雪（自動上架）</label> <label><input type="checkbox" data-st-staff="flower" ${(v.staffHire ? v.staffHire.flower : v.staff >= 2) ? "checked" : ""} style="width:auto"> 花花（自動結帳）</label></span>
       <label class="small"><input type="checkbox" data-st="petOn" ${v.petOn ? "checked" : ""} style="width:auto"> 🐾 寵物駐店</label>
       <label class="small"><input type="checkbox" data-st="opened" ${v.opened ? "checked" : ""} style="width:auto"> 🏪 已開店營業</label>
+      <label class="small"><input type="checkbox" data-st="paused" ${v.paused ? "checked" : ""} style="width:auto"> ⏸ 暫停營業</label>
     </div>
     <div class="row" style="margin-top:6px">
       <label class="small">累計營收 <input data-st="total" type="number" min="0" value="${v.total}" style="width:110px;padding:4px 6px"></label>
@@ -457,6 +468,65 @@ function storeHtml(s) {
     <div class="row" style="margin-top:8px"><button class="btn mint" data-st-save>💾 儲存便利商店</button><button class="btn danger" data-st-reset>↺ 重置商店</button><span class="small" data-st-msg></span></div>
     <p class="small" style="margin:4px 0">重置商店會清空這個小窩的布置與全部進度，回到空店面初始狀態（開店基金 $3,000），不能復原。</p>
   </div>`;
+}
+
+
+let STORES = [], storeLegacy = false;
+async function loadStores() {
+  const el = $("v-store"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try {
+    STORES = await api("store_list"); storeLegacy = false;
+  } catch (e) {
+    if (e.message !== "bad_action") { el.innerHTML = `<div class="box err">讀不到：${esc(e.message)}</div>`; return; }
+    // 後台函式還沒重新部署：先用小窩列表＋成員資料組出同一份清單，編輯走舊版 uid 方式，重新部署後自動切新版
+    storeLegacy = true;
+    try { if (!USERS.length) USERS = await api("users"); } catch (e2) { el.innerHTML = `<div class="box err">讀不到：${esc(e2.message)}</div>`; return; }
+    STORES = USERS.map(n => ({ id: n.id, code: n.code, owner: n.owner, last_at: n.last_at,
+      members: n.members.map(m => ({ uid: m.uid, name: m.name })), store: undefined }));
+  }
+  drawStores("");
+}
+function drawStores(q) {
+  const el = $("v-store");
+  const list = STORES.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q)));
+  el.innerHTML = `<div class="box"><b>🏪 喵喵便利商店（每個小窩共用一間店）</b>
+    <p class="small" style="margin:6px 0">便利商店算在小窩內：金錢、庫存、補貨、布置全部由小窩玩家共用同步。在這裡選小窩編輯，不用進編輯玩家。${storeLegacy ? '<br><span class="err">後台函式還沒重新部署到有 store_list 的版本，目前用相容模式（摘要不顯示）；重新部署 admin 函式後會顯示每間店的金錢/等級摘要。</span>' : ""}</p>
+    <div class="row"><input id="sq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadStores()">🔄 更新</button></div>
+    <p class="small">共 ${list.length} 個小窩</p>
+    ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
+      <div class="nh"><b>${esc(n.code || "")}</b>
+        <span class="tag">${n.owner ? "👑 負責人小窩" : "小窩"}</span>
+        <span class="small">${n.members.map(m => esc(m.name || "（沒有暱稱）")).join("・") || "還沒有成員"}</span>
+        <span class="small">${n.store === undefined ? "" : n.store ? `🏪 Lv${n.store.lv}・💰 $${n.store.money.toLocaleString()}・累計營收 $${n.store.total.toLocaleString()}・服務 ${n.store.served} 位・布置 ${n.store.layout} 件・${n.store.opened ? (n.store.paused ? "⏸ 暫停營業" : "營業中") : "未開店"}` : "還沒開過便利商店"}</span>
+        <button class="btn mint" data-sted="${n.id}" style="padding:4px 10px;margin-left:auto">✏️ 編輯便利商店</button>
+      </div>
+      <div data-stbox="${n.id}"></div>
+    </div>`).join("") || '<p class="small">找不到</p>'}
+  </div>`;
+  $("sq").addEventListener("input", e => drawStores(e.target.value.trim().toLowerCase()));
+  el.querySelectorAll("[data-sted]").forEach(b => b.addEventListener("click", () => {
+    const nest = STORES.find(n => n.id === b.dataset.sted);
+    const box = el.querySelector(`[data-stbox="${b.dataset.sted}"]`);
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    loadStoreDetail(nest, box);
+  }));
+}
+async function loadStoreDetail(nest, box) {
+  box.innerHTML = '<span class="small">讀取便利商店資料中…</span>';
+  let store, target;
+  try {
+    if (storeLegacy) {
+      const uid = nest.members[0] && nest.members[0].uid;
+      if (!uid) { box.innerHTML = '<span class="err">這個小窩還沒有成員，重新部署後台函式後才能直接編輯</span>'; return; }
+      const d = await api("member_detail", { uid });
+      store = d.store; target = { uid };
+    } else {
+      const d = await api("store_detail", { id: nest.id });
+      store = d.store; target = { id: nest.id };
+    }
+  } catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; return; }
+  box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">${storeHtml(store)}</div>`;
+  bindStore(box, target, () => loadStoreDetail(nest, box));
 }
 
 async function loadFb() {

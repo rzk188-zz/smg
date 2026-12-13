@@ -886,8 +886,88 @@
       name.visible = false;
       g.add(name);
       g.userData = { plane: plane, bub: bub, name: name, target: new THREE.Vector3(),
-        svgKey: c.svg, bubble: null, nameText: null, phase: Math.random() * 6.28, speed: 2.3 };
+        svgKey: c.svg, bubble: null, nameText: null, phase: Math.random() * 6.28, speed: 2.3,
+        // 駐店寵物隨意走動：idle 停留趴下 / walk 走去下一個點；flip 面向移動方向（左右翻面）
+        wander: !!c.wander, svgIdle: c.svg, svgWalk: c.svgWalk || c.svg, pose: 'idle',
+        wState: 'idle', wWait: 0.6 + Math.random() * 1.2, wSpeed: 1, flip: 1, wBubble: null };
       return g;
+    }
+    /* ═══════════ 駐店寵物隨意走動 ═══════════
+       自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
+       避開家具（地毯/立牌/吊燈可踩過），面向移動方向左右翻面。 */
+    var WANDER_CLEAR = { rug: 0, lamp: 0.55, poster: 0.7, plant: 0.85, sign: 0.9 };
+    function wanderObstacles() {
+      return (state.layout || []).map(function (i) {
+        var w = toWorld(i.x, i.y);
+        return { x: w.x, z: w.z, r: WANDER_CLEAR[i.type] != null ? WANDER_CLEAR[i.type] : 1.3 };
+      }).filter(function (o) { return o.r > 0; });
+    }
+    function wanderPick(g) {
+      var obs = wanderObstacles(), best = null, bestScore = -1;
+      for (var n = 0; n < 16; n++) {
+        // 偶爾回地毯（home）休息，其餘隨機挑店內一點（避開牆邊）
+        var cand = (n === 0 && g.userData.home && Math.random() < 0.3)
+          ? { x: g.userData.home.x, z: g.userData.home.z }
+          : toWorld(10 + Math.random() * 80, 16 + Math.random() * 76);
+        var clear = 99;
+        obs.forEach(function (o) { clear = Math.min(clear, Math.hypot(cand.x - o.x, cand.z - o.z) - o.r); });
+        var far = Math.hypot(cand.x - g.position.x, cand.z - g.position.z);
+        if (clear < 0.1 || far < 2.4) continue;
+        var score = Math.min(clear, 1.5) + Math.min(far, 8) * 0.5 + Math.random() * 1.5;
+        if (score > bestScore) { bestScore = score; best = cand; }
+      }
+      return best;
+    }
+    function wanderStep(g, dt, t) {
+      var u = g.userData;
+      if (reduceMotion || !g.visible) { u.pose = 'idle'; return false; }
+      if (u.wState === 'idle') {
+        u.pose = 'idle';
+        u.wWait -= dt;
+        if (u.wWait <= 0) {
+          var dest = wanderPick(g);
+          if (dest) {
+            u.target.set(dest.x, 0, dest.z);
+            u.wState = 'walk';
+            u.wSpeed = 1.0 + Math.random() * 0.5; // 悠閒散步速度
+            u.wBubble = null;
+          } else u.wWait = 1.5;
+        }
+        return false;
+      }
+      // walk：朝目的地走，繞開家具
+      u.pose = 'walk';
+      var dx = u.target.x - g.position.x, dz = u.target.z - g.position.z;
+      var dist = Math.hypot(dx, dz);
+      if (dist < 0.12) {
+        u.wState = 'idle';
+        var longRest = Math.random() < 0.2; // 偶爾趴久一點，但主要在走動
+        u.wWait = longRest ? 4 + Math.random() * 3 : 1.2 + Math.random() * 2.2;
+        u.wBubble = Math.random() < 0.45 ? (longRest ? '💤' : (Math.random() < 0.5 ? '♪' : '🐾')) : null;
+        return false;
+      }
+      var vx = dx / dist, vz = dz / dist;
+      wanderObstacles().forEach(function (o) {
+        var ox = g.position.x - o.x, oz = g.position.z - o.z;
+        var od = Math.hypot(ox, oz), rr = o.r + 0.45;
+        if (od > 0.001 && od < rr) { // 太靠近家具就往外推、沿邊滑過去
+          var push = (rr - od) / rr * 1.6;
+          vx += ox / od * push; vz += oz / od * push;
+        }
+      });
+      var vl = Math.hypot(vx, vz) || 1;
+      var step = Math.min(dist, u.wSpeed * dt);
+      g.position.x += vx / vl * step;
+      g.position.z += vz / vl * step;
+      // 不走出店外
+      g.position.x = Math.max(-roomW / 2 + 0.9, Math.min(roomW / 2 - 0.9, g.position.x));
+      g.position.z = Math.max(-roomD / 2 + 0.9, Math.min(roomD / 2 - 0.7, g.position.z));
+      g.position.y = Math.abs(Math.sin(t * 7 + u.phase)) * 0.07; // 走路小彈跳
+      // 面向移動方向：移動向量投影到相機右方向，決定左右翻面
+      var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      var side = vx * right.x + vz * right.z;
+      if (Math.abs(side) > 0.18) u.flip = side > 0 ? 1 : -1;
+      return true;
     }
     function syncCats(cats) {
       var seen = {};
@@ -902,16 +982,21 @@
           catGroup.add(g);
           catByKey[c.key] = g;
         }
-        if (g.userData.svgKey !== c.svg) {
-          g.userData.svgKey = c.svg;
-          g.userData.plane.material.map = catTexture(c.svg);
-          g.userData.plane.material.needsUpdate = true;
+        var u0 = g.userData;
+        u0.wander = !!c.wander;
+        if (u0.wander) { u0.svgIdle = c.svg; u0.svgWalk = c.svgWalk || c.svg; u0.home = w; }
+        var wantSvg = u0.wander && u0.pose === 'walk' ? u0.svgWalk : c.svg;
+        if (u0.svgKey !== wantSvg) {
+          u0.svgKey = wantSvg;
+          u0.plane.material.map = catTexture(wantSvg);
+          u0.plane.material.needsUpdate = true;
         }
-        g.userData.target.set(w.x, 0, w.z);
-        g.userData.speed = c.leave ? 3.6 : 2.3;
+        if (!u0.wander) u0.target.set(w.x, 0, w.z); // 走動中的寵物自己決定目的地，不被 home 拉回去
+        else if (!u0.wInit) { u0.wInit = true; u0.target.set(w.x, 0, w.z); }
+        u0.speed = c.leave ? 3.6 : 2.3;
         g.visible = state.mode !== 'arrange' || !!c.always || !!c.clerk;
         if (c.clerk) { g.userData.plane.material.depthTest = false; g.userData.plane.renderOrder = 20 + (c.order || 0); }
-        var bub = c.bubble || null;
+        var bub = c.bubble || (u0.wander ? u0.wBubble : null);
         if (g.userData.bubble !== bub) {
           g.userData.bubble = bub;
           g.userData.bub.visible = !!bub;
@@ -1123,6 +1208,23 @@
       if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
       Object.keys(catByKey).forEach(function (k) {
         var g = catByKey[k], u = g.userData;
+        if (u.wander) {
+          var wMoving = wanderStep(g, dt, t);
+          if (!wMoving && u.wState === 'idle')
+            g.position.y = reduceMotion ? 0 : Math.sin(t * 2 + u.phase) * 0.02; // 趴著呼吸起伏
+          var poseSvg = u.pose === 'walk' ? u.svgWalk : u.svgIdle;
+          if (u.svgKey !== poseSvg) {
+            u.svgKey = poseSvg;
+            u.plane.material.map = catTexture(poseSvg);
+            u.plane.material.needsUpdate = true;
+          }
+          u.plane.quaternion.copy(camera.quaternion);
+          u.plane.scale.x = u.flip; // 面向移動方向（名字/泡泡不翻）
+          if (wMoving && !reduceMotion) u.plane.rotateZ(Math.sin(t * 7 + u.phase) * 0.045);
+          u.bub.quaternion.copy(camera.quaternion);
+          u.name.quaternion.copy(camera.quaternion);
+          return;
+        }
         var dx = u.target.x - g.position.x, dz = u.target.z - g.position.z;
         var dist = Math.hypot(dx, dz);
         var moving = dist > 0.04;
