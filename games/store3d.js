@@ -1138,14 +1138,12 @@
           g.position.x += dx / dist * step;
           g.position.z += dz / dist * step;
           g.position.y = Math.abs(Math.sin(t * 9 + u.phase)) * 0.09;
-          g.rotation.z = Math.sin(t * 9 + u.phase) * 0.05;
         } else {
           if (dist > 0.04) { g.position.x = u.target.x; g.position.z = u.target.z; }
           g.position.y = reduceMotion ? 0 : Math.sin(t * 2 + u.phase) * 0.02;
-          g.rotation.z = 0;
         }
-        g.rotation.y = Math.atan2(camera.position.x - g.position.x,
-          camera.position.z - g.position.z); // billboard 面向相機
+        g.quaternion.copy(camera.quaternion); // 完整 billboard 面向相機，貓站直不被俯視壓扁（修店員看不見）
+        if (moving && !reduceMotion) g.rotateZ(Math.sin(t * 9 + u.phase) * 0.05);
       });
       if (opts.onCameraMove) {
         var cp = camera.position;
