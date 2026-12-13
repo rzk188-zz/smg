@@ -135,8 +135,8 @@ function absurdStore(st){
   if(st.adminRev && Math.abs((+st.rev||0) - (+st.adminRev||0)) <= 2) return false; // 後台剛編輯的版本是負責人有意設定，不當壞存檔修
   const money = +st.money || 0, total = +st.total || 0, served = +st.served || 0;
   if(money > STORE_CAP.money || total > STORE_CAP.total || served > STORE_CAP.served) return true;
-  if(total > 50000 && total > served*500 + 20000) return true;
-  if(money > 50000 && money > total + 50000) return true;
+  if(total > 50000 && total > served*500 + 20000 + (+st.adminTotal||0)) return true;
+  if(money > 50000 && money > total + 50000 + (+st.adminMoney||0)) return true;
   return PROD.some(p => (+(st.storage && st.storage[p.id]) || 0) > 99999 || (+(st.shelf && st.shelf[p.id]) || 0) > 999);
 }
 function norm(st){
@@ -144,7 +144,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -170,7 +170,7 @@ function norm(st){
     const invested = (Array.isArray(s.layout) ? s.layout.reduce((a,i)=>a+((i && FBY[i.type]) ? FBY[i.type].cost : 0),0) : 0)
       + STAFF_DEFS.reduce((a,d)=>a+(((s.staffHire && s.staffHire[d.id]) || (!s.staffHire && d.id==="snow" && (s.staff||0)>=1) || (!s.staffHire && d.id==="flower" && (s.staff||0)>=2)) ? d.cost : 0),0)
       + DECO.reduce((a,d)=>a+((s.deco && s.deco[d.id]) ? d.cost : 0),0);
-    s.money = Math.min(s.money, Math.max(1000, 3000 + s.total - invested));
+    s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney||0) + s.total - invested));
     PROD.forEach(p=>{ s.storage[p.id] = Math.min(s.storage[p.id], 99); });
     REGULARS.forEach(r=>{ s.reg[r.id] = Math.min(s.reg[r.id], r.goal); });
     s.coinGot = Math.min(s.coinGot, 100);
@@ -183,6 +183,7 @@ function norm(st){
   s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]).slice(0,50)
     .map(o=>({ oid:String(o.oid || (o.id+"|"+o.at+"|"+o.n)), id:o.id,
                n:Math.min(30, Math.max(1, Math.floor(+o.n || 1))), at:Math.min(Date.now()+3600e3, Math.max(0, +o.at || 0)) })) : [];
+  s.orders = s.orders.filter((o,i,a)=>a.findIndex(x=>x.oid===o.oid)===i); // 同一張訂單只入庫一次，重複 oid 直接去掉
   s.letters = Array.isArray(s.letters) ? [...new Set(s.letters.filter(l=>LETTERS.includes(l)))] : [];
   if(+s.lastAt > Date.now()+7*86400e3) s.lastAt = Date.now();
   s.paused = !!s.paused;
@@ -195,12 +196,107 @@ function norm(st){
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0) })) : []; // 家具不再放大縮小，統一原尺寸
+  s.layout = s.layout.filter((i,ix,a)=>a.findIndex(x=>x.id===i.id)===ix);
+  // 操作式同步欄位：vseq 沿伺服器存檔鏈遞增（不用時鐘比新舊）、ops 記錄已套用操作（重送不重複套用）
+  s.vseq = Math.max(0, Math.floor(+s.vseq || 0)); s.writer = String(s.writer || "").slice(0,80);
+  s.ops = Array.isArray(s.ops) ? s.ops.filter(x=>x && typeof x.i==="string").map(x=>({ i:x.i.slice(0,80), o:x.o?1:0 })).slice(-300) : [];
+  s.coinGrant = (s.coinGrant && typeof s.coinGrant.id==="string") ? { id:s.coinGrant.id.slice(0,80), n:Math.min(100,Math.max(0,Math.floor(+s.coinGrant.n||0))) } : null;
+  s.adminMoney = Math.min(STORE_CAP.money, Math.max(0, Math.floor(+s.adminMoney || 0)));
+  s.adminTotal = Math.min(STORE_CAP.total, Math.max(0, Math.floor(+s.adminTotal || 0)));
   if(!s.v2empty){ s.v2empty = 1; s.layout = []; s.opened = false; s.money = Math.max(s.money||0, 3000); } // 改版：從空店面開始自己布置，給開店基金
   return s;
 }
 const capOf = s => 8 + (s.lv-1)*4; // 貨架容量 Lv1 8 → Lv5 24
 const furnCapOf = s => [3,5,8,11,15][s.lv-1]; // 家具件數上限依店面等級（Lv1 只給 3 件 → Lv2 5 → Lv3 8 → Lv4 11 → Lv5 15）
 const unlocked = s => PROD.filter(p=>p.lv<=s.lv);
+const dayKeyAt = ts => { const d = new Date(ts); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
+const layoutReady = layout => layout.some(i=>i.type==="counter") && layout.some(i=>SHELF_TYPES.includes(i.type));
+// ----------操作式同步核心（2026-12-14 全面改版，取代差異合併）----------
+// 每個改動都是一個操作（op），存檔時在 CAS 函式裡套用到「伺服器最新存檔」上：
+// CAS 衝突重跑函式也只是換一份最新存檔重新套用，只有成功存入的那次算數；
+// 已套用的 op id 記在存檔 ops 裡，網路重送/回音/兩人同時操作都不會重複套用。
+// 每個 op 都先檢查前提（錢夠不夠、還沒雇用、訂單還在、家具還在…），前提不成立就整筆跳過、不扣錢。
+// local=true 是本機樂觀預覽（客人拿貨的 pick 還沒存檔也先算成功，正式套用時再以 ops 紀錄為準）。
+function applyStoreOp(st, op, local){
+  const pickOk = () => local || st.ops.some(x=>x.i===op.pick && x.o===1);
+  switch(op.t){
+    case "pick": if(st.shelf[op.prod]>0){ st.shelf[op.prod]--; return true; } return false;
+    case "return": if(pickOk()){ st.shelf[op.prod] = Math.min(capOf(st), st.shelf[op.prod]+1); return true; } return false;
+    case "checkout": {
+      if(!pickOk()) return false;
+      const earn = Math.max(0, Math.floor(+op.earn||0));
+      st.money = Math.min(STORE_CAP.money, st.money+earn); st.total = Math.min(STORE_CAP.total, st.total+earn); st.served++;
+      if(op.reg && REGULARS.some(r=>r.id===op.reg)){
+        st.reg[op.reg] = (st.reg[op.reg]||0)+1;
+        const r = REGULARS.find(x=>x.id===op.reg);
+        if(st.reg[op.reg]>=r.goal && !st.regDone[r.id]){ st.regDone[r.id]=1;
+          st.money = Math.min(STORE_CAP.money, st.money+r.reward); st.total = Math.min(STORE_CAP.total, st.total+r.reward); }
+      }
+      if(op.letter && LETTERS.includes(op.letter) && st.feverUntil<=op.at && !st.letters.includes(op.letter)){
+        st.letters.push(op.letter);
+        if(st.letters.length>=4){ st.letters=[]; st.feverUntil = op.at+45000; }
+      }
+      // 貓幣獎勵在伺服器存檔上結算（兩人同時結帳也只結算一次），grant 由存入成功的玩家領取
+      const today = dayKeyAt(op.at);
+      if(st.coinDay !== today){ st.coinDay = today; st.coinGot = 0; }
+      const earned = Math.floor(st.served/20)*10 - st.servedMark;
+      if(earned>0){ const give = Math.min(earned, Math.max(0, 100-st.coinGot));
+        st.servedMark += earned; st.coinGot += give;
+        if(give>0) st.coinGrant = { id:op.id, n:give }; }
+      return true; }
+    case "restock": { const mv = Math.min(Math.max(0,Math.floor(+op.mv||0)), st.storage[op.prod]||0, capOf(st)-(st.shelf[op.prod]||0));
+      if(mv>0){ st.storage[op.prod]-=mv; st.shelf[op.prod]+=mv; return true; } return false; }
+    case "arrive": { const ix = st.orders.findIndex(o=>o.oid===op.oid); if(ix<0) return false;
+      const o = st.orders[ix]; st.orders = st.orders.filter(x=>x.oid!==op.oid);
+      st.storage[o.id] = Math.min(STORE_CAP.storage, (st.storage[o.id]||0)+o.n); return true; }
+    case "order": { const p = PBY[op.prod]; if(!p || st.orders.some(o=>o.oid===op.oid)) return false;
+      const cost = p.cost*Math.min(30,Math.max(1,Math.floor(+op.n||1)));
+      if(st.money<cost) return false; st.money-=cost;
+      st.orders.push({ oid:op.oid, id:op.prod, n:Math.min(30,Math.max(1,Math.floor(+op.n||1))), at:op.arriveAt }); return true; }
+    case "expand": if(st.lv===op.fromLv && st.lv<5 && st.money>=EXPAND[st.lv]){ st.money-=EXPAND[st.lv]; st.lv++; return true; } return false;
+    case "hire": { const d = STAFF_DEFS.find(x=>x.id===op.staff);
+      if(d && !st.staffHire[d.id] && st.money>=d.cost){ st.money-=d.cost; st.staffHire[d.id]=true;
+        st.staff = (st.staffHire.snow?1:0)+(st.staffHire.flower?1:0); return true; } return false; }
+    case "deco": { const d = DECO.find(x=>x.id===op.deco);
+      if(d && !st.deco[d.id] && st.money>=d.cost){ st.money-=d.cost; st.deco[d.id]=1; return true; } return false; }
+    case "pet": st.petOn = !!op.on; if(op.cat) st.petCat = op.cat; st.petRev = Math.max(st.petRev||0, op.at); return true;
+    case "petCat": if(!st.petCat && op.cat){ st.petCat = op.cat; st.petRev = Math.max(st.petRev||0, op.at); return true; } return false;
+    case "pause": st.paused = !!op.on; return true;
+    case "opened": st.opened = !!op.on; if(op.on) st.paused = false; return true;
+    case "furnAdd": { const it = op.item; if(!it || !FBY[it.type] || st.layout.some(i=>i.id===it.id)) return false;
+      if(it.type==="counter" && st.layout.some(i=>i.type==="counter")) return false;
+      if(st.layout.length>=furnCapOf(st) || st.money<FBY[it.type].cost) return false;
+      st.money -= FBY[it.type].cost; st.layout.push(clone(it)); st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+    case "furnDel": { const ix = st.layout.findIndex(i=>i.id===op.itemId); if(ix<0) return false;
+      st.money = Math.min(STORE_CAP.money, st.money+FBY[st.layout[ix].type].cost);
+      st.layout.splice(ix,1); if(!layoutReady(st.layout)) st.opened = false;
+      st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+    case "furnMove": { const it = st.layout.find(i=>i.id===op.itemId); if(!it) return false;
+      it.x = Math.min(96,Math.max(4,+op.x||it.x)); it.y = Math.min(97,Math.max(6,+op.y||it.y));
+      it.r = ((+op.r||0)%360+360)%360; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+    case "furnClear": { const ids = new Set(op.ids||[]); let refund = 0;
+      st.layout = st.layout.filter(i=>{ if(ids.has(i.id)){ refund += FBY[i.type].cost; return false; } return true; });
+      if(!refund) return false;
+      st.money = Math.min(STORE_CAP.money, st.money+refund);
+      if(!layoutReady(st.layout)) st.opened = false;
+      st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+    case "offline": if(st.lastAt===op.fromAt && !st.paused){
+      const earn = Math.max(0, Math.floor(+op.earn||0));
+      st.money = Math.min(STORE_CAP.money, st.money+earn); st.total = Math.min(STORE_CAP.total, st.total+earn);
+      unlocked(st).forEach(pr=>{ st.shelf[pr.id] = Math.max(0, st.shelf[pr.id]-(Math.floor(+op.decay||0))); });
+      st.lastAt = op.at; return true; } return false;
+    case "repair": if(absurdStore(st)){
+      st.money = Math.min(st.money, Math.max(0,Math.floor(+op.money||0)));
+      st.total = Math.min(st.total, Math.max(0,Math.floor(+op.total||0)));
+      st.served = Math.min(st.served, Math.max(0,Math.floor(+op.served||0)));
+      PROD.forEach(pr=>{ st.storage[pr.id] = Math.min(st.storage[pr.id], Math.max(0,Math.floor((op.storage||{})[pr.id]||0))); });
+      REGULARS.forEach(r=>{ st.reg[r.id] = Math.min(st.reg[r.id], Math.max(0,Math.floor((op.reg||{})[r.id]||0))); });
+      st.coinGot = Math.min(st.coinGot, Math.max(0,Math.floor(+op.coinGot||0)));
+      st.servedMark = Math.min(st.servedMark, st.served); return true; } return false;
+  }
+  return false;
+}
+window.StoreSync = { norm, absurdStore, applyStoreOp }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -402,16 +498,99 @@ App.registerGame({
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
-    let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false, saving = false;
-    // 自己剛存出去的版本（rev）：app.js 存檔成功會同步 emitState 回來，那是自己的回音、不是對方改動，
-    // 絕不能再把 base→s 的差異套一次（2026-12-14 金錢暴增主因：每存一次就重複加一次差異、還自我觸發下一存）。
-    const ownRevs = new Set();
-    let pendingRemote = null; // 存檔進行中收到的對方版本先排隊，存完再處理，避免與存檔合併重複套用同一份差異
+    let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null;
+    // ----------操作式同步（取代差異合併）----------
+    // base = 上次確認的伺服器存檔；s = base + 尚未存入的操作（樂觀預覽）。
+    // 所有改動都 dispatch 成操作，flush 時在 CAS 函式裡套到伺服器最新存檔，前提不成立就跳過，
+    // 已套用操作記在存檔 ops 裡，重送/回音/兩人同時操作都不會重複套用（金錢/倉庫不會自動增加）。
+    const session = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,9);
+    let opSeq = 0, opQueue = [], flushing = false, flushTimer = null, pendingRemote = null;
+    const grantedCoinOps = new Set();
     let repairedToast = false;
-    const rememberOwn = rev => { if(rev) ownRevs.add(rev); if(ownRevs.size>60) ownRevs.delete(ownRevs.values().next().value); };
-    // 便利商店是小窩共用一間店：金錢/庫存/補貨/布置全部共用同步。base=上次同步成功的共用存檔，
-    // 存檔時只把「我改了什麼」差異合併進最新共用存檔，兩個人同時玩也不會互相覆蓋出錯。
-    let mode = "open", selId = null, drag = null;
+    // 模擬者選舉：同時進店的人只有一位負責客人/小雪/訂單到貨模擬，其他人看廣播的客人快照，
+    // 不會兩邊各模擬一遍造成雙倍結帳/雙倍到貨。手動操作（補貨/訂貨/布置…）人人都可以。
+    const peers = new Map(); // session -> lastSeen
+    let beatTimer = null, unBc = null;
+    const isLeader = () => { const now = Date.now();
+      for(const [sid,at] of peers) if(now-at>12000) peers.delete(sid);
+      return ![...peers.keys()].some(sid=>sid<session); };
+    function rebuildLocal(from){ // s = 伺服器存檔 + 尚未存入的操作重新樂觀套用
+      s = clone(from);
+      for(const op of opQueue){
+        if(op.t==="reset"){
+          if(s.resetRev===op.epoch){ const adminRev=s.adminRev||0, vseq=s.vseq||0, ops=s.ops;
+            s = norm(null); s.resetRev=op.at; s.layoutRev=op.at; s.adminRev=adminRev; s.vseq=vseq; s.ops=ops; }
+          continue; }
+        if((s.resetRev||0)!==op.epoch) continue; // 重置前的舊操作，正式套用時也會被跳過
+        applyStoreOp(s, op, true);
+      }
+      const vseq = from.vseq||0, writer = from.writer||"", ops = from.ops;
+      s = norm(s); s.vseq = vseq; s.writer = writer; s.ops = ops;
+    }
+    function dispatch(op, now){
+      op.id = session + "-" + (++opSeq); op.at = Date.now();
+      const pendingReset = [...opQueue].reverse().find(o=>o.t==="reset");
+      op.epoch = pendingReset ? pendingReset.at : (base ? (base.resetRev||0) : 0);
+      if(op.t==="reset"){ guests = []; const adminRev = s.adminRev||0, vseq = s.vseq||0, ops = s.ops;
+        s = norm(null); s.resetRev = op.at; s.layoutRev = op.at; s.adminRev = adminRev; s.vseq = vseq; s.ops = ops; }
+      else { applyStoreOp(s, op, true); const vseq=s.vseq||0, writer=s.writer||"", ops=s.ops;
+        s = norm(s); s.vseq=vseq; s.writer=writer; s.ops=ops; }
+      opQueue.push(op);
+      if(now) flush(); else scheduleFlush();
+      return op;
+    }
+    function scheduleFlush(){ if(flushTimer || flushing) return;
+      flushTimer = setTimeout(()=>{ flushTimer = null; flush(); }, 700); }
+    async function flush(){
+      if(flushing || !opQueue.length || !base) return;
+      flushing = true;
+      if(flushTimer){ clearTimeout(flushTimer); flushTimer = null; }
+      const batch = opQueue.slice(), baseVseq = base.vseq||0, baseRev = base.rev||0;
+      let ns = null;
+      try{
+        ns = await ctx.update("store", st => {
+          let cur = norm(st ? clone(st) : null);
+          const rec = new Set(cur.ops.map(x=>x.i));
+          for(const op of batch){
+            if(rec.has(op.id)) continue; // 已套用過（重送/回音），絕不重複套用
+            let ok = false;
+            if((cur.resetRev||0)===op.epoch){
+              if(op.t==="reset"){ const adminRev=cur.adminRev||0, vseq=cur.vseq||0, ops=cur.ops;
+                cur = norm(null); cur.resetRev=op.at; cur.layoutRev=op.at; cur.adminRev=adminRev; cur.vseq=vseq; cur.ops=ops; ok=true; }
+              else ok = applyStoreOp(cur, op, false);
+            }
+            cur.ops.push({ i:op.id, o:ok?1:0 }); rec.add(op.id);
+          }
+          cur.ops = cur.ops.slice(-300);
+          cur.vseq = Math.max(cur.vseq||0, baseVseq)+1;
+          cur.rev = Math.max(Date.now(), (cur.rev||0)+1, baseRev+1);
+          cur.writer = session; cur.owner = me(); cur.lastAt = Math.max(cur.lastAt||0, Date.now());
+          return norm(cur);
+        });
+      }catch(e){ ns = null; }
+      flushing = false;
+      if(ns){
+        const batchIds = new Set(batch.map(o=>o.id));
+        opQueue = opQueue.filter(o=>!batchIds.has(o.id));
+        const merged = norm(clone(ns));
+        base = clone(merged);
+        rebuildLocal(merged);
+        // 貓幣獎勵只由存入成功、且結算出這筆獎勵的玩家領取一次
+        if(merged.coinGrant && batchIds.has(merged.coinGrant.id) && !grantedCoinOps.has(merged.coinGrant.id)){
+          grantedCoinOps.add(merged.coinGrant.id); grantCoins(merged.coinGrant.n); }
+        // 前提不成立被跳過的使用者操作（例如對方先雇用/先擴店/錢被先花掉）要讓玩家知道沒扣錢
+        const recMap = new Map(merged.ops.map(x=>[x.i,x.o]));
+        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd"].includes(o.t));
+        if(failed.length && alive) ctx.toast("🐾 有操作跟對方同時進行、沒有生效（沒有扣錢），畫面已同步最新狀態", 4200);
+        if(alive && $("#stScene")){ paintLayout(); paint(); }
+      } else if(alive){ // 同步失敗：操作保留在佇列，稍後原封不動重送（ops 紀錄保證不重複套用）
+        setTimeout(()=>{ if(alive) flush(); }, 1500); }
+      const pend = pendingRemote; pendingRemote = null;
+      if(pend && alive) handleRemote(pend);
+      if(opQueue.length && alive) scheduleFlush();
+    }
+
+    let mode = "open", selId = null;
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, petCats = [], offlineMsg = "";
     let allHats = {}, allOutfits = {};
@@ -426,86 +605,6 @@ App.registerGame({
         return fresh ? { name:fresh.name, color:fresh.color, born:fresh.born||0 } : s.petCat; }
       return petCat; };
 
-    // 差異合併：把 base→snap 的改動套到最新共用存檔 cur 上（對方同時改的金錢/補貨/訂貨都保留）。
-    // 每個數值差異都限幅在「單次存檔之間正常經營可能發生的範圍」：擴店最貴 $50,000、清空退款最多約 $30,000、
-    // 結帳/熟客獎勵/離線營收合計不到 $5,000；超出的一律截斷，壞差異沒辦法再把金錢/庫存疊到天文數字。
-    function mergeDelta(cur, bs, snap){
-      cur = norm(cur); bs = norm(bs); snap = norm(snap);
-      const okey = o => o.oid || (o.id+"|"+o.at+"|"+o.n);
-      const bsKeys = new Set(bs.orders.map(okey)), snapKeys = new Set(snap.orders.map(okey)), curKeys = new Set(cur.orders.map(okey));
-      // 訂單到貨只入庫一次：我這邊到貨移除的訂單若對方已經先移除（他已把貨入庫），倉庫差異要扣掉這批，不能兩邊各加一次
-      const dupArrive = {};
-      bs.orders.forEach(o=>{ if(!snapKeys.has(okey(o)) && !curKeys.has(okey(o))) dupArrive[o.id] = (dupArrive[o.id]||0) + o.n; });
-      const num = (get, set, lo, hi, adj) => { let d = get(snap) - get(bs) - (adj||0);
-        d = Math.min(hi, Math.max(lo, d)); if(d) set(Math.max(0, get(cur) + d)); };
-      num(o=>o.money||0, v=>cur.money=v, -60000, 40000);
-      num(o=>o.total||0, v=>cur.total=v, 0, 5000);       // 累計營收只增不減（重置/後台走權威版本，不走差異）
-      num(o=>o.served||0, v=>cur.served=v, 0, 50);
-      num(o=>o.coinGot||0, v=>cur.coinGot=v, -100, 100);
-      num(o=>o.servedMark||0, v=>cur.servedMark=v, 0, 500);
-      PROD.forEach(pr=>{ num(o=>o.shelf[pr.id]||0, v=>cur.shelf[pr.id]=Math.min(capOf(cur), v), -24, 24);
-                         num(o=>o.storage[pr.id]||0, v=>cur.storage[pr.id]=v, -99, 99, dupArrive[pr.id]||0); });
-      REGULARS.forEach(r=>num(o=>o.reg[r.id]||0, v=>cur.reg[r.id]=v, 0, 10));
-      if(snap.lv !== bs.lv) cur.lv = Math.min(5, Math.max(1, cur.lv + Math.min(1, Math.max(0, snap.lv - bs.lv))));
-      if(snap.paused !== bs.paused) cur.paused = snap.paused;
-      if(snap.opened !== bs.opened) cur.opened = snap.opened;
-      if(snap.coinDay !== bs.coinDay) cur.coinDay = snap.coinDay;
-      ["snow","flower"].forEach(k=>{ if(!!snap.staffHire[k] !== !!bs.staffHire[k]) cur.staffHire[k] = !!snap.staffHire[k]; });
-      cur.staff = (cur.staffHire.snow?1:0) + (cur.staffHire.flower?1:0);
-      DECO.forEach(d=>{ if(!!snap.deco[d.id] !== !!bs.deco[d.id]) cur.deco[d.id] = snap.deco[d.id] ? 1 : 0; });
-      REGULARS.forEach(r=>{ if(!!snap.regDone[r.id] !== !!bs.regDone[r.id]) cur.regDone[r.id] = snap.regDone[r.id] ? 1 : 0; });
-      if(snap.petRev > bs.petRev){ cur.petOn = snap.petOn; cur.petCat = snap.petCat; cur.petRev = snap.petRev; }
-      if(snap.feverUntil > bs.feverUntil){ cur.feverUntil = Math.max(cur.feverUntil||0, snap.feverUntil); cur.letters = []; }
-      else if(JSON.stringify(snap.letters) !== JSON.stringify(bs.letters))
-        cur.letters = [...new Set([...(cur.letters||[]), ...snap.letters])].filter(l=>LETTERS.includes(l));
-      cur.orders = cur.orders.filter(o=>!(bsKeys.has(okey(o)) && !snapKeys.has(okey(o)))); // 我這邊到貨/清掉的訂單
-      snap.orders.forEach(o=>{ if(!bsKeys.has(okey(o)) && !cur.orders.some(x=>okey(x)===okey(o))) cur.orders.push(clone(o)); }); // 我新訂的貨
-      if(snap.layoutRev > bs.layoutRev && snap.layoutRev >= cur.layoutRev){ cur.layout = clone(snap.layout); cur.layoutRev = snap.layoutRev; }
-      return norm(cur); // 合併結果再過一次上限/異常檢查，任何路徑都產不出天文數字
-    }
-    async function save(now){
-      if(!s) return;
-      if(saving){ dirty = true; return; } // 存檔中又有改動：存完再存一次，不遺失
-      if(!dirty && !now) return;
-      saving = true; dirty = false;
-      const bs = base ? clone(base) : norm(null);
-      const snap = norm(clone(s)); snap.lastAt = Date.now();
-      snap.rev = Math.max(Date.now(), (bs.rev||0)+1, (snap.rev||0)+1);
-      rememberOwn(snap.rev);
-      try{
-        const ns = await ctx.update("store", st => {
-          // CAS 衝突時 app.js 會用最新存檔重跑這個函式：每次都從 cur 重新合併同一份 bs→snap 差異，套用次數恆為一次
-          const cur = norm(st ? clone(st) : null);
-          let out;
-          if(snap.resetRev > cur.resetRev && snap.resetRev > bs.resetRev){ snap.owner = me(); out = snap; } // 我重置商店
-          else if(cur.adminRev > bs.adminRev || cur.resetRev > bs.resetRev) out = cur; // 後台/對方重置過：採用權威版本，丟棄我的舊差異
-          else if(cur.rev <= bs.rev && cur.layoutRev <= bs.layoutRev && cur.petRev <= bs.petRev){ snap.owner = me(); out = snap; } // 沒人同時改：整份就是最新
-          else { const merged = mergeDelta(cur, bs, snap); // 對方同時改了：只合併我的差異，金錢/補貨/訂貨全部共用不打架
-            merged.rev = Math.max(Date.now(), (cur.rev||0)+1, snap.rev);
-            merged.lastAt = Date.now(); merged.owner = me(); out = merged; }
-          rememberOwn(out.rev); // 存檔成功時 app.js 同步 emit 回來的就是這個 rev，onState 要認出是自己回音
-          return out;
-        });
-        if(ns){
-          const merged = norm(clone(ns));
-          // 存檔期間我又改了東西（客人結帳等）：那段差異是 snap→s，只保留這一段，下一次存檔送出。
-          // 存檔期間收到的對方版本都在 pendingRemote 排隊、沒有先合併進 s，所以這裡不會重複套用對方的差異。
-          const sig = o => { const c = clone(o); delete c.rev; delete c.lastAt; delete c.owner; return JSON.stringify(c); };
-          const inflight = sig(s) !== sig(snap);
-          base = clone(merged);
-          s = inflight ? mergeDelta(clone(merged), snap, clone(s)) : merged;
-          s.rev = merged.rev;
-          if(inflight) dirty = true;
-          if(alive && $("#stScene")){ paintLayout(); paint(); }
-        } else dirty = true; // 同步失敗（CAS 連續衝突）：保留改動，稍後重試；base 不動，差異不會被重複計算
-      }catch(e){ dirty = true; }
-      saving = false;
-      const pend = pendingRemote; pendingRemote = null;
-      if(pend && alive) handleRemote(pend); // 存檔期間排隊的對方版本現在才處理（比 base 舊的會在裡面被丟棄）
-      if(dirty && alive) setTimeout(()=>save(), 600);
-    }
-    const mark = () => { dirty = true; if(Date.now()-saveT > 1200){ saveT = Date.now(); save(); } }; // 頻繁同步，對方馬上看到金錢/庫存變化
-
     function floatTxt(txt, x){
       const sc = $("#stScene"); if(!sc) return;
       const d = document.createElement("div"); d.className = "stFloat"; d.textContent = txt;
@@ -517,17 +616,9 @@ App.registerGame({
       try{ await ctx.update("pet", st => { const P = window.PetLogic; let w = P ? P.wallet(st?clone(st):null) : (st||{v:2,cats:[]});
         w.coins = (w.coins||0) + n; return w; }); ctx.toast(`🪙 便利商店獎勵 +${n} 貓幣！`); }catch(e){}
     }
-    function checkCoinReward(){
-      const today = dayKey();
-      if(s.coinDay !== today){ s.coinDay = today; s.coinGot = 0; }
-      const earned = Math.floor(s.served/20)*10 - s.servedMark;
-      if(earned > 0 && s.coinGot < 100){ const give = Math.min(earned, 100 - s.coinGot); s.servedMark += earned; s.coinGot += give; grantCoins(give); }
-      else if(earned > 0) s.servedMark += earned;
-    }
-
     // ----------客人模擬 ----------
     function spawnGuest(){
-      if(!alive || !s || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= 5) return;
+      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= 5) return;
       const pool = unlocked(s).filter(p=>s.shelf[p.id]>0);
       const reg = REGULARS.find(r=>!s.regDone[r.id] && (s.reg[r.id]||0) < r.goal && PBY[r.want].lv<=s.lv && Math.random()<.16);
       const partner = ctx.partner && ctx.partner();
@@ -538,75 +629,83 @@ App.registerGame({
       guests.push({ id:++gid, cat, name, want:want.id, reg:reg?reg.id:null, stage:"pick", at:Date.now(), pat:patience() });
       paintGuests();
     }
-    function clearGuests(){ // 客人全移除；已拿商品（走去結帳/排隊中）放回貨架
-      guests.forEach(g=>{ if(g.stage==="queue"||g.stage==="walk") s.shelf[g.want]++; });
+    function clearGuests(){ // 客人全移除；已拿商品放回貨架（return 操作只認已成功拿貨的 pick，不會憑空生貨）
+      if(isLeader()) guests.forEach(g=>{ if((g.stage==="queue"||g.stage==="walk") && g.pickOp)
+        dispatch({ t:"return", prod:g.want, pick:g.pickOp }); });
       guests = [];
+      broadcastGuests();
     }
+    function broadcastGuests(){ if(ctx.broadcast) ctx.broadcast({ g:"store", k:"guests", sid:session, guests }); }
     function tick(){
       if(!alive || !s) return;
+      if(!isLeader()){ paint(); return; } // 客人/到貨/小雪只由一位模擬者跑，其他人看廣播快照
       const now = Date.now();
-      // 進貨到店
-      let arrived = false;
-      s.orders = s.orders.filter(o=>{ if(o.at<=now){ s.storage[o.id]+=o.n; arrived = true; return false; } return true; });
-      if(arrived){ SFX.select && SFX.select(); ctx.toast("🚚 進貨到店了！點貨架上的補貨鍵上架"); mark(); }
+      // 進貨到店（arrive 操作以 oid 認單，兩人同時看到到貨也只入庫一次）
+      const due = s.orders.filter(o=>o.at<=now);
+      if(due.length){ due.forEach(o=>dispatch({ t:"arrive", oid:o.oid }));
+        SFX.select && SFX.select(); ctx.toast("🚚 進貨到店了！點貨架上的補貨鍵上架"); }
       if(s.paused && guests.length) clearGuests(); // 暫停營業：客人直接移除，不待在店裡
       // 小雪自動上架（暫停營業時休息）；沒雇用小雪就要自己點補貨鍵
       if(!s.paused && s.staffHire.snow){ const p = unlocked(s).find(p=>s.storage[p.id]>0 && s.shelf[p.id]<capOf(s));
-        if(p){ const mv = Math.min(s.storage[p.id], capOf(s)-s.shelf[p.id], 2); s.storage[p.id]-=mv; s.shelf[p.id]+=mv; mark(); } }
+        if(p){ const mv = Math.min(s.storage[p.id], capOf(s)-s.shelf[p.id], 2);
+          dispatch({ t:"restock", prod:p.id, mv }); } }
       // 客人挑貨→排隊
       guests.forEach(g=>{
         if(g.stage==="pick" && now-g.at>1600){
-          if(s.shelf[g.want]>0){ s.shelf[g.want]--; g.stage="walk"; g.at=now; mark(); } // 先走到收銀檯面前
+          if(s.shelf[g.want]>0){ g.pickOp = dispatch({ t:"pick", prod:g.want }).id; g.stage="walk"; g.at=now; } // 先走到收銀檯面前
           else { g.stage="leave"; g.at=now; g.sad=true; }
         }
         if(g.stage==="walk" && now-g.at>2400){ g.stage="queue"; g.at=now; } // 走到了才能結帳
-        if((g.stage==="walk"||g.stage==="queue") && now-g.at>g.pat){ g.stage="leave"; g.at=now; g.sad=true; s.shelf[g.want]++; mark(); }
+        if((g.stage==="walk"||g.stage==="queue") && now-g.at>g.pat){ g.stage="leave"; g.at=now; g.sad=true;
+          if(g.pickOp) dispatch({ t:"return", prod:g.want, pick:g.pickOp }); }
       });
       guests = guests.filter(g=>!(g.stage==="leave" && now-g.at>900));
       // 花花自動結帳（客人走到收銀檯面前才結）；沒雇用花花就要自己點收銀台
       if(!s.paused && s.staffHire.flower && guests.some(g=>g.stage==="queue") && Math.random()<.5) checkout(true);
+      broadcastGuests();
       paint();
     }
-    function checkout(auto){
+    function checkout(auto, guestId){
       if(s.paused){ if(!auto) ctx.toast("⏸ 暫停營業中，按「恢復營業」再結帳"); return; }
-      const g = guests.find(x=>x.stage==="queue"); // 只有走到收銀檯面前的客人才能結帳
+      const g = guestId ? guests.find(x=>x.id===guestId && x.stage==="queue")
+                        : guests.find(x=>x.stage==="queue"); // 只有走到收銀檯面前的客人才能結帳
       if(!g){ if(!auto){ if(guests.some(x=>x.stage==="walk")) ctx.toast("🐾 客人還沒走到收銀檯面前，等一下下"); SFX.tap && SFX.tap(); } return; }
+      if(!isLeader()){ // 非模擬者點結帳：請模擬者結，客人與拿貨紀錄都在他那邊
+        if(ctx.broadcast) ctx.broadcast({ g:"store", k:"checkout", sid:session, guestId:g.id });
+        ctx.toast("🧾 結帳中…"); SFX.tap && SFX.tap(); return; }
       guests = guests.filter(x=>x!==g);
       const p = PBY[g.want];
       let earn = Math.round(p.price * (fever()?1.5:1));
       if(s.deco.music && Math.random()<.2) earn += Math.ceil(p.price*.3);
       if(s.petOn && Math.random()<.15) earn += 3;
-      s.money += earn; s.total += earn; s.served++;
-      if(g.reg){ s.reg[g.reg] = (s.reg[g.reg]||0)+1;
-        const r = REGULARS.find(x=>x.id===g.reg);
-        if(s.reg[g.reg]>=r.goal && !s.regDone[r.id]){ s.regDone[r.id]=1; s.money+=r.reward; s.total+=r.reward;
+      // 熟客獎勵/字母/狂熱/貓幣都在 checkout 操作裡以伺服器存檔結算，這裡只先算提示文字
+      let reward = 0;
+      if(g.reg){ const r = REGULARS.find(x=>x.id===g.reg);
+        if(r && (s.reg[g.reg]||0)+1>=r.goal && !s.regDone[r.id]){ reward = r.reward;
           ctx.toast(`⭐ 熟客任務完成：${r.n}！獎勵 $${r.reward}`); SFX.level && SFX.level(); ctx.burst && ctx.burst(); } }
-      // 收集字母 → 狂熱模式
+      let letter = null;
       if(!fever() && Math.random() < (s.deco.neon?.13:.08)){
         const missing = LETTERS.filter(l=>!s.letters.includes(l));
-        if(missing.length){ const l = missing[Math.floor(Math.random()*missing.length)]; s.letters.push(l);
-          if(s.letters.length>=4){ s.letters=[]; s.feverUntil=Date.now()+45000; ctx.toast("🔥 MEOW 集滿！狂熱模式 45 秒：客人變多、售價 1.5 倍！"); SFX.level && SFX.level(); ctx.burst && ctx.burst(); }
-          else ctx.toast(`✨ 客人留下字母 ${l}（${s.letters.join("")}）集滿 MEOW 開狂熱！`); } }
-      checkCoinReward(); mark();
+        if(missing.length){ letter = missing[Math.floor(Math.random()*missing.length)];
+          if(s.letters.length+1>=4){ ctx.toast("🔥 MEOW 集滿！狂熱模式 45 秒：客人變多、售價 1.5 倍！"); SFX.level && SFX.level(); ctx.burst && ctx.burst(); }
+          else ctx.toast(`✨ 客人留下字母 ${letter}（${s.letters.join("")+letter}）集滿 MEOW 開狂熱！`); } }
+      dispatch({ t:"checkout", prod:g.want, pick:g.pickOp, earn, reg:g.reg, letter });
+      broadcastGuests();
       SFX.coin ? SFX.coin() : (SFX.select && SFX.select());
-      floatTxt("+$"+earn, 40+Math.random()*40);
+      floatTxt("+$"+(earn+reward), 40+Math.random()*40);
       paint();
     }
 
 
     // ----------自由布置模式 ----------
-    const layoutChanged = () => { s.layoutRev = Date.now(); dirty = true; save(true); };
     const hasCounter = () => s.layout.some(i=>i.type==="counter");
     const hasShelf = () => s.layout.some(i=>SHELF_TYPES.includes(i.type));
     const readyOpen = () => hasCounter() && hasShelf();
     async function resetStore(){
       if(!confirm("確定要重置商店嗎？\n\n布置、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
-      const now = Date.now(), adminRev = s.adminRev || 0;
-      guests = []; selId = null; mode = "arrange"; tab = "arrange";
-      s = norm(null); // 空店面初始狀態：無布置、未開店、Lv1、開店基金 $3,000
-      s.resetRev = now; s.layoutRev = now; s.adminRev = adminRev; s.lastAt = now;
-      dirty = true; paintLayout(); paint();
-      await save(true);
+      selId = null; mode = "arrange"; tab = "arrange";
+      dispatch({ t:"reset" }, true); // 重置操作：重置前的舊操作之後都會被跳過，不會把進度加回來
+      paintLayout(); paint();
       SFX.level && SFX.level();
       ctx.toast("↺ 商店已重置，回到空店面，重新布置吧！", 4200);
     }
@@ -614,15 +713,16 @@ App.registerGame({
       if(m==="open" && !readyOpen()){ ctx.toast(!hasCounter() ? "先布置收銀台才能開店 🧾" : "先布置至少一座貨架才能開店 🛒", 3600); SFX.tap && SFX.tap(); return; }
       mode = m; selId = null;
       if(m==="arrange"){ tab = "arrange"; ctx.toast("🛋️ 布置模式：從目錄放置收銀台、貨架，再拖曳到喜歡的位置", 3600); }
-      else { tab = "shop"; s.opened = true; s.paused = false; layoutChanged(); ctx.toast("🏪 布置完成，開店營業！"); }
+      else { tab = "shop"; dispatch({ t:"opened", on:true }, true); ctx.toast("🏪 布置完成，開店營業！"); }
       paintLayout(); paint();
     }
     function togglePause(){
       if(!s.opened || !readyOpen()){ ctx.toast("先布置收銀台和貨架、開店後才能暫停營業 🏪"); return; }
-      s.paused = !s.paused;
-      if(s.paused){ clearGuests(); ctx.toast("⏸ 暫停營業：客人已離開，可以慢慢布置", 3800); }
+      const on = !s.paused;
+      dispatch({ t:"pause", on }, true);
+      if(on){ clearGuests(); ctx.toast("⏸ 暫停營業：客人已離開，可以慢慢布置", 3800); }
       else ctx.toast("▶ 恢復營業！客人要來囉 🏪", 3200);
-      SFX.tap && SFX.tap(); mark(); save(true); paintLayout(); paint();
+      SFX.tap && SFX.tap(); paintLayout(); paint();
     }
     // ----------3D 場景（Store3D：辦公室原碼相機/牆面/家具，貓用像素貓 billboard）----------
     function catsFor3D(){
@@ -693,7 +793,7 @@ App.registerGame({
         onSelect(id){ selId = id; paintLayout(); paintTab(); },
         onDrag(id, x, y, phase){ const item = s.layout.find(i=>i.id===id); if(!item) return;
           item.x = x; item.y = y; selId = id;
-          if(phase==="end"){ layoutChanged(); paintLayout(); paintTab(); } else push3D(); },
+          if(phase==="end"){ dispatch({ t:"furnMove", itemId:id, x:item.x, y:item.y, r:item.r }, true); paintLayout(); paintTab(); } else push3D(); },
         onTap(type){ if(mode!=="open") return;
           if(type==="counter"){ checkout(false); return; }
           const ids = (SHELF_PROD[type]||[]).filter(id=>PBY[id].lv<=s.lv);
@@ -703,7 +803,7 @@ App.registerGame({
         store3d = api; loading.remove(); push3D(); paint();
       }).catch(fail);
     }
-    function editSel(fn){ const i = s.layout.find(x=>x.id===selId); if(!i){ ctx.toast("先點選一件家具 🐾"); return; } fn(i); layoutChanged(); paintLayout(); paintTab(); }
+    function editSel(fn){ const i = s.layout.find(x=>x.id===selId); if(!i){ ctx.toast("先點選一件家具 🐾"); return; } fn(i); paintLayout(); paintTab(); }
 
     // ----------畫面 ----------
     function paintGuests(){ push3D(); }
@@ -777,8 +877,9 @@ App.registerGame({
       const p = PBY[id], cap = capOf(s);
       if(s.storage[id]<=0){ ctx.toast(`${p.e} 倉庫沒有${p.n}，先去「訂貨」`); SFX.tap && SFX.tap(); tab="order"; paint(); return; }
       if(s.shelf[id]>=cap){ ctx.toast("貨架滿了"); return; }
-      const mv = Math.min(s.storage[id], cap-s.shelf[id]); s.storage[id]-=mv; s.shelf[id]+=mv;
-      SFX.place ? SFX.place() : SFX.select(); dirty = true; save(true); paint(); // 補貨立即同步給小窩其他人
+      const mv = Math.min(s.storage[id], cap-s.shelf[id]);
+      dispatch({ t:"restock", prod:id, mv }, true); // 補貨操作：倉庫扣多少、貨架加多少在伺服器存檔上一次結清
+      SFX.place ? SFX.place() : SFX.select(); paint();
     }
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
@@ -800,28 +901,26 @@ App.registerGame({
           const f = FBY[b.dataset.add];
           if(s.layout.length>=furnCapOf(s)){ ctx.toast("家具太多了，先移除一些"); return; }
           if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
-          s.money -= f.cost;
           const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1 };
-          s.layout.push(item); selId = item.id;
-          SFX.place ? SFX.place() : SFX.select(); layoutChanged(); paintLayout(); paint();
+          dispatch({ t:"furnAdd", item }, true); selId = item.id;
+          SFX.place ? SFX.place() : SFX.select(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.ed;
           if(k==="done"){ setMode("open"); return; }
           if(k==="resetStore"){ resetStore(); return; }
           if(k==="reset"||k==="clear"){ const refund = s.layout.reduce((a,i)=>a+FBY[i.type].cost,0);
-            s.layout = []; s.opened = false; s.money += refund; selId = null;
-            layoutChanged(); paintLayout(); paint(); ctx.toast(`🧹 店面清空了，退款 $${refund}，重新布置吧`); return; }
+            dispatch({ t:"furnClear", ids:s.layout.map(i=>i.id) }, true); selId = null; // 只退還實際移除的家具，兩人同時清空不重複退款
+            paintLayout(); paint(); ctx.toast(`🧹 店面清空了，退款 $${refund}，重新布置吧`); return; }
           editSel(i=>{
-            if(k==="rotL") i.r = (i.r+345)%360;
-            else if(k==="rotR") i.r = (i.r+15)%360;
+            if(k==="rotL") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+345)%360 }, true);
+            else if(k==="rotR") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+15)%360 }, true);
             else if(k==="dup"){ const f = FBY[i.type];
               if(i.type==="counter"){ ctx.toast("櫃檯只能有一座，可以拖曳搬位置"); return; }
               if(s.layout.length>=furnCapOf(s) || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
-              s.money -= f.cost;
               const c = { ...i, id:furnId(), x:Math.min(92,i.x+7), y:Math.min(94,i.y+5), z:Math.max(0,...s.layout.map(x=>x.z))+1 };
-              s.layout.push(c); selId = c.id; }
-            else if(k==="del"){ s.money += FBY[i.type].cost; s.layout = s.layout.filter(x=>x.id!==i.id); selId = null; if(!readyOpen()) s.opened = false; }
+              dispatch({ t:"furnAdd", item:c }, true); selId = c.id; }
+            else if(k==="del"){ dispatch({ t:"furnDel", itemId:i.id }, true); selId = null; }
           });
           SFX.tap && SFX.tap();
         }));
@@ -835,7 +934,8 @@ App.registerGame({
         box.querySelectorAll("[data-order]").forEach(b=>b.addEventListener("click", ()=>{
           const [id,n] = b.dataset.order.split(":"); const p = PBY[id], cost = p.cost*(+n);
           if(s.money<cost){ ctx.toast("錢不夠訂貨 🥺 先賣東西賺錢"); return; }
-          s.money-=cost; s.orders.push({ oid:"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), id, n:+n, at:Date.now()+12000 }); SFX.select(); dirty = true; save(true); paint(); // 訂貨立即同步
+          dispatch({ t:"order", oid:"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), prod:id, n:+n, arriveAt:Date.now()+12000 }, true);
+          SFX.select(); paint(); // 訂貨操作立即同步，錢不夠會整筆跳過不扣錢
           ctx.toast(`📦 已訂 ${p.n} ×${n}，貨車出發！`); }));
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
@@ -846,16 +946,17 @@ App.registerGame({
           + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${storePet()?`讓 ${esc(storePet().name)} 在店裡走來走去招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${storePet()?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
         box.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.up;
-          if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return; s.money-=c; s.lv++; ctx.toast(`🎉 店面擴充到 Lv${s.lv}！空間變大了，新商品解鎖`, 4200); }
+          if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return;
+            dispatch({ t:"expand", fromLv:s.lv }, true); ctx.toast(`🎉 店面擴充到 Lv${s.lv}！空間變大了，新商品解鎖`, 4200); }
           else if(k.startsWith("staff:")){ const d = STAFF_DEFS.find(x=>x.id===k.slice(6)); if(!d || s.staffHire[d.id] || s.money<d.cost) return;
-            s.money-=d.cost; s.staffHire[d.id]=true; s.staff=(s.staffHire.snow?1:0)+(s.staffHire.flower?1:0);
+            dispatch({ t:"hire", staff:d.id }, true);
             ctx.toast(`🐱 ${d.n} 來上班了！${d.desc}`, 4200); }
-          else if(k==="pet"){ s.petOn = !s.petOn;
-            if(s.petOn && petCat) s.petCat = { name:petCat.name, color:petCat.color, born:petCat.born||0 }; // 快照進共用存檔，多人同一隻
-            s.petRev = Date.now(); dirty = true; save(true); // 立即存檔同步，不等節流
-            ctx.toast(s.petOn ? `🐾 ${storePet()?storePet().name:"寵物"} 來駐店了！` : "🐾 駐店寵物休息去了"); }
-          else if(k.startsWith("deco:")){ const d = DECO.find(x=>x.id===k.slice(5)); if(s.money<d.cost) return; s.money-=d.cost; s.deco[d.id]=1; ctx.toast(`${d.e} ${d.n} 裝好了！`); }
-          SFX.level && SFX.level(); ctx.burst && ctx.burst(); dirty = true; save(true); paint(); })); // 擴店/雇用/裝飾/駐店立即同步
+          else if(k==="pet"){ const on = !s.petOn;
+            dispatch({ t:"pet", on, cat:(on && petCat) ? { name:petCat.name, color:petCat.color, born:petCat.born||0 } : null }, true);
+            ctx.toast(on ? `🐾 ${storePet()?storePet().name:"寵物"} 來駐店了！` : "🐾 駐店寵物休息去了"); }
+          else if(k.startsWith("deco:")){ const d = DECO.find(x=>x.id===k.slice(5)); if(s.money<d.cost) return;
+            dispatch({ t:"deco", deco:d.id }, true); ctx.toast(`${d.e} ${d.n} 裝好了！`); }
+          SFX.level && SFX.level(); ctx.burst && ctx.burst(); paint(); })); // 擴店/雇用/裝飾/駐店操作立即同步
       } else if(tab==="reg"){
         box.innerHTML = `<div class="stHint">熟客會指定買喜歡的東西，服務滿次數拿獎勵 ⭐</div>` + REGULARS.map(r=>{
           const done = s.regDone[r.id], n = Math.min(s.reg[r.id]||0, r.goal), locked = PBY[r.want].lv>s.lv;
@@ -930,35 +1031,43 @@ App.registerGame({
       try{ const r = await ctx.getState("store"); st = r && r.state; }catch(e){}
       const wasAbsurd = absurdStore(st); // 已暴增的存檔：norm 已合理化，立刻存回去覆蓋伺服器上的天文數字
       s = norm(st ? clone(st) : null);
-      base = clone(s); // 共用存檔基準：之後所有改動都以差異合併同步
+      base = clone(s); // 共用存檔基準：之後所有改動都是操作，套用到伺服器最新存檔
       if(wasAbsurd){ offlineMsg = `🛠️ 偵測到異常存檔，已自動修正：金錢 $${s.money.toLocaleString()}、累計營收 $${s.total.toLocaleString()}，布置與進度保留`;
-        repairedToast = true; dirty = true; save(true); }
-      if(s.petOn && !s.petCat && petCat){ s.petCat = { name:petCat.name, color:petCat.color, born:petCat.born||0 }; s.petRev = Math.max(s.petRev, Date.now()); dirty = true; save(true); } // 舊存檔補快照，讓其他人也看到同一隻
+        repairedToast = true;
+        dispatch({ t:"repair", money:s.money, total:s.total, served:s.served, storage:clone(s.storage), reg:clone(s.reg), coinGot:s.coinGot, servedMark:s.servedMark }, true); }
+      if(s.petOn && !s.petCat && petCat)
+        dispatch({ t:"petCat", cat:{ name:petCat.name, color:petCat.color, born:petCat.born||0 } }, true); // 舊存檔補快照，讓其他人也看到同一隻
       // 離線營收：最高算 4 小時、金額下修，貨架有貨才賣得動（掛 24 小時也不會暴富）。
-      // 兩個人同時開店只領一次：先用 lastAt 搶 claim，搶到的人才結算，避免重複入帳不一致。
+      // offline 操作以 lastAt 認領，兩個人同時開店也只結算一次。
       const away = Date.now() - (s.lastAt||Date.now());
       if(st && !wasAbsurd && !s.paused && away > 10*60e3){
         const hours = Math.min(4, away/3600e3);
         const stockRatio = unlocked(s).filter(p=>s.shelf[p.id]>0).length / Math.max(1, unlocked(s).length);
         const rate = ((s.staffHire.flower?60:0) + (s.staffHire.snow?25:0) + s.lv*12) * stockRatio * (s.petOn?1.15:1);
         const earn = Math.floor(rate*hours);
-        if(earn>0){
-          const fromAt = s.lastAt;
-          let claimed = null;
-          try{ claimed = await ctx.update("store", cur0 => { const cur = norm(cur0 ? clone(cur0) : null);
-            if(cur.lastAt !== fromAt) return undefined; // 對方已經先開店結算了
-            cur.lastAt = Date.now(); cur.rev = Math.max(Date.now(), (cur.rev||0)+1); cur.owner = me(); rememberOwn(cur.rev); return cur; }); }catch(e){}
-          if(claimed){ s = norm(clone(claimed)); base = clone(s);
-            s.money+=earn; s.total+=earn; offlineMsg = `🌙 你不在的時候，店裡賣了 $${earn}！`;
-            unlocked(s).forEach(p=>{ s.shelf[p.id] = Math.max(0, s.shelf[p.id]-Math.floor(hours*3)); });
-            dirty = true; save(true); }
-        }
+        if(earn>0){ dispatch({ t:"offline", fromAt:s.lastAt, earn, decay:Math.floor(hours*3) }, true);
+          offlineMsg = `🌙 你不在的時候，店裡賣了 $${earn}！`; }
       }
       if(!alive) return;
       if(!s.opened || !readyOpen()){ mode = "arrange"; tab = "arrange"; }
       shell();
       if(offlineMsg) setTimeout(()=>ctx.toast(offlineMsg, 4200), 600);
       setTimeout(()=>ctx.toast(s.paused ? "⏸ 暫停營業中，按「恢復營業」客人就會來" : s.opened ? "🏪 營業中！客人來了點收銀台結帳" : "🏗️ 這是空店面，先布置收銀台和貨架再開店", 4200), 600);
+      // 模擬者心跳：進店的人互相廣播 session，只有一位跑客人/到貨/小雪模擬
+      if(ctx.broadcast && ctx.onBroadcast){
+        const beat = () => ctx.broadcast({ g:"store", k:"here", sid:session });
+        beat(); beatTimer = setInterval(beat, 4000);
+        unBc = ctx.onBroadcast(m => { if(!alive || !m || m.g!=="store" || !m.sid || m.sid===session) return;
+          peers.set(m.sid, Date.now());
+          if(m.k==="guests" && !isLeader() && Array.isArray(m.guests)){
+            guests = m.guests.slice(0,8).filter(g=>g && PBY[g.want]);
+            gid = Math.max(gid, ...guests.map(g=>+g.id||0), 0);
+            if(s && $("#stScene")) paintGuests();
+          }
+          if(m.k==="checkout" && isLeader()) checkout(true, m.guestId);
+          if(m.k==="bye") peers.delete(m.sid);
+        });
+      }
       timer = setInterval(tick, 900);
       (function loop(){ if(!alive) return; spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })();
     }
@@ -980,32 +1089,30 @@ App.registerGame({
     function handleRemote(st){
       if(!alive || !st || !s || !base) return;
       const rawAbsurd = absurdStore(st);
-      const ns = norm(clone(st)); // 對方舊版送來的暴增版本在這裡就被合理化，不會進畫面也不會再被疊加
-      if(ns.owner === me() && ownRevs.has(ns.rev)) return; // 自己剛存出去的回音：save() 結尾會更新 base，這裡再合併就會重複加差異
-      if(saving){ if(!pendingRemote || ns.rev >= (pendingRemote.rev||0)) pendingRemote = clone(st); return; } // 存檔中先排隊，存完再處理
-      const newer = ns.rev > (base.rev||0) || ns.adminRev > (base.adminRev||0) || ns.resetRev > (base.resetRev||0)
-        || ns.layoutRev > (base.layoutRev||0) || ns.petRev > (base.petRev||0);
-      if(!newer) return; // 舊版本（包含修正前暴增版本的回音），不處理，避免把 base 倒退回去
-      const sig2 = o => { const c = clone(o); delete c.rev; delete c.lastAt; delete c.owner; return JSON.stringify(c); };
-      const authoritative = ns.adminRev > (base.adminRev||0) || ns.resetRev > (base.resetRev||0); // 後台編輯/重置是權威版本
-      const hadLocal = !authoritative && (dirty || sig2(s) !== sig2(base));
+      const ns = norm(clone(st)); // 異常版本在這裡就被合理化，不會進畫面也不會再被疊加
+      if(ns.writer === session) return; // 自己存出去的回音，flush 結果會更新 base
+      if(flushing){ if(!pendingRemote || (ns.vseq||0) >= (pendingRemote.vseq||0)) pendingRemote = clone(st); return; } // 存檔中先排隊
+      // 新舊以 vseq（沿伺服器存檔鏈遞增）為準，不靠各裝置時鐘；舊版客戶端沒更新 vseq 時退回 rev 比較
+      const newer = (ns.vseq||0) > (base.vseq||0) || ((ns.vseq||0)===(base.vseq||0) && ns.rev > (base.rev||0));
+      if(!newer) return;
       const wasPaused = s.paused, wasOpened = s.opened;
-      // 對方改了金錢/補貨/訂貨/布置/暫停…全部即時同步進來；我還沒送出的改動以差異保留，不被蓋掉。
-      // 後台/重置則整份採用、丟棄我的舊差異，避免重置後又被舊差異把金錢加回去。
-      s = hadLocal ? mergeDelta(clone(ns), clone(base), clone(s)) : ns;
-      s.rev = ns.rev; base = clone(ns);
-      if(s.paused && !wasPaused && guests.length){ clearGuests(); dirty = true; } // 對方暫停營業：我這邊客人也離開
+      base = clone(ns);
+      rebuildLocal(ns); // 對方改動即時同步進來；我還沒存入的操作重新樂觀套用，不遺失也不重複
+      if(s.paused && !wasPaused && guests.length) clearGuests(); // 對方暫停營業：客人也離開
       if(!s.opened || !readyOpen()){ if(mode!=="arrange"){ mode = "arrange"; tab = "arrange"; } }
       else if(!wasOpened && mode==="arrange" && tab==="arrange"){ mode = "open"; tab = "shop"; }
       if($("#stScene")){ paintLayout(); paint(); }
-      if(rawAbsurd){ dirty = true; // 把合理化後的版本存回去，覆蓋伺服器上的天文數字
+      if(rawAbsurd){ // 把合理化後的版本以 repair 操作存回去，覆蓋伺服器上的天文數字
+        dispatch({ t:"repair", money:ns.money, total:ns.total, served:ns.served, storage:clone(ns.storage), reg:clone(ns.reg), coinGot:ns.coinGot, servedMark:ns.servedMark }, true);
         if(!repairedToast){ repairedToast = true; ctx.toast(`🛠️ 偵測到異常存檔，已自動修正金錢與庫存`, 4200); } }
-      if(hadLocal || rawAbsurd || dirty) setTimeout(()=>save(), 400);
     }
     const un = ctx.onState ? ctx.onState("store", handleRemote) : null;
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
-    this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); if(unP) unP(); if(unPet) unPet(); if(store3d){ store3d.unmount(); store3d = null; } save(true); };
+    this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
+      alive = false; if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer);
+      if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
+      if(store3d){ store3d.unmount(); store3d = null; } flush(); };
   },
   unmount(){ if(this._stop) this._stop(); }
 });

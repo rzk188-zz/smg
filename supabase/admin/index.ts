@@ -164,8 +164,8 @@ function storeSanitize(st: any) {
   const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
   const adminAuthoritative = s.adminRev && Math.abs((+s.rev || 0) - (+s.adminRev || 0)) <= 2;
   const absurd = !adminAuthoritative && ((+s.money || 0) > 9999999 || (+s.total || 0) > 99999999 || (+s.served || 0) > 9999999
-    || ((+s.total || 0) > 50000 && (+s.total || 0) > (+s.served || 0) * 500 + 20000)
-    || ((+s.money || 0) > 50000 && (+s.money || 0) > (+s.total || 0) + 50000)
+    || ((+s.total || 0) > 50000 && (+s.total || 0) > (+s.served || 0) * 500 + 20000 + (+s.adminTotal || 0))
+    || ((+s.money || 0) > 50000 && (+s.money || 0) > (+s.total || 0) + 50000 + (+s.adminMoney || 0))
     || STORE_PROD.some((id) => (+(s.storage?.[id]) || 0) > 99999 || (+(s.shelf?.[id]) || 0) > 999));
   s.lv = Math.min(5, Math.max(1, Math.floor(+s.lv || 1)));
   s.money = clamp(s.money, 9999999); s.total = clamp(s.total, 99999999); s.served = clamp(s.served, 9999999);
@@ -179,7 +179,7 @@ function storeSanitize(st: any) {
       + ((s.staffHire?.snow || (!s.staffHire && (+s.staff || 0) >= 1)) ? 8000 : 0)
       + ((s.staffHire?.flower || (!s.staffHire && (+s.staff || 0) >= 2)) ? 18000 : 0)
       + STORE_DECO.reduce((a, id) => a + (s.deco?.[id] ? STORE_DECO_COST[id] : 0), 0);
-    s.money = Math.min(s.money, Math.max(1000, 3000 + s.total - invested));
+    s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney || 0) + s.total - invested));
     for (const id of STORE_PROD) s.storage[id] = Math.min(s.storage[id], 99);
   }
   return s;
@@ -454,12 +454,16 @@ Deno.serve(async (req) => {
       const coupleId = String(body.id || "") || (await memberOf(String(body.uid || "")))?.couple_id;
       if (!coupleId) return json({ error: "not_found" }, 404);
       const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", coupleId).eq("game", "store").maybeSingle();
-      const now = Date.now();
+      const now = Math.max(Date.now(), (+row?.state?.rev || 0) + 1);
       const cur: any = {
         v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, staffHire: { snow: false, flower: false }, petOn: false,
         shelf: {}, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
         letters: [], feverUntil: 0, lastAt: now, coinDay: "", coinGot: 0, servedMark: 0,
         layout: [], layoutRev: now, opened: false, paused: false, v2empty: 1, adminRev: now, resetRev: now, petRev: now, rev: now,
+        // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
+        vseq: (+row?.state?.vseq || 0) + 1, writer: "admin", owner: "admin",
+        ops: Array.isArray(row?.state?.ops) ? row.state.ops.slice(-300) : [],
+        coinGrant: null, adminMoney: 0, adminTotal: 0, petCat: null,
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
@@ -523,7 +527,11 @@ Deno.serve(async (req) => {
         if (!types.includes("counter") || !types.some((x: string) => ["shelf", "fridge", "bakery", "ice", "coffee"].includes(x))) cur.opened = false;
       }
       cur.v2empty = 1; // 避免遊戲 norm 把後台設好的布置當新店清空
-      cur.adminRev = cur.rev = Date.now(); // 同一個時間戳：遊戲端認得這是後台有意設定（不當異常存檔修），並即時採用、不被在線存檔蓋掉
+      cur.adminMoney = cur.money || 0; cur.adminTotal = cur.total || 0; // 後台設定值不當異常存檔修
+      cur.rev = Math.max(Date.now(), (+cur.rev || 0) + 1);
+      cur.adminRev = cur.rev; // 同一個時間戳：遊戲端認得這是後台有意設定，並即時採用、不被在線存檔蓋掉
+      cur.vseq = (+cur.vseq || 0) + 1; cur.writer = "admin"; cur.owner = "admin"; // 操作式同步版本鏈
+      if (!Array.isArray(cur.ops)) cur.ops = [];
       cur.lastAt = Date.now();
       const { error } = await supabase.from("game_state").upsert(
         { couple_id: coupleId, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
