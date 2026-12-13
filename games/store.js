@@ -14,7 +14,7 @@ const PROD = [ // 毛利約四成：賣得動但要慢慢存錢升級，不能�
 ];
 const PBY = Object.fromEntries(PROD.map(p=>[p.id,p]));
 const EXPAND = [0, 3000, 9000, 22000, 50000];         // 擴店費用越來越貴（index=目前lv，用 EXPAND[lv] 升下一級）
-// 兩位可購買店員（分工，不再有通用自動店員）：小雪自動上架、花花自動結帳；售價故意貴，是中後期目標
+// 兩位可雇用店員（分工，不再有通用自動店員）：小雪自動上架、花花自動結帳；售價故意貴，是中後期目標
 const STAFF_DEFS = [
   { id:"snow",   cat:"white",  n:"小雪", cost:8000,  desc:"自動上架：倉庫有貨就幫你補上貨架" },
   { id:"flower", cat:"calico", n:"花花", cost:18000, desc:"自動結帳：客人走到收銀檯前就幫你結帳" },
@@ -134,7 +134,7 @@ function norm(st){
   PROD.forEach(p=>{ s.shelf[p.id] = Math.max(0, Math.floor(s.shelf[p.id]||0)); s.storage[p.id] = Math.max(0, Math.floor(s.storage[p.id]||0)); });
   // 初始存貨全為 0：玩家自己訂貨上架
   s.lv = Math.min(5, Math.max(1, s.lv||1));
-  // 店員改版：舊存檔 staff 數量轉成小雪/花花（買過的店員不吃虧：1 位→小雪，2 位以上→小雪+花花）
+  // 店員改版：舊存檔 staff 數量轉成小雪/花花（雇用過的店員不吃虧：1 位→小雪，2 位以上→小雪+花花）
   if(!s.staffHire || typeof s.staffHire !== "object") s.staffHire = { snow:(s.staff||0)>=1, flower:(s.staff||0)>=2 };
   s.staffHire = { snow:!!s.staffHire.snow, flower:!!s.staffHire.flower };
   s.staff = (s.staffHire.snow?1:0) + (s.staffHire.flower?1:0); // 相容後台舊欄位
@@ -277,6 +277,17 @@ background:
 .stFeverPill .lt{width:22px;height:22px;border-radius:50%;background:#f5eee4;border:2px solid #dcab50;color:#beaf9f;text-align:center;line-height:19px;font-size:12px;color:#96750a}
 .stFeverPill .lt.on{background:#ffcd4b}
 .stRev{position:absolute;right:8px;top:8px;z-index:3;background:rgba(255,255,255,.94);border:2px solid #aadcbe;border-radius:99px;padding:4px 11px;font-weight:900;color:#328c5f;font-size:13px}
+.stDexHd{font-weight:900;color:#8a5a1e;margin:12px 2px 6px;font-size:15px}
+.stDexGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.stDexCard{background:#fff8ee;border:2px solid #f0d7c8;border-radius:14px;padding:7px 3px 6px;text-align:center;color:#6b4632}
+.stDexCard .de{font-size:26px;line-height:1.15;display:block}
+.stDexCard .de svg{width:42px;height:42px}
+.stDexCard b{display:block;font-size:12px;margin-top:2px}
+.stDexCard small{display:block;font-size:10px;color:#9a7a84;line-height:1.35;margin-top:1px}
+.stDexCard.lock{opacity:.45;filter:grayscale(.7)}
+.stDexBar{height:16px;background:#f3e2d3;border-radius:99px;overflow:hidden;position:relative;margin:6px 0 2px}
+.stDexBar i{display:block;height:100%;background:linear-gradient(90deg,#f78fb0,#ffb4d0)}
+.stDexBar span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:900;color:#7a3b4d;line-height:16px}
 .stNav{display:flex;background:#fff8ee;border-top:2px solid #f0d7c8;padding:6px 2px 4px}
 .stNav button{flex:1;background:none;border:none;cursor:pointer;text-align:center;font-weight:800;color:#5a3c2d;font-size:13px;padding:2px 0;border-radius:14px;position:relative}
 .stNav button .nic{display:block;width:42px;height:42px;margin:0 auto 1px;border-radius:50%;color:#fff;font-size:19px;line-height:42px;font-weight:900}
@@ -405,7 +416,7 @@ App.registerGame({
       s.orders = s.orders.filter(o=>{ if(o.at<=now){ s.storage[o.id]+=o.n; arrived = true; return false; } return true; });
       if(arrived){ SFX.select && SFX.select(); ctx.toast("🚚 進貨到店了！點貨架上的補貨鍵上架"); mark(); }
       if(s.paused && guests.length) clearGuests(); // 暫停營業：客人直接移除，不待在店裡
-      // 小雪自動上架（暫停營業時休息）；沒買小雪就要自己點補貨鍵
+      // 小雪自動上架（暫停營業時休息）；沒雇用小雪就要自己點補貨鍵
       if(!s.paused && s.staffHire.snow){ const p = unlocked(s).find(p=>s.storage[p.id]>0 && s.shelf[p.id]<capOf(s));
         if(p){ const mv = Math.min(s.storage[p.id], capOf(s)-s.shelf[p.id], 2); s.storage[p.id]-=mv; s.shelf[p.id]+=mv; mark(); } }
       // 客人挑貨→排隊
@@ -418,7 +429,7 @@ App.registerGame({
         if((g.stage==="walk"||g.stage==="queue") && now-g.at>g.pat){ g.stage="leave"; g.at=now; g.sad=true; s.shelf[g.want]++; mark(); }
       });
       guests = guests.filter(g=>!(g.stage==="leave" && now-g.at>900));
-      // 花花自動結帳（客人走到收銀檯面前才結）；沒買花花就要自己點收銀台
+      // 花花自動結帳（客人走到收銀檯面前才結）；沒雇用花花就要自己點收銀台
       if(!s.paused && s.staffHire.flower && guests.some(g=>g.stage==="queue") && Math.random()<.5) checkout(true);
       paint();
     }
@@ -682,7 +693,7 @@ App.registerGame({
         return;
       }
       if(tab==="order"){
-        box.innerHTML = `<div class="stHint">訂貨後貨車約 12 秒送到倉庫，再點貨架上的補貨鍵上架（買了小雪會自動上架）</div>` + unlocked(s).map(p=>
+        box.innerHTML = `<div class="stHint">訂貨後貨車約 12 秒送到倉庫，再點貨架上的補貨鍵上架（雇用小雪會自動上架）</div>` + unlocked(s).map(p=>
           `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>進價 $${p.cost}・售價 $${p.price}・倉庫 ${s.storage[p.id]}・貨架 ${s.shelf[p.id]}/${capOf(s)}</small></div>
            <button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div>`).join("")
           + PROD.filter(p=>p.lv>s.lv).map(p=>`<div class="stRow" style="opacity:.55"><span class="e">🔒</span><div class="grow"><b>${p.n}</b><small>店面 Lv${p.lv} 解鎖</small></div></div>`).join("");
@@ -712,8 +723,32 @@ App.registerGame({
           const done = s.regDone[r.id], n = Math.min(s.reg[r.id]||0, r.goal), locked = PBY[r.want].lv>s.lv;
           return `<div class="stRow"><span class="e" style="width:38px">${sprite(r.cat,"happy")}</span><div class="grow"><b>${r.n}</b><small>${locked?`店面 Lv${PBY[r.want].lv} 後才會來`:`想買 ${PBY[r.want].e} ${PBY[r.want].n}・${n}/${r.goal} 次・獎勵 $${r.reward}`}</small></div>${done?"✅ 完成":locked?"🔒":""}</div>`;
         }).join("") + `<div class="stHint">累計營收 $${s.total.toLocaleString()}・每服務 20 位客人獎勵 10 貓幣（每日上限 100）</div>`;
-      } else {
-        box.innerHTML = `<div class="stHint">點貨架標籤的補貨鍵把倉庫的貨上架・客人走到收銀檯前點櫃檯結帳・集滿 MEOW 開狂熱模式 🔥</div>`;
+      } else { // 圖鑑：商品／熟客／店員／裝飾／家具／MEOW 字母收集進度
+        const prodGot = PROD.filter(p=>p.lv<=s.lv).length;
+        const regGot = REGULARS.filter(r=>(s.reg[r.id]||0)>0 || s.regDone[r.id]).length;
+        const staffGot = STAFF_DEFS.filter(d=>s.staffHire[d.id]).length;
+        const decoGot = DECO.filter(d=>s.deco[d.id]).length;
+        const furnGot = FURN.filter(f=>s.layout.some(i=>i.type===f.type)).length;
+        const letterGot = LETTERS.filter(l=>s.letters.includes(l)).length;
+        const got = prodGot+regGot+staffGot+decoGot+furnGot+letterGot, all = PROD.length+REGULARS.length+STAFF_DEFS.length+DECO.length+FURN.length+LETTERS.length;
+        const card = (e,n,sub,lock)=>`<div class="stDexCard${lock?" lock":""}"><span class="de">${e}</span><b>${n}</b><small>${sub}</small></div>`;
+        box.innerHTML =
+          `<div class="stDexHd">📖 圖鑑收集 ${got}/${all}</div><div class="stDexBar"><i style="width:${Math.round(got/all*100)}%"></i><span>${Math.round(got/all*100)}%</span></div>`
+          + `<div class="stDexHd">🛒 商品 ${prodGot}/${PROD.length}</div><div class="stDexGrid">`
+          + PROD.map(p=>p.lv<=s.lv ? card(p.e,p.n,`售價 $${p.price}<br>貨架 ${s.shelf[p.id]}・倉庫 ${s.storage[p.id]}`) : card("🔒",p.n,`店面 Lv${p.lv} 解鎖`,1)).join("") + `</div>`
+          + `<div class="stDexHd">🐱 熟客 ${regGot}/${REGULARS.length}</div><div class="stDexGrid">`
+          + REGULARS.map(r=>{ const n=Math.min(s.reg[r.id]||0,r.goal), met=n>0||s.regDone[r.id];
+              return card(sprite(r.cat,"happy"), met?r.n:"？？？", s.regDone[r.id]?"✅ 已完成":met?`想買 ${PBY[r.want].e} ${PBY[r.want].n}<br>${n}/${r.goal} 次`:(PBY[r.want].lv>s.lv?`店面 Lv${PBY[r.want].lv} 後出現`:"還沒遇見"), !met); }).join("") + `</div>`
+          + `<div class="stDexHd">🧑‍🍳 店員 ${staffGot}/${STAFF_DEFS.length}</div><div class="stDexGrid">`
+          + STAFF_DEFS.map(d=>card(sprite(d.cat,"happy"),d.n,s.staffHire[d.id]?"✅ 已雇用":`雇用 $${d.cost.toLocaleString()}`,!s.staffHire[d.id])).join("") + `</div>`
+          + `<div class="stDexHd">✨ 裝飾 ${decoGot}/${DECO.length}</div><div class="stDexGrid">`
+          + DECO.map(d=>card(d.e,d.n,s.deco[d.id]?"✅ 已裝好":`$${d.cost.toLocaleString()}`,!s.deco[d.id])).join("") + `</div>`
+          + `<div class="stDexHd">🛋️ 家具 ${furnGot}/${FURN.length}</div><div class="stDexGrid">`
+          + FURN.map(f=>{ const n=s.layout.filter(i=>i.type===f.type).length;
+              return card(furnSvg(f.type),f.n,n?`✅ 已布置 ×${n}`:`$${f.cost.toLocaleString()}`,!n); }).join("") + `</div>`
+          + `<div class="stDexHd">🔥 MEOW 字母 ${letterGot}/${LETTERS.length}</div><div class="stDexGrid">`
+          + LETTERS.map(l=>card(l,"字母 "+l,s.letters.includes(l)?"✅ 已收集":"客人結帳時掉落",!s.letters.includes(l))).join("") + `</div>`
+          + `<div class="stHint">點貨架標籤的補貨鍵把倉庫的貨上架・客人走到收銀檯前點櫃檯結帳・集滿 MEOW 開狂熱模式 🔥</div>`;
       }
     }
     function shell(){
