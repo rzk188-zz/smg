@@ -1160,9 +1160,6 @@ body[data-kbsize="l"] .ime .k{height:59px}body[data-kbsize="l"] .ime .kv{font-si
 .pdWho button svg{width:28px;height:28px}
 .pdSub{font-size:12px;color:var(--muted);margin-bottom:8px}
 .pdGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pdSec{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;font-size:14px;margin-top:6px;padding-bottom:2px;border-bottom:2px dashed var(--line)}
-.pdSec:first-child{margin-top:0}
-.pdSec small{font-size:11px;color:var(--muted)}
 .pdIt{position:relative;font:inherit;color:inherit;background:var(--bg,#fff);border:2px solid var(--line);border-radius:12px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:118px}
 .pdIt.on{background:var(--pinkL);border-color:var(--pink);box-shadow:0 0 0 2px var(--pink) inset}
 .pdIt b{font-weight:400;font-size:13px}
@@ -5773,10 +5770,8 @@ body:has(.careModal){overflow:hidden}
 .hatPick button{position:relative}.hatPick i{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);font-style:normal;font-size:10px;white-space:nowrap;background:#8a5a2e;color:#fff;padding:0 4px;border:1.5px solid #5a3b2e}
 
 /* 貓咪房間：首頁場景每隻貓自己的空間（客廳/臥室/院子），不同房間左右分區 */
-#top .who[data-room],.famTop .ftW[data-room]{position:relative;border:2px solid var(--line);border-radius:14px;padding:14px 2px 4px;margin:0 2px;overflow:hidden}
-#top .who[data-room="main"],.famTop .ftW[data-room="main"],.roomPrev[data-room="main"]{background:linear-gradient(#ffe9d6 0 68%,#e8b98a 68% 72%,#d99e67 72%)}
-#top .who[data-room="r2"],.famTop .ftW[data-room="r2"],.roomPrev[data-room="r2"]{background:linear-gradient(#e3dcff 0 68%,#b9a8e8 68% 72%,#9d86d9 72%)}
-#top .who[data-room="yard"],.famTop .ftW[data-room="yard"],.roomPrev[data-room="yard"]{background:linear-gradient(#bfe9ff 0 68%,#8fd18a 68% 72%,#6fbf67 72%)}
-#top .who[data-room]::before,.famTop .ftW[data-room]::before{content:attr(data-room-name);position:absolute;top:3px;left:50%;transform:translateX(-50%);font-size:10px;line-height:1.4;padding:0 7px;border-radius:8px;background:rgba(255,255,255,.82);color:#5a4a52;white-space:nowrap;z-index:2}
-body.compact #top .who[data-room]{padding-top:12px}
-.roomPrev{display:block;border-radius:10px;padding:2px}
+
+.ptCatRoom{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
+.ptCatRoom button{font:inherit;font-size:14px;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:4px 12px}
+.ptCatRoom button.on{background:var(--pinkL);border-color:var(--pink)}
+.ptCatRoom button small{font-size:11px;color:var(--muted);margin-left:4px}

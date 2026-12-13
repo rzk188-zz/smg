@@ -56,8 +56,9 @@ App.registerGame({
     const clone = o => JSON.parse(JSON.stringify(o));
     // 貓咪平常站的位置：可以按住拖到旁邊（每個房間分開記，只記在這支手機）
     const catPosAll = () => { try{ return JSON.parse(localStorage.getItem("mw_catX") || "{}"); }catch(e){ return {}; } };
-    const HOME = () => { const base = cats().length > 1 ? [30, 70] : [50], sv = catPosAll()[typeof curRoom === "string" ? curRoom : "main"] || {};
-      return base.map((x,i) => typeof sv[i] === "number" ? sv[i] : x); };
+    const HOME = () => { const vis = cats().map((c,i)=>i).filter(i=>catRoom(i)===curRoom);
+      const base = vis.length > 1 ? [30, 70] : [50], sv = catPosAll()[curRoom] || {}, out = {};
+      vis.forEach((ci,k)=>{ out[ci] = typeof sv[ci] === "number" ? sv[ci] : base[k]; }); return out; };
     const saveCatX = (i, x) => { const a = catPosAll(), r = curRoom || "main"; a[r] = a[r] || {}; a[r][i] = Math.round(x*10)/10; try{ localStorage.setItem("mw_catX", JSON.stringify(a)); }catch(e){} };
 
     // ---------- adoption ----------
@@ -85,7 +86,7 @@ App.registerGame({
           if(!second && st && st.cats.length) return undefined;   // 還沒領養也會有存檔（玩遊戲賺的貓幣先存著）
           if(!st) st = { v:2, cats:[], spent:0, gift:0, log:[], petDay:{}, playDay:{} };
           if(st.cats.length >= 2) return undefined;
-          st.cats.push({ name:nm, color:pick, born:now, full:70, at:now, exp:0 });
+          st.cats.push({ name:nm, color:pick, born:now, full:70, at:now, exp:0, room:(typeof curRoom==="string" && roomOpen(curRoom)) ? curRoom : "main" });
           st.gift = (st.gift||0) + (st.cats.length===1 ? 5 : 3);
           st.log = (st.log||[]).concat([{ by:me(), a:"adopt", c:st.cats.length-1, at:now }]).slice(-24);
           return st;
@@ -125,7 +126,7 @@ App.registerGame({
     }
     function drawCats(){
       const H = HOME();
-      $("#ptCats").innerHTML = cats().map((c,i)=>`<div class="pc" data-i="${i}" style="left:${H[i]}%"><div class="pcHop"><div class="pcIn" style="--sc:${P.stage(c).scale};--fl:${i===0?1:-1}"><span class="crown hidden">👑</span><div class="pcSp"></div><div class="pcWear"></div></div></div><div class="pcTag"><b>${esc(c.name)}</b></div></div>`).join("");
+      $("#ptCats").innerHTML = cats().map((c,i)=>({c,i})).filter(({i})=>inRoom(i)).map(({c,i})=>`<div class="pc" data-i="${i}" style="left:${H[i]}%"><div class="pcHop"><div class="pcIn" style="--sc:${P.stage(c).scale};--fl:${i===0?1:-1}"><span class="crown hidden">👑</span><div class="pcSp"></div><div class="pcWear"></div></div></div><div class="pcTag"><b>${esc(c.name)}</b></div></div>`).join("");
       el.querySelectorAll(".pc").forEach(w=>{
         w.addEventListener("click", ()=>{ if(w.__dragged){ w.__dragged = false; return; }
           const i = +w.dataset.i; if(i!==sel){ sel = i; SFX.tap(); render(); } else care("pet"); });
@@ -175,7 +176,7 @@ App.registerGame({
 
     const earned = () => P.earned(src.moqi, src.fishing, src.daily, src.draw);
     const ago = t => { const m = Math.round((Date.now()-t)/60000); return m<1?"剛剛":m<60?`${m} 分鐘前`:m<1440?`${Math.round(m/60)} 小時前`:`${Math.round(m/1440)} 天前`; };
-    const LOGT = { adopt:"領養了", feed:"餵了", pet:"摸摸", play:"陪玩逗貓棒：", rename:"改了名字：" };
+    const LOGT = { adopt:"領養了", feed:"餵了", pet:"摸摸", play:"陪玩逗貓棒：", rename:"改了名字：", room:"把" };
     const LOGE = { adopt:" 🏠", feed:" 小魚乾 🐟", pet:" ✋", play:" 🧶", rename:" ✏️" };
 
     // ---------- furniture & accessories & coins ----------
@@ -197,6 +198,10 @@ App.registerGame({
       const x = st && st.rooms && st.rooms[r]; const d = normDeco(Object.assign({ items:[] }, x||{})); d.wear = main.wear; return d; };
     const deco = () => roomDeco(s, curRoom);
     const roomName = r => (ROOMS.find(x=>x[0]===r)||[])[1] || "";
+    // 寵物貓分房間：每隻寵物選自己待的房間，存 pet 存檔 cats[i].room（共用、對方看得到）；沒選/房間未解鎖預設客廳
+    const catRoom = i => { const r = cats()[i] && cats()[i].room; return ROOMS.some(x=>x[0]===r) && roomOpen(r) ? r : "main"; };
+    const inRoom = i => catRoom(i) === curRoom;
+    const sameRoom = () => cats().length > 1 && catRoom(0) === catRoom(1);
     const whereIs = (st, id) => ROOMS.map(x=>x[0]).find(r => r!==curRoom && roomDeco(st, r).items.includes(id));
     const posOf = (d, id) => d.pos[id] || defPos(D.BY[id]);
     const coins = () => (s && s.coins) || 0;
@@ -288,12 +293,24 @@ App.registerGame({
         if(sl==="face") st.push(`top:${x.fy||30}%`);
         return `<i class="pw ${sl}" style="${st.join(";")}">${D.art(id)}</i>`; }).join("");
     }
+    // ---------- 寵物貓分房間 ----------
+    async function setCatRoom(i, r){
+      if(catRoom(i)===r) return;
+      if(!roomOpen(r)){ unlockRoom(r); return; }
+      SFX.select();
+      const ns = await ctx.update("pet", st=>{ st = P.norm(st ? clone(st) : null); if(!st || !st.cats[i]) return undefined;
+        st.cats[i].room = r; st.log = (st.log||[]).concat([{ by:me(), a:"room", c:i, t:roomName(r), at:Date.now() }]).slice(-24); return st; });
+      if(ns){ s = P.norm(clone(ns)); lastLog = logKey(s); curRoom = r; try{ localStorage.setItem("mw_petRoom", r); }catch(e){}
+        const layer = $("#ptDeco"); if(layer) layer.dataset.sig = ""; drawCats(); render();
+        ctx.toast(`${esc(cats()[i].name)} 搬到「${esc(roomName(r))}」了 🏡`); }
+    }
     // ---------- 房間切換 ----------
     function drawRooms(){
       const bar = $("#ptRooms"); if(!bar) return;
       if(!roomOpen(curRoom)) curRoom = "main";
       bar.innerHTML = ROOMS.map(([r,n,price])=>{ const open = roomOpen(r);
-        return `<button data-room="${r}" class="${r===curRoom?"on":""} ${open?"":"lock"}">${esc(n)}${open ? "" : `<small>${D.coin}${price}</small>`}</button>`; }).join("");
+        const who = cats().filter((c,i)=>catRoom(i)===r).map(c=>c.name).join("・");
+        return `<button data-room="${r}" class="${r===curRoom?"on":""} ${open?"":"lock"}">${esc(n)}${who ? `<small>${esc(who)}</small>` : ""}${open ? "" : `<small>${D.coin}${price}</small>`}</button>`; }).join("");
       bar.querySelectorAll("[data-room]").forEach(b=>b.addEventListener("click", ()=>pickRoom(b.dataset.room)));
       const room = $("#ptRoom"); if(room){ room.classList.toggle("yard", curRoom==="yard"); room.dataset.room = curRoom; }
       yardScene();
@@ -304,6 +321,7 @@ App.registerGame({
       if(r===curRoom) return;
       SFX.tap(); curRoom = r; try{ localStorage.setItem("mw_petRoom", r); }catch(e){}
       const layer = $("#ptDeco"); if(layer) layer.dataset.sig = "";
+      const here = cats().findIndex((c,i)=>inRoom(i)); if(here >= 0) sel = here;
       if(editing){ selPf = null; } drawCats(); render();
     }
     function unlockRoom(r){
@@ -500,17 +518,10 @@ App.registerGame({
           ${pic}${x.tag ? `<em class="pdTag ${x.tag}">${x.tag==="i" ? "可互動" : "會動"}</em>` : ""}<b>${esc(x.n)}</b><small>${sub}</small>${x.d ? `<small class="pdD">${esc(x.d)}</small>` : ""}
           ${!ok && isAch(x) ? `<span class="pdBar"><i style="width:${Math.round(pc*100)}%"></i></span>` : ""}</button>`;
       }
-      // 分區：牆壁地板分開，飾品依部位、家具依擺放位置
-      const GROUPS = tab==="room" ? [["w","🧱 牆壁"],["fl","🪵 地板"],["r", curRoom==="yard" ? "🧺 野餐墊" : "🧶 地毯"]]
-        : tab==="a" ? [["hat","🎩 頭上"],["neck","🧣 脖子"],["face","👓 臉上"]]
-        : [["floor","🛋️ 地上"],["wall","🖼️ 牆上"],["window","🪟 窗邊"]];
-      const groupOf = x => tab==="room" ? x.k : tab==="a" ? x.slot : (x.slot||"").startsWith("wall") ? "wall" : (x.slot||"").startsWith("window") ? "window" : "floor";
       function draw(){
         const d = deco(), all = D.ITEMS.filter(inTab);
         const list = all.filter(x => filter==="own" ? owns(x,m) : filter==="buy" ? (!owns(x,m) && x.price) : filter==="ach" ? isAch(x) : true);
-        const secs = GROUPS.map(([g, gn]) => [gn, list.filter(x => groupOf(x)===g)]).filter(([, xs]) => xs.length);
-        const cards = secs.flatMap(([gn, xs]) => (secs.length>1 || tab!=="room" || curRoom!=="yard" ? [`<div class="pdSec">${gn}<small>${xs.filter(x=>owns(x,m)).length}/${xs.length}</small></div>`] : [])
-          .concat(xs.map(x => (cardHtml[x.id] = card(x, d))))), FIRST = 24;
+        const cards = list.map(x => (cardHtml[x.id] = card(x, d))), FIRST = 24;
         const nOwn = all.filter(x=>owns(x,m)).length;
         const keep = ov.querySelector(".pdBox") ? ov.querySelector(".pdBox").scrollTop : 0;
         ov.innerHTML = `<div class="pdBox">
@@ -581,12 +592,15 @@ App.registerGame({
       if(view!=="room") return;
       if(!s || !cats().length){ adopt(false); return; }
       if(!$("#ptRoom")) shell();
-      if(el.querySelectorAll(".pc").length !== cats().length){ drawCats(); }
+      if(el.querySelectorAll(".pc").length !== cats().filter((c,i)=>inRoom(i)).length){ drawCats(); }
       if(sel >= cats().length) sel = 0;
+      if(!inRoom(sel)){ const h = cats().findIndex((x,i)=>inRoom(i)); if(h >= 0) sel = h; }
       const c = cats()[sel], f = P.fullness(c), st = P.stage(c), md = P.mood(c), food = P.food(s, earned()), dk = P.dayKey();
-      $("#ptTabs").innerHTML = cats().map((x,i)=>{ const m = P.mood(x); return `<button data-t="${i}" class="${i===sel?"on":""}">${esc(x.name)} <i>${P.stage(x).name}</i>${m.hungry?` <em>${m.hungry>1?"😿":"🍗"}</em>`:""}</button>`; }).join("")
+      $("#ptTabs").innerHTML = cats().map((x,i)=>{ const m = P.mood(x); return `<button data-t="${i}" class="${i===sel?"on":""}">${esc(x.name)} <i>${P.stage(x).name}・在${esc(roomName(catRoom(i)))}</i>${m.hungry?` <em>${m.hungry>1?"😿":"🍗"}</em>`:""}</button>`; }).join("")
         + (cats().length===1 ? `<button class="add" id="ptAdd">＋ 再養一隻</button>` : `<button class="rn" id="ptRn">✏️</button>`);
-      el.querySelectorAll("[data-t]").forEach(b=>b.addEventListener("click", ()=>{ sel = +b.dataset.t; SFX.tap(); render(); }));
+      el.querySelectorAll("[data-t]").forEach(b=>b.addEventListener("click", ()=>{ sel = +b.dataset.t; SFX.tap();
+        if(!inRoom(sel)){ curRoom = catRoom(sel); try{ localStorage.setItem("mw_petRoom", curRoom); }catch(e){} const layer = $("#ptDeco"); if(layer) layer.dataset.sig = ""; drawCats(); }
+        render(); }));
       if($("#ptAdd")) $("#ptAdd").addEventListener("click", ()=>{ view = "adopt"; stopIdle(); adopt(true); });
       if($("#ptRn")) $("#ptRn").addEventListener("click", rename);
       cats().forEach((x,i)=>{
@@ -597,7 +611,7 @@ App.registerGame({
         w.querySelector(".pcTag b").textContent = x.name;
         if(!playing) face(i, P.mood(x).face);
       });
-      if(!playing) $("#ptSay").textContent = (cats().length>1 ? c.name+"：" : "") + md.text;
+      if(!playing) $("#ptSay").textContent = !inRoom(sel) ? `${c.name} 在${roomName(catRoom(sel))}，點牠的名字去找牠～` : (cats().length>1 ? c.name+"：" : "") + md.text;
       $("#ptSay").classList.toggle("hungry", md.hungry>0 && !playing);
       $("#ptFull").style.width = f+"%"; $("#ptFull").className = f<15?"low":f<40?"mid":"";
       $("#ptFullN").textContent = Math.round(f);
@@ -609,15 +623,17 @@ App.registerGame({
       $("#ptPetI").textContent = (s.petDay||{})[k]===dk ? "今天 ⭐ 拿過了" : "今天 +1 ⭐";
       $("#ptPlayI").textContent = (s.playDay||{})[k]===dk ? "今天 ⭐ 拿過了" : "今天 +1 ⭐";
       const nNew = newCount();
-      $("#ptMore").innerHTML = `<div class="ptMoreRow">${cats().length>1 ? `<button class="btn mint" id="ptTogether">🐾 一起玩</button>` : ""}<button class="btn" id="ptGameB">🎮 賺貓幣</button><button class="btn sub" id="ptDecoB">🛋️ 佈置${nNew?`<em class="pdNew">${nNew}</em>`:""}</button></div><div class="ptCoins">${D.coin} 貓幣 <b>${coins()}</b>・玩「接小魚乾」賺，兩個人共用，可以買家具和飾品</div>`;
+      $("#ptMore").innerHTML = `<div class="ptCatRoom"><span>🏠 ${esc(c.name)} 待在</span>${ROOMS.map(([r,n,price])=>`<button data-croom="${r}" class="${catRoom(sel)===r?"on":""} ${roomOpen(r)?"":"lock"}">${esc(n)}${roomOpen(r)?"":`<small>${D.coin}${price}</small>`}</button>`).join("")}</div><div class="ptMoreRow">${cats().length>1 ? `<button class="btn mint" id="ptTogether">🐾 一起玩</button>` : ""}<button class="btn" id="ptGameB">🎮 賺貓幣</button><button class="btn sub" id="ptDecoB">🛋️ 佈置${nNew?`<em class="pdNew">${nNew}</em>`:""}</button></div><div class="ptCoins">${D.coin} 貓幣 <b>${coins()}</b>・玩「接小魚乾」賺，兩個人共用，可以買家具和飾品</div>`;
+      el.querySelectorAll("[data-croom]").forEach(b=>b.addEventListener("click", ()=>setCatRoom(sel, b.dataset.croom)));
       $("#ptGameB").addEventListener("click", ()=>{ SFX.tap(); playCatch(); });
       drawRooms(); drawStrip();
       $("#ptDecoB").addEventListener("click", ()=>openDeco());
       drawDeco(); if(editing) markSel(); checkUnlocks();
-      if($("#ptTogether")) $("#ptTogether").addEventListener("click", ()=>interact());
+      if($("#ptTogether")) $("#ptTogether").addEventListener("click", ()=>{ if(!sameRoom()){ ctx.toast(`兩隻貓不在同一個房間，先把牠們搬到一起吧 🏠`); return; }
+        if(!inRoom(0)){ curRoom = catRoom(0); drawCats(); render(); } interact(); });
       $("#ptLog").innerHTML = (s.log||[]).slice(-6).reverse().map(l=>{ const cn = esc((cats()[l.c||0]||{}).name||"");
-        return `<li><b>${esc(l.by===me()?"你":ctx.nameOf(l.by))}</b> ${l.a==="catch"?`玩接小魚乾賺了 ${l.n} 個貓幣 🪙`:l.a==="run"?`玩喵喵大逃亡賺了 ${l.n} 個貓幣 🪙`:l.a==="boat"?`划龍舟賺了 ${l.n} 個貓幣 🪙`:l.a==="td"?`守護罐罐賺了 ${l.n} 個貓幣 🪙`:l.a==="tetris"?`玩喵喵方塊賺了 ${l.n} 個貓幣 🪙`:l.a==="cattris"?`玩落方塊賺了 ${l.n} 個貓幣 🪙`:l.a==="catstack"?`玩疊貓貓賺了 ${l.n} 個貓幣 🪙`:l.a==="pool"?`撞球贏了 ${l.n} 個貓幣 🪙`:l.a==="buy"?`買了「${esc(l.t||"")}」🛍️`:l.a==="grow"?`看到 ${cn} 長大成「${esc(l.t||"")}」🎉`:(LOGT[l.a]||"")+" "+cn+(LOGE[l.a]||"")}<i>${ago(l.at)}</i></li>`; }).join("");
-      if(cats().length>1 && !editing) startIdle(); else stopIdle();
+        return `<li><b>${esc(l.by===me()?"你":ctx.nameOf(l.by))}</b> ${l.a==="catch"?`玩接小魚乾賺了 ${l.n} 個貓幣 🪙`:l.a==="run"?`玩喵喵大逃亡賺了 ${l.n} 個貓幣 🪙`:l.a==="boat"?`划龍舟賺了 ${l.n} 個貓幣 🪙`:l.a==="td"?`守護罐罐賺了 ${l.n} 個貓幣 🪙`:l.a==="tetris"?`玩喵喵方塊賺了 ${l.n} 個貓幣 🪙`:l.a==="cattris"?`玩落方塊賺了 ${l.n} 個貓幣 🪙`:l.a==="catstack"?`玩疊貓貓賺了 ${l.n} 個貓幣 🪙`:l.a==="pool"?`撞球贏了 ${l.n} 個貓幣 🪙`:l.a==="buy"?`買了「${esc(l.t||"")}」🛍️`:l.a==="room"?`把 ${cn} 搬到「${esc(l.t||"")}」🏡`:l.a==="grow"?`看到 ${cn} 長大成「${esc(l.t||"")}」🎉`:(LOGT[l.a]||"")+" "+cn+(LOGE[l.a]||"")}<i>${ago(l.at)}</i></li>`; }).join("");
+      if(cats().length>1 && sameRoom() && inRoom(0) && !editing) startIdle(); else stopIdle();
     }
 
     // ---------- little effects ----------
@@ -638,7 +654,7 @@ App.registerGame({
 
     // ---------- the two cats playing with each other ----------
     async function interact(kind){
-      if(playing || cats().length < 2 || !$("#ptRoom")) return;
+      if(playing || cats().length < 2 || !sameRoom() || !inRoom(0) || !$("#ptRoom")) return;
       playing = true; stopIdle();
       const [a, b] = [0, 1], na = cats()[0].name, nb = cats()[1].name;
       const ma = P.mood(cats()[0]), mb = P.mood(cats()[1]), h = new Date().getHours();
@@ -710,7 +726,7 @@ App.registerGame({
       const tx = xOf(i);
       try{ await fsh.animate([{left:"88%",bottom:"100px",transform:"translateX(-50%) rotate(0)"},{left:(88+tx)/2+"%",bottom:"170px",transform:"translateX(-50%) rotate(-200deg)",offset:.5},{left:tx+"%",bottom:"70px",transform:"translateX(-50%) rotate(-360deg) scale(.6)"}],{duration:700,easing:"ease-in",fill:"forwards"}).finished; }catch(e){}
       fsh.remove(); SFX.coin(); face(i,"happy"); pop("+25 🍗", tx); squish(i);
-      if(cats().length>1){ const o = 1-i; bub(o, "我也要！", 1200); hop(o, 18, 320); }
+      if(cats().length>1 && sameRoom()){ const o = 1-i; bub(o, "我也要！", 1200); hop(o, 18, 320); }
     }
     function playPet(i){ SFX.meow(1.2); face(i,"love"); wiggle(i); pop("💗", xOf(i)); setTimeout(()=>pop("💕", xOf(i)), 300); }
     async function playPlay(i){
@@ -728,6 +744,7 @@ App.registerGame({
     }
     async function feed(){
       if(busy || !s) return; const i = sel, c = cats()[i];
+      if(!inRoom(i)){ curRoom = catRoom(i); try{ localStorage.setItem("mw_petRoom", curRoom); }catch(e){} drawCats(); render(); ctx.toast(`${esc(c.name)} 在${esc(roomName(curRoom))}，來這邊餵牠吧`); return; }
       const f = P.fullness(c), food = P.food(s, earned());
       if(food < 1){ ctx.toast(`${sprite(c.color,"cry")} ${solo ? "沒有小魚乾了！去玩釣魚大賽就能賺" : "沒有小魚乾了！玩默契大考驗、你畫我猜、釣魚，或兩個人一起說早安晚安就能賺"}`, 4500); return; }
       if(f >= 95){ ctx.toast(`${sprite(c.color,"happy")} ${esc(c.name)} 吃不下了，晚點再餵～`); return; }
@@ -740,6 +757,7 @@ App.registerGame({
     }
     async function care(kind){
       if(busy || !s) return; const i = sel, c = cats()[i];
+      if(!inRoom(i)){ curRoom = catRoom(i); try{ localStorage.setItem("mw_petRoom", curRoom); }catch(e){} drawCats(); render(); ctx.toast(`${esc(c.name)} 在${esc(roomName(curRoom))}，來這邊陪牠吧`); return; }
       const dk = P.dayKey(), field = kind==="pet" ? "petDay" : "playDay", k = me()+":"+i;
       if(kind==="play" && P.fullness(c) < 10){ ctx.toast(`${sprite(c.color,"curl")} ${esc(c.name)} 太餓了沒力氣玩…先餵牠吧`); return; }
       const gain = (s[field]||{})[k] !== dk;
@@ -765,10 +783,10 @@ App.registerGame({
       const ns = P.norm(raw), k = logKey(ns), prev = s;
       s = ns;
       if(prev && k && k!==lastLog){ const l = ns.log[ns.log.length-1], i = l.c||0;
-        if(l.by!==me() && $("#ptRoom")){
+        if(l.by!==me() && $("#ptRoom") && inRoom(i)){
           if(l.a==="feed") withAnim(()=>playFeed(i)); else if(l.a==="pet") withAnim(()=>(playPet(i), sleep(900))); else if(l.a==="play") withAnim(()=>playPlay(i));
           else if(l.a==="grow"){ SFX.level(); ctx.burst(); }
-          else if(l.a==="adopt" && ns.cats.length===2){ el.innerHTML = ""; lastLog = k; render(); setTimeout(()=>interact("nuzzle"), 800); return; } } }
+          else if(l.a==="adopt" && ns.cats.length===2){ el.innerHTML = ""; lastLog = k; render(); if(sameRoom() && inRoom(0)) setTimeout(()=>interact("nuzzle"), 800); return; } } }
       lastLog = k;
       if(!prev && ns && view==="room"){ el.innerHTML = ""; }
       render();
@@ -780,7 +798,7 @@ App.registerGame({
       s = cur ? P.norm(clone(cur.state)) : null; lastLog = logKey(s);
       subs.push(ctx.onState("pet", onPet));
       render();
-      if(s && s.cats.length===2) setTimeout(()=>interact(), 1200);
+      if(s && s.cats.length===2 && sameRoom() && inRoom(0)) setTimeout(()=>interact(), 1200);
       timer = setInterval(()=>{ if(s && !playing) render(); }, 30000);
     })();
     this._cleanup = () => { alive = false; subs.forEach(u=>u&&u()); clearInterval(timer); stopIdle(); if(FS.on) fsOff(); };

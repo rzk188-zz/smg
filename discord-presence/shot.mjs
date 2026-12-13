@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeApngFromPngs, encodeAnimatedWebpFromWebps, pngSize } from "./card.mjs";
 
-export const SHOT_VERSION = "card v2026-12-13-shot25fps-seek-theme-font-hat-outfit-room";
+export const SHOT_VERSION = "card v2026-12-13-shot25fps-seek-theme-font-hat-outfit";
 const CARD_PAGE = process.env.MEOW_CARD_PAGE || "https://meow.haowan.pro/card.html";
 
 const CHROME_CANDIDATES = [
@@ -109,7 +109,7 @@ export async function renderCardShot(card, { frames = 90, duration = 3.6, width 
     wing: card.wing, wc: card.wc, dc: card.dc, theme: card.theme, font: card.font,
     members: (card.members || []).slice(0, 6).map((m) => ({
       name: m.name, cat: m.cat, me: !!m.me,
-      status: m.status ? { key: m.status.key } : null, mood: m.mood || null, hat: typeof m.hat === "string" ? m.hat : null, outfit: m.outfit && typeof m.outfit === "object" ? m.outfit : null, room: ["main","r2","yard"].includes(m.room) ? m.room : "main",
+      status: m.status ? { key: m.status.key } : null, mood: m.mood || null, hat: typeof m.hat === "string" ? m.hat : null, outfit: m.outfit && typeof m.outfit === "object" ? m.outfit : null,
     })),
   }), "utf8").toString("base64url");
   const url = `${CARD_PAGE}#data=${payload}`;
