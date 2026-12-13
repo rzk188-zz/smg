@@ -3000,11 +3000,14 @@ const App = (function(){
     let r;
     try{ r = await B.rpc(wk ? "lv_rank_week" : "lv_rank"); }catch(e){ if(my !== seq) return; o.querySelector("#lrL").innerHTML = `<div class="k" style="text-align:center;padding:20px">${/lv_rank|function|schema/.test(String(e && e.message || e)) ? (wk ? "本週排行還沒開放喔（更新 61）" : "排行榜還沒開放喔（更新 47）") : "網路好像不太穩，等等再試～"}</div>`; return; }
     if(!o.isConnected || my !== seq) return;
-    const mine = members.map(m=>m.name), myCats = members.map(m=>m.cat);
+    const mine = members.map(m=>m.name);
     const row = (x, me) => { const L = lvInfo(x.h), w = x.who || [];
-      const sep = isFam() ? "・" : " ♥ ", cl = me ? myCats : w.map(m=>m.cat);
+      const sep = isFam() ? "・" : " ♥ ";
+      // 眼睛依玩家選的心情：自己這列用本機心情，其他人用後端回的 mood（update_125，36 小時內）；沒選心情維持原本愛心/開心臉
+      const cl = me ? members.map(m=>({ cat:m.cat, face:moodFaceOf(m.user_id) }))
+                    : w.map(m=>({ cat:m.cat, face:(MOOD_BY[m.mood] || [])[3] || null }));
       const names = me ? mine.map(esc).join(sep) : w.map(m=>esc(m.name)).join(sep);
-      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c||"orange",isFam() ? "happy" : "love",{plain:true})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
+      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.face || (isFam() ? "happy" : "love"),{plain:true})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
       return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc))); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
     const top = (r && r.top) || [], me = r && r.mine;
