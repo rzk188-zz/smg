@@ -396,7 +396,7 @@ Deno.serve(async (req) => {
       const now = Date.now();
       const cur: any = {
         v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, petOn: false,
-        shelf: { milk: 6, bread: 6, onigiri: 6 }, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
+        shelf: {}, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
         letters: [], feverUntil: 0, lastAt: now, coinDay: "", coinGot: 0, servedMark: 0,
         layout: [], layoutRev: now, opened: false, v2empty: 1, adminRev: now, resetRev: now,
       };

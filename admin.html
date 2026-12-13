@@ -395,7 +395,7 @@ async function loadDetail(uid, box) {
         await api("store_set", {
           uid, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staff: 0,
           petOn: false, opened: false, clearOrders: true, letters: [],
-          shelf: { ...zero, milk: 6, bread: 6, onigiri: 6 }, storage: { ...zero },
+          shelf: { ...zero }, storage: { ...zero },
           deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
           reg: Object.fromEntries(STORE_REG.map(([id]) => [id, 0])),
           regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, false])),
