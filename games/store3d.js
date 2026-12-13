@@ -13,14 +13,16 @@
       .then(function (m) { THREE = m; return m; });
   }
 
-  // layout x/y% <-> 地板世界座標（Lv1 地板 15x11；店面等級越高空間越大，家具活動範圍留邊）
-  var ROOM_SCALES = [1, 1.15, 1.3, 1.45, 1.62]; // Lv1..5 店鋪大小
-  var roomScale = 1;
-  function toWorld(x, y) { return { x: (x / 100 - 0.5) * 13.4 * roomScale, z: (y / 100 - 0.5) * 9.4 * roomScale }; }
+  // layout x/y% <-> 地板世界座標。擴充店面是真的擴大：地板/牆面依等級重建為更大面積
+  // （木紋重複數隨面積增加、窗戶加扇、招牌菜單維持原尺寸），不整組 scale 拉伸。
+  var ROOM_DIMS = [[15, 11], [17.5, 12.8], [20, 14.6], [22.5, 16.4], [25, 18.2]]; // Lv1..5 [寬, 深]
+  var roomW = ROOM_DIMS[0][0], roomD = ROOM_DIMS[0][1];
+  var roomScale = 1; // 僅供相機距離/平移範圍參考（= roomW / 15）
+  function toWorld(x, y) { return { x: (x / 100 - 0.5) * (roomW - 1.6), z: (y / 100 - 0.5) * (roomD - 1.6) }; }
   function toLayout(wx, wz) {
     return {
-      x: Math.round(Math.min(96, Math.max(4, (wx / (13.4 * roomScale) + 0.5) * 100)) * 2) / 2,
-      y: Math.round(Math.min(97, Math.max(6, (wz / (9.4 * roomScale) + 0.5) * 100)) * 2) / 2
+      x: Math.round(Math.min(96, Math.max(4, (wx / (roomW - 1.6) + 0.5) * 100)) * 2) / 2,
+      y: Math.round(Math.min(97, Math.max(6, (wz / (roomD - 1.6) + 0.5) * 100)) * 2) / 2
     };
   }
 
@@ -87,7 +89,7 @@
       function resetView() {
         camAz = CAM_HOME.az;
         camPol = CAM_HOME.pol;
-        camDist = CAM_HOME.dist;
+        camDist = CAM_HOME.dist * roomScale;
         camTarget.set(CAM_HOME.tx, CAM_HOME.ty, CAM_HOME.tz);
         applyCamera();
       }
@@ -232,8 +234,8 @@
       if (!dragFurn || e.pointerId !== dragFurn.pointerId) return false;
       var fp = floorPoint(e); if (!fp) return true;
       var g = furnById[dragFurn.id]; if (!g) return true;
-      g.position.x = Math.max(-6.7 * roomScale, Math.min(6.7 * roomScale, fp.x + dragFurn.dx));
-      g.position.z = Math.max(-4.7 * roomScale, Math.min(4.7 * roomScale, fp.z + dragFurn.dz));
+      g.position.x = Math.max(-(roomW / 2 - 0.8), Math.min(roomW / 2 - 0.8, fp.x + dragFurn.dx));
+      g.position.z = Math.max(-(roomD / 2 - 0.8), Math.min(roomD / 2 - 0.8, fp.z + dragFurn.dz));
       dragFurn.moved = true;
       var lp = toLayout(g.position.x, g.position.z);
       if (opts.onDrag) opts.onDrag(dragFurn.id, lp.x, lp.y, 'move');
@@ -316,12 +318,13 @@
         tex.anisotropy = 4;
         return tex;
       }
+      var floorTex = makeWoodTexture();
       var floorMat = new THREE.MeshStandardMaterial({
-        map: makeWoodTexture(), roughness: 0.75, metalness: 0
+        map: floorTex, roughness: 0.75, metalness: 0
       });
-      var floor = box(15, 0.3, 11, floorMat, 0, -0.15, 0, scene, false);
+      var floor = box(roomW, 0.3, roomD, floorMat, 0, -0.15, 0, scene, false);
       floor.receiveShadow = true;
-      box(15.4, 0.5, 11.4, mat(0x9a6274, 0.9), 0, -0.42, 0, scene, false);
+      var floorBase = box(roomW + 0.4, 0.5, roomD + 0.4, mat(0x9a6274, 0.9), 0, -0.42, 0, scene, false);
       var groundPlane = new THREE.Mesh(
         new THREE.CircleGeometry(60, 40),
         new THREE.MeshStandardMaterial({ color: 0x2c3e55, roughness: 1 })
@@ -334,74 +337,77 @@
     /* ═══════════ 牆面（北牆整面＋西牆三窗，辦公室原碼） ═══════════ */
       var wallMatIn = mat(0xf2ecdf, 0.95);
       var WALL_H = 4.4, WALL_T = 0.3;
-      box(15, WALL_H, WALL_T, wallMatIn, 0, WALL_H / 2, -5.5); // 北牆：菜單牆
+      var northWall = box(roomW, WALL_H, WALL_T, wallMatIn, 0, WALL_H / 2, -roomD / 2); // 北牆：菜單牆
 
       var westWindows = [];
-      (function buildWestWall() {
-        var x = -7.5;
-        var wins = [-3.4, 0, 3.4];
-        var segs = [];
-        var cursor = -5.5;
-        wins.forEach(function (zc) {
-          segs.push([cursor, zc - 1.05]);
-          cursor = zc + 1.05;
-        });
-        segs.push([cursor, 5.5]);
-        segs.forEach(function (s) {
-          var len = s[1] - s[0];
-          if (len <= 0.01) return;
-          box(WALL_T, WALL_H, len, wallMatIn, x, WALL_H / 2, (s[0] + s[1]) / 2);
-        });
-        wins.forEach(function (zc) {
-          westWindows.push(zc);
-          box(WALL_T, 1.35, 2.1, wallMatIn, x, 0.675, zc);
-          box(WALL_T, 0.75, 2.1, wallMatIn, x, 4.025, zc);
-          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 1.33, zc);
-          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 3.67, zc);
-          box(0.36, 2.4, 0.09, mat(0x6b4f35, 0.7), x, 2.5, zc);
-        });
-      })();
       var skyMat = new THREE.MeshBasicMaterial({ color: 0xbfdcf5 });
       var skyWest = new THREE.Mesh(new THREE.PlaneGeometry(30, 16), skyMat);
-      skyWest.position.set(-11, 5, 0);
       skyWest.rotation.y = Math.PI / 2;
       scene.add(skyWest);
       var skyNorth = new THREE.Mesh(new THREE.PlaneGeometry(34, 16), skyMat);
-      skyNorth.position.set(0, 5, -9.5);
       scene.add(skyNorth);
       var glassMat = new THREE.MeshPhysicalMaterial({
         color: 0xcfe8ff, transparent: true, opacity: 0.16,
         roughness: 0.08, metalness: 0, depthWrite: false
       });
-      westWindows.forEach(function (zc) {
-        var p = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.3), glassMat);
-        p.position.set(-7.5, 2.5, zc);
-        p.rotation.y = Math.PI / 2;
-        p.renderOrder = 5;
-        scene.add(p);
-      });
-
-
-    /* ═══════════ 陽光光束與地板光斑（辦公室原碼） ═══════════ */
       var beamMat = new THREE.MeshBasicMaterial({
         color: 0xffdf9e, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false,
         side: THREE.DoubleSide, fog: false
       });
-      var beamGroup = new THREE.Group();
-      scene.add(beamGroup);
-      westWindows.forEach(function (zc) {
-        var geo = new THREE.PlaneGeometry(11, 2.15);
-        geo.translate(5.5, 0, 0);
-        var beam = new THREE.Mesh(geo, beamMat);
-        beam.rotation.x = -Math.PI / 2;
-        beam.renderOrder = 8;
-        var holder = new THREE.Group();
-        holder.position.set(-7.35, 3.1, zc);
-        holder.add(beam);
-        holder.rotation.z = -0.5;
-        beamGroup.add(holder);
-      });
+      var westGroup = new THREE.Group(); scene.add(westGroup);
+      var beamGroup = new THREE.Group(); scene.add(beamGroup);
+      // 西牆依店深重建：牆變長、窗戶加扇（窗尺寸固定 2.1，不拉伸）
+      function buildWestWall() {
+        [westGroup, beamGroup].forEach(function (grp) {
+          grp.children.slice().forEach(function (o) {
+            grp.remove(o);
+            o.traverse(function (n) { if (n.geometry) n.geometry.dispose(); });
+          });
+        });
+        var x = -roomW / 2;
+        var nWin = Math.max(3, Math.round(roomD / 3.6));
+        var wins = [];
+        for (var i = 0; i < nWin; i++) wins.push((i - (nWin - 1) / 2) * 3.4);
+        westWindows = wins.slice();
+        var segs = [], cursor = -roomD / 2;
+        wins.forEach(function (zc) { segs.push([cursor, zc - 1.05]); cursor = zc + 1.05; });
+        segs.push([cursor, roomD / 2]);
+        segs.forEach(function (sg) {
+          var len = sg[1] - sg[0];
+          if (len <= 0.01) return;
+          box(WALL_T, WALL_H, len, wallMatIn, x, WALL_H / 2, (sg[0] + sg[1]) / 2, westGroup);
+        });
+        wins.forEach(function (zc) {
+          box(WALL_T, 1.35, 2.1, wallMatIn, x, 0.675, zc, westGroup);
+          box(WALL_T, 0.75, 2.1, wallMatIn, x, 4.025, zc, westGroup);
+          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 1.33, zc, westGroup);
+          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 3.67, zc, westGroup);
+          box(0.36, 2.4, 0.09, mat(0x6b4f35, 0.7), x, 2.5, zc, westGroup);
+          var gp = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.3), glassMat);
+          gp.position.set(x, 2.5, zc);
+          gp.rotation.y = Math.PI / 2;
+          gp.renderOrder = 5;
+          westGroup.add(gp);
+          var beamLen = roomW * 0.72;
+          var geo = new THREE.PlaneGeometry(beamLen, 2.15);
+          geo.translate(beamLen / 2, 0, 0);
+          var beam = new THREE.Mesh(geo, beamMat);
+          beam.rotation.x = -Math.PI / 2;
+          beam.renderOrder = 8;
+          var holder = new THREE.Group();
+          holder.position.set(x + 0.15, 3.1, zc);
+          holder.add(beam);
+          holder.rotation.z = -0.5;
+          beamGroup.add(holder);
+        });
+        skyWest.position.set(-roomW / 2 - 3.5, 5, 0);
+        skyNorth.position.set(0, 5, -roomD / 2 - 4);
+      }
+      buildWestWall();
+
+
+    /* ═══════════ 陽光光束與地板光斑（辦公室原碼） ═══════════ */
       function makeGlowTexture() {
         var c = document.createElement('canvas');
         c.width = 256; c.height = 256;
@@ -504,23 +510,24 @@
       }
 
     /* ═══════════ 北牆品牌帶＋價目牆＋貓掌標誌（辦公室品牌帶/菜單牆改） ═══════════ */
-    box(15, 0.78, 0.06, mat(PINK, 0.7), 0, 3.98, -5.32, scene, false);
+    var northGroup = new THREE.Group(); scene.add(northGroup);
+    var brandBand = box(roomW, 0.78, 0.06, mat(PINK, 0.7), 0, 3.98, 0.18, northGroup, false);
     var brandText = new THREE.Mesh(
       new THREE.PlaneGeometry(7.6, 0.95),
       new THREE.MeshBasicMaterial({ map: makeTextTexture('喵喵便利商店', 72, '#ffffff', '12px'), transparent: true })
     );
-    brandText.position.set(0, 3.98, -5.28);
-    scene.add(brandText);
+    brandText.position.set(0, 3.98, 0.22);
+    northGroup.add(brandText);
     var menus = [
       makeMenuTexture('今日上架', [['鮮奶', 14], ['菠蘿麵包', 16], ['鮭魚飯糰', 22], ['氣泡飲', 20], ['布丁', 28]]),
       makeMenuTexture('貓咪最愛', [['鮪魚罐罐', 36], ['草莓蛋糕', 48], ['貓掌咖啡', 44], ['冰品', 30], ['零食包', 25]]),
       makeMenuTexture('店內服務', [['現烤麵包', 16], ['熱咖啡', 44], ['冷藏飲料', 20], ['休閒座位', 0], ['24H 營業', 0]])
     ];
     menus.forEach(function (tex, i) {
-      box(2.62, 1.68, 0.07, mat(0x4a2f3a, 0.6), -3.55 + i * 2.85, 2.72, -5.33);
+      box(2.62, 1.68, 0.07, mat(0x4a2f3a, 0.6), -3.55 + i * 2.85, 2.72, 0.17, northGroup);
       var p = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.56), new THREE.MeshBasicMaterial({ map: tex }));
-      p.position.set(-3.55 + i * 2.85, 2.72, -5.29);
-      scene.add(p);
+      p.position.set(-3.55 + i * 2.85, 2.72, 0.21);
+      northGroup.add(p);
     });
     (function pawLogo() { // 貓掌圓標（取代辦公室圓形標誌位置）
       var c = document.createElement('canvas'); c.width = c.height = 256;
@@ -536,15 +543,18 @@
       var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       var m = new THREE.Mesh(new THREE.CircleGeometry(0.66, 40),
         new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-      m.position.set(4.85, 2.72, -5.3);
-      scene.add(m);
+      m.position.set(4.85, 2.72, 0.2);
+      northGroup.add(m);
     })();
-    // 入口（南側開放正面）：門框＋歡迎招牌（辦公室 entrance 改）
-    box(1.7, 0.04, 0.9, mat(PINK_D, 0.95), -2.2, 0.02, 4.85, scene, false).receiveShadow = true;
-    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -3.15, 1.3, 5.35);
-    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -1.25, 1.3, 5.35);
-    box(2.1, 0.16, 0.16, mat(PINK, 0.7), -2.2, 2.62, 5.35);
-    addSign('歡迎光臨', 'MEOW 24H', 1.7, -2.2, 2.28, 5.3);
+    northGroup.position.z = -roomD / 2;
+    // 入口（南側開放正面）：門框＋歡迎招牌（辦公室 entrance 改；尺寸固定，隨店深移到新正面）
+    var entranceGroup = new THREE.Group(); scene.add(entranceGroup);
+    box(1.7, 0.04, 0.9, mat(PINK_D, 0.95), -2.2, 0.02, -0.65, entranceGroup, false).receiveShadow = true;
+    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -3.15, 1.3, -0.15, entranceGroup);
+    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -1.25, 1.3, -0.15, entranceGroup);
+    box(2.1, 0.16, 0.16, mat(PINK, 0.7), -2.2, 2.62, -0.15, entranceGroup);
+    addSign('歡迎光臨', 'MEOW 24H', 1.7, -2.2, 2.28, -0.2, entranceGroup);
+    entranceGroup.position.z = roomD / 2;
 
     /* ═══════════ 家具工廠：辦公室 register/storage/pastry/espresso/table/plant 原碼改 ═══════════ */
       function makeEspressoMachine(x, parent, y, z) {
@@ -981,19 +991,24 @@
       });
       var lampLights = [];
       // 天花板吊燈已移除（擋視野）；只留隱形點光源，夜間照明不變
+      var ceilLights = [];
       [[-4.2, -2.6], [0, -2.6], [4.2, -2.6], [-4.2, 2.4], [0, 2.4], [4.2, 2.4]].forEach(function (pos) {
         var pl = new THREE.PointLight(0xffbe78, 0, 11, 1.6);
         pl.position.set(pos[0], 3.4, pos[1]);
+        pl.userData.base = pos;
         scene.add(pl);
         lampLights.push(pl);
+        ceilLights.push(pl);
       });
-      box(0.07, 1.5, 0.07, mat(0x555c66, 0.5), 6.7, 0.75, 4.35);
+      var standLamp = new THREE.Group(); scene.add(standLamp);
+      box(0.07, 1.5, 0.07, mat(0x555c66, 0.5), 0, 0.75, 0, standLamp);
       var standShade = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.36, 6), lampShadeMat);
-      standShade.position.set(6.7, 1.62, 4.35);
-      scene.add(standShade);
+      standShade.position.set(0, 1.62, 0);
+      standLamp.add(standShade);
       var standLight = new THREE.PointLight(0xffbe78, 0, 7, 1.6);
-      standLight.position.set(6.7, 1.55, 4.35);
-      scene.add(standLight);
+      standLight.position.set(0, 1.55, 0);
+      standLamp.add(standLight);
+      standLamp.position.set(roomW / 2 - 0.8, 0, roomD / 2 - 1.15);
       lampLights.push(standLight);
 
 
@@ -1160,25 +1175,41 @@
     var ro = null;
     if (window.ResizeObserver) { ro = new ResizeObserver(function () { fitCamera(); }); ro.observe(container); }
 
-    // 店鋪大小隨等級擴大：空間殼（地板/牆/招牌/入口/光束）整組依等級縮放，
-    // 家具與貓用 layout % 座標，toWorld 乘 roomScale 後自動散到更大的空間
-    var roomGroup = new THREE.Group();
-    scene.add(roomGroup);
-    scene.children.slice().forEach(function (o) {
-      if (o === roomGroup || o === furnGroup || o === catGroup || o === selRing ||
-          o === hemi || o === sun || o === sun.target || o === moon || o === moon.target ||
-          o === groundPlane) return;
-      roomGroup.add(o);
-    });
+    // 擴充店面＝真的擴大空間：地板/牆面依等級重建為更大面積（木紋重複隨面積、
+    // 窗戶加扇、招牌菜單入口維持原尺寸移位），家具與貓尺寸不變、layout % 對應新空間。
     var curLv = 1;
     function applyRoomLv(lv) {
       lv = Math.min(5, Math.max(1, Math.floor(+lv || 1)));
-      if (lv === curLv && roomScale === ROOM_SCALES[lv - 1]) return;
-      var old = roomScale;
+      if (lv === curLv && roomW === ROOM_DIMS[lv - 1][0]) return;
+      var oldScale = roomScale;
       curLv = lv;
-      roomScale = ROOM_SCALES[lv - 1];
-      roomGroup.scale.set(roomScale, 1, roomScale);
-      camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist * roomScale / old));
+      roomW = ROOM_DIMS[lv - 1][0];
+      roomD = ROOM_DIMS[lv - 1][1];
+      roomScale = roomW / 15;
+      floor.geometry.dispose();
+      floor.geometry = new THREE.BoxGeometry(roomW, 0.3, roomD);
+      floorTex.repeat.set(2.2 * roomW / 15, 1.6 * roomD / 11); // 木板寬度不變，面積越大重複越多
+      floorBase.geometry.dispose();
+      floorBase.geometry = new THREE.BoxGeometry(roomW + 0.4, 0.5, roomD + 0.4);
+      northWall.geometry.dispose();
+      northWall.geometry = new THREE.BoxGeometry(roomW, WALL_H, WALL_T);
+      northWall.position.z = -roomD / 2;
+      brandBand.geometry.dispose();
+      brandBand.geometry = new THREE.BoxGeometry(roomW, 0.78, 0.06);
+      northGroup.position.z = -roomD / 2;
+      entranceGroup.position.z = roomD / 2;
+      buildWestWall();
+      sunPatch.geometry.dispose();
+      sunPatch.geometry = new THREE.PlaneGeometry(10.5 * roomW / 15, 7.6 * roomD / 11);
+      ceilLights.forEach(function (pl) {
+        pl.position.x = pl.userData.base[0] * roomW / 15;
+        pl.position.z = pl.userData.base[1] * roomD / 11;
+      });
+      standLamp.position.set(roomW / 2 - 0.8, 0, roomD / 2 - 1.15);
+      var sc = sun.shadow.camera, ext = roomW / 2 + 5;
+      sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext;
+      sc.updateProjectionMatrix();
+      camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist * roomScale / oldScale));
       applyCamera();
     }
 

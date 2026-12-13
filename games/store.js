@@ -48,6 +48,7 @@ const FURN = [
 ];
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
+  const ROOM_W = [13.4,15.9,18.4,20.9,23.4], ROOM_D = [9.4,11.2,13,14.8,16.6]; // Lv1..5 可布置範圍（對應 store3d ROOM_DIMS 減邊距）
 let furnSeq = 0;
 const furnId = () => "f"+Date.now().toString(36)+(furnSeq++);
 function defaultLayout(){ return [
@@ -374,6 +375,10 @@ App.registerGame({
       guests.push({ id:++gid, cat, name, want:want.id, reg:reg?reg.id:null, stage:"pick", at:Date.now(), pat:patience() });
       paintGuests();
     }
+    function clearGuests(){ // 客人全移除；排隊中已拿的商品放回貨架
+      guests.forEach(g=>{ if(g.stage==="queue") s.shelf[g.want]++; });
+      guests = [];
+    }
     function tick(){
       if(!alive || !s) return;
       const now = Date.now();
@@ -381,7 +386,7 @@ App.registerGame({
       let arrived = false;
       s.orders = s.orders.filter(o=>{ if(o.at<=now){ s.storage[o.id]+=o.n; arrived = true; return false; } return true; });
       if(arrived){ SFX.select && SFX.select(); ctx.toast("🚚 進貨到店了！點貨架上架"); mark(); }
-      if(s.paused) guests.forEach(g=>{ if(g.stage!=="leave"){ g.stage="leave"; g.at=now; } });
+      if(s.paused && guests.length) clearGuests(); // 暫停營業：客人直接移除，不待在店裡
       // 店員自動上架（暫停營業時休息）
       if(!s.paused && s.staff>0) for(let i=0;i<s.staff;i++){ const p = unlocked(s).find(p=>s.storage[p.id]>0 && s.shelf[p.id]<capOf(s));
         if(p){ const mv = Math.min(s.storage[p.id], capOf(s)-s.shelf[p.id], 3); s.storage[p.id]-=mv; s.shelf[p.id]+=mv; mark(); } }
@@ -450,7 +455,7 @@ App.registerGame({
     function togglePause(){
       if(!s.opened || !readyOpen()){ ctx.toast("先布置收銀台和貨架、開店後才能暫停營業 🏪"); return; }
       s.paused = !s.paused;
-      if(s.paused){ guests.forEach(g=>{ g.stage="leave"; g.at=Date.now(); }); ctx.toast("⏸ 暫停營業：客人不再進店，可以慢慢布置", 3800); }
+      if(s.paused){ clearGuests(); ctx.toast("⏸ 暫停營業：客人已離開，可以慢慢布置", 3800); }
       else ctx.toast("▶ 恢復營業！客人要來囉 🏪", 3200);
       SFX.tap && SFX.tap(); mark(); save(true); paintLayout(); paint();
     }
@@ -474,7 +479,7 @@ App.registerGame({
         const wx = Math.cos(rad)*off + Math.sin(rad)*behind;
         const wz = Math.sin(rad)*off - Math.cos(rad)*behind;
         cats.push({ key:c.key, svg:sprite(c.cat,"wave",{hat:c.hat,outfit:c.outfit}),
-          x:Math.min(94,Math.max(6, cx + wx/13.4*100 )), y:Math.min(94,Math.max(8, cy + wz/9.4*100 )),
+          x:Math.min(94,Math.max(6, cx + wx/ROOM_W[s.lv-1]*100 )), y:Math.min(94,Math.max(8, cy + wz/ROOM_D[s.lv-1]*100 )),
           size:1.62, always:true,
           bubble: i===0 ? (s.paused ? "暫停營業中 ⏸" : "歡迎光臨！") : null, name:c.name });
       });
@@ -482,7 +487,7 @@ App.registerGame({
       if(s.petOn && petCat){ const rug = s.layout.find(i=>i.type==="rug");
         cats.push({ key:"pet", svg:sprite(petCat.color,"loaf"),
           x:rug?rug.x:46, y:rug?rug.y:84, size:1.25, name:petCat.name }); }
-      guests.forEach((g,i)=>{
+      (s.paused ? [] : guests).forEach((g,i)=>{ // 暫停營業不顯示客人
         const f = shelfF.length ? shelfF[i%shelfF.length] : null;
         let x = f ? Math.min(84,Math.max(6,f.x-8)) : 30, y = f ? Math.min(88,f.y+11) : 56;
         if(g.stage==="queue" && counter){ x = Math.min(86,Math.max(6,counter.x-13-i*6)); y = Math.min(90,counter.y+7); }
