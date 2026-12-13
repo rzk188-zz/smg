@@ -298,6 +298,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
       mood: moodFor(m.user_id),
       hat: hatFor(m.user_id),
       outfit: outfitFor(m.user_id),
+      room: (() => { const r = (mood?.state?.catRooms || {})[m.user_id]; return ["main","r2","yard"].includes(r) ? r : "main"; })(),
     })),
   });
 }

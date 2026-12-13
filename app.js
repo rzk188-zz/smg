@@ -435,14 +435,14 @@ const App = (function(){
     const box = $("famTop"), duo = document.querySelector("#top .duo");
     if(!isFam()){ if(box) box.remove(); if(duo) duo.hidden = false; lastFamTop = ""; return; }
     const list = [{ user_id: me.uid, name: me.name || "我", cat: me.cat || "orange", me: true }].concat(others());
-    const k = (xmOn() ? "x" : "") + list.map(m => m.user_id + m.cat + m.name + (m.me || isOnline(m.user_id)) + (moodOf(m.user_id) || [""])[2] + ((statusOf(m.user_id) || {}).def || [""])[0] + (hatOf(m.user_id, m.cat) || "") + JSON.stringify(outfitOf(m.user_id) || {})).join("|");
+    const k = (xmOn() ? "x" : "") + list.map(m => m.user_id + m.cat + m.name + (m.me || isOnline(m.user_id)) + (moodOf(m.user_id) || [""])[2] + ((statusOf(m.user_id) || {}).def || [""])[0] + (hatOf(m.user_id, m.cat) || "") + JSON.stringify(outfitOf(m.user_id) || {}) + roomOf(m.user_id)).join("|");
     if(duo) duo.hidden = true;
     let b = box; if(!b){ b = document.createElement("div"); b.id = "famTop"; document.getElementById("top").prepend(b); }
     if(k === lastFamTop) return; lastFamTop = k;
     b.className = "famTop n" + list.length;
     b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
       const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
-      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${hatSprite(m.cat || "white", face, m.user_id, { moodFace: moodFaceOf(m.user_id) })}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+      return `<div class="ftW" data-room="${roomOf(m.user_id)}" data-room-name="${roomNameOf(m.user_id)}"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${hatSprite(m.cat || "white", face, m.user_id, { moodFace: moodFaceOf(m.user_id) })}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
     // 乞丐貓在家人模式最上面也會動、換裝
     if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl"), moodFace: moodFaceOf(m.user_id) }, dressLive(c, hatOf(m.user_id), outfitOf(m.user_id)))); } });
@@ -451,7 +451,7 @@ const App = (function(){
     famTopRender();
     { const mh = $("midHeart"), mi = MI().mid || "heart"; if(mh && mh.dataset.m !== mi){ mh.dataset.m = mi; mh.innerHTML = icon(mi); } }
     const p = partner(); const here = p && isOnline(p.user_id);
-    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{});
+    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{})+JSON.stringify(moodSt&&moodSt.catRooms||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
       const put = (el, c, f, uid, o) => { const mf = moodFaceOf(uid), hat = hatOf(uid, c), outfit = outfitOf(uid); if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f, moodFace: mf }, dressLive(c, hat, outfit))); else { el._pc = null; el.innerHTML = sprite(c, f, { moodFace: mf, hat, outfit }); } };
@@ -460,6 +460,9 @@ const App = (function(){
       $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
       $("catThem").classList.toggle("bob2", fTh !== "curl" && fTh !== "loaf" && fTh !== "charge");
     }
+    { const wm = $("catMe").parentNode, wt2 = $("catThem").parentNode;
+      wm.dataset.room = roomOf(me.uid); wm.dataset.roomName = roomNameOf(me.uid);
+      if(p){ wt2.dataset.room = roomOf(p.user_id); wt2.dataset.roomName = roomNameOf(p.user_id); } else { delete wt2.dataset.room; delete wt2.dataset.roomName; } }
     $("nmMe").textContent = me.name||"我";
     $("nmThem").textContent = p ? p.name : "???";
     const fm = isFam() && others().length > 1, wt = $("catThem").parentNode; wt.classList.toggle("famPick", fm);
@@ -679,15 +682,16 @@ const App = (function(){
     me.uid = "card" + mi; me.name = members[mi] ? members[mi].name : "我"; me.cat = members[mi] ? members[mi].cat : "orange";
     roomMode = validMode(data && data.mode); viewSolo = false; buddyId = null;
     online = new Set([me.uid]);   // 後端查不到即時在線：自己在線、其他人照離線顯示（同首頁離線）
-    const status = {}, moods = {}, hats = {}, outfits = {};
+    const status = {}, moods = {}, hats = {}, outfits = {}, catRooms = {};
     list.forEach((m, i) => {
       const k = m && m.status && (typeof m.status === "string" ? m.status : m.status.key);
       if(k && STATUS_BY[k]) status["card" + i] = { s: k, at: now, until: now + 3600e3 };
       if(m && m.mood && MOOD_BY[m.mood]) moods["card" + i] = { m: m.mood, at: now };
       if(m && typeof m.hat === "string") hats["card" + i] = m.hat;   // ""＝不戴；沒傳＝沒選過（聖誕期間卡片預設聖誕帽）
       if(m && Pix.validOutfit(m.outfit)) outfits["card" + i] = Pix.validOutfit(m.outfit);
+      if(m && CAT_ROOMS.some(x=>x[0]===m.room)) catRooms["card" + i] = m.room;
     });
-    moodSt = { status, moods, hats, outfits };
+    moodSt = { status, moods, hats, outfits, catRooms };
     roomWing = data && data.wing === "devil" ? "devil" : "angel";
     roomWc = validWc(data && data.wc); roomDc = validDc(data && data.dc);
     const hearts = Math.max(0, Math.floor(Number(data && data.hearts) || 0)) || lvNeed(Math.max(1, Math.floor(Number(data && data.level) || 1)));
@@ -1995,6 +1999,10 @@ const App = (function(){
     if(Pix.isQn(c)) return null;   // 雪之女王喵沒選帽子維持冰晶皇冠，不預設聖誕帽；自己選的帽子才取代皇冠
     return xmOn() ? "santa" : null; };
   const outfitOf = uid => Pix.validOutfit(moodSt && moodSt.outfits && moodSt.outfits[uid]);
+  // 貓咪房間：每位成員選自己貓待的空間（客廳/臥室/院子，跟養貓房間同一組），存 mood state.catRooms[uid]，對方看得到
+  const CAT_ROOMS = [["main","客廳"],["r2","臥室"],["yard","院子"]];
+  const roomOf = uid => { const r = moodSt && moodSt.catRooms && moodSt.catRooms[uid]; return CAT_ROOMS.some(x=>x[0]===r) ? r : "main"; };
+  const roomNameOf = uid => (CAT_ROOMS.find(x=>x[0]===roomOf(uid))||[])[1];
   const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: hatOf(uid, c), outfit: outfitOf(uid) }));
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
@@ -5223,7 +5231,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">帽子</div><div class="picks hatPick" id="hatPk"></div><div class="outfitLbl">配飾</div><div class="picks hatPick" id="neckPk"></div><div class="outfitLbl">眼鏡</div><div class="picks hatPick" id="glassPk"></div><div class="outfitLbl">衣服</div><div class="picks hatPick" id="clothPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">帽子</div><div class="picks hatPick" id="hatPk"></div><div class="outfitLbl">配飾</div><div class="picks hatPick" id="neckPk"></div><div class="outfitLbl">眼鏡</div><div class="picks hatPick" id="glassPk"></div><div class="outfitLbl">衣服</div><div class="picks hatPick" id="clothPk"></div><div class="outfitLbl">房間</div><div class="picks hatPick" id="roomPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -5289,6 +5297,14 @@ const App = (function(){
           try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next; return st; }); }catch(e){}
           toast(id ? `穿上「${Pix.OUTFITS[slot][id].name}」了 🧣` : "脫下來了"); })); }); };
     drawOutfit();
+    const drawRoom=()=>{ const hp=$("roomPk"); if(!hp) return; const cur = roomOf(me.uid);
+      hp.innerHTML = CAT_ROOMS.map(([id,n])=>`<button class="${cur===id?"on":""}" data-croom="${id}"><span class="roomPrev" data-room="${id}">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:outfitOf(me.uid)})}</span><i>${n}</i></button>`).join("");
+      hp.querySelectorAll("[data-croom]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.croom; if(id===cur) return; SFX.select();
+        moodSt = moodSt || {}; moodSt.catRooms = moodSt.catRooms || {}; moodSt.catRooms[me.uid] = id;
+        lastHdr=""; lastFamTop=""; renderHeader(); drawRoom();
+        try{ await update("mood", st=>{ st = st || {}; st.catRooms = st.catRooms || {}; st.catRooms[me.uid] = id; return st; }); }catch(e){}
+        toast(`貓咪搬到「${(CAT_ROOMS.find(x=>x[0]===id)||[])[1]}」了 🏡`); })); };
+    drawRoom();
     bdSetBox(); bdLoad().then(()=>{ if($("pk")) drawPk(); bdSetBox(); });
     giftLoad().then(()=>{ if($("pk")) drawPk(); });
     pcLoad().then(()=>{ if($("pk")) drawPk(); });
@@ -5369,7 +5385,7 @@ const App = (function(){
   function setSummary(t){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
-    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": (()=>{ const h=hatOf(me.uid, me.cat), o=outfitOf(me.uid), parts=[h ? Pix.HATS[h].name : (Pix.isQn(me.cat) ? "冰晶皇冠" : "")].concat(o ? Object.keys(o).map(k=>Pix.OUTFITS[k][o[k]].name) : []).filter(Boolean); return parts.length ? parts.join("・") : "不戴"; })(), "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
+    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": (()=>{ const h=hatOf(me.uid, me.cat), o=outfitOf(me.uid), parts=[h ? Pix.HATS[h].name : (Pix.isQn(me.cat) ? "冰晶皇冠" : "")].concat(o ? Object.keys(o).map(k=>Pix.OUTFITS[k][o[k]].name) : []).filter(Boolean); return (parts.length ? parts.join("・")+"・" : "") + roomNameOf(me.uid); })(), "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
       "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>hatSprite(me.cat||"orange","happy",me.uid), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
