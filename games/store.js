@@ -651,7 +651,7 @@ App.registerGame({
         const sel = s.layout.find(i=>i.id===selId);
         box.innerHTML = `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置，布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
-              <button data-ed="front">⬆ 移到最前</button><button data-ed="dup">⧉ 複製</button>
+              <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
               <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°）</div>`
             : `<div class="stHint">點一件家具開始編輯，或從下面新增 👇（目前 ${s.layout.length}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
@@ -679,7 +679,6 @@ App.registerGame({
           editSel(i=>{
             if(k==="rotL") i.r = (i.r+345)%360;
             else if(k==="rotR") i.r = (i.r+15)%360;
-            else if(k==="front") i.z = Math.max(0,...s.layout.map(x=>x.z))+1;
             else if(k==="dup"){ const f = FBY[i.type];
               if(i.type==="counter"){ ctx.toast("櫃檯只能有一座，可以拖曳搬位置"); return; }
               if(s.layout.length>=furnCapOf(s) || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
