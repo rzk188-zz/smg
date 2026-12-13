@@ -3003,11 +3003,14 @@ const App = (function(){
     const mine = members.map(m=>m.name);
     const row = (x, me) => { const L = lvInfo(x.h), w = x.who || [];
       const sep = isFam() ? "・" : " ♥ ";
-      // 眼睛依玩家選的心情：自己這列用本機心情，其他人用後端回的 mood（update_125，36 小時內）；沒選心情維持原本愛心/開心臉
-      const cl = me ? members.map(m=>({ cat:m.cat, face:moodFaceOf(m.user_id) }))
-                    : w.map(m=>({ cat:m.cat, face:(MOOD_BY[m.mood] || [])[3] || null }));
+      // 表情跟首頁場景一致：狀態牌姿勢優先（睡覺捲著、上班/吃飯等道具），眼睛依玩家選的心情（36 小時內）。
+      // 自己這列用本機 moodSt（即時同步），其他人用後端回的 status/mood（update_126，含 update_125 的心情）；都沒設定維持原本愛心/開心臉
+      const fb = isFam() ? "happy" : "love";
+      const cl = me ? members.map(m=>({ cat:m.cat, kind:statusFace(m.user_id, fb), mf:moodFaceOf(m.user_id) }))
+                    : w.map(m=>{ const mf = (MOOD_BY[m.mood] || [])[3] || null;
+                        return { cat:m.cat, kind:STATUS_FACE[m.status] || mf || fb, mf }; });
       const names = me ? mine.map(esc).join(sep) : w.map(m=>esc(m.name)).join(sep);
-      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.face || (isFam() ? "happy" : "love"),{plain:true})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
+      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.kind,{plain:true,moodFace:c.mf})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
       return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc))); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
     const top = (r && r.top) || [], me = r && r.mine;
@@ -4135,28 +4138,89 @@ const App = (function(){
     wxLoad(o.querySelector("#wxBody"));
   }
   function wxMsg(body, html){ body.innerHTML = html; const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body)); }
+  // 備援天氣來源（met.no）：Open-Meteo 限流/失敗時自動切換，轉成同一種格式給 wxHtml
+  async function wxMet(la, lo){
+    const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+la).toFixed(3)}&lon=${(+lo).toFixed(3)}`);
+    if(!r.ok) throw new Error("met http "+r.status);
+    const j = await r.json(), ts = (j && j.properties && j.properties.timeseries) || [];
+    if(!ts.length) throw new Error("met empty");
+    const codeOf = sym => { const k = String(sym || "").replace(/_(day|night|polartwilight)$/, "");
+      return { clearsky:0, fair:1, partlycloudy:2, cloudy:3, fog:45, lightrainshowers:80, rainshowers:80, heavyrainshowers:82,
+        lightrain:61, rain:63, heavyrain:65, lightsnowshowers:85, snowshowers:85, heavysnowshowers:86, lightsnow:71, snow:73, heavysnow:75,
+        lightrainandthunder:95, rainandthunder:95, heavyrainandthunder:95, lightrainshowersandthunder:95, rainshowersandthunder:95,
+        heavyrainshowersandthunder:95, lightsnowandthunder:95, snowandthunder:95, heavysnowandthunder:95, sleet:66, lightsleet:66, heavysleet:67 }[k] ?? 3; };
+    const tp = iso => { const d = new Date(new Date(iso).getTime() + 8*3600e3); return d.toISOString().slice(0,16); };   // 轉台北時間字串
+    const symOf = x => { const d = x.data || {}; return ((d.next_1_hours || d.next_6_hours || d.next_12_hours || {}).summary || {}).symbol_code || ""; };
+    const nowMs = Date.now();
+    let i0 = ts.findIndex(x => new Date(x.time).getTime() >= nowMs - 3600e3); if(i0 < 0) i0 = 0;
+    const cur = ts[i0], det = (cur.data.instant || {}).details || {}, sym = symOf(cur);
+    const hourly = { time:[], temperature_2m:[], precipitation_probability:[], weather_code:[], is_day:[] };
+    ts.slice(i0, i0 + 48).forEach(x => { const dd = (x.data.instant || {}).details || {}, sy = symOf(x);
+      hourly.time.push(tp(x.time)); hourly.temperature_2m.push(dd.air_temperature);
+      hourly.precipitation_probability.push(null); hourly.weather_code.push(codeOf(sy));
+      hourly.is_day.push(/_night$/.test(sy) ? 0 : 1); });
+    const byDay = {};
+    ts.forEach(x => { const t = tp(x.time), day = t.slice(0,10), dd = (x.data.instant || {}).details || {};
+      const g = byDay[day] || (byDay[day] = { min:1e9, max:-1e9, sym:"" });
+      if(dd.air_temperature != null){ g.min = Math.min(g.min, dd.air_temperature); g.max = Math.max(g.max, dd.air_temperature); }
+      if(t.slice(11,13) === "12" || !g.sym) g.sym = symOf(x) || g.sym; });
+    const days = Object.keys(byDay).sort().slice(0, 7);
+    return { current:{ time:tp(cur.time), temperature_2m:det.air_temperature, apparent_temperature:det.air_temperature,
+        relative_humidity_2m:Math.round(det.relative_humidity || 0), weather_code:codeOf(sym),
+        wind_speed_10m:(det.wind_speed || 0) * 3.6, is_day:/_night$/.test(sym) ? 0 : 1 },
+      hourly, daily:{ time:days, weather_code:days.map(d => codeOf(byDay[d].sym)),
+        temperature_2m_max:days.map(d => byDay[d].max), temperature_2m_min:days.map(d => byDay[d].min),
+        precipitation_probability_max:days.map(() => null) } };
+  }
+  async function wxFetch(body, la, lo, note){
+    if(!body.isConnected) return;
+    wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">☁️ 抓天氣中…</div>`);
+    try{
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${(+la).toFixed(3)}&longitude=${(+lo).toFixed(3)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=7`;
+      const ctl = window.AbortController ? new AbortController() : null;
+      const tm = ctl ? setTimeout(()=>ctl.abort(), 12000) : 0;
+      let d = null;
+      try{
+        const r = await fetch(url, ctl ? { signal:ctl.signal } : undefined); if(tm) clearTimeout(tm);
+        if(!r.ok) throw new Error("http "+r.status);   // Open-Meteo 429 限流等：改用備援來源，不讓天氣整個壞掉
+        d = await r.json();
+        if(!d || !d.current || !d.hourly || !d.daily) throw new Error("bad weather data");
+      }catch(e1){ d = await wxMet(la, lo); }
+      if(!body.isConnected) return;
+      wxCache = { temp:d.current.temperature_2m, code:d.current.weather_code, isDay:d.current.is_day, at:Date.now() };
+      wxMsg(body, wxHtml(d, note)); refreshTiles();
+    }catch(e){ if(body.isConnected) wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">天氣抓不到，檢查一下網路再試一次 🥺</div><button class="btn" id="wxRetry">再試一次</button>`); }
+  }
   function wxLoad(body){
     if(!body || !body.isConnected) return;
     wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">📍 定位中…</div>`);
-    if(!navigator.geolocation){ wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">這個瀏覽器不支援定位，沒辦法看天氣 🥺</div>`); return; }
-    navigator.geolocation.getCurrentPosition(async pos=>{
+    // 定位分享已經知道的位置（記憶體裡，不另外存）：即時定位失敗/逾時就退回用它，天氣才不會整個壞掉
+    const known = (LOC.myPos && LOC.myPos.lat != null) ? LOC.myPos
+      : (LOC.mine && LOC.mine.lat != null) ? { lat:LOC.mine.lat, lng:LOC.mine.lng } : null;
+    const fallback = err => {
       if(!body.isConnected) return;
-      wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">☁️ 抓天氣中…</div>`);
-      try{
-        const la = pos.coords.latitude.toFixed(3), lo = pos.coords.longitude.toFixed(3);
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=7`;
-        const r = await fetch(url); if(!r.ok) throw new Error("http "+r.status);
-        const d = await r.json(); if(!body.isConnected) return;
-        wxCache = { temp:d.current.temperature_2m, code:d.current.weather_code, isDay:d.current.is_day, at:Date.now() };
-        wxMsg(body, wxHtml(d)); refreshTiles();
-      }catch(e){ if(body.isConnected) wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">天氣抓不到，檢查一下網路再試一次 🥺</div><button class="btn" id="wxRetry">再試一次</button>`); }
-    }, err=>{
-      if(!body.isConnected) return;
-      const denied = err && err.code === 1;
-      wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">${denied ? "需要開啟定位才能看天氣 📍<br>到手機設定把定位權限打開，再回來點一次" : "定位失敗了，再試一次看看 🥺"}</div><button class="btn" id="wxRetry">再試一次</button>`);
-    }, { timeout:10000, maximumAge:600000 });
+      if(known){ wxFetch(body, known.lat, known.lng, "即時定位沒成功，先用定位分享的位置抓天氣"); return; }
+      const denied = err && err.code === 1, timeout = err && err.code === 3;
+      wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">${denied
+        ? "需要開啟定位才能看天氣 📍<br>iPhone：設定 → 隱私權與安全性 → 定位服務 → Safari 網站（或喵喵小窩）→ 使用 App 期間，並開啟「精確位置」，再回來點一次"
+        : timeout ? "定位等太久了 📍<br>到訊號比較好的地方（或開啟 Wi-Fi）再試一次"
+        : "定位失敗了，再試一次看看 🥺"}</div><button class="btn" id="wxRetry">再試一次</button>`);
+    };
+    if(!navigator.geolocation){ fallback(null); return; }
+    // 先低精度＋可用半小時內的快取位置（快、成功率高）；失敗再高精度重試一次，最後才退回已知位置
+    navigator.geolocation.getCurrentPosition(
+      pos => wxFetch(body, pos.coords.latitude, pos.coords.longitude),
+      err1 => {
+        if(err1 && err1.code === 1){ fallback(err1); return; }   // 被拒絕就不要再跳一次
+        if(!body.isConnected) return;
+        navigator.geolocation.getCurrentPosition(
+          pos => wxFetch(body, pos.coords.latitude, pos.coords.longitude),
+          err2 => fallback(err2),
+          { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+      },
+      { enableHighAccuracy:false, timeout:8000, maximumAge:1800000 });
   }
-  function wxHtml(d){
+  function wxHtml(d, note){
     const c = d.current, info = wxInfo(c.weather_code, c.is_day);
     const nowH = c.time.slice(0,13);
     let hi = d.hourly.time.findIndex(t=>t.slice(0,13)===nowH); if(hi<0) hi = 0;
@@ -4176,7 +4240,7 @@ const App = (function(){
       <div class="wxNow"><span class="wxNowI">${info[0]}</span><span class="wxNowT"><b>${Math.round(c.temperature_2m)}°C</b><i>${info[1]}・體感 ${Math.round(c.apparent_temperature)}°C</i><i>💧 濕度 ${c.relative_humidity_2m}%・🌬️ 風速 ${Math.round(c.wind_speed_10m)} km/h</i></span></div>
       <div class="wxSub">未來 24 小時</div><div class="wxHours">${hours.join("")}</div>
       <div class="wxSub">未來 7 天</div>${days}
-      <div class="wxFoot">定位只用來抓天氣，不會存起來也不會分享給對方</div>`;
+      <div class="wxFoot">${note ? esc(note) + "<br>" : ""}定位只用來抓天氣，不會另外存起來也不會分享給對方</div>`;
   }
   // ---- home box helper ----
   function refreshHomeBox(id, html, bind){
