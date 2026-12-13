@@ -150,7 +150,7 @@ function norm(st){
   return s;
 }
 const capOf = s => 8 + (s.lv-1)*4; // 貨架容量 Lv1 8 → Lv5 24
-const furnCapOf = s => [12,18,24,32,40][s.lv-1]; // 家具件數上限依店面等級（Lv1 12 件 → Lv5 40 件）
+const furnCapOf = s => [3,5,8,11,15][s.lv-1]; // 家具件數上限依店面等級（Lv1 只給 3 件 → Lv2 5 → Lv3 8 → Lv4 11 → Lv5 15）
 const unlocked = s => PROD.filter(p=>p.lv<=s.lv);
 
 
@@ -695,7 +695,7 @@ App.registerGame({
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
         box.innerHTML =
-          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`店鋪空間變大、家具上限 ${furnCapOf(s)}→${[12,18,24,32,40][s.lv]} 件、解鎖新商品、客人更多`:"已經是旗艦店了"}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
+          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`店鋪空間變大、家具上限 ${furnCapOf(s)}→${[3,5,8,11,15][s.lv]} 件、解鎖新商品、客人更多`:"已經是旗艦店了"}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
           + STAFF_DEFS.map(d=>`<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>店員 ${d.n}</b><small>${s.staffHire[d.id]?"已雇用："+d.desc:d.desc}</small></div>${s.staffHire[d.id]?"✅ 已雇用":`<button data-up="staff:${d.id}" ${s.money<d.cost?"disabled":""}>雇用 $${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + DECO.map(d=>`<div class="stRow"><span class="e">${d.e}</span><div class="grow"><b>${d.n}</b><small>${d.desc}</small></div>${s.deco[d.id]?"✅":`<button data-up="deco:${d.id}" ${s.money<d.cost?"disabled":""}>$${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${petCat?`讓 ${esc(petCat.name)} 在店裡招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${petCat?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;

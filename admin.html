@@ -445,7 +445,7 @@ function storeHtml(s) {
     <div style="margin-top:8px"><b class="small">熟客任務</b><div class="qgrid">
       ${STORE_REG.map(([id, n]) => `<div class="small">${n}<div class="row"><label>進度 <input data-st-reg="${id}" type="number" min="0" value="${(v.reg || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label><input type="checkbox" data-st-regdone="${id}" ${(v.regDone || {})[id] ? "checked" : ""} style="width:auto"> 已完成</label></div></div>`).join("")}
     </div></div>
-    <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${[12,18,24,32,40][(v.lv || 1) - 1]} 件）</b>
+    <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${[3,5,8,11,15][(v.lv || 1) - 1]} 件）</b>
       <p class="small" style="margin:4px 0">${esc(layoutTxt)}</p>
       <div class="row">
         <button class="btn sub" data-st-layout="preset" style="padding:4px 10px">套用預設布置</button>
