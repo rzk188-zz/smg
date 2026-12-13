@@ -619,9 +619,9 @@ App.registerGame({
       $("#stGem").textContent = s.served;
       $("#stRev").textContent = "今日營收 $" + s.total.toLocaleString();
       $("#stFeverPill").innerHTML = `<span>${fever()?"🔥狂熱 "+Math.ceil((s.feverUntil-Date.now())/1000)+"s":"狂熱"}</span>` + LETTERS.map(l=>`<span class="lt ${s.letters.includes(l)||fever()?"on":""}">${l}</span>`).join("");
-      const expPct = Math.min(100, (s.served%100));
-      $("#stExpBar").style.width = expPct + "%";
-      $("#stExpTxt").textContent = `經驗 ${s.served} 位客人`;
+      const expIn = s.served % 100, expNeed = 100 - expIn; // 經驗條每 100 位客人一輪，顯示還需多少
+      $("#stExpBar").style.width = expIn + "%";
+      $("#stExpTxt").textContent = `經驗 ${expIn}/100・還需 ${expNeed} 位客人`;
       if(mode==="arrange"){ paintShelfTags(); paintTab(); return; }
       paintShelfTags();
       paintGuests(); paintTab();
