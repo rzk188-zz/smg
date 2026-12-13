@@ -483,12 +483,69 @@ function hatOverlay(svg, c, kind, hat){
   def.rows.forEach((row, y) => [...row].forEach((ch, x) => { const col = def.pal[ch]; if(col) g += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`; }));
   return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</g></svg>");
 }
+
+// ---- 貓咪換裝・服飾（紅圍巾／圓框眼鏡／毛衣／睡衣）：三部位可同時穿，與帽子共存 ----
+// 疊加順序：衣服 → 圍巾 → 眼鏡 → 帽子 → 狀態道具
+const OUTFITS = {
+  neck: { scarf: { name:"紅圍巾", w:17, pal:{O:'#4a3428',R:'#e2574c',r:'#b8323f'}, rows:[
+    ".OOOOOOOOOOOOOOO.","ORrRRrRRrRRrRRrRO",".OOOOOOOOOOOOOOO.",
+    ".............ORRO",".............ORrO",".............OOOO"] } },
+  glasses: { round: { name:"圓框眼鏡", w:17, pal:{O:'#4a3428'}, rows:[
+    ".OOOO.......OOOO.","O....O.....O....O","O....OOOOOOO....O","O....O.....O....O",".OOOO.......OOOO."] } },
+  clothes: {
+    sweater: { name:"毛衣", w:16, pal:{O:'#4a3428',T:'#3fb8a8',t:'#2f9484',W:'#fffaf2'}, rows:[
+      ".OOOOOOOOOOOOOO.","OTtTTtTTtTTtTTTO","OTTTTTTTTTTTTTTO","OWWWWWWWWWWWWWWO","OTTTTTTTTTTTTTTO",".OOOOOOOOOOOOOO."] },
+    pajama: { name:"睡衣", w:16, pal:{O:'#4a4a63',B:'#a9c6f2',Y:'#ffe27a',W:'#ffffff'}, rows:[
+      ".OOOOOOOOOOOOOO.","OBBBYBBBBBBYBBBO","OBBBBBBBBBBBBBBO","OBBYBBBOOBBYBBBO","OBBBBBBBBBBBBBBO",".OOOOOOOOOOOOOO."] },
+  },
+};
+function validOutfit(o){
+  if(!o || typeof o !== "object") return null;
+  const out = {};
+  for(const slot in OUTFITS) if(OUTFITS[slot][o[slot]]) out[slot] = o[slot];
+  return Object.keys(out).length ? out : null;
+}
+// 服飾錨點（SVG 絕對座標）：cx 頭/身體中心、eyeY 眼睛上緣、neckY 脖子、clothY 衣服上緣、mul 倍率
+function outfitAnchor(c, kind, xm){
+  const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
+  const dy = (lie || curl) && !xm ? (isBd(c) ? 5 : c === "pj" ? 4 : 0) : 0;   // 壽星/睡衣貓趴著時頭上小帽子補的列數
+  if(isQn(c) && lie) return { cx:19, eyeY:7.4, neckCx:17, neckY:10.8, clothCx:8.5, clothY:10.4, mul:.7, clothSx:1.05, clothSy:.85, lie:true };
+  if(isQn(c) && curl) return { cx:7.5, eyeY:7.4, neckCx:6, neckY:10.6, clothCx:14.2, clothY:7.6, mul:.7, clothSx:.95, clothSy:.85, lie:true };
+  if(lie) return { cx:21.5, eyeY:7.6+dy, neckCx:19, neckY:10.8+dy, clothCx:10, clothY:10.2+dy, mul:.72, clothSx:1.05, clothSy:.85, lie:true };
+  if(curl) return { cx:8.5, eyeY:7.6+dy, neckCx:6.5, neckY:10.6+dy, clothCx:16, clothY:7.4+dy, mul:.72, clothSx:.95, clothSy:.85, lie:true };
+  if(isPc(c)) return { cx:23, eyeY:14.6, neckY:24.6, clothY:27, mul:1.9, clothSy:.9 };
+  if(isBd(c)) return { cx:14, eyeY:12.6, neckY:20.2, clothY:21.6, mul:1.12, clothSy:.85 };
+  if(isQn(c)) return { cx:14.5, eyeY:11.6, neckY:17.8, clothY:19.2, mul:1, clothSy:.85 };
+  if(c === "pj") return { cx:12.5, eyeY:8.6, neckY:15.2, clothY:16.2, mul:1, clothSy:.85 };
+  return { cx:12.5, eyeY:7.6, neckY:13.4, clothY:14.8, mul:1, clothSy:.88 };
+}
+function outfitDraw(def, cx, topY, mul, sx, sy){
+  const gw = Math.max(...def.rows.map(r => r.length)), k = def.w * mul / gw;
+  let g = `<g transform="translate(${cx.toFixed(2)} ${topY.toFixed(2)}) scale(${(k*(sx||1)).toFixed(3)} ${(k*(sy||1)).toFixed(3)}) translate(${-gw/2} 0)" shape-rendering="crispEdges">`;
+  def.rows.forEach((row, y) => [...row].forEach((ch, x) => { const col = def.pal[ch]; if(col) g += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`; }));
+  return g + "</g>";
+}
+function outfitOverlay(svg, c, kind, outfit, xm){
+  const o = validOutfit(outfit); if(!o || !svg) return svg;
+  const a = outfitAnchor(c, kind, xm);
+  let g = "";
+  if(o.clothes) g += outfitDraw(OUTFITS.clothes[o.clothes], a.clothCx || a.cx, a.clothY, a.mul, a.clothSx, a.clothSy);
+  if(o.neck) g += outfitDraw(OUTFITS.neck[o.neck], a.neckCx || a.cx, a.neckY, a.mul * (a.lie ? .8 : 1));
+  if(o.glasses) g += outfitDraw(OUTFITS.glasses[o.glasses], a.cx, a.eyeY, a.mul);
+  return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</svg>");
+}
 function sprite(c, kind, opts){
-  if(opts && HATS[opts.hat] && !ST_BASE[kind]){ const hk = c + kind + opts.hat + (opts.moodFace||"") + (opts.soft?'s':'') + (opts.plain?'p':'');
-    return cache[hk] || (cache[hk] = hatOverlay(sprite(c, kind, Object.assign({}, opts, { hat: null, xm: 1 })), c, kind, opts.hat)); }   // 戴帽子時原本的睡帽/派對帽/草帽先拿掉
+  const outfit = opts && validOutfit(opts.outfit);
+  if((outfit || (opts && HATS[opts.hat])) && !ST_BASE[kind]){
+    const hk = c + kind + (opts.hat||"") + JSON.stringify(outfit||{}) + (opts.moodFace||"") + (opts.soft?'s':'') + (opts.plain?'p':'') + (opts.xm?'x':'');
+    if(cache[hk]) return cache[hk];
+    let sv = sprite(c, kind, Object.assign({}, opts, { hat: null, outfit: null, xm: HATS[opts.hat] ? 1 : opts.xm }));   // 戴帽子時原本的睡帽/派對帽/草帽先拿掉
+    if(outfit) sv = outfitOverlay(sv, c, kind, outfit, HATS[opts.hat] || opts.xm);
+    if(HATS[opts.hat]) sv = hatOverlay(sv, c, kind, opts.hat);
+    return cache[hk] = sv; }
   const mf = opts && FACE_KINDS.includes(opts.moodFace) ? opts.moodFace : null;   // 心情臉：只換表情，狀態姿勢/道具照舊
   const mfK = mf ? "m" + mf : "";
-  if(ST_BASE[kind]){ const k0 = c + kind + (opts&&opts.hat||"") + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':'') + (opts&&opts.xm?'x':'');
+  if(ST_BASE[kind]){ const k0 = c + kind + (opts&&opts.hat||"") + JSON.stringify((opts&&validOutfit(opts.outfit))||{}) + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':'') + (opts&&opts.xm?'x':'');
     return cache[k0] || (cache[k0] = propOverlay(sprite(c, ST_BASE[kind], opts), c, kind)); }
   if(c === "off"){ const k2 = "off" + kind + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':''); return cache[k2] || (cache[k2] = offSprite(kind, opts)); }
   c = COLORS.includes(c) || SPECIAL.includes(c) ? c : "orange";
@@ -593,5 +650,5 @@ ICON.cup = ["O.....O","OWWWWWO","OKKKKKO","OKWKKKO",".OKKKO.","..OKO..","...O...
 ICON.horn = ["........OO","......OOKO","....OOYYKO","OOOOYYYYKO","OKKYYYYYKO","OOOOYYYYKO","....OOYYKO","......OOKO","........OO"];
 ICON.snow = ["....O....",".O..O..O.","..O.O.O..","...OOO...","OOOOOOOOO","...OOO...","..O.O.O..",".O..O..O.","....O...."];   // 雪花（任務卡）
 ICON.yarn = ["..OOOOO..",".OKKWKKO.","OKWKKWKKO","OKKWKKWKO","OWKKWKKKO","OKWKKWKWO",".OKKWKKO.","..OOOOOO.","......OOO"];   // 毛線球
-const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, HATS, HAT_IDS, hatOverlay, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, propOverlay, ST_BASE, FACE_KINDS };
+const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, HATS, HAT_IDS, hatOverlay, OUTFITS, validOutfit, outfitOverlay, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, propOverlay, ST_BASE, FACE_KINDS };
 if(typeof window !== "undefined") window.Pix = Pix;   // poorcat.js 用 window.Pix 判斷（const 不會自動掛上 window，沒這行乞丐貓睡著趴下分支永遠不觸發）

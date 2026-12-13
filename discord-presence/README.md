@@ -83,8 +83,8 @@ node presence.mjs
 ```
 
 看到 `✅ 已上線：機器人名字` 就成功了，去 Discord 看 Bot 應該變成綠燈在線。
-啟動第一行 log 會印版本標記與 Chrome 偵測結果（例如 `card v2026-12-13-shot25fps-seek-theme-font-hat，Chrome：/Applications/Google Chrome.app/...`），
-每次 `/小窩` 回覆也會印格式/尺寸/大小/方法（例如 `WebP 1170x960，…KB，轉檔 chrome截圖，card v2026-12-13-shot25fps-seek-theme-font-hat`）；
+啟動第一行 log 會印版本標記與 Chrome 偵測結果（例如 `card v2026-12-13-shot25fps-seek-theme-font-hat-outfit，Chrome：/Applications/Google Chrome.app/...`），
+每次 `/小窩` 回覆也會印格式/尺寸/大小/方法（例如 `WebP 1170x960，…KB，轉檔 chrome截圖，card v2026-12-13-shot25fps-seek-theme-font-hat-outfit`）；
 更新後看不到這行、或版本對不上，就是還在跑舊版（舊程序沒停、或覆蓋錯資料夾）。
 斷線（網路閃斷、Discord 維護）會自動重連，不用管它。
 
@@ -164,8 +164,8 @@ launchctl bootout gui/$(id -u)/pro.haowan.meow-presence
 ## 故障排除
 
 - **/小窩 圖片跟遊戲內不一樣**：先看 log——啟動第一行要有
-  `card v2026-12-13-shot25fps-seek-theme-font-hat` 且 Chrome 有找到路徑，打 `/小窩` 後 log 要顯示
-  `WebP …，轉檔 chrome截圖，card v2026-12-13-shot25fps-seek-theme-font-hat`，這才是遊戲本身渲染截圖。
+  `card v2026-12-13-shot25fps-seek-theme-font-hat-outfit` 且 Chrome 有找到路徑，打 `/小窩` 後 log 要顯示
+  `WebP …，轉檔 chrome截圖，card v2026-12-13-shot25fps-seek-theme-font-hat-outfit`，這才是遊戲本身渲染截圖。
   若 log 顯示「找不到 Chrome」或「Chrome 截圖失敗，改用 SVG 版」，
   安裝 Google Chrome 後重啟常駐程式即可；截圖失敗原因 log 會寫。
   若完全沒有版本標記，就是舊程序還在跑（launchd 要先 bootout 再 bootstrap，
@@ -174,7 +174,7 @@ launchctl bootout gui/$(id -u)/pro.haowan.meow-presence
 - **/小窩 整體風格/字體沒跟著遊戲**：主題與字體是個人設定，同步鏈有三段——
   Supabase 先跑 `supabase/update_124_discord_theme.sql`（一份含 theme＋font 兩欄）、
   Edge Function `discord` 重新部署新版、
-  常駐程式更新到 `card v2026-12-13-shot25fps-seek-theme-font-hat`；之後打開小窩
+  常駐程式更新到 `card v2026-12-13-shot25fps-seek-theme-font-hat-outfit`；之後打開小窩
   （或切換一次整體風格/字體）就會把設定同步上去，log 會印「主題 xxx，字體 xxx」。
   沒同步過時卡片維持夜間主題＋像素字。SVG 備援版（找不到 Chrome 時）只支援主題色、
   字體固定像素字，裝 Chrome 走截圖版才會跟著粉圓/清松等字體。

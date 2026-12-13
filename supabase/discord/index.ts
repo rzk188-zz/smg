@@ -260,6 +260,20 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     const h = hatMap[uid];
     return typeof h === "string" && (h === "" || HAT_IDS.includes(h)) ? h : null;
   };
+  const outfitMap = (mood?.state?.outfits && typeof mood.state.outfits === "object")
+    ? mood.state.outfits : {};
+  const OUTFIT_IDS: Record<string, string[]> = { neck: ["scarf"], glasses: ["round"], clothes: ["sweater", "pajama"] };
+  // 服飾選擇：{neck,glasses,clothes} 只回合法 id；沒穿回 null
+  const outfitFor = (uid: string): Record<string, string> | null => {
+    const o = outfitMap[uid] as Record<string, unknown> | null;
+    if (!o || typeof o !== "object") return null;
+    const out: Record<string, string> = {};
+    for (const slot in OUTFIT_IDS) {
+      const v = o[slot];
+      if (typeof v === "string" && OUTFIT_IDS[slot].includes(v)) out[slot] = v;
+    }
+    return Object.keys(out).length ? out : null;
+  };
   const now = Date.now();
   const moodFor = (uid: string): string | null => {
     const m = moodMap[uid] as { m?: unknown; at?: unknown } | null;
@@ -283,6 +297,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
       status: statusFor(statusMap[m.user_id], now),
       mood: moodFor(m.user_id),
       hat: hatFor(m.user_id),
+      outfit: outfitFor(m.user_id),
     })),
   });
 }

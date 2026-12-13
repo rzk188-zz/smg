@@ -58,15 +58,15 @@ function live(el, c, o){
   const base = (o.moodFace && FACE[o.moodFace]) || FACE[o.face] || "normal";   // 心情臉優先，狀態道具照舊
   const prop = window.Pix && Pix.ST_BASE && Pix.ST_BASE[o.face] ? o.face : null;   // 狀態道具（公事包、飯碗…）
   const lie = o.face === "curl" || o.face === "loaf" || o.face === "charge";   // 睡著／充電中：真的趴下，不坐著閉眼
-  if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && (el._pc.hat||null) === (o.hat||null) && !!el._pc.lie === lie && (!lie || el._pc.prop === prop) && el.querySelector(".pcL")){
+  if(el._pc && el._pc.c === c && el._pc.xm === !!o.xm && (el._pc.hat||null) === (o.hat||null) && (el._pc.outfitKey||"") === (o.outfitKey||"") && !!el._pc.lie === lie && (!lie || el._pc.prop === prop) && el.querySelector(".pcL")){
     if(el._pc.prop !== prop){ el._pc.prop = prop; if(el._pc.paint) el._pc.paint(); }
     if(lie && el._pc.moodFace !== (o.moodFace || null)){ el._pc.moodFace = o.moodFace || null; el._pc.base = base;
       el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, Object.assign(o.xm ? { xm: 1 } : {}, { moodFace: o.moodFace })), o.face)}</span><span class="pcFx"></span></span>`; return; }
     if(el._pc.base !== base){ el._pc.base = base; el._pc.moodFace = o.moodFace || null; if(!el._pc.busy && el._pc.setFace) el._pc.setFace(base); } return; }
   if(el._pc) clearInterval(el._pc.tm);
-  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, hat: o.hat || null, base, prop, moodFace: o.moodFace || null, lie: true, busy: 0, tm: 0 };
+  if(lie && window.Pix){ el._pc = { c, xm: !!o.xm, hat: o.hat || null, outfitKey: o.outfitKey || "", base, prop, moodFace: o.moodFace || null, lie: true, busy: 0, tm: 0 };
     el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, Object.assign(o.xm ? { xm: 1 } : {}, { moodFace: o.moodFace })), o.face)}</span><span class="pcFx"></span></span>`; return; }
-  const S = el._pc = { c, xm: !!o.xm, hat: o.hat || null, base, prop, moodFace: o.moodFace || null, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
+  const S = el._pc = { c, xm: !!o.xm, hat: o.hat || null, outfitKey: o.outfitKey || "", base, prop, moodFace: o.moodFace || null, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
   const withProp = svg => S.prop && window.Pix && Pix.propOverlay ? Pix.propOverlay(svg, c, S.prop) : svg;
   el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(withProp(sprite(c, base, o.xm ? { xm: 1 } : null, 0)), base)}</span><span class="pcFx"></span></span>`;
   const L = el.querySelector(".pcL"), Bd = el.querySelector(".pcB"), Fx = el.querySelector(".pcFx");
