@@ -518,34 +518,7 @@
     );
     brandText.position.set(0, 3.98, 0.22);
     northGroup.add(brandText);
-    var menus = [
-      makeMenuTexture('今日上架', [['鮮奶', 14], ['菠蘿麵包', 16], ['鮭魚飯糰', 22], ['氣泡飲', 20], ['布丁', 28]]),
-      makeMenuTexture('貓咪最愛', [['鮪魚罐罐', 36], ['草莓蛋糕', 48], ['貓掌咖啡', 44], ['冰品', 30], ['零食包', 25]]),
-      makeMenuTexture('店內服務', [['現烤麵包', 16], ['熱咖啡', 44], ['冷藏飲料', 20], ['休閒座位', 0], ['24H 營業', 0]])
-    ];
-    menus.forEach(function (tex, i) {
-      box(2.62, 1.68, 0.07, mat(0x4a2f3a, 0.6), -3.55 + i * 2.85, 2.72, 0.17, northGroup);
-      var p = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.56), new THREE.MeshBasicMaterial({ map: tex }));
-      p.position.set(-3.55 + i * 2.85, 2.72, 0.21);
-      northGroup.add(p);
-    });
-    (function pawLogo() { // 貓掌圓標（取代辦公室圓形標誌位置）
-      var c = document.createElement('canvas'); c.width = c.height = 256;
-      var g = c.getContext('2d');
-      g.fillStyle = '#f0708d'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#ffffff'; g.lineWidth = 8;
-      g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = '#ffffff';
-      g.beginPath(); g.ellipse(128, 152, 44, 36, 0, 0, Math.PI * 2); g.fill();
-      [[66, 104], [102, 80], [146, 80], [184, 104]].forEach(function (p) {
-        g.beginPath(); g.ellipse(p[0], p[1], 17, 23, 0, 0, Math.PI * 2); g.fill();
-      });
-      var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      var m = new THREE.Mesh(new THREE.CircleGeometry(0.66, 40),
-        new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-      m.position.set(4.85, 2.72, 0.2);
-      northGroup.add(m);
-    })();
+    // 「今日上架／貓咪最愛／店內服務」看版與貓掌 logo 招牌已移除（北牆只留品牌帶）
     northGroup.position.z = -roomD / 2;
     // 入口（南側開放正面）：門框＋歡迎招牌（辦公室 entrance 改；尺寸固定，隨店深移到新正面）
     var entranceGroup = new THREE.Group(); scene.add(entranceGroup);
