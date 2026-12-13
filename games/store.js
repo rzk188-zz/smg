@@ -464,23 +464,25 @@ App.registerGame({
       const cats = [];
       const counter = s.layout.find(i=>i.type==="counter");
       // 店員一排站在收銀台後：在線成員（多人進來就排一排）＋雇用的店員貓；沒收銀台時先站店中央，布置模式也看得到（修店員消失）
-      const members = (ctx.allMembers ? ctx.allMembers() : [{ uid:me(), name:ctx.me.name, cat:ctx.me.cat }])
-        .filter(m=>m.uid===me() || !ctx.isOnline || ctx.isOnline(m.uid)).slice(0,6);
-      if(!members.some(m=>m.uid===me())) members.unshift({ uid:me(), name:ctx.me.name, cat:ctx.me.cat });
+      let members = (ctx.allMembers ? ctx.allMembers() : [{ uid:me(), name:ctx.me.name, cat:ctx.me.cat }])
+        .filter(m=>m && (m.uid===me() || !ctx.isOnline || ctx.isOnline(m.uid)));
+      // 店員就是玩家自己的貓：自己永遠排第一個、永遠在場（不看在線狀態），其他在線成員接著站一排
+      members = members.filter(m=>m.uid!==me()).slice(0,5);
+      members.unshift({ uid:me(), name:ctx.me.name, cat:ctx.me.cat || "orange" });
       const crew = members.map(m=>({ key:"clerk-"+m.uid, cat:m.cat, name:m.name,
           hat: typeof allHats[m.uid]==="string" ? (Pix.HATS[allHats[m.uid]] ? allHats[m.uid] : null) : (m.uid===me() ? myHat : (Pix.isQn(m.cat) ? null : "santa")),
           outfit: Pix.validOutfit(allOutfits[m.uid]) || (m.uid===me() ? myOutfit : null) }))
         .concat(STAFF_CATS.slice(0,s.staff).map((c,i)=>({ key:"staff"+i, cat:c[0], name:c[1], hat:null, outfit:null })));
       const rad = counter ? (counter.r||0)*Math.PI/180 : 0;
       const cx = counter ? counter.x : 50, cy = counter ? counter.y : 72;
-      const behind = counter ? 0.92 : 0; // 收銀台後方距離（world 單位）
+      const behind = counter ? 0.72 : 0; // 收銀台後方距離（world 單位）
       crew.forEach((c,i)=>{
-        const off = (i - (crew.length-1)/2) * 1.18; // 沿收銀台橫向排一排（world 單位）
+        const off = (i - (crew.length-1)/2) * 2.2; // 沿收銀台橫向排一排（world 單位）
         const wx = Math.cos(rad)*off + Math.sin(rad)*behind;
         const wz = Math.sin(rad)*off - Math.cos(rad)*behind;
         cats.push({ key:c.key, svg:sprite(c.cat,"wave",{hat:c.hat,outfit:c.outfit}),
           x:Math.min(94,Math.max(6, cx + wx/ROOM_W[s.lv-1]*100 )), y:Math.min(94,Math.max(8, cy + wz/ROOM_D[s.lv-1]*100 )),
-          size:1.62, always:true,
+          size:1.85, always:true, clerk:true, order:i,
           bubble: i===0 ? (s.paused ? "暫停營業中 ⏸" : "歡迎光臨！") : null, name:c.name });
       });
       const shelfF = s.layout.filter(i=>SHELF_TYPES.includes(i.type));
@@ -492,7 +494,7 @@ App.registerGame({
         let x = f ? Math.min(84,Math.max(6,f.x-8)) : 30, y = f ? Math.min(88,f.y+11) : 56;
         if(g.stage==="queue" && counter){ x = Math.min(86,Math.max(6,counter.x-13-i*6)); y = Math.min(90,counter.y+7); }
         if(g.stage==="leave"){ x = 34; y = 96; }
-        cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x, y, size:1.45,
+        cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x, y, size:1.7,
           bubble:g.sad?"💢":PBY[g.want].e+(g.stage==="pick"?"？":""), name:g.name||null,
           enter:true, leave:g.stage==="leave" });
       });

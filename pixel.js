@@ -481,7 +481,7 @@ function hatOverlay(svg, c, kind, hat){
   const w = def.w * mul, k = w / gw;
   let g = `<g transform="translate(${(cx + (def.dx || 0) * mul + pad).toFixed(2)} ${(by + (def.dy || 0) * mul + pad).toFixed(2)}) scale(${k.toFixed(3)}) translate(${-gw / 2} ${-gh})" shape-rendering="crispEdges">`;
   def.rows.forEach((row, y) => [...row].forEach((ch, x) => { const col = def.pal[ch]; if(col) g += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`; }));
-  return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</g></svg>");
+  return (svg.includes('style="overflow:visible"') ? svg : svg.replace("<svg ", '<svg style="overflow:visible" ')).replace(/<\/svg>\s*$/, g + "</g></svg>");
 }
 
 // ---- 貓咪換裝・服飾（紅圍巾／圓框眼鏡／毛衣／睡衣）：三部位可同時穿，與帽子共存 ----
@@ -571,7 +571,7 @@ function outfitOverlay(svg, c, kind, outfit, xm){
     g += outfitDraw(a.lie && def.lie ? Object.assign({}, def, {rows:def.lie[a.lie]}) : def, a.clothCx || a.cx, a.clothY, a.mul, a.clothSx, a.clothSy); }
   if(o.neck) g += outfitDraw(OUTFITS.neck[o.neck], a.neckCx || a.cx, a.neckY, a.mul * (a.lie ? .55 : 1));
   if(o.glasses) g += outfitDraw(OUTFITS.glasses[o.glasses], a.cx, a.eyeY, a.mul * (a.glassMul || 1));
-  return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</svg>");
+  return (svg.includes('style="overflow:visible"') ? svg : svg.replace("<svg ", '<svg style="overflow:visible" ')).replace(/<\/svg>\s*$/, g + "</svg>");
 }
 function sprite(c, kind, opts){
   const outfit = opts && validOutfit(opts.outfit);

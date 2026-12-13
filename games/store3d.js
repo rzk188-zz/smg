@@ -862,7 +862,9 @@
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.magFilter = THREE.NearestFilter;
       var img = new Image();
-      var sized = svg.replace('<svg ', '<svg width="256" height="256" ');
+      // 防護：重複屬性會讓 SVG 以圖片載入時整張失敗（貓消失），載入前清掉重複的 style
+      var clean = svg.replace(/(<svg[^>]*?)\sstyle="[^"]*"(?=[^>]*\sstyle=)/, '$1');
+      var sized = clean.replace('<svg ', '<svg width="256" height="256" ');
       var url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }));
       img.onload = function () { tex.image = img; tex.needsUpdate = true; URL.revokeObjectURL(url); };
       img.src = url;
@@ -893,19 +895,21 @@
       var g = new THREE.Group();
       var size = c.size || 1.15;
       var plane = new THREE.Mesh(new THREE.PlaneGeometry(size, size),
-        new THREE.MeshBasicMaterial({ map: catTexture(c.svg), transparent: true, alphaTest: 0.08 }));
+        new THREE.MeshBasicMaterial({ map: catTexture(c.svg), transparent: true, alphaTest: 0.08,
+          depthTest: !c.clerk, depthWrite: false }));
       plane.position.y = size / 2;
+      plane.renderOrder = c.clerk ? 20 + (c.order || 0) : 6; // 店員永遠畫在收銀台前面，不被櫃台擋住看不見
       g.add(plane);
       var bub = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45),
         new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       bub.position.y = size + 0.24;
-      bub.renderOrder = 7;
+      bub.renderOrder = c.clerk ? 21 : 7;
       bub.visible = false;
       g.add(bub);
       var name = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.38),
         new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       name.position.y = size + 0.58;
-      name.renderOrder = 7;
+      name.renderOrder = c.clerk ? 21 : 7;
       name.visible = false;
       g.add(name);
       g.userData = { plane: plane, bub: bub, name: name, target: new THREE.Vector3(),
@@ -932,7 +936,8 @@
         }
         g.userData.target.set(w.x, 0, w.z);
         g.userData.speed = c.leave ? 3.6 : 2.3;
-        g.visible = state.mode !== 'arrange' || !!c.always;
+        g.visible = state.mode !== 'arrange' || !!c.always || !!c.clerk;
+        if (c.clerk) { g.userData.plane.material.depthTest = false; g.userData.plane.renderOrder = 20 + (c.order || 0); }
         var bub = c.bubble || null;
         if (g.userData.bubble !== bub) {
           g.userData.bubble = bub;
@@ -1157,8 +1162,12 @@
           if (dist > 0.04) { g.position.x = u.target.x; g.position.z = u.target.z; }
           g.position.y = reduceMotion ? 0 : Math.sin(t * 2 + u.phase) * 0.02;
         }
-        g.quaternion.copy(camera.quaternion); // 完整 billboard 面向相機，貓站直不被俯視壓扁（修店員看不見）
-        if (moving && !reduceMotion) g.rotateZ(Math.sin(t * 9 + u.phase) * 0.05);
+        // billboard 只轉貓圖本身（繞自己的中心），不要轉整個 group：
+        // 轉 group 會把貓中心往後倒進收銀台後面被擋住（店員看不見的主因）
+        u.plane.quaternion.copy(camera.quaternion);
+        u.bub.quaternion.copy(camera.quaternion);
+        u.name.quaternion.copy(camera.quaternion);
+        if (moving && !reduceMotion) u.plane.rotateZ(Math.sin(t * 9 + u.phase) * 0.05);
       });
       if (opts.onCameraMove) {
         var cp = camera.position;
