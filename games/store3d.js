@@ -829,7 +829,7 @@
     /* ═══════════ 貓：小窩像素貓 SVG → texture 貼 billboard plane ═══════════ */
     var texCache = {};
     function catTexture(svg) {
-      var key = svg.length + ':' + svg.slice(0, 80) + svg.slice(-40);
+      var key = svg; // 完整 SVG 當快取鍵：不同貓常同長度同頭尾，用長度+頭尾會撞鍵、第二隻貓共用第一隻貼圖（自己的貓顯示不出來）
       if (texCache[key]) return texCache[key];
       var tex = new THREE.Texture();
       tex.colorSpace = THREE.SRGBColorSpace;

@@ -292,11 +292,9 @@ background:
 .stCounter2 .clerk svg{width:100%}
 .stCounter2 .cbub{background:#fff;border:2px solid #ffaac0;border-radius:99px;font-weight:900;color:#dc4670;font-size:12px;padding:1px 6px;display:inline-block}
 
-.stPauseBtn{position:absolute;right:8px;top:84px;z-index:8;border:2px solid #e8a13a;background:rgba(255,244,220,.97);color:#8a5a00;font-weight:900;border-radius:99px;padding:5px 13px;cursor:pointer;box-shadow:0 4px 10px rgba(120,70,40,.3);font-size:14px}
+.stPauseBtn{position:absolute;right:8px;top:44px;z-index:8;border:2px solid #e8a13a;background:rgba(255,244,220,.97);color:#8a5a00;font-weight:900;border-radius:99px;padding:5px 13px;cursor:pointer;box-shadow:0 4px 10px rgba(120,70,40,.3);font-size:14px}
 .stPauseBtn.on{background:#f0708d;border-color:#d94f73;color:#fff}
 .stPausedSign{position:absolute;left:50%;top:52px;transform:translateX(-50%) rotate(-3deg);z-index:7;background:#fff8ee;border:3px solid #e8a13a;color:#8a5a00;font-weight:900;font-size:18px;border-radius:14px;padding:6px 20px;box-shadow:0 8px 18px rgba(120,70,40,.35);pointer-events:none;white-space:nowrap}
-.stScene2.paused .stModeBtn{display:none!important}
-.stModeBtn{position:absolute;right:8px;top:44px;z-index:8;border:2px solid #f5a05a;background:rgba(255,248,238,.96);color:#8a5a1e;font-weight:900;border-radius:99px;padding:5px 13px;cursor:pointer;box-shadow:0 4px 10px rgba(120,70,40,.3);font-size:14px}
 .stFurn{position:absolute;transform-origin:center;filter:drop-shadow(0 7px 6px rgba(90,50,30,.3));pointer-events:none}
 .stFurn svg{width:100%;display:block}
 .stScene2.arranging{background-image:linear-gradient(rgba(240,112,141,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(240,112,141,.16) 1px,transparent 1px);background-size:10% 6.25%,10% 6.25%0% 6.25%,cover;background-position:0 0,0 0,center top;background-repeat:repeat,repeat,no-repeat}
@@ -343,7 +341,7 @@ App.registerGame({
   icon: () => Pix.sprite("orange","wave"),
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
-    if(!document.getElementById("stCss")){ const st = document.createElement("style"); st.id = "stCss"; st.textContent = CSS; document.head.appendChild(st); }
+    { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
     let s = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false;
     let mode = "open", selId = null, drag = null;
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
@@ -488,9 +486,10 @@ App.registerGame({
       // 店員一排站在收銀台後：在線成員（多人進來就排一排）＋雇用的店員貓；沒收銀台時先站店中央，布置模式也看得到（修店員消失）
       let members = (ctx.allMembers ? ctx.allMembers() : [{ uid:me(), name:ctx.me.name, cat:ctx.me.cat }]).filter(m=>m && m.uid);
       // 店員就是玩家的貓：有上線才顯示在櫃檯前（離線不顯示），自己永遠顯示、排第一個
-      members = members.filter(m=>m.uid!==me() && ctx.isOnline && ctx.isOnline(m.uid)).slice(0,5);
+      const seenUid = new Set([me()]);
+      members = members.filter(m=>m.uid!==me() && !seenUid.has(m.uid) && seenUid.add(m.uid) && ctx.isOnline && ctx.isOnline(m.uid)).slice(0,5);
       members.unshift({ uid:me(), name:ctx.me.name, cat:ctx.me.cat || "orange" });
-      const crew = members.map(m=>({ key:"clerk-"+m.uid, cat:m.cat, name:m.name,
+      const crew = members.map(m=>({ key:"clerk-"+m.uid, cat:m.cat || "orange", name:m.name || "玩家",
           hat: typeof allHats[m.uid]==="string" ? (Pix.HATS[allHats[m.uid]] ? allHats[m.uid] : null) : (m.uid===me() ? myHat : (Pix.isQn(m.cat) ? null : "santa")),
           outfit: Pix.validOutfit(allOutfits[m.uid]) || (m.uid===me() ? myOutfit : null) }))
         .concat(STAFF_DEFS.filter(d=>s.staffHire[d.id]).map(d=>({ key:"staff-"+d.id, cat:d.cat, name:d.n, hat:null, outfit:null })));
@@ -527,8 +526,6 @@ App.registerGame({
       const sc = $("#stScene"); if(!sc || !s) return;
       sc.classList.toggle("arranging", mode==="arrange");
       sc.classList.toggle("paused", !!s.paused); // 暫停營業：上方開店營業/重新布置按鈕完全消失
-      const mb = $("#stModeBtn"); if(mb){ mb.textContent = mode==="arrange" ? "🏪 開店營業" : "🛋️ 重新布置";
-        mb.style.display = s.paused ? "none" : ""; } // 暫停營業時不顯示重新布置按鈕
       const pb = $("#stPauseBtn"); if(pb){ pb.textContent = s.paused ? "▶ 恢復營業" : "⏸ 暫停營業"; pb.classList.toggle("on", !!s.paused);
         pb.style.display = (s.opened && readyOpen()) ? "" : "none"; }
       const ps = $("#stPausedSign"); if(ps) ps.style.display = s.paused ? "" : "none";
@@ -617,7 +614,6 @@ App.registerGame({
     function paint(){
       if(!s || !$("#stScene")) return;
       $("#stScene").classList.toggle("paused", !!s.paused);
-      const mb0 = $("#stModeBtn"); if(mb0) mb0.style.display = s.paused ? "none" : "";
       $("#stMoney").textContent = s.money.toLocaleString();
       $("#stLvN").textContent = s.lv;
       $("#stGem").textContent = s.served;
@@ -731,7 +727,6 @@ App.registerGame({
         <div class="stScene2 st3d" id="stScene"><div id="st3dMount"></div>
           <div class="stFeverPill" id="stFeverPill"></div>
           <div class="stRev" id="stRev"></div>
-          <button class="stModeBtn" id="stModeBtn">🛋️ 布置</button>
           <button class="stPauseBtn" id="stPauseBtn">⏸ 暫停營業</button>
           <div class="stPausedSign" id="stPausedSign" style="display:none">⏸ 暫停營業中</div>
           <div class="stEmpty" id="stEmpty" style="display:${s.layout.length?"none":""}">🏗️ 空店面<br>從下方目錄放置<br>收銀台・貨架・冷藏櫃…</div>
@@ -747,7 +742,6 @@ App.registerGame({
         if(mode==="arrange") setMode("open");
         tab=b.dataset.tab; paint(); }));
       $("#stCamReset").addEventListener("click", ()=>{ if(store3d) store3d.resetView(); });
-      $("#stModeBtn").addEventListener("click", ()=>setMode(mode==="arrange"?"open":"arrange"));
       $("#stPauseBtn").addEventListener("click", togglePause);
       mount3D();
       paintLayout(); paint();
@@ -783,7 +777,7 @@ App.registerGame({
     // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入店面（不記住解鎖，避免看起來像沒鎖）
     try{ sessionStorage.removeItem("mw_store_unlock"); }catch(e){}
     {
-      if(!document.getElementById("stCss")){ const st = document.createElement("style"); st.id = "stCss"; st.textContent = CSS; document.head.appendChild(st); }
+      { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
       el.innerHTML = `<div class="box stLock"><div class="cat">${sprite("orange","loaf")}</div>
         <h3>🔒 喵喵便利商店</h3><p style="color:#9a7a84">這間店還在準備中，輸入密碼才能進去查看</p>
         <input id="stPw" type="password" placeholder="輸入密碼" autocomplete="off">
