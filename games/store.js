@@ -126,13 +126,13 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, v2empty:0, adminRev:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0, opened:false, v2empty:0, adminRev:0, resetRev:0 }, st);
   PROD.forEach(p=>{ s.shelf[p.id] = Math.max(0, Math.floor(s.shelf[p.id]||0)); s.storage[p.id] = Math.max(0, Math.floor(s.storage[p.id]||0)); });
   if(!st.shelf) { s.shelf.milk = 6; s.shelf.bread = 6; s.shelf.onigiri = 6; }   // 新店開張先上架一點
   s.lv = Math.min(5, Math.max(1, s.lv||1)); s.staff = Math.min(3, Math.max(0, s.staff||0));
   s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]) : [];
   s.letters = Array.isArray(s.letters) ? s.letters.filter(l=>LETTERS.includes(l)) : [];
-  s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0);
+  s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0); s.resetRev = Math.max(0, +s.resetRev || 0);
   s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
@@ -331,7 +331,7 @@ App.registerGame({
     async function save(now){
       if(!dirty && !now) return; dirty = false;
       const snap = clone(s); snap.lastAt = Date.now();
-      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.adminRev > (snap.adminRev||0)) return cur; if(cur.layoutRev > snap.layoutRev){ snap.layout = cur.layout; snap.layoutRev = cur.layoutRev; } if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()) return undefined; snap.owner = me(); return snap; });
+      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.adminRev > (snap.adminRev||0)) return cur; if((snap.resetRev||0) > (cur.resetRev||0)){ snap.owner = me(); return snap; } if(cur.layoutRev > snap.layoutRev){ snap.layout = cur.layout; snap.layoutRev = cur.layoutRev; } if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()) return undefined; snap.owner = me(); return snap; });
         if(ns) s = norm(clone(ns)); }catch(e){}
     }
     const mark = () => { dirty = true; if(Date.now()-saveT > 6000){ saveT = Date.now(); save(); } };
@@ -421,6 +421,17 @@ App.registerGame({
     const hasCounter = () => s.layout.some(i=>i.type==="counter");
     const hasShelf = () => s.layout.some(i=>SHELF_TYPES.includes(i.type));
     const readyOpen = () => hasCounter() && hasShelf();
+    async function resetStore(){
+      if(!confirm("確定要重置商店嗎？\n\n布置、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
+      const now = Date.now(), adminRev = s.adminRev || 0;
+      guests = []; selId = null; mode = "arrange"; tab = "arrange";
+      s = norm(null); // 空店面初始狀態：無布置、未開店、Lv1、開店基金 $3,000
+      s.resetRev = now; s.layoutRev = now; s.adminRev = adminRev; s.lastAt = now;
+      dirty = true; paintLayout(); paint();
+      await save(true);
+      SFX.level && SFX.level();
+      ctx.toast("↺ 商店已重置，回到空店面，重新布置吧！", 4200);
+    }
     function setMode(m){
       if(m==="open" && !readyOpen()){ ctx.toast(!hasCounter() ? "先布置收銀台才能開店 🧾" : "先布置至少一座貨架才能開店 🛒", 3600); SFX.tap && SFX.tap(); return; }
       mode = m; selId = null;
@@ -541,7 +552,8 @@ App.registerGame({
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
               `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=40?"disabled":""}>${furnSvg(f.type)}${f.n}<small>$${f.cost}</small></button>`).join("")}</div>
              <div class="stEditBar"><button data-ed="clear" class="danger">🧹 清空店面（全額退款）</button>
-             <button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>`;
+             <button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
+             <div class="stEditBar"><button data-ed="resetStore" class="danger">↺ 重置商店（清空布置與進度，回到空店面）</button></div>`;
         box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
           const f = FBY[b.dataset.add];
           if(s.layout.length>=40){ ctx.toast("家具太多了，先移除一些"); return; }
@@ -554,6 +566,7 @@ App.registerGame({
         box.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.ed;
           if(k==="done"){ setMode("open"); return; }
+          if(k==="resetStore"){ resetStore(); return; }
           if(k==="reset"||k==="clear"){ const refund = s.layout.reduce((a,i)=>a+FBY[i.type].cost,0);
             s.layout = []; s.opened = false; s.money += refund; selId = null;
             layoutChanged(); paintLayout(); paint(); ctx.toast(`🧹 店面清空了，退款 $${refund}，重新布置吧`); return; }
@@ -680,7 +693,7 @@ App.registerGame({
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     }
     const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s) return;
-      const ns = norm(clone(st)); if(ns.adminRev > (s.adminRev||0) || (st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev))){ s = ns; shell(); } }) : null;
+      const ns = norm(clone(st)); if(ns.adminRev > (s.adminRev||0) || ns.resetRev > (s.resetRev||0) || (st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev))){ s = ns; if(!s.opened || !readyOpen()){ mode = "arrange"; tab = "arrange"; } shell(); } }) : null;
     this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); if(store3d){ store3d.unmount(); store3d = null; } save(true); };
   },
   unmount(){ if(this._stop) this._stop(); }
