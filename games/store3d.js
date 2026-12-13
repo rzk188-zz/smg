@@ -727,17 +727,6 @@
       g.children[0].material = mat(0xd98a5a, 0.85);
       return g;
     }
-    // 霓虹招牌：吊掛 sign 紋理＋發光邊框
-    function makeSignFurn() {
-      var g = new THREE.Group();
-      box(0.04, 1.1, 0.04, mat(0x8a7a84, 0.5), -0.7, 3.6, 0, g, false);
-      box(0.04, 1.1, 0.04, mat(0x8a7a84, 0.5), 0.7, 3.6, 0, g, false);
-      var frame = box(2.0, 1.05, 0.1, new THREE.MeshStandardMaterial(
-        { color: 0x3a2b3f, roughness: 0.6, emissive: 0xf55a8c, emissiveIntensity: 0.35 }), 0, 2.55, 0, g);
-      frame.userData.neon = true;
-      addSign('MEOW', '24H 營業中', 1.85, 0, 2.55, 0.07, g);
-      return g;
-    }
     // 休閒桌椅：辦公室 makeTable() 改（圓桌＋杯＋椅子）
     function makeTableFurn() {
       var g = new THREE.Group();
@@ -774,47 +763,13 @@
       });
       return g;
     }
-    // 暖光吊燈：辦公室吊燈改單盞家具
-    var furnLampMats = [];
-    function makeLampFurn() {
-      var g = new THREE.Group();
-      box(0.05, 1.3, 0.05, mat(0x555c66, 0.5), 0, 3.75, 0, g, false);
-      var shadeMat = new THREE.MeshStandardMaterial(
-        { color: 0xf5ead2, roughness: 0.6, emissive: 0xffc46b, emissiveIntensity: 0 });
-      furnLampMats.push(shadeMat);
-      var shade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.36, 6), shadeMat);
-      shade.position.set(0, 2.95, 0);
-      shade.castShadow = true;
-      g.add(shade);
-      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
-      bulb.position.set(0, 2.78, 0);
-      g.add(bulb);
-      var pl = new THREE.PointLight(0xffbe78, 0, 7, 1.6);
-      pl.position.set(0, 2.6, 0);
-      pl.userData.furnLamp = true;
-      g.add(pl);
-      return g;
-    }
-    // 門口立牌：A 字架＋特價牌
-    function makePoster() {
-      var g = new THREE.Group();
-      var legL = box(0.08, 1.5, 0.08, mat(WOOD_D, 0.7), -0.42, 0.72, 0.18, g); legL.rotation.x = 0.28;
-      var legR = box(0.08, 1.5, 0.08, mat(WOOD_D, 0.7), 0.42, 0.72, 0.18, g); legR.rotation.x = 0.28;
-      var back = box(0.08, 1.5, 0.08, mat(WOOD_D, 0.7), 0, 0.72, -0.3, g); back.rotation.x = -0.35;
-      var board = box(1.05, 1.25, 0.06, mat(0xfff8ec, 0.7), 0, 0.85, 0.16, g);
-      board.rotation.x = 0.28;
-      var sign = addSign('今日特價', '買一送一 🍙🥛', 0.95, 0, 0.88, 0.24, g);
-      sign.rotation.x = 0.28;
-      return g;
-    }
     var FURN_BUILDERS = {
       counter: makeCounter, shelf: makeShelf, fridge: makeFridge, bakery: makeBakery,
-      ice: makeIce, coffee: makeCoffee, plant: makePlantFurn, sign: makeSignFurn,
-      table: makeTableFurn, rug: makeRug, lamp: makeLampFurn, poster: makePoster
+      ice: makeIce, coffee: makeCoffee, plant: makePlantFurn,
+      table: makeTableFurn, rug: makeRug
     };
     var FURN_RADIUS = { counter: 1.7, shelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
-      plant: 0.7, sign: 1.3, table: 1.3, rug: 1.5, lamp: 0.8, poster: 0.9 };
+      plant: 0.7, table: 1.3, rug: 1.5 };
 
     // 選中高亮圈
     var selRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 40),
@@ -894,8 +849,8 @@
     }
     /* ═══════════ 駐店寵物隨意走動 ═══════════
        自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
-       避開家具（地毯/立牌/吊燈可踩過），面向移動方向左右翻面。 */
-    var WANDER_CLEAR = { rug: 0, lamp: 0.55, poster: 0.7, plant: 0.85, sign: 0.9 };
+       避開家具（地毯可踩過），面向移動方向左右翻面。 */
+    var WANDER_CLEAR = { rug: 0, plant: 0.85 };
     function wanderObstacles() {
       return (state.layout || []).map(function (i) {
         var w = toWorld(i.x, i.y);
@@ -1200,10 +1155,6 @@
       lastNow = now;
       if (Date.now() - hourAt > 30000) { hourCache = taipeiHour(); hourAt = Date.now(); }
       applyLighting(hourCache);
-      furnLampMats.forEach(function (m) { m.emissiveIntensity = lampFactor * 1.6; });
-      furnGroup.traverse(function (o) {
-        if (o.isPointLight && o.userData.furnLamp) o.intensity = lampFactor * 5;
-      });
       var t = now * 0.001;
       if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
       Object.keys(catByKey).forEach(function (k) {

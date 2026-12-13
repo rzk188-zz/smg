@@ -149,14 +149,14 @@ async function questView(uid: string) {
 
 // 喵喵便利商店存檔（game_state game="store"，小窩共用一間店；欄位與 games/store.js norm 一致）
 const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee"];
-const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "sign", "table", "rug", "lamp", "poster"];
+const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
 // 與 games/store.js norm 一致的上限與異常合理化（2026-12-14 同步暴增事故）：
 // 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
 const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38 };
 const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5 };
-const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, sign: 1200, table: 1000, rug: 500, lamp: 900, poster: 450 };
+const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500 };
 const STORE_DECO_COST: Record<string, number> = { sign: 2500, plant: 4500, music: 9000, neon: 18000 };
 function storeSanitize(st: any) {
   if (!st || typeof st !== "object") return st;

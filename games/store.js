@@ -43,11 +43,8 @@ const FURN = [
   { type:"coffee",  n:"咖啡機台", cost:2000, w:26 },
   { type:"counter", n:"收銀台", cost:1200, w:34 },
   { type:"plant",   n:"盆栽",     cost:400, w:16 },
-  { type:"sign",    n:"霓虹招牌", cost:1200, w:26 },
   { type:"table",   n:"休閒桌椅", cost:1000, w:28 },
   { type:"rug",     n:"貓掌地毯", cost:500, w:36 },
-  { type:"lamp",    n:"暖光吊燈", cost:900, w:18 },
-  { type:"poster",  n:"門口立牌", cost:450, w:18 },
 ];
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
@@ -99,10 +96,6 @@ function furnSvg(t){
   case "plant": return `<svg viewBox="0 0 120 96">${shadow}<path d="M60 58 C40 40 34 22 40 6 C54 16 60 34 60 52 C60 34 68 14 84 6 C88 26 78 46 62 58Z" fill="#57a773"/>
     <path d="M60 58 C48 46 30 42 20 46 C30 58 48 62 60 58 C74 62 92 56 100 44 C86 40 70 46 60 58Z" fill="#7fc97f"/>
     <path d="M42 60 h36 l-5 28 h-26 Z" fill="#d98a5a"/><rect x="39" y="56" width="42" height="9" rx="4" fill="#b96f3f"/></svg>`;
-  case "sign": return `<svg viewBox="0 0 120 96"><rect x="14" y="16" width="92" height="52" rx="14" fill="#3a2b3f" stroke="#f78fb0" stroke-width="4"/>
-    <text x="60" y="42" font-size="17" font-weight="900" fill="#ffb4d0" text-anchor="middle" style="text-shadow:0 0 8px #f55a8c">MEOW</text>
-    <text x="60" y="60" font-size="11" font-weight="900" fill="#ffe28a" text-anchor="middle">24H 營業中</text>
-    <line x1="38" y1="0" x2="38" y2="16" stroke="#8a7a84" stroke-width="3"/><line x1="82" y1="0" x2="82" y2="16" stroke="#8a7a84" stroke-width="3"/></svg>`;
   case "table": return `<svg viewBox="0 0 120 96">${shadow}<ellipse cx="60" cy="44" rx="34" ry="15" fill="#fff3dd" stroke="#d9b48f" stroke-width="3"/>
     <rect x="56" y="52" width="8" height="30" fill="${woodD}"/><ellipse cx="60" cy="84" rx="18" ry="5" fill="${woodD}"/>
     <path d="M48 38 h16 l-2 9 h-12 Z" fill="#f78fb0"/><circle cx="74" cy="40" r="7" fill="#f0bc6e"/><circle cx="74" cy="40" r="3" fill="#fff3dd"/>
@@ -110,13 +103,6 @@ function furnSvg(t){
     <rect x="90" y="52" width="22" height="8" rx="4" fill="#f9a8c0"/><rect x="94" y="60" width="5" height="22" fill="#d98aa5"/><rect x="104" y="60" width="5" height="22" fill="#d98aa5"/></svg>`;
   case "rug": return `<svg viewBox="0 0 120 96"><ellipse cx="60" cy="52" rx="54" ry="34" fill="#f9c6d4"/><ellipse cx="60" cy="52" rx="44" ry="26" fill="#fdeef2"/>
     <ellipse cx="60" cy="58" rx="15" ry="11" fill="#f78fb0"/>${[38,52,68,82].map((x,i)=>`<ellipse cx="${x}" cy="${38+(i%2)*4}" rx="7" ry="9" fill="#f78fb0"/>`).join("")}</svg>`;
-  case "lamp": return `<svg viewBox="0 0 120 96"><line x1="60" y1="0" x2="60" y2="26" stroke="#8a7a84" stroke-width="3"/>
-    <path d="M34 52 Q60 22 86 52 L78 58 L42 58 Z" fill="#e8a0a8" stroke="#c97b87" stroke-width="2.5"/>
-    <circle cx="60" cy="60" r="9" fill="#ffe9a8"/><ellipse cx="60" cy="74" rx="30" ry="12" fill="rgba(255,220,150,.45)"/></svg>`;
-  case "poster": return `<svg viewBox="0 0 120 96">${shadow}<path d="M34 88 L48 14 L84 14 L96 88 L84 88 L76 30 L54 30 L46 88Z" fill="${woodD}"/>
-    <rect x="44" y="16" width="44" height="52" rx="5" fill="#fff8ec" stroke="#d9b48f" stroke-width="3"/>
-    <text x="66" y="34" font-size="12" font-weight="900" fill="#e64664" text-anchor="middle">今日特價</text>
-    <text x="66" y="52" font-size="16" text-anchor="middle">🍙🥛</text><text x="66" y="64" font-size="9" font-weight="800" fill="#8a6a74" text-anchor="middle">買一送一</text></svg>`;
   default: return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="24" width="72" height="56" rx="10" fill="#f6e8ee"/></svg>`;
   }
 }
@@ -268,14 +254,14 @@ function applyStoreOp(st, op, local){
       if(st.layout.length>=furnCapOf(st) || st.money<FBY[it.type].cost) return false;
       st.money -= FBY[it.type].cost; st.layout.push(clone(it)); st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnDel": { const ix = st.layout.findIndex(i=>i.id===op.itemId); if(ix<0) return false;
-      st.money = Math.min(STORE_CAP.money, st.money+FBY[st.layout[ix].type].cost);
+      st.money = Math.min(STORE_CAP.money, st.money+((FBY[st.layout[ix].type]||{}).cost||0));
       st.layout.splice(ix,1); if(!layoutReady(st.layout)) st.opened = false;
       st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnMove": { const it = st.layout.find(i=>i.id===op.itemId); if(!it) return false;
       it.x = Math.min(96,Math.max(4,+op.x||it.x)); it.y = Math.min(97,Math.max(6,+op.y||it.y));
       it.r = ((+op.r||0)%360+360)%360; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnClear": { const ids = new Set(op.ids||[]); let refund = 0;
-      st.layout = st.layout.filter(i=>{ if(ids.has(i.id)){ refund += FBY[i.type].cost; return false; } return true; });
+      st.layout = st.layout.filter(i=>{ if(ids.has(i.id)){ refund += (FBY[i.type]||{}).cost||0; return false; } return true; });
       if(!refund) return false;
       st.money = Math.min(STORE_CAP.money, st.money+refund);
       if(!layoutReady(st.layout)) st.opened = false;
@@ -894,8 +880,7 @@ App.registerGame({
             : `<div class="stHint">點一件家具開始編輯，或從下面新增 👇（目前 ${s.layout.length}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
               `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=furnCapOf(s)?"disabled":""}>${furnSvg(f.type)}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>
-             <div class="stEditBar"><button data-ed="clear" class="danger">🧹 清空店面（全額退款）</button>
-             <button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
+             <div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
              <div class="stEditBar"><button data-ed="resetStore" class="danger">↺ 重置商店（清空布置與進度，回到空店面）</button></div>`;
         box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
           const f = FBY[b.dataset.add];
@@ -909,9 +894,6 @@ App.registerGame({
           const k = b.dataset.ed;
           if(k==="done"){ setMode("open"); return; }
           if(k==="resetStore"){ resetStore(); return; }
-          if(k==="reset"||k==="clear"){ const refund = s.layout.reduce((a,i)=>a+FBY[i.type].cost,0);
-            dispatch({ t:"furnClear", ids:s.layout.map(i=>i.id) }, true); selId = null; // 只退還實際移除的家具，兩人同時清空不重複退款
-            paintLayout(); paint(); ctx.toast(`🧹 店面清空了，退款 $${refund}，重新布置吧`); return; }
           editSel(i=>{
             if(k==="rotL") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+345)%360 }, true);
             else if(k==="rotR") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+15)%360 }, true);
