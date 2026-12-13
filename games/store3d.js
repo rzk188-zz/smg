@@ -13,12 +13,14 @@
       .then(function (m) { THREE = m; return m; });
   }
 
-  // layout x/y% <-> 地板世界座標（地板 15x11，家具活動範圍留邊）
-  function toWorld(x, y) { return { x: (x / 100 - 0.5) * 13.4, z: (y / 100 - 0.5) * 9.4 }; }
+  // layout x/y% <-> 地板世界座標（Lv1 地板 15x11；店面等級越高空間越大，家具活動範圍留邊）
+  var ROOM_SCALES = [1, 1.15, 1.3, 1.45, 1.62]; // Lv1..5 店鋪大小
+  var roomScale = 1;
+  function toWorld(x, y) { return { x: (x / 100 - 0.5) * 13.4 * roomScale, z: (y / 100 - 0.5) * 9.4 * roomScale }; }
   function toLayout(wx, wz) {
     return {
-      x: Math.round(Math.min(96, Math.max(4, (wx / 13.4 + 0.5) * 100)) * 2) / 2,
-      y: Math.round(Math.min(97, Math.max(6, (wz / 9.4 + 0.5) * 100)) * 2) / 2
+      x: Math.round(Math.min(96, Math.max(4, (wx / (13.4 * roomScale) + 0.5) * 100)) * 2) / 2,
+      y: Math.round(Math.min(97, Math.max(6, (wz / (9.4 * roomScale) + 0.5) * 100)) * 2) / 2
     };
   }
 
@@ -55,7 +57,7 @@
       var CAM_HOME = { az: 0.78, pol: 0.92, dist: 18.5, tx: 0, ty: 0.4, tz: -0.3 };
       var camAz = CAM_HOME.az;
       var camPol = CAM_HOME.pol;
-      var camDist = CAM_HOME.dist;
+      var camDist = CAM_HOME.dist * roomScale;
       var AZ_MIN = 0.02, AZ_MAX = 1.62;
       var POL_MIN = 0.32, POL_MAX = 1.28;
       var DIST_MIN = 12, DIST_MAX = 55;
@@ -64,8 +66,8 @@
         camPol = Math.max(POL_MIN, Math.min(POL_MAX, camPol));
         camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist));
         // 平移範圍鎖在店面附近，避免把畫面拖到找不到店
-        camTarget.x = Math.max(-5.5, Math.min(5.5, camTarget.x));
-        camTarget.z = Math.max(-4.2, Math.min(4.8, camTarget.z));
+        camTarget.x = Math.max(-5.5 * roomScale, Math.min(5.5 * roomScale, camTarget.x));
+        camTarget.z = Math.max(-4.2 * roomScale, Math.min(4.8 * roomScale, camTarget.z));
         camTarget.y = CAM_HOME.ty;
       }
       function applyCamera() {
@@ -230,8 +232,8 @@
       if (!dragFurn || e.pointerId !== dragFurn.pointerId) return false;
       var fp = floorPoint(e); if (!fp) return true;
       var g = furnById[dragFurn.id]; if (!g) return true;
-      g.position.x = Math.max(-6.7, Math.min(6.7, fp.x + dragFurn.dx));
-      g.position.z = Math.max(-4.7, Math.min(4.7, fp.z + dragFurn.dz));
+      g.position.x = Math.max(-6.7 * roomScale, Math.min(6.7 * roomScale, fp.x + dragFurn.dx));
+      g.position.z = Math.max(-4.7 * roomScale, Math.min(4.7 * roomScale, fp.z + dragFurn.dz));
       dragFurn.moved = true;
       var lp = toLayout(g.position.x, g.position.z);
       if (opts.onDrag) opts.onDrag(dragFurn.id, lp.x, lp.y, 'move');
@@ -569,7 +571,6 @@
         });
         return g;
       }
-      makeEspressoMachine(-0.6);
       function makeCupMesh() {
         var g = new THREE.Group();
         cyl(0.055, 0.042, 0.15, mat(0xffffff, 0.4), 0, 0.075, 0, g);
@@ -979,11 +980,8 @@
         color: 0xf5ead2, roughness: 0.6, emissive: 0xffc46b, emissiveIntensity: 0
       });
       var lampLights = [];
+      // 天花板吊燈已移除（擋視野）；只留隱形點光源，夜間照明不變
       [[-4.2, -2.6], [0, -2.6], [4.2, -2.6], [-4.2, 2.4], [0, 2.4], [4.2, 2.4]].forEach(function (pos) {
-        box(0.06, 0.5, 0.06, mat(0x555c66, 0.5), pos[0], 4.15, pos[1], scene, false);
-        var shade = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 0.34, 6), lampShadeMat);
-        shade.position.set(pos[0], 3.78, pos[1]);
-        scene.add(shade);
         var pl = new THREE.PointLight(0xffbe78, 0, 11, 1.6);
         pl.position.set(pos[0], 3.4, pos[1]);
         scene.add(pl);
@@ -1164,10 +1162,33 @@
     var ro = null;
     if (window.ResizeObserver) { ro = new ResizeObserver(function () { fitCamera(); }); ro.observe(container); }
 
+    // 店鋪大小隨等級擴大：空間殼（地板/牆/招牌/入口/光束）整組依等級縮放，
+    // 家具與貓用 layout % 座標，toWorld 乘 roomScale 後自動散到更大的空間
+    var roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+    scene.children.slice().forEach(function (o) {
+      if (o === roomGroup || o === furnGroup || o === catGroup || o === selRing ||
+          o === hemi || o === sun || o === sun.target || o === moon || o === moon.target ||
+          o === groundPlane) return;
+      roomGroup.add(o);
+    });
+    var curLv = 1;
+    function applyRoomLv(lv) {
+      lv = Math.min(5, Math.max(1, Math.floor(+lv || 1)));
+      if (lv === curLv && roomScale === ROOM_SCALES[lv - 1]) return;
+      var old = roomScale;
+      curLv = lv;
+      roomScale = ROOM_SCALES[lv - 1];
+      roomGroup.scale.set(roomScale, 1, roomScale);
+      camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist * roomScale / old));
+      applyCamera();
+    }
+
     var api = {
       update: function (s) {
         if (!alive || !s) return;
         state = s;
+        applyRoomLv(s.lv);
         syncLayout(s.layout || []);
         syncCats(s.cats || []);
       },

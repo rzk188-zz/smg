@@ -133,7 +133,7 @@ function norm(st){
   s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]) : [];
   s.letters = Array.isArray(s.letters) ? s.letters.filter(l=>LETTERS.includes(l)) : [];
   s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0); s.resetRev = Math.max(0, +s.resetRev || 0);
-  s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
+  s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,80).map(i=>({
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:Math.min(1.7,Math.max(.5,+i.sc||1)), z:Math.floor(+i.z||0) })) : [];
@@ -141,6 +141,7 @@ function norm(st){
   return s;
 }
 const capOf = s => 10 + (s.lv-1)*6;
+const furnCapOf = s => 30 + s.lv*10; // 家具上限隨店面等級擴大（Lv1 40 件 → Lv5 80 件）
 const unlocked = s => PROD.filter(p=>p.lv<=s.lv);
 
 
@@ -465,7 +466,7 @@ App.registerGame({
       });
       return cats;
     }
-    function push3D(){ if(store3d && s) store3d.update({ mode, selId, layout:s.layout, cats:catsFor3D() }); }
+    function push3D(){ if(store3d && s) store3d.update({ mode, selId, lv:s.lv, layout:s.layout, cats:catsFor3D() }); }
     function paintLayout(){
       const sc = $("#stScene"); if(!sc || !s) return;
       sc.classList.toggle("arranging", mode==="arrange");
@@ -548,15 +549,15 @@ App.registerGame({
               <button data-ed="front">⬆ 移到最前</button><button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
               <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°）</div>`
-            : `<div class="stHint">點一件家具開始編輯，或從下面新增 👇（目前 ${s.layout.length}/40 件）</div>`)
+            : `<div class="stHint">點一件家具開始編輯，或從下面新增 👇（目前 ${s.layout.length}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
-              `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=40?"disabled":""}>${furnSvg(f.type)}${f.n}<small>$${f.cost}</small></button>`).join("")}</div>
+              `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=furnCapOf(s)?"disabled":""}>${furnSvg(f.type)}${f.n}<small>$${f.cost}</small></button>`).join("")}</div>
              <div class="stEditBar"><button data-ed="clear" class="danger">🧹 清空店面（全額退款）</button>
              <button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
              <div class="stEditBar"><button data-ed="resetStore" class="danger">↺ 重置商店（清空布置與進度，回到空店面）</button></div>`;
         box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
           const f = FBY[b.dataset.add];
-          if(s.layout.length>=40){ ctx.toast("家具太多了，先移除一些"); return; }
+          if(s.layout.length>=furnCapOf(s)){ ctx.toast("家具太多了，先移除一些"); return; }
           if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
           s.money -= f.cost;
           const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1 };
@@ -578,7 +579,7 @@ App.registerGame({
             else if(k==="front") i.z = Math.max(0,...s.layout.map(x=>x.z))+1;
             else if(k==="dup"){ const f = FBY[i.type];
               if(i.type==="counter"){ ctx.toast("櫃檯只能有一座，可以拖曳搬位置"); return; }
-              if(s.layout.length>=40 || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
+              if(s.layout.length>=furnCapOf(s) || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
               s.money -= f.cost;
               const c = { ...i, id:furnId(), x:Math.min(92,i.x+7), y:Math.min(94,i.y+5), z:Math.max(0,...s.layout.map(x=>x.z))+1 };
               s.layout.push(c); selId = c.id; }
@@ -601,13 +602,13 @@ App.registerGame({
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
         box.innerHTML =
-          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`解鎖新商品、貨架變大、客人更多`:"已經是旗艦店了"}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost}</button>`:""}</div>`
+          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`店鋪空間變大、家具上限 +10、解鎖新商品、客人更多`:"已經是旗艦店了"}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost}</button>`:""}</div>`
           + STAFF_CATS.map((c,i)=>`<div class="stRow"><span class="e" style="width:38px">${sprite(c[0],"happy")}</span><div class="grow"><b>店員 ${c[1]}</b><small>${s.staff>i?"已雇用：自動上架＋結帳":"雇用後自動上架、自動結帳"}</small></div>${s.staff>i?"✅":`<button data-up="staff" ${s.staff!==i||s.money<STAFF_COST[i]?"disabled":""}>$${STAFF_COST[i]}</button>`}</div>`).join("")
           + DECO.map(d=>`<div class="stRow"><span class="e">${d.e}</span><div class="grow"><b>${d.n}</b><small>${d.desc}</small></div>${s.deco[d.id]?"✅":`<button data-up="deco:${d.id}" ${s.money<d.cost?"disabled":""}>$${d.cost}</button>`}</div>`).join("")
           + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${petCat?`讓 ${esc(petCat.name)} 在店裡招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${petCat?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
         box.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.up;
-          if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return; s.money-=c; s.lv++; ctx.toast(`🎉 店面擴充到 Lv${s.lv}！新商品解鎖`); }
+          if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return; s.money-=c; s.lv++; ctx.toast(`🎉 店面擴充到 Lv${s.lv}！空間變大了，新商品解鎖`, 4200); }
           else if(k==="staff"){ const c = STAFF_COST[s.staff]; if(s.money<c) return; s.money-=c; s.staff++; ctx.toast(`🐱 ${STAFF_CATS[s.staff-1][1]} 來上班了！`); }
           else if(k==="pet"){ s.petOn = !s.petOn; }
           else if(k.startsWith("deco:")){ const d = DECO.find(x=>x.id===k.slice(5)); if(s.money<d.cost) return; s.money-=d.cost; s.deco[d.id]=1; ctx.toast(`${d.e} ${d.n} 裝好了！`); }

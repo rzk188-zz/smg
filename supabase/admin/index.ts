@@ -166,7 +166,7 @@ function storeView(st: any) {
     letters: Array.isArray(st.letters) ? st.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l)) : [],
     reg: Object.fromEntries(STORE_REG.map((id) => [id, num(st.reg?.[id])])),
     regDone: Object.fromEntries(STORE_REG.map((id) => [id, !!st.regDone?.[id]])),
-    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40) : [],
+    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 80) : [],
     layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
   };
@@ -445,7 +445,7 @@ Deno.serve(async (req) => {
       if (body.clearOrders) cur.orders = [];
       if (body.layout !== undefined) {
         if (!Array.isArray(body.layout)) return json({ error: "bad_layout" }, 400);
-        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40).map((i: any, ix: number) => ({
+        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 80).map((i: any, ix: number) => ({
           id: String(i.id || "adm" + ix), type: i.type,
           x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
           r: ((+i.r || 0) % 360 + 360) % 360, sc: Math.min(1.7, Math.max(0.5, +i.sc || 1)), z: Math.floor(+i.z || 0),
