@@ -1,0 +1,1206 @@
+// 喵喵便利商店 3D 建設空間
+// 直接複製「AI 辦公室」原程式碼改：自寫軌道相機（clamp/apply/reset/pan/pointer/wheel/fit）、
+// mat/box/cyl 工廠、makeWoodTexture 厚地板 15x11、北牆＋西牆三窗、glass/beams/glow 光束光斑、
+// sign/menu Canvas 紋理、register/storage/pastryCase/espresso/table/plant 家具拼法、
+// 吊燈、hemi/sun/moon + KEYS/applyLighting 日夜光影（改台灣時間）。
+// Three.js 以 dynamic import 從 jsdelivr 載入（CSP 已放行該路徑）。
+(function () {
+  'use strict';
+  var THREE = null, cur = null;
+  function loadThree() {
+    if (THREE) return Promise.resolve(THREE);
+    return import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
+      .then(function (m) { THREE = m; return m; });
+  }
+
+  // layout x/y% <-> 地板世界座標（地板 15x11，家具活動範圍留邊）
+  function toWorld(x, y) { return { x: (x / 100 - 0.5) * 13.4, z: (y / 100 - 0.5) * 9.4 }; }
+  function toLayout(wx, wz) {
+    return {
+      x: Math.round(Math.min(96, Math.max(4, (wx / 13.4 + 0.5) * 100)) * 2) / 2,
+      y: Math.round(Math.min(97, Math.max(6, (wz / 9.4 + 0.5) * 100)) * 2) / 2
+    };
+  }
+
+  function mount(container, opts) {
+    opts = opts || {};
+    if (cur) cur.unmount();
+    return loadThree().then(function () { return build(container, opts); });
+  }
+
+  function build(container, opts) {
+    var winListeners = [];
+    function addWin(type, fn) { window.addEventListener(type, fn); winListeners.push([type, fn]); }
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ═══════════ 基本設定（辦公室原碼，尺寸改容器） ═══════════ */
+    var renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(Math.max(50, container.clientWidth), Math.max(50, container.clientHeight));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
+    container.appendChild(renderer.domElement);
+
+    var scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9fc6e8);
+    var camera = new THREE.PerspectiveCamera(38,
+      Math.max(50, container.clientWidth) / Math.max(50, container.clientHeight), 0.1, 300);
+
+    /* ═══════════ 相機控制：旋轉＋平移＋縮放（辦公室原碼） ═══════════ */
+      var camTarget = new THREE.Vector3(0, 0.4, -0.3);
+      var CAM_HOME = { az: 0.78, pol: 0.92, dist: 18.5, tx: 0, ty: 0.4, tz: -0.3 };
+      var camAz = CAM_HOME.az;
+      var camPol = CAM_HOME.pol;
+      var camDist = CAM_HOME.dist;
+      var AZ_MIN = 0.02, AZ_MAX = 1.62;
+      var POL_MIN = 0.32, POL_MAX = 1.28;
+      var DIST_MIN = 12, DIST_MAX = 55;
+      function clampCam() {
+        camAz = Math.max(AZ_MIN, Math.min(AZ_MAX, camAz));
+        camPol = Math.max(POL_MIN, Math.min(POL_MAX, camPol));
+        camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist));
+        // 平移範圍鎖在店面附近，避免把畫面拖到找不到店
+        camTarget.x = Math.max(-5.5, Math.min(5.5, camTarget.x));
+        camTarget.z = Math.max(-4.2, Math.min(4.8, camTarget.z));
+        camTarget.y = CAM_HOME.ty;
+      }
+      function applyCamera() {
+        clampCam();
+        // 直式畫面較窄：拉遠有效距離讓整間店入鏡，但不改動 camDist 本身
+        var fit = 1;
+        if (camera.aspect < 1) fit = Math.min(1.55, Math.pow(1 / camera.aspect, 0.55));
+        var d = camDist * fit;
+        var sp = Math.sin(camPol), y = Math.cos(camPol);
+        camera.position.set(
+          camTarget.x + d * sp * Math.sin(camAz),
+          camTarget.y + d * y,
+          camTarget.z + d * sp * Math.cos(camAz)
+        );
+        camera.lookAt(camTarget);
+      }
+      function resetView() {
+        camAz = CAM_HOME.az;
+        camPol = CAM_HOME.pol;
+        camDist = CAM_HOME.dist;
+        camTarget.set(CAM_HOME.tx, CAM_HOME.ty, CAM_HOME.tz);
+        applyCamera();
+      }
+      applyCamera();
+
+      function panBy(dxPx, dyPx) {
+        var s = camDist * 0.0016;
+        var rx = Math.cos(camAz), rz = -Math.sin(camAz);   // 畫面右方（地面投影）
+        var fx = -Math.sin(camAz), fz = -Math.cos(camAz);  // 畫面遠方（地面投影）
+        camTarget.x += (-dxPx * rx + dyPx * fx) * s;
+        camTarget.z += (-dxPx * rz + dyPx * fz) * s;
+        clampCam();
+      }
+      var pointers = {};
+      var pinchDist = 0;
+      var pinchMid = null;
+      var panPointerId = null; // 以右鍵／中鍵／Shift 開始的那隻指標改為平移
+      var el = renderer.domElement;
+      function clearPointers() {
+        pointers = {};
+        pinchDist = 0;
+        pinchMid = null;
+        panPointerId = null;
+      }
+      el.addEventListener('pointerdown', function (e) {
+        if (furnPointerDown(e)) return; // 布置模式拖家具／營業模式點收銀台貨架：不進相機拖曳
+        pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        try { el.setPointerCapture(e.pointerId); } catch (err) { /* capture 失敗不影響拖曳追蹤 */ }
+        if (e.button === 1 || e.button === 2 || e.shiftKey) panPointerId = e.pointerId;
+        var ids = Object.keys(pointers);
+        if (ids.length === 2) {
+          var a = pointers[ids[0]], b = pointers[ids[1]];
+          pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+          pinchMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (furnPointerMove(e)) return;
+        if (!pointers[e.pointerId]) return;
+        var prev = pointers[e.pointerId];
+        var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        var ids = Object.keys(pointers);
+        if (ids.length === 2) {
+          var a = pointers[ids[0]], b = pointers[ids[1]];
+          var d = Math.hypot(a.x - b.x, a.y - b.y);
+          var mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          if (pinchDist > 0 && d > 0) {
+            camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist * pinchDist / d));
+          }
+          if (pinchMid) panBy(mid.x - pinchMid.x, mid.y - pinchMid.y); // 雙指拖移＝平移
+          pinchDist = d;
+          pinchMid = mid;
+        } else if (ids.length === 1) {
+          if (e.pointerId === panPointerId || (e.buttons & 6)) {
+            panBy(dx, dy);
+          } else {
+            camAz -= dx * 0.0052;
+            camPol -= dy * 0.0042;
+          }
+        }
+        applyCamera();
+      });
+      function endPointer(e) {
+        furnPointerUp(e);
+        if (e.pointerId != null) delete pointers[e.pointerId];
+        if (e.pointerId === panPointerId) panPointerId = null;
+        pinchDist = 0;
+        pinchMid = null;
+      }
+      el.addEventListener('pointerup', endPointer);
+      el.addEventListener('pointercancel', endPointer);
+      el.addEventListener('lostpointercapture', endPointer);
+      // 視窗層級再清一次：指標在畫布外放開也不會殘留幽靈指標
+      addWin('pointerup', endPointer);
+      addWin('pointercancel', endPointer);
+      addWin('blur', clearPointers);
+      el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      el.addEventListener('dblclick', resetView);
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist * (1 + Math.sign(e.deltaY) * 0.08)));
+        applyCamera();
+      }, { passive: false });
+      /* 重置視角改由 Store3D.resetView 提供 */
+      function fitCamera() {
+        var w = Math.max(50, container.clientWidth), h = Math.max(50, container.clientHeight);
+        camera.aspect = w / h;
+        camera.fov = camera.aspect < 1 ? 55 : 38; // 直式加寬垂直視角，店面左右不被裁掉
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        applyCamera();
+      }
+      addWin('resize', fitCamera);
+      addWin('orientationchange', fitCamera);
+
+
+    /* ═══════════ 家具拖曳／點選（raycast 地板；拖家具時不轉相機） ═══════════ */
+    var state = { mode: 'open', selId: null, layout: [], cats: [] };
+    var furnGroup = new THREE.Group(); scene.add(furnGroup);
+    var catGroup = new THREE.Group(); scene.add(catGroup);
+    var furnById = {}, catByKey = {};
+    var raycaster = new THREE.Raycaster();
+    var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    var dragFurn = null, tapCand = null;
+    function ndc(e) {
+      var r = renderer.domElement.getBoundingClientRect();
+      return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
+        -((e.clientY - r.top) / r.height) * 2 + 1);
+    }
+    function floorPoint(e) {
+      raycaster.setFromCamera(ndc(e), camera);
+      var p = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(floorPlane, p) ? p : null;
+    }
+    function pickFurn(e) {
+      raycaster.setFromCamera(ndc(e), camera);
+      var hits = raycaster.intersectObjects(furnGroup.children, true);
+      for (var i = 0; i < hits.length; i++) {
+        var o = hits[i].object;
+        while (o && !o.userData.furnId) o = o.parent;
+        if (o) return o;
+      }
+      return null;
+    }
+    function furnPointerDown(e) {
+      if (e.button === 1 || e.button === 2 || e.shiftKey) return false; // 平移照辦公室原碼
+      var hit = pickFurn(e);
+      if (state.mode === 'arrange') {
+        if (!hit) { tapCand = { type: 'floor', x: e.clientX, y: e.clientY }; return false; }
+        var fp = floorPoint(e); if (!fp) return false;
+        dragFurn = { id: hit.userData.furnId, pointerId: e.pointerId,
+          dx: hit.position.x - fp.x, dz: hit.position.z - fp.z, moved: false };
+        try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+        if (opts.onSelect) opts.onSelect(dragFurn.id);
+        return true;
+      }
+      if (hit) tapCand = { type: hit.userData.furnType, id: hit.userData.furnId, x: e.clientX, y: e.clientY };
+      return false;
+    }
+    function furnPointerMove(e) {
+      if (!dragFurn || e.pointerId !== dragFurn.pointerId) return false;
+      var fp = floorPoint(e); if (!fp) return true;
+      var g = furnById[dragFurn.id]; if (!g) return true;
+      g.position.x = Math.max(-6.7, Math.min(6.7, fp.x + dragFurn.dx));
+      g.position.z = Math.max(-4.7, Math.min(4.7, fp.z + dragFurn.dz));
+      dragFurn.moved = true;
+      var lp = toLayout(g.position.x, g.position.z);
+      if (opts.onDrag) opts.onDrag(dragFurn.id, lp.x, lp.y, 'move');
+      return true;
+    }
+    function furnPointerUp(e) {
+      if (dragFurn && e.pointerId === dragFurn.pointerId) {
+        var g = furnById[dragFurn.id];
+        if (g && opts.onDrag) {
+          var lp = toLayout(g.position.x, g.position.z);
+          opts.onDrag(dragFurn.id, lp.x, lp.y, 'end');
+        }
+        dragFurn = null;
+        return;
+      }
+      if (tapCand && e.clientX != null &&
+          Math.hypot(e.clientX - tapCand.x, e.clientY - tapCand.y) < 9) {
+        if (tapCand.type === 'floor') { if (opts.onSelect) opts.onSelect(null); }
+        else if (opts.onTap) opts.onTap(tapCand.type, tapCand.id);
+      }
+      tapCand = null;
+    }
+
+    /* ═══════════ 材質工具（辦公室原碼） ═══════════ */
+      function mat(color, rough, metal) {
+        return new THREE.MeshStandardMaterial({
+          color: color,
+          roughness: rough == null ? 0.85 : rough,
+          metalness: metal == null ? 0 : metal
+        });
+      }
+      function box(w, h, d, material, x, y, z, parent, shadow) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        m.position.set(x, y, z);
+        if (shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
+        (parent || scene).add(m);
+        return m;
+      }
+      function cyl(rt, rb, h, material, x, y, z, parent, seg) {
+        var m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 20), material);
+        m.position.set(x, y, z);
+        m.castShadow = true; m.receiveShadow = true;
+        (parent || scene).add(m);
+        return m;
+      }
+
+    var PINK = 0xf0708d, PINK_D = 0xc94f6d, CREAM = 0xf2ecdf, WOOD = 0xb07a45, WOOD_D = 0x8a5a2e;
+    var PK_COLS = [0xf28b82, 0xfbbc04, 0x7fc97f, 0x6ec3df, 0xb388eb, 0xef6f9c, 0xffd166, 0x57a773];
+
+    /* ═══════════ 地板：木紋（辦公室原碼） ═══════════ */
+      function makeWoodTexture() {
+        var c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        var g = c.getContext('2d');
+        var rows = 8, rh = 512 / rows;
+        for (var r = 0; r < rows; r++) {
+          var base = 168 + Math.floor(Math.random() * 26) - 13;
+          g.fillStyle = 'rgb(' + (base + 22) + ',' + Math.floor(base * 0.72) + ',' + Math.floor(base * 0.44) + ')';
+          g.fillRect(0, r * rh, 512, rh);
+          g.strokeStyle = 'rgba(120,74,36,0.35)';
+          g.lineWidth = 1.4;
+          for (var i = 0; i < 5; i++) {
+            g.beginPath();
+            var yy = r * rh + 6 + Math.random() * (rh - 12);
+            g.moveTo(0, yy);
+            for (var x = 0; x <= 512; x += 64) {
+              g.lineTo(x, yy + Math.sin(x * 0.02 + r) * 2.2);
+            }
+            g.stroke();
+          }
+          g.fillStyle = 'rgba(96,56,26,0.85)';
+          g.fillRect(0, r * rh, 512, 2);
+          var seam = ((r * 197) % 380) + 40;
+          g.fillRect(seam, r * rh, 2, rh);
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2.2, 1.6);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        return tex;
+      }
+      var floorMat = new THREE.MeshStandardMaterial({
+        map: makeWoodTexture(), roughness: 0.75, metalness: 0
+      });
+      var floor = box(15, 0.3, 11, floorMat, 0, -0.15, 0, scene, false);
+      floor.receiveShadow = true;
+      box(15.4, 0.5, 11.4, mat(0x9a6274, 0.9), 0, -0.42, 0, scene, false);
+      var groundPlane = new THREE.Mesh(
+        new THREE.CircleGeometry(60, 40),
+        new THREE.MeshStandardMaterial({ color: 0x2c3e55, roughness: 1 })
+      );
+      groundPlane.rotation.x = -Math.PI / 2;
+      groundPlane.position.y = -0.72;
+      scene.add(groundPlane);
+
+
+    /* ═══════════ 牆面（北牆整面＋西牆三窗，辦公室原碼） ═══════════ */
+      var wallMatIn = mat(0xf2ecdf, 0.95);
+      var WALL_H = 4.4, WALL_T = 0.3;
+      box(15, WALL_H, WALL_T, wallMatIn, 0, WALL_H / 2, -5.5); // 北牆：菜單牆
+
+      var westWindows = [];
+      (function buildWestWall() {
+        var x = -7.5;
+        var wins = [-3.4, 0, 3.4];
+        var segs = [];
+        var cursor = -5.5;
+        wins.forEach(function (zc) {
+          segs.push([cursor, zc - 1.05]);
+          cursor = zc + 1.05;
+        });
+        segs.push([cursor, 5.5]);
+        segs.forEach(function (s) {
+          var len = s[1] - s[0];
+          if (len <= 0.01) return;
+          box(WALL_T, WALL_H, len, wallMatIn, x, WALL_H / 2, (s[0] + s[1]) / 2);
+        });
+        wins.forEach(function (zc) {
+          westWindows.push(zc);
+          box(WALL_T, 1.35, 2.1, wallMatIn, x, 0.675, zc);
+          box(WALL_T, 0.75, 2.1, wallMatIn, x, 4.025, zc);
+          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 1.33, zc);
+          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 3.67, zc);
+          box(0.36, 2.4, 0.09, mat(0x6b4f35, 0.7), x, 2.5, zc);
+        });
+      })();
+      var skyMat = new THREE.MeshBasicMaterial({ color: 0xbfdcf5 });
+      var skyWest = new THREE.Mesh(new THREE.PlaneGeometry(30, 16), skyMat);
+      skyWest.position.set(-11, 5, 0);
+      skyWest.rotation.y = Math.PI / 2;
+      scene.add(skyWest);
+      var skyNorth = new THREE.Mesh(new THREE.PlaneGeometry(34, 16), skyMat);
+      skyNorth.position.set(0, 5, -9.5);
+      scene.add(skyNorth);
+      var glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xcfe8ff, transparent: true, opacity: 0.16,
+        roughness: 0.08, metalness: 0, depthWrite: false
+      });
+      westWindows.forEach(function (zc) {
+        var p = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.3), glassMat);
+        p.position.set(-7.5, 2.5, zc);
+        p.rotation.y = Math.PI / 2;
+        p.renderOrder = 5;
+        scene.add(p);
+      });
+
+
+    /* ═══════════ 陽光光束與地板光斑（辦公室原碼） ═══════════ */
+      var beamMat = new THREE.MeshBasicMaterial({
+        color: 0xffdf9e, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, fog: false
+      });
+      var beamGroup = new THREE.Group();
+      scene.add(beamGroup);
+      westWindows.forEach(function (zc) {
+        var geo = new THREE.PlaneGeometry(11, 2.15);
+        geo.translate(5.5, 0, 0);
+        var beam = new THREE.Mesh(geo, beamMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.renderOrder = 8;
+        var holder = new THREE.Group();
+        holder.position.set(-7.35, 3.1, zc);
+        holder.add(beam);
+        holder.rotation.z = -0.5;
+        beamGroup.add(holder);
+      });
+      function makeGlowTexture() {
+        var c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        var g = c.getContext('2d');
+        var grad = g.createRadialGradient(128, 128, 8, 128, 128, 126);
+        grad.addColorStop(0, 'rgba(255,225,160,0.9)');
+        grad.addColorStop(0.55, 'rgba(255,205,120,0.38)');
+        grad.addColorStop(1, 'rgba(255,200,110,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 256, 256);
+        var t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      }
+      var patchMat = new THREE.MeshBasicMaterial({
+        map: makeGlowTexture(), transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      var sunPatch = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 7.6), patchMat);
+      sunPatch.rotation.x = -Math.PI / 2;
+      sunPatch.position.set(-1.5, 0.02, 0);
+      sunPatch.renderOrder = 3;
+      scene.add(sunPatch);
+
+    /* ═══════════ 招牌／菜單 Canvas 紋理（辦公室原碼，改粉色系） ═══════════ */
+      function makeSignTexture(text, sub) {
+        var c = document.createElement('canvas');
+        c.width = 512; c.height = 160;
+        var g = c.getContext('2d');
+        g.fillStyle = '#f0708d';
+        g.fillRect(0, 0, 512, 160);
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.font = 'bold 62px "PingFang TC","Microsoft JhengHei",sans-serif';
+        g.fillText(text, 256, sub ? 78 : 102);
+        if (sub) {
+          g.font = '26px sans-serif';
+          g.fillStyle = 'rgba(255,255,255,0.85)';
+          g.fillText(sub, 256, 126);
+        }
+        var t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      }
+      function addSign(text, sub, w, x, y, z, parent) {
+        var m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, w * 160 / 512),
+          new THREE.MeshBasicMaterial({ map: makeSignTexture(text, sub), side: THREE.DoubleSide })
+        );
+        m.position.set(x, y, z);
+        (parent || scene).add(m);
+        return m;
+      }
+      function makeTextTexture(text, fontPx, color, spacing) {
+        var c = document.createElement('canvas');
+        c.width = 1024; c.height = 128;
+        var g = c.getContext('2d');
+        g.clearRect(0, 0, 1024, 128);
+        g.fillStyle = color;
+        g.textAlign = 'center';
+        g.font = 'bold ' + fontPx + 'px sans-serif';
+        try { g.letterSpacing = spacing || '0px'; } catch (e) {}
+        g.fillText(text, 512, 92);
+        var t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      }
+
+      function makeMenuTexture(title, items) {
+        var c = document.createElement('canvas');
+        c.width = 512; c.height = 320;
+        var g = c.getContext('2d');
+        g.fillStyle = '#6b4256';
+        g.fillRect(0, 0, 512, 320);
+        g.strokeStyle = '#ffb4c8';
+        g.lineWidth = 4;
+        g.strokeRect(10, 10, 492, 300);
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'left';
+        g.font = 'bold 40px "PingFang TC","Microsoft JhengHei",sans-serif';
+        g.fillText(title, 36, 62);
+        g.fillStyle = '#ffb4c8';
+        g.fillRect(36, 80, 440, 3);
+        g.font = '30px "PingFang TC","Microsoft JhengHei",sans-serif';
+        items.forEach(function (it, i) {
+          var y = 128 + i * 40;
+          g.fillStyle = '#f2ecdf';
+          g.fillText(it[0], 36, y);
+          g.textAlign = 'right';
+          g.fillStyle = '#ffd9a0';
+          g.fillText('$' + it[1], 476, y);
+          g.textAlign = 'left';
+        });
+        var t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      }
+
+    /* ═══════════ 北牆品牌帶＋價目牆＋貓掌標誌（辦公室品牌帶/菜單牆改） ═══════════ */
+    box(15, 0.78, 0.06, mat(PINK, 0.7), 0, 3.98, -5.32, scene, false);
+    var brandText = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.6, 0.95),
+      new THREE.MeshBasicMaterial({ map: makeTextTexture('喵喵便利商店', 72, '#ffffff', '12px'), transparent: true })
+    );
+    brandText.position.set(0, 3.98, -5.28);
+    scene.add(brandText);
+    var menus = [
+      makeMenuTexture('今日上架', [['鮮奶', 14], ['菠蘿麵包', 16], ['鮭魚飯糰', 22], ['氣泡飲', 20], ['布丁', 28]]),
+      makeMenuTexture('貓咪最愛', [['鮪魚罐罐', 36], ['草莓蛋糕', 48], ['貓掌咖啡', 44], ['冰品', 30], ['零食包', 25]]),
+      makeMenuTexture('店內服務', [['現烤麵包', 16], ['熱咖啡', 44], ['冷藏飲料', 20], ['休閒座位', 0], ['24H 營業', 0]])
+    ];
+    menus.forEach(function (tex, i) {
+      box(2.62, 1.68, 0.07, mat(0x4a2f3a, 0.6), -3.55 + i * 2.85, 2.72, -5.33);
+      var p = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.56), new THREE.MeshBasicMaterial({ map: tex }));
+      p.position.set(-3.55 + i * 2.85, 2.72, -5.29);
+      scene.add(p);
+    });
+    (function pawLogo() { // 貓掌圓標（取代辦公室圓形標誌位置）
+      var c = document.createElement('canvas'); c.width = c.height = 256;
+      var g = c.getContext('2d');
+      g.fillStyle = '#f0708d'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 8;
+      g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.ellipse(128, 152, 44, 36, 0, 0, Math.PI * 2); g.fill();
+      [[66, 104], [102, 80], [146, 80], [184, 104]].forEach(function (p) {
+        g.beginPath(); g.ellipse(p[0], p[1], 17, 23, 0, 0, Math.PI * 2); g.fill();
+      });
+      var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      var m = new THREE.Mesh(new THREE.CircleGeometry(0.66, 40),
+        new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+      m.position.set(4.85, 2.72, -5.3);
+      scene.add(m);
+    })();
+    // 入口（南側開放正面）：門框＋歡迎招牌（辦公室 entrance 改）
+    box(1.7, 0.04, 0.9, mat(PINK_D, 0.95), -2.2, 0.02, 4.85, scene, false).receiveShadow = true;
+    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -3.15, 1.3, 5.35);
+    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -1.25, 1.3, 5.35);
+    box(2.1, 0.16, 0.16, mat(PINK, 0.7), -2.2, 2.62, 5.35);
+    addSign('歡迎光臨', 'MEOW 24H', 1.7, -2.2, 2.28, 5.3);
+
+    /* ═══════════ 家具工廠：辦公室 register/storage/pastry/espresso/table/plant 原碼改 ═══════════ */
+      function makeEspressoMachine(x, parent, y, z) {
+        var g = new THREE.Group();
+        g.position.set(x, y == null ? 0.98 : y, z == null ? -5.02 : z);
+        (parent || scene).add(g);
+        var steel = mat(0x9aa4b2, 0.3, 0.7);
+        var dark = mat(0x23272e, 0.4, 0.5);
+        box(0.95, 0.52, 0.58, dark, 0, 0.3, 0, g);
+        box(0.99, 0.07, 0.62, steel, 0, 0.6, 0, g);            // 頂部置杯盤
+        box(0.86, 0.05, 0.34, steel, 0, 0.03, 0.36, g);         // 滴水盤
+        [-0.23, 0.23].forEach(function (hx) {
+          box(0.13, 0.11, 0.1, steel, hx, 0.34, 0.32, g);       // 沖煮頭
+          var handle = box(0.3, 0.045, 0.045, mat(0x191919, 0.5), hx + 0.14, 0.28, 0.34, g);
+          handle.rotation.z = -0.25;                            // 把手
+          cyl(0.055, 0.055, 0.05, mat(0xe8e2d4, 0.4), hx, 0.2, 0.36, g); // 杯子
+        });
+        var wand = cyl(0.02, 0.02, 0.34, steel, 0.56, 0.22, 0.2, g);
+        wand.rotation.z = 0.5;                                  // 蒸氣棒
+        box(0.07, 0.07, 0.03, new THREE.MeshBasicMaterial({ color: 0xff5d4d }), -0.38, 0.47, 0.3, g, false); // 電源燈
+        // 頂部備用杯
+        [-0.28, 0, 0.28].forEach(function (cx) {
+          cyl(0.05, 0.04, 0.09, mat(0xffffff, 0.4), cx, 0.68, 0, g);
+        });
+        return g;
+      }
+      makeEspressoMachine(-0.6);
+      function makeCupMesh() {
+        var g = new THREE.Group();
+        cyl(0.055, 0.042, 0.15, mat(0xffffff, 0.4), 0, 0.075, 0, g);
+        cyl(0.057, 0.05, 0.05, mat(0xf0708d, 0.5), 0, 0.07, 0, g);   // 綠色杯套
+        cyl(0.058, 0.058, 0.025, mat(0xe8e2d4, 0.4), 0, 0.16, 0, g); // 杯蓋
+        return g;
+      }
+
+      function plant(x, z, s, parent) {
+        var g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.scale.setScalar(s || 1);
+        (parent || scene).add(g);
+        box(0.42, 0.4, 0.42, mat(0x3a3f45, 0.85), 0, 0.2, 0, g);
+        box(0.09, 0.5, 0.09, mat(0x4a3220, 0.9), 0, 0.6, 0, g);
+        box(0.62, 0.5, 0.62, mat(0x2e7d4f, 0.95), 0, 1.05, 0, g);
+        box(0.45, 0.4, 0.45, mat(0x35965e, 0.95), 0.14, 1.42, 0.08, g);
+        box(0.38, 0.34, 0.38, mat(0x256b43, 0.95), -0.16, 1.36, -0.1, g);
+        return g;
+      }
+
+    // 收銀台：辦公室前櫃檯＋register() 收銀機改
+    function makeCounter() {
+      var g = new THREE.Group();
+      box(2.6, 1.02, 0.9, mat(0x8a5a6b, 0.75), 0, 0.51, 0, g);
+      box(2.8, 0.07, 1.05, mat(0xd9b98c, 0.55), 0, 1.06, 0, g);
+      box(2.6, 0.14, 0.04, mat(PINK, 0.6), 0, 0.88, 0.46, g, false);
+      box(0.5, 0.34, 0.04, mat(PINK, 0.6), 0, 0.45, 0.46, g, false);
+      (function register() { // 辦公室 register() 原碼改結帳畫面
+        var rg = new THREE.Group();
+        rg.position.set(0.65, 1.1, -0.12);
+        g.add(rg);
+        box(0.44, 0.09, 0.36, mat(0x23272e, 0.4), 0, 0.045, 0, rg);
+        var c = document.createElement('canvas');
+        c.width = 256; c.height = 170;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#2b1a22'; ctx.fillRect(0, 0, 256, 170);
+        ctx.fillStyle = '#f0708d'; ctx.fillRect(0, 0, 256, 36);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('結帳 CHECKOUT', 14, 26);
+        ctx.font = '17px sans-serif';
+        var rows = [['鮮奶 x1', '$14'], ['鮭魚飯糰 x1', '$22'], ['布丁 x1', '$28']];
+        rows.forEach(function (r, i) {
+          ctx.fillStyle = '#fdeef2';
+          ctx.fillText(r[0], 14, 66 + i * 28);
+          ctx.textAlign = 'right'; ctx.fillText(r[1], 242, 66 + i * 28); ctx.textAlign = 'left';
+        });
+        ctx.fillStyle = '#ffd9a0'; ctx.font = 'bold 19px sans-serif';
+        ctx.fillText('TOTAL  $64', 14, 158);
+        var tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.33), new THREE.MeshBasicMaterial({ map: tex }));
+        scr.position.set(0, 0.32, -0.05);
+        scr.rotation.x = -0.28;
+        scr.rotation.y = Math.PI; // 面向店員
+        rg.add(scr);
+        box(0.54, 0.37, 0.04, mat(0x23272e, 0.4), 0, 0.32, -0.08, rg);
+        box(0.08, 0.2, 0.08, mat(0x23272e, 0.4), 0, 0.16, -0.02, rg);
+      })();
+      // 檯面小商品
+      box(0.22, 0.3, 0.16, mat(0xef6f9c, 0.7), -0.85, 1.25, 0.1, g);
+      box(0.2, 0.26, 0.16, mat(0xffd166, 0.7), -0.55, 1.23, 0.12, g);
+      cyl(0.07, 0.06, 0.18, mat(0x6ec3df, 0.5), -0.2, 1.19, 0.15, g);
+      return g;
+    }
+    // 零食貨架：辦公室 storage() 層架改（彩色包裝盒排滿三層）
+    function makeShelf() {
+      var g = new THREE.Group();
+      box(2.3, 2.05, 0.14, mat(WOOD, 0.8), 0, 1.03, -0.26, g);
+      box(0.12, 2.05, 0.6, mat(WOOD, 0.8), -1.12, 1.03, 0, g);
+      box(0.12, 2.05, 0.6, mat(WOOD, 0.8), 1.12, 1.03, 0, g);
+      box(2.36, 0.16, 0.66, mat(PINK, 0.65), 0, 2.12, 0, g);
+      addSign('零食・飲料', '', 1.7, 0, 2.12, 0.35, g);
+      [0.32, 0.92, 1.52].forEach(function (y, row) {
+        box(2.14, 0.06, 0.56, mat(WOOD_D, 0.8), 0, y - 0.2, 0.02, g);
+        for (var i = 0; i < 6; i++) {
+          box(0.3, 0.38, 0.3, mat(PK_COLS[(i + row * 2) % PK_COLS.length], 0.75),
+            -0.9 + i * 0.36, y + 0.02, 0.04, g);
+          box(0.3, 0.08, 0.31, mat(0xffffff, 0.6), -0.9 + i * 0.36, y + 0.16, 0.04, g, false);
+        }
+      });
+      box(2.2, 0.24, 0.58, mat(WOOD_D, 0.8), 0, 0.12, 0, g);
+      return g;
+    }
+    // 飲料冷藏櫃：辦公室 storage() 牛奶冰箱改雙門玻璃＋瓶罐
+    function makeFridge() {
+      var g = new THREE.Group();
+      box(1.7, 2.25, 0.75, mat(0xdfeef5, 0.3, 0.4), 0, 1.13, 0, g);
+      box(1.74, 0.22, 0.79, mat(0x8fc7dd, 0.5), 0, 2.32, 0, g);
+      addSign('冰涼飲料', '', 1.3, 0, 2.32, 0.42, g);
+      [-0.42, 0.42].forEach(function (dx) {
+        box(0.76, 1.85, 0.05, mat(0xbfe3f2, 0.2), dx, 1.18, 0.36, g, false);
+        [0.55, 1.05, 1.55].forEach(function (y, row) {
+          box(0.7, 0.04, 0.3, mat(0xffffff, 0.5), dx, y - 0.18, 0.28, g, false);
+          for (var i = 0; i < 3; i++)
+            cyl(0.07, 0.07, 0.3, mat(PK_COLS[(i + row * 3 + (dx > 0 ? 1 : 0)) % PK_COLS.length], 0.4),
+              dx - 0.22 + i * 0.22, y, 0.3, g);
+        });
+        var glass = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.85),
+          new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.18, roughness: 0.05, depthWrite: false }));
+        glass.position.set(dx, 1.18, 0.42); glass.renderOrder = 6; g.add(glass);
+      });
+      box(0.05, 0.55, 0.06, mat(0x7fa8ba, 0.3, 0.7), -0.05, 1.2, 0.44, g);
+      box(0.05, 0.55, 0.06, mat(0x7fa8ba, 0.3, 0.7), 0.05, 1.2, 0.44, g);
+      return g;
+    }
+    // 麵包玻璃櫃：辦公室 pastryCase() 放大改
+    function makeBakery() {
+      var g = new THREE.Group();
+      box(2.5, 0.85, 0.95, mat(0xc98d5a, 0.75), 0, 0.43, 0, g);
+      box(2.6, 0.08, 1.05, mat(0xe8b07d, 0.6), 0, 0.89, 0, g);
+      addSign('現烤麵包', '', 1.5, 0, 0.45, 0.5, g);
+      (function pastryCase() { // 辦公室 pastryCase() 原碼放大
+        var pg = new THREE.Group();
+        pg.position.set(0, 0.93, 0);
+        pg.scale.setScalar(2.05);
+        g.add(pg);
+        box(1.15, 0.05, 0.6, mat(0x23272e, 0.4), 0, 0.03, 0, pg);
+        var glass = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 0.42, 0.6),
+          new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false })
+        );
+        glass.position.set(0, 0.27, 0);
+        glass.renderOrder = 6;
+        pg.add(glass);
+        var pastryCols = [0xd9a05a, 0xb5651d, 0xe8c87a, 0x8a5a2b];
+        for (var i = 0; i < 4; i++) {
+          box(0.2, 0.11, 0.2, mat(pastryCols[i], 0.7), -0.42 + i * 0.28, 0.12, 0.05, pg);
+          cyl(0.07, 0.07, 0.09, mat(pastryCols[(i + 1) % 4], 0.7), -0.42 + i * 0.28, 0.23, -0.1, pg);
+        }
+      })();
+      return g;
+    }
+    // 冰品櫃：冰櫃箱體＋斜玻璃蓋＋冰棒
+    function makeIce() {
+      var g = new THREE.Group();
+      box(2.1, 0.95, 1.0, mat(0xe8f4f8, 0.35, 0.3), 0, 0.48, 0, g);
+      box(2.14, 0.1, 1.04, mat(0xa8ccd8, 0.4), 0, 0.98, 0, g);
+      var lid = box(2.0, 0.05, 0.9, new THREE.MeshPhysicalMaterial(
+        { color: 0xcfeaf8, transparent: true, opacity: 0.35, roughness: 0.08, depthWrite: false }),
+        0, 1.12, -0.05, g, false);
+      lid.rotation.x = -0.18; lid.renderOrder = 6;
+      for (var i = 0; i < 5; i++) {
+        var pop = box(0.16, 0.42, 0.08, mat(PK_COLS[i * 2 % PK_COLS.length], 0.6),
+          -0.72 + i * 0.36, 1.12, 0.08, g);
+        pop.rotation.z = -0.25; pop.rotation.x = -0.3;
+      }
+      addSign('冰品 ❄', '', 1.2, 0, 0.55, 0.53, g);
+      return g;
+    }
+    // 咖啡機台：櫃台＋辦公室 makeEspressoMachine/grinder 改
+    function makeCoffee() {
+      var g = new THREE.Group();
+      box(1.9, 0.92, 0.85, mat(WOOD, 0.75), 0, 0.46, 0, g);
+      box(2.0, 0.07, 0.95, mat(0xe8b07d, 0.6), 0, 0.95, 0, g);
+      addSign('貓掌咖啡', '', 1.3, 0, 0.5, 0.46, g);
+      makeEspressoMachine(-0.35, g, 0.99, -0.08);
+      (function grinder() { // 辦公室 grinder 原碼改位置
+        var gg = new THREE.Group();
+        gg.position.set(0.62, 0.99, -0.12);
+        g.add(gg);
+        box(0.3, 0.52, 0.32, mat(0x23272e, 0.4, 0.5), 0, 0.26, 0, gg);
+        cyl(0.13, 0.1, 0.3, mat(0x4a2f1d, 0.5), 0, 0.67, 0, gg);
+        box(0.2, 0.14, 0.2, mat(0xb9c2cc, 0.3, 0.6), 0, 0.1, 0.2, gg);
+      })();
+      var cup = makeCupMesh(); cup.position.set(0.35, 0.99, 0.25); g.add(cup);
+      return g;
+    }
+    function makePlantFurn() { // 辦公室 plant() 原碼，盆改陶土色
+      var g = plant(0, 0, 1.25);
+      g.children[0].material = mat(0xd98a5a, 0.85);
+      return g;
+    }
+    // 霓虹招牌：吊掛 sign 紋理＋發光邊框
+    function makeSignFurn() {
+      var g = new THREE.Group();
+      box(0.04, 1.1, 0.04, mat(0x8a7a84, 0.5), -0.7, 3.6, 0, g, false);
+      box(0.04, 1.1, 0.04, mat(0x8a7a84, 0.5), 0.7, 3.6, 0, g, false);
+      var frame = box(2.0, 1.05, 0.1, new THREE.MeshStandardMaterial(
+        { color: 0x3a2b3f, roughness: 0.6, emissive: 0xf55a8c, emissiveIntensity: 0.35 }), 0, 2.55, 0, g);
+      frame.userData.neon = true;
+      addSign('MEOW', '24H 營業中', 1.85, 0, 2.55, 0.07, g);
+      return g;
+    }
+    // 休閒桌椅：辦公室 makeTable() 改（圓桌＋杯＋椅子）
+    function makeTableFurn() {
+      var g = new THREE.Group();
+      cyl(0.62, 0.62, 0.06, mat(0xf5efe2, 0.4), 0, 0.73, 0, g);
+      cyl(0.07, 0.07, 0.7, mat(0x3a3f45, 0.5, 0.4), 0, 0.37, 0, g);
+      cyl(0.3, 0.34, 0.05, mat(0x3a3f45, 0.5, 0.4), 0, 0.03, 0, g);
+      var cup = makeCupMesh();
+      cup.position.set(0.22, 0.76, 0.12);
+      cup.scale.setScalar(0.9);
+      g.add(cup);
+      cyl(0.045, 0.06, 0.14, mat(PINK, 0.6), -0.24, 0.83, -0.14, g);
+      [0.4, 2.6, 4.6].forEach(function (a) {
+        var sx = Math.sin(a) * 0.85, sz = Math.cos(a) * 0.85;
+        var ch = new THREE.Group();
+        ch.position.set(sx, 0, sz);
+        ch.rotation.y = Math.atan2(-sx, -sz);
+        g.add(ch);
+        box(0.44, 0.06, 0.44, mat(0x8a6844, 0.7), 0, 0.46, 0, ch);
+        box(0.44, 0.52, 0.06, mat(0x8a6844, 0.7), 0, 0.76, -0.2, ch);
+        box(0.4, 0.1, 0.4, mat(PINK, 0.75), 0, 0.52, 0, ch);
+        box(0.07, 0.44, 0.07, mat(0x54381f, 0.7), 0, 0.22, 0, ch);
+      });
+      return g;
+    }
+    // 貓掌地毯
+    function makeRug() {
+      var g = new THREE.Group();
+      var rug = cyl(1.35, 1.35, 0.035, mat(0xf9c6d4, 0.95), 0, 0.02, 0, g, 36);
+      rug.castShadow = false;
+      cyl(1.08, 1.08, 0.04, mat(0xfdeef2, 0.95), 0, 0.025, 0, g, 36).castShadow = false;
+      cyl(0.34, 0.34, 0.045, mat(PINK, 0.95), 0, 0.03, 0.18, g, 24).castShadow = false;
+      [[-0.5, -0.32], [-0.18, -0.48], [0.18, -0.48], [0.5, -0.32]].forEach(function (p) {
+        cyl(0.15, 0.15, 0.045, mat(PINK, 0.95), p[0], 0.03, p[1], g, 18).castShadow = false;
+      });
+      return g;
+    }
+    // 暖光吊燈：辦公室吊燈改單盞家具
+    var furnLampMats = [];
+    function makeLampFurn() {
+      var g = new THREE.Group();
+      box(0.05, 1.3, 0.05, mat(0x555c66, 0.5), 0, 3.75, 0, g, false);
+      var shadeMat = new THREE.MeshStandardMaterial(
+        { color: 0xf5ead2, roughness: 0.6, emissive: 0xffc46b, emissiveIntensity: 0 });
+      furnLampMats.push(shadeMat);
+      var shade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.36, 6), shadeMat);
+      shade.position.set(0, 2.95, 0);
+      shade.castShadow = true;
+      g.add(shade);
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+      bulb.position.set(0, 2.78, 0);
+      g.add(bulb);
+      var pl = new THREE.PointLight(0xffbe78, 0, 7, 1.6);
+      pl.position.set(0, 2.6, 0);
+      pl.userData.furnLamp = true;
+      g.add(pl);
+      return g;
+    }
+    // 門口立牌：A 字架＋特價牌
+    function makePoster() {
+      var g = new THREE.Group();
+      var legL = box(0.08, 1.5, 0.08, mat(WOOD_D, 0.7), -0.42, 0.72, 0.18, g); legL.rotation.x = 0.28;
+      var legR = box(0.08, 1.5, 0.08, mat(WOOD_D, 0.7), 0.42, 0.72, 0.18, g); legR.rotation.x = 0.28;
+      var back = box(0.08, 1.5, 0.08, mat(WOOD_D, 0.7), 0, 0.72, -0.3, g); back.rotation.x = -0.35;
+      var board = box(1.05, 1.25, 0.06, mat(0xfff8ec, 0.7), 0, 0.85, 0.16, g);
+      board.rotation.x = 0.28;
+      var sign = addSign('今日特價', '買一送一 🍙🥛', 0.95, 0, 0.88, 0.24, g);
+      sign.rotation.x = 0.28;
+      return g;
+    }
+    var FURN_BUILDERS = {
+      counter: makeCounter, shelf: makeShelf, fridge: makeFridge, bakery: makeBakery,
+      ice: makeIce, coffee: makeCoffee, plant: makePlantFurn, sign: makeSignFurn,
+      table: makeTableFurn, rug: makeRug, lamp: makeLampFurn, poster: makePoster
+    };
+    var FURN_RADIUS = { counter: 1.7, shelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
+      plant: 0.7, sign: 1.3, table: 1.3, rug: 1.5, lamp: 0.8, poster: 0.9 };
+
+    // 選中高亮圈
+    var selRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 40),
+      new THREE.MeshBasicMaterial({ color: 0xf0708d, transparent: true, opacity: 0.9,
+        side: THREE.DoubleSide, depthWrite: false }));
+    selRing.rotation.x = -Math.PI / 2;
+    selRing.position.y = 0.04;
+    selRing.renderOrder = 4;
+    selRing.visible = false;
+    scene.add(selRing);
+
+    /* ═══════════ 貓：小窩像素貓 SVG → texture 貼 billboard plane ═══════════ */
+    var texCache = {};
+    function catTexture(svg) {
+      var key = svg.length + ':' + svg.slice(0, 80) + svg.slice(-40);
+      if (texCache[key]) return texCache[key];
+      var tex = new THREE.Texture();
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      var img = new Image();
+      var sized = svg.replace('<svg ', '<svg width="256" height="256" ');
+      var url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }));
+      img.onload = function () { tex.image = img; tex.needsUpdate = true; URL.revokeObjectURL(url); };
+      img.src = url;
+      texCache[key] = tex;
+      return tex;
+    }
+    function textTexture(text, opts2) {
+      var key = 't:' + text + ':' + (opts2 && opts2.name ? 'n' : 'b');
+      if (texCache[key]) return texCache[key];
+      var c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      var g = c.getContext('2d');
+      g.fillStyle = 'rgba(255,255,255,0.96)';
+      g.strokeStyle = '#ffaac0'; g.lineWidth = 7;
+      var r = 34;
+      g.beginPath();
+      g.roundRect(6, 6, 244, 116, r);
+      g.fill(); g.stroke();
+      g.fillStyle = '#5a372d';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold ' + (text.length > 4 ? 40 : 56) + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText(text, 128, 68);
+      var t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      texCache[key] = t;
+      return t;
+    }
+    function makeCat(c) {
+      var g = new THREE.Group();
+      var size = c.size || 1.15;
+      var plane = new THREE.Mesh(new THREE.PlaneGeometry(size, size),
+        new THREE.MeshBasicMaterial({ map: catTexture(c.svg), transparent: true, alphaTest: 0.08 }));
+      plane.position.y = size / 2;
+      g.add(plane);
+      var bub = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45),
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      bub.position.y = size + 0.24;
+      bub.renderOrder = 7;
+      bub.visible = false;
+      g.add(bub);
+      var name = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.38),
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      name.position.y = size + 0.58;
+      name.renderOrder = 7;
+      name.visible = false;
+      g.add(name);
+      g.userData = { plane: plane, bub: bub, name: name, target: new THREE.Vector3(),
+        svgKey: c.svg, bubble: null, nameText: null, phase: Math.random() * 6.28, speed: 2.3 };
+      return g;
+    }
+    function syncCats(cats) {
+      var seen = {};
+      cats.forEach(function (c) {
+        seen[c.key] = true;
+        var w = toWorld(c.x, c.y);
+        var g = catByKey[c.key];
+        if (!g) {
+          g = makeCat(c);
+          if (c.enter) { var e = toWorld(34, 96); g.position.set(e.x, 0, e.z); }
+          else g.position.set(w.x, 0, w.z);
+          catGroup.add(g);
+          catByKey[c.key] = g;
+        }
+        if (g.userData.svgKey !== c.svg) {
+          g.userData.svgKey = c.svg;
+          g.userData.plane.material.map = catTexture(c.svg);
+          g.userData.plane.material.needsUpdate = true;
+        }
+        g.userData.target.set(w.x, 0, w.z);
+        g.userData.speed = c.leave ? 3.6 : 2.3;
+        g.visible = state.mode !== 'arrange' || !!c.always;
+        var bub = c.bubble || null;
+        if (g.userData.bubble !== bub) {
+          g.userData.bubble = bub;
+          g.userData.bub.visible = !!bub;
+          if (bub) { g.userData.bub.material.map = textTexture(bub); g.userData.bub.material.needsUpdate = true; }
+        }
+        var nm = c.name || null;
+        if (g.userData.nameText !== nm) {
+          g.userData.nameText = nm;
+          g.userData.name.visible = !!nm;
+          if (nm) { g.userData.name.material.map = textTexture(nm, { name: true }); g.userData.name.material.needsUpdate = true; }
+        }
+      });
+      Object.keys(catByKey).forEach(function (k) {
+        if (!seen[k]) { catGroup.remove(catByKey[k]); delete catByKey[k]; }
+      });
+    }
+    function syncLayout(layout) {
+      var seen = {};
+      layout.forEach(function (i) {
+        seen[i.id] = true;
+        var g = furnById[i.id];
+        if (!g || g.userData.furnType !== i.type) {
+          if (g) furnGroup.remove(g);
+          var builder = FURN_BUILDERS[i.type];
+          if (!builder) return;
+          g = builder();
+          g.userData.furnId = i.id;
+          g.userData.furnType = i.type;
+          furnGroup.add(g);
+          furnById[i.id] = g;
+        }
+        if (!dragFurn || dragFurn.id !== i.id) {
+          var w = toWorld(i.x, i.y);
+          g.position.set(w.x, 0, w.z);
+        }
+        g.rotation.y = -(i.r || 0) * Math.PI / 180;
+        g.scale.setScalar(i.sc || 1);
+      });
+      Object.keys(furnById).forEach(function (id) {
+        if (!seen[id]) { furnGroup.remove(furnById[id]); delete furnById[id]; }
+      });
+      var sel = state.mode === 'arrange' && state.selId ? furnById[state.selId] : null;
+      selRing.visible = !!sel;
+      if (sel) {
+        selRing.position.x = sel.position.x;
+        selRing.position.z = sel.position.z;
+        var rr = (FURN_RADIUS[sel.userData.furnType] || 1.2) * sel.scale.x;
+        selRing.scale.setScalar(rr);
+      }
+    }
+
+    /* ═══════════ 燈具（辦公室原碼） ═══════════ */
+      var lampShadeMat = new THREE.MeshStandardMaterial({
+        color: 0xf5ead2, roughness: 0.6, emissive: 0xffc46b, emissiveIntensity: 0
+      });
+      var lampLights = [];
+      [[-4.2, -2.6], [0, -2.6], [4.2, -2.6], [-4.2, 2.4], [0, 2.4], [4.2, 2.4]].forEach(function (pos) {
+        box(0.06, 0.5, 0.06, mat(0x555c66, 0.5), pos[0], 4.15, pos[1], scene, false);
+        var shade = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 0.34, 6), lampShadeMat);
+        shade.position.set(pos[0], 3.78, pos[1]);
+        scene.add(shade);
+        var pl = new THREE.PointLight(0xffbe78, 0, 11, 1.6);
+        pl.position.set(pos[0], 3.4, pos[1]);
+        scene.add(pl);
+        lampLights.push(pl);
+      });
+      box(0.07, 1.5, 0.07, mat(0x555c66, 0.5), 6.7, 0.75, 4.35);
+      var standShade = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.36, 6), lampShadeMat);
+      standShade.position.set(6.7, 1.62, 4.35);
+      scene.add(standShade);
+      var standLight = new THREE.PointLight(0xffbe78, 0, 7, 1.6);
+      standLight.position.set(6.7, 1.55, 4.35);
+      scene.add(standLight);
+      lampLights.push(standLight);
+
+
+    /* ═══════════ 光源（辦公室原碼） ═══════════ */
+      var hemi = new THREE.HemisphereLight(0xbfd9f2, 0x8a6844, 0.5);
+      scene.add(hemi);
+      var sun = new THREE.DirectionalLight(0xffe3b3, 1.6);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.left = -14;
+      sun.shadow.camera.right = 14;
+      sun.shadow.camera.top = 14;
+      sun.shadow.camera.bottom = -14;
+      sun.shadow.camera.near = 1;
+      sun.shadow.camera.far = 70;
+      sun.shadow.bias = -0.0004;
+      scene.add(sun);
+      scene.add(sun.target);
+      var moon = new THREE.DirectionalLight(0x8fb4e8, 0);
+      moon.position.set(10, 16, -8);
+      scene.add(moon);
+      scene.add(moon.target);
+
+
+    /* ═══════════ 日夜光影關鍵影格（辦公室原碼，台灣時間） ═══════════ */
+    var lampFactor = 0;
+      var KEYS = [
+        { h: 0.0,  sky: 0x101c33, sunI: 0.0,  sunC: 0xffd9a0, hemiI: 0.14, lamp: 1.0 },
+        { h: 4.8,  sky: 0x101c33, sunI: 0.0,  sunC: 0xffd9a0, hemiI: 0.14, lamp: 1.0 },
+        { h: 6.2,  sky: 0x7d94bd, sunI: 0.25, sunC: 0xffb877, hemiI: 0.3,  lamp: 0.55 },
+        { h: 7.6,  sky: 0xa8c6e6, sunI: 1.15, sunC: 0xffc98f, hemiI: 0.48, lamp: 0.12 },
+        { h: 10.0, sky: 0xbfdcf5, sunI: 1.85, sunC: 0xffe9c4, hemiI: 0.62, lamp: 0.0 },
+        { h: 13.0, sky: 0xc4e2f7, sunI: 2.0,  sunC: 0xfff2d8, hemiI: 0.66, lamp: 0.0 },
+        { h: 16.0, sky: 0xbdd8f2, sunI: 1.7,  sunC: 0xffe3ae, hemiI: 0.58, lamp: 0.0 },
+        { h: 17.8, sky: 0xe8b083, sunI: 1.05, sunC: 0xffab54, hemiI: 0.42, lamp: 0.25 },
+        { h: 19.0, sky: 0x71587f, sunI: 0.22, sunC: 0xff8a4d, hemiI: 0.26, lamp: 0.8 },
+        { h: 20.2, sky: 0x1a2a4a, sunI: 0.0,  sunC: 0xffd9a0, hemiI: 0.15, lamp: 1.0 },
+        { h: 24.0, sky: 0x101c33, sunI: 0.0,  sunC: 0xffd9a0, hemiI: 0.14, lamp: 1.0 }
+      ];
+      var cA = new THREE.Color(), cB = new THREE.Color();
+      function lerpKey(hour) {
+        var i = 0;
+        while (i < KEYS.length - 2 && hour >= KEYS[i + 1].h) i++;
+        var a = KEYS[i], b = KEYS[i + 1];
+        var f = Math.max(0, Math.min(1, (hour - a.h) / (b.h - a.h)));
+        return { a: a, b: b, f: f };
+      }
+      function mixColor(ca, cb, f, out) {
+        cA.setHex(ca); cB.setHex(cb);
+        out.copy(cA).lerp(cB, f);
+        return out;
+      }
+      var skyCol = new THREE.Color(), sunCol = new THREE.Color();
+      function applyLighting(hour) {
+        var k = lerpKey(hour), a = k.a, b = k.b, f = k.f;
+        var sunI = a.sunI + (b.sunI - a.sunI) * f;
+        var hemiI = a.hemiI + (b.hemiI - a.hemiI) * f;
+        var lamp = a.lamp + (b.lamp - a.lamp) * f;
+
+        mixColor(a.sky, b.sky, f, skyCol);
+        scene.background.copy(skyCol);
+        skyMat.color.copy(skyCol);
+        hemi.color.copy(skyCol).lerp(new THREE.Color(0xffffff), 0.35);
+        hemi.intensity = hemiI;
+
+        mixColor(a.sunC, b.sunC, f, sunCol);
+        sun.color.copy(sunCol);
+        sun.intensity = sunI;
+
+        var dayF = Math.max(0, Math.min(1, (hour - 6) / 12));
+        var elev = Math.sin(dayF * Math.PI) * 17 + 3.5;
+        var sunZ = -9 + dayF * 15;
+        sun.position.set(-20, elev, sunZ);
+        sun.target.position.set(4, 0, sunZ * 0.25);
+
+        moon.intensity = (sunI <= 0.01) ? 0.22 : 0.0;
+
+        var beamO = Math.max(0, Math.min(0.34, sunI * 0.21));
+        beamMat.opacity = beamO;
+        beamMat.color.copy(sunCol);
+        var tilt = 0.78 - Math.sin(dayF * Math.PI) * 0.38;
+        beamGroup.children.forEach(function (holder, idx) {
+          holder.rotation.z = -tilt;
+          holder.position.z = westWindows[idx] + (dayF - 0.5) * 1.1;
+        });
+        patchMat.opacity = Math.max(0, Math.min(0.5, sunI * 0.3));
+        patchMat.color.copy(sunCol);
+        sunPatch.position.x = -3.4 + dayF * 5.2;
+        sunPatch.position.z = -1.6 + dayF * 2.6;
+
+        lampFactor = lamp;
+        lampShadeMat.emissiveIntensity = lamp * 1.6;
+        lampLights.forEach(function (pl, i) {
+          pl.intensity = lamp * (i === lampLights.length - 1 ? 5.5 : 9);
+        });
+      }
+
+    function taipeiHour() {
+      try {
+        var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+          .formatToParts(new Date());
+        var v = {};
+        parts.forEach(function (p) { v[p.type] = +p.value; });
+        return (v.hour % 24) + v.minute / 60 + v.second / 3600;
+      } catch (e) { var d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+    }
+
+    /* ═══════════ 標籤投影（辦公室 projectLabel 改容器座標） ═══════════ */
+    var projV = new THREE.Vector3();
+    function project(x, y, h) {
+      var w = toWorld(x, y);
+      projV.set(w.x, h == null ? 2.2 : h, w.z).project(camera);
+      return { x: (projV.x * 0.5 + 0.5) * 100, y: (-projV.y * 0.5 + 0.5) * 100,
+        behind: projV.z > 1 || projV.z < -1 };
+    }
+
+    /* ═══════════ 主迴圈（辦公室 frame 改） ═══════════ */
+    fitCamera();
+    var raf = 0, lastNow = performance.now(), hourCache = taipeiHour(), hourAt = Date.now();
+    var alive = true;
+    function frame(now) {
+      if (!alive) return;
+      raf = requestAnimationFrame(frame);
+      var dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      if (Date.now() - hourAt > 30000) { hourCache = taipeiHour(); hourAt = Date.now(); }
+      applyLighting(hourCache);
+      furnLampMats.forEach(function (m) { m.emissiveIntensity = lampFactor * 1.6; });
+      furnGroup.traverse(function (o) {
+        if (o.isPointLight && o.userData.furnLamp) o.intensity = lampFactor * 5;
+      });
+      var t = now * 0.001;
+      if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
+      Object.keys(catByKey).forEach(function (k) {
+        var g = catByKey[k], u = g.userData;
+        var dx = u.target.x - g.position.x, dz = u.target.z - g.position.z;
+        var dist = Math.hypot(dx, dz);
+        var moving = dist > 0.04;
+        if (moving && !reduceMotion) {
+          var step = Math.min(dist, u.speed * dt);
+          g.position.x += dx / dist * step;
+          g.position.z += dz / dist * step;
+          g.position.y = Math.abs(Math.sin(t * 9 + u.phase)) * 0.09;
+          g.rotation.z = Math.sin(t * 9 + u.phase) * 0.05;
+        } else {
+          if (dist > 0.04) { g.position.x = u.target.x; g.position.z = u.target.z; }
+          g.position.y = reduceMotion ? 0 : Math.sin(t * 2 + u.phase) * 0.02;
+          g.rotation.z = 0;
+        }
+        g.rotation.y = Math.atan2(camera.position.x - g.position.x,
+          camera.position.z - g.position.z); // billboard 面向相機
+      });
+      if (opts.onCameraMove) {
+        var cp = camera.position;
+        if (!frame._cp || Math.abs(cp.x-frame._cp[0])>0.001 || Math.abs(cp.y-frame._cp[1])>0.001 || Math.abs(cp.z-frame._cp[2])>0.001) {
+          frame._cp = [cp.x, cp.y, cp.z];
+          opts.onCameraMove();
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    applyLighting(hourCache);
+    raf = requestAnimationFrame(frame);
+
+    var ro = null;
+    if (window.ResizeObserver) { ro = new ResizeObserver(function () { fitCamera(); }); ro.observe(container); }
+
+    var api = {
+      update: function (s) {
+        if (!alive || !s) return;
+        state = s;
+        syncLayout(s.layout || []);
+        syncCats(s.cats || []);
+      },
+      resetView: resetView,
+      project: project,
+      unmount: function () {
+        if (!alive) return;
+        alive = false;
+        cancelAnimationFrame(raf);
+        if (ro) ro.disconnect();
+        winListeners.forEach(function (w) { window.removeEventListener(w[0], w[1]); });
+        scene.traverse(function (o) {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        });
+        Object.keys(texCache).forEach(function (k) { texCache[k].dispose(); });
+        renderer.dispose();
+        if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
+        if (cur === api) cur = null;
+      }
+    };
+    cur = api;
+    return api;
+  }
+
+  window.Store3D = {
+    mount: mount,
+    update: function (s) { if (cur) cur.update(s); },
+    resetView: function () { if (cur) cur.resetView(); },
+    project: function (x, y, h) { return cur ? cur.project(x, y, h) : null; },
+    unmount: function () { if (cur) cur.unmount(); }
+  };
+})();

@@ -296,6 +296,15 @@ background:
 .stEditBar button{flex:1;min-width:64px;padding:9px 4px;border-radius:12px;border:2px solid #e8c9d4;background:var(--card,#fff);font-weight:900;cursor:pointer;color:#6b4632}
 .stEditBar button.main{background:#f0708d;color:#fff;border-color:#f0708d}
 .stEditBar button.danger{color:#d64560;border-color:#f0b4c0}
+.stScene2.st3d{aspect-ratio:auto;height:520px;background:#9fc6e8}
+#st3dMount{position:absolute;inset:0;z-index:0}
+#st3dMount canvas{display:block}
+.stScene2.st3d #stShelves{position:absolute;inset:0;z-index:3;pointer-events:none;padding:0;display:block}
+.stScene2.st3d .stShelfChip{transform:translate(-50%,-100%);pointer-events:auto;white-space:nowrap}
+.stScene2.st3d.arranging #stShelves{display:none}
+.st3dErr{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:rgba(255,248,238,.94);color:#8a5a1e;font-weight:900;text-align:center;padding:24px}
+.st3dErr button{border:2px solid #f5a05a;background:#fff;border-radius:99px;padding:8px 22px;font-weight:900;color:#8a5a1e;cursor:pointer}
+.st3dLoading{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;text-shadow:0 2px 8px rgba(60,40,60,.6);pointer-events:none}
  }
 `;
 
@@ -310,7 +319,8 @@ App.registerGame({
     const { sprite, esc, SFX } = ctx;
     if(!document.getElementById("stCss")){ const st = document.createElement("style"); st.id = "stCss"; st.textContent = CSS; document.head.appendChild(st); }
     let s = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false;
-    let mode = "open", selId = null, drag = null, cam = {x:0,y:0,z:1};
+    let mode = "open", selId = null, drag = null;
+    let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, offlineMsg = "";
     const me = () => ctx.me.uid;
     const $ = q => el.querySelector(q);
@@ -418,58 +428,73 @@ App.registerGame({
       else { tab = "shop"; s.opened = true; layoutChanged(); ctx.toast("🏪 布置完成，開店營業！"); }
       paintLayout(); paint();
     }
-    function furnZ(i){ const base = i.type==="rug" ? -60 : i.type==="lamp"||i.type==="sign" ? 90 : 10; return base + i.z*3 + Math.round(i.y); }
+    // ----------3D 場景（Store3D：辦公室原碼相機/牆面/家具，貓用像素貓 billboard）----------
+    function catsFor3D(){
+      const cats = [];
+      const counter = s.layout.find(i=>i.type==="counter");
+      if(counter){ const rad = (counter.r||0)*Math.PI/180; // 店員站在收銀台後（依旋轉算背後方向）
+        cats.push({ key:"clerk", svg:sprite(ctx.me.cat,"wave",{hat:myHat,outfit:myOutfit}),
+          x:counter.x + Math.sin(rad)*7, y:counter.y - Math.cos(rad)*10, size:1.55,
+          bubble:"歡迎光臨！", name:ctx.me.name }); }
+      const shelfF = s.layout.filter(i=>SHELF_TYPES.includes(i.type));
+      STAFF_CATS.slice(0,s.staff).forEach((c,i)=>{ const f = shelfF.length ? shelfF[i%shelfF.length] : null;
+        cats.push({ key:"staff"+i, svg:sprite(c[0],"wave"),
+          x:f?Math.min(90,Math.max(6,f.x+9)):10+i*14, y:f?Math.min(92,f.y+9):82, size:1.35, bubble:"上架中…" }); });
+      if(s.petOn && petCat){ const rug = s.layout.find(i=>i.type==="rug");
+        cats.push({ key:"pet", svg:sprite(petCat.color,"loaf"),
+          x:rug?rug.x:46, y:rug?rug.y:84, size:1.25, name:petCat.name }); }
+      guests.forEach((g,i)=>{
+        const f = shelfF.length ? shelfF[i%shelfF.length] : null;
+        let x = f ? Math.min(84,Math.max(6,f.x-8)) : 30, y = f ? Math.min(88,f.y+11) : 56;
+        if(g.stage==="queue" && counter){ x = Math.min(86,Math.max(6,counter.x-13-i*6)); y = Math.min(90,counter.y+7); }
+        if(g.stage==="leave"){ x = 34; y = 96; }
+        cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x, y, size:1.45,
+          bubble:g.sad?"💢":PBY[g.want].e+(g.stage==="pick"?"？":""), name:g.name||null,
+          enter:true, leave:g.stage==="leave" });
+      });
+      return cats;
+    }
+    function push3D(){ if(store3d && s) store3d.update({ mode, selId, layout:s.layout, cats:catsFor3D() }); }
     function paintLayout(){
-      const box = $("#stLayout"), sc = $("#stScene"); if(!box || !sc || !s) return;
+      const sc = $("#stScene"); if(!sc || !s) return;
       sc.classList.toggle("arranging", mode==="arrange");
       const mb = $("#stModeBtn"); if(mb) mb.textContent = mode==="arrange" ? "🏪 開店營業" : "🛋️ 重新布置";
-      box.innerHTML = s.layout.map(i=>`<div class="stFurn ${mode==="arrange"&&i.id===selId?"sel":""}" data-furn="${i.id}"
-        style="left:${i.x}%;top:${i.y}%;width:${(FBY[i.type].w*(0.72+i.y/220)).toFixed(1)}%;z-index:${furnZ(i)};transform:translate(-50%,-50%) rotate(${i.r}deg) scale(${i.sc})">
-        ${mode==="arrange"&&i.id===selId?`<span class="tag">${FBY[i.type].n}</span>`:""}${furnSvg(i.type)}</div>`).join("");
-      if(mode==="arrange") box.querySelectorAll("[data-furn]").forEach(d=>bindDrag(d));
-      const counter = s.layout.find(i=>i.type==="counter"), cel = $("#stCounter");
-      if(counter && cel){ cel.style.left = counter.x+"%"; cel.style.top = counter.y+"%"; cel.style.right = "auto"; cel.style.bottom = "auto";
-        cel.style.transform = "translate(-50%,-92%)"; cel.style.width = (FBY.counter.w*counter.sc)+"%"; }
+      const em = $("#stEmpty"); if(em) em.style.display = s.layout.length ? "none" : "";
+      push3D();
     }
-    function bindDrag(d){
-      d.addEventListener("pointerdown", e=>{
-        if(mode!=="arrange") return;
-        e.preventDefault();
-        const item = s.layout.find(i=>i.id===d.dataset.furn); if(!item) return;
-        selId = item.id;
-        el.querySelectorAll(".stFurn").forEach(x=>x.classList.toggle("sel", x===d));
-        const sc = $("#stScene"), r = sc.getBoundingClientRect();
-        drag = { id:item.id, dx:e.clientX - r.left - item.x/100*r.width, dy:e.clientY - r.top - item.y/100*r.height };
-        try{ d.setPointerCapture(e.pointerId); }catch(err){}
-        SFX.tap && SFX.tap(); paintTab();
-      });
-      d.addEventListener("pointermove", e=>{
-        if(!drag || drag.id!==d.dataset.furn) return;
-        const item = s.layout.find(i=>i.id===drag.id); if(!item) return;
-        const r = $("#stScene").getBoundingClientRect();
-        item.x = Math.round(Math.min(96,Math.max(4,(e.clientX-r.left-drag.dx)/r.width*100))*2)/2;
-        item.y = Math.round(Math.min(97,Math.max(6,(e.clientY-r.top-drag.dy)/r.height*100))*2)/2;
-        d.style.left = item.x+"%"; d.style.top = item.y+"%"; d.style.zIndex = furnZ(item);
-      });
-      const end = ()=>{ if(drag && drag.id===d.dataset.furn){ drag = null; layoutChanged(); paintLayout(); paintTab(); } };
-      d.addEventListener("pointerup", end); d.addEventListener("pointercancel", end);
+    function mount3D(){
+      const box = $("#st3dMount"); if(!box) return;
+      store3d = null; box.innerHTML = "";
+      const loading = document.createElement("div"); loading.className = "st3dLoading";
+      loading.textContent = "🏗️ 3D 店面載入中…"; box.appendChild(loading);
+      const fail = () => { if(!alive || !$("#st3dMount")) return;
+        box.innerHTML = `<div class="st3dErr"><div>😿 3D 店面載入失敗<br><small>網路不穩或瀏覽器不支援 WebGL</small></div><button id="st3dRetry">再試一次</button></div>`;
+        const rb = $("#st3dRetry"); if(rb) rb.addEventListener("click", mount3D); };
+      if(!window.Store3D){ fail(); return; }
+      window.Store3D.mount(box, {
+        onCameraMove(){ if(!store3d) return; // 貨架標籤跟著相機投影走
+          el.querySelectorAll(".stShelfChip[data-fx]").forEach(d=>{
+            const pr = store3d.project(+d.dataset.fx, +d.dataset.fy, 2.45);
+            if(pr && !pr.behind){ d.style.left = Math.min(94,Math.max(6,pr.x))+"%"; d.style.top = Math.min(96,Math.max(4,pr.y))+"%"; d.style.display=""; }
+            else d.style.display = "none"; }); },
+        onSelect(id){ selId = id; paintLayout(); paintTab(); },
+        onDrag(id, x, y, phase){ const item = s.layout.find(i=>i.id===id); if(!item) return;
+          item.x = x; item.y = y; selId = id;
+          if(phase==="end"){ layoutChanged(); paintLayout(); paintTab(); } else push3D(); },
+        onTap(type){ if(mode!=="open") return;
+          if(type==="counter"){ checkout(false); return; }
+          const map = { shelf:["onigiri","fishcan"], fridge:["milk","drink"], bakery:["bread","cake"], ice:["pudding"], coffee:["coffee"] };
+          const ids = (map[type]||[]).filter(id=>PBY[id].lv<=s.lv);
+          const pick = ids.find(id=>s.storage[id]>0 && s.shelf[id]<capOf(s)) || ids[0];
+          if(pick) restock(pick); }
+      }).then(api=>{ if(!alive){ api.unmount(); return; }
+        store3d = api; loading.remove(); push3D(); paint();
+      }).catch(fail);
     }
     function editSel(fn){ const i = s.layout.find(x=>x.id===selId); if(!i){ ctx.toast("先點選一件家具 🐾"); return; } fn(i); layoutChanged(); paintLayout(); paintTab(); }
 
     // ----------畫面 ----------
-    function paintGuests(){
-      const q = $("#stGuests"); if(!q) return;
-      const now = Date.now();
-      const shelfF = s.layout.filter(i=>SHELF_TYPES.includes(i.type));
-      const counter = s.layout.find(i=>i.type==="counter");
-      q.innerHTML = guests.map((g,i)=>{
-        const f = shelfF.length ? shelfF[i%shelfF.length] : null;
-        let x = f ? Math.min(82,Math.max(4,f.x-6)) : 30, y = f ? Math.min(86,f.y+12) : 52;
-        if(g.stage==="queue" && counter){ x = Math.min(84,Math.max(4,counter.x-16-i*4)); y = Math.min(88,counter.y+4); }
-        const left = g.stage==="queue" ? Math.max(0, 1-(now-g.at)/g.pat) : 0;
-        return `<div class="stCat" style="left:${x}%;top:${y}%;width:27%"><span class="bub">${g.sad?"💢":PBY[g.want].e+(g.stage==="pick"?"？":"")}</span>${sprite(g.cat, g.sad?"angry":"happy")}${g.stage==="queue"?`<div class="pat" style="height:4px;background:#f3e2e8;border-radius:2px;overflow:hidden"><i style="display:block;height:100%;background:#f0708d;width:${left*100}%"></i></div>`:""}${g.name?`<div style="font-size:10px;font-weight:800;color:#5a372d;text-shadow:0 1px #fff">${esc(g.name)}</div>`:""}</div>`;
-      }).join("");
-    }
+    function paintGuests(){ push3D(); }
     function paint(){
       if(!s || !$("#stScene")) return;
       $("#stMoney").textContent = s.money.toLocaleString();
@@ -486,8 +511,10 @@ App.registerGame({
       $("#stShelves").innerHTML = unlocked(s).map((p,i)=>{
         const n = s.shelf[p.id], cap = capOf(s), coming = s.orders.filter(o=>o.id===p.id).reduce((a,o)=>a+o.n,0);
         const f = shelfFurn.length ? shelfFurn[i%shelfFurn.length] : null;
-        const [x,y] = f ? [Math.min(88,Math.max(2,f.x-9)), Math.max(14,f.y-9)] : spots[i%spots.length];
-        return `<div class="stShelfChip ${n?"":"empty"}" data-shelf="${p.id}" style="left:${x}%;top:${y}%">${p.e} ${n}/${cap}${s.storage[p.id]?` 倉${s.storage[p.id]}`:""}${coming?` <span class="arr">🚚${coming}</span>`:""}</div>`;
+        const proj = (store3d && f) ? store3d.project(f.x, f.y, 2.45) : null;
+        const [x,y] = proj && !proj.behind ? [Math.min(94,Math.max(6,proj.x)), Math.min(96,Math.max(4,proj.y))]
+          : f ? [Math.min(88,Math.max(2,f.x-9)), Math.max(14,f.y-9)] : spots[i%spots.length];
+        return `<div class="stShelfChip ${n?"":"empty"}" data-shelf="${p.id}" ${f?`data-fx="${f.x}" data-fy="${f.y}"`:""} style="left:${x}%;top:${y}%">${p.e} ${n}/${cap}${s.storage[p.id]?` 倉${s.storage[p.id]}`:""}${coming?` <span class="arr">🚚${coming}</span>`:""}</div>`;
       }).join("");
       el.querySelectorAll("[data-shelf]").forEach(d=>d.addEventListener("click", ()=>restock(d.dataset.shelf)));
       paintGuests(); paintTab();
@@ -589,18 +616,13 @@ App.registerGame({
           <div class="stPill"><span class="ic">$</span><span id="stMoney">0</span><span class="plus">+</span></div>
           <div class="stPill"><span class="ic gem">◆</span><span id="stGem">0</span><span class="plus">+</span></div>
         </div>
-        <div class="stScene2" id="stScene"><div class="stWall"></div><div class="stWin" style="left:5%"></div><div class="stWin" style="left:34%"></div><div class="stDoor"></div><div class="stFloor2"></div><div class="stSignBoard"><span class="stSign2">喵喵便利商店</span></div>
+        <div class="stScene2 st3d" id="stScene"><div id="st3dMount"></div>
           <div class="stFeverPill" id="stFeverPill"></div>
           <div class="stRev" id="stRev"></div>
-          <div class="st24">24H</div>
           <button class="stModeBtn" id="stModeBtn">🛋️ 布置</button>
-          <div id="stWorld"><div id="stLayout"></div>${s.layout.length?"":`<div class="stEmpty">🏗️ 空店面<br>從下方目錄放置<br>收銀台・貨架・冷藏櫃…</div>`}
+          <div class="stEmpty" id="stEmpty" style="display:${s.layout.length?"none":""}">🏗️ 空店面<br>從下方目錄放置<br>收銀台・貨架・冷藏櫃…</div>
           <div id="stShelves"></div>
-          ${STAFF_CATS.slice(0,s.staff).map((c,i)=>`<div class="stCat stStaffCat" style="left:${8+i*15}%;bottom:2%;width:23%"><span class="bub">上架中…</span>${sprite(c[0],"wave")}</div>`).join("")}
-          ${s.petOn && petCat?`<div class="stCat stStaffCat" style="left:42%;bottom:1%;width:24%">${sprite(petCat.color,"loaf")}</div>`:""}
-          <div id="stGuests"></div>
-          ${hasCounter()?`<div class="stCounter2" id="stCounter"><span class="cbub">歡迎光臨！</span><div class="clerk">${sprite(ctx.me.cat,"wave",{hat:myHat,outfit:myOutfit})}</div><div style="font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 3px #7d5027">櫃檯結帳 🧾 ${esc(ctx.me.name)}</div></div>`:""}</div>
-          <div class="stCamBtns"><button id="stCamIn">＋放大</button><button id="stCamOut">－縮小</button><button id="stCamReset">⟲ 重置視角</button></div>
+          <div class="stCamBtns"><button id="stCamReset">⟲ 重置視角</button><button disabled style="opacity:.85">拖曳旋轉・雙指縮放平移</button></div>
         </div>
         <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="background:${n[3]}">${n[1]}</span>${n[2]}</button>`).join("")}</div>
       </div>
@@ -610,29 +632,12 @@ App.registerGame({
         if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); return; }
         if(mode==="arrange") setMode("open");
         tab=b.dataset.tab; paint(); }));
-      const cel2 = $("#stCounter"); if(cel2) cel2.addEventListener("click", ()=>{ if(mode==="open") checkout(false); });
-      // 🎥 3D 空間視角（參考 AI 辦公室）：拖曳空白處平移、雙指/滾輪縮放、重置視角
-      const applyCam = () => { const w = $("#stWorld"); if(w) w.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; };
-      applyCam();
-      $("#stCamIn").addEventListener("click", ()=>{ cam.z = Math.min(2.2, cam.z*1.2); applyCam(); });
-      $("#stCamOut").addEventListener("click", ()=>{ cam.z = Math.max(.65, cam.z/1.2); applyCam(); });
-      $("#stCamReset").addEventListener("click", ()=>{ cam = {x:0,y:0,z:1}; applyCam(); });
-      const scEl = $("#stScene"), ptrs = new Map(); let camDrag = null, pinchD = 0;
-      scEl.addEventListener("pointerdown", e=>{ if(e.target.closest(".stFurn,.stCamBtns,.stModeBtn,.stShelfChip,.stCounter2")) return;
-        ptrs.set(e.pointerId, {x:e.clientX,y:e.clientY});
-        if(ptrs.size===1) camDrag = {x:e.clientX-cam.x, y:e.clientY-cam.y};
-        if(ptrs.size===2){ const a=[...ptrs.values()]; pinchD = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); } });
-      scEl.addEventListener("pointermove", e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-        if(ptrs.size===2){ const a=[...ptrs.values()], d = Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
-          if(pinchD) cam.z = Math.min(2.2, Math.max(.65, cam.z*d/pinchD)); pinchD = d; applyCam(); }
-        else if(camDrag){ cam.x = e.clientX-camDrag.x; cam.y = e.clientY-camDrag.y; applyCam(); } });
-      const ptrEnd = e=>{ ptrs.delete(e.pointerId); if(!ptrs.size){ camDrag = null; pinchD = 0; } };
-      scEl.addEventListener("pointerup", ptrEnd); scEl.addEventListener("pointercancel", ptrEnd);
-      scEl.addEventListener("wheel", e=>{ e.preventDefault(); cam.z = Math.min(2.2, Math.max(.65, cam.z*(e.deltaY<0?1.1:.9))); applyCam(); }, {passive:false});
+      $("#stCamReset").addEventListener("click", ()=>{ if(store3d) store3d.resetView(); });
       $("#stModeBtn").addEventListener("click", ()=>setMode(mode==="arrange"?"open":"arrange"));
+      mount3D();
       paintLayout(); paint();
     }
-
+    // ----------3D 場景（Store3D：辦公室原碼相機/牆面/家具，貓用像素貓 billboard）----------
     async function startGame(){
       try{ const mood = await ctx.getState("mood"); const ms = mood && mood.state;
         if(ms){ const h = ms.hats && ms.hats[me()]; myHat = typeof h==="string" ? (Pix.HATS[h] ? h : null) : (Pix.isQn(ctx.me.cat) ? null : "santa");
@@ -676,7 +681,7 @@ App.registerGame({
     }
     const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s) return;
       const ns = norm(clone(st)); if(st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev)){ s = ns; shell(); } }) : null;
-    this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); save(true); };
+    this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); if(store3d){ store3d.unmount(); store3d = null; } save(true); };
   },
   unmount(){ if(this._stop) this._stop(); }
 });
