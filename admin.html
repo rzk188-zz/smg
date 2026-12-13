@@ -353,7 +353,7 @@ async function loadDetail(uid, box) {
       served: +g('[data-st="served"]').value || 0,
       coinGot: +g('[data-st="coinGot"]').value || 0,
       lv: +g('[data-st="lv"]').value || 1,
-      staff: +g('[data-st="staff"]').value || 0,
+      staffHire: { snow: g('[data-st-staff="snow"]').checked, flower: g('[data-st-staff="flower"]').checked },
       petOn: g('[data-st="petOn"]').checked,
       opened: g('[data-st="opened"]').checked,
       clearOrders: g('[data-st="clearOrders"]').checked,
@@ -393,7 +393,7 @@ async function loadDetail(uid, box) {
       try {
         const zero = Object.fromEntries(STORE_PROD.map(([id]) => [id, 0]));
         await api("store_set", {
-          uid, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staff: 0,
+          uid, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staffHire: { snow: false, flower: false },
           petOn: false, opened: false, clearOrders: true, letters: [],
           shelf: { ...zero }, storage: { ...zero },
           deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
@@ -425,7 +425,7 @@ function storeHtml(s) {
     <div class="row" style="margin-top:6px">
       <label class="small">💰 金錢 <input data-st="money" type="number" min="0" value="${v.money}" style="width:100px;padding:4px 6px"></label>
       <label class="small">店面等級 <select data-st="lv" style="width:auto;padding:4px 6px">${[1,2,3,4,5].map(n => `<option value="${n}" ${v.lv === n ? "selected" : ""}>Lv${n}</option>`).join("")}</select></label>
-      <label class="small">店員貓 <select data-st="staff" style="width:auto;padding:4px 6px">${[0,1,2,3].map(n => `<option value="${n}" ${v.staff === n ? "selected" : ""}>${n} 位</option>`).join("")}</select></label>
+      <span class="small">店員 <label><input type="checkbox" data-st-staff="snow" ${(v.staffHire ? v.staffHire.snow : v.staff >= 1) ? "checked" : ""} style="width:auto"> 小雪（自動上架）</label> <label><input type="checkbox" data-st-staff="flower" ${(v.staffHire ? v.staffHire.flower : v.staff >= 2) ? "checked" : ""} style="width:auto"> 花花（自動結帳）</label></span>
       <label class="small"><input type="checkbox" data-st="petOn" ${v.petOn ? "checked" : ""} style="width:auto"> 🐾 寵物駐店</label>
       <label class="small"><input type="checkbox" data-st="opened" ${v.opened ? "checked" : ""} style="width:auto"> 🏪 已開店營業</label>
     </div>
@@ -445,13 +445,13 @@ function storeHtml(s) {
     <div style="margin-top:8px"><b class="small">熟客任務</b><div class="qgrid">
       ${STORE_REG.map(([id, n]) => `<div class="small">${n}<div class="row"><label>進度 <input data-st-reg="${id}" type="number" min="0" value="${(v.reg || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label><input type="checkbox" data-st-regdone="${id}" ${(v.regDone || {})[id] ? "checked" : ""} style="width:auto"> 已完成</label></div></div>`).join("")}
     </div></div>
-    <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${30 + (v.lv || 1) * 10} 件）</b>
+    <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${[12,18,24,32,40][(v.lv || 1) - 1]} 件）</b>
       <p class="small" style="margin:4px 0">${esc(layoutTxt)}</p>
       <div class="row">
         <button class="btn sub" data-st-layout="preset" style="padding:4px 10px">套用預設布置</button>
         <button class="btn sub" data-st-layout="clear" style="padding:4px 10px">清空布置（變回空店面）</button>
       </div>
-      <p class="small" style="margin:4px 0">進階：直接改布置 JSON（type/x/y/r/sc/z），按下面「儲存便利商店」一起送出；清空或少了收銀台/貨架會自動變未開店。</p>
+      <p class="small" style="margin:4px 0">進階：直接改布置 JSON（type/x/y/r/z），按下面「儲存便利商店」一起送出；清空或少了收銀台/貨架會自動變未開店。</p>
       <textarea data-st="layoutJson" rows="4" style="font-size:12px">${esc(JSON.stringify(v.layout || []))}</textarea>
     </div>
     <div class="row" style="margin-top:8px"><button class="btn mint" data-st-save>💾 儲存便利商店</button><button class="btn danger" data-st-reset>↺ 重置商店</button><span class="small" data-st-msg></span></div>

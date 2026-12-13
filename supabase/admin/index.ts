@@ -159,14 +159,15 @@ function storeView(st: any) {
   return {
     money: num(st.money), total: num(st.total), served: num(st.served),
     lv: Math.min(5, Math.max(1, Math.floor(+st.lv || 1))),
-    staff: Math.min(3, Math.max(0, Math.floor(+st.staff || 0))),
+    staff: Math.min(2, Math.max(0, Math.floor(+st.staff || 0))),
+    staffHire: st.staffHire && typeof st.staffHire === "object" ? { snow: !!st.staffHire.snow, flower: !!st.staffHire.flower } : { snow: (+st.staff || 0) >= 1, flower: (+st.staff || 0) >= 2 },
     petOn: !!st.petOn, opened: !!st.opened,
     shelf: bag(st.shelf), storage: bag(st.storage),
     deco: Object.fromEntries(STORE_DECO.map((id) => [id, !!st.deco?.[id]])),
     letters: Array.isArray(st.letters) ? st.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l)) : [],
     reg: Object.fromEntries(STORE_REG.map((id) => [id, num(st.reg?.[id])])),
     regDone: Object.fromEntries(STORE_REG.map((id) => [id, !!st.regDone?.[id]])),
-    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 80) : [],
+    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40) : [],
     layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
   };
@@ -395,7 +396,7 @@ Deno.serve(async (req) => {
       const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
       const now = Date.now();
       const cur: any = {
-        v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, petOn: false,
+        v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, staffHire: { snow: false, flower: false }, petOn: false,
         shelf: {}, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
         letters: [], feverUntil: 0, lastAt: now, coinDay: "", coinGot: 0, servedMark: 0,
         layout: [], layoutRev: now, opened: false, v2empty: 1, adminRev: now, resetRev: now,
@@ -419,7 +420,13 @@ Deno.serve(async (req) => {
       if (body.total !== undefined) cur.total = clamp(body.total, 999999999);
       if (body.served !== undefined) cur.served = clamp(body.served, 999999999);
       if (body.lv !== undefined) cur.lv = Math.min(5, Math.max(1, Math.floor(+body.lv || 1)));
-      if (body.staff !== undefined) cur.staff = Math.min(3, Math.max(0, Math.floor(+body.staff || 0)));
+      if (body.staffHire && typeof body.staffHire === "object") {
+        cur.staffHire = { snow: !!body.staffHire.snow, flower: !!body.staffHire.flower };
+        cur.staff = (cur.staffHire.snow ? 1 : 0) + (cur.staffHire.flower ? 1 : 0);
+      } else if (body.staff !== undefined) {
+        cur.staff = Math.min(2, Math.max(0, Math.floor(+body.staff || 0)));
+        cur.staffHire = { snow: cur.staff >= 1, flower: cur.staff >= 2 };
+      }
       if (typeof body.petOn === "boolean") cur.petOn = body.petOn;
       if (typeof body.opened === "boolean") cur.opened = body.opened;
       if (body.coinGot !== undefined) cur.coinGot = clamp(body.coinGot, 100000);
@@ -445,10 +452,10 @@ Deno.serve(async (req) => {
       if (body.clearOrders) cur.orders = [];
       if (body.layout !== undefined) {
         if (!Array.isArray(body.layout)) return json({ error: "bad_layout" }, 400);
-        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 80).map((i: any, ix: number) => ({
+        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40).map((i: any, ix: number) => ({
           id: String(i.id || "adm" + ix), type: i.type,
           x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
-          r: ((+i.r || 0) % 360 + 360) % 360, sc: Math.min(1.7, Math.max(0.5, +i.sc || 1)), z: Math.floor(+i.z || 0),
+          r: ((+i.r || 0) % 360 + 360) % 360, sc: 1, z: Math.floor(+i.z || 0),
         }));
         cur.layoutRev = Date.now();
         // 布置被清空或少了收銀台/貨架就不能營業，跟遊戲內規則一致
