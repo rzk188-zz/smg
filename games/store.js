@@ -240,7 +240,10 @@ background:
 .stExp{height:14px;background:rgba(20,70,80,.55);border-radius:99px;overflow:hidden;position:relative;margin-top:2px}
 .stExp i{display:block;height:100%;background:#78e6a0}
 .stExp span{position:absolute;inset:0;font-size:10px;text-align:center;line-height:14px}
-.stPill{background:rgba(255,255,255,.96);color:#5a3c28;border-radius:99px;padding:4px 10px 4px 5px;font-weight:900;display:flex;align-items:center;gap:5px;font-size:15px}
+.stPill{background:rgba(255,255,255,.96);color:#5a3c28;border-radius:16px;padding:3px 9px 3px 5px;font-weight:900;display:flex;align-items:center;gap:5px;font-size:15px;flex:none}
+.stPill .meta{display:flex;flex-direction:column;line-height:1.05}
+.stPill .lab{font-size:10px;font-weight:800;color:#9a7a84;letter-spacing:.5px;white-space:nowrap}
+.stPill .val{font-size:15px;white-space:nowrap}
 .stPill .ic{width:24px;height:24px;border-radius:50%;background:#ffcd4b;border:2px solid #c88c1e;color:#965f0a;text-align:center;line-height:21px;font-size:14px}
 .stPill .gem{background:#f55a8c;border-color:#c83264;color:#fff;border-radius:6px;transform:rotate(45deg);width:18px;height:18px;line-height:16px;font-size:11px;margin:0 3px}
 .stPill .plus{width:20px;height:20px;border-radius:50%;background:#5ad282;color:#fff;text-align:center;line-height:19px}
@@ -722,8 +725,8 @@ App.registerGame({
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv">Lv<b id="stLvN">${s.lv}</b></div>
           <div class="stTitle"><b>喵喵便利商店</b><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
-          <div class="stPill" title="店裡的錢"><span class="ic">$</span><span id="stMoney">0</span></div>
-          <div class="stPill" title="累計已服務客人數"><span class="ic gem">◆</span><span id="stGem">0</span></div>
+          <div class="stPill" title="金錢：店裡的錢"><span class="ic">$</span><span class="meta"><span class="lab">金錢</span><span class="val" id="stMoney">0</span></span></div>
+          <div class="stPill" title="累計客人：累計已服務客人數"><span class="ic gem">◆</span><span class="meta"><span class="lab">累計客人</span><span class="val" id="stGem">0</span></span></div>
         </div>
         <div class="stScene2 st3d" id="stScene"><div id="st3dMount"></div>
           <div class="stFeverPill" id="stFeverPill"></div>
