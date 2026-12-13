@@ -509,13 +509,14 @@ function validOutfit(o){
 function outfitAnchor(c, kind, xm){
   const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
   const dy = (lie || curl) && !xm ? (isBd(c) ? 5 : c === "pj" ? 4 : 0) : 0;   // 壽星/睡衣貓趴著時頭上小帽子補的列數
-  if(isQn(c) && lie) return { cx:19.5, eyeY:8.6, neckCx:19, neckY:11.8, clothCx:8.5, clothY:10.4, mul:.7, clothSx:1.05, clothSy:.85, lie:true };
-  if(isQn(c) && curl) return { cx:8.5, eyeY:8.8, neckCx:8, neckY:11.6, clothCx:14.2, clothY:7.6, mul:.7, clothSx:.95, clothSy:.85, lie:true, glassMul:.82 };
+  const qdy = xm ? -3 : 0;   // 女王戴選的帽子時冰晶皇冠拿掉，裁切後整隻貓上移 3 格，服飾錨點要跟著上移
+  if(isQn(c) && lie) return { cx:19.5, eyeY:8.6+qdy, neckCx:19, neckY:11.8+qdy, clothCx:8.5, clothY:10.4+qdy, mul:.7, clothSx:1.05, clothSy:.85, lie:true };
+  if(isQn(c) && curl) return { cx:8.5, eyeY:8.8+qdy, neckCx:8, neckY:11.6+qdy, clothCx:14.2, clothY:7.6+qdy, mul:.7, clothSx:.95, clothSy:.85, lie:true, glassMul:.82 };
   if(lie) return { cx:21.5, eyeY:7.6+dy, neckCx:21.5, neckY:11.6+dy, clothCx:10, clothY:10.2+dy, mul:.72, clothSx:1.05, clothSy:.85, lie:true };
   if(curl) return { cx:10.5, eyeY:7.5+dy, neckCx:8, neckY:11.4+dy, clothCx:16, clothY:7.4+dy, mul:.72, clothSx:.95, clothSy:.85, lie:true, glassMul:.82 };
   if(isPc(c)) return { cx:23, eyeY:14.6, neckY:24.6, clothY:27, mul:1.9, clothSy:.9 };
   if(isBd(c)) return { cx:14, eyeY:12.6, neckY:20.2, clothY:21.6, mul:1.12, clothSy:.85 };
-  if(isQn(c)) return { cx:14.5, eyeY:9.4, neckY:15.6, clothY:17.6, mul:1, clothSy:.85 };
+  if(isQn(c)) return { cx:14.5, eyeY:8.8+qdy, neckY:15.6+qdy, clothY:16.9+qdy, mul:1, clothSy:.85 };
   if(c === "pj") return { cx:12.5, eyeY:7.4, neckY:15.2, clothY:16.2, mul:1, clothSy:.85 };
   return { cx:12.5, eyeY:7.2, neckY:13.4, clothY:14.8, mul:1, clothSy:.88 };
 }
