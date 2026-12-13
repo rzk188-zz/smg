@@ -374,6 +374,41 @@ async function loadDetail(uid, box) {
       stSave.disabled = false;
     }
   });
+  const stReset = box.querySelector("[data-st-reset]");
+  if (stReset) stReset.addEventListener("click", async () => {
+    if (!confirm("確定要重置這個小窩的便利商店嗎？\n\n布置、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
+    stReset.disabled = true;
+    try {
+      await api("store_reset", { uid });
+      say("[data-st-msg]", '<span class="ok">商店已重置，回到空店面</span>');
+      loadDetail(uid, box);
+    } catch (e) {
+      if (e.message !== "bad_action") {
+        say("[data-st-msg]", '<span class="err">' + esc(e.message) + "</span>");
+        stReset.disabled = false;
+        return;
+      }
+      // 後台函式還沒重新部署到有 store_reset 的版本：先用既有 store_set 把全部欄位寫回初始值，
+      // 按鈕不用等重新部署就能用；重新部署後會走上面的完整重置（含狂熱/重置標記）。
+      try {
+        const zero = Object.fromEntries(STORE_PROD.map(([id]) => [id, 0]));
+        await api("store_set", {
+          uid, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staff: 0,
+          petOn: false, opened: false, clearOrders: true, letters: [],
+          shelf: { ...zero, milk: 6, bread: 6, onigiri: 6 }, storage: { ...zero },
+          deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
+          reg: Object.fromEntries(STORE_REG.map(([id]) => [id, 0])),
+          regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, false])),
+          layout: [],
+        });
+        say("[data-st-msg]", '<span class="ok">商店已重置，回到空店面</span>');
+        loadDetail(uid, box);
+      } catch (e2) {
+        say("[data-st-msg]", '<span class="err">' + esc(e2.message === "bad_action" ? "後台函式還沒更新，請重新部署 admin 函式" : e2.message) + "</span>");
+        stReset.disabled = false;
+      }
+    }
+  });
 }
 
 
@@ -419,7 +454,8 @@ function storeHtml(s) {
       <p class="small" style="margin:4px 0">進階：直接改布置 JSON（type/x/y/r/sc/z），按下面「儲存便利商店」一起送出；清空或少了收銀台/貨架會自動變未開店。</p>
       <textarea data-st="layoutJson" rows="4" style="font-size:12px">${esc(JSON.stringify(v.layout || []))}</textarea>
     </div>
-    <div class="row" style="margin-top:8px"><button class="btn mint" data-st-save>💾 儲存便利商店</button><span class="small" data-st-msg></span></div>
+    <div class="row" style="margin-top:8px"><button class="btn mint" data-st-save>💾 儲存便利商店</button><button class="btn danger" data-st-reset>↺ 重置商店</button><span class="small" data-st-msg></span></div>
+    <p class="small" style="margin:4px 0">重置商店會清空這個小窩的布置與全部進度，回到空店面初始狀態（開店基金 $3,000），不能復原。</p>
   </div>`;
 }
 

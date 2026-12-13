@@ -387,6 +387,26 @@ Deno.serve(async (req) => {
       return json({ ok: true, bday: md });
     }
 
+    if (a === "store_reset") {
+      // 重置整個小窩的便利商店：清空布置與全部進度，回到空店面初始狀態（與 games/store.js resetStore / norm(null) 一致）。
+      const uid = String(body.uid || "");
+      const m = await memberOf(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      const { data: row } = await supabase.from("game_state").select("state, version").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
+      const now = Date.now();
+      const cur: any = {
+        v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, petOn: false,
+        shelf: { milk: 6, bread: 6, onigiri: 6 }, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
+        letters: [], feverUntil: 0, lastAt: now, coinDay: "", coinGot: 0, servedMark: 0,
+        layout: [], layoutRev: now, opened: false, v2empty: 1, adminRev: now, resetRev: now,
+      };
+      // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
+      const { error } = await supabase.from("game_state").upsert(
+        { couple_id: m.couple_id, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
+        { onConflict: "couple_id,game" });
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, store: storeView(cur) });
+    }
     if (a === "store_set") {
       // 便利商店是小窩共用存檔：用任一成員 uid 找到小窩，整份欄位覆寫（沒給的欄位保留原值）。
       const uid = String(body.uid || "");
