@@ -509,15 +509,15 @@ function validOutfit(o){
 function outfitAnchor(c, kind, xm){
   const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
   const dy = (lie || curl) && !xm ? (isBd(c) ? 5 : c === "pj" ? 4 : 0) : 0;   // 壽星/睡衣貓趴著時頭上小帽子補的列數
-  if(isQn(c) && lie) return { cx:19, eyeY:7.4, neckCx:17, neckY:10.8, clothCx:8.5, clothY:10.4, mul:.7, clothSx:1.05, clothSy:.85, lie:true };
-  if(isQn(c) && curl) return { cx:7.5, eyeY:7.4, neckCx:6, neckY:10.6, clothCx:14.2, clothY:7.6, mul:.7, clothSx:.95, clothSy:.85, lie:true };
-  if(lie) return { cx:21.5, eyeY:7.6+dy, neckCx:19, neckY:10.8+dy, clothCx:10, clothY:10.2+dy, mul:.72, clothSx:1.05, clothSy:.85, lie:true };
-  if(curl) return { cx:8.5, eyeY:7.6+dy, neckCx:6.5, neckY:10.6+dy, clothCx:16, clothY:7.4+dy, mul:.72, clothSx:.95, clothSy:.85, lie:true };
+  if(isQn(c) && lie) return { cx:19.5, eyeY:8.6, neckCx:19, neckY:11.8, clothCx:8.5, clothY:10.4, mul:.7, clothSx:1.05, clothSy:.85, lie:true };
+  if(isQn(c) && curl) return { cx:8.5, eyeY:8.8, neckCx:8, neckY:11.6, clothCx:14.2, clothY:7.6, mul:.7, clothSx:.95, clothSy:.85, lie:true, glassMul:.82 };
+  if(lie) return { cx:21.5, eyeY:7.6+dy, neckCx:21.5, neckY:11.6+dy, clothCx:10, clothY:10.2+dy, mul:.72, clothSx:1.05, clothSy:.85, lie:true };
+  if(curl) return { cx:10.5, eyeY:7.5+dy, neckCx:8, neckY:11.4+dy, clothCx:16, clothY:7.4+dy, mul:.72, clothSx:.95, clothSy:.85, lie:true, glassMul:.82 };
   if(isPc(c)) return { cx:23, eyeY:14.6, neckY:24.6, clothY:27, mul:1.9, clothSy:.9 };
   if(isBd(c)) return { cx:14, eyeY:12.6, neckY:20.2, clothY:21.6, mul:1.12, clothSy:.85 };
-  if(isQn(c)) return { cx:14.5, eyeY:11.6, neckY:17.8, clothY:19.2, mul:1, clothSy:.85 };
-  if(c === "pj") return { cx:12.5, eyeY:8.6, neckY:15.2, clothY:16.2, mul:1, clothSy:.85 };
-  return { cx:12.5, eyeY:7.6, neckY:13.4, clothY:14.8, mul:1, clothSy:.88 };
+  if(isQn(c)) return { cx:14.5, eyeY:9.4, neckY:15.6, clothY:17.6, mul:1, clothSy:.85 };
+  if(c === "pj") return { cx:12.5, eyeY:7.4, neckY:15.2, clothY:16.2, mul:1, clothSy:.85 };
+  return { cx:12.5, eyeY:7.2, neckY:13.4, clothY:14.8, mul:1, clothSy:.88 };
 }
 function outfitDraw(def, cx, topY, mul, sx, sy){
   const gw = Math.max(...def.rows.map(r => r.length)), k = def.w * mul / gw;
@@ -530,8 +530,8 @@ function outfitOverlay(svg, c, kind, outfit, xm){
   const a = outfitAnchor(c, kind, xm);
   let g = "";
   if(o.clothes) g += outfitDraw(OUTFITS.clothes[o.clothes], a.clothCx || a.cx, a.clothY, a.mul, a.clothSx, a.clothSy);
-  if(o.neck) g += outfitDraw(OUTFITS.neck[o.neck], a.neckCx || a.cx, a.neckY, a.mul * (a.lie ? .8 : 1));
-  if(o.glasses) g += outfitDraw(OUTFITS.glasses[o.glasses], a.cx, a.eyeY, a.mul);
+  if(o.neck) g += outfitDraw(OUTFITS.neck[o.neck], a.neckCx || a.cx, a.neckY, a.mul * (a.lie ? .55 : 1));
+  if(o.glasses) g += outfitDraw(OUTFITS.glasses[o.glasses], a.cx, a.eyeY, a.mul * (a.glassMul || 1));
   return svg.replace("<svg ", '<svg style="overflow:visible" ').replace(/<\/svg>\s*$/, g + "</svg>");
 }
 function sprite(c, kind, opts){
