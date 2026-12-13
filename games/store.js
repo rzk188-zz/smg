@@ -30,6 +30,93 @@ const REGULARS = [
 ];
 const GUEST_CATS = ["orange","white","calico","black","gray","cow","siamese","tabby","milktea","blue","pink","star","pj"];
 const LETTERS = ["M","E","O","W"];
+
+// ----------自由布置：家具目錄（高清插畫風 SVG，與範例圖同色系）----------
+const FURN = [
+  { type:"shelf",   n:"零食貨架", cost:300, w:30 },
+  { type:"fridge",  n:"飲料冷藏櫃", cost:600, w:26 },
+  { type:"bakery",  n:"麵包玻璃櫃", cost:700, w:34 },
+  { type:"ice",     n:"冰品櫃",   cost:500, w:30 },
+  { type:"coffee",  n:"咖啡機台", cost:800, w:26 },
+  { type:"counter", n:"結帳櫃檯", cost:0,   w:34 },
+  { type:"plant",   n:"盆栽",     cost:150, w:16 },
+  { type:"sign",    n:"霓虹招牌", cost:450, w:26 },
+  { type:"table",   n:"休閒桌椅", cost:400, w:28 },
+  { type:"rug",     n:"貓掌地毯", cost:200, w:36 },
+  { type:"lamp",    n:"暖光吊燈", cost:350, w:18 },
+  { type:"poster",  n:"門口立牌", cost:180, w:18 },
+];
+const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
+const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
+let furnSeq = 0;
+const furnId = () => "f"+Date.now().toString(36)+(furnSeq++);
+function defaultLayout(){ return [
+  { id:"counter", type:"counter", x:81, y:84, r:0, sc:1, z:5 },
+  { id:"d-shelf", type:"shelf",   x:16, y:38, r:0, sc:1, z:2 },
+  { id:"d-fridge",type:"fridge",  x:15, y:62, r:0, sc:1, z:3 },
+  { id:"d-bakery",type:"bakery",  x:82, y:44, r:0, sc:1, z:2 },
+  { id:"d-plant", type:"plant",   x:90, y:22, r:0, sc:.8, z:1 },
+  { id:"d-rug",   type:"rug",     x:46, y:88, r:0, sc:1, z:0 },
+];}
+function furnSvg(t){
+  const pk = (x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${c}"/><rect x="${x+2}" y="${y+3}" width="${w-4}" height="4" rx="2" fill="rgba(255,255,255,.55)"/>`;
+  const cols = ["#f28b82","#fbbc04","#7fc97f","#6ec3df","#b388eb","#ef6f9c","#ffd166","#57a773"];
+  const rowPk = (y,n,x0=14,w=11,gap=3)=>Array.from({length:n},(_,i)=>pk(x0+i*(w+gap),y,w,15,cols[i%cols.length])).join("");
+  const shadow = `<ellipse cx="60" cy="90" rx="46" ry="6" fill="rgba(90,50,30,.25)"/>`;
+  const wood = "#b07a45", woodD = "#8a5a2e";
+  switch(t){
+  case "shelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="8" y="6" width="104" height="82" rx="6" fill="${wood}"/><rect x="13" y="11" width="94" height="72" rx="4" fill="#fdf3e3"/>
+    ${rowPk(15,6)}<rect x="13" y="32" width="94" height="5" fill="${woodD}"/>${rowPk(40,6)}<rect x="13" y="57" width="94" height="5" fill="${woodD}"/>${rowPk(65,6)}
+    <rect x="8" y="6" width="104" height="10" rx="5" fill="#f78fb0"/><text x="60" y="14" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食・飲料</text></svg>`;
+  case "fridge": return `<svg viewBox="0 0 120 96">${shadow}<rect x="22" y="4" width="76" height="86" rx="8" fill="#dfeef5" stroke="#9fc4d4" stroke-width="3"/>
+    <rect x="28" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/><rect x="62" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/>
+    ${[20,38,56].map(y=>rowPk(y,2,32,9,4)+rowPk(y,2,66,9,4)).join("")}
+    <rect x="56" y="30" width="3" height="26" rx="1.5" fill="#7fa8ba"/><rect x="61" y="30" width="3" height="26" rx="1.5" fill="#7fa8ba"/>
+    <rect x="22" y="78" width="76" height="12" rx="6" fill="#8fc7dd"/><circle cx="60" cy="84" r="4" fill="#fff"/></svg>`;
+  case "bakery": return `<svg viewBox="0 0 120 96">${shadow}<rect x="6" y="52" width="108" height="36" rx="6" fill="#c98d5a"/><rect x="6" y="52" width="108" height="9" rx="4" fill="#e8b07d"/>
+    <path d="M12 52 L20 18 Q60 8 100 18 L108 52 Z" fill="rgba(210,240,250,.55)" stroke="#a8ccd8" stroke-width="3"/>
+    ${[30,52,74].map(x=>`<ellipse cx="${x}" cy="42" rx="11" ry="7" fill="#e8a34c"/><path d="M${x-8} 40 q8-6 16 0" stroke="#b96f24" stroke-width="2.5" fill="none"/>`).join("")}
+    ${[40,64,88].map(x=>`<circle cx="${x}" cy="28" r="7" fill="#f0bc6e"/><circle cx="${x}" cy="28" r="3" fill="#fff3dd"/>`).join("")}
+    <rect x="18" y="66" width="84" height="14" rx="4" fill="#a96f3f"/><text x="60" y="76" font-size="9" font-weight="900" fill="#ffe9c9" text-anchor="middle">現烤麵包</text></svg>`;
+  case "ice": return `<svg viewBox="0 0 120 96">${shadow}<path d="M10 34 L110 34 L104 88 L16 88 Z" fill="#e8f4f8" stroke="#a8ccd8" stroke-width="3"/>
+    <path d="M10 34 Q60 18 110 34 L106 48 Q60 34 14 48 Z" fill="rgba(190,230,245,.8)" stroke="#a8ccd8" stroke-width="2.5"/>
+    ${[26,44,62,80].map((x,i)=>`<rect x="${x}" y="26" width="11" height="20" rx="5" fill="${cols[i*2]}" transform="rotate(-14 ${x} 36)"/>`).join("")}
+    <rect x="34" y="60" width="52" height="16" rx="8" fill="#f78fb0"/><text x="60" y="71" font-size="10" font-weight="900" fill="#fff" text-anchor="middle">冰品 ❄</text></svg>`;
+  case "coffee": return `<svg viewBox="0 0 120 96">${shadow}<rect x="14" y="58" width="92" height="30" rx="6" fill="${wood}"/><rect x="14" y="58" width="92" height="8" rx="4" fill="#e8b07d"/>
+    <rect x="34" y="14" width="52" height="44" rx="8" fill="#5a4a42"/><rect x="40" y="20" width="40" height="16" rx="4" fill="#8fd8e8"/>
+    <circle cx="50" cy="46" r="4" fill="#f55a8c"/><circle cx="63" cy="46" r="4" fill="#ffcd4b"/><circle cx="76" cy="46" r="4" fill="#7fc97f"/>
+    <rect x="54" y="52" width="12" height="8" fill="#3a2f2a"/><path d="M50 66 h20 l-3 12 h-14 Z" fill="#fff"/><path d="M70 69 q8 2 0 7" stroke="#fff" stroke-width="3" fill="none"/>
+    <text x="60" y="31" font-size="9" font-weight="900" fill="#24505c" text-anchor="middle">貓掌咖啡</text></svg>`;
+  case "counter": return `<svg viewBox="0 0 120 96">${shadow}<rect x="6" y="44" width="108" height="44" rx="7" fill="#c98d5a"/><rect x="2" y="38" width="116" height="13" rx="6" fill="#e8b07d" stroke="#a96f3f" stroke-width="2"/>
+    <rect x="16" y="60" width="38" height="20" rx="4" fill="#a96f3f"/><rect x="66" y="60" width="38" height="20" rx="4" fill="#a96f3f"/>
+    <rect x="74" y="14" width="34" height="26" rx="5" fill="#4a3a32"/><rect x="78" y="18" width="26" height="15" rx="3" fill="#a8e6b0"/><text x="91" y="29" font-size="9" font-weight="900" fill="#245c33" text-anchor="middle">$128</text>
+    <rect x="84" y="40" width="14" height="6" fill="#4a3a32"/>${pk(18,20,13,18,"#ef6f9c")}${pk(36,22,11,16,"#ffd166")}
+    <circle cx="60" cy="70" r="9" fill="#f78fb0"/><text x="60" y="74" font-size="10" text-anchor="middle">🐾</text></svg>`;
+  case "plant": return `<svg viewBox="0 0 120 96">${shadow}<path d="M60 58 C40 40 34 22 40 6 C54 16 60 34 60 52 C60 34 68 14 84 6 C88 26 78 46 62 58Z" fill="#57a773"/>
+    <path d="M60 58 C48 46 30 42 20 46 C30 58 48 62 60 58 C74 62 92 56 100 44 C86 40 70 46 60 58Z" fill="#7fc97f"/>
+    <path d="M42 60 h36 l-5 28 h-26 Z" fill="#d98a5a"/><rect x="39" y="56" width="42" height="9" rx="4" fill="#b96f3f"/></svg>`;
+  case "sign": return `<svg viewBox="0 0 120 96"><rect x="14" y="16" width="92" height="52" rx="14" fill="#3a2b3f" stroke="#f78fb0" stroke-width="4"/>
+    <text x="60" y="42" font-size="17" font-weight="900" fill="#ffb4d0" text-anchor="middle" style="text-shadow:0 0 8px #f55a8c">MEOW</text>
+    <text x="60" y="60" font-size="11" font-weight="900" fill="#ffe28a" text-anchor="middle">24H 營業中</text>
+    <line x1="38" y1="0" x2="38" y2="16" stroke="#8a7a84" stroke-width="3"/><line x1="82" y1="0" x2="82" y2="16" stroke="#8a7a84" stroke-width="3"/></svg>`;
+  case "table": return `<svg viewBox="0 0 120 96">${shadow}<ellipse cx="60" cy="44" rx="34" ry="15" fill="#fff3dd" stroke="#d9b48f" stroke-width="3"/>
+    <rect x="56" y="52" width="8" height="30" fill="${woodD}"/><ellipse cx="60" cy="84" rx="18" ry="5" fill="${woodD}"/>
+    <path d="M48 38 h16 l-2 9 h-12 Z" fill="#f78fb0"/><circle cx="74" cy="40" r="7" fill="#f0bc6e"/><circle cx="74" cy="40" r="3" fill="#fff3dd"/>
+    <rect x="8" y="52" width="22" height="8" rx="4" fill="#8fc7dd"/><rect x="12" y="60" width="5" height="22" fill="#6ea8bd"/><rect x="22" y="60" width="5" height="22" fill="#6ea8bd"/>
+    <rect x="90" y="52" width="22" height="8" rx="4" fill="#f9a8c0"/><rect x="94" y="60" width="5" height="22" fill="#d98aa5"/><rect x="104" y="60" width="5" height="22" fill="#d98aa5"/></svg>`;
+  case "rug": return `<svg viewBox="0 0 120 96"><ellipse cx="60" cy="52" rx="54" ry="34" fill="#f9c6d4"/><ellipse cx="60" cy="52" rx="44" ry="26" fill="#fdeef2"/>
+    <ellipse cx="60" cy="58" rx="15" ry="11" fill="#f78fb0"/>${[38,52,68,82].map((x,i)=>`<ellipse cx="${x}" cy="${38+(i%2)*4}" rx="7" ry="9" fill="#f78fb0"/>`).join("")}</svg>`;
+  case "lamp": return `<svg viewBox="0 0 120 96"><line x1="60" y1="0" x2="60" y2="26" stroke="#8a7a84" stroke-width="3"/>
+    <path d="M34 52 Q60 22 86 52 L78 58 L42 58 Z" fill="#e8a0a8" stroke="#c97b87" stroke-width="2.5"/>
+    <circle cx="60" cy="60" r="9" fill="#ffe9a8"/><ellipse cx="60" cy="74" rx="30" ry="12" fill="rgba(255,220,150,.45)"/></svg>`;
+  case "poster": return `<svg viewBox="0 0 120 96">${shadow}<path d="M34 88 L48 14 L84 14 L96 88 L84 88 L76 30 L54 30 L46 88Z" fill="${woodD}"/>
+    <rect x="44" y="16" width="44" height="52" rx="5" fill="#fff8ec" stroke="#d9b48f" stroke-width="3"/>
+    <text x="66" y="34" font-size="12" font-weight="900" fill="#e64664" text-anchor="middle">今日特價</text>
+    <text x="66" y="52" font-size="16" text-anchor="middle">🍙🥛</text><text x="66" y="64" font-size="9" font-weight="800" fill="#8a6a74" text-anchor="middle">買一送一</text></svg>`;
+  default: return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="24" width="72" height="56" rx="10" fill="#f6e8ee"/></svg>`;
+  }
+}
+
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（不明文存放）
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
@@ -39,12 +126,18 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, layoutRev:0 }, st);
   PROD.forEach(p=>{ s.shelf[p.id] = Math.max(0, Math.floor(s.shelf[p.id]||0)); s.storage[p.id] = Math.max(0, Math.floor(s.storage[p.id]||0)); });
   if(!st.shelf) { s.shelf.milk = 6; s.shelf.bread = 6; s.shelf.onigiri = 6; }   // 新店開張先上架一點
   s.lv = Math.min(5, Math.max(1, s.lv||1)); s.staff = Math.min(3, Math.max(0, s.staff||0));
   s.orders = Array.isArray(s.orders) ? s.orders.filter(o=>o && PBY[o.id]) : [];
   s.letters = Array.isArray(s.letters) ? s.letters.filter(l=>LETTERS.includes(l)) : [];
+  s.layoutRev = Math.max(0, +s.layoutRev || 0);
+  s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
+    id:String(i.id||furnId()), type:i.type,
+    x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
+    r:((+i.r||0)%360+360)%360, sc:Math.min(1.7,Math.max(.5,+i.sc||1)), z:Math.floor(+i.z||0) })) : defaultLayout();
+  if(!s.layout.some(i=>i.type==="counter")) s.layout.push({ id:"counter", type:"counter", x:81, y:84, r:0, sc:1, z:5 });
   return s;
 }
 const capOf = s => 10 + (s.lv-1)*6;
@@ -142,7 +235,7 @@ background:
 .stPill .ic{width:24px;height:24px;border-radius:50%;background:#ffcd4b;border:2px solid #c88c1e;color:#965f0a;text-align:center;line-height:21px;font-size:14px}
 .stPill .gem{background:#f55a8c;border-color:#c83264;color:#fff;border-radius:6px;transform:rotate(45deg);width:18px;height:18px;line-height:16px;font-size:11px;margin:0 3px}
 .stPill .plus{width:20px;height:20px;border-radius:50%;background:#5ad282;color:#fff;text-align:center;line-height:19px}
-.stScene2{position:relative;aspect-ratio:640/1080;background-size:cover;background-position:center top;overflow:hidden}
+.stScene2{position:relative;aspect-ratio:640/1080;background-image:var(--stbg);background-size:cover;background-position:center top;background-repeat:no-repeat;overflow:hidden}
 .stSign2{position:absolute;left:58.7%;top:6.2%;transform:translate(-50%,-50%);color:#fff;font-weight:900;font-size:clamp(17px,5.4vw,26px);letter-spacing:2px;text-shadow:2px 2px 0 rgba(190,70,105,.8),-1px -1px 0 rgba(190,70,105,.5);white-space:nowrap;z-index:2}
 .st24{position:absolute;left:84%;top:9.5%;background:#ffc440;border:2px solid #fff;border-radius:8px;color:#78500a;font-weight:900;padding:0 7px;font-size:13px;z-index:2}
 .stFeverPill{position:absolute;left:8px;top:8px;z-index:3;background:rgba(255,255,255,.94);border:2px solid #ffb4c3;border-radius:99px;padding:3px 10px;display:flex;gap:4px;align-items:center;font-weight:900;color:#e64664;font-size:13px}
@@ -163,6 +256,24 @@ background:
 .stCounter2 .clerk{width:78%;margin:0 auto}
 .stCounter2 .clerk svg{width:100%}
 .stCounter2 .cbub{background:#fff;border:2px solid #ffaac0;border-radius:99px;font-weight:900;color:#dc4670;font-size:12px;padding:1px 6px;display:inline-block}
+
+.stModeBtn{position:absolute;right:8px;top:44px;z-index:8;border:2px solid #f5a05a;background:rgba(255,248,238,.96);color:#8a5a1e;font-weight:900;border-radius:99px;padding:5px 13px;cursor:pointer;box-shadow:0 4px 10px rgba(120,70,40,.3);font-size:14px}
+.stFurn{position:absolute;transform-origin:center;filter:drop-shadow(0 7px 6px rgba(90,50,30,.3));pointer-events:none}
+.stFurn svg{width:100%;display:block}
+.stScene2.arranging{background-image:linear-gradient(rgba(240,112,141,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(240,112,141,.16) 1px,transparent 1px),var(--stbg);background-size:10% 6.25%,10% 6.25%,cover;background-position:0 0,0 0,center top;background-repeat:repeat,repeat,no-repeat}
+.stScene2.arranging .stFurn{pointer-events:auto;cursor:grab;touch-action:none;outline:2px dashed rgba(240,112,141,.55);outline-offset:2px;border-radius:12px}
+.stScene2.arranging .stFurn.sel{outline:3px solid #f0708d;filter:drop-shadow(0 10px 10px rgba(200,60,100,.45))}
+.stScene2.arranging .stFurn .tag{position:absolute;left:50%;top:-14px;transform:translateX(-50%);background:#f0708d;color:#fff;font-size:11px;font-weight:900;border-radius:99px;padding:1px 8px;white-space:nowrap;pointer-events:none}
+.stScene2.arranging #stGuests,.stScene2.arranging .stStaffCat,.stScene2.arranging #stShelves,.stScene2.arranging .stCounter2{display:none}
+.stPal{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.stPal button{border:2px solid #f0d7c8;background:#fff8ee;border-radius:14px;padding:5px 2px 6px;cursor:pointer;font-weight:800;color:#6b4632;font-size:12px}
+.stPal button svg{width:100%;height:46px}
+.stPal button small{display:block;color:#b97a00}
+.stPal button:disabled{opacity:.4}
+.stEditBar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.stEditBar button{flex:1;min-width:64px;padding:9px 4px;border-radius:12px;border:2px solid #e8c9d4;background:var(--card,#fff);font-weight:900;cursor:pointer;color:#6b4632}
+.stEditBar button.main{background:#f0708d;color:#fff;border-color:#f0708d}
+.stEditBar button.danger{color:#d64560;border-color:#f0b4c0}
  }
 `;
 
@@ -177,6 +288,7 @@ App.registerGame({
     const { sprite, esc, SFX } = ctx;
     if(!document.getElementById("stCss")){ const st = document.createElement("style"); st.id = "stCss"; st.textContent = CSS; document.head.appendChild(st); }
     let s = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, saveT = 0, dirty = false;
+    let mode = "open", selId = null, drag = null;
     let myHat = null, myOutfit = null, petCat = null, offlineMsg = "";
     const me = () => ctx.me.uid;
     const $ = q => el.querySelector(q);
@@ -187,7 +299,7 @@ App.registerGame({
     async function save(now){
       if(!dirty && !now) return; dirty = false;
       const snap = clone(s); snap.lastAt = Date.now();
-      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()) return undefined; snap.owner = me(); return snap; });
+      try{ const ns = await ctx.update("store", st => { const cur = norm(st); if(cur.layoutRev > snap.layoutRev){ snap.layout = cur.layout; snap.layoutRev = cur.layoutRev; } if(cur.total > snap.total && cur.lastAt > snap.lastAt - 4000 && st && st.owner && st.owner !== me()) return undefined; snap.owner = me(); return snap; });
         if(ns) s = norm(clone(ns)); }catch(e){}
     }
     const mark = () => { dirty = true; if(Date.now()-saveT > 6000){ saveT = Date.now(); save(); } };
@@ -213,7 +325,7 @@ App.registerGame({
 
     // ----------客人模擬 ----------
     function spawnGuest(){
-      if(!alive || !s || guests.length >= 6) return;
+      if(!alive || !s || mode==="arrange" || guests.length >= 6) return;
       const pool = unlocked(s).filter(p=>s.shelf[p.id]>0);
       const reg = REGULARS.find(r=>!s.regDone[r.id] && (s.reg[r.id]||0) < r.goal && PBY[r.want].lv<=s.lv && Math.random()<.16);
       const partner = ctx.partner && ctx.partner();
@@ -271,6 +383,53 @@ App.registerGame({
       paint();
     }
 
+
+    // ----------自由布置模式 ----------
+    const layoutChanged = () => { s.layoutRev = Date.now(); dirty = true; save(true); };
+    function setMode(m){
+      mode = m; selId = null;
+      if(m==="arrange"){ tab = "arrange"; ctx.toast("🛋️ 布置模式：拖曳家具移動，點選後可旋轉/縮放/移除", 3600); }
+      else { tab = "shop"; layoutChanged(); ctx.toast("🏪 布置存好了，開始營業！"); }
+      paintLayout(); paint();
+    }
+    function furnZ(i){ const base = i.type==="rug" ? -60 : i.type==="lamp"||i.type==="sign" ? 90 : 10; return base + i.z*3 + Math.round(i.y); }
+    function paintLayout(){
+      const box = $("#stLayout"), sc = $("#stScene"); if(!box || !sc || !s) return;
+      sc.classList.toggle("arranging", mode==="arrange");
+      const mb = $("#stModeBtn"); if(mb) mb.textContent = mode==="arrange" ? "🏪 完成布置" : "🛋️ 自由布置";
+      box.innerHTML = s.layout.map(i=>`<div class="stFurn ${mode==="arrange"&&i.id===selId?"sel":""}" data-furn="${i.id}"
+        style="left:${i.x}%;top:${i.y}%;width:${FBY[i.type].w}%;z-index:${furnZ(i)};transform:translate(-50%,-50%) rotate(${i.r}deg) scale(${i.sc})">
+        ${mode==="arrange"&&i.id===selId?`<span class="tag">${FBY[i.type].n}</span>`:""}${furnSvg(i.type)}</div>`).join("");
+      if(mode==="arrange") box.querySelectorAll("[data-furn]").forEach(d=>bindDrag(d));
+      const counter = s.layout.find(i=>i.type==="counter"), cel = $("#stCounter");
+      if(counter && cel){ cel.style.left = counter.x+"%"; cel.style.top = counter.y+"%"; cel.style.right = "auto"; cel.style.bottom = "auto";
+        cel.style.transform = "translate(-50%,-92%)"; cel.style.width = (FBY.counter.w*counter.sc)+"%"; }
+    }
+    function bindDrag(d){
+      d.addEventListener("pointerdown", e=>{
+        if(mode!=="arrange") return;
+        e.preventDefault();
+        const item = s.layout.find(i=>i.id===d.dataset.furn); if(!item) return;
+        selId = item.id;
+        el.querySelectorAll(".stFurn").forEach(x=>x.classList.toggle("sel", x===d));
+        const sc = $("#stScene"), r = sc.getBoundingClientRect();
+        drag = { id:item.id, dx:e.clientX - r.left - item.x/100*r.width, dy:e.clientY - r.top - item.y/100*r.height };
+        try{ d.setPointerCapture(e.pointerId); }catch(err){}
+        SFX.tap && SFX.tap(); paintTab();
+      });
+      d.addEventListener("pointermove", e=>{
+        if(!drag || drag.id!==d.dataset.furn) return;
+        const item = s.layout.find(i=>i.id===drag.id); if(!item) return;
+        const r = $("#stScene").getBoundingClientRect();
+        item.x = Math.round(Math.min(96,Math.max(4,(e.clientX-r.left-drag.dx)/r.width*100))*2)/2;
+        item.y = Math.round(Math.min(97,Math.max(6,(e.clientY-r.top-drag.dy)/r.height*100))*2)/2;
+        d.style.left = item.x+"%"; d.style.top = item.y+"%"; d.style.zIndex = furnZ(item);
+      });
+      const end = ()=>{ if(drag && drag.id===d.dataset.furn){ drag = null; layoutChanged(); paintLayout(); paintTab(); } };
+      d.addEventListener("pointerup", end); d.addEventListener("pointercancel", end);
+    }
+    function editSel(fn){ const i = s.layout.find(x=>x.id===selId); if(!i){ ctx.toast("先點選一件家具 🐾"); return; } fn(i); layoutChanged(); paintLayout(); paintTab(); }
+
     // ----------畫面 ----------
     function paintGuests(){
       const q = $("#stGuests"); if(!q) return;
@@ -292,10 +451,13 @@ App.registerGame({
       const expPct = Math.min(100, (s.served%100));
       $("#stExpBar").style.width = expPct + "%";
       $("#stExpTxt").textContent = `經驗 ${s.served} 位客人`;
+      if(mode==="arrange"){ paintTab(); return; }
       const spots = [[6,30],[6,44],[38,22],[62,22],[84,30],[84,44],[38,34],[62,34]];
+      const shelfFurn = s.layout.filter(i=>SHELF_TYPES.includes(i.type));
       $("#stShelves").innerHTML = unlocked(s).map((p,i)=>{
         const n = s.shelf[p.id], cap = capOf(s), coming = s.orders.filter(o=>o.id===p.id).reduce((a,o)=>a+o.n,0);
-        const [x,y] = spots[i%spots.length];
+        const f = shelfFurn.length ? shelfFurn[i%shelfFurn.length] : null;
+        const [x,y] = f ? [Math.min(88,Math.max(2,f.x-9)), Math.max(14,f.y-9)] : spots[i%spots.length];
         return `<div class="stShelfChip ${n?"":"empty"}" data-shelf="${p.id}" style="left:${x}%;top:${y}%">${p.e} ${n}/${cap}${s.storage[p.id]?` 倉${s.storage[p.id]}`:""}${coming?` <span class="arr">🚚${coming}</span>`:""}</div>`;
       }).join("");
       el.querySelectorAll("[data-shelf]").forEach(d=>d.addEventListener("click", ()=>restock(d.dataset.shelf)));
@@ -309,8 +471,56 @@ App.registerGame({
       SFX.place ? SFX.place() : SFX.select(); mark(); paint();
     }
     function paintTab(){
-      el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
+      el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
       const box = $("#stTab"); if(!box) return;
+      if(mode==="arrange"){
+        const sel = s.layout.find(i=>i.id===selId);
+        box.innerHTML = `<div class="stHint">🛋️ 自由布置：拖曳家具到喜歡的位置，點選後可旋轉、縮放、複製或移除。布置會存檔同步給對方。</div>`
+          + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
+              <button data-ed="big">＋ 放大</button><button data-ed="small">－ 縮小</button>
+              <button data-ed="front">⬆ 移到最前</button><button data-ed="dup">⧉ 複製</button>
+              <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
+              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°）</div>`
+            : `<div class="stHint">點一件家具開始編輯，或從下面新增 👇（目前 ${s.layout.length}/40 件）</div>`)
+          + `<div class="stPal">${FURN.filter(f=>f.type!=="counter").map(f=>
+              `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=40?"disabled":""}>${furnSvg(f.type)}${f.n}<small>$${f.cost}</small></button>`).join("")}</div>
+             <div class="stEditBar"><button data-ed="reset">↺ 恢復預設布置</button><button data-ed="clear" class="danger">清空裝飾（退款）</button>
+             <button data-ed="done" class="main">🏪 完成，開始營業</button></div>`;
+        box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
+          const f = FBY[b.dataset.add];
+          if(s.layout.length>=40){ ctx.toast("家具太多了，先移除一些"); return; }
+          if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
+          s.money -= f.cost;
+          const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1 };
+          s.layout.push(item); selId = item.id;
+          SFX.place ? SFX.place() : SFX.select(); layoutChanged(); paintLayout(); paint();
+        }));
+        box.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click", ()=>{
+          const k = b.dataset.ed;
+          if(k==="done"){ setMode("open"); return; }
+          if(k==="reset"){ s.layout = defaultLayout(); selId = null; layoutChanged(); paintLayout(); paint(); ctx.toast("↺ 已恢復預設布置"); return; }
+          if(k==="clear"){ const refund = s.layout.filter(i=>i.type!=="counter").reduce((a,i)=>a+FBY[i.type].cost,0);
+            s.layout = s.layout.filter(i=>i.type==="counter"); s.money += refund; selId = null;
+            layoutChanged(); paintLayout(); paint(); ctx.toast(`🧹 清空了，退款 $${refund}`); return; }
+          editSel(i=>{
+            if(k==="rotL") i.r = (i.r+345)%360;
+            else if(k==="rotR") i.r = (i.r+15)%360;
+            else if(k==="big") i.sc = Math.min(1.7, Math.round((i.sc+.1)*10)/10);
+            else if(k==="small") i.sc = Math.max(.5, Math.round((i.sc-.1)*10)/10);
+            else if(k==="front") i.z = Math.max(0,...s.layout.map(x=>x.z))+1;
+            else if(k==="dup"){ const f = FBY[i.type];
+              if(i.type==="counter"){ ctx.toast("櫃檯只能有一座，可以拖曳搬位置"); return; }
+              if(s.layout.length>=40 || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
+              s.money -= f.cost;
+              const c = { ...i, id:furnId(), x:Math.min(92,i.x+7), y:Math.min(94,i.y+5), z:Math.max(0,...s.layout.map(x=>x.z))+1 };
+              s.layout.push(c); selId = c.id; }
+            else if(k==="del"){ if(i.type==="counter"){ ctx.toast("櫃檯不能移除，可以拖曳搬位置 🐾"); return; }
+              s.money += FBY[i.type].cost; s.layout = s.layout.filter(x=>x.id!==i.id); selId = null; }
+          });
+          SFX.tap && SFX.tap();
+        }));
+        return;
+      }
       if(tab==="order"){
         box.innerHTML = `<div class="stHint">訂貨後貨車約 8 秒送到倉庫，再點貨架上架（店員會自動上架）</div>` + unlocked(s).map(p=>
           `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>進價 $${p.cost}・售價 $${p.price}・倉庫 ${s.storage[p.id]}・貨架 ${s.shelf[p.id]}/${capOf(s)}</small></div>
@@ -345,29 +555,36 @@ App.registerGame({
       }
     }
     function shell(){
-      const nav = [["order","箱","訂貨","#f58c46"],["up","家","布置","#46bea f".replace(" ","")],["up","貓","店員","#5aa5eb"],["reg","星","任務","#a582eb"],["shop","書","圖鑑","#f06e96"]];
+      const nav = [["order","箱","訂貨","#f58c46"],["arrange","家","布置","#46beaf"],["up","貓","店員","#5aa5eb"],["reg","星","任務","#a582eb"],["shop","書","圖鑑","#f06e96"]];
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv">Lv<b id="stLvN">${s.lv}</b></div>
           <div class="stTitle"><b>喵喵便利商店</b><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
           <div class="stPill"><span class="ic">$</span><span id="stMoney">0</span><span class="plus">+</span></div>
           <div class="stPill"><span class="ic gem">◆</span><span id="stGem">0</span><span class="plus">+</span></div>
         </div>
-        <div class="stScene2" id="stScene" style="background-image:url(${ST_BG})">
+        <div class="stScene2" id="stScene" style="--stbg:url(${ST_BG})">
           <div class="stFeverPill" id="stFeverPill"></div>
           <div class="stRev" id="stRev"></div>
           <div class="stSign2">喵喵便利商店</div><div class="st24">24H</div>
+          <button class="stModeBtn" id="stModeBtn">🛋️ 自由布置</button>
+          <div id="stLayout"></div>
           <div id="stShelves"></div>
-          ${STAFF_CATS.slice(0,s.staff).map((c,i)=>`<div class="stCat" style="left:${8+i*15}%;bottom:2%;width:23%"><span class="bub">上架中…</span>${sprite(c[0],"wave")}</div>`).join("")}
-          ${s.petOn && petCat?`<div class="stCat" style="left:42%;bottom:1%;width:24%">${sprite(petCat.color,"loaf")}</div>`:""}
+          ${STAFF_CATS.slice(0,s.staff).map((c,i)=>`<div class="stCat stStaffCat" style="left:${8+i*15}%;bottom:2%;width:23%"><span class="bub">上架中…</span>${sprite(c[0],"wave")}</div>`).join("")}
+          ${s.petOn && petCat?`<div class="stCat stStaffCat" style="left:42%;bottom:1%;width:24%">${sprite(petCat.color,"loaf")}</div>`:""}
           <div id="stGuests"></div>
           <div class="stCounter2" id="stCounter"><span class="cbub">歡迎光臨！</span><div class="clerk">${sprite(ctx.me.cat,"wave",{hat:myHat,outfit:myOutfit})}</div><div style="font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 3px #7d5027">櫃檯結帳 🧾 ${esc(ctx.me.name)}</div></div>
         </div>
         <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="background:${n[3]}">${n[1]}</span>${n[2]}</button>`).join("")}</div>
       </div>
       <div id="stTab" style="margin-top:8px"></div></div>`;
-      el.querySelectorAll(".stNav button").forEach(b=>b.addEventListener("click", ()=>{ tab=b.dataset.tab; SFX.tap && SFX.tap(); paint(); }));
-      $("#stCounter").addEventListener("click", ()=>checkout(false));
-      paint();
+      el.querySelectorAll(".stNav button").forEach(b=>b.addEventListener("click", ()=>{
+        SFX.tap && SFX.tap();
+        if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); return; }
+        if(mode==="arrange") setMode("open");
+        tab=b.dataset.tab; paint(); }));
+      $("#stCounter").addEventListener("click", ()=>{ if(mode==="open") checkout(false); });
+      $("#stModeBtn").addEventListener("click", ()=>setMode(mode==="arrange"?"open":"arrange"));
+      paintLayout(); paint();
     }
 
     async function startGame(){
@@ -411,7 +628,7 @@ App.registerGame({
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     }
     const un = ctx.onState ? ctx.onState("store", st => { if(!alive || !st || !s) return;
-      const ns = norm(clone(st)); if(ns.total > s.total && st.owner && st.owner !== me()){ s = ns; shell(); } }) : null;
+      const ns = norm(clone(st)); if(st.owner && st.owner !== me() && (ns.total > s.total || ns.layoutRev > s.layoutRev)){ s = ns; shell(); } }) : null;
     this._stop = () => { alive = false; if(timer) clearInterval(timer); if(un) un(); save(true); };
   },
   unmount(){ if(this._stop) this._stop(); }
