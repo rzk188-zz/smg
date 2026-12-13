@@ -1329,8 +1329,7 @@ const App = (function(){
   // 我現在能傳的貼圖（有壽星貓的話，生日貼圖排最前面）
   function bdStkCol(){ return Pix.isBd(me.cat) ? +me.cat.slice(2) : BD.cols.length ? BD.cols[0] : (ctx.testAll() ? 1 : 0); }
   function myStk(){
-    const col = bdStkCol(), base = STICKERS.map(x=>[x[0], x[2]]);
-    return col ? BD_STK.map(b=>[`bd:${b[0]}:${col}`, b[2], 1]).concat(base) : base;
+    return STICKERS.map(x=>[x[0], x[2]]);
   }
   function stickerHtml(id, cat){
     const L = stkLook(id); if(L && L.bd) return bdStkHtml(L.bd, L.col);
@@ -3099,7 +3098,7 @@ const App = (function(){
     }
     box.innerHTML = `<div class="svGift">${sprite(Pix.isBd(me.cat) ? me.cat : "bd" + (BD.cols[0]||1), BD.can ? "love" : "happy")}<div><b>${bdTxt(BD.md)}</b><small>${BD.can ? esc(bdWhen()) + (BD.got ? "・今年的壽星貓領過囉" : "") : "生日前後 7 天可以挑一隻壽星貓"}</small></div></div>
       ${BD.can && !BD.got ? `<button class="btn" id="bdPick">挑一隻壽星貓</button>` : ""}
-      <div class="k">已收集 ${n} / 9 隻壽星貓${n ? "，有壽星貓就能傳專屬的會動生日貼圖" : ""}。生日填錯的話，可以寫信給負責人幫你改。</div>`;
+      <div class="k">已收集 ${n} / 9 隻壽星貓${n ? "" : ""}。生日填錯的話，可以寫信給負責人幫你改。</div>`;
     const pb = box.querySelector("#bdPick"); if(pb) pb.addEventListener("click", ()=>{ SFX.select(); bdClaim(false); });
   }
 
