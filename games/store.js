@@ -292,6 +292,7 @@ background:
 .stPauseBtn{position:absolute;right:8px;top:84px;z-index:8;border:2px solid #e8a13a;background:rgba(255,244,220,.97);color:#8a5a00;font-weight:900;border-radius:99px;padding:5px 13px;cursor:pointer;box-shadow:0 4px 10px rgba(120,70,40,.3);font-size:14px}
 .stPauseBtn.on{background:#f0708d;border-color:#d94f73;color:#fff}
 .stPausedSign{position:absolute;left:50%;top:52px;transform:translateX(-50%) rotate(-3deg);z-index:7;background:#fff8ee;border:3px solid #e8a13a;color:#8a5a00;font-weight:900;font-size:18px;border-radius:14px;padding:6px 20px;box-shadow:0 8px 18px rgba(120,70,40,.35);pointer-events:none;white-space:nowrap}
+.stScene2.paused .stModeBtn{display:none!important}
 .stModeBtn{position:absolute;right:8px;top:44px;z-index:8;border:2px solid #f5a05a;background:rgba(255,248,238,.96);color:#8a5a1e;font-weight:900;border-radius:99px;padding:5px 13px;cursor:pointer;box-shadow:0 4px 10px rgba(120,70,40,.3);font-size:14px}
 .stFurn{position:absolute;transform-origin:center;filter:drop-shadow(0 7px 6px rgba(90,50,30,.3));pointer-events:none}
 .stFurn svg{width:100%;display:block}
@@ -522,6 +523,7 @@ App.registerGame({
     function paintLayout(){
       const sc = $("#stScene"); if(!sc || !s) return;
       sc.classList.toggle("arranging", mode==="arrange");
+      sc.classList.toggle("paused", !!s.paused); // 暫停營業：上方開店營業/重新布置按鈕完全消失
       const mb = $("#stModeBtn"); if(mb){ mb.textContent = mode==="arrange" ? "🏪 開店營業" : "🛋️ 重新布置";
         mb.style.display = s.paused ? "none" : ""; } // 暫停營業時不顯示重新布置按鈕
       const pb = $("#stPauseBtn"); if(pb){ pb.textContent = s.paused ? "▶ 恢復營業" : "⏸ 暫停營業"; pb.classList.toggle("on", !!s.paused);
@@ -611,6 +613,8 @@ App.registerGame({
     }
     function paint(){
       if(!s || !$("#stScene")) return;
+      $("#stScene").classList.toggle("paused", !!s.paused);
+      const mb0 = $("#stModeBtn"); if(mb0) mb0.style.display = s.paused ? "none" : "";
       $("#stMoney").textContent = s.money.toLocaleString();
       $("#stLvN").textContent = s.lv;
       $("#stGem").textContent = s.served;
