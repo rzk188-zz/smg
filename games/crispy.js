@@ -894,14 +894,18 @@ App.registerGame({
     function drawPhoto(c, it, bx, dy0){
       const photo = PHOTOS[it.id];
       if(!it.t.photo || !photo || !photo.complete || !photo.naturalWidth) return;
+      const pix = it.t.a === "sushi";   // 壽司是 96 像素圖：不平滑、挖碎塊對齊像素格，邊緣才不會糊
       const pw = G * cs, ph = pw * photo.naturalHeight / photo.naturalWidth, px = cx - pw / 2 + bx, py = fy - ph / 2 + dy0;
       if(PC.width !== photo.naturalWidth || PC.height !== photo.naturalHeight){ PC.width = photo.naturalWidth; PC.height = photo.naturalHeight; }
       PCX.setTransform(1, 0, 0, 1, 0, 0); PCX.globalCompositeOperation = "source-over"; PCX.clearRect(0, 0, PC.width, PC.height); PCX.drawImage(photo, 0, 0);
       const ayTop = G / 2 - (ph / cs) / 2, cw = PC.width / G, ch = PC.height / (ph / cs);
-      const pix = it.t.a === "sushi";   // 壽司是 96 像素圖：不平滑、挖碎塊對齊像素格，邊緣才不會糊
       PCX.globalCompositeOperation = "destination-out"; PCX.fillStyle = isPack(it) ? "rgba(0,0,0,.8)" : "rgba(0,0,0,1)";   // 包裝不撕開：碎掉的地方變半透明，餡爆在包裝裡；壽司等非包裝款碎掉就整塊露出餡
+      const hole = (ax, ay) => { const x0 = Math.round(ax * cw), x1 = Math.round((ax + 1) * cw), y0 = Math.round((ay - ayTop) * ch), y1 = Math.round((ay + 1 - ayTop) * ch); PCX.fillRect(x0, y0, x1 - x0, y1 - y0); };
       it.pl.forEach(p => { if(!p.broken) return; for(const k of p.cells){ const ax = k % G, ay = (k - ax) / G;
-        if(pix){ const x0 = Math.round(ax * cw), x1 = Math.round((ax + 1) * cw), y0 = Math.round((ay - ayTop) * ch), y1 = Math.round((ay + 1 - ayTop) * ch); PCX.fillRect(x0, y0, x1 - x0, y1 - y0); }
+        if(pix){ hole(ax, ay);
+          // 圖比外殼格子大一圈（兩側各多約 2.5 格）：碎掉時把周圍沒有外殼格子的圖也一起挖掉，不然捏爆後會殘留一截圖
+          for(let dy = -3; dy <= 3; dy++) for(let dx = -3; dx <= 3; dx++){ const x2 = ax + dx, y2 = ay + dy;
+            if(x2 < 0 || y2 < 0 || x2 >= G || y2 >= G || it.own[y2 * G + x2] < 0) hole(x2, y2); } }
         else PCX.fillRect(ax * cw - .5, (ay - ayTop) * ch - .5, cw + 1, ch + 1); } });
       PCX.globalCompositeOperation = "source-over";
       const so = it.so, N = pix ? PC.width : 54, off = [];   // 像素圖一條一像素切，變形時像素不被切一半
@@ -910,7 +914,9 @@ App.registerGame({
         off.push(n ? [ox / n * cs, oy / n * cs] : [0, 0]); }
       c.imageSmoothingEnabled = !pix;
       for(let i = 0; i < N; i++){ const sx = i * PC.width / N, dx = px + i * pw / N;
-        c.drawImage(PC, sx, 0, PC.width / N + 1, PC.height, dx + off[i][0], py + off[i][1], pw / N + 1, ph); }
+        if(pix){ const dx0 = Math.round(dx + off[i][0]), dx1 = Math.round(px + (i + 1) * pw / N + off[i][0]);   // 切條不重疊：重疊的 1px 會被拖進碎掉的洞裡變殘留圖
+          c.drawImage(PC, i, 0, 1, PC.height, dx0, Math.round(py + off[i][1]), Math.max(1, dx1 - dx0), Math.round(ph)); }
+        else c.drawImage(PC, sx, 0, PC.width / N + 1, PC.height, dx + off[i][0], py + off[i][1], pw / N + 1, ph); }
       // 碎掉的地方蓋一層透明包裝的光澤（只有包裝系列：餡在包裝裡面、包裝還在）
       if(isPack(it)) it.pl.forEach(p => { if(!p.broken) return; for(const k of p.cells){ const ax = k % G, ay = (k - ax) / G;
         const x0 = cx + (ax - G / 2) * cs + bx + (so ? so.ox[k] * cs : 0), y0 = fy + (ay - G / 2) * cs + dy0 + (so ? so.oy[k] * cs : 0);
