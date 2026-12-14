@@ -1040,15 +1040,17 @@ background:
 .stLetters{letter-spacing:3px;font-weight:800}
 
 .stWrap{border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(120,70,60,.3);background:#fff8ee}
-.stHud{background:linear-gradient(#2f7f8c,#3d9aa5);color:#fff;display:flex;align-items:center;gap:6px;padding:7px 8px}
-.stLv{width:44px;height:44px;flex:none;border-radius:50%;background:#ffcd4b;border:3px solid #fff;color:#8c5a0a;text-align:center;font-weight:900;line-height:1.05;padding-top:4px;font-size:12px}
+.stHud{background:linear-gradient(#2f7f8c,#3d9aa5);color:#fff;display:flex;align-items:center;gap:8px;padding:8px}
+.stLv{width:44px;height:44px;flex:none;border-radius:50%;background:#ffcd4b;border:3px solid #fff;color:#8c5a0a;text-align:center;font-weight:900;line-height:1.05;padding-top:4px;font-size:12px;box-sizing:border-box}
 .stLv b{font-size:19px;display:block}
-.stTitle{flex:1;min-width:0}
-.stTitle>b{display:block;font-size:15px;letter-spacing:1px;line-height:1.2}
-.stExp{height:14px;background:rgba(20,70,80,.55);border-radius:99px;overflow:hidden;position:relative;margin-top:2px}
-.stExp i{display:block;height:100%;background:#78e6a0}
-.stExp span{position:absolute;inset:0;font-size:10px;text-align:center;line-height:14px}
-.stPill{background:rgba(255,255,255,.96);color:#5a3c28;border-radius:16px;padding:3px 9px 3px 5px;font-weight:900;display:flex;align-items:center;gap:5px;font-size:15px;flex:none}
+.stTitle{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.stTitle>b{display:block;align-self:flex-start;max-width:100%;box-sizing:border-box;font-size:15px;letter-spacing:1px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stExp{min-height:16px;background:rgba(20,70,80,.55);border-radius:10px;overflow:hidden;position:relative}
+.stExp i{display:block;position:absolute;left:0;top:0;bottom:0;background:#78e6a0}
+.stExp span{position:relative;display:block;font-size:10px;text-align:center;line-height:14px;padding:2px 6px;box-sizing:border-box}
+.stPills{margin-left:auto;flex:none;min-width:132px;display:flex;flex-direction:column;gap:5px}
+.stPill{width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);color:#5a3c28;border-radius:16px;padding:3px 10px 3px 5px;font-weight:900;display:flex;align-items:center;gap:6px;font-size:15px}
+@media(max-width:360px){.stHud{gap:6px;padding:7px}.stTitle>b{font-size:14px}.stPills{min-width:124px}.stPills .stPill .val{font-size:14px}}
 .stPill .meta{display:flex;flex-direction:column;line-height:1.05}
 .stPill .lab{font-size:10px;font-weight:800;color:#9a7a84;letter-spacing:.5px;white-space:nowrap}
 .stPill .val{font-size:15px;white-space:nowrap}
@@ -2126,8 +2128,10 @@ App.registerGame({
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv" title="主等級：依累計服務客人經驗提升">主Lv<b id="stLvN">${mainLvOf(s)}</b></div>
           <div class="stTitle"><b id="stSignName" style="border-radius:8px;padding:1px 8px">喵喵便利商店</b><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
-          <div class="stPill" title="金錢：店裡的錢"><span class="ic">$</span><span class="meta"><span class="lab">金錢</span><span class="val" id="stMoney">0</span></span></div>
-          <div class="stPill" title="累計客人：累計已服務客人數"><span class="ic gem">◆</span><span class="meta"><span class="lab">累計客人</span><span class="val" id="stGem">0</span></span></div>
+          <div class="stPills">
+            <div class="stPill" title="金錢：店裡的錢"><span class="ic">$</span><span class="meta"><span class="lab">金錢</span><span class="val" id="stMoney">0</span></span></div>
+            <div class="stPill" title="累計客人：累計已服務客人數"><span class="ic gem">◆</span><span class="meta"><span class="lab">累計客人</span><span class="val" id="stGem">0</span></span></div>
+          </div>
         </div>
         <div class="stScene2 st3d" id="stScene"><div id="st3dMount"></div>
           <div class="stFeverPill" id="stFeverPill"></div>
