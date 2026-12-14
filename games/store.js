@@ -455,12 +455,12 @@ function plantSvg(v){
     +[[24,42,7],[38,29,8],[52,17,8],[70,15,8],[88,31,8],[96,46,6],[61,32,9],[42,43,7],[79,44,7],[31,53,5],[90,55,5]]
       .map((p,i)=>sakuraFlower(p[0],p[1],p[2],["#f9c6d4","#f7a8bf","#fbd3de"][i%3])).join("")
     +[[18,58],[48,55],[72,56],[102,25],[104,62]].map(p=>`<path d="M${p[0]-4} ${p[1]} q2-4 4-1 q2-3 4 1 q-2 4-4 3 q-2 1-4-3Z" fill="#f9c6d4"/>`).join("")
-    +[[45,50],[76,50],[58,24]].map(p=>leaf(p[0],p[1],7,p[0]<60?-35:35,"#67b873")).join(""); }
+    +[[45,50],[76,50],[58,24]].map(p=>leaf(p[0],p[1],7,p[0]<60?-35:35,"#67b873")).join("")
     +`<path d="M34 66 h52 l-6 20 h-40 Z" fill="#7a8ba0"/><rect x="31" y="61" width="58" height="8" rx="3" fill="#5a6e84"/>
       <rect x="37" y="72" width="46" height="2.6" fill="#d9e6f2"/><rect x="40" y="82" width="40" height="2.2" fill="#f2b8c6"/>
       <ellipse cx="43" cy="64" rx="9" ry="3" fill="#67b873"/><ellipse cx="78" cy="64" rx="10" ry="3" fill="#4e9a5f"/>
       <path d="M36 86 h8 v4 h-8ZM76 86 h8 v4 h-8Z" fill="#46586c"/>`
-    +sakuraFlower(60,78,3.6,"#f9c6d4"); break;
+    +sakuraFlower(60,78,3.6,"#f9c6d4"); break; }
   case "pine": body = `<path d="M60 64 q-6-16 2-30 q6-10 2-24" stroke="#5a4030" stroke-width="7" fill="none" stroke-linecap="round"/>`
     +[[40,44,20],[82,36,22],[60,16,18],[30,58,14],[90,56,15]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[2]*.42}" fill="#2e6b43"/><ellipse cx="${p[0]}" cy="${p[1]-4}" rx="${p[2]*.72}" ry="${p[2]*.3}" fill="#3e8b57"/>`).join("")
     +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#8a5a6b"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#6e4554"/>`; break;
