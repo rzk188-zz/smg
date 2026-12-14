@@ -11,7 +11,90 @@ const PROD = [ // 毛利約四成：賣得動但要慢慢存錢升級，不能�
   { id:"fishcan",n:"鮪魚罐罐",e:"🐟", cost:19, price:32, lv:3 },
   { id:"cake",  n:"草莓蛋糕", e:"🍰", cost:26, price:42, lv:4 },
   { id:"coffee",n:"貓掌咖啡", e:"☕", cost:23, price:38, lv:5 },
+  // 節日限定商品（只在對應月份能訂貨，售價較高；過季後倉庫/貨架剩的還能賣完）
+  { id:"xmascookie",n:"聖誕薑餅", e:"🍪", cost:14, price:26, lv:1, season:[12] },
+  { id:"sakuramochi",n:"櫻花麻糬", e:"🌸", cost:15, price:28, lv:1, season:[3,4] },
+  { id:"summersoda",n:"夏日彈珠汽水", e:"🫧", cost:13, price:24, lv:1, season:[7,8] },
+  { id:"halloweencandy",n:"萬聖節糖果", e:"🍬", cost:12, price:23, lv:1, season:[10] },
+  // 商品研發配方解鎖的新商品（毛利比一般商品好一點，是中後期目標）
+  { id:"matcha", n:"抹茶拿鐵", e:"🍵", cost:20, price:36, lv:2, recipe:"matcha" },
+  { id:"caramel",n:"焦糖布丁塔", e:"🍮", cost:24, price:44, lv:2, recipe:"caramel" },
+  { id:"seaonigiri",n:"豪華海鮮飯糰", e:"🍙", cost:28, price:50, lv:3, recipe:"seaonigiri" },
+  { id:"cheesecake",n:"重乳酪蛋糕", e:"🧀", cost:34, price:60, lv:3, recipe:"cheesecake" },
 ];
+const RECIPES = [
+  { id:"matcha", prod:"matcha", cost:4000, desc:"研發抹茶拿鐵配方，冷藏櫃販售" },
+  { id:"caramel", prod:"caramel", cost:6000, desc:"研發焦糖布丁塔配方，冰品櫃販售" },
+  { id:"seaonigiri", prod:"seaonigiri", cost:10000, desc:"研發豪華海鮮飯糰配方，零食貨架販售" },
+  { id:"cheesecake", prod:"cheesecake", cost:16000, desc:"研發重乳酪蛋糕配方，麵包玻璃櫃販售" },
+];
+const RBY = Object.fromEntries(RECIPES.map(r=>[r.id,r]));
+// 每日任務（每天重置，獎勵以金錢為主、金額刻意不大，避免掛機暴富）
+const DAILY_TASKS = [
+  { id:"serve", n:"服務 10 位客人", goal:10, reward:120 },
+  { id:"earn", n:"今日營收達 $500", goal:500, reward:150 },
+  { id:"restock", n:"補貨上架 20 件", goal:20, reward:100 },
+  { id:"order", n:"訂貨 30 件", goal:30, reward:100 },
+];
+// 成就里程碑（達成後手動領取，獎勵貓幣；每項只領一次）
+const ACHS = [
+  { id:"serve100", n:"服務 100 位客人", metric:"served", goal:100, coins:20 },
+  { id:"serve500", n:"服務 500 位客人", metric:"served", goal:500, coins:50 },
+  { id:"serve2000", n:"服務 2000 位客人", metric:"served", goal:2000, coins:100 },
+  { id:"total10k", n:"累計營收 $10,000", metric:"total", goal:10000, coins:30 },
+  { id:"total100k", n:"累計營收 $100,000", metric:"total", goal:100000, coins:100 },
+  { id:"lv3", n:"店面擴充到 Lv3", metric:"lv", goal:3, coins:30 },
+  { id:"lv5", n:"店面擴充到 Lv5", metric:"lv", goal:5, coins:100 },
+  { id:"staff2", n:"雇用小雪與花花", metric:"staff", goal:2, coins:50 },
+  { id:"reg4", n:"完成 4 位熟客任務", metric:"regDone", goal:4, coins:80 },
+  { id:"recipe4", n:"研發全部 4 種配方", metric:"recipes", goal:4, coins:80 },
+];
+const achMetric = (st,m) => m==="staff" ? ((st.staffHire&&st.staffHire.snow?1:0)+(st.staffHire&&st.staffHire.flower?1:0))
+  : m==="regDone" ? REGULARS.filter(r=>st.regDone&&st.regDone[r.id]).length
+  : m==="recipes" ? RECIPES.filter(r=>st.recipes&&st.recipes[r.id]).length
+  : Math.max(0, Math.floor(+st[m]||0));
+// 店員服裝（購買後永久解鎖、兩位店員都能穿；用像素貓既有帽子+服飾組合顯示）
+const STAFF_OUTFITS = [
+  { id:"apron", n:"經典圍裙", e:"👩‍🍳", cost:0, hat:"chef", outfit:{neck:"scarf"} },
+  { id:"bow", n:"蝴蝶結毛衣", e:"🎀", cost:1500, hat:"bow", outfit:{clothes:"sweater"} },
+  { id:"straw", n:"草帽度假風", e:"👒", cost:2500, hat:"straw", outfit:{clothes:"sweater"} },
+  { id:"frog", n:"青蛙睡衣", e:"🐸", cost:4000, hat:"frog", outfit:{clothes:"pajama"} },
+  { id:"wizard", n:"魔法店員", e:"🧙", cost:6000, hat:"wizard", outfit:{glasses:"round"} },
+  { id:"crown", n:"皇家店員", e:"👑", cost:10000, hat:"crown", outfit:{neck:"scarf",glasses:"round"} },
+];
+const SOBY = Object.fromEntries(STAFF_OUTFITS.map(o=>[o.id,o]));
+const staffUpCost = lv => [0,3000,7000,14000,24000][lv] || 0; // 店員 Lv1→5 升級費，越來越貴
+// 店面招牌樣式（購買解鎖，店名免費改）
+const SIGN_STYLES = [
+  { id:"pink", n:"櫻花粉", e:"🌸", cost:0, bg:"linear-gradient(90deg,#f78fb0,#f9a8c0)", fg:"#fff" },
+  { id:"mint", n:"薄荷綠", e:"🌿", cost:1000, bg:"linear-gradient(90deg,#3fb8a8,#7fd8c8)", fg:"#fff" },
+  { id:"sky", n:"天空藍", e:"☁️", cost:1000, bg:"linear-gradient(90deg,#5aa5eb,#9fd0ff)", fg:"#fff" },
+  { id:"honey", n:"蜂蜜黃", e:"🍯", cost:2000, bg:"linear-gradient(90deg,#ffb703,#ffd166)", fg:"#5a3b00" },
+  { id:"grape", n:"葡萄紫", e:"🍇", cost:3000, bg:"linear-gradient(90deg,#7a4fd0,#b388eb)", fg:"#fff" },
+  { id:"gold", n:"黑金高級", e:"✨", cost:8000, bg:"linear-gradient(90deg,#2b2b2b,#5a4a2a)", fg:"#ffd45c" },
+];
+const SIGNBY = Object.fromEntries(SIGN_STYLES.map(x=>[x.id,x]));
+const dayKeyOf = ts => { const d=new Date(ts); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
+const weekKeyOf = ts => { const d=new Date(ts); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return dayKeyOf(d.getTime()); }; // 週一為一週開始
+function dailyOf(st, at){ // 每日狀態：跨日自動重置任務進度（簽到/連續天數保留）
+  const today = dayKeyOf(at||Date.now());
+  if(!st.daily || typeof st.daily!=="object") st.daily = {};
+  const d = st.daily;
+  if(d.day !== today){ d.day = today; d.prog = { serve:0, earn:0, restock:0, order:0 }; d.claimed = {}; d.delivery = 0; }
+  if(!d.prog || typeof d.prog!=="object") d.prog = { serve:0, earn:0, restock:0, order:0 };
+  if(!d.claimed || typeof d.claimed!=="object") d.claimed = {};
+  d.streak = Math.max(0, Math.floor(+d.streak||0)); d.delivery = Math.max(0, Math.floor(+d.delivery||0));
+  d.signDay = typeof d.signDay==="string" ? d.signDay : "";
+  return d;
+}
+function eventOf(st, at){ // 週末營收大賽：以週一為一週，跨週重置分數與領獎
+  const wk = weekKeyOf(at||Date.now());
+  if(!st.event || typeof st.event!=="object" || st.event.week !== wk) st.event = { week:wk, score:0, claimed:{} };
+  if(!st.event.claimed || typeof st.event.claimed!=="object") st.event.claimed = {};
+  st.event.score = Math.max(0, Math.floor(+st.event.score||0));
+  return st.event;
+}
+const EVENT_TIERS = [ { id:"t1", goal:1000, reward:300, coins:0 }, { id:"t2", goal:3000, reward:800, coins:10 }, { id:"t3", goal:6000, reward:2000, coins:30 } ];
 const PBY = Object.fromEntries(PROD.map(p=>[p.id,p]));
 const EXPAND = [0, 3000, 9000, 22000, 50000];         // 擴店費用越來越貴（index=目前lv，用 EXPAND[lv] 升下一級）
 // 兩位可雇用店員（分工，不再有通用自動店員）：小雪自動上架、花花自動結帳；售價故意貴，是中後期目標
@@ -48,7 +131,7 @@ const FURN = [
 ];
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
-const SHELF_PROD = { shelf:["onigiri","fishcan"], fridge:["milk","drink"], bakery:["bread","cake"], ice:["pudding"], coffee:["coffee"] }; // 每種貨架賣的商品
+const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"] }; // 每種貨架賣的商品
 const capOf = s => 8 + (s.lv-1)*4; // 貨架容量依「店面擴充等級」s.lv：Lv1 8 → Lv5 24（每座獨立）
 const mainLvOf = s => Math.floor(Math.max(0,+s.served||0)/100)+1; // 主等級依經驗（累計服務客人，每 100 位升 1 級），與店面擴充等級分開
 // ----------每座貨架獨立庫存----------
@@ -334,7 +417,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, shelfStock:null, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, staffOutfit:{snow:"apron",flower:"apron"}, staffOutfits:{}, recipes:{}, delivery:null, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -394,6 +477,32 @@ function norm(st){
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
   s.floorStyle = styleUnlocked(s, s.floorStyle, "floor") ? s.floorStyle : "classic";
   s.wallStyle = styleUnlocked(s, s.wallStyle, "wall") ? s.wallStyle : "classic";
+  // 新增系統欄位正規化（每日/熟客好感/活動/店員升級服裝/配方/外送/招牌/音效/成就）
+  dailyOf(s, Date.now()); eventOf(s, Date.now());
+  if(!s.regAff || typeof s.regAff!=="object") s.regAff = {};
+  REGULARS.forEach(r=>{ s.regAff[r.id] = Math.min(999, Math.max(0, Math.floor(+s.regAff[r.id]||0))); });
+  s.regOrder = (s.regOrder && REGULARS.some(r=>r.id===s.regOrder.reg) && PBY[s.regOrder.prod])
+    ? { reg:s.regOrder.reg, prod:s.regOrder.prod, n:Math.min(20,Math.max(1,Math.floor(+s.regOrder.n||1))),
+        reward:Math.min(100000,Math.max(0,Math.floor(+s.regOrder.reward||0))), day:String(s.regOrder.day||"") } : null;
+  if(!s.staffLv || typeof s.staffLv!=="object") s.staffLv = {};
+  s.staffLv = { snow:Math.min(5,Math.max(1,Math.floor(+s.staffLv.snow||1))), flower:Math.min(5,Math.max(1,Math.floor(+s.staffLv.flower||1))) };
+  s.staffOutfits = (s.staffOutfits && typeof s.staffOutfits==="object")
+    ? Object.fromEntries(Object.entries(s.staffOutfits).filter(([k,v])=>v && SOBY[k] && k!=="apron").map(([k])=>[k,true])) : {};
+  if(!s.staffOutfit || typeof s.staffOutfit!=="object") s.staffOutfit = {};
+  ["snow","flower"].forEach(id=>{ const o = s.staffOutfit[id];
+    s.staffOutfit[id] = (SOBY[o] && (o==="apron" || s.staffOutfits[o])) ? o : "apron"; });
+  s.recipes = (s.recipes && typeof s.recipes==="object")
+    ? Object.fromEntries(Object.entries(s.recipes).filter(([k,v])=>v && RBY[k]).map(([k])=>[k,true])) : {};
+  s.delivery = (s.delivery && PBY[s.delivery.prod])
+    ? { prod:s.delivery.prod, n:Math.min(10,Math.max(1,Math.floor(+s.delivery.n||1))),
+        reward:Math.min(100000,Math.max(0,Math.floor(+s.delivery.reward||0))), day:String(s.delivery.day||"") } : null;
+  s.signName = String(s.signName || "喵喵便利商店").replace(/[<>]/g,"").trim().slice(0,16) || "喵喵便利商店";
+  s.signStyles = (s.signStyles && typeof s.signStyles==="object")
+    ? Object.fromEntries(Object.entries(s.signStyles).filter(([k,v])=>v && SIGNBY[k] && k!=="pink").map(([k])=>[k,true])) : {};
+  s.signStyle = (SIGNBY[s.signStyle] && (s.signStyle==="pink" || s.signStyles[s.signStyle])) ? s.signStyle : "pink";
+  s.sound = { music:!(s.sound && s.sound.music===false), sfx:!(s.sound && s.sound.sfx===false) };
+  s.ach = (s.ach && typeof s.ach==="object")
+    ? Object.fromEntries(Object.entries(s.ach).filter(([k,v])=>v && ACHS.some(a=>a.id===k)).map(([k])=>[k,true])) : {};
   s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
@@ -412,7 +521,10 @@ function norm(st){
   return s;
 }
 const furnCapOf = s => [3,5,8,11,15][s.lv-1]; // 家具件數上限依店面等級（Lv1 只給 3 件 → Lv2 5 → Lv3 8 → Lv4 11 → Lv5 15）
-const unlocked = s => PROD.filter(p=>p.lv<=s.lv);
+const prodAvailable = (s,p) => p.lv<=s.lv
+  && (!p.season || p.season.includes(new Date().getMonth()+1) || (s.storage[p.id]||0)>0 || (s.shelf[p.id]||0)>0)
+  && (!p.recipe || (s.recipes && s.recipes[p.recipe]));
+const unlocked = s => PROD.filter(p=>prodAvailable(s,p));
 const dayKeyAt = ts => { const d = new Date(ts); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
 const layoutReady = layout => layout.some(i=>i.type==="counter") && layout.some(i=>SHELF_TYPES.includes(i.type));
 // ----------操作式同步核心（2026-12-14 全面改版，取代差異合併）----------
@@ -437,8 +549,14 @@ function applyStoreOp(st, op, local){
       if(!pickOk()) return false;
       const earn = Math.max(0, Math.floor(+op.earn||0));
       st.money = Math.min(STORE_CAP.money, st.money+earn); st.total = Math.min(STORE_CAP.total, st.total+earn); st.served++;
+      { const d = dailyOf(st, op.at); d.prog.serve++; d.prog.earn += earn; } // 每日任務進度
+      { const dow = new Date(op.at).getDay(); // 週末大賽：週六日結帳累積分數，節日限定商品雙倍
+        if(dow===0 || dow===6){ const ev = eventOf(st, op.at);
+          ev.score += earn * ((PBY[op.prod] && PBY[op.prod].season) ? 2 : 1); } }
       if(op.reg && REGULARS.some(r=>r.id===op.reg)){
         st.reg[op.reg] = (st.reg[op.reg]||0)+1;
+        if(!st.regAff || typeof st.regAff!=="object") st.regAff = {};
+        st.regAff[op.reg] = Math.min(999, (st.regAff[op.reg]||0)+1); // 熟客好感度
         const r = REGULARS.find(x=>x.id===op.reg);
         if(st.reg[op.reg]>=r.goal && !st.regDone[r.id]){ st.regDone[r.id]=1;
           st.money = Math.min(STORE_CAP.money, st.money+r.reward); st.total = Math.min(STORE_CAP.total, st.total+r.reward); }
@@ -460,14 +578,19 @@ function applyStoreOp(st, op, local){
                            : shelfItems(st,op.prod).find(i=>stockOf(st,i.id,op.prod)<capOf(st));
       if(!it) return false;
       const mv = Math.min(Math.max(0,Math.floor(+op.mv||0)), st.storage[op.prod]||0, capOf(st)-stockOf(st,it.id,op.prod));
-      if(mv>0){ st.storage[op.prod]-=mv; st.shelfStock[it.id][op.prod]+=mv; syncShelfTotals(st); return true; } return false; }
+      if(mv>0){ st.storage[op.prod]-=mv; st.shelfStock[it.id][op.prod]+=mv; syncShelfTotals(st);
+        dailyOf(st, op.at).prog.restock += mv; return true; } return false; }
     case "arrive": { const ix = st.orders.findIndex(o=>o.oid===op.oid); if(ix<0) return false;
       const o = st.orders[ix]; st.orders = st.orders.filter(x=>x.oid!==op.oid);
       st.storage[o.id] = Math.min(STORE_CAP.storage, (st.storage[o.id]||0)+o.n); return true; }
     case "order": { const p = PBY[op.prod]; if(!p || st.orders.some(o=>o.oid===op.oid)) return false;
+      if(p.lv>st.lv) return false;
+      if(p.season && !p.season.includes(new Date(op.at).getMonth()+1)) return false; // 節日限定過季不能再訂
+      if(p.recipe && !(st.recipes && st.recipes[p.recipe])) return false; // 配方還沒研發不能訂
       const cost = p.cost*Math.min(30,Math.max(1,Math.floor(+op.n||1)));
       if(st.money<cost) return false; st.money-=cost;
-      st.orders.push({ oid:op.oid, id:op.prod, n:Math.min(30,Math.max(1,Math.floor(+op.n||1))), at:op.arriveAt }); return true; }
+      st.orders.push({ oid:op.oid, id:op.prod, n:Math.min(30,Math.max(1,Math.floor(+op.n||1))), at:op.arriveAt });
+      dailyOf(st, op.at).prog.order += Math.min(30,Math.max(1,Math.floor(+op.n||1))); return true; }
     case "expand": if(st.lv===op.fromLv && st.lv<5 && st.money>=EXPAND[st.lv]){ st.money-=EXPAND[st.lv]; st.lv++; return true; } return false;
     case "hire": { const d = STAFF_DEFS.find(x=>x.id===op.staff);
       if(d && !st.staffHire[d.id] && st.money>=d.cost){ st.money-=d.cost; st.staffHire[d.id]=true;
@@ -534,6 +657,91 @@ function applyStoreOp(st, op, local){
         for(const i of shelfItems(st,pr.id)){ if(d<=0) break; const take = Math.min(stockOf(st,i.id,pr.id), d); st.shelfStock[i.id][pr.id]-=take; d-=take; } });
       syncShelfTotals(st);
       st.lastAt = op.at; return true; } return false;
+    case "dailySign": { const d = dailyOf(st, op.at), today = dayKeyOf(op.at);
+      if(d.signDay === today) return false; // 今天簽過了，兩人同時簽也只領一次
+      const y = dayKeyOf(op.at - 86400e3);
+      d.streak = d.signDay === y ? d.streak+1 : 1; d.signDay = today;
+      const reward = Math.min(150, 50 + d.streak*10);
+      st.money = Math.min(STORE_CAP.money, st.money+reward);
+      if(d.streak % 7 === 0) st.coinGrant = { id:op.id, n:10 }; // 連續 7 天獎勵貓幣
+      return true; }
+    case "dailyClaim": { const t = DAILY_TASKS.find(x=>x.id===op.task); if(!t) return false;
+      const d = dailyOf(st, op.at);
+      if(d.claimed[t.id] || (d.prog[t.id]||0) < t.goal) return false;
+      d.claimed[t.id] = true;
+      st.money = Math.min(STORE_CAP.money, st.money+t.reward); return true; }
+    case "regOrderNew": { const r = REGULARS.find(x=>x.id===op.reg); if(!r) return false;
+      const aff = (st.regAff && st.regAff[r.id]) || 0;
+      if(aff < 5) return false; // 好感度滿 5 才有專屬訂單
+      if(st.regOrder && st.regOrder.day === dayKeyOf(op.at)) return false; // 一天一張、同時生成只算一張
+      const n = 3 + Math.min(5, Math.floor(aff/20));
+      st.regOrder = { reg:r.id, prod:r.want, n, reward:Math.round(PBY[r.want].price*n*1.8), day:dayKeyOf(op.at) };
+      return true; }
+    case "regOrderDone": { const o = st.regOrder; if(!o) return false;
+      if((st.storage[o.prod]||0) < o.n) return false; // 倉庫貨不夠不能交單、不扣貨
+      st.storage[o.prod] -= o.n;
+      st.money = Math.min(STORE_CAP.money, st.money+o.reward);
+      st.total = Math.min(STORE_CAP.total, st.total+o.reward);
+      if(!st.regAff || typeof st.regAff!=="object") st.regAff = {};
+      st.regAff[o.reg] = Math.min(999, (st.regAff[o.reg]||0)+3);
+      st.regOrder = null; return true; }
+    case "eventClaim": { const t = EVENT_TIERS.find(x=>x.id===op.tier); if(!t) return false;
+      const ev = eventOf(st, op.at);
+      if(ev.claimed[t.id] || ev.score < t.goal) return false;
+      ev.claimed[t.id] = true;
+      st.money = Math.min(STORE_CAP.money, st.money+t.reward);
+      if(t.coins) st.coinGrant = { id:op.id, n:t.coins };
+      return true; }
+    case "staffUp": { const d = STAFF_DEFS.find(x=>x.id===op.staff); if(!d || !st.staffHire[d.id]) return false;
+      if(!st.staffLv || typeof st.staffLv!=="object") st.staffLv = { snow:1, flower:1 };
+      const lv = Math.min(5, Math.max(1, Math.floor(+st.staffLv[d.id]||1)));
+      if(lv>=5 || st.money < staffUpCost(lv)) return false;
+      st.money -= staffUpCost(lv); st.staffLv[d.id] = lv+1; return true; }
+    case "staffOutfitBuy": { const o = SOBY[op.outfit]; if(!o || o.id==="apron") return false;
+      if(!st.staffOutfits || typeof st.staffOutfits!=="object") st.staffOutfits = {};
+      if(st.staffOutfits[o.id] || st.money < o.cost) return false;
+      st.money -= o.cost; st.staffOutfits[o.id] = true; return true; }
+    case "staffOutfitSet": { const o = SOBY[op.outfit];
+      if(!o || !STAFF_DEFS.some(d=>d.id===op.staff)) return false;
+      if(o.id!=="apron" && !(st.staffOutfits && st.staffOutfits[o.id])) return false;
+      if(!st.staffOutfit || typeof st.staffOutfit!=="object") st.staffOutfit = { snow:"apron", flower:"apron" };
+      st.staffOutfit[op.staff] = o.id; return true; }
+    case "recipe": { const r = RBY[op.recipe]; if(!r) return false;
+      if(!st.recipes || typeof st.recipes!=="object") st.recipes = {};
+      if(st.recipes[r.id] || st.money < r.cost) return false;
+      st.money -= r.cost; st.recipes[r.id] = true; return true; }
+    case "deliveryNew": { const d = dailyOf(st, op.at);
+      if(d.delivery >= 5) return false; // 每天最多 5 張外送單
+      if(st.delivery && st.delivery.day === dayKeyOf(op.at)) return false;
+      const pool = unlocked(st); if(!pool.length) return false;
+      const p = pool[Math.abs(Math.floor(+op.seed||0)) % pool.length];
+      const n = 2 + (Math.abs(Math.floor(+op.seed||0)) % 4);
+      st.delivery = { prod:p.id, n, reward:Math.round(p.price*n*1.6)+50, day:dayKeyOf(op.at) };
+      return true; }
+    case "deliveryDone": { const o = st.delivery; if(!o) return false;
+      const d = dailyOf(st, op.at); if(d.delivery >= 5) return false;
+      if((st.storage[o.prod]||0) < o.n) return false;
+      const score = Math.min(100, Math.max(0, Math.floor(+op.score||0)));
+      const reward = Math.round(o.reward * (0.5 + score/100)); // 小遊戲分數決定報酬 50%~150%
+      st.storage[o.prod] -= o.n; d.delivery++;
+      st.money = Math.min(STORE_CAP.money, st.money+reward);
+      st.total = Math.min(STORE_CAP.total, st.total+reward);
+      st.delivery = null; return true; }
+    case "signBuy": { const x = SIGNBY[op.style]; if(!x || x.id==="pink") return false;
+      if(!st.signStyles || typeof st.signStyles!=="object") st.signStyles = {};
+      if(st.signStyles[x.id] || st.money < x.cost) return false;
+      st.money -= x.cost; st.signStyles[x.id] = true; return true; }
+    case "signSet": { const name = String(op.name||"").replace(/[<>]/g,"").trim().slice(0,16);
+      if(name) st.signName = name;
+      if(op.style){ const x = SIGNBY[op.style]; if(!x) return false;
+        if(x.id!=="pink" && !(st.signStyles && st.signStyles[x.id])) return false;
+        st.signStyle = x.id; }
+      return true; }
+    case "sound": st.sound = { music:!!op.music, sfx:!!op.sfx }; return true;
+    case "achClaim": { const a = ACHS.find(x=>x.id===op.ach); if(!a) return false;
+      if(!st.ach || typeof st.ach!=="object") st.ach = {};
+      if(st.ach[a.id] || achMetric(st,a.metric) < a.goal) return false;
+      st.ach[a.id] = true; st.coinGrant = { id:op.id, n:a.coins }; return true; }
     case "repair": if(absurdStore(st)){
       st.money = Math.min(st.money, Math.max(0,Math.floor(+op.money||0)));
       st.total = Math.min(st.total, Math.max(0,Math.floor(+op.total||0)));
@@ -545,7 +753,7 @@ function applyStoreOp(st, op, local){
   }
   return false;
 }
-window.StoreSync = { norm, absurdStore, applyStoreOp, mainLvOf, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
+window.StoreSync = { norm, absurdStore, applyStoreOp, DAILY_TASKS, ACHS, RECIPES, STAFF_OUTFITS, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -559,6 +767,7 @@ function navIcon(id, c){
     list: `<rect x="13" y="9" width="22" height="32" rx="4"/><rect x="19" y="5" width="10" height="8" rx="3" fill="${c}" stroke="none"/><path d="m17.5 21 2.5 2.5 4.5-4.5M28 21h4.5M17.5 30l2.5 2.5 4.5-4.5M28 30h4.5"/>`,
     book: `<path d="M24 15c-4-3-9-4-14-3v25c5-1 10 0 14 3 4-3 9-4 14-3V12c-5-1-10 0-14 3Z"/><path d="M24 15v25M15 19c2.5-.4 4.5-.2 6 .6M15 26c2.5-.4 4.5-.2 6 .6M27 19.6c1.5-.8 3.5-1 6-.6M27 26.6c1.5-.8 3.5-1 6-.6"/>`,
     shelf: `<path d="M10 8v34M38 8v34M8 16h32M8 28h32M8 40h32"/><path d="M14 16v-5h6v5M27 16v-5h6v5M14 28v-6h7v6M28 28v-6h6v6M16 40v-6h6v6M29 40v-6h5v6"/>`,
+    star: `<path d="m24 7 5.2 10.6L41 19.3l-8.5 8.3 2 11.7L24 33.8l-10.5 5.5 2-11.7L7 19.3l11.8-1.7Z"/>`,
   };
   return `<svg viewBox="0 0 48 48" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[id]||""}</svg>`;
 }
@@ -790,6 +999,25 @@ App.registerGame({
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
     let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null;
+    const sfx = () => (s && s.sound && !s.sound.sfx) ? new Proxy({}, { get: () => () => {} }) : SFX; // 音效開關（共用存檔）
+    let funSig = "", rankData = null, rankLoading = false;
+    let delGame = null, musicTimer = null, musicCtx = null;
+    function stopMusic(){ if(musicTimer){ clearInterval(musicTimer); musicTimer = null; } }
+    function startMusic(){ // 店內背景音樂：WebAudio 輕柔琶音（不用外部音檔）
+      if(musicTimer || !s || !s.sound || !s.sound.music) return;
+      try{
+        musicCtx = musicCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if(musicCtx.state === "suspended") musicCtx.resume();
+        const notes = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33]; let i = 0;
+        const play = () => { if(!alive || !s || !s.sound.music){ stopMusic(); return; }
+          const o = musicCtx.createOscillator(), g = musicCtx.createGain();
+          o.type = "sine"; o.frequency.value = notes[i++ % notes.length];
+          g.gain.setValueAtTime(.035, musicCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(.0001, musicCtx.currentTime + .9);
+          o.connect(g).connect(musicCtx.destination); o.start(); o.stop(musicCtx.currentTime + .95); };
+        play(); musicTimer = setInterval(play, 950);
+      }catch(e){}
+    }
     // ----------操作式同步（取代差異合併）----------
     // base = 上次確認的伺服器存檔；s = base + 尚未存入的操作（樂觀預覽）。
     // 所有改動都 dispatch 成操作，flush 時在 CAS 函式裡套到伺服器最新存檔，前提不成立就跳過，
@@ -871,7 +1099,7 @@ App.registerGame({
           grantedCoinOps.add(merged.coinGrant.id); grantCoins(merged.coinGrant.n); }
         // 前提不成立被跳過的使用者操作（例如對方先雇用/先擴店/錢被先花掉）要讓玩家知道沒扣錢
         const recMap = new Map(merged.ops.map(x=>[x.i,x.o]));
-        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy"].includes(o.t));
+        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy","staffUp","staffOutfitBuy","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone","deliveryDone"].includes(o.t));
         if(failed.length && alive) ctx.toast("🐾 有操作跟對方同時進行、沒有生效（沒有扣錢），畫面已同步最新狀態", 4200);
         if(alive && $("#stScene")){ paintLayout(); paint(); }
       } else if(alive){ // 同步失敗：操作保留在佇列，稍後原封不動重送（ops 紀錄保證不重複套用）
@@ -937,14 +1165,14 @@ App.registerGame({
       // 進貨到店（arrive 操作以 oid 認單，兩人同時看到到貨也只入庫一次）
       const due = s.orders.filter(o=>o.at<=now);
       if(due.length){ due.forEach(o=>dispatch({ t:"arrive", oid:o.oid }));
-        SFX.select && SFX.select(); ctx.toast("🚚 進貨到店了！到「貨架」分頁補貨上架"); }
+        sfx().select && sfx().select(); ctx.toast("🚚 進貨到店了！到「貨架」分頁補貨上架"); }
       if(s.paused && guests.length) clearGuests(); // 暫停營業：客人直接移除，不待在店裡
       // 小雪自動上架（暫停營業時休息）；沒雇用小雪就要自己點補貨鍵
       if(!s.paused && s.staffHire.snow){ // 小雪補最空的那座貨架
         let best = null;
         shelfItems(s).forEach(i=>SHELF_PROD[i.type].forEach(pid=>{ if(PBY[pid].lv>s.lv || !(s.storage[pid]>0)) return;
           const n = stockOf(s,i.id,pid); if(n<capOf(s) && (!best || n<best.n)) best = { itemId:i.id, prod:pid, n }; }));
-        if(best) dispatch({ t:"restock", prod:best.prod, itemId:best.itemId, mv:Math.min(s.storage[best.prod], capOf(s)-best.n, 2) }); }
+        if(best) dispatch({ t:"restock", prod:best.prod, itemId:best.itemId, mv:Math.min(s.storage[best.prod], capOf(s)-best.n, 1+(s.staffLv?s.staffLv.snow:1)) }); } // 小雪等級越高一次補越多
       // 客人挑貨→排隊
       guests.forEach(g=>{
         if(g.stage==="pick" && now-g.at>1600){
@@ -959,7 +1187,7 @@ App.registerGame({
       });
       guests = guests.filter(g=>!(g.stage==="leave" && now-g.at>900));
       // 花花自動結帳（客人走到收銀檯面前才結）；沒雇用花花就要自己點收銀台
-      if(!s.paused && s.staffHire.flower && guests.some(g=>g.stage==="queue") && Math.random()<.5) checkout(true);
+      if(!s.paused && s.staffHire.flower && guests.some(g=>g.stage==="queue") && Math.random()<(.35+.15*(s.staffLv?s.staffLv.flower:1))) checkout(true); // 花花等級越高結帳越快
       broadcastGuests();
       paint();
     }
@@ -967,10 +1195,10 @@ App.registerGame({
       if(s.paused){ if(!auto) ctx.toast("⏸ 暫停營業中，按「恢復營業」再結帳"); return; }
       const g = guestId ? guests.find(x=>x.id===guestId && x.stage==="queue")
                         : guests.find(x=>x.stage==="queue"); // 只有走到收銀檯面前的客人才能結帳
-      if(!g){ if(!auto){ if(guests.some(x=>x.stage==="walk")) ctx.toast("🐾 客人還沒走到收銀檯面前，等一下下"); SFX.tap && SFX.tap(); } return; }
+      if(!g){ if(!auto){ if(guests.some(x=>x.stage==="walk")) ctx.toast("🐾 客人還沒走到收銀檯面前，等一下下"); sfx().tap && sfx().tap(); } return; }
       if(!isLeader()){ // 非模擬者點結帳：請模擬者結，客人與拿貨紀錄都在他那邊
         if(ctx.broadcast) ctx.broadcast({ g:"store", k:"checkout", sid:session, guestId:g.id });
-        ctx.toast("🧾 結帳中…"); SFX.tap && SFX.tap(); return; }
+        ctx.toast("🧾 結帳中…"); sfx().tap && sfx().tap(); return; }
       guests = guests.filter(x=>x!==g);
       const p = PBY[g.want];
       let earn = Math.round(p.price * (fever()?1.5:1));
@@ -980,16 +1208,16 @@ App.registerGame({
       let reward = 0;
       if(g.reg){ const r = REGULARS.find(x=>x.id===g.reg);
         if(r && (s.reg[g.reg]||0)+1>=r.goal && !s.regDone[r.id]){ reward = r.reward;
-          ctx.toast(`⭐ 熟客任務完成：${r.n}！獎勵 $${r.reward}`); SFX.level && SFX.level(); ctx.burst && ctx.burst(); } }
+          ctx.toast(`⭐ 熟客任務完成：${r.n}！獎勵 $${r.reward}`); sfx().level && sfx().level(); ctx.burst && ctx.burst(); } }
       let letter = null;
       if(!fever() && Math.random() < (s.deco.neon?.13:.08)){
         const missing = LETTERS.filter(l=>!s.letters.includes(l));
         if(missing.length){ letter = missing[Math.floor(Math.random()*missing.length)];
-          if(s.letters.length+1>=4){ ctx.toast("🔥 MEOW 集滿！狂熱模式 45 秒：客人變多、售價 1.5 倍！"); SFX.level && SFX.level(); ctx.burst && ctx.burst(); }
+          if(s.letters.length+1>=4){ ctx.toast("🔥 MEOW 集滿！狂熱模式 45 秒：客人變多、售價 1.5 倍！"); sfx().level && sfx().level(); ctx.burst && ctx.burst(); }
           else ctx.toast(`✨ 客人留下字母 ${letter}（${s.letters.join("")+letter}）集滿 MEOW 開狂熱！`); } }
       dispatch({ t:"checkout", prod:g.want, pick:g.pickOp, earn, reg:g.reg, letter });
       broadcastGuests();
-      SFX.coin ? SFX.coin() : (SFX.select && SFX.select());
+      sfx().coin ? sfx().coin() : (sfx().select && sfx().select());
       floatTxt("+$"+(earn+reward), 40+Math.random()*40);
       paint();
     }
@@ -1004,11 +1232,11 @@ App.registerGame({
       selId = null; previewStyle = null; mode = "arrange"; tab = "arrange";
       dispatch({ t:"reset" }, true); // 重置操作：重置前的舊操作之後都會被跳過，不會把進度加回來
       paintLayout(); paint();
-      SFX.level && SFX.level();
+      sfx().level && sfx().level();
       ctx.toast("↺ 商店已重置，回到空店面，重新布置吧！", 4200);
     }
     function setMode(m){
-      if(m==="open" && !readyOpen()){ ctx.toast(!hasCounter() ? "先布置收銀台才能開店 🧾" : "先布置至少一座貨架才能開店 🛒", 3600); SFX.tap && SFX.tap(); return; }
+      if(m==="open" && !readyOpen()){ ctx.toast(!hasCounter() ? "先布置收銀台才能開店 🧾" : "先布置至少一座貨架才能開店 🛒", 3600); sfx().tap && sfx().tap(); return; }
       mode = m; selId = null; previewStyle = null;
       if(m==="arrange"){ tab = "arrange"; ctx.toast("🛋️ 布置模式：從目錄放置收銀台、貨架，再拖曳到喜歡的位置", 3600); }
       else { tab = "shop"; dispatch({ t:"opened", on:true }, true); ctx.toast("🏪 布置完成，開店營業！"); }
@@ -1020,7 +1248,7 @@ App.registerGame({
       dispatch({ t:"pause", on }, true);
       if(on){ clearGuests(); ctx.toast("⏸ 暫停營業：客人已離開，可以慢慢布置", 3800); }
       else ctx.toast("▶ 恢復營業！客人要來囉 🏪", 3200);
-      SFX.tap && SFX.tap(); paintLayout(); paint();
+      sfx().tap && sfx().tap(); paintLayout(); paint();
     }
     // ----------3D 場景（Store3D：辦公室原碼相機/牆面/家具，貓用像素貓 billboard）----------
     function catsFor3D(){
@@ -1035,7 +1263,8 @@ App.registerGame({
       const crew = members.map(m=>({ key:"clerk-"+m.uid, cat:m.cat || "orange", name:m.name || "玩家",
           hat: typeof allHats[m.uid]==="string" ? (Pix.HATS[allHats[m.uid]] ? allHats[m.uid] : null) : (m.uid===me() ? myHat : (Pix.isQn(m.cat) ? null : "santa")),
           outfit: Pix.validOutfit(allOutfits[m.uid]) || (m.uid===me() ? myOutfit : null) }))
-        .concat(STAFF_DEFS.filter(d=>s.staffHire[d.id]).map(d=>({ key:"staff-"+d.id, cat:d.cat, name:d.n, hat:null, outfit:null })));
+        .concat(STAFF_DEFS.filter(d=>s.staffHire[d.id]).map(d=>{ const o = SOBY[(s.staffOutfit&&s.staffOutfit[d.id])||"apron"] || SOBY.apron;
+          return { key:"staff-"+d.id, cat:d.cat, name:d.n+" Lv"+((s.staffLv&&s.staffLv[d.id])||1), hat:o.hat, outfit:o.outfit }; }));
       const rad = counter ? (counter.r||0)*Math.PI/180 : 0;
       const cx = counter ? counter.x : 50, cy = counter ? counter.y : 72;
       const behind = counter ? 0.72 : 0; // 收銀台後方距離（world 單位）
@@ -1118,6 +1347,8 @@ App.registerGame({
       if(!s || !$("#stScene")) return;
       $("#stScene").classList.toggle("paused", !!s.paused);
       $("#stMoney").textContent = s.money.toLocaleString();
+      { const sn = $("#stSignName"); if(sn){ const sty = SIGNBY[s.signStyle] || SIGNBY.pink;
+          sn.textContent = s.signName || "喵喵便利商店"; sn.style.background = sty.bg; sn.style.color = sty.fg; } }
       $("#stLvN").textContent = mainLvOf(s); // 圓圈是主等級（經驗），不是店面擴充等級
       const slv = $("#stStoreLvN"); if(slv) slv.textContent = s.lv;
       $("#stGem").textContent = s.served;
@@ -1133,16 +1364,26 @@ App.registerGame({
       const p = PBY[id], cap = capOf(s);
       const it = itemId ? shelfItems(s,id).find(i=>i.id===itemId) : shelfItems(s,id).find(i=>stockOf(s,i.id,id)<cap);
       if(!it){ ctx.toast("先布置一座賣"+p.n+"的貨架 🛒"); return; }
-      if(s.storage[id]<=0){ ctx.toast(`${p.e} 倉庫沒有${p.n}，先去「訂貨」`); SFX.tap && SFX.tap(); tab="order"; paint(); return; }
+      if(s.storage[id]<=0){ ctx.toast(`${p.e} 倉庫沒有${p.n}，先去「訂貨」`); sfx().tap && sfx().tap(); tab="order"; paint(); return; }
       if(stockOf(s,it.id,id)>=cap){ ctx.toast("這座貨架滿了"); return; }
       const mv = Math.min(s.storage[id], cap-stockOf(s,it.id,id));
       dispatch({ t:"restock", prod:id, itemId:it.id, mv }, true); // 只補這座：倉庫扣多少、這座加多少在伺服器存檔上一次結清
-      SFX.place ? SFX.place() : SFX.select(); paint();
+      sfx().place ? sfx().place() : sfx().select(); paint();
     }
     const furnStyleOfType = type => { const it = s.layout.find(i=>i.type===type && i.style && i.style!=="classic");
       return it ? it.style : "classic"; }; // 目錄/圖鑑圖示跟著已布置家具的風格走
     const plantVariantOf = () => { const it = s.layout.find(i=>i.type==="plant" && i.variant && i.variant!=="classic");
       return it ? it.variant : "classic"; }; // 盆栽目錄圖示跟著已布置盆栽的款式走
+    function rankHtml(r){
+      if(!r || r.error) return `<div class="stHint">${esc((r && r.error) || "讀不到排行榜")}</div>`;
+      const top = r.top || [];
+      if(!top.length) return `<div class="stHint">還沒有小窩上榜，開店賣東西就是第一名！</div>`;
+      return top.map(x=>`<div class="stRow" ${x.me?'style="border:2px solid #ffb703"':""}>
+        <span class="e">${x.rk<=3?"👑":"🏪"}</span><div class="grow"><b>${x.rk}. ${esc(x.sign||"喵喵便利商店")}${x.me?"（你們）":""}</b>
+        <small>${esc((x.who||[]).join("・"))}・服務 ${x.served} 位・店面 Lv${x.lv}</small></div>
+        <b>$${(+x.total||0).toLocaleString()}</b></div>`).join("")
+        + (r.mine && !top.some(x=>x.me) ? `<div class="stHint">你們第 ${r.mine.rk} 名・累計營收 $${(+r.mine.total||0).toLocaleString()}</div>` : "");
+    }
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
       const box = $("#stTab"); if(!box) return;
@@ -1196,11 +1437,11 @@ App.registerGame({
           if(!plantUnlocked(s,d.id)){ // 未解鎖：先預覽套用看效果，喜歡再從預覽列購買（不扣錢不存檔）
             previewStyle = { kind:"plant", itemId:it.id, variant:d.id };
             ctx.toast(`👁 預覽「${d.n}」，喜歡再按購買`, 3600);
-            SFX.tap && SFX.tap(); paintLayout(); paint(); return;
+            sfx().tap && sfx().tap(); paintLayout(); paint(); return;
           }
           previewStyle = null;
           dispatch({ t:"plantSet", itemId:it.id, variant:d.id }, true);
-          SFX.level && SFX.level(); paintLayout(); paint();
+          sfx().level && sfx().level(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-style-pick]").forEach(b=>b.addEventListener("click", ()=>{
           const it = s.layout.find(i=>i.id===selId); if(!it) return;
@@ -1208,11 +1449,11 @@ App.registerGame({
           if(!styleUnlocked(s,d.id,it.type)){ // 未解鎖：先預覽套用看效果，喜歡再從預覽列購買（不扣錢不存檔）
             previewStyle = { kind:"item", itemId:it.id, type:it.type, style:d.id };
             ctx.toast(`👁 預覽「${d.n}」的${FBY[it.type].n}風格，喜歡再按購買`, 3600);
-            SFX.tap && SFX.tap(); paintLayout(); paint(); return;
+            sfx().tap && sfx().tap(); paintLayout(); paint(); return;
           }
           previewStyle = null;
           dispatch({ t:"styleSet", itemId:it.id, style:d.id }, true);
-          SFX.level && SFX.level(); paintLayout(); paint();
+          sfx().level && sfx().level(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-room-style]").forEach(b=>b.addEventListener("click", ()=>{
           const [kind, styleId] = b.dataset.roomStyle.split(":");
@@ -1220,22 +1461,22 @@ App.registerGame({
           if(!styleUnlocked(s,d.id,kind)){ // 未解鎖：先預覽套用看效果
             previewStyle = { kind, style:d.id };
             ctx.toast(`👁 預覽「${d.n}」的${STYLE_ITEM_N[kind]}風格，喜歡再按購買`, 3600);
-            SFX.tap && SFX.tap(); paintLayout(); paint(); return;
+            sfx().tap && sfx().tap(); paintLayout(); paint(); return;
           }
           previewStyle = null;
           dispatch({ t:"styleSet", target:kind, style:d.id }, true);
-          SFX.level && SFX.level(); paintLayout(); paint();
+          sfx().level && sfx().level(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-pack-preview]").forEach(b=>b.addEventListener("click", ()=>{
           const d = SBY[b.dataset.packPreview]; if(!d) return;
           previewStyle = { kind:"pack", style:d.id }; // 整套預覽：全部家具＋地板＋牆壁一起換給玩家看
           ctx.toast(`👁 預覽「${d.n}」整套主題包，喜歡再按購買`, 3600);
-          SFX.tap && SFX.tap(); paintLayout(); paint();
+          sfx().tap && sfx().tap(); paintLayout(); paint();
         }));
         const pvBuy = box.querySelector("[data-preview-buy]"), pvCancel = box.querySelector("[data-preview-cancel]");
         if(pvCancel) pvCancel.addEventListener("click", ()=>{
           previewStyle = null; ctx.toast("已取消預覽，回到原本的樣子");
-          SFX.tap && SFX.tap(); paintLayout(); paint();
+          sfx().tap && sfx().tap(); paintLayout(); paint();
         });
         if(pvBuy) pvBuy.addEventListener("click", ()=>{
           const pv2 = previewStyle; if(!pv2) return;
@@ -1245,7 +1486,7 @@ App.registerGame({
             dispatch({ t:"plantSet", itemId:pv2.itemId, variant:pd.id }, true);
             ctx.toast(`🪴 已解鎖「${pd.n}」，每盆盆栽都能換這個款式！`, 3600);
             previewStyle = null;
-            SFX.level && SFX.level(); ctx.burst && ctx.burst(); paintLayout(); paint(); return; }
+            sfx().level && sfx().level(); ctx.burst && ctx.burst(); paintLayout(); paint(); return; }
           const d = SBY[pv2.style]; if(!d) return;
           if(pv2.kind==="pack"){
             const price = styleSetPrice(s,d);
@@ -1265,7 +1506,7 @@ App.registerGame({
             ctx.toast(`🎨 已解鎖「${d.n}」的${STYLE_ITEM_N[type]}風格！`, 3600);
           }
           previewStyle = null;
-          SFX.level && SFX.level(); ctx.burst && ctx.burst(); paintLayout(); paint();
+          sfx().level && sfx().level(); ctx.burst && ctx.burst(); paintLayout(); paint();
         });
         box.querySelectorAll("[data-pack-buy]").forEach(b=>b.addEventListener("click", ()=>{
           const d = SBY[b.dataset.packBuy]; if(!d) return;
@@ -1275,7 +1516,7 @@ App.registerGame({
           previewStyle = null;
           dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
           ctx.toast(`🎁 「${d.n}」整套主題包解鎖！家具、地板、牆壁都能換風格`, 4200);
-          SFX.level && SFX.level(); ctx.burst && ctx.burst(); paintLayout(); paint();
+          sfx().level && sfx().level(); ctx.burst && ctx.burst(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
           const f = FBY[b.dataset.add];
@@ -1283,7 +1524,7 @@ App.registerGame({
           if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
           const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1, style:furnStyleOfType(f.type), variant:f.type==="plant"?plantVariantOf():"classic" };
           dispatch({ t:"furnAdd", item }, true); selId = item.id;
-          SFX.place ? SFX.place() : SFX.select(); paintLayout(); paint();
+          sfx().place ? sfx().place() : sfx().select(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.ed;
@@ -1299,7 +1540,7 @@ App.registerGame({
               dispatch({ t:"furnAdd", item:c }, true); selId = c.id; }
             else if(k==="del"){ dispatch({ t:"furnDel", itemId:i.id }, true); selId = null; }
           });
-          SFX.tap && SFX.tap();
+          sfx().tap && sfx().tap();
         }));
         return;
       }
@@ -1351,18 +1592,26 @@ App.registerGame({
           shelfPanelSig = ""; // 下次 paint 依新標示重建，class 不被舊 sig 吃掉
           push3D();
           if(locatedShelfId){ const sc = $("#stScene"); if(sc) sc.scrollIntoView({ behavior:"smooth", block:"center" });
-            SFX.select && SFX.select(); }
+            sfx().select && sfx().select(); }
         }));
       } else if(tab==="order"){
         box.innerHTML = `<div class="stHint">訂貨後貨車約 12 秒送到倉庫，再到「貨架」分頁補貨上架（雇用小雪會自動上架）</div>` + unlocked(s).map(p=>
           `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>進價 $${p.cost}・售價 $${p.price}・倉庫 ${s.storage[p.id]}・貨架合計 ${s.shelf[p.id]}（${shelfItems(s,p.id).length} 座，每座上限 ${capOf(s)}）</small></div>
            <button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div>`).join("")
-          + PROD.filter(p=>p.lv>s.lv).map(p=>`<div class="stRow" style="opacity:.55"><span class="e">🔒</span><div class="grow"><b>${p.n}</b><small>店面 Lv${p.lv} 解鎖</small></div></div>`).join("");
+          + PROD.filter(p=>!prodAvailable(s,p)).map(p=>`<div class="stRow" style="opacity:.55"><span class="e">🔒</span><div class="grow"><b>${p.n}</b><small>${p.recipe && !(s.recipes&&s.recipes[p.recipe]) ? "研發配方後解鎖（見下方）" : p.season && !p.season.includes(new Date().getMonth()+1) ? `節日限定・${p.season.join("、")} 月才有` : `店面 Lv${p.lv} 解鎖`}</small></div></div>`).join("")
+          + `<div class="stDexHd">🧪 商品研發（研發後永久解鎖新商品）</div>`
+          + RECIPES.map(r=>{ const p = PBY[r.prod], done = s.recipes && s.recipes[r.id];
+              return `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>${r.desc}・進價 $${p.cost}・售價 $${p.price}</small></div>${done?"✅ 已研發":`<button data-recipe="${r.id}" ${s.money<r.cost?"disabled":""}>研發 $${r.cost.toLocaleString()}</button>`}</div>`; }).join("");
+        box.querySelectorAll("[data-recipe]").forEach(b=>b.addEventListener("click", ()=>{
+          const r = RBY[b.dataset.recipe]; if(!r || s.money<r.cost) return;
+          dispatch({ t:"recipe", recipe:r.id }, true);
+          ctx.toast(`🧪 研發成功：${PBY[r.prod].e} ${PBY[r.prod].n} 可以訂貨了！`, 4200);
+          sfx().level && sfx().level(); ctx.burst && ctx.burst(); paint(); }));
         box.querySelectorAll("[data-order]").forEach(b=>b.addEventListener("click", ()=>{
           const [id,n] = b.dataset.order.split(":"); const p = PBY[id], cost = p.cost*(+n);
           if(s.money<cost){ ctx.toast("錢不夠訂貨 🥺 先賣東西賺錢"); return; }
           dispatch({ t:"order", oid:"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), prod:id, n:+n, arriveAt:Date.now()+12000 }, true);
-          SFX.select(); paint(); // 訂貨操作立即同步，錢不夠會整筆跳過不扣錢
+          sfx().select(); paint(); // 訂貨操作立即同步，錢不夠會整筆跳過不扣錢
           ctx.toast(`📦 已訂 ${p.n} ×${n}，貨車出發！`); }));
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
@@ -1371,6 +1620,24 @@ App.registerGame({
           + STAFF_DEFS.map(d=>`<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>店員 ${d.n}</b><small>${s.staffHire[d.id]?"已雇用："+d.desc:d.desc}</small></div>${s.staffHire[d.id]?"✅ 已雇用":`<button data-up="staff:${d.id}" ${s.money<d.cost?"disabled":""}>雇用 $${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + DECO.map(d=>`<div class="stRow"><span class="e">${d.e}</span><div class="grow"><b>${d.n}</b><small>${d.desc}</small></div>${s.deco[d.id]?"✅":`<button data-up="deco:${d.id}" ${s.money<d.cost?"disabled":""}>$${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${storePet()?`讓 ${esc(storePet().name)} 在店裡走來走去招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${storePet()?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
+        box.innerHTML += `<div class="stDexHd">⬆️ 店員升級（速度變快）</div>`
+          + STAFF_DEFS.map(d=>{ const lv = (s.staffLv&&s.staffLv[d.id])||1, cost = staffUpCost(lv);
+              return `<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>${d.n} Lv${lv}${lv>=5?"（最大）":""}</b><small>${d.id==="snow"?"一次補貨 "+(1+lv)+" 件，升級後 "+(2+lv)+" 件":"結帳速度提升，升級後更快"}</small></div>${!s.staffHire[d.id]?"先雇用":lv>=5?"✅ 滿級":`<button data-staffup="${d.id}" ${s.money<cost?"disabled":""}>升級 $${cost.toLocaleString()}</button>`}</div>`; }).join("")
+          + `<div class="stDexHd">👗 店員服裝（購買後兩位都能穿）</div>`
+          + STAFF_OUTFITS.map(o=>{ const un = o.id==="apron" || (s.staffOutfits&&s.staffOutfits[o.id]);
+              return `<div class="stRow"><span class="e">${o.e}</span><div class="grow"><b>${o.n}</b><small>${un?"已解鎖":"購買後永久解鎖"}</small></div>
+                ${un ? STAFF_DEFS.map(d=>`<button class="sub" data-outfit-set="${d.id}:${o.id}" ${!s.staffHire[d.id]||(s.staffOutfit&&s.staffOutfit[d.id])===o.id?"disabled":""}>${d.n}穿</button>`).join("")
+                     : `<button data-outfit-buy="${o.id}" ${s.money<o.cost?"disabled":""}>購買 $${o.cost.toLocaleString()}</button>`}</div>`; }).join("");
+        box.querySelectorAll("[data-staffup]").forEach(b=>b.addEventListener("click", ()=>{
+          dispatch({ t:"staffUp", staff:b.dataset.staffup }, true);
+          ctx.toast("⬆️ 店員升級了，工作更快！"); sfx().level && sfx().level(); paint(); }));
+        box.querySelectorAll("[data-outfit-buy]").forEach(b=>b.addEventListener("click", ()=>{
+          dispatch({ t:"staffOutfitBuy", outfit:b.dataset.outfitBuy }, true);
+          ctx.toast("👗 服裝解鎖！點「小雪穿／花花穿」換上"); sfx().level && sfx().level(); paint(); }));
+        box.querySelectorAll("[data-outfit-set]").forEach(b=>b.addEventListener("click", ()=>{
+          const [staff,outfit] = b.dataset.outfitSet.split(":");
+          dispatch({ t:"staffOutfitSet", staff, outfit }, true);
+          sfx().select && sfx().select(); paintLayout(); paint(); }));
         box.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.up;
           if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return;
@@ -1383,12 +1650,123 @@ App.registerGame({
             ctx.toast(on ? `🐾 ${storePet()?storePet().name:"寵物"} 來駐店了！` : "🐾 駐店寵物休息去了"); }
           else if(k.startsWith("deco:")){ const d = DECO.find(x=>x.id===k.slice(5)); if(s.money<d.cost) return;
             dispatch({ t:"deco", deco:d.id }, true); ctx.toast(`${d.e} ${d.n} 裝好了！`); }
-          SFX.level && SFX.level(); ctx.burst && ctx.burst(); paint(); })); // 擴店/雇用/裝飾/駐店操作立即同步
+          sfx().level && sfx().level(); ctx.burst && ctx.burst(); paint(); })); // 擴店/雇用/裝飾/駐店操作立即同步
       } else if(tab==="reg"){
-        box.innerHTML = `<div class="stHint">熟客會指定買喜歡的東西，服務滿次數拿獎勵 ⭐</div>` + REGULARS.map(r=>{
-          const done = s.regDone[r.id], n = Math.min(s.reg[r.id]||0, r.goal), locked = PBY[r.want].lv>s.lv;
-          return `<div class="stRow"><span class="e" style="width:38px">${sprite(r.cat,"happy")}</span><div class="grow"><b>${r.n}</b><small>${locked?`店面 Lv${PBY[r.want].lv} 後才會來`:`想買 ${PBY[r.want].e} ${PBY[r.want].n}・${n}/${r.goal} 次・獎勵 $${r.reward}`}</small></div>${done?"✅ 完成":locked?"🔒":""}</div>`;
+        const ro = s.regOrder, roReg = ro ? REGULARS.find(r=>r.id===ro.reg) : null;
+        box.innerHTML = `<div class="stHint">熟客會指定買喜歡的東西，服務滿次數拿獎勵 ⭐<br>每次服務熟客 +1 好感度，好感滿 5 會有專屬訂單（報酬 1.8 倍）</div>`
+          + (ro && roReg ? `<div class="stRow" style="border:2px solid #ffb703"><span class="e" style="width:38px">${sprite(roReg.cat,"love")}</span><div class="grow"><b>💌 ${roReg.n} 的專屬訂單</b><small>想要 ${PBY[ro.prod].e} ${PBY[ro.prod].n} ×${ro.n}・倉庫 ${s.storage[ro.prod]||0}・報酬 $${ro.reward.toLocaleString()}</small></div><button data-regorder-done ${(s.storage[ro.prod]||0)>=ro.n?"":"disabled"}>交單</button></div>`
+             : `<div class="stRow"><span class="e">💌</span><div class="grow"><b>熟客專屬訂單</b><small>${REGULARS.some(r=>((s.regAff&&s.regAff[r.id])||0)>=5)?"有熟客好感度夠了，生成今天的訂單":"先服務熟客累積好感度（滿 5 解鎖）"}</small></div><button data-regorder-new ${REGULARS.some(r=>((s.regAff&&s.regAff[r.id])||0)>=5)?"":"disabled"}>生成訂單</button></div>`)
+          + REGULARS.map(r=>{
+          const done = s.regDone[r.id], n = Math.min(s.reg[r.id]||0, r.goal), locked = PBY[r.want].lv>s.lv, aff = (s.regAff&&s.regAff[r.id])||0;
+          return `<div class="stRow"><span class="e" style="width:38px">${sprite(r.cat,"happy")}</span><div class="grow"><b>${r.n}</b><small>${locked?`店面 Lv${PBY[r.want].lv} 後才會來`:`想買 ${PBY[r.want].e} ${PBY[r.want].n}・${n}/${r.goal} 次・獎勵 $${r.reward}`}<br>❤️ 好感度 ${aff}（Lv${Math.floor(aff/10)+1}）</small></div>${done?"✅ 完成":locked?"🔒":""}</div>`;
         }).join("") + `<div class="stHint">累計營收 $${s.total.toLocaleString()}・每服務 20 位客人獎勵 10 貓幣（每日上限 100）</div>`;
+        { const bn = box.querySelector("[data-regorder-new]"); if(bn) bn.addEventListener("click", ()=>{
+            const cands = REGULARS.filter(r=>((s.regAff&&s.regAff[r.id])||0)>=5);
+            const r = cands[Math.floor(Math.random()*cands.length)]; if(!r) return;
+            dispatch({ t:"regOrderNew", reg:r.id }, true);
+            ctx.toast(`💌 ${r.n} 送來專屬訂單！`); sfx().level && sfx().level(); paint(); });
+          const bd = box.querySelector("[data-regorder-done]"); if(bd) bd.addEventListener("click", ()=>{
+            dispatch({ t:"regOrderDone" }, true);
+            ctx.toast("💌 專屬訂單完成，好感度上升！"); sfx().coin && sfx().coin(); ctx.burst && ctx.burst(); paint(); }); }
+      } else if(tab==="fun"){
+        // 活動分頁：每日簽到/任務、週末大賽、外送小遊戲、招牌自訂、音樂音效、營收排行榜、成就
+        const d = dailyOf(clone(s), Date.now()), ev = eventOf(clone(s), Date.now());
+        const sig = JSON.stringify([s.money,s.total,s.served,s.lv,d,ev,s.delivery,s.signName,s.signStyle,s.signStyles,s.sound,s.ach,
+          s.storage, rankData, rankLoading, delGame?1:0]);
+        if(sig === funSig && box.querySelector(".stFun")) return; // 內容沒變不重建（招牌輸入/外送遊戲不被 tick 打斷）
+        funSig = sig;
+        const today = dayKeyOf(Date.now()), signed = d.signDay === today;
+        const dow = new Date().getDay(), weekend = dow===0 || dow===6;
+        const seasonProd = PROD.filter(x=>x.season && x.season.includes(new Date().getMonth()+1));
+        const del = s.delivery;
+        box.innerHTML = `<div class="stFun">
+          <div class="stDexHd">📅 每日簽到與任務</div>
+          <div class="stRow"><span class="e">📅</span><div class="grow"><b>每日簽到</b><small>連續 ${d.streak} 天・獎勵 $${Math.min(150,60+d.streak*10)}${(d.streak+1)%7===0?"・明天連續 7 天再送 10 貓幣":""}</small></div>
+            <button data-daily-sign ${signed?"disabled":""}>${signed?"✅ 今天簽過了":"簽到領獎"}</button></div>
+          ${DAILY_TASKS.map(t=>{ const n = Math.min(d.prog[t.id]||0, t.goal), done = n>=t.goal, claimed = d.claimed[t.id];
+            return `<div class="stRow"><span class="e">${claimed?"✅":done?"🎁":"🎯"}</span><div class="grow"><b>${t.n}</b><small>${n}/${t.goal}・獎勵 $${t.reward}</small>
+              <div class="stStockBar"><i style="width:${Math.round(n/t.goal*100)}%"></i></div></div>
+              <button data-daily-claim="${t.id}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":"領取"}</button></div>`; }).join("")}
+          <div class="stDexHd">🏆 週末營收大賽${weekend?"（進行中！）":"（週六日進行）"}</div>
+          <div class="stHint" style="text-align:left">週六日結帳累積大賽分數${seasonProd.length?`，賣${seasonProd.map(x=>x.e+x.n).join("、")}分數雙倍`:""}。本週分數 <b>${ev.score.toLocaleString()}</b></div>
+          ${EVENT_TIERS.map(t=>{ const done = ev.score>=t.goal, claimed = ev.claimed[t.id];
+            return `<div class="stRow"><span class="e">${claimed?"✅":"🏆"}</span><div class="grow"><b>大賽分數 ${t.goal.toLocaleString()}</b><small>獎勵 $${t.reward}${t.coins?` + ${t.coins} 貓幣`:""}</small>
+              <div class="stStockBar"><i style="width:${Math.min(100,Math.round(ev.score/t.goal*100))}%"></i></div></div>
+              <button data-event-claim="${t.id}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":"領取"}</button></div>`; }).join("")}
+          <div class="stDexHd">🛵 外送訂單（每天最多 5 張・今天已送 ${d.delivery}/5）</div>
+          ${del ? `<div class="stRow"><span class="e">🛵</span><div class="grow"><b>外送 ${PBY[del.prod].e} ${PBY[del.prod].n} ×${del.n}</b>
+              <small>倉庫 ${s.storage[del.prod]||0}・基本報酬 $${del.reward.toLocaleString()}（小遊戲分數決定 50%~150%）</small></div></div>
+            <div class="stHint" style="text-align:left">小遊戲：按「出發」後指針會移動，在綠色區按「停」分數最高！</div>
+            <div style="position:relative;height:26px;background:linear-gradient(90deg,#f3e2e8 0 35%,#7fc97f 35% 65%,#f3e2e8 65% 100%);border-radius:99px;margin:6px 0">
+              <div id="stDelMark" style="position:absolute;top:-3px;left:0;width:6px;height:32px;background:#d64560;border-radius:3px"></div></div>
+            <div class="stEditBar"><button data-del-start ${(s.storage[del.prod]||0)>=del.n?"":"disabled"}>🛵 出發</button>
+              <button data-del-stop disabled>停！</button><span class="small" id="stDelMsg">${(s.storage[del.prod]||0)>=del.n?"":"倉庫貨不夠，先去訂貨"}</span></div>`
+            : `<div class="stRow"><span class="e">🛵</span><div class="grow"><b>接外送訂單</b><small>從倉庫拿貨外送，玩小遊戲決定報酬</small></div>
+              <button data-del-new ${d.delivery>=5?"disabled":""}>${d.delivery>=5?"今天送完了":"接單"}</button></div>`}
+          <div class="stDexHd">🪧 店面招牌自訂</div>
+          <div class="stRow"><span class="e">🪧</span><div class="grow"><b>店名</b><small>最多 16 字，顯示在店面上方</small></div>
+            <input id="stSignInput" maxlength="16" value="${esc(s.signName)}" style="width:150px;padding:8px;border-radius:10px;border:2px solid #e8b4c4">
+            <button data-sign-save>儲存</button></div>
+          ${SIGN_STYLES.map(x=>{ const un = x.id==="pink" || (s.signStyles&&s.signStyles[x.id]), cur = s.signStyle===x.id;
+            return `<div class="stRow"><span class="e">${x.e}</span><div class="grow"><b style="background:${x.bg};color:${x.fg};border-radius:8px;padding:2px 10px">${esc(s.signName)}</b><small>${x.n}${cur?"・使用中":un?"・已解鎖":""}</small></div>
+              ${cur?"✅":un?`<button data-sign-set="${x.id}">換上</button>`:`<button data-sign-buy="${x.id}" ${s.money<x.cost?"disabled":""}>購買 $${x.cost.toLocaleString()}</button>`}</div>`; }).join("")}
+          <div class="stDexHd">🎵 音樂與音效</div>
+          <div class="stRow"><span class="e">🎵</span><div class="grow"><b>背景音樂</b><small>店內輕柔音樂（小窩共用設定）</small></div>
+            <button data-sound="music">${s.sound.music?"🔊 開啟中":"🔇 已關閉"}</button></div>
+          <div class="stRow"><span class="e">🔔</span><div class="grow"><b>音效</b><small>結帳、按鈕等音效</small></div>
+            <button data-sound="sfx">${s.sound.sfx?"🔊 開啟中":"🔇 已關閉"}</button></div>
+          <div class="stDexHd">📊 便利商店營收排行榜（各小窩）</div>
+          <div id="stRank">${rankLoading?"<div class=\"stHint\">讀取中…</div>":rankData?rankHtml(rankData):"<div class=\"stHint\">點下面按鈕看各小窩的累計營收排行</div>"}</div>
+          <div class="stEditBar"><button data-rank-load>${rankData?"重新整理排行榜":"看排行榜"}</button></div>
+          <div class="stDexHd">🏅 成就（里程碑獎勵貓幣）</div>
+          ${ACHS.map(a=>{ const n = achMetric(s,a.metric), done = n>=a.goal, claimed = s.ach&&s.ach[a.id];
+            return `<div class="stRow"><span class="e">${claimed?"✅":done?"🎁":"🏅"}</span><div class="grow"><b>${a.n}</b>
+              <small>${Math.min(n,a.goal).toLocaleString()}/${a.goal.toLocaleString()}・獎勵 ${a.coins} 貓幣</small>
+              <div class="stStockBar"><i style="width:${Math.min(100,Math.round(n/a.goal*100))}%"></i></div></div>
+              <button data-ach-claim="${a.id}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":"領取"}</button></div>`; }).join("")}
+        </div>`;
+        const on = (sel, fn) => box.querySelectorAll(sel).forEach(b=>b.addEventListener("click", ()=>fn(b)));
+        on("[data-daily-sign]", ()=>{ dispatch({ t:"dailySign" }, true);
+          ctx.toast("📅 簽到成功，獎勵入帳！"); sfx().level && sfx().level(); funSig=""; paint(); });
+        on("[data-daily-claim]", b=>{ dispatch({ t:"dailyClaim", task:b.dataset.dailyClaim }, true);
+          ctx.toast("🎁 每日任務獎勵入帳！"); sfx().coin && sfx().coin(); funSig=""; paint(); });
+        on("[data-event-claim]", b=>{ dispatch({ t:"eventClaim", tier:b.dataset.eventClaim }, true);
+          ctx.toast("🏆 週末大賽獎勵入帳！"); sfx().level && sfx().level(); funSig=""; paint(); });
+        on("[data-ach-claim]", b=>{ dispatch({ t:"achClaim", ach:b.dataset.achClaim }, true);
+          ctx.toast("🏅 成就達成，貓幣獎勵送出！"); sfx().level && sfx().level(); ctx.burst && ctx.burst(); funSig=""; paint(); });
+        on("[data-del-new]", ()=>{ dispatch({ t:"deliveryNew", seed:Math.floor(Math.random()*100000) }, true);
+          sfx().select && sfx().select(); funSig=""; paint(); });
+        on("[data-del-start]", b=>{ if(delGame) return;
+          const mark = box.querySelector("#stDelMark"), stop = box.querySelector("[data-del-stop]");
+          if(!mark || !stop) return; b.disabled = true; stop.disabled = false;
+          let pos = 0, dir = 1;
+          delGame = { pos:0, timer:setInterval(()=>{ pos += dir*2.2; if(pos>=98){ pos=98; dir=-1; } if(pos<=0){ pos=0; dir=1; }
+            delGame.pos = pos; mark.style.left = pos+"%"; }, 16) };
+          sfx().select && sfx().select(); });
+        on("[data-del-stop]", ()=>{ if(!delGame) return;
+          clearInterval(delGame.timer);
+          const score = Math.max(0, Math.round(100 - Math.abs(delGame.pos-50)*2)); delGame = null;
+          dispatch({ t:"deliveryDone", score }, true);
+          ctx.toast(`🛵 外送完成！小遊戲 ${score} 分，報酬入帳`); sfx().coin && sfx().coin(); ctx.burst && ctx.burst();
+          funSig=""; paint(); });
+        on("[data-sign-save]", ()=>{ const inp = box.querySelector("#stSignInput");
+          const name = inp ? inp.value.trim().slice(0,16) : ""; if(!name){ ctx.toast("店名不能是空的 🪧"); return; }
+          dispatch({ t:"signSet", name }, true); ctx.toast(`🪧 招牌改成「${name}」！`); funSig=""; paint(); });
+        on("[data-sign-buy]", b=>{ dispatch({ t:"signBuy", style:b.dataset.signBuy }, true);
+          dispatch({ t:"signSet", style:b.dataset.signBuy }, true);
+          ctx.toast("🪧 招牌樣式解鎖並換上！"); sfx().level && sfx().level(); funSig=""; paint(); });
+        on("[data-sign-set]", b=>{ dispatch({ t:"signSet", style:b.dataset.signSet }, true);
+          sfx().select && sfx().select(); funSig=""; paint(); });
+        on("[data-sound]", b=>{ const k = b.dataset.sound;
+          const next = { music:s.sound.music, sfx:s.sound.sfx }; next[k] = !next[k];
+          dispatch({ t:"sound", music:next.music, sfx:next.sfx }, true);
+          if(k==="music"){ if(next.music) setTimeout(startMusic, 50); else stopMusic(); }
+          funSig=""; paint(); });
+        on("[data-rank-load]", async ()=>{ if(rankLoading) return; rankLoading = true; funSig=""; paint();
+          try{ rankData = await ctx.rpc("store_rank"); }
+          catch(e){ rankData = { error:/store_rank|function|schema|no_rpc/.test(String(e&&e.message||e)) ? "排行榜還沒開放，等負責人跑更新 SQL（update_127）" : "網路好像不太穩，等等再試～" }; }
+          rankLoading = false; funSig=""; if(alive) paint(); });
+        if(s.sound.music) startMusic();
       } else { // 圖鑑：商品／熟客／店員／裝飾／家具／MEOW 字母收集進度
         const prodGot = PROD.filter(p=>p.lv<=s.lv).length;
         const regGot = REGULARS.filter(r=>(s.reg[r.id]||0)>0 || s.regDone[r.id]).length;
@@ -1426,10 +1804,10 @@ App.registerGame({
       }
     }
     function shell(){
-      const nav = [["order","box","訂貨","#f58c46"],["shelf","shelf","貨架","#e0a100"],["arrange","sofa","布置","#46beaf"],["up","cat","店員","#5aa5eb"],["reg","list","任務","#a582eb"],["shop","book","圖鑑","#f06e96"]];
+      const nav = [["order","box","訂貨","#f58c46"],["shelf","shelf","貨架","#e0a100"],["arrange","sofa","布置","#46beaf"],["up","cat","店員","#5aa5eb"],["reg","list","任務","#a582eb"],["fun","star","活動","#e8a13a"],["shop","book","圖鑑","#f06e96"]];
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv" title="主等級：依累計服務客人經驗提升">主Lv<b id="stLvN">${mainLvOf(s)}</b></div>
-          <div class="stTitle"><b>喵喵便利商店</b><span class="stStoreLv" title="店面擴充等級：影響空間、家具上限、商品解鎖與貨架容量">🏪 店面 Lv<span id="stStoreLvN">${s.lv}</span></span><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
+          <div class="stTitle"><b id="stSignName" style="border-radius:8px;padding:1px 8px">喵喵便利商店</b><span class="stStoreLv" title="店面擴充等級：影響空間、家具上限、商品解鎖與貨架容量">🏪 店面 Lv<span id="stStoreLvN">${s.lv}</span></span><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
           <div class="stPill" title="金錢：店裡的錢"><span class="ic">$</span><span class="meta"><span class="lab">金錢</span><span class="val" id="stMoney">0</span></span></div>
           <div class="stPill" title="累計客人：累計已服務客人數"><span class="ic gem">◆</span><span class="meta"><span class="lab">累計客人</span><span class="val" id="stGem">0</span></span></div>
         </div>
@@ -1445,7 +1823,7 @@ App.registerGame({
       </div>
       <div id="stTab" style="margin-top:8px"></div></div>`;
       el.querySelectorAll(".stNav button").forEach(b=>b.addEventListener("click", ()=>{
-        SFX.tap && SFX.tap();
+        sfx().tap && sfx().tap();
         if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); return; }
         if(mode==="arrange") setMode("open");
         tab=b.dataset.tab; if(tab!=="shelf") locatedShelfId = null; paint(); }));
@@ -1514,8 +1892,8 @@ App.registerGame({
         <input id="stPw" type="password" placeholder="輸入密碼" autocomplete="off">
         <div class="err" id="stPwErr"></div><button id="stPwGo">開門進店 🏪</button></div>`;
       const tryPw = async () => { const v = el.querySelector("#stPw").value;
-        if(await sha256(v) === LOCK_HASH){ SFX.level && SFX.level(); startGame(); }
-        else { el.querySelector("#stPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
+        if(await sha256(v) === LOCK_HASH){ sfx().level && sfx().level(); startGame(); }
+        else { el.querySelector("#stPwErr").textContent = "密碼不對喔 🐾"; sfx().tap && sfx().tap(); } };
       el.querySelector("#stPwGo").addEventListener("click", tryPw);
       el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     }
@@ -1544,7 +1922,8 @@ App.registerGame({
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
-      alive = false; if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer);
+      alive = false; stopMusic(); if(delGame) clearInterval(delGame.timer);
+      if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer);
       if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
       if(store3d){ store3d.unmount(); store3d = null; } flush(); };
   },
