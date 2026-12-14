@@ -2714,6 +2714,8 @@
     }
     /* ═══════════ 精細裝飾（C魚缸/G扭蛋機/H夾娃娃機/J暖爐/L許願池，沿用成果圖精細版造型） ═══════════ */
     function decorGlass(op) { return new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: op == null ? 0.18 : op, roughness: 0.05, depthWrite: false }); }
+    // 精細裝飾動畫：builder 把 fn(t) 登記在 group 上，主迴圈每幀呼叫（reduceMotion 時不跑）
+    function decorAnim(g, fn) { (g.userData.decorAnims = g.userData.decorAnims || []).push(fn); }
     function decorTube(pts, r, material, parent) {
       var curve = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }));
       var m = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, r, 8), material);
@@ -2804,8 +2806,9 @@
       box(0.95, 0.035, 0.14, glowMat(0xfff2c8), -0.35, 2.5, 0, g, false);
       decorTube([[1.02, 2.42, -0.32], [1.02, 1.25, -0.32]], 0.035, mat(0xb9c8d4, 0.5), g);
       for (var i = 0; i < 26; i++) { var sx = -1 + ((i * 37) % 100) / 50, sz = -0.34 + ((i * 53) % 68) / 100; sph(0.055, mat(PK[i % PK.length], 0.9), sx, 1.05, sz, g).scale.y = 0.55; }
-      [-0.9, -0.68, 0.82].forEach(function (x, ix) { for (var k = 0; k < 4; k++) { var lf = cone(0.07, 0.72 + k * 0.12, mat(k % 2 ? 0x35965e : 0x57b878, 0.9), x + (k - 1.5) * 0.09, 1.42, -0.25 + ix * 0.16, g, 8); lf.rotation.z = (k - 1.5) * 0.22; } });
-      [-0.35, 0.15, 0.95].forEach(function (x, k2) { for (var j = 0; j < 5; j++) { var lf2 = cone(0.055, 0.6 + j * 0.1, mat(j % 2 ? 0x2e8b6e : 0x57b878, 0.9), x + (j - 2) * 0.07, 1.36, -0.32 + k2 * 0.1, g, 8); lf2.rotation.z = (j - 2) * 0.26; } });
+      var aqPlants = [];
+      [-0.9, -0.68, 0.82].forEach(function (x, ix) { for (var k = 0; k < 4; k++) { var lf = cone(0.07, 0.72 + k * 0.12, mat(k % 2 ? 0x35965e : 0x57b878, 0.9), x + (k - 1.5) * 0.09, 1.42, -0.25 + ix * 0.16, g, 8); lf.rotation.z = (k - 1.5) * 0.22; aqPlants.push({ m: lf, rz: lf.rotation.z, ph: ix * 1.7 + k }); } });
+      [-0.35, 0.15, 0.95].forEach(function (x, k2) { for (var j = 0; j < 5; j++) { var lf2 = cone(0.055, 0.6 + j * 0.1, mat(j % 2 ? 0x2e8b6e : 0x57b878, 0.9), x + (j - 2) * 0.07, 1.36, -0.32 + k2 * 0.1, g, 8); lf2.rotation.z = (j - 2) * 0.26; aqPlants.push({ m: lf2, rz: lf2.rotation.z, ph: k2 * 2.1 + j * 0.8 }); } });
       var castle = new THREE.Group(); castle.position.set(0.55, 1.02, -0.18); g.add(castle);
       box(0.42, 0.34, 0.34, mat(0xf3c6d9, 0.85), 0, 0.17, 0, castle);
       [-0.24, 0.24].forEach(function (dx) { cyl(0.12, 0.12, 0.48, mat(0xf9a8c0, 0.85), dx, 0.24, 0, castle); cone(0.17, 0.26, mat(PINK, 0.8), dx, 0.6, 0, castle); });
@@ -2820,11 +2823,53 @@
         var t = cone(0.17, 0.3, mat(c, 0.6), -0.38, 0, 0, f, 4); t.rotation.z = Math.PI / 2; t.scale.z = 0.35;
         sph(0.035, mat(0x222222, 0.4), 0.2, 0.06, 0.1, f);
         var fin = cone(0.1, 0.2, mat(0xffffff, 0.7), -0.02, 0.2, 0, f, 4); fin.scale.z = 0.35;
+        var pf = cone(0.09, 0.18, mat(c, 0.65), 0.05, -0.12, 0.1, f, 4); pf.rotation.x = 0.9; pf.scale.z = 0.3;
+        sph(0.02, mat(0xffffff, 0.4), 0.215, 0.075, 0.125, f);
+        decorTube([[0.3, -0.02, 0.09], [0.34, -0.05, 0.1]], 0.012, mat(0x8a5a52, 0.7), f);
         [-0.12, 0.02, 0.16].forEach(function (dx) { var st = box(0.045, 0.2, 0.02, mat(0xffffff, 0.6), dx, 0, 0.1, f, false); st.rotation.z = 0.25; });
+        return { g: f, tail: t, fin: fin, x: x, y: y, dir: dir, ph: x * 3 + y * 5 };
       }
-      fish(-0.55, 1.95, 0.22, 0xf28b3c, 1, 1.25); fish(0.28, 1.58, 0.3, 0xef6f9c, -1, 1.1);
-      fish(0.74, 2.08, 0.05, 0xffd166, -1, 0.95); fish(-0.18, 1.32, -0.05, 0x4aa8d8, 1, 0.9);
-      for (var bi = 0; bi < 12; bi++) sph(0.028, mat(0xffffff, 0.2), 0.95 + ((bi % 3) - 1) * 0.07, 1.25 + bi * 0.09, 0.3, g).castShadow = false;
+      var aqFish = [fish(-0.55, 1.95, 0.22, 0xf28b3c, 1, 1.25), fish(0.28, 1.58, 0.3, 0xef6f9c, -1, 1.1),
+        fish(0.74, 2.08, 0.05, 0xffd166, -1, 0.95), fish(-0.18, 1.32, -0.05, 0x4aa8d8, 1, 0.9),
+        fish(-0.82, 1.6, 0.32, 0x9b7ede, 1, 0.72), fish(0.05, 2.16, -0.18, 0x2a9d8f, -1, 0.78)];
+      var aqBubbles = [];
+      for (var bi = 0; bi < 16; bi++) { var bb = sph(0.024 + (bi % 3) * 0.008, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 0.05, depthWrite: false }), 0.95 + ((bi % 3) - 1) * 0.07, 1.25 + bi * 0.07, 0.3, g); bb.castShadow = false; bb.renderOrder = 4; aqBubbles.push({ m: bb, off: bi / 16, x: bb.position.x }); }
+      // 精細補件：沙床、珊瑚、海星、貝殼、城堡門窗旗、寶箱金幣、加熱棒、溫度計、櫃門木紋
+      box(2.14, 0.07, 0.84, mat(0xf3e2c7, 0.95), 0, 1.03, 0, g, false);
+      [[-0.98, 0.28, 0xf28bab], [0.98, -0.3, 0xef6f9c], [-0.12, -0.34, 0xffb03c]].forEach(function (cp) {
+        for (var cb2 = 0; cb2 < 5; cb2++) decorTube([[cp[0], 1.06, cp[1]], [cp[0] + (cb2 - 2) * 0.05, 1.2 + (cb2 % 2) * 0.07, cp[1]], [cp[0] + (cb2 - 2) * 0.09, 1.32 + (cb2 % 3) * 0.05, cp[1]]], 0.022, mat(cp[2], 0.8), g);
+      });
+      [[-0.28, 0.34], [0.88, 0.34]].forEach(function (sp) { for (var sa = 0; sa < 5; sa++) { var arm = cone(0.035, 0.13, mat(0xffb03c, 0.85), sp[0] + Math.cos(sa * 1.257) * 0.07, 1.08, sp[1] + Math.sin(sa * 1.257) * 0.07, g, 8); arm.rotation.z = Math.PI / 2; arm.rotation.y = -sa * 1.257; arm.scale.y = 1; } sph(0.045, mat(0xf28b3c, 0.85), sp[0], 1.09, sp[1], g).scale.y = 0.6; });
+      [[-0.85, 0.36], [0.3, 0.38], [1.0, 0.12]].forEach(function (sh) { var shell = sph(0.07, mat(0xfde8f0, 0.7), sh[0], 1.08, sh[1], g); shell.scale.set(1.2, 0.55, 0.9); });
+      box(0.14, 0.22, 0.03, mat(0x8a5a2e, 0.85), 0.55, 1.14, 0.0, g, false);
+      [-0.24, 0.24].forEach(function (dx) { box(0.07, 0.1, 0.03, glowMat(0xfff2c8), 0.55 + dx, 1.3, 0.0, g, false); });
+      decorTube([[0.55, 1.55, -0.18], [0.55, 1.82, -0.18]], 0.012, mat(0x8a5a2e, 0.8), g);
+      var aqFlag = box(0.16, 0.09, 0.015, mat(0xe85d75, 0.8), 0.64, 1.78, -0.18, g, false);
+      for (var coi = 0; coi < 7; coi++) { var coin2 = cyl(0.045, 0.045, 0.015, mat(0xf6b73c, 0.35, 0.55), -0.8 + coi * 0.07, 1.08, 0.08 + (coi % 2) * 0.06, g, 14); coin2.rotation.y = coi; }
+      cyl(0.025, 0.025, 0.85, mat(0x9fb2c0, 0.4, 0.4), -1.02, 1.7, -0.34, g, 10);
+      var heaterGlow = cyl(0.016, 0.016, 0.5, glowMat(0xff8a3c), -1.02, 1.5, -0.34, g, 8); heaterGlow.castShadow = false;
+      box(0.05, 0.34, 0.02, mat(0xffffff, 0.5), 1.08, 1.95, 0.51, g, false);
+      box(0.02, 0.2, 0.025, mat(0xe85d75, 0.5), 1.08, 1.9, 0.52, g, false);
+      [-0.55, 0.55].forEach(function (dx) { for (var wg = 0; wg < 3; wg++) box(0.78, 0.025, 0.015, mat(0x7a4a28, 0.9), dx, 0.36 + wg * 0.14, 0.55, g, false); });
+      var aqCaustics = [];
+      for (var cai = 0; cai < 5; cai++) { var ca2 = box(0.34, 0.012, 0.09, new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.35, depthWrite: false }), -0.8 + cai * 0.4, 1.075, 0.18 - (cai % 2) * 0.3, g, false); ca2.rotation.y = cai * 0.6; ca2.renderOrder = 2; aqCaustics.push({ m: ca2, x: ca2.position.x, ph: cai * 1.3 }); }
+      var aqSurface = box(2.16, 0.02, 0.86, new THREE.MeshPhysicalMaterial({ color: 0xcdf1ff, transparent: true, opacity: 0.5, roughness: 0.05, depthWrite: false }), 0, 2.31, 0, g, false); aqSurface.renderOrder = 5;
+      decorAnim(g, function (t) {
+        aqFish.forEach(function (f, i) {
+          var swim = Math.sin(t * (0.55 + i * 0.07) + f.ph);
+          f.g.position.x = f.x + swim * 0.34;
+          f.g.position.y = f.y + Math.sin(t * 1.6 + f.ph) * 0.045;
+          f.g.rotation.y = Math.cos(t * (0.55 + i * 0.07) + f.ph) * 0.55 * f.dir;
+          f.tail.rotation.y = Math.sin(t * 7 + f.ph) * 0.55;
+          f.fin.rotation.z = Math.sin(t * 5 + f.ph) * 0.25;
+        });
+        aqBubbles.forEach(function (b) { var u = (t * 0.14 + b.off) % 1; b.m.position.y = 1.18 + u * 1.08; b.m.position.x = b.x + Math.sin(t * 3 + b.off * 20) * 0.02; b.m.material.opacity = 0.25 + u * 0.4; });
+        aqPlants.forEach(function (pl) { pl.m.rotation.z = pl.rz + Math.sin(t * 1.4 + pl.ph) * 0.07; });
+        aqCaustics.forEach(function (c) { c.m.position.x = c.x + Math.sin(t * 0.9 + c.ph) * 0.09; c.m.material.opacity = 0.2 + (Math.sin(t * 2 + c.ph) * 0.5 + 0.5) * 0.3; });
+        aqFlag.rotation.y = Math.sin(t * 3.2) * 0.45;
+        heaterGlow.material.emissiveIntensity = 0.8 + Math.sin(t * 2.4) * 0.45;
+        aqSurface.position.y = 2.31 + Math.sin(t * 1.8) * 0.008;
+      });
       return g;
     }
     // G 扭蛋機 $2,000：透明圓頂彩色扭蛋＋燈泡圈＋投幣口＋展示扭蛋＋星星
@@ -2868,7 +2913,7 @@
       box(1.58, 2.35, 1.02, mat(0xf6a8bf, 0.6), 0, 1.35, 0, g);
       [-0.81, 0.81].forEach(function (dx) { for (var k = 0; k < 5; k++) box(0.04, 0.3, 0.9, mat(k % 2 ? 0xffffff : 0xffd166, 0.65), dx, 0.45 + k * 0.45, 0, g, false); });
       box(1.66, 0.22, 1.08, mat(PINK, 0.6), 0, 2.62, 0, g);
-      decorSign('抓娃娃', 1.05, 0, 2.62, 0.56, g, '#fff7ec', '#c94f6d', 96);
+      decorPaw(g, 0, 2.62, 0.56, 0.85, 0xfff7ec); // 頂牌只放貓掌，不放字樣
       for (var li = 0; li < 9; li++) {
         var lx = -0.72 + li * 0.18;
         sph(0.045, glowMat(li % 2 ? 0xffd166 : 0xffffff), lx, 2.82, 0.56, g).castShadow = false;
@@ -2922,13 +2967,20 @@
       [[-0.22, 0.42, 0.55, 0.5], [0.18, 0.42, 0.58, -0.45], [0, 0.55, 0.52, 0.15]].forEach(function (l) {
         var log = cyl(0.09, 0.09, 0.72, mat(0x6e4a32, 0.95), l[0], l[1], l[2], g, 14); log.rotation.z = Math.PI / 2; log.rotation.y = l[3];
       });
-      [[0, 0.92, 0.56, 0.3, 0xff8a3c], [-0.24, 0.8, 0.58, 0.21, 0xffb03c], [0.25, 0.82, 0.58, 0.22, 0xff7a2e], [0, 0.78, 0.62, 0.18, 0xffd166]].forEach(function (f) {
+      var fpFlames = [];
+      [[0, 0.92, 0.56, 0.3, 0xff8a3c], [-0.24, 0.8, 0.58, 0.21, 0xffb03c], [0.25, 0.82, 0.58, 0.22, 0xff7a2e], [0, 0.78, 0.62, 0.18, 0xffd166], [-0.12, 0.98, 0.6, 0.16, 0xffb03c], [0.14, 1.0, 0.54, 0.15, 0xff8a3c]].forEach(function (f, fi) {
         var fl = cone(f[3], f[3] * 2.6, glowMat(f[4]), f[0], f[1], f[2], g, 14); fl.scale.z = 0.55; fl.castShadow = false;
+        var core = cone(f[3] * 0.55, f[3] * 1.7, glowMat(0xfff2c8), f[0], f[1] - f[3] * 0.25, f[2] + 0.03, g, 12); core.scale.z = 0.5; core.castShadow = false;
+        fpFlames.push({ m: fl, core: core, y: f[1], ph: fi * 1.9 });
       });
-      for (var si = 0; si < 14; si++) sph(0.028, glowMat(si % 2 ? 0xffd166 : 0xff8a3c), -0.35 + ((si * 37) % 70) / 100, 0.62 + ((si * 53) % 75) / 100, 0.66, g).castShadow = false;
+      var fpSparks = [];
+      for (var si = 0; si < 18; si++) { var spk = sph(0.024, glowMat(si % 2 ? 0xffd166 : 0xff8a3c), -0.35 + ((si * 37) % 70) / 100, 0.62, 0.66, g); spk.castShadow = false; fpSparks.push({ m: spk, x: spk.position.x, off: si / 18, drift: ((si * 29) % 40 - 20) / 100 }); }
+      var fpEmbers = [];
+      for (var ei = 0; ei < 12; ei++) { var emb = sph(0.05, glowMat(ei % 2 ? 0xff7a2e : 0xc73e2e), -0.38 + ei * 0.07, 0.4, 0.6, g); emb.scale.y = 0.55; emb.castShadow = false; fpEmbers.push({ m: emb, ph: ei * 1.4 }); }
       var halo = sph(0.72, new THREE.MeshBasicMaterial({ color: 0xffa54d, transparent: true, opacity: 0.14, depthWrite: false }), 0, 0.9, 0.62, g); halo.castShadow = false; halo.renderOrder = 5;
       decorTube([[-0.95, 2.02, 0.58], [-0.5, 1.84, 0.62], [0, 1.9, 0.64], [0.5, 1.84, 0.62], [0.95, 2.02, 0.58]], 0.055, mat(0x35965e, 0.92), g);
-      for (var gi = 0; gi < 12; gi++) { var gx = -0.9 + gi * 0.164, gy = 1.93 - Math.sin(gi / 11 * Math.PI) * 0.09; sph(0.045, glowMat(PK[gi % PK.length]), gx, gy, 0.66, g).castShadow = false; }
+      var fpBulbs = [];
+      for (var gi = 0; gi < 12; gi++) { var gx = -0.9 + gi * 0.164, gy = 1.93 - Math.sin(gi / 11 * Math.PI) * 0.09; var bulb2 = sph(0.045, glowMat(PK[gi % PK.length]), gx, gy, 0.66, g); bulb2.castShadow = false; fpBulbs.push({ m: bulb2, ph: gi * 0.9 }); }
       [[-0.62, 0xc73e2e], [0.62, 0x2a9d8f]].forEach(function (p) {
         box(0.2, 0.34, 0.06, mat(p[1], 0.9), p[0], 1.62, 0.56, g, false);
         box(0.2, 0.1, 0.065, mat(0xffffff, 0.9), p[0], 1.8, 0.56, g, false);
@@ -2936,7 +2988,6 @@
       });
       decorCatHead(g, -0.62, 2.42, 0.28, 0.5, 0xfff6ea);
       cyl(0.07, 0.09, 0.28, mat(0xfff7ec, 0.8), 0.02, 2.35, 0.3, g);
-      cone(0.05, 0.16, glowMat(0xffd166), 0.02, 2.58, 0.3, g, 10);
       box(0.34, 0.26, 0.06, mat(0xf9c6d4, 0.8), -0.05, 1.82, 0.5, g, false);
       decorSign('♥', 0.24, -0.05, 1.82, 0.54, g, '#f9c6d4', '#c94f6d', 150);
       box(0.4, 0.5, 0.05, mat(0xffd166, 0.55, 0.35), 0.78, 2.5, 0.32, g, false).rotation.y = -0.2;
@@ -2944,6 +2995,37 @@
       [[1.15, 0.16, 0.55], [1.15, 0.16, 0.82], [1.15, 0.42, 0.68]].forEach(function (p) {
         var l = cyl(0.11, 0.11, 0.72, mat(0x6e4a32, 0.95), p[0], p[1], p[2], g, 14); l.rotation.z = Math.PI / 2;
         var e = cyl(0.1, 0.1, 0.03, mat(0xd9b48f, 0.95), p[0] + 0.37, p[1], p[2], g, 14); e.rotation.z = Math.PI / 2;
+        [0.055, 0.03].forEach(function (rr2) { var ring2 = torus(rr2, 0.008, mat(0xa8763e, 0.95), p[0] + 0.39, p[1], p[2], g); ring2.rotation.y = Math.PI / 2; ring2.castShadow = false; });
+      });
+      // 精細補件：鐵柵欄、爐邊石、壁爐工具、蠟燭、煙囪煙霧、火光
+      for (var fb = 0; fb < 5; fb++) cyl(0.016, 0.016, 0.62, mat(0x33302e, 0.45, 0.6), -0.36 + fb * 0.18, 0.68, 0.74, g, 8);
+      box(0.95, 0.045, 0.045, mat(0x33302e, 0.45, 0.6), 0, 0.98, 0.74, g, false);
+      box(0.95, 0.045, 0.045, mat(0x33302e, 0.45, 0.6), 0, 0.4, 0.74, g, false);
+      [-0.82, -0.55, 0.55, 0.82].forEach(function (dx) { var hs = sph(0.13, mat(0x9fb2c0, 0.95), dx, 0.2, 0.62, g); hs.scale.set(1.25, 0.6, 0.9); });
+      cyl(0.03, 0.05, 0.75, mat(0x33302e, 0.45, 0.6), -1.18, 0.42, 0.55, g, 10);
+      decorTube([[-1.18, 0.78, 0.55], [-1.08, 0.95, 0.58]], 0.016, mat(0x33302e, 0.45, 0.6), g);
+      box(0.16, 0.05, 0.2, mat(0x555555, 0.45, 0.6), -1.02, 0.98, 0.6, g, false);
+      var fpCandle = cone(0.045, 0.15, glowMat(0xffd166), 0.02, 2.58, 0.3, g, 10); fpCandle.castShadow = false;
+      var fpSmoke = [];
+      for (var smi = 0; smi < 7; smi++) { var sm = sph(0.13, new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.3, depthWrite: false }), 0.45, 3.15, -0.08, g); sm.castShadow = false; sm.renderOrder = 5; fpSmoke.push({ m: sm, off: smi / 7 }); }
+      var fpLight = new THREE.PointLight(0xff9a4d, 5, 5.5, 1.8); fpLight.position.set(0, 0.95, 1.0); g.add(fpLight);
+      decorAnim(g, function (t) {
+        fpFlames.forEach(function (f) {
+          var fl2 = Math.sin(t * 9 + f.ph) * 0.5 + Math.sin(t * 15.7 + f.ph * 2) * 0.5;
+          f.m.scale.set(1 + fl2 * 0.14, 1 + fl2 * 0.22, 0.55);
+          f.m.rotation.z = Math.sin(t * 6.5 + f.ph) * 0.13;
+          f.m.material.emissiveIntensity = 1.0 + fl2 * 0.35;
+          f.core.scale.set(1 - fl2 * 0.1, 1 + fl2 * 0.3, 0.5);
+          f.core.rotation.z = -Math.sin(t * 7.5 + f.ph) * 0.16;
+        });
+        fpSparks.forEach(function (sp) { var u = (t * 0.32 + sp.off) % 1; sp.m.position.y = 0.55 + u * 1.05; sp.m.position.x = sp.x + sp.drift * u + Math.sin(t * 4 + sp.off * 30) * 0.03; sp.m.material.emissiveIntensity = 1.4 * (1 - u); sp.m.scale.setScalar(1 - u * 0.6); });
+        fpEmbers.forEach(function (e2) { e2.m.material.emissiveIntensity = 0.75 + (Math.sin(t * 3.1 + e2.ph) * 0.5 + 0.5) * 0.9; });
+        fpBulbs.forEach(function (b) { b.m.material.emissiveIntensity = 0.65 + (Math.sin(t * 3.6 + b.ph) * 0.5 + 0.5) * 1.1; });
+        halo.material.opacity = 0.11 + (Math.sin(t * 8.3) * 0.5 + Math.sin(t * 13.1) * 0.5) * 0.045;
+        fpLight.intensity = 4.6 + Math.sin(t * 9.2) * 0.9 + Math.sin(t * 15.3) * 0.6;
+        fpCandle.scale.set(1 + Math.sin(t * 11) * 0.18, 1 + Math.sin(t * 13.7) * 0.25, 1);
+        fpCandle.rotation.z = Math.sin(t * 8) * 0.14;
+        fpSmoke.forEach(function (sm2) { var u2 = (t * 0.16 + sm2.off) % 1; sm2.m.position.set(0.45 + u2 * 0.55 + Math.sin(t * 1.5 + sm2.off * 20) * 0.08, 3.12 + u2 * 1.25, -0.08); sm2.m.scale.setScalar(0.7 + u2 * 1.9); sm2.m.material.opacity = 0.32 * (1 - u2); });
       });
       return g;
     }
@@ -2972,8 +3054,59 @@
       [0.5, 0.82].forEach(function (r) { var t = torus(r, 0.016, mat(0xeaf7ff, 0.3), 0, 0.6, 0, g); t.rotation.x = Math.PI / 2; t.castShadow = false; });
       [[-0.95, 0.62, 0.65], [1.0, 0.62, 0.5], [-0.7, 0.62, -0.8]].forEach(function (p) { sph(0.1, mat(0xf9a8c0, 0.8), p[0], p[1], p[2], g); sph(0.055, glowMat(0xffd166), p[0], p[1] + 0.06, p[2], g); });
       [[-0.8, 0.6, -0.55], [0.85, 0.6, 0.72]].forEach(function (p, k) { cyl(0.16, 0.16, 0.025, mat(0x57b878, 0.85), p[0], p[1], p[2], g, 20); decorFlower(g, p[0], p[1] + 0.09, p[2], 0.9, k ? 0xffffff : 0xf9a8c0); });
-      decorLantern(g, -1.25, 1.15, 0.55, 0xf9c6d4); decorLantern(g, 1.25, 1.15, 0.55, 0xfff0bd);
-      decorStar(g, 0, 3.05, 0.25, 1.0); decorStar(g, -0.72, 2.6, 0.45, 0.75, 0xffffff); decorStar(g, 0.72, 2.6, 0.45, 0.75);
+      var wsLanternL = new THREE.Group(); wsLanternL.position.set(-1.25, 1.5, 0.55); g.add(wsLanternL); decorLantern(wsLanternL, 0, -0.35, 0, 0xf9c6d4);
+      var wsLanternR = new THREE.Group(); wsLanternR.position.set(1.25, 1.5, 0.55); g.add(wsLanternR); decorLantern(wsLanternR, 0, -0.35, 0, 0xfff0bd);
+      [-1.25, 1.25].forEach(function (dx) { cyl(0.035, 0.05, 1.5, mat(0x6e4a32, 0.9), dx, 0.75, 0.42, g, 10); decorTube([[dx, 1.5, 0.42], [dx, 1.56, 0.55]], 0.028, mat(0x6e4a32, 0.9), g); });
+      var wsStars = [];
+      [[0, 3.05, 0.25, 1.0], [-0.72, 2.6, 0.45, 0.75], [0.72, 2.6, 0.45, 0.75]].forEach(function (sp3, sidx) {
+        var sg = new THREE.Group(); sg.position.set(sp3[0], sp3[1], sp3[2]); g.add(sg);
+        decorStar(sg, 0, 0, 0, sp3[3], sidx === 1 ? 0xffffff : 0xffd166); wsStars.push({ m: sg, ph: sidx * 2.1 });
+      });
+      // 精細補件：石磚雙排、貓尾巴領巾、青蛙、蜻蜓、水滴流、漣漪、睡蓮浮動
+      for (var bi2 = 0; bi2 < 16; bi2++) { var ba = bi2 * Math.PI / 8; box(0.3, 0.16, 0.06, mat(bi2 % 2 ? 0xc7d3dd : 0xa8b6c2, 0.9), Math.cos(ba) * 1.42, 0.12, Math.sin(ba) * 1.42, g, false).rotation.y = -ba + Math.PI / 2; }
+      decorTube([[0.3, 1.95, -0.22], [0.62, 2.05, -0.3], [0.68, 2.42, -0.22], [0.5, 2.62, -0.12]], 0.075, mat(0xe8eef2, 0.9), g);
+      var wsBell = sph(0.11, glowMat(0xffd166), 0, 2.02, 0.48, g);
+      torus(0.24, 0.045, mat(0xc94f6d, 0.85), 0, 2.14, 0.12, g).rotation.x = Math.PI / 2.4;
+      var wsFrogs = [];
+      [[-1.05, 0.62, 0.72], [1.12, 0.62, -0.45]].forEach(function (fp2, fidx) {
+        var fg = new THREE.Group(); fg.position.set(fp2[0], fp2[1], fp2[2]); fg.rotation.y = fidx ? -0.8 : 0.7; g.add(fg);
+        var fb2 = sph(0.13, mat(0x57b878, 0.85), 0, 0.05, 0, fg); fb2.scale.set(1.15, 0.75, 1);
+        [-0.07, 0.07].forEach(function (dx) { sph(0.045, mat(0xffffff, 0.6), dx, 0.15, 0.08, fg); sph(0.022, mat(0x222222, 0.5), dx, 0.16, 0.12, fg); });
+        sph(0.06, mat(0xf9c6d4, 0.9), 0, 0.0, 0.1, fg).scale.set(1.2, 0.6, 0.6);
+        wsFrogs.push({ m: fg, y: fp2[1], ph: fidx * 2.4 });
+      });
+      var wsDragon = new THREE.Group(); g.add(wsDragon);
+      var db = sph(0.045, mat(0x2a9d8f, 0.5), 0, 0, 0, wsDragon); db.scale.set(0.6, 0.6, 2.6);
+      sph(0.05, mat(0x33302e, 0.5), 0, 0.01, 0.13, wsDragon);
+      var wsWings = [];
+      [-1, 1].forEach(function (sd) { var wg2 = sph(0.16, new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.55, roughness: 0.1, depthWrite: false }), sd * 0.17, 0.04, 0, wsDragon); wg2.scale.set(1.5, 0.12, 0.55); wg2.castShadow = false; wsWings.push({ m: wg2, sd: sd }); });
+      var wsDrops = [], wsRipples = [];
+      [-1, 1].forEach(function (sd) {
+        for (var di = 0; di < 9; di++) { var dr = sph(0.032, new THREE.MeshPhysicalMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.85, roughness: 0.05, depthWrite: false }), sd * 0.48, 1.86, 0.22, g); dr.castShadow = false; dr.renderOrder = 4; dr.scale.y = 1.7; wsDrops.push({ m: dr, sd: sd, off: di / 9 }); }
+        for (var rpi = 0; rpi < 3; rpi++) { var rp = torus(0.12, 0.014, new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.7, depthWrite: false }), sd * 1.02, 0.6, 0.22, g); rp.rotation.x = Math.PI / 2; rp.castShadow = false; rp.renderOrder = 3; wsRipples.push({ m: rp, off: rpi / 3 }); }
+      });
+      for (var rpi2 = 0; rpi2 < 3; rpi2++) { var rp2 = torus(0.2, 0.013, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }), 0, 0.6, 0, g); rp2.rotation.x = Math.PI / 2; rp2.castShadow = false; rp2.renderOrder = 3; wsRipples.push({ m: rp2, off: rpi2 / 3 + 0.17, big: true }); }
+      var wsLilies = [];
+      g.traverse(function () {});
+      decorAnim(g, function (t) {
+        wsDrops.forEach(function (d) {
+          var u = (t * 0.85 + d.off) % 1;
+          d.m.position.x = d.sd * (0.48 + u * 0.54);
+          d.m.position.y = 1.86 + Math.sin(u * Math.PI) * 0.14 - u * u * 1.28;
+          d.m.material.opacity = 0.9 - u * 0.35;
+        });
+        wsRipples.forEach(function (r) { var u = (t * 0.55 + r.off) % 1; var sc = (r.big ? 1.6 : 1) * (0.5 + u * 1.7); r.m.scale.set(sc, sc, 1); r.m.material.opacity = 0.65 * (1 - u); });
+        wsLanternL.rotation.z = Math.sin(t * 1.7) * 0.09; wsLanternL.rotation.x = Math.sin(t * 1.3) * 0.05;
+        wsLanternR.rotation.z = Math.sin(t * 1.7 + 1.8) * 0.09; wsLanternR.rotation.x = Math.cos(t * 1.4) * 0.05;
+        wsStars.forEach(function (st) { var sc2 = 1 + Math.sin(t * 3.4 + st.ph) * 0.16; st.m.scale.setScalar(sc2); st.m.rotation.y = Math.sin(t * 2 + st.ph) * 0.35; });
+        wsFrogs.forEach(function (fr) { fr.m.position.y = fr.y + Math.max(0, Math.sin(t * 2.2 + fr.ph)) * 0.035; fr.m.scale.y = 1 - Math.max(0, Math.sin(t * 2.2 + fr.ph + 0.6)) * 0.08; });
+        wsDragon.position.set(Math.cos(t * 0.9) * 1.05, 1.35 + Math.sin(t * 2.6) * 0.16, Math.sin(t * 0.9) * 1.05);
+        wsDragon.rotation.y = -t * 0.9;
+        wsWings.forEach(function (wg3) { wg3.m.rotation.z = wg3.sd * Math.sin(t * 38) * 0.55; });
+        wsBell.material.emissiveIntensity = 0.9 + Math.sin(t * 4) * 0.4;
+        w.position.y = 0.56 + Math.sin(t * 2) * 0.006;
+        uw.position.y = 1.88 + Math.sin(t * 2.6 + 1) * 0.006;
+      });
       g.scale.setScalar(0.92);
       return g;
     }
@@ -3991,6 +4124,10 @@
       var t = now * 0.001;
       streetStep(dt, t);
       deliveryStep(dt, t);
+      if (!reduceMotion) furnGroup.children.forEach(function (fg) {
+        var ans = fg.userData.decorAnims;
+        if (ans) for (var ai = 0; ai < ans.length; ai++) ans[ai](t);
+      });
       if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
       if (locateRing.visible) {
         var pulse = reduceMotion ? 0 : Math.sin(t * 6);
