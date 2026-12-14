@@ -3480,7 +3480,8 @@ const App = (function(){
     { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋星河徽章＋名字星框", badge:"🌌 星河徽章" },
     { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋火焰徽章＋專屬帽子＋感謝名單", badge:"🔥 火焰徽章" },
   ];
-  const spBadge = uid => { const t = uid === me.uid ? SPON.tier : SPON.badges[uid]; return t ? ["","🐟","🌌","🔥"][t] || "" : ""; };
+  const spBadgeOn = () => store.get("mw_sp_badge") !== "0";   // 名字旁徽章開關（設定 → 贊助小窩），預設開、發放後自動顯示
+  const spBadge = uid => { if(uid === me.uid && !spBadgeOn()) return ""; const t = uid === me.uid ? SPON.tier : SPON.badges[uid]; return t ? ["","🐟","🌌","🔥"][t] || "" : ""; };
   async function spLoad(){
     try{ const r = await B.rpc("sponsor_me"); SPON.tier = (r && +r.tier) || 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
     try{ const uids = members.map(m => m.user_id); const r = await B.rpc("sponsor_badges", { p_uids: uids });
@@ -5392,7 +5393,7 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
-      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$399 銀河披風喵／NT$699 鳳凰喵六款全解鎖任選）、支持者徽章與感謝名單。</div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
+      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$399 銀河披風喵／NT$699 鳳凰喵六款全解鎖任選）、支持者徽章與感謝名單。<br>🏅 名字旁支持者徽章：回饋發放後會自動顯示在首頁名字旁，不用另外啟用；想藏起來用下面開關關掉就好。</div><button class="btn sub" id="bSpBadge" style="margin-bottom:8px">${spBadgeOn()?"🏅 名字旁徽章 開":"🏅 名字旁徽章 關"}</button><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
@@ -5471,7 +5472,8 @@ const App = (function(){
     const bxe=$("bXmEve"); if(bxe) bxe.addEventListener("click", ()=>{ store.set("mw_xmasEve", store.get("mw_xmasEve")==="1"?"0":"1"); SFX.tap(); xmasApply(); render(); });
     const bph=$("bPushHelp"); if(bph) bph.addEventListener("click", ()=>showPushHelp());
     const bt=$("bTest"); if(bt) bt.addEventListener("click", ()=>{ sendMsg("（測試通知）喵～收到了嗎？","text"); toast("已送出，看看 ta 的手機有沒有跳通知"); });
-    $("bInv2").addEventListener("click", shareInvite); { const bs=$("bSponsor"); if(bs) bs.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); }); } bindLockBox(); dcPaint();
+    $("bInv2").addEventListener("click", shareInvite); { const bs=$("bSponsor"); if(bs) bs.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); });
+      const bb=$("bSpBadge"); if(bb) bb.addEventListener("click", ()=>{ const on=!spBadgeOn(); store.set("mw_sp_badge", on?"1":"0"); bb.textContent=on?"🏅 名字旁徽章 開":"🏅 名字旁徽章 關"; lastHdr=""; renderHeader(); SFX.select(); toast(on?"名字旁徽章開啟了 🏅（發放後自動顯示）":"名字旁徽章關閉了"); }); } bindLockBox(); dcPaint();
     { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }

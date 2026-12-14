@@ -359,7 +359,7 @@ const SP_PAL = {
   spGalaxy:{O:'#4a3428',Y:'#fff3df',S:'#e8cf9e',D:'#d9b878',P:'#f6b2bf',E:'#2b1d3a',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#4a3428',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff','1':'#241254','2':'#3b1f8a','3':'#5b2fc4','4':'#8a5cf0','5':'#ffd23f','6':'#d6c2ff','7':'#f28bb4','8':'#57c8d8'},
   spSakura:{O:'#7a4048',Y:'#ffe3ec',S:'#f7b8cc',D:'#f2a0ba',P:'#ff9eb8',E:'#2b1d18',H:'#ffffff',B:'#ff8fab',N:'#e8798a',M:'#7a4048',W:'#fffafc',K:'#ff6f91',T:'#7fc4ff',F:'#ff8fab',f:'#ffc2d4',G:'#58b368'},
   spPh1:{O:'#5a2e1e',Y:'#f7c98b',S:'#e08a4c',D:'#c96f35',P:'#f2a1ae',E:'#3a1c10',H:'#ffffff',B:'#f59aa6',N:'#d95f4b',M:'#5a2e1e',W:'#fff3df',K:'#ec5f7e',T:'#7fc4ff','1':'#6e1f12','2':'#b3271e','3':'#e85d1f','4':'#f59a23','5':'#ffd23f','6':'#ffe27a','7':'#2a9d8f','8':'#ffb347'},
-  spPh2:{O:'#17121a',Y:'#4a4048',S:'#332b36',D:'#2a232e',P:'#e89aa8',E:'#ffd23f',H:'#fff6c8',B:'#c9707f',N:'#e8798a',M:'#9a92a8',W:'#6e5a52',K:'#ec5f7e',T:'#7fc4ff','1':'#120d14','2':'#2b2126','3':'#7a1e16','4':'#c73e1d','5':'#ff9a3d','6':'#ffb347','7':'#ffd23f','8':'#ff7a3d'},
+  spPh2:{O:'#241a20',Y:'#5d4c55',S:'#463842',D:'#382c34',P:'#e89aa8',E:'#ffd23f',H:'#fff6c8',B:'#c9707f',N:'#e8798a',M:'#9a92a8',W:'#97755f',K:'#ec5f7e',T:'#7fc4ff','1':'#1c1216','2':'#40262b','3':'#7a1e16','4':'#c73e1d','5':'#ff9a3d','6':'#ffb347','7':'#ffd23f','8':'#ff7a3d'},
   spPh3:{O:'#7a5a2e',Y:'#fff6e8',S:'#f2d8a8',D:'#e3bc7e',P:'#f6b2bf',E:'#6b4210',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#7a5a2e',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff','1':'#8a6420','2':'#d99a26','3':'#f2bc3f','4':'#ffd968','5':'#fff3c4','6':'#fff0a8','7':'#e8798a','8':'#ffe9a8','9':'#f7b733'},
   spPh4:{O:'#2e4a63',Y:'#dceef7',S:'#a8c8e0',D:'#7fa8c9',P:'#f2b1bc',E:'#14486b',H:'#ffffff',B:'#a8d8ea',N:'#5a8ab0',M:'#2e4a63',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff','1':'#123a52','2':'#14507a','3':'#1a7fa8','4':'#2ec4b6','5':'#a8f0e8','6':'#c8f7f0','7':'#ffd23f','8':'#7fe8dc'},
   spPh5:{O:'#4a2e63',Y:'#e8d8f7',S:'#c3a3e0',D:'#a37fc9',P:'#ffb3d9',E:'#4a1c6b',H:'#ffffff',B:'#f2a1d9',N:'#c95fa8',M:'#4a2e63',W:'#fdf4ff',K:'#ec5f7e',T:'#7fc4ff','1':'#34124a','2':'#5a1e8a','3':'#8a2eb8','4':'#c94fd9','5':'#ff9ae0','6':'#ffd6f2','7':'#7fe8dc','8':'#e8a8ff'},
@@ -456,15 +456,19 @@ function phoenixOverlay(svg, c, kind){
   const pal = SP_PAL[c], baby = c === "spPh6", an = PH_ANIM[c];
   const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
   // 錨點：坐姿中心 12.5；趴姿頭在右、捲姿頭在左（翅膀收小一點、尾羽縮短）
-  const A = lie ? {cx:15, head:20.5, shY:10.5, shX:5.5, tailY:14, crestY:5, ws:.58, ts:.5, vb:"-3 -5 36 36"}
-    : curl ? {cx:13.5, head:8.5, shY:9.5, shX:5.5, tailY:13, crestY:5, ws:.58, ts:.5, vb:"-4.5 -5 36 36"}
-    : {cx:12.5, head:12.5, shY:15, shX:8, tailY:20, crestY:4.5, ws:baby?.6:.82, ts:baby?.5:.82, vb:"-11.5 -10 48 48"};
+  const A = lie ? {cx:15, head:20.5, shY:10.5, shX:5.5, tailY:13.5, crestY:5, ws:.52, ts:.36, vb:"-3 -5 36 36"}
+    : curl ? {cx:13.5, head:8.5, shY:9.5, shX:5.5, tailY:12.5, crestY:5, ws:.52, ts:.36, vb:"-4.5 -5 36 36"}
+    : {cx:12.5, head:12.5, shY:15, shX:7.4, tailY:20, crestY:4.5, ws:baby?.6:.78, ts:baby?.5:.82, vb:"-11.5 -10 48 48"};
   let back = "";
   if(c === "spPh3" && !lie && !curl) back += `<circle cx="${A.cx}" cy="11" r="16.5" fill="none" stroke="${pal['9']}" stroke-width="2.2" opacity=".9"><animate attributeName="opacity" values=".55;.95;.55" dur="3.4s" repeatCount="indefinite"/></circle>`
     + `<circle cx="${A.cx}" cy="11" r="14.2" fill="none" stroke="${pal['4']}" stroke-width="1.1" opacity=".8"/>`;
-  if(c === "spPh2" && !lie && !curl){ for(let i=0;i<5;i++){ const bx = A.cx-11+i*5.5;
-      back += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.6;0 0" dur="${(0.9+i*.17).toFixed(2)}s" begin="${(-i*.31).toFixed(2)}s" repeatCount="indefinite"/>`
-        + phFeather(bx, 36, -90+(i-2)*10, 8+(i%3)*2, 2, i%2 ? pal['4'] : pal['3'], pal['1'], pal['5']) + "</g>"; } }
+  if(c === "spPh2" && !lie && !curl){
+      back += `<ellipse cx="${A.cx}" cy="34.6" rx="13.5" ry="2.6" fill="${pal['3']}" opacity=".5"><animate attributeName="opacity" values=".35;.6;.35" dur="1.8s" repeatCount="indefinite"/></ellipse>`
+        + `<ellipse cx="${A.cx}" cy="34.4" rx="9" ry="1.7" fill="${pal['4']}" opacity=".65"/>`;
+      const flame=(bx,h,w,col)=>`<path d="M${(bx-w).toFixed(2)} 35 Q${(bx-w*1.15).toFixed(2)} ${(35-h*.45).toFixed(2)} ${(bx-w*.25).toFixed(2)} ${(35-h*.72).toFixed(2)} Q${(bx+w*.1).toFixed(2)} ${(35-h).toFixed(2)} ${(bx+w*.55).toFixed(2)} ${(35-h*.62).toFixed(2)} Q${(bx+w*1.1).toFixed(2)} ${(35-h*.35).toFixed(2)} ${(bx+w).toFixed(2)} 35 Q${bx} 36.1 ${(bx-w).toFixed(2)} 35 Z" fill="${col}"/>`;
+      for(let i=0;i<5;i++){ const bx = A.cx-10+i*5, h = 11-Math.abs(i-2)*1.7;
+      back += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.2;0 0" dur="${(0.9+i*.17).toFixed(2)}s" begin="${(-i*.31).toFixed(2)}s" repeatCount="indefinite"/>`
+        + flame(bx,h,2.5,pal['3']) + flame(bx,h*.68,1.6,pal['4']) + flame(bx,h*.4,.95,pal['5']) + "</g>"; } }
   back += phTail(A.cx, A.tailY, pal, A.ts, baby ? 3 : 5, an.tail);
   back += phWing(-1, A.cx-A.shX, A.shY, pal, A.ws, an.wing) + phWing(1, A.cx+A.shX, A.shY, pal, A.ws, an.wing);
   back += phCrest(A.head, A.crestY, pal, baby ? .5 : lie||curl ? .45 : .68, baby ? 3 : 5);
@@ -477,35 +481,62 @@ function phoenixOverlay(svg, c, kind){
   return svg.slice(0, gt+1) + back + svg.slice(gt+1).replace(/<\/svg>\s*$/, front + "</svg>");
 }
 
-// ---- 銀河披風喵 G3：星空披風（飄動）＋星冠（閃爍）＋小行星 ----
+// ---- 銀河披風喵 G3＋C1 經典垂落披風：肩扣金鍊固定、兩側自然垂到地面、波浪下襬＋金邊 ----
+// 星冠（閃爍）＋小行星保留；披風從肩膀垂落（不再是一大片盾牌形），輕輕左右飄動、星星閃爍。
 function galaxyOverlay(svg, kind){
   const pal = SP_PAL.spGalaxy;
   const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
-  const A = lie ? {cx:15, head:20.5, top:6, vb:"-3 -5 36 36", s:.62}
-    : curl ? {cx:13.5, head:8.5, top:6, vb:"-4.5 -5 36 36", s:.62}
-    : {cx:12.5, head:12.5, top:7, vb:"-11.5 -10 48 48", s:1};
-  const cx=A.cx, s=A.s, top=A.top;
-  const cape=(sc,col,dy)=>{ const w=21*sc*s, h=25*sc*s;
-    const pts=[[cx-w,top+6*s+dy],[cx-w*.72,top-1*s+dy],[cx-w*.3,top+2*s+dy],[cx,top+dy],[cx+w*.3,top+2*s+dy],[cx+w*.72,top-1*s+dy],[cx+w,top+6*s+dy],[cx+w*.86,top+h*.62+dy],[cx+w*.55,top+h+dy],[cx+w*.3,top+h*.86+dy],[cx,top+h*1.04+dy],[cx-w*.3,top+h*.86+dy],[cx-w*.55,top+h+dy],[cx-w*.86,top+h*.62+dy]];
-    return `<polygon points="${pts.map(q=>q.map(v=>v.toFixed(2)).join(",")).join(" ")}" fill="${col}"/>`; };
+  const A = lie ? {cx:15, head:20.5, vb:"-3 -5 36 36", s:.62, shY:9.5, hemY:20.5, half:15.5, clasp:7.2}
+    : curl ? {cx:13.5, head:8.5, vb:"-4.5 -5 36 36", s:.62, shY:9.5, hemY:20.5, half:15.5, clasp:7.2}
+    : {cx:12.5, head:12.5, vb:"-11.5 -10 48 48", s:1, shY:13.2, hemY:29.6, half:17.6, clasp:7.8};
+  const cx=A.cx, s=A.s, shY=A.shY, hemY=A.hemY, half=A.half, cl=A.clasp;
+  const f=v=>v.toFixed(2);
+  // C1 披風輪廓：肩扣處窄、往下兩側自然張開垂到地面，下襬波浪
+  const hemPts=[[-1,0],[-.74,-1.15],[-.48,.15],[-.24,-1.05],[0,.25],[.24,-1.05],[.48,.15],[.74,-1.15],[1,0]];
+  const capePath=(inset,dy)=>{ const h=half-inset, c=cl-inset*.35, hy=hemY-Math.max(0,inset)*.22+Math.min(0,dy);
+    let d=`M${f(cx-c)} ${f(shY+dy)} C${f(cx-h*.9)} ${f(shY+2.6*s+dy)} ${f(cx-h)} ${f(shY+(hy-shY)*.45+dy)} ${f(cx-h)} ${f(hy-1.6*s)}`;
+    hemPts.forEach(([t,oy])=>{ d+=` L${f(cx+t*h)} ${f(hy+oy*s+dy)}`; });
+    d+=` C${f(cx+h)} ${f(shY+(hy-shY)*.45+dy)} ${f(cx+h*.9)} ${f(shY+2.6*s+dy)} ${f(cx+c)} ${f(shY+dy)}`;
+    d+=` Q${f(cx)} ${f(shY-2.4*s+dy)} ${f(cx-c)} ${f(shY+dy)} Z`;
+    return d; };
   const star=(x,y,r,col,d,b)=>`<g><animate attributeName="opacity" values=".55;1;.55" dur="${d}s" begin="${b}s" repeatCount="indefinite"/><path d="M${x} ${y-r}L${x+r*.32} ${y-r*.32}L${x+r} ${y}L${x+r*.32} ${y+r*.32}L${x} ${y+r}L${x-r*.32} ${y+r*.32}L${x-r} ${y}L${x-r*.32} ${y-r*.32}Z" fill="${col}"/></g>`;
-  let back = `<g><animateTransform attributeName="transform" type="rotate" values="-2.2 ${cx} ${top};2.2 ${cx} ${top};-2.2 ${cx} ${top}" dur="3.2s" repeatCount="indefinite"/>`
-    + cape(1.05,pal['1'],.7) + cape(1,pal['2'],0) + cape(.8,pal['3'],2.2*s) + cape(.56,pal['4'],4.6*s);
-  // 披風裡的星星
-  [[-16,12],[-12,22],[-17,27],[16,11],[13,23],[17,28],[-8,29],[9,30],[0,32]].forEach(([ox,oy],i)=>{
-    back += star((cx+ox*s).toFixed(2),(top+oy*s).toFixed(2),(i%3?1.5:2.1)*s,i%2?pal['6']:pal['5'],(1.8+i*.31).toFixed(2),(-i*.47).toFixed(2)); });
+  let back = `<g><animateTransform attributeName="transform" type="rotate" values="-1.3 ${cx} ${shY};1.3 ${cx} ${shY};-1.3 ${cx} ${shY}" dur="3.6s" repeatCount="indefinite"/>`
+    + `<path d="${capePath(-.7,.7)}" fill="${pal['1']}"/>`
+    + `<path d="${capePath(0,0)}" fill="${pal['2']}"/>`
+    + `<path d="${capePath(2.6*s,1.1*s)}" fill="${pal['3']}" opacity=".85"/>`
+    + `<path d="${capePath(5.4*s,2.4*s)}" fill="${pal['4']}" opacity=".55"/>`;
+  // 垂落褶皺：從肩扣往下襬的弧線
+  [-1,1].forEach(sd=>{ [.55,.8].forEach((t,i)=>{
+    back += `<path d="M${f(cx+sd*cl*.9)} ${f(shY+1*s)} Q${f(cx+sd*half*t)} ${f(shY+(hemY-shY)*.55)} ${f(cx+sd*half*(t+.08))} ${f(hemY-1.2*s)}" fill="none" stroke="${pal['1']}" stroke-width="${.5*s}" opacity=".55"/>`; }); });
+  // 金邊：沿兩側＋波浪下襬
+  let trim=`M${f(cx-cl)} ${f(shY)} C${f(cx-half*.9)} ${f(shY+2.6*s)} ${f(cx-half)} ${f(shY+(hemY-shY)*.45)} ${f(cx-half)} ${f(hemY-1.6*s)}`;
+  hemPts.forEach(([t,oy])=>{ trim+=` L${f(cx+t*half)} ${f(hemY+oy*s)}`; });
+  trim+=` C${f(cx+half)} ${f(shY+(hemY-shY)*.45)} ${f(cx+half*.9)} ${f(shY+2.6*s)} ${f(cx+cl)} ${f(shY)}`;
+  back += `<path d="${trim}" fill="none" stroke="${pal['5']}" stroke-width="${.6*s}" stroke-linejoin="round"/>`;
+  // 披風裡的星星（集中在兩側垂落面＋下襬上方，避開貓身）
+  [[-14.5,19],[-12,24.5],[-15.5,27],[14.5,18.5],[12.5,24],[15.5,27.5],[-8,28.2],[8.5,28.4],[0,28.6],[-13.5,15.5],[13.5,15]].forEach(([ox,oy],i)=>{
+    const x = lie||curl ? cx+ox*.82 : cx+ox, y = lie||curl ? shY+(oy-13.2)*.66 : oy;
+    back += star(f(x),f(y),(i%3?1.35:1.9)*s,i%2?pal['6']:pal['5'],(1.8+i*.31).toFixed(2),(-i*.47).toFixed(2)); });
   back += `</g>`;
   // 兩側小行星（左粉、右金環）慢慢浮動
   const planet=(x,y,r,col,ring,d)=>`<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.4;0 0" dur="${d}s" repeatCount="indefinite"/><ellipse cx="${x}" cy="${y}" rx="${r*1.9}" ry="${r*.55}" fill="none" stroke="${ring}" stroke-width="${1.1*s}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/><circle cx="${x-r*.35}" cy="${y-r*.3}" r="${r*.28}" fill="${pal['6']}" opacity=".8"/></g>`;
   if(!lie && !curl) back += planet(cx-19.5,9,2.6,pal['7'],pal['6'],3.6) + planet(cx+19.5,7,2.2,pal['8'],pal['5'],2.9);
-  // 金色星冠：三顆星＋底座，閃爍
   let front = "";
+  // 肩扣＋金鍊（C1 固定方式）：坐姿兩肩金扣＋胸前垂鍊；趴／捲姿在頸邊一顆金扣
+  const clasp=(x,y)=>`<circle cx="${f(x)}" cy="${f(y)}" r="${1.45*s}" fill="${pal['5']}" stroke="${pal['1']}" stroke-width="${.45*s}"/><circle cx="${f(x)}" cy="${f(y)}" r="${.72*s}" fill="${pal['3']}"/><circle cx="${f(x-.28*s)}" cy="${f(y-.28*s)}" r="${.24*s}" fill="${pal['6']}"/>`;
+  if(!lie && !curl){
+    front += `<path d="M${f(cx-cl)} ${f(shY+.4)} Q${f(cx)} ${f(shY+4.6)} ${f(cx+cl)} ${f(shY+.4)}" fill="none" stroke="${pal['5']}" stroke-width=".72" stroke-linecap="round" stroke-dasharray="0.1 1.15"/>`
+      + clasp(cx-cl,shY+.2) + clasp(cx+cl,shY+.2);
+  } else {
+    front += clasp(lie ? cx+5.6 : cx-5.6, shY+1.2);
+  }
+  // 金色星冠：三顆星＋底座，閃爍
   const hy = lie||curl ? 1.2 : .6, hx = A.head;
   front += `<g><animate attributeName="opacity" values=".75;1;.75" dur="2.2s" repeatCount="indefinite"/>`
     + star(hx-4.2*s,hy+1.6,1.7*s,pal['5'],1.7,0) + star(hx,hy-.6,2.4*s,pal['5'],2.2,-.6) + star(hx+4.2*s,hy+1.6,1.7*s,pal['5'],1.9,-1.1)
     + `<rect x="${hx-4.6*s}" y="${hy+2.4*s}" width="${9.2*s}" height="${.8*s}" fill="${pal['5']}"/></g>`;
   // 周圍金星閃爍
-  [[-18,-2],[18,-4],[-14,30],[15,31]].forEach(([ox,oy],i)=>{ if(!lie&&!curl) front += star(cx+ox,top+oy,1.5,i%2?pal['6']:pal['5'],(1.6+i*.4).toFixed(2),(-i*.5).toFixed(2)); });
+  [[-18,-2],[18,-4],[-14,30],[15,31]].forEach(([ox,oy],i)=>{ if(!lie&&!curl) front += star(cx+ox,oy+7,1.5,i%2?pal['6']:pal['5'],(1.6+i*.4).toFixed(2),(-i*.5).toFixed(2)); });
   svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${A.vb}"`);
   const gt = svg.indexOf(">");
   return svg.slice(0, gt+1) + back + svg.slice(gt+1).replace(/<\/svg>\s*$/, front + "</svg>");
