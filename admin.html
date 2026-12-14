@@ -535,7 +535,7 @@ function storeHtml(s) {
       <div class="row" style="margin-top:4px"><span class="small"><b>🏅 成就已領取</b></span></div>
       ${STORE_ACH_CATS.map(([cid,cn])=>`<div class="row" style="margin-top:2px"><span class="small">${cn}</span>${STORE_ACHS.filter(a=>a[2]===cid).map(([id,n])=>`<label class="small"><input type="checkbox" data-st-ach="${id}" ${(v.ach||{})[id]?"checked":""} style="width:auto"> ${n}</label>`).join("")}</div>`).join("")}
     </div>
-    <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${[3,5,8,11,15][(v.lv || 1) - 1]} 件）</b>
+    <div style="margin-top:8px"><b class="small">布置（家具+裝飾 ${(v.layout||[]).length}/${[15,25,40,60,80][Math.min(5,Math.max(1,v.lv||1))-1]} 件）</b>
       <p class="small" style="margin:4px 0">${esc(layoutTxt)}</p>
       <div class="row">
         <button class="btn sub" data-st-layout="preset" style="padding:4px 10px">套用預設布置</button>

@@ -511,7 +511,7 @@ function norm(st){
   s.sound = { music:!(s.sound && s.sound.music===false), sfx:!(s.sound && s.sound.sfx===false) };
   s.ach = (s.ach && typeof s.ach==="object")
     ? Object.fromEntries(Object.entries(s.ach).filter(([k,v])=>v && ACHS.some(a=>a.id===k)).map(([k])=>[k,true])) : {};
-  s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
+  s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,180).map(i=>({
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0),
@@ -528,7 +528,11 @@ function norm(st){
   if(!s.v2empty){ s.v2empty = 1; s.layout = []; s.opened = false; s.money = Math.max(s.money||0, 3000); } // 改版：從空店面開始自己布置，給開店基金
   return s;
 }
-const furnCapOf = s => [3,5,8,11,15][s.lv-1]; // 家具件數上限依店面等級（Lv1 只給 3 件 → Lv2 5 → Lv3 8 → Lv4 11 → Lv5 15）
+const FURN_CAPS = [15,25,40,60,80]; // 家具+裝飾合併上限依店面擴充等級 Lv1..5
+const capIdxOf = s => Math.min(5,Math.max(1,s.lv||1))-1;
+const furnCapOf = s => FURN_CAPS[capIdxOf(s)];
+const furnCountOf = s => s.layout.length;
+const canAddFurn = s => furnCountOf(s)<furnCapOf(s);
 const prodAvailable = (s,p) => p.lv<=s.lv
   && (!p.season || p.season.includes(new Date().getMonth()+1) || (s.storage[p.id]||0)>0 || (s.shelf[p.id]||0)>0)
   && (!p.recipe || (s.recipes && s.recipes[p.recipe]));
@@ -635,7 +639,7 @@ function applyStoreOp(st, op, local){
       if(it.type==="plant"){ it.style = "classic"; if(!plantUnlocked(st, it.variant)) it.variant = "classic"; }
       else if(!styleUnlocked(st, it.style, it.type)) it.style = "classic";
       if(it.type==="counter" && st.layout.some(i=>i.type==="counter")) return false;
-      if(st.layout.length>=furnCapOf(st) || st.money<FBY[it.type].cost) return false;
+      if(!canAddFurn(st,it.type) || st.money<FBY[it.type].cost) return false;
       st.money -= FBY[it.type].cost; st.layout.push(clone(it));
       if(SHELF_PROD[it.type]){ if(!st.shelfStock) st.shelfStock={}; st.shelfStock[it.id] = {}; SHELF_PROD[it.type].forEach(pid=>st.shelfStock[it.id][pid]=0); syncShelfTotals(st); }
       st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
@@ -1432,9 +1436,9 @@ App.registerGame({
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
               <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:SBY[sel.style||"classic"].n}）</div>` + stylePicker
-            : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（目前 ${s.layout.length}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
+            : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（家具+裝飾 ${furnCountOf(s)}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
-              `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=furnCapOf(s)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
+              `<button data-add="${f.type}" ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
           + roomPicker
           + packShop
           + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
@@ -1528,7 +1532,7 @@ App.registerGame({
         }));
         box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
           const f = FBY[b.dataset.add];
-          if(s.layout.length>=furnCapOf(s)){ ctx.toast("家具太多了，先移除一些"); return; }
+          if(!canAddFurn(s,f.type)){ ctx.toast("家具太多了，先移除一些"); return; }
           if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
           const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1, style:furnStyleOfType(f.type), variant:f.type==="plant"?plantVariantOf():"classic" };
           dispatch({ t:"furnAdd", item }, true); selId = item.id;
@@ -1543,7 +1547,7 @@ App.registerGame({
             else if(k==="rotR") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+15)%360 }, true);
             else if(k==="dup"){ const f = FBY[i.type];
               if(i.type==="counter"){ ctx.toast("櫃檯只能有一座，可以拖曳搬位置"); return; }
-              if(s.layout.length>=furnCapOf(s) || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
+              if(!canAddFurn(s,i.type) || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
               const c = { ...i, id:furnId(), x:Math.min(92,i.x+7), y:Math.min(94,i.y+5), z:Math.max(0,...s.layout.map(x=>x.z))+1 };
               dispatch({ t:"furnAdd", item:c }, true); selId = c.id; }
             else if(k==="del"){ dispatch({ t:"furnDel", itemId:i.id }, true); selId = null; }
@@ -1624,7 +1628,7 @@ App.registerGame({
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
         box.innerHTML =
-          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`擴充等級與主等級（目前主 Lv${mainLvOf(s)}）分開：只影響空間、家具上限 ${furnCapOf(s)}→${[3,5,8,11,15][s.lv]} 件、商品解鎖與貨架容量`:`已經是旗艦店了（主等級目前 Lv${mainLvOf(s)}，依客人經驗另外提升）`}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
+          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`擴充等級與主等級（目前主 Lv${mainLvOf(s)}）分開：只影響空間、家具+裝飾上限 ${furnCapOf(s)}→${FURN_CAPS[s.lv]} 件、商品解鎖與貨架容量`:`已經是旗艦店了（主等級目前 Lv${mainLvOf(s)}，依客人經驗另外提升）`}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
           + STAFF_DEFS.map(d=>`<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>店員 ${d.n}</b><small>${s.staffHire[d.id]?"已雇用："+d.desc:d.desc}</small></div>${s.staffHire[d.id]?"✅ 已雇用":`<button data-up="staff:${d.id}" ${s.money<d.cost?"disabled":""}>雇用 $${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + DECO.map(d=>`<div class="stRow"><span class="e">${d.e}</span><div class="grow"><b>${d.n}</b><small>${d.desc}</small></div>${s.deco[d.id]?"✅":`<button data-up="deco:${d.id}" ${s.money<d.cost?"disabled":""}>$${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${storePet()?`讓 ${esc(storePet().name)} 在店裡走來走去招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${storePet()?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
