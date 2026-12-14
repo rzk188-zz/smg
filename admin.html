@@ -399,7 +399,7 @@ function bindStore(box, target, reload) {
       signName: g('[data-st="signName"]')?.value || "喵喵便利商店",
       signStyle: g('[data-st="signStyle"]')?.value || "pink",
       signStyles: Object.fromEntries(STORE_SIGN_STYLES.map(([id]) => [id, !!(g(`[data-st-signstyle="${id}"]`) && g(`[data-st-signstyle="${id}"]`).checked)])),
-      sound: { music: !!(g('[data-st="soundMusic"]') && g('[data-st="soundMusic"]').checked), sfx: !!(g('[data-st="soundSfx"]') && g('[data-st="soundSfx"]').checked) },
+      sound: { sfx: !!(g('[data-st="soundSfx"]') && g('[data-st="soundSfx"]').checked) },
       ach: Object.fromEntries(STORE_ACHS.map(([id]) => [id, !!(g(`[data-st-ach="${id}"]`) && g(`[data-st-ach="${id}"]`).checked)])),
       dailyStreak: +(g('[data-st="dailyStreak"]')?.value || 0),
       eventScore: +(g('[data-st="eventScore"]')?.value || 0),
@@ -520,7 +520,6 @@ function storeHtml(s) {
         <label class="small">招牌樣式 <select data-st="signStyle" style="width:auto;padding:4px 6px">${STORE_SIGN_STYLES.map(([id,n])=>`<option value="${id}" ${(v.signStyle||"pink")===id?"selected":""}>${n}</option>`).join("")}</select></label>
         <label class="small">📅 連續簽到天數 <input data-st="dailyStreak" type="number" min="0" value="${v.dailyStreak||0}" style="width:70px;padding:4px 6px"></label>
         <label class="small">🏆 本週大賽分數 <input data-st="eventScore" type="number" min="0" value="${v.eventScore||0}" style="width:100px;padding:4px 6px"></label>
-        <label class="small"><input type="checkbox" data-st="soundMusic" ${!v.sound||v.sound.music?"checked":""} style="width:auto"> 🎵 背景音樂</label>
         <label class="small"><input type="checkbox" data-st="soundSfx" ${!v.sound||v.sound.sfx?"checked":""} style="width:auto"> 🔔 音效</label>
       </div>
       <div class="row" style="margin-top:4px"><span class="small">招牌樣式解鎖</span>${STORE_SIGN_STYLES.filter(([id])=>id!=="pink").map(([id,n])=>`<label class="small"><input type="checkbox" data-st-signstyle="${id}" ${(v.signStyles||{})[id]?"checked":""} style="width:auto"> ${n}</label>`).join("")}</div>

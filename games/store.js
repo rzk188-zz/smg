@@ -586,7 +586,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, shelfStock:null, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1, sales:null }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1, sales:null }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -665,7 +665,7 @@ function norm(st){
   s.signStyles = (s.signStyles && typeof s.signStyles==="object")
     ? Object.fromEntries(Object.entries(s.signStyles).filter(([k,v])=>v && SIGNBY[k] && k!=="pink").map(([k])=>[k,true])) : {};
   s.signStyle = (SIGNBY[s.signStyle] && (s.signStyle==="pink" || s.signStyles[s.signStyle])) ? s.signStyle : "pink";
-  s.sound = { music:!(s.sound && s.sound.music===false), sfx:!(s.sound && s.sound.sfx===false) };
+  s.sound = { sfx:!(s.sound && s.sound.sfx===false) }; // 商店背景音樂已移除（2026-12-15 使用者要求），舊存檔 music 欄位清掉、不要加回
   s.ach = (s.ach && typeof s.ach==="object")
     ? Object.fromEntries(Object.entries(s.ach).filter(([k,v])=>v && ACHS.some(a=>a.id===k)).map(([k])=>[k,true])) : {};
   s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,180).map(i=>({
@@ -983,7 +983,7 @@ function applyStoreOp(st, op, local){
         if(x.id!=="pink" && !(st.signStyles && st.signStyles[x.id])) return false;
         st.signStyle = x.id; }
       return true; }
-    case "sound": st.sound = { music:!!op.music, sfx:!!op.sfx }; return true;
+    case "sound": st.sound = { sfx:!!op.sfx }; return true; // 舊版客戶端送來的 music 一律忽略
     case "achClaim": { const a = ACHS.find(x=>x.id===op.ach); if(!a) return false;
       if(!st.ach || typeof st.ach!=="object") st.ach = {};
       if(st.ach[a.id] || achMetric(st,a.metric) < a.goal) return false;
@@ -1286,23 +1286,6 @@ App.registerGame({
     let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null;
     const sfx = () => (s && s.sound && !s.sound.sfx) ? new Proxy({}, { get: () => () => {} }) : SFX; // 音效開關（共用存檔）
     let funSig = "", rankData = null, rankLoading = false;
-    let musicTimer = null, musicCtx = null;
-    function stopMusic(){ if(musicTimer){ clearInterval(musicTimer); musicTimer = null; } }
-    function startMusic(){ // 店內背景音樂：WebAudio 輕柔琶音（不用外部音檔）
-      if(musicTimer || !s || !s.sound || !s.sound.music) return;
-      try{
-        musicCtx = musicCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if(musicCtx.state === "suspended") musicCtx.resume();
-        const notes = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33]; let i = 0;
-        const play = () => { if(!alive || !s || !s.sound.music){ stopMusic(); return; }
-          const o = musicCtx.createOscillator(), g = musicCtx.createGain();
-          o.type = "sine"; o.frequency.value = notes[i++ % notes.length];
-          g.gain.setValueAtTime(.035, musicCtx.currentTime);
-          g.gain.exponentialRampToValueAtTime(.0001, musicCtx.currentTime + .9);
-          o.connect(g).connect(musicCtx.destination); o.start(); o.stop(musicCtx.currentTime + .95); };
-        play(); musicTimer = setInterval(play, 950);
-      }catch(e){}
-    }
     // ----------操作式同步（取代差異合併）----------
     // base = 上次確認的伺服器存檔；s = base + 尚未存入的操作（樂觀預覽）。
     // 所有改動都 dispatch 成操作，flush 時在 CAS 函式裡套到伺服器最新存檔，前提不成立就跳過，
@@ -2139,7 +2122,7 @@ App.registerGame({
             dispatch({ t:"regOrderDone" }, true);
             ctx.toast("💌 專屬訂單完成，好感度上升！"); sfx().coin && sfx().coin(); ctx.burst && ctx.burst(); paint(); }); }
       } else if(tab==="fun"){
-        // 活動分頁：每日簽到/任務、週末大賽、招牌自訂、音樂音效、營收排行榜、成就
+        // 活動分頁：每日簽到/任務、週末大賽、招牌自訂、音效、營收排行榜、成就
         const d = dailyOf(clone(s), Date.now()), ev = eventOf(clone(s), Date.now());
         const sig = JSON.stringify([s.money,s.total,s.served,s.lv,d,ev,s.signName,s.signStyle,s.signStyles,s.sound,s.ach,
           s.storage, rankData, rankLoading]);
@@ -2169,9 +2152,7 @@ App.registerGame({
           ${SIGN_STYLES.map(x=>{ const un = x.id==="pink" || (s.signStyles&&s.signStyles[x.id]), cur = s.signStyle===x.id;
             return `<div class="stRow"><span class="e">${x.e}</span><div class="grow"><b style="background:${x.bg};color:${x.fg};border-radius:8px;padding:2px 10px">${esc(s.signName)}</b><small>${x.n}${cur?"・使用中":un?"・已解鎖":""}</small></div>
               ${cur?"✅":un?`<button data-sign-set="${x.id}">換上</button>`:`<button data-sign-buy="${x.id}" ${s.money<x.cost?"disabled":""}>購買 $${x.cost.toLocaleString()}</button>`}</div>`; }).join("")}
-          <div class="stDexHd">🎵 音樂與音效</div>
-          <div class="stRow"><span class="e">🎵</span><div class="grow"><b>背景音樂</b><small>店內輕柔音樂（小窩共用設定）</small></div>
-            <button data-sound="music">${s.sound.music?"🔊 開啟中":"🔇 已關閉"}</button></div>
+          <div class="stDexHd">🔔 音效</div>
           <div class="stRow"><span class="e">🔔</span><div class="grow"><b>音效</b><small>結帳、按鈕等音效</small></div>
             <button data-sound="sfx">${s.sound.sfx?"🔊 開啟中":"🔇 已關閉"}</button></div>
           <div class="stDexHd">📊 便利商店營收排行榜（各小窩）</div>
@@ -2206,16 +2187,12 @@ App.registerGame({
           ctx.toast("🪧 招牌樣式解鎖並換上！"); sfx().level && sfx().level(); funSig=""; paint(); });
         on("[data-sign-set]", b=>{ dispatch({ t:"signSet", style:b.dataset.signSet }, true);
           sfx().select && sfx().select(); funSig=""; paint(); });
-        on("[data-sound]", b=>{ const k = b.dataset.sound;
-          const next = { music:s.sound.music, sfx:s.sound.sfx }; next[k] = !next[k];
-          dispatch({ t:"sound", music:next.music, sfx:next.sfx }, true);
-          if(k==="music"){ if(next.music) setTimeout(startMusic, 50); else stopMusic(); }
+        on("[data-sound]", ()=>{ dispatch({ t:"sound", sfx:!s.sound.sfx }, true);
           funSig=""; paint(); });
         on("[data-rank-load]", async ()=>{ if(rankLoading) return; rankLoading = true; funSig=""; paint();
           try{ rankData = await ctx.rpc("store_rank"); }
           catch(e){ rankData = { error:/store_rank|function|schema|no_rpc/.test(String(e&&e.message||e)) ? "排行榜還沒開放，等負責人跑更新 SQL（update_127）" : "網路好像不太穩，等等再試～" }; }
           rankLoading = false; funSig=""; if(alive) paint(); });
-        if(s.sound.music) startMusic();
       } else if(tab==="report"){
         // 報表分頁：庫存警示＋近 7 天營收長條圖＋熱賣排行（資料來自操作式同步的 s.sales，兩人看同一份）
         const sa = salesOf(s), alerts = stockAlerts(s);
@@ -2423,7 +2400,7 @@ App.registerGame({
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
-      alive = false; stopMusic();
+      alive = false;
       if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer); if(deliveryTimer) clearInterval(deliveryTimer);
       if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
       if(store3d){ store3d.unmount(); store3d = null; } flush(); };

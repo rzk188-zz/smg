@@ -203,7 +203,7 @@ function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js
   s.signName = String(s.signName || "喵喵便利商店").replace(/[<>]/g, "").trim().slice(0, 16) || "喵喵便利商店";
   s.signStyles = bag(s.signStyles, STORE_SIGN_STYLES.filter((id) => id !== "pink"));
   s.signStyle = (STORE_SIGN_STYLES.includes(s.signStyle) && (s.signStyle === "pink" || s.signStyles[s.signStyle])) ? s.signStyle : "pink";
-  s.sound = { music: s.sound?.music !== false, sfx: s.sound?.sfx !== false };
+  s.sound = { sfx: s.sound?.sfx !== false }; // 商店背景音樂已移除，舊 music 欄位清掉
   s.ach = bag(s.ach, STORE_ACHS);
   s.mainLvRewarded = Math.min(99999, Math.max(1, Math.floor(+s.mainLvRewarded || 1))); // 已領主等級獎勵到哪一級（舊存檔預設 1，進店補領）
   { // 銷售報表（與 games/store.js norm 一致）：只留合法日期/商品、最近 30 天，後台存檔不會把報表洗掉
@@ -651,7 +651,7 @@ Deno.serve(async (req) => {
       if (typeof body.signName === "string") cur.signName = body.signName;
       if (body.signStyles && typeof body.signStyles === "object") cur.signStyles = body.signStyles;
       if (typeof body.signStyle === "string") cur.signStyle = body.signStyle;
-      if (body.sound && typeof body.sound === "object") cur.sound = { music: body.sound.music !== false, sfx: body.sound.sfx !== false };
+      if (body.sound && typeof body.sound === "object") cur.sound = { sfx: body.sound.sfx !== false };
       if (body.ach && typeof body.ach === "object") cur.ach = body.ach;
       if (body.mainLvRewarded !== undefined) cur.mainLvRewarded = Math.min(99999, Math.max(1, Math.floor(+body.mainLvRewarded || 1)));
       if (body.dailyStreak !== undefined) { cur.daily = { ...(cur.daily || {}), streak: clamp(body.dailyStreak, 9999) }; }
