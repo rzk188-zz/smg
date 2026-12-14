@@ -1097,6 +1097,29 @@ const App = (function(){
     if(s < 90) return "剛剛更新"; if(s < 3600) return `${Math.round(s/60)} 分鐘前更新`;
     if(s < 86400) return `${Math.round(s/3600)} 小時前更新`; return `${Math.round(s/86400)} 天前更新`; };
   const locPartnerRow = () => { const p = partner(); return p ? (LOC.rows[p.user_id] || null) : null; };
+  // iOS 定位有三層，少一層就永遠 code 1（舊說明只寫第一層，照做還是開不起來）：
+  // 1) 系統定位服務總開關＋Safari 網站「使用 App 期間」 2) Safari 對本站的網站設定（曾按不允許就記住，PWA 內沒有網址列改不了，要去 Safari 改）
+  // 3) 設定→App→Safari→定位 的預設值不能是「拒絕」。Permissions API 在 iOS 重載後常回 prompt，不可靠，只當輔助顯示、不拿來擋請求。
+  const locIsIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  const locStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function locHelpHtml(){
+    if(!locIsIOS()) return "請到瀏覽器的網站設定把「定位」改成允許，再回來點重新詢問。";
+    return "iPhone 定位要三個地方都開，少一個都不行：<br>"
+      + "① 設定 → 隱私權與安全性 → 定位服務：總開關打開 → Safari 網站 →「使用 App 期間」＋「精確位置」打開<br>"
+      + "② <b>最常漏的</b>：用 Safari 打開 meow.haowan.pro（不要用桌面圖示）→ 點網址列左邊的「aA」／頁面選單 → 網站設定 → 定位 →「允許」（或「詢問」）→ 重新整理頁面<br>"
+      + "③ 設定 → App → Safari → 定位：不能是「拒絕」，選「詢問」或「允許」<br>"
+      + "改好後把小窩完全關掉重開，再點「重新詢問定位」。"
+      + (locStandalone() ? "<br>你現在是從桌面圖示開的，這裡沒有網址列，所以第②步一定要去 Safari 做。" : "");
+  }
+  function locHelpModal(){
+    const o = modal(`<h3>📍 定位開不起來？</h3><p style="text-align:left;line-height:1.9">${locHelpHtml()}</p>
+      <button class="btn sub" id="locHelpCopy" style="width:100%">複製網址（貼到 Safari）</button>
+      <button class="btn" id="locHelpOk" style="width:100%;margin-top:8px">我知道了</button>`, "locHelpModal");
+    o.querySelector("#locHelpOk").addEventListener("click", ()=>o.remove());
+    o.querySelector("#locHelpCopy").addEventListener("click", async ()=>{
+      try{ await navigator.clipboard.writeText("https://meow.haowan.pro/"); toast("網址複製好了，貼到 Safari 打開"); }
+      catch(e){ toast("複製失敗，手動在 Safari 輸入 meow.haowan.pro"); } });
+  }
   async function locLoad(){
     if(!B || !B.locList || !B.coupleId) return;
     try{ const rows = await B.locList(); LOC.ok = true; LOC.rows = {};
@@ -1108,7 +1131,7 @@ const App = (function(){
   }
   function locStartWatch(){
     if(LOC.watchId != null || !navigator.geolocation) return;
-    LOC.watchId = navigator.geolocation.watchPosition(locOnPos, ()=>{}, { enableHighAccuracy:true, maximumAge:15000, timeout:20000 });
+    LOC.watchId = navigator.geolocation.watchPosition(locOnPos, err=>{ if(err && err.code===1){ LOC.denied = true; locPaint(); } }, { enableHighAccuracy:true, maximumAge:15000, timeout:20000 });
   }
   async function locOnPos(pos){
     const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = pos.coords.accuracy;
@@ -1130,8 +1153,9 @@ const App = (function(){
         toast("📍 定位分享開啟了，ta 看得到你在哪（開著小窩才會即時更新）", 4500);
         locPaint(); res(true);
       }, err => { LOC.denied = !!(err && err.code === 1); locPaint();
-        toast(LOC.denied ? "定位權限被拒絕了，點「重新詢問定位」會再發一次詢問；如果手機不再跳詢問，要到設定裡允許定位喔"
-                         : "定位失敗了，點按鈕會再重新詢問一次喔", 5500); res(false); },
+        if(LOC.denied) locHelpModal();
+        else toast("定位失敗了，點按鈕會再重新詢問一次喔", 5500);
+        res(false); },
       { enableHighAccuracy:true, timeout:15000, maximumAge:0 }); // 每次點按鈕都直接重新發定位請求，不用快取位置
     });
   }
@@ -4278,7 +4302,10 @@ const App = (function(){
   }
   function wxMsg(body, html){ body.innerHTML = html;
     const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body, true));
-    const r = body.querySelector("#wxReask"); if(r) r.addEventListener("click", ()=>wxLoad(body, true)); } // 點了直接重新發定位詢問
+    const r = body.querySelector("#wxReask"); if(r) r.addEventListener("click", ()=>wxLoad(body, true)); // 點了直接重新發定位詢問
+    const h = body.querySelector("#wxLocHelp"); if(h) h.addEventListener("click", async ()=>{
+      try{ await navigator.clipboard.writeText("https://meow.haowan.pro/"); toast("網址複製好了，貼到 Safari → aA → 網站設定 → 定位 → 允許", 5000); }
+      catch(e){ toast("手動在 Safari 輸入 meow.haowan.pro", 5000); } }); }
   // 備援天氣來源（met.no）：Open-Meteo 限流/失敗時自動切換，轉成同一種格式給 wxHtml
   async function wxMet(la, lo){
     const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+la).toFixed(3)}&lon=${(+lo).toFixed(3)}`);
@@ -4343,9 +4370,9 @@ const App = (function(){
       if(known && !reask){ wxFetch(body, known.lat, known.lng, "即時定位沒成功，先用定位分享的位置抓天氣"); return; }
       const denied = err && err.code === 1, timeout = err && err.code === 3;
       wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">${denied
-        ? "需要開啟定位才能看天氣 📍<br>點下面按鈕會直接再發一次定位詢問；如果手機不再跳詢問（之前按了不允許），要到 iPhone：設定 → 隱私權與安全性 → 定位服務 → Safari 網站（或喵喵小窩）→ 使用 App 期間，並開啟「精確位置」，再回來點按鈕"
+        ? "需要開啟定位才能看天氣 📍<br>" + locHelpHtml()
         : timeout ? "定位等太久了 📍<br>到訊號比較好的地方（或開啟 Wi-Fi），點下面按鈕重新詢問"
-        : "定位失敗了，點下面按鈕重新詢問看看 🥺"}</div><button class="btn" id="wxReask">📍 重新詢問定位</button>`);
+        : "定位失敗了，點下面按鈕重新詢問看看 🥺"}</div><button class="btn" id="wxReask">📍 重新詢問定位</button>${denied ? '<button class="btn sub" id="wxLocHelp" style="margin-top:8px">複製網址到 Safari 改設定</button>' : ""}`);
     };
     if(!navigator.geolocation){ fallback(null); return; }
     // 重新詢問：使用者點按鈕的當下直接發新的定位請求（maximumAge:0 不用快取），系統還沒永久拒絕就會再跳詢問
