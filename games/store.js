@@ -496,9 +496,6 @@ function roomSvg(kind, style){
   return `<svg viewBox="0 0 120 96">${(kind==="floor"?F:W)[style]||(kind==="floor"?F:W).classic}</svg>`;
 }
 
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（不明文存放）
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const dayKey = () => { const d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
 const clone = o => JSON.parse(JSON.stringify(o));
 // 數值上限與異常偵測（2026-12-14 同步暴增事故）：正常經營不可能達到的量級一律視為壞存檔，
@@ -920,11 +917,6 @@ background:
 .stSnack .row{background:repeating-linear-gradient(90deg,#ef6f9c 0 18px,#ffd166 18px 36px,#7fc97f 36px 54px,#6ec3df 54px 72px,#b388eb 72px 90px)}
 .stDrink{background:linear-gradient(160deg,#eef7ee,#d7ecd9)}
 .stDrink .row{background:repeating-linear-gradient(90deg,#57a773 0 10px,#f4d35e 10px 20px,#ee964b 20px 30px,#5da9e9 30px 40px,#e76f8a 40px 50px)}
-.stLock{text-align:center;padding:44px 20px}
-.stLock .cat{width:110px;margin:0 auto}
-.stLock input{font-size:18px;padding:12px 16px;border-radius:14px;border:2px solid #e8b4c4;text-align:center;width:min(260px,80%);letter-spacing:2px}
-.stLock button{display:block;margin:14px auto 0;padding:12px 34px;border:none;border-radius:14px;background:#f0708d;color:#fff;font-size:17px;font-weight:800;cursor:pointer}
-.stLock .err{color:#d64560;font-weight:700;min-height:22px;margin-top:10px}
 .stSign{position:relative;z-index:1;text-align:center;font-weight:900;font-size:21px;padding:9px;margin:8px auto 6px;width:fit-content;padding-left:22px;padding-right:22px;border-radius:14px;background:repeating-linear-gradient(90deg,#f78fb0 0 26px,#f9a8c0 26px 52px);color:#fff;letter-spacing:3px;text-shadow:0 2px 0 rgba(180,60,90,.55);box-shadow:0 6px 16px rgba(200,90,120,.4),inset 0 2px 0 rgba(255,255,255,.7)}
 .stShelves{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px}
 .stShelf{background:linear-gradient(#fffdf8,#fdf0e2);border:2px solid #d9b48f;border-radius:12px;padding:5px 2px;text-align:center;cursor:pointer;position:relative;box-shadow:0 4px 10px rgba(120,70,40,.22),inset 0 -8px 10px rgba(217,180,143,.35)}
@@ -2057,20 +2049,7 @@ App.registerGame({
       timer = setInterval(tick, 900);
       (function loop(){ if(!alive) return; spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })();
     }
-    // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入店面（不記住解鎖，避免看起來像沒鎖）
-    try{ sessionStorage.removeItem("mw_store_unlock"); }catch(e){}
-    {
-      { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
-      el.innerHTML = `<div class="box stLock"><div class="cat">${sprite("orange","loaf")}</div>
-        <h3>🔒 喵喵便利商店</h3><p style="color:#9a7a84">這間店還在準備中，輸入密碼才能進去查看</p>
-        <input id="stPw" type="password" placeholder="輸入密碼" autocomplete="off">
-        <div class="err" id="stPwErr"></div><button id="stPwGo">開門進店 🏪</button></div>`;
-      const tryPw = async () => { const v = el.querySelector("#stPw").value;
-        if(await sha256(v) === LOCK_HASH){ sfx().level && sfx().level(); startGame(); }
-        else { el.querySelector("#stPwErr").textContent = "密碼不對喔 🐾"; sfx().tap && sfx().tap(); } };
-      el.querySelector("#stPwGo").addEventListener("click", tryPw);
-      el.querySelector("#stPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
-    }
+    startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）
     const unP = ctx.onPresence ? ctx.onPresence(()=>{ if(alive && s) push3D(); }) : null; // 成員上下線即時更新櫃檯前店員
     function handleRemote(st){
       if(!alive || !st || !s || !base) return;
