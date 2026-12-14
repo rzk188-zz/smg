@@ -4304,7 +4304,7 @@ const App = (function(){
     const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body, true));
     const r = body.querySelector("#wxReask"); if(r) r.addEventListener("click", ()=>wxLoad(body, true)); // 點了直接重新發定位詢問
     const h = body.querySelector("#wxLocHelp"); if(h) h.addEventListener("click", async ()=>{
-      try{ await navigator.clipboard.writeText("https://meow.haowan.pro/"); toast("網址複製好了，貼到 Safari → aA → 網站設定 → 定位 → 允許", 5000); }
+      try{ await navigator.clipboard.writeText("https://meow.haowan.pro/"); toast("網址複製好了，貼到 Safari 改第②步，再確認第①③步也開", 5000); }
       catch(e){ toast("手動在 Safari 輸入 meow.haowan.pro", 5000); } }); }
   // 備援天氣來源（met.no）：Open-Meteo 限流/失敗時自動切換，轉成同一種格式給 wxHtml
   async function wxMet(la, lo){
@@ -5479,7 +5479,7 @@ const App = (function(){
         <div class="k">「我的照片」可以選一張你們的合照當背景（只存在這支手機）。</div></div>
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
-      <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button></div>
+      <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button><button class="btn sub" id="bLocHelp" style="margin-top:8px">🤔 定位開不起來？看這裡</button></div>
       <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">進小窩就會開始播、循環播放；若瀏覽器擋住，點一下畫面就會出聲。切到背景會自動暫停，回來繼續播。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
@@ -5580,7 +5580,8 @@ const App = (function(){
     const bt=$("bTest"); if(bt) bt.addEventListener("click", ()=>{ sendMsg("（測試通知）喵～收到了嗎？","text"); toast("已送出，看看 ta 的手機有沒有跳通知"); });
     $("bInv2").addEventListener("click", shareInvite); { const bs=$("bSponsor"); if(bs) bs.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); });
  } bindLockBox(); dcPaint();
-    { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
+    { const bh = $("bLocHelp"); if(bh) bh.addEventListener("click", ()=>{ SFX.tap(); locHelpModal(); });
+      const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }
     { const bb = $("bBgmTog"); if(bb) bb.addEventListener("click", ()=>{ BGM.toggle(); });
