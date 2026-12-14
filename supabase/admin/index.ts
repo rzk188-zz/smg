@@ -710,22 +710,22 @@ Deno.serve(async (req) => {
       }
       if (!m) return json({ error: "not_found" }, 404);
       const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
-      const amount = Math.max(0, Math.floor(+body.amount || [0, 99, 299, 599][tier]));
+      const amount = Math.max(0, Math.floor(+body.amount || [0, 99, 399, 699][tier]));
       const { error } = await supabase.from("sponsor_rewards").upsert(
         { user_id: m.user_id, tier, amount, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() });
       if (error) return json({ error: "need_sql128", detail: error.message }, 400);
       // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
-      if (tier >= 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spSakura", uid: m.user_id });
-      if (tier >= 3) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spCrown", uid: m.user_id });
+      if (tier >= 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spGalaxy", uid: m.user_id });
+      if (tier >= 3) for (const k of ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"]) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid: m.user_id });
       if (body.thanks !== false && tier >= 3)
-        await supabase.from("thanks_notes").insert({ name: String(body.thanksName || m.name).slice(0, 12) || "匿名喵友", wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || "謝謝你守護小窩！").slice(0, 30) });
+        await supabase.from("thanks_notes").insert({ name: String(body.thanksName || m.name).slice(0, 12) || "匿名喵友", wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || "謝謝你守護小窩，鳳凰喵陪你飛！").slice(0, 30) });
       return json({ ok: true, name: m.name, tier, amount });
     }
     if (a === "sponsor_revoke") {
       const uid = String(body.uid || "");
       const { error } = await supabase.from("sponsor_rewards").delete().eq("user_id", uid);
       if (error) return json({ error: String(error.message || error) }, 400);
-      await supabase.from("gift_got").delete().eq("uid", uid).in("k", ["spSakura", "spCrown"]);
+      await supabase.from("gift_got").delete().eq("uid", uid).in("k", ["spSakura", "spGalaxy", "spCrown", "spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"]);
       return json({ ok: true });
     }
     if (a === "sponsor_thanks_save") {
