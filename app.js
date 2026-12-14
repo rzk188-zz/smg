@@ -3701,10 +3701,7 @@ const App = (function(){
         d.innerHTML = `<b>${esc(x.label||"贊助")}${amtNow ? `・NT$${amtNow}` : ""}</b>`
           + (x.note ? `<pre>${esc(x.note)}</pre>` : "")
           + (qrImg ? `<div class="spQr">${qrImg}<small>用付款 App 掃上方 QR Code${amtNow ? `，輸入金額 NT$${amtNow}` : "，輸入金額"}贊助；同一支手機可以長按存圖，再用付款 App 掃相簿裡的圖</small></div>` : x.qr ? `<pre>${esc(x.qr)}</pre>` : "")
-          + (x.url ? `<a class="btn spGo" href="${esc(x.url)}" target="_blank" rel="noopener">💖 前往贊助</a>` : "")
-          + ((x.note || x.qr) ? `<button class="btn sub" id="spCopy">📋 複製收款資訊</button>` : "");
-        const cp = d.querySelector("#spCopy");
-        if(cp) cp.addEventListener("click", async () => { try{ await navigator.clipboard.writeText([x.note, x.qr].filter(Boolean).join("\n")); toast("收款資訊複製好了 📋"); }catch(e){ toast("複製失敗，長按文字複製喔"); } });
+          + (x.url ? `<a class="btn spGo" href="${esc(x.url)}" target="_blank" rel="noopener">💖 前往贊助</a>` : "");
       }));
     };
     paint();
