@@ -5830,3 +5830,13 @@ body:has(.careModal){overflow:hidden}
 .spRewards .spRwPh{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
 .spRewards .spRwPh svg{width:100%;height:auto;display:block}
 @media (max-width:420px){.spRewards .spRwPh{grid-template-columns:repeat(3,1fr)}}
+
+/* 我的徽章（獨立選擇區） */
+.badgePick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.badgePick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border:2px solid #e8d8c8;border-radius:14px;background:var(--card,#fff);cursor:pointer;font:inherit;color:inherit;text-align:center}
+.badgePick button.on{border-color:#f2b84b;background:#fffaf0;box-shadow:0 2px 0 #ecd9ae}
+.badgePick button.lock{opacity:.75}
+.badgePick button.lock .bdgIco{filter:grayscale(1) opacity(.55)}
+.badgePick .bdgIco{font-size:30px;line-height:1.2}
+.badgePick b{font-size:14px}
+.badgePick i{font-style:normal;font-size:11.5px;color:var(--muted,#7a5a52);line-height:1.45}

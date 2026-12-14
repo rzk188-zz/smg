@@ -451,7 +451,7 @@ const App = (function(){
     famTopRender();
     { const mh = $("midHeart"), mi = MI().mid || "heart"; if(mh && mh.dataset.m !== mi){ mh.dataset.m = mi; mh.innerHTML = icon(mi); } }
     const p = partner(); const here = p && isOnline(p.user_id);
-    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{});
+    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{})+JSON.stringify(moodSt&&moodSt.badges||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
       const put = (el, c, f, uid, o) => { const mf = moodFaceOf(uid), hat = hatOf(uid, c), outfit = outfitOf(uid); if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f, moodFace: mf }, dressLive(c, hat, outfit))); else { el._pc = null; el.innerHTML = sprite(c, f, { moodFace: mf, hat, outfit }); } };
@@ -3480,8 +3480,22 @@ const App = (function(){
     { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋星河徽章＋名字星框", badge:"🌌 星河徽章" },
     { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋火焰徽章＋專屬帽子＋感謝名單", badge:"🔥 火焰徽章" },
   ];
-  const spBadgeOn = () => store.get("mw_sp_badge") !== "0";   // 名字旁徽章開關（設定 → 贊助小窩），預設開、發放後自動顯示
-  const spBadge = uid => { if(uid === me.uid && !spBadgeOn()) return ""; const t = uid === me.uid ? SPON.tier : SPON.badges[uid]; return t ? ["","🐟","🌌","🔥"][t] || "" : ""; };
+  // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
+  // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用已擁有最高級的。
+  const BADGES = [
+    { id:"fish", icon:"🐟", name:"支持者徽章", tier:1, src:"贊助 NT$199「小魚乾支持者」" },
+    { id:"galaxy", icon:"🌌", name:"星河徽章", tier:2, src:"贊助 NT$399「銀河守護者」" },
+    { id:"phoenix", icon:"🔥", name:"火焰徽章", tier:3, src:"贊助 NT$699「鳳凰守護者」" },
+  ];
+  const badgeOwned = (b, tier) => b.owned ? !!b.owned() : (tier || 0) >= (b.tier || 99);
+  const badgeChoice = uid => moodSt && moodSt.badges && moodSt.badges[uid];
+  const badgeOf = (uid, tier) => { const ch = badgeChoice(uid); if(ch === "none") return null;
+    return BADGES.find(b => b.id === ch && badgeOwned(b, tier)) || BADGES.filter(b => badgeOwned(b, tier)).pop() || null; };
+  const spBadge = uid => { const tier = uid === me.uid ? SPON.tier : SPON.badges[uid];
+    if(uid === me.uid && !badgeChoice(uid) && store.get("mw_sp_badge") === "0") return "";   // 舊開關關閉的人維持不顯示，直到在徽章區重新選
+    const b = badgeOf(uid, tier); return b ? b.icon : ""; };
+  const myBadgeId = () => { if(!badgeChoice(me.uid) && store.get("mw_sp_badge") === "0") return "none";
+    const b = badgeOf(me.uid, SPON.tier); return b ? b.id : "none"; };
   async function spLoad(){
     try{ const r = await B.rpc("sponsor_me"); SPON.tier = (r && +r.tier) || 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
     try{ const uids = members.map(m => m.user_id); const r = await B.rpc("sponsor_badges", { p_uids: uids });
@@ -3519,7 +3533,7 @@ const App = (function(){
         <h4>🏅 回饋一覽</h4>
         <div class="spRewards">
           <div class="spRwWide"><span class="spRwPh">${sprite("spGalaxy","happy")}${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>銀河披風喵（NT$399）＋鳳凰喵六款（NT$699 全解鎖）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。NT$399 另有銀河披風喵（披著星空披風、戴星冠，披風會飄動）。</i></div>
-          <div><span>🏅</span><b>支持者徽章</b><i>名字旁顯示徽章</i></div>
+          <div><span>🏅</span><b>徽章</b><i>199 支持者／399 星河／699 火焰，在「設定 → 我的徽章」選擇使用哪一個</i></div>
           <div><span>🎩</span><b>專屬外觀</b><i>守護者禮帽（699）與名字星框（399）</i></div>
           <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）</i></div>
         </div>
@@ -5393,7 +5407,8 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
-      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$399 銀河披風喵／NT$699 鳳凰喵六款全解鎖任選）、支持者徽章與感謝名單。<br>🏅 名字旁支持者徽章：回饋發放後會自動顯示在首頁名字旁，不用另外啟用；想藏起來用下面開關關掉就好。</div><button class="btn sub" id="bSpBadge" style="margin-bottom:8px">${spBadgeOn()?"🏅 名字旁徽章 開":"🏅 名字旁徽章 關"}</button><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
+      <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
+      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$399 銀河披風喵／NT$699 鳳凰喵六款全解鎖任選）、徽章與感謝名單。徽章在上面「我的徽章」選擇要使用哪一個。</div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
@@ -5446,12 +5461,26 @@ const App = (function(){
           try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next; return st; }); }catch(e){}
           toast(id ? `穿上「${Pix.OUTFITS[slot][id].name}」了 🧣` : "脫下來了"); })); }); };
     drawOutfit();
+    const drawBadge=()=>{ const bp=$("badgePk"); if(!bp) return; const cur=myBadgeId();
+      const card=(id,icon,name,sub,owned)=>`<button class="${cur===id?"on":""} ${owned?"":"lock"}" data-badge="${id}" ${owned?"":"data-bsrc=\"1\""}><span class="bdgIco">${icon}</span><b>${name}</b><i>${sub}</i></button>`;
+      bp.innerHTML = card("none","🚫","不使用",cur==="none"?"使用中":"名字旁不顯示",true)
+        + BADGES.map(b=>{ const owned=badgeOwned(b,SPON.tier);
+            return card(b.id,b.icon,b.name,cur===b.id?"使用中":owned?"已擁有・點了使用":"未擁有・"+b.src,owned); }).join("");
+      bp.querySelectorAll("[data-badge]").forEach(btn=>btn.addEventListener("click", async ()=>{
+        const id=btn.dataset.badge, b=BADGES.find(x=>x.id===id);
+        if(b && !badgeOwned(b,SPON.tier)){ SFX.tap(); toast(`「${b.name}」還沒擁有喔<br>來源：${b.src}`,5000); return; }
+        if(id===cur) return; SFX.select(); store.set("mw_sp_badge", id==="none"?"0":"1");
+        moodSt=moodSt||{}; moodSt.badges=moodSt.badges||{}; moodSt.badges[me.uid]=id;
+        lastHdr=""; lastFamTop=""; renderHeader(); drawBadge();
+        try{ await update("mood", st=>{ st=st||{}; st.badges=st.badges||{}; st.badges[me.uid]=id; return st; }); }catch(e){}
+        toast(id==="none"?"名字旁不顯示徽章了":`換上「${b.name}」${b.icon}`); })); };
+    drawBadge();
     bdSetBox(); bdLoad().then(()=>{ if($("pk")) drawPk(); bdSetBox(); });
     giftLoad().then(()=>{ if($("pk")) drawPk(); });
     pcLoad().then(()=>{ if($("pk")) drawPk(); });
     qsLoad().then(()=>{ if($("pk")) drawPk(); });
     q2Load().then(()=>{ if($("pk")) drawPk(); });
-    spLoad().then(()=>{ if($("pk")) drawPk(); if($("hatPk")) drawHat(); });
+    spLoad().then(()=>{ if($("pk")) drawPk(); if($("hatPk")) drawHat(); drawBadge(); });
     drawPk(); svLoad().then(()=>{ if($("pk")) drawPk(); const sb=$("svSet"); if(sb) sb.classList.toggle("hidden", !(SV.on && !SV.done)); });
     $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); try{ await B.updateMe({name:n,cat:pick}); }catch(e){} B.track({name:n,cat:pick}); lastHdr=""; renderHeader(); toast(`${sprite(pick,"wave")} 已儲存！`); });
     const svo=$("svOpen"); if(svo) svo.addEventListener("click", ()=>{ SFX.select(); svDeclined = true; svForm(false); });
@@ -5473,7 +5502,7 @@ const App = (function(){
     const bph=$("bPushHelp"); if(bph) bph.addEventListener("click", ()=>showPushHelp());
     const bt=$("bTest"); if(bt) bt.addEventListener("click", ()=>{ sendMsg("（測試通知）喵～收到了嗎？","text"); toast("已送出，看看 ta 的手機有沒有跳通知"); });
     $("bInv2").addEventListener("click", shareInvite); { const bs=$("bSponsor"); if(bs) bs.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); });
-      const bb=$("bSpBadge"); if(bb) bb.addEventListener("click", ()=>{ const on=!spBadgeOn(); store.set("mw_sp_badge", on?"1":"0"); bb.textContent=on?"🏅 名字旁徽章 開":"🏅 名字旁徽章 關"; lastHdr=""; renderHeader(); SFX.select(); toast(on?"名字旁徽章開啟了 🏅（發放後自動顯示）":"名字旁徽章關閉了"); }); } bindLockBox(); dcPaint();
+ } bindLockBox(); dcPaint();
     { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }
@@ -5529,10 +5558,10 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": (()=>{ const h=hatOf(me.uid, me.cat), o=outfitOf(me.uid), parts=[h ? Pix.HATS[h].name : (Pix.isQn(me.cat) ? "冰晶皇冠" : "")].concat(o ? Object.keys(o).map(k=>Pix.OUTFITS[k][o[k]].name) : []).filter(Boolean); return parts.join("・"); })(), "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "贊助小窩": SPON.tier ? SP_TIERS[SPON.tier-1].name : "自願贊助・限定貓" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tier ? SP_TIERS[SPON.tier-1].name : "自願贊助・限定貓" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>hatSprite(me.cat||"orange","happy",me.uid), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
-    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };
+    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
     v.querySelectorAll(".box.set").forEach(box=>{ const h = box.querySelector("h2"), t = h ? h.textContent.trim() : "";
