@@ -124,7 +124,7 @@ const PBY = Object.fromEntries(PROD.map(p=>[p.id,p]));
 const EXPAND = [0, 3000, 9000, 22000, 50000];         // 擴店費用越來越貴（index=目前lv，用 EXPAND[lv] 升下一級）
 // 兩位可雇用店員（分工，不再有通用自動店員）：小雪自動上架、花花自動結帳；售價故意貴，是中後期目標
 const STAFF_DEFS = [
-  { id:"snow",   cat:"white",  n:"小雪", cost:8000,  desc:"自動上架：倉庫有貨就幫你補上貨架" },
+  { id:"snow",   cat:"white",  n:"小雪", cost:8000,  desc:"去東側卸貨區收貨＋自動上架：倉庫有貨就幫你補上貨架" },
   { id:"flower", cat:"calico", n:"花花", cost:18000, desc:"自動結帳：客人走到收銀檯前就幫你結帳" },
 ];
 const DECO = [
@@ -446,17 +446,21 @@ function plantSvg(v){
   case "palm": body = `<path d="M60 64 q-4-26 2-42" stroke="#a97c50" stroke-width="9" fill="none"/>${[0,1,2].map(k=>`<path d="M${57+k} ${52-k*11} h9" stroke="#8a5a2e" stroke-width="3"/>`).join("")}`
     +Array.from({length:7},(_,i)=>{const a=-2.7+i*.48;return `<path d="M62 22 Q${62+Math.cos(a)*34} ${22+Math.sin(a)*22-8} ${62+Math.cos(a)*46} ${30+Math.sin(a)*30}" stroke="${i%2?"#57a773":"#3e9e5f"}" stroke-width="5" fill="none" stroke-linecap="round"/>`;}).join("")
     +`<circle cx="56" cy="27" r="5" fill="#8a5a2e"/><circle cx="68" cy="27" r="5" fill="#a96f3f"/>`+pot("#c98d5a","#a96f3f"); break;
-  case "sakura": body = `<path d="M58 66 q-3-13 3-23 q5-9 0-20M59 55 q-14-3-25-13M61 51 q15-5 25-15M60 42 q-11-8-15-19M61 40 q9-9 10-20M57 62 q-12 1-20-6M63 60 q12 0 19-7" stroke="#5a4030" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <path d="M57 64 q-1-12 4-22M61 50 q11-5 19-12M59 45 q-8-7-11-15" stroke="#7a5a42" stroke-width="1.8" fill="none" stroke-linecap="round"/>`
+  case "sakura": { const sakuraFlower=(x,y,r,c)=>Array.from({length:5},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/5;
+        return `<g transform="translate(${x} ${y}) rotate(${a*57.3+90})"><path d="M0 0 C${-r*.62} ${-r*.18} ${-r*.58} ${-r*.82} ${-r*.24} ${-r*1.18} L0 ${-r*.94} L${r*.24} ${-r*1.18} C${r*.58} ${-r*.82} ${r*.62} ${-r*.18} 0 0Z" fill="${c}" stroke="#e88bab" stroke-width=".7"/><path d="M0 ${-r*.12} V${-r*.88}" stroke="#e96791" stroke-width=".8" opacity=".55"/></g>`;}).join("")
+        +Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7;return `<path d="M${x} ${y} l${Math.cos(a)*r*.48} ${Math.sin(a)*r*.48}" stroke="#fff0f4" stroke-width=".8"/><circle cx="${x+Math.cos(a)*r*.52}" cy="${y+Math.sin(a)*r*.52}" r="1" fill="#d94f78"/>`;}).join("");
+      body = `<path d="M58 66 q-3-13 3-23 q5-9 0-20M59 55 q-14-3-25-13M61 51 q15-5 25-15M60 42 q-11-8-15-19M61 40 q9-9 10-20M57 62 q-12 1-20-6M63 60 q12 0 19-7" stroke="#5a4030" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M57 64 q-1-12 4-22M61 50 q11-5 19-12M59 45 q-8-7-11-15" stroke="#7a5a42" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M53 58 h5M64 49 h5M55 39 h5M43 48 h4M76 43 h4" stroke="#d9b48f" stroke-width="1.4" stroke-linecap="round"/>`
     +[[24,42,7],[38,29,8],[52,17,8],[70,15,8],[88,31,8],[96,46,6],[61,32,9],[42,43,7],[79,44,7],[31,53,5],[90,55,5]]
-      .map((p,i)=>flower(p[0],p[1],p[2],["#f9c6d4","#f7a8bf","#fbd3de"][i%3],"#f0708d")).join("")
-    +[[18,58],[48,55],[72,56],[102,25],[104,62]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="4" ry="2.2" fill="#f9c6d4" transform="rotate(-25 ${p[0]} ${p[1]})"/>`).join("")
-    +[[45,50],[76,50],[58,24]].map(p=>leaf(p[0],p[1],7,p[0]<60?-35:35,"#67b873")).join("")
+      .map((p,i)=>sakuraFlower(p[0],p[1],p[2],["#f9c6d4","#f7a8bf","#fbd3de"][i%3])).join("")
+    +[[18,58],[48,55],[72,56],[102,25],[104,62]].map(p=>`<path d="M${p[0]-4} ${p[1]} q2-4 4-1 q2-3 4 1 q-2 4-4 3 q-2 1-4-3Z" fill="#f9c6d4"/>`).join("")
+    +[[45,50],[76,50],[58,24]].map(p=>leaf(p[0],p[1],7,p[0]<60?-35:35,"#67b873")).join(""); }
     +`<path d="M34 66 h52 l-6 20 h-40 Z" fill="#7a8ba0"/><rect x="31" y="61" width="58" height="8" rx="3" fill="#5a6e84"/>
       <rect x="37" y="72" width="46" height="2.6" fill="#d9e6f2"/><rect x="40" y="82" width="40" height="2.2" fill="#f2b8c6"/>
       <ellipse cx="43" cy="64" rx="9" ry="3" fill="#67b873"/><ellipse cx="78" cy="64" rx="10" ry="3" fill="#4e9a5f"/>
       <path d="M36 86 h8 v4 h-8ZM76 86 h8 v4 h-8Z" fill="#46586c"/>`
-    +flower(60,78,3.6,"#f9c6d4","#ffd166"); break;
+    +sakuraFlower(60,78,3.6,"#f9c6d4"); break;
   case "pine": body = `<path d="M60 64 q-6-16 2-30 q6-10 2-24" stroke="#5a4030" stroke-width="7" fill="none" stroke-linecap="round"/>`
     +[[40,44,20],[82,36,22],[60,16,18],[30,58,14],[90,56,15]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[2]*.42}" fill="#2e6b43"/><ellipse cx="${p[0]}" cy="${p[1]-4}" rx="${p[2]*.72}" ry="${p[2]*.3}" fill="#3e8b57"/>`).join("")
     +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#8a5a6b"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#6e4554"/>`; break;
@@ -1195,7 +1199,7 @@ App.registerGame({
       op.id = session + "-" + (++opSeq); op.at = Date.now();
       const pendingReset = [...opQueue].reverse().find(o=>o.t==="reset");
       op.epoch = pendingReset ? pendingReset.at : (base ? (base.resetRev||0) : 0);
-      if(op.t==="reset"){ guests = []; const adminRev = s.adminRev||0, vseq = s.vseq||0, ops = s.ops;
+      if(op.t==="reset"){ guests = []; prevOrderCount = 0; deliveryLeaveAt = 0; const adminRev = s.adminRev||0, vseq = s.vseq||0, ops = s.ops;
         s = norm(null); s.resetRev = op.at; s.layoutRev = op.at; s.adminRev = adminRev; s.vseq = vseq; s.ops = ops; }
       else { applyStoreOp(s, op, true); const vseq=s.vseq||0, writer=s.writer||"", ops=s.ops;
         s = norm(s); s.vseq=vseq; s.writer=writer; s.ops=ops; }
@@ -1254,7 +1258,8 @@ App.registerGame({
       if(opQueue.length && alive) scheduleFlush();
     }
 
-    let mode = "open", selId = null, locatedShelfId = null; // 貨架面板點選標示：場景中該座貨架高亮
+    let mode = "open", selId = null, locatedShelfId = null;
+    let deliveryLeaveAt = 0, prevOrderCount = 0, deliveryTimer = null; // 東側卸貨：貨車離場動畫與小雪收貨的即時更新 // 貨架面板點選標示：場景中該座貨架高亮
     let previewStyle = null; // 購買前預覽（本機顯示，不存檔不扣錢）：{kind:"item"|"floor"|"wall"|"pack", style, itemId?, type?} 或盆栽 {kind:"plant", variant, itemId}
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, petCats = [], offlineMsg = "";
@@ -1310,7 +1315,7 @@ App.registerGame({
       // 進貨到店（arrive 操作以 oid 認單，兩人同時看到到貨也只入庫一次）
       const due = s.orders.filter(o=>o.at<=now);
       if(due.length){ due.forEach(o=>dispatch({ t:"arrive", oid:o.oid }));
-        sfx().select && sfx().select(); ctx.toast("🚚 進貨到店了！到「貨架」分頁補貨上架"); }
+        sfx().select && sfx().select(); ctx.toast(s.staffHire.snow ? "🚚 小雪已在東側卸貨區收貨進倉庫，會自動上架" : "🚚 進貨到東側卸貨區了！已進倉庫，到「貨架」分頁補貨上架"); }
       if(s.paused && guests.length) clearGuests(); // 暫停營業：客人直接移除，不待在店裡
       // 小雪自動上架（暫停營業時休息）；沒雇用小雪就要自己點補貨鍵
       if(!s.paused && s.staffHire.snow){ // 小雪補最空的那座貨架
@@ -1390,6 +1395,54 @@ App.registerGame({
       sfx().tap && sfx().tap(); paintLayout(); paint();
     }
     // ----------3D 場景（Store3D：辦公室原碼相機/牆面/家具，貓用像素貓 billboard）----------
+    // ----------東側卸貨區（A）：訂貨→貨車停東側馬路卸貨→小雪走去收貨→進倉庫自動上架----------
+    // 純視覺層：入庫仍由既有 arrive 操作在到貨時間結算（oid 認單、只入庫一次），不改同步/經濟。
+    function deliveryInfo(now){
+      now = now || Date.now();
+      if(!s) return null;
+      const orders = (s.orders||[]).slice().sort((a,b)=>a.at-b.at);
+      if(!orders.length)
+        return (deliveryLeaveAt && now-deliveryLeaveAt<3200) ? { leaving:true, leaveAt:deliveryLeaveAt } : null;
+      const clusters = [];
+      orders.forEach(o=>{ const c = clusters[clusters.length-1];
+        if(c && o.at-c.at<=3000){ c.qty += (+o.n||0); c.count++; }
+        else clusters.push({ at:o.at, qty:(+o.n||0), count:1 }); });
+      const next = clusters.find(c=>c.at>now-1500) || clusters[clusters.length-1];
+      const hasSnow = !!(s.staffHire && s.staffHire.snow);
+      let trip = null;
+      if(hasSnow) for(const c of clusters){
+        const start = c.at-8800, end = c.at-200; // 貨車約 3.4 秒停好，小雪出發收貨、到貨前抱回店裡
+        if(now>=start && now<=end){ trip = { at:c.at, start, end, f:(now-start)/(end-start), qty:c.qty }; break; }
+      }
+      const picked = !!(trip && trip.f>=0.54);
+      return { startAt:orders[0].at-12000, nextAt:next.at, lastAt:orders[orders.length-1].at,
+        qty:next.qty, count:orders.length, boxes:picked?0:Math.max(1,Math.min(6,Math.ceil(next.qty/10))),
+        hasSnow, trip };
+    }
+    function snowRoutePos(home, trip){
+      const W = ROOM_W[s.lv-1]+1.6, D = ROOM_D[s.lv-1]+1.6; // 店面實際寬深（store3d ROOM_DIMS）
+      const pts = [ // 世界座標：櫃檯→南側走道→店門口→東側人行道→卸貨紙箱
+        { x:home.x, z:home.z, g:0 },
+        { x:home.x, z:ROOM_D[s.lv-1]/2-0.55, g:0 },
+        { x:-2.2, z:ROOM_D[s.lv-1]/2-0.55, g:0 },
+        { x:-2.2, z:D/2+1.75, g:-0.58 },
+        { x:W/2+2.55, z:D/2+2.45, g:-0.58 },
+        { x:W/2+2.55, z:3.2, g:-0.58 },
+        { x:W/2+3.7, z:2.95, g:-0.58 }
+      ];
+      const seg = []; let total = 0;
+      for(let i=1;i<pts.length;i++){ const d = Math.hypot(pts[i].x-pts[i-1].x, pts[i].z-pts[i-1].z); seg.push(d); total += d; }
+      const atDist = dist => { let d = Math.max(0, Math.min(total, dist));
+        for(let i=0;i<seg.length;i++){ if(d<=seg[i] || i===seg.length-1){ const f = seg[i]?d/seg[i]:0;
+            const a = pts[i], b = pts[i+1];
+            return { x:a.x+(b.x-a.x)*f, z:a.z+(b.z-a.z)*f, g:a.g+(b.g-a.g)*f,
+              flip:(b.x-a.x)>0.25?1:(b.x-a.x)<-0.25?-1:1 }; } d -= seg[i]; }
+        return pts[pts.length-1]; };
+      const f = trip.f;
+      if(f<0.46) return { ...atDist(total*(f/0.46)), phase:"out" };
+      if(f<0.54) return { ...pts[pts.length-1], flip:1, phase:"pick" };
+      return { ...atDist(total*(1-(f-0.54)/0.46)), phase:"back" };
+    }
     function catsFor3D(){
       const cats = [];
       const counter = s.layout.find(i=>i.type==="counter");
@@ -1403,16 +1456,30 @@ App.registerGame({
           hat: typeof allHats[m.uid]==="string" ? (Pix.HATS[allHats[m.uid]] ? allHats[m.uid] : null) : (m.uid===me() ? myHat : (Pix.isQn(m.cat) ? null : "santa")),
           outfit: Pix.validOutfit(allOutfits[m.uid]) || (m.uid===me() ? myOutfit : null) }))
         .concat(STAFF_DEFS.filter(d=>s.staffHire[d.id]).map(d=>
-          ({ key:"staff-"+d.id, cat:d.cat, name:d.n+" Lv"+((s.staffLv&&s.staffLv[d.id])||1), hat:null, outfit:null })));
+          ({ key:"staff-"+d.id, id:d.id, cat:d.cat, name:d.n+" Lv"+((s.staffLv&&s.staffLv[d.id])||1), hat:null, outfit:null })));
       const rad = counter ? (counter.r||0)*Math.PI/180 : 0;
       const cx = counter ? counter.x : 50, cy = counter ? counter.y : 72;
       const behind = counter ? 0.72 : 0; // 收銀台後方距離（world 單位）
+      const dinfo = deliveryInfo();
       crew.forEach((c,i)=>{
         const off = (i - (crew.length-1)/2) * 2.2; // 沿收銀台橫向排一排（world 單位）
         const wx = Math.cos(rad)*off + Math.sin(rad)*behind;
         const wz = Math.sin(rad)*off - Math.cos(rad)*behind;
+        const homeX = Math.min(94,Math.max(6, cx + wx/ROOM_W[s.lv-1]*100 ));
+        const homeY = Math.min(94,Math.max(8, cy + wz/ROOM_D[s.lv-1]*100 ));
+        if(c.id==="snow" && dinfo && dinfo.trip){ // 小雪離開櫃檯，走去東側卸貨區收貨再抱回來
+          const homeW = { x:(homeX/100-0.5)*ROOM_W[s.lv-1], z:(homeY/100-0.5)*ROOM_D[s.lv-1] };
+          const rp = snowRoutePos(homeW, dinfo.trip);
+          cats.push({ key:c.key, svg:sprite(c.cat,"happy",{hat:c.hat,outfit:c.outfit}),
+            x:50+rp.x/ROOM_W[s.lv-1]*100, y:50+rp.z/ROOM_D[s.lv-1]*100,
+            size:1.85, always:true, clerk:true, order:i, groundY:rp.g, speed:30, flip:rp.flip,
+            carry:rp.phase==="back",
+            bubble: rp.phase==="out" ? "去東側收貨 🚚" : rp.phase==="pick" ? "收到了 📦" : "搬回店裡 📦",
+            name:c.name });
+          return;
+        }
         cats.push({ key:c.key, svg:sprite(c.cat,"wave",{hat:c.hat,outfit:c.outfit}),
-          x:Math.min(94,Math.max(6, cx + wx/ROOM_W[s.lv-1]*100 )), y:Math.min(94,Math.max(8, cy + wz/ROOM_D[s.lv-1]*100 )),
+          x:homeX, y:homeY,
           size:1.85, always:true, clerk:true, order:i,
           bubble: i===0 ? (s.paused ? "暫停營業中 ⏸" : "歡迎光臨！") : null, name:c.name });
       });
@@ -1442,8 +1509,12 @@ App.registerGame({
       : s.layout;
     const effRoomStyle = kind => (previewStyle && (previewStyle.kind==="pack" || previewStyle.kind===kind))
       ? previewStyle.style : s[kind+"Style"];
-    function push3D(){ if(store3d && s) store3d.update({ mode, selId, locateId:(tab==="shelf" ? locatedShelfId : null), lv:s.lv, layout:effLayout(), cats:catsFor3D(),
-      floorStyle:effRoomStyle("floor"), wallStyle:effRoomStyle("wall") }); }
+    function push3D(){ if(!s) return;
+      const oc = (s.orders||[]).length;
+      if(prevOrderCount>0 && oc===0) deliveryLeaveAt = Date.now(); // 最後一張訂單入庫，貨車開走
+      prevOrderCount = oc;
+      if(store3d) store3d.update({ mode, selId, locateId:(tab==="shelf" ? locatedShelfId : null), lv:s.lv, layout:effLayout(), cats:catsFor3D(),
+        delivery:deliveryInfo(), floorStyle:effRoomStyle("floor"), wallStyle:effRoomStyle("wall") }); }
     function paintLayout(){
       const sc = $("#stScene"); if(!sc || !s) return;
       sc.classList.toggle("arranging", mode==="arrange");
@@ -1737,7 +1808,7 @@ App.registerGame({
       } else if(tab==="order"){
         const alerts = stockAlerts(s), critN = alerts.filter(a=>a.level==="crit").length;
         box.innerHTML = (alerts.length ? `<div class="stAlertBanner"><span>⚠️</span><div class="grow">庫存警示 ${alerts.length} 樣${critN?`・${critN} 樣貨架已空`:"・快沒了"}，先補貨/訂貨客人比較不會撲空</div><button data-goto-report>看報表</button></div>` : "")
-          + `<div class="stHint">訂貨後貨車約 12 秒送到倉庫，再到「貨架」分頁補貨上架（雇用小雪會自動上架）</div>` + unlocked(s).map(p=>
+          + `<div class="stHint">訂貨後貨車約 12 秒開到東側卸貨區；雇用小雪會走去收貨進倉庫並自動上架，沒雇用就到「貨架」分頁自己補貨</div>` + unlocked(s).map(p=>
           `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>進價 $${p.cost}・售價 $${p.price}・倉庫 ${s.storage[p.id]}・貨架合計 ${s.shelf[p.id]}（${shelfItems(s,p.id).length} 座，每座上限 ${capOf(s)}）</small></div>
            <button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div>`).join("")
           + PROD.filter(p=>!prodAvailable(s,p)).map(p=>`<div class="stRow" style="opacity:.55"><span class="e">🔒</span><div class="grow"><b>${p.n}</b><small>${p.recipe && !(s.recipes&&s.recipes[p.recipe]) ? "研發配方後解鎖（見下方）" : p.season && !p.season.includes(new Date().getMonth()+1) ? `節日限定・${p.season.join("、")} 月才有` : `店面 Lv${p.lv} 解鎖`}</small></div></div>`).join("")
@@ -2054,6 +2125,7 @@ App.registerGame({
         });
       }
       timer = setInterval(tick, 900);
+      deliveryTimer = setInterval(()=>{ if(alive && s && ((s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 120); // 貨車/小雪收貨動畫即時更新
       (function loop(){ if(!alive) return; spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })();
     }
     startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）
@@ -2083,7 +2155,7 @@ App.registerGame({
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
       alive = false; stopMusic();
-      if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer);
+      if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer); if(deliveryTimer) clearInterval(deliveryTimer);
       if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
       if(store3d){ store3d.unmount(); store3d = null; } flush(); };
   },
