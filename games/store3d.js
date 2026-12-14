@@ -495,12 +495,7 @@
       var northWall = box(roomW, WALL_H, WALL_T, wallMaterial(roomW), 0, WALL_H / 2, -roomD / 2); // 北牆
 
       var westWindows = [];
-      var skyMat = new THREE.MeshBasicMaterial({ color: 0xbfdcf5 });
-      var skyWest = new THREE.Mesh(new THREE.PlaneGeometry(30, 16), skyMat);
-      skyWest.rotation.y = Math.PI / 2;
-      scene.add(skyWest);
-      var skyNorth = new THREE.Mesh(new THREE.PlaneGeometry(34, 16), skyMat);
-      scene.add(skyNorth);
+      // 店後方不放藍色天空板（看起來像一面藍牆）；窗外只用場景背景色
       var glassMat = new THREE.MeshPhysicalMaterial({
         color: 0xcfe8ff, transparent: true, opacity: 0.16,
         roughness: 0.08, metalness: 0, depthWrite: false
@@ -562,8 +557,6 @@
           holder.rotation.z = -0.5;
           beamGroup.add(holder);
         });
-        skyWest.position.set(-roomW / 2 - 3.5, 5, 0);
-        skyNorth.position.set(0, 5, -roomD / 2 - 4);
       }
       buildWestWall();
 
@@ -1516,7 +1509,6 @@
 
         mixColor(a.sky, b.sky, f, skyCol);
         scene.background.copy(skyCol);
-        skyMat.color.copy(skyCol);
         hemi.color.copy(skyCol).lerp(new THREE.Color(0xffffff), 0.35);
         hemi.intensity = hemiI;
 

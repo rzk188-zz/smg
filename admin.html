@@ -451,7 +451,7 @@ function storeHtml(s) {
     ${s ? "" : '<p class="small">這個小窩還沒開過便利商店，下面設定後會直接幫他建好存檔。</p>'}
     <div class="row" style="margin-top:6px">
       <label class="small">💰 金錢 <input data-st="money" type="number" min="0" value="${v.money}" style="width:100px;padding:4px 6px"></label>
-      <label class="small">店面等級 <select data-st="lv" style="width:auto;padding:4px 6px">${[1,2,3,4,5].map(n => `<option value="${n}" ${v.lv === n ? "selected" : ""}>Lv${n}</option>`).join("")}</select></label>
+      <label class="small">店面擴充等級（與主等級分開） <select data-st="lv" style="width:auto;padding:4px 6px">${[1,2,3,4,5].map(n => `<option value="${n}" ${v.lv === n ? "selected" : ""}>Lv${n}</option>`).join("")}</select></label>
       <span class="small">店員 <label><input type="checkbox" data-st-staff="snow" ${(v.staffHire ? v.staffHire.snow : v.staff >= 1) ? "checked" : ""} style="width:auto"> 小雪（自動上架）</label> <label><input type="checkbox" data-st-staff="flower" ${(v.staffHire ? v.staffHire.flower : v.staff >= 2) ? "checked" : ""} style="width:auto"> 花花（自動結帳）</label></span>
       <label class="small"><input type="checkbox" data-st="petOn" ${v.petOn ? "checked" : ""} style="width:auto"> 🐾 寵物駐店</label>
       <label class="small"><input type="checkbox" data-st="opened" ${v.opened ? "checked" : ""} style="width:auto"> 🏪 已開店營業</label>
@@ -537,7 +537,7 @@ function drawStores(q) {
       <div class="nh"><b>${esc(n.code || "")}</b>
         <span class="tag">${n.owner ? "👑 負責人小窩" : "小窩"}</span>
         <span class="small">${n.members.map(m => esc(m.name || "（沒有暱稱）")).join("・") || "還沒有成員"}</span>
-        <span class="small">${n.store === undefined ? "" : n.store ? `🏪 Lv${n.store.lv}・💰 $${n.store.money.toLocaleString()}・累計營收 $${n.store.total.toLocaleString()}・服務 ${n.store.served} 位・布置 ${n.store.layout} 件・${n.store.opened ? (n.store.paused ? "⏸ 暫停營業" : "營業中") : "未開店"}` : "還沒開過便利商店"}</span>
+        <span class="small">${n.store === undefined ? "" : n.store ? `🏪 主Lv${Math.floor((n.store.served||0)/100)+1}・店面Lv${n.store.lv}・💰 $${n.store.money.toLocaleString()}・累計營收 $${n.store.total.toLocaleString()}・服務 ${n.store.served} 位・布置 ${n.store.layout} 件・${n.store.opened ? (n.store.paused ? "⏸ 暫停營業" : "營業中") : "未開店"}` : "還沒開過便利商店"}</span>
         <button class="btn mint" data-sted="${n.id}" style="padding:4px 10px;margin-left:auto">✏️ 編輯便利商店</button>
       </div>
       <div data-stbox="${n.id}"></div>
