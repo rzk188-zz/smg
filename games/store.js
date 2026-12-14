@@ -1832,7 +1832,7 @@ App.registerGame({
       if(!top.length) return `<div class="stHint">還沒有小窩上榜，開店賣東西就是第一名！</div>`;
       return top.map(x=>`<div class="stRow" ${x.me?'style="border:2px solid #ffb703"':""}>
         <span class="e">${x.rk<=3?"👑":"🏪"}</span><div class="grow"><b>${x.rk}. ${esc(x.sign||"喵喵便利商店")}${x.me?"（你們）":""}</b>
-        <small>${esc((x.who||[]).join("・"))}・服務 ${x.served} 位・店面 Lv${x.lv}</small></div>
+        <small>${esc((x.who||[]).join("・"))}・${({solo:"單人",couple:"雙人",bestie:"閨蜜",bro:"兄弟",family:"家人"})[x.mode||r.mode]||"雙人"}・服務 ${x.served} 位・店面 Lv${x.lv}</small></div>
         <b>$${(+x.total||0).toLocaleString()}</b></div>`).join("")
         + (r.mine && !top.some(x=>x.me) ? `<div class="stHint">你們第 ${r.mine.rk} 名・累計營收 $${(+r.mine.total||0).toLocaleString()}</div>` : "");
     }
@@ -2155,8 +2155,8 @@ App.registerGame({
           <div class="stDexHd">🔔 音效</div>
           <div class="stRow"><span class="e">🔔</span><div class="grow"><b>音效</b><small>結帳、按鈕等音效</small></div>
             <button data-sound="sfx">${s.sound.sfx?"🔊 開啟中":"🔇 已關閉"}</button></div>
-          <div class="stDexHd">📊 便利商店營收排行榜（各小窩）</div>
-          <div id="stRank">${rankLoading?"<div class=\"stHint\">讀取中…</div>":rankData?rankHtml(rankData):"<div class=\"stHint\">點下面按鈕看各小窩的累計營收排行</div>"}</div>
+          <div class="stDexHd">📊 便利商店營收排行榜（單人・雙人一起排）</div>
+          <div id="stRank">${rankLoading?"<div class=\"stHint\">讀取中…</div>":rankData?rankHtml(rankData):"<div class=\"stHint\">點下面按鈕看全部小窩的累計營收排行（單人、雙人都算在一起）</div>"}</div>
           <div class="stEditBar"><button data-rank-load>${rankData?"重新整理排行榜":"看排行榜"}</button></div>
           <div class="stDexHd">🏅 成就（里程碑獎勵貓幣・已領 ${ACHS.filter(a=>s.ach&&s.ach[a.id]).length}/${ACHS.length}）</div>
           ${ACH_CATS.map(c=>{ const items = ACHS.filter(a=>a.cat===c.id); if(!items.length) return "";
@@ -2191,7 +2191,7 @@ App.registerGame({
           funSig=""; paint(); });
         on("[data-rank-load]", async ()=>{ if(rankLoading) return; rankLoading = true; funSig=""; paint();
           try{ rankData = await ctx.rpc("store_rank"); }
-          catch(e){ rankData = { error:/store_rank|function|schema|no_rpc/.test(String(e&&e.message||e)) ? "排行榜還沒開放，等負責人跑更新 SQL（update_127）" : "網路好像不太穩，等等再試～" }; }
+          catch(e){ rankData = { error:/store_rank|function|schema|no_rpc/.test(String(e&&e.message||e)) ? "排行榜還沒開放，等負責人跑更新 SQL（update_141）" : "網路好像不太穩，等等再試～" }; }
           rankLoading = false; funSig=""; if(alive) paint(); });
       } else if(tab==="report"){
         // 報表分頁：庫存警示＋近 7 天營收長條圖＋熱賣排行（資料來自操作式同步的 s.sales，兩人看同一份）
