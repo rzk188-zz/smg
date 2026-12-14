@@ -49,7 +49,7 @@ const FURN = [
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
 // ----------風格主題包（換造型不是只換色；單件購買解鎖，也可一次買整套較優惠；每件家具、地板、牆壁分開換）----------
-// cost = 整套主題包價（9 種家具＋地板＋牆壁共 11 件全解鎖）；單件價 = 整套/11 再加四成取整百，單件買齊比整套貴，整套明顯優惠。
+// cost = 整套主題包價（8 種家具＋地板＋牆壁共 10 件全解鎖；盆栽不進主題包，改不同樣子的盆栽款式）；單件價 = 整套/10 再加四成取整百，單件買齊比整套貴，整套明顯優惠。
 // 已單件買過幾件再補整套，只收整套價扣掉已付單件的錢（總花費不超過整套價）。
 const FURN_STYLES = [
   { id:"classic",    n:"原木經典", e:"🪵", cost:0,     desc:"原木地板＋奶油牆，現在的樣子" },
@@ -60,9 +60,31 @@ const FURN_STYLES = [
   { id:"industrial", n:"工業風",   e:"🏭", cost:5000,  desc:"黑鐵紅磚＋水泥地板＋紅磚牆" },
 ];
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
-const STYLE_ITEMS = [...FURN.map(f=>f.type), "floor", "wall"]; // 主題包 11 件：9 種家具＋地板＋牆壁
+const STYLE_ITEMS = [...FURN.filter(f=>f.type!=="plant").map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽除外）＋地板＋牆壁
 const STYLE_ITEM_N = { ...Object.fromEntries(FURN.map(f=>[f.type,f.n])), floor:"地板", wall:"牆壁" };
-const styleSingleCost = d => d.cost ? Math.round(d.cost/STYLE_ITEMS.length*1.4/100)*100 : 0; // 單件價（買齊 11 件比整套貴約三成）
+const styleSingleCost = d => d.cost ? Math.round(d.cost/STYLE_ITEMS.length*1.4/100)*100 : 0; // 單件價（買齊 10 件比整套貴約四成）
+
+// ----------盆栽款式（盆栽不需要風格、不進主題包；15 款不同樣子，購買永久解鎖、每盆分開換）----------
+const PLANT_VARIANTS = [
+  { id:"classic",   n:"經典綠植",   e:"🪴", cost:0 },
+  { id:"succulent", n:"多肉小盆",   e:"🌵", cost:300 },
+  { id:"cactus",    n:"仙人掌",     e:"🌵", cost:300 },
+  { id:"catgrass",  n:"貓草盆",     e:"🐾", cost:400 },
+  { id:"sunflower", n:"向日葵",     e:"🌻", cost:500 },
+  { id:"lavender",  n:"薰衣草",     e:"🪻", cost:500 },
+  { id:"pothos",    n:"黃金葛垂吊", e:"🌿", cost:500 },
+  { id:"bamboo",    n:"竹子盆栽",   e:"🎋", cost:500 },
+  { id:"tulip",     n:"鬱金香",     e:"🌷", cost:600 },
+  { id:"monstera",  n:"龜背芋",     e:"🍃", cost:600 },
+  { id:"flytrap",   n:"捕蠅草",     e:"🪰", cost:600 },
+  { id:"palm",      n:"棕櫚小樹",   e:"🌴", cost:700 },
+  { id:"sakura",    n:"櫻花盆景",   e:"🌸", cost:800 },
+  { id:"pine",      n:"松樹盆景",   e:"🌲", cost:800 },
+  { id:"orchid",    n:"蘭花",       e:"🌺", cost:900 },
+];
+const PVBY = Object.fromEntries(PLANT_VARIANTS.map(x=>[x.id,x]));
+const plantUnlocked = (st, v) => v==="classic" || !!(st && st.plants && st.plants[v]);
+
 const styleUnlocked = (st, style, type) => style==="classic" || !!(st && st.furnStyles && (st.furnStyles[style] || st.furnStyles[style+":"+type]));
 const styleOwnedCount = (st, style) => style==="classic" ? STYLE_ITEMS.length
   : (st && st.furnStyles && st.furnStyles[style]) ? STYLE_ITEMS.length
@@ -134,6 +156,7 @@ const STYLE_PAL = { // [主體, 深色, 強調, 淺色]
   industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"],
 };
 function styleOverlaySvg(style, t){
+  if(t==="table") return ""; // 桌椅風格只需要改顏色，不加多餘模型/裝飾
   const star = (x,y,r,c)=>`<polygon points="${x},${y-r} ${x+r*.3},${y-r*.3} ${x+r},${y} ${x+r*.3},${y+r*.3} ${x},${y+r} ${x-r*.3},${y+r*.3} ${x-r},${y} ${x-r*.3},${y-r*.3}" fill="${c}"/>`;
   const paw = (x,y,c)=>`<ellipse cx="${x}" cy="${y}" rx="7" ry="5.5" fill="${c}"/>${[-8,-3,3,8].map(dx=>`<circle cx="${x+dx}" cy="${y-7}" r="2.6" fill="${c}"/>`).join("")}`;
   if(t==="rug"){ // 地毯：花紋邊框＋主題圖案，不加屋頂
@@ -170,7 +193,51 @@ function styleOverlaySvg(style, t){
     default: return "";
   }
 }
-function furnSvg(t, style){
+
+// 盆栽款式圖示：15 款造型都不同（多肉/仙人掌/貓草肉球盆/花/垂吊花架/竹/龜背/捕蠅草/棕櫚/盆景/蘭花）
+function plantSvg(v){
+  const shadow = `<ellipse cx="60" cy="90" rx="42" ry="6" fill="rgba(90,50,30,.25)"/>`;
+  const pot = (c="#d98a5a", rim="#b96f3f")=>`<path d="M42 62 h36 l-5 26 h-26 Z" fill="${c}"/><rect x="39" y="58" width="42" height="9" rx="4" fill="${rim}"/>`;
+  const leaf = (x,y,r,rot,c="#57a773")=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.45}" fill="${c}" transform="rotate(${rot} ${x} ${y})"/>`;
+  const flower = (x,y,r,c,core="#ffd166")=>Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return `<circle cx="${(x+Math.cos(a)*r).toFixed(1)}" cy="${(y+Math.sin(a)*r).toFixed(1)}" r="${r*0.72}" fill="${c}"/>`;}).join("")+`<circle cx="${x}" cy="${y}" r="${r*0.62}" fill="${core}"/>`;
+  let body = "";
+  switch(v){
+  case "succulent": body = [0,1,2].map(k=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4+k*.4,r=20-k*6;return leaf(60+Math.cos(a)*r*.8,52+Math.sin(a)*r*.38,11-k*2,a*57.3,["#7fc97f","#57a773","#a8d8a8"][k]);}).join("")).join("")+pot("#e8a2b4","#c97a92"); break;
+  case "cactus": body = `<rect x="50" y="12" width="20" height="50" rx="10" fill="#3e9e5f"/><rect x="30" y="30" width="13" height="26" rx="6" fill="#57b878"/><rect x="77" y="24" width="13" height="30" rx="6" fill="#57b878"/><path d="M43 42 h10M70 40 h10" stroke="#3e9e5f" stroke-width="9"/>${[22,34,46].map(y=>`<path d="M55 ${y} l-4-4M65 ${y} l4-4" stroke="#dff3e2" stroke-width="2.4"/>`).join("")}`+flower(60,10,6,"#f78fb0")+pot("#c98d5a","#a96f3f"); break;
+  case "catgrass": body = Array.from({length:9},(_,i)=>`<path d="M${44+i*4} 60 Q${38+i*5} ${26+(i%3)*8} ${34+i*7} ${10+(i%4)*7}" stroke="${i%2?"#57a773":"#7fc97f"}" stroke-width="4" fill="none" stroke-linecap="round"/>`).join("")
+    +`<path d="M40 60 h40 l-5 28 h-30 Z" fill="#f9c6d4"/><rect x="37" y="56" width="46" height="9" rx="4" fill="#f78fb0"/><ellipse cx="60" cy="76" rx="8" ry="6" fill="#f0708d"/>${[48,55,65,72].map(x=>`<circle cx="${x}" cy="68" r="3" fill="#f0708d"/>`).join("")}`; break;
+  case "sunflower": body = `<path d="M60 62 V30" stroke="#3e7d4f" stroke-width="5"/>${leaf(46,48,13,-30)}${leaf(74,42,13,30)}`
+    +Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return leaf(60+Math.cos(a)*17,24+Math.sin(a)*17,10,a*57.3,"#ffcf3f");}).join("")
+    +`<circle cx="60" cy="24" r="13" fill="#8a5a2e"/>${[54,60,66].map(x=>`<circle cx="${x}" cy="20" r="2" fill="#6e4423"/><circle cx="${x}" cy="28" r="2" fill="#6e4423"/>`).join("")}`+pot(); break;
+  case "lavender": body = Array.from({length:7},(_,i)=>{const x=40+i*7;return `<path d="M60 62 Q${x} 40 ${x} ${18+(i%3)*6}" stroke="#5f8a5a" stroke-width="3" fill="none"/>${[0,1,2,3].map(k=>`<circle cx="${x+(k%2?3:-3)}" cy="${14+(i%3)*6+k*6}" r="4.4" fill="${k%2?"#9b7ede":"#7c5cbf"}"/>`).join("")}`;}).join("")+pot("#b8a9d9","#8f7ab8"); break;
+  case "pothos": body = `<path d="M28 88 V34M92 88 V34M28 34 h64" stroke="#8a5a2e" stroke-width="5" fill="none"/>`
+    +[36,50,64,78].map((x,i)=>`<path d="M${x} 40 q${i%2?8:-8} 18 0 ${34+(i%3)*8}" stroke="#57a773" stroke-width="3" fill="none"/>${[0,1,2,3].map(k=>leaf(x+(k%2?6:-6),48+k*11,7,k%2?35:-35,k%2?"#7fc97f":"#57a773")).join("")}`).join("")
+    +leaf(48,30,12,-25)+leaf(72,30,12,25)+pot("#7fb3c8","#5a8aa0"); break;
+  case "bamboo": body = [42,56,70,82].map((x,i)=>`<rect x="${x-4}" y="${8+i*7}" width="8" height="${56-i*7}" rx="4" fill="${i%2?"#7fc97f":"#57a773"}"/>${[0,1,2].map(k=>`<rect x="${x-4}" y="${24+i*7+k*14}" width="8" height="3" fill="#3e7d4f"/>`).join("")}${leaf(x+11,16+i*7,10,-35)}${leaf(x-11,26+i*7,9,215)}`).join("")
+    +`<path d="M38 60 h44 l-4 28 h-36 Z" fill="#5a6e5a"/><rect x="35" y="56" width="50" height="9" rx="4" fill="#43543f"/><ellipse cx="60" cy="74" rx="14" ry="5" fill="#8fc7dd" opacity=".7"/>`; break;
+  case "tulip": body = [38,60,82].map((x,i)=>`<path d="M60 62 Q${x} 44 ${x} 30" stroke="#3e7d4f" stroke-width="4" fill="none"/>${leaf(x+(i-1)*8,52,11,(i-1)*40)}<path d="M${x-9} 12 q3 12 9 14 q6-2 9-14 q-5 4-9 1 q-4 3-9-1Z" fill="${["#f0708d","#ffcf3f","#ef6f9c"][i]}"/>`).join("")+pot(); break;
+  case "monstera": body = [36,60,84].map((x,i)=>`<path d="M60 62 Q${x} 46 ${x} ${30+(i%2)*8}" stroke="#2e6b43" stroke-width="4" fill="none"/><path d="M${x} ${6+(i%2)*8} q${i===1?0:(i?-16:16)} 4 ${i===1?-15:(i?-14:14)} 18 q${i===1?7:4} 14 15 12 q11 2 15-12 q0-14-15-18Z" fill="${i===1?"#2e8b57":"#3e9e5f"}"/><path d="M${x-8} ${22+(i%2)*8} l7 3M${x+8} ${22+(i%2)*8} l-7 3" stroke="#fdf3e3" stroke-width="3.4"/>`).join("")+pot("#e8e2d4","#c9bda6"); break;
+  case "flytrap": body = [34,60,86].map((x,i)=>`<path d="M60 62 Q${x} 48 ${x} 38" stroke="#57a773" stroke-width="4" fill="none"/><path d="M${x-13} 36 a13 10 0 0 1 26 0 Z" fill="#7fc97f"/><path d="M${x-13} 36 a13 10 0 0 0 26 0 Z" fill="#a8d8a8"/><ellipse cx="${x}" cy="36" rx="10" ry="4.6" fill="#e85d75"/>${Array.from({length:7},(_,k)=>`<path d="M${x-12+k*4} 33 l2-6 2 6" stroke="#dff3e2" stroke-width="2" fill="none"/>`).join("")}`).join("")
+    +`<circle cx="96" cy="14" r="4" fill="#5a4a42"/><ellipse cx="90" cy="9" rx="6" ry="3" fill="#cfeaf8" transform="rotate(-30 90 9)"/><ellipse cx="102" cy="9" rx="6" ry="3" fill="#cfeaf8" transform="rotate(30 102 9)"/>`+pot("#8a9a5b","#6e7d47"); break;
+  case "palm": body = `<path d="M60 64 q-4-26 2-42" stroke="#a97c50" stroke-width="9" fill="none"/>${[0,1,2].map(k=>`<path d="M${57+k} ${52-k*11} h9" stroke="#8a5a2e" stroke-width="3"/>`).join("")}`
+    +Array.from({length:7},(_,i)=>{const a=-2.7+i*.48;return `<path d="M62 22 Q${62+Math.cos(a)*34} ${22+Math.sin(a)*22-8} ${62+Math.cos(a)*46} ${30+Math.sin(a)*30}" stroke="${i%2?"#57a773":"#3e9e5f"}" stroke-width="5" fill="none" stroke-linecap="round"/>`;}).join("")
+    +`<circle cx="56" cy="27" r="5" fill="#8a5a2e"/><circle cx="68" cy="27" r="5" fill="#a96f3f"/>`+pot("#c98d5a","#a96f3f"); break;
+  case "sakura": body = `<path d="M60 64 q-2-18-14-28M60 58 q4-20 16-30M58 52 q-12-6-22-4M62 48 q12-8 24-6" stroke="#5a4030" stroke-width="6" fill="none" stroke-linecap="round"/>`
+    +[[34,30],[52,18],[78,22],[92,38],[62,34],[24,46]].map(p=>flower(p[0],p[1],8,"#f9a8c0","#f0708d")).join("")
+    +[[44,52],[84,54],[98,24]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.4" fill="#f9c6d4"/>`).join("")
+    +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#7a8ba0"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#5a6e84"/>`; break;
+  case "pine": body = `<path d="M60 64 q-6-16 2-30 q6-10 2-24" stroke="#5a4030" stroke-width="7" fill="none" stroke-linecap="round"/>`
+    +[[40,44,20],[82,36,22],[60,16,18],[30,58,14],[90,56,15]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[2]*.42}" fill="#2e6b43"/><ellipse cx="${p[0]}" cy="${p[1]-4}" rx="${p[2]*.72}" ry="${p[2]*.3}" fill="#3e8b57"/>`).join("")
+    +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#8a5a6b"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#6e4554"/>`; break;
+  case "orchid": body = [44,60,76].map((x,i)=>`<path d="M60 62 Q${x} 40 ${x+(i-1)*6} ${18+(i%2)*8}" stroke="#5f8a5a" stroke-width="3.4" fill="none"/>`).join("")
+    +[[38,20],[60,12],[82,20],[48,32],[72,32]].map(p=>flower(p[0],p[1],7.5,"#e8a2d9","#b83a8c")).join("")
+    +leaf(42,56,14,-28,"#2e8b57")+leaf(78,56,14,28,"#2e8b57")+pot("#f3e2c7","#d9b48f"); break;
+  default: body = `<path d="M60 58 C40 40 34 22 40 6 C54 16 60 34 60 52 C60 34 68 14 84 6 C88 26 78 46 62 58Z" fill="#57a773"/><path d="M60 58 C48 46 30 42 20 46 C30 58 48 62 60 58 C74 62 92 56 100 44 C86 40 70 46 60 58Z" fill="#7fc97f"/>`+pot();
+  }
+  return `<svg viewBox="0 0 120 96">${shadow}${body}</svg>`;
+}
+function furnSvg(t, style, variant){
+  if(t==="plant") return plantSvg(variant || "classic"); // 盆栽不換風格，換不同樣子的款式
   let svg = furnSvgBase(t);
   if(!style || style==="classic" || !STYLE_PAL[style]) return svg;
   const [main,dark,accent,light] = STYLE_PAL[style];
@@ -225,7 +292,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, furnStyles:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -252,7 +319,8 @@ function norm(st){
       + STAFF_DEFS.reduce((a,d)=>a+(((s.staffHire && s.staffHire[d.id]) || (!s.staffHire && d.id==="snow" && (s.staff||0)>=1) || (!s.staffHire && d.id==="flower" && (s.staff||0)>=2)) ? d.cost : 0),0)
       + DECO.reduce((a,d)=>a+((s.deco && s.deco[d.id]) ? d.cost : 0),0)
       + FURN_STYLES.reduce((a,d)=>a+((s.furnStyles && s.furnStyles[d.id]) ? d.cost
-          : STYLE_ITEMS.filter(t=>s.furnStyles && s.furnStyles[d.id+":"+t]).length*styleSingleCost(d)),0);
+          : STYLE_ITEMS.filter(t=>s.furnStyles && s.furnStyles[d.id+":"+t]).length*styleSingleCost(d)),0)
+      + PLANT_VARIANTS.reduce((a,d)=>a+((s.plants && s.plants[d.id]) ? d.cost : 0),0);
     s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney||0) + s.total - invested));
     PROD.forEach(p=>{ s.storage[p.id] = Math.min(s.storage[p.id], 99); });
     REGULARS.forEach(r=>{ s.reg[r.id] = Math.min(s.reg[r.id], r.goal); });
@@ -280,6 +348,9 @@ function norm(st){
     Object.entries(s.furnStyles).filter(([k,v])=>{ if(!v) return false;
       const [sty,ty] = k.split(":"); return SBY[sty] && sty!=="classic" && (ty===undefined || STYLE_ITEMS.includes(ty)); })
     .map(([k])=>[k,true])) : {};
+  // 盆栽款式解鎖：只留合法款式（經典免費不用記）
+  s.plants = (s.plants && typeof s.plants==="object") ? Object.fromEntries(
+    Object.entries(s.plants).filter(([k,v])=>v && PVBY[k] && k!=="classic").map(([k])=>[k,true])) : {};
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
   s.floorStyle = styleUnlocked(s, s.floorStyle, "floor") ? s.floorStyle : "classic";
   s.wallStyle = styleUnlocked(s, s.wallStyle, "wall") ? s.wallStyle : "classic";
@@ -287,7 +358,8 @@ function norm(st){
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0),
-    style: styleUnlocked(s, i.style, i.type) ? i.style : "classic" })) : []; // 每件家具自己的風格；未解鎖的風格退回原木經典
+    style: i.type==="plant" ? "classic" : (styleUnlocked(s, i.style, i.type) ? i.style : "classic"),
+    variant: i.type==="plant" && plantUnlocked(s, i.variant) ? i.variant : "classic" })) : []; // 每件家具自己的風格（盆栽改款式 variant）；未解鎖退回經典
   s.layout = s.layout.filter((i,ix,a)=>a.findIndex(x=>x.id===i.id)===ix);
   // 操作式同步欄位：vseq 沿伺服器存檔鏈遞增（不用時鐘比新舊）、ops 記錄已套用操作（重送不重複套用）
   s.vseq = Math.max(0, Math.floor(+s.vseq || 0)); s.writer = String(s.writer || "").slice(0,80);
@@ -368,10 +440,18 @@ function applyStoreOp(st, op, local){
         if(!SBY[op.style] || !styleUnlocked(st, op.style, target)) return false;
         st[target+"Style"] = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
       const it = st.layout.find(i=>i.id===op.itemId);
-      if(!it || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false;
+      if(!it || it.type==="plant" || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽不換風格，換款式
       it.style = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+    case "plantBuy": { const d = PVBY[op.variant]; if(!d || d.id==="classic" || plantUnlocked(st, d.id)) return false;
+      if(st.money<d.cost) return false; st.money-=d.cost;
+      if(!st.plants || typeof st.plants!=="object") st.plants = {};
+      st.plants[d.id]=true; return true; }
+    case "plantSet": { const it = st.layout.find(i=>i.id===op.itemId);
+      if(!it || it.type!=="plant" || !PVBY[op.variant] || !plantUnlocked(st, op.variant)) return false;
+      it.variant = op.variant; it.style = "classic"; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnAdd": { const it = op.item; if(!it || !FBY[it.type] || st.layout.some(i=>i.id===it.id)) return false;
-      if(!styleUnlocked(st, it.style, it.type)) it.style = "classic";
+      if(it.type==="plant"){ it.style = "classic"; if(!plantUnlocked(st, it.variant)) it.variant = "classic"; }
+      else if(!styleUnlocked(st, it.style, it.type)) it.style = "classic";
       if(it.type==="counter" && st.layout.some(i=>i.type==="counter")) return false;
       if(st.layout.length>=furnCapOf(st) || st.money<FBY[it.type].cost) return false;
       st.money -= FBY[it.type].cost; st.layout.push(clone(it)); st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
@@ -404,7 +484,7 @@ function applyStoreOp(st, op, local){
   }
   return false;
 }
-window.StoreSync = { norm, absurdStore, applyStoreOp, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg }; // 同步核心（壓力測試用）
+window.StoreSync = { norm, absurdStore, applyStoreOp, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -720,7 +800,7 @@ App.registerGame({
           grantedCoinOps.add(merged.coinGrant.id); grantCoins(merged.coinGrant.n); }
         // 前提不成立被跳過的使用者操作（例如對方先雇用/先擴店/錢被先花掉）要讓玩家知道沒扣錢
         const recMap = new Map(merged.ops.map(x=>[x.i,x.o]));
-        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy"].includes(o.t));
+        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy"].includes(o.t));
         if(failed.length && alive) ctx.toast("🐾 有操作跟對方同時進行、沒有生效（沒有扣錢），畫面已同步最新狀態", 4200);
         if(alive && $("#stScene")){ paintLayout(); paint(); }
       } else if(alive){ // 同步失敗：操作保留在佇列，稍後原封不動重送（ops 紀錄保證不重複套用）
@@ -731,7 +811,7 @@ App.registerGame({
     }
 
     let mode = "open", selId = null;
-    let previewStyle = null; // 購買前預覽（本機顯示，不存檔不扣錢）：{kind:"item"|"floor"|"wall"|"pack", style, itemId?, type?}
+    let previewStyle = null; // 購買前預覽（本機顯示，不存檔不扣錢）：{kind:"item"|"floor"|"wall"|"pack", style, itemId?, type?} 或盆栽 {kind:"plant", variant, itemId}
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, petCats = [], offlineMsg = "";
     let allHats = {}, allOutfits = {};
@@ -843,7 +923,7 @@ App.registerGame({
     const hasShelf = () => s.layout.some(i=>SHELF_TYPES.includes(i.type));
     const readyOpen = () => hasCounter() && hasShelf();
     async function resetStore(){
-      if(!confirm("確定要重置商店嗎？\n\n布置、家具／地板／牆壁風格、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
+      if(!confirm("確定要重置商店嗎？\n\n布置、家具／地板／牆壁風格、盆栽款式、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
       selId = null; previewStyle = null; mode = "arrange"; tab = "arrange";
       dispatch({ t:"reset" }, true); // 重置操作：重置前的舊操作之後都會被跳過，不會把進度加回來
       paintLayout(); paint();
@@ -911,8 +991,9 @@ App.registerGame({
     }
     // 預覽套用：只改送進 3D 的顯示資料，不動存檔 s（取消預覽就回到原樣）
     const effLayout = () => !previewStyle ? s.layout
-      : previewStyle.kind==="pack" ? s.layout.map(i=>({ ...i, style:previewStyle.style }))
+      : previewStyle.kind==="pack" ? s.layout.map(i=>i.type==="plant" ? i : { ...i, style:previewStyle.style }) // 盆栽不進主題包，預覽整套也不換它
       : previewStyle.kind==="item" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, style:previewStyle.style } : i)
+      : previewStyle.kind==="plant" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, variant:previewStyle.variant } : i)
       : s.layout;
     const effRoomStyle = kind => (previewStyle && (previewStyle.kind==="pack" || previewStyle.kind===kind))
       ? previewStyle.style : s[kind+"Style"];
@@ -1032,20 +1113,27 @@ App.registerGame({
     }
     const furnStyleOfType = type => { const it = s.layout.find(i=>i.type===type && i.style && i.style!=="classic");
       return it ? it.style : "classic"; }; // 目錄/圖鑑圖示跟著已布置家具的風格走
+    const plantVariantOf = () => { const it = s.layout.find(i=>i.type==="plant" && i.variant && i.variant!=="classic");
+      return it ? it.variant : "classic"; }; // 盆栽目錄圖示跟著已布置盆栽的款式走
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
       const box = $("#stTab"); if(!box) return;
       if(mode==="arrange"){
         const sel = s.layout.find(i=>i.id===selId);
-        const pv = previewStyle, pvD = pv ? SBY[pv.style] : null;
-        const pvPrice = pv ? (pv.kind==="pack" ? styleSetPrice(s,pvD) : styleSingleCost(pvD)) : 0;
-        const pvWhat = pv ? (pv.kind==="pack" ? "整套主題包（全部家具＋地板＋牆壁）"
+        const pv = previewStyle, pvPlant = pv && pv.kind==="plant" ? PVBY[pv.variant] : null, pvD = pv && !pvPlant ? SBY[pv.style] : null;
+        const pvPrice = pvPlant ? pvPlant.cost : pv ? (pv.kind==="pack" ? styleSetPrice(s,pvD) : styleSingleCost(pvD)) : 0;
+        const pvWhat = pvPlant ? "盆栽款式（解鎖後每盆都能換）" : pv ? (pv.kind==="pack" ? "整套主題包（8 種家具＋地板＋牆壁，盆栽不含）"
           : pv.kind==="item" ? `${FBY[pv.type].n}風格` : `${STYLE_ITEM_N[pv.kind]}風格`) : "";
-        const previewBar = pv ? `<div class="stPreviewBar"><div class="grow"><b>👁 預覽中：${pvD.e} ${pvD.n}・${pvWhat}</b>
+        const previewBar = pv ? `<div class="stPreviewBar"><div class="grow"><b>👁 預覽中：${(pvPlant||pvD).e} ${(pvPlant||pvD).n}・${pvWhat}</b>
             <small>這是預覽效果，還沒購買、沒有扣錢。喜歡再買，不喜歡取消就回到原樣。</small></div>
             <button data-preview-buy ${s.money<pvPrice?"disabled":""}>購買 $${pvPrice.toLocaleString()}</button>
             <button class="sub" data-preview-cancel>取消預覽</button></div>` : "";
-        const stylePicker = sel ? `<div class="stDexHd">🎨 ${FBY[sel.type].n}的風格（每件家具分開換）</div>
+        const stylePicker = sel && sel.type==="plant" ? `<div class="stDexHd">🪴 盆栽款式（每盆分開換，購買後永久解鎖）</div>
+            <div class="stHint" style="text-align:left">盆栽不換風格，換不同樣子的盆栽。已解鎖的點了就換；未解鎖的點了先預覽效果，喜歡再購買。</div>
+            <div class="stStyleGrid">${PLANT_VARIANTS.map(d=>{ const un = plantUnlocked(s,d.id), cur = (sel.variant||"classic")===d.id,
+                pvOn = pv && pv.kind==="plant" && pv.itemId===sel.id && pv.variant===d.id;
+              return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-plant-pick="${d.id}">${plantSvg(d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":`👁 預覽・$${d.cost.toLocaleString()}`}</small></button>`; }).join("")}</div>`
+          : sel ? `<div class="stDexHd">🎨 ${FBY[sel.type].n}的風格（每件家具分開換）</div>
             <div class="stHint" style="text-align:left">已解鎖的點了就換；未解鎖的點了先預覽效果，喜歡再單件購買，或在下面預覽／購買整套主題包（整套較優惠）。</div>
             <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,sel.type), cur = (sel.style||"classic")===d.id,
                 pvOn = pv && pv.kind==="item" && pv.itemId===sel.id && pv.style===d.id;
@@ -1056,24 +1144,36 @@ App.registerGame({
                 pvOn = pv && pv.kind===kind && pv.style===d.id;
               return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-room-style="${kind}:${d.id}">${roomSvg(kind,d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":d.cost?`👁 預覽・單件 $${styleSingleCost(d).toLocaleString()}`:"免費"}</small></button>`; }).join("")}</div>`).join("");
         const packShop = `<div class="stDexHd">🎁 風格主題包（整套購買較優惠）</div>
-            <div class="stHint" style="text-align:left">單件買齊 9 種家具＋地板＋牆壁共 11 件比較貴；一次買整套 11 件全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
+            <div class="stHint" style="text-align:left">單件買齊 8 種家具＋地板＋牆壁共 10 件比較貴（盆栽不含，盆栽換款式）；一次買整套 10 件全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
           + FURN_STYLES.filter(d=>d.cost).map(d=>{ const owned = styleOwnedCount(s,d.id), whole = !!(s.furnStyles && s.furnStyles[d.id]);
               const price = styleSetPrice(s,d), singleAll = styleSingleCost(d)*STYLE_ITEMS.length;
               return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${roomSvg("floor",d.id)}${roomSvg("wall",d.id)}</div>
-                <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（11/11）":owned?`已單件解鎖 ${owned}/11・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
+                <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（10/10）":owned?`已單件解鎖 ${owned}/10・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
                 ${whole?"":`<button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套<br>$${price.toLocaleString()}</button>`}</div>`; }).join("");
         box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置，布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
-              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${SBY[sel.style||"classic"].n}）</div>` + stylePicker
+              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:SBY[sel.style||"classic"].n}）</div>` + stylePicker
             : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（目前 ${s.layout.length}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
-              `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=furnCapOf(s)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type))}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
+              `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=furnCapOf(s)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
           + roomPicker
           + packShop
           + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
              <div class="stEditBar"><button data-ed="resetStore" class="danger">↺ 重置商店（清空布置與進度，回到空店面）</button></div>`;
+        box.querySelectorAll("[data-plant-pick]").forEach(b=>b.addEventListener("click", ()=>{
+          const it = s.layout.find(i=>i.id===selId); if(!it || it.type!=="plant") return;
+          const d = PVBY[b.dataset.plantPick]; if(!d || (it.variant||"classic")===d.id) return;
+          if(!plantUnlocked(s,d.id)){ // 未解鎖：先預覽套用看效果，喜歡再從預覽列購買（不扣錢不存檔）
+            previewStyle = { kind:"plant", itemId:it.id, variant:d.id };
+            ctx.toast(`👁 預覽「${d.n}」，喜歡再按購買`, 3600);
+            SFX.tap && SFX.tap(); paintLayout(); paint(); return;
+          }
+          previewStyle = null;
+          dispatch({ t:"plantSet", itemId:it.id, variant:d.id }, true);
+          SFX.level && SFX.level(); paintLayout(); paint();
+        }));
         box.querySelectorAll("[data-style-pick]").forEach(b=>b.addEventListener("click", ()=>{
           const it = s.layout.find(i=>i.id===selId); if(!it) return;
           const d = SBY[b.dataset.stylePick]; if(!d || (it.style||"classic")===d.id) return;
@@ -1111,6 +1211,13 @@ App.registerGame({
         });
         if(pvBuy) pvBuy.addEventListener("click", ()=>{
           const pv2 = previewStyle; if(!pv2) return;
+          if(pv2.kind==="plant"){ const pd = PVBY[pv2.variant]; if(!pd) return;
+            if(s.money<pd.cost){ ctx.toast(`錢不夠買「${pd.n}」🥺（$${pd.cost.toLocaleString()}）`); return; }
+            dispatch({ t:"plantBuy", variant:pd.id }, true);
+            dispatch({ t:"plantSet", itemId:pv2.itemId, variant:pd.id }, true);
+            ctx.toast(`🪴 已解鎖「${pd.n}」，每盆盆栽都能換這個款式！`, 3600);
+            previewStyle = null;
+            SFX.level && SFX.level(); ctx.burst && ctx.burst(); paintLayout(); paint(); return; }
           const d = SBY[pv2.style]; if(!d) return;
           if(pv2.kind==="pack"){
             const price = styleSetPrice(s,d);
@@ -1118,7 +1225,7 @@ App.registerGame({
             dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
             dispatch({ t:"styleSet", target:"floor", style:d.id }, true);
             dispatch({ t:"styleSet", target:"wall", style:d.id }, true);
-            s.layout.slice().forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true));
+            s.layout.slice().filter(i=>i.type!=="plant").forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 盆栽不進主題包
             ctx.toast(`🎁 「${d.n}」整套主題包解鎖並全部套用！`, 4200);
           } else {
             const type = pv2.kind==="item" ? pv2.type : pv2.kind;
@@ -1136,7 +1243,7 @@ App.registerGame({
           const d = SBY[b.dataset.packBuy]; if(!d) return;
           const price = styleSetPrice(s,d);
           if(s.money<price){ ctx.toast("錢不夠買整套主題包 🥺"); return; }
-          if(!confirm(`一次買整套「${d.n}」主題包 $${price.toLocaleString()}？\n\n9 種家具＋地板＋牆壁的${d.n}風格全部永久解鎖，每件可以分開換。`)) return;
+          if(!confirm(`一次買整套「${d.n}」主題包 $${price.toLocaleString()}？\n\n8 種家具＋地板＋牆壁的${d.n}風格全部永久解鎖（盆栽不含），每件可以分開換。`)) return;
           previewStyle = null;
           dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
           ctx.toast(`🎁 「${d.n}」整套主題包解鎖！家具、地板、牆壁都能換風格`, 4200);
@@ -1146,7 +1253,7 @@ App.registerGame({
           const f = FBY[b.dataset.add];
           if(s.layout.length>=furnCapOf(s)){ ctx.toast("家具太多了，先移除一些"); return; }
           if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
-          const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1, style:furnStyleOfType(f.type) };
+          const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1, style:furnStyleOfType(f.type), variant:f.type==="plant"?plantVariantOf():"classic" };
           dispatch({ t:"furnAdd", item }, true); selId = item.id;
           SFX.place ? SFX.place() : SFX.select(); paintLayout(); paint();
         }));
@@ -1212,7 +1319,8 @@ App.registerGame({
         const furnGot = FURN.filter(f=>s.layout.some(i=>i.type===f.type)).length;
         const letterGot = LETTERS.filter(l=>s.letters.includes(l)).length;
         const styleGot = FURN_STYLES.filter(d=>d.cost && styleOwnedCount(s,d.id)>0).length;
-        const got = prodGot+regGot+staffGot+decoGot+furnGot+letterGot+styleGot, all = PROD.length+REGULARS.length+STAFF_DEFS.length+DECO.length+FURN.length+LETTERS.length+(FURN_STYLES.length-1);
+        const plantGot = PLANT_VARIANTS.filter(d=>plantUnlocked(s,d.id)).length;
+        const got = prodGot+regGot+staffGot+decoGot+furnGot+letterGot+styleGot+plantGot, all = PROD.length+REGULARS.length+STAFF_DEFS.length+DECO.length+FURN.length+LETTERS.length+(FURN_STYLES.length-1)+PLANT_VARIANTS.length;
         const card = (e,n,sub,lock)=>`<div class="stDexCard${lock?" lock":""}"><span class="de">${e}</span><b>${n}</b><small>${sub}</small></div>`;
         box.innerHTML =
           `<div class="stDexHd">📖 圖鑑收集 ${got}/${all}</div><div class="stDexBar"><i style="width:${Math.round(got/all*100)}%"></i><span>${Math.round(got/all*100)}%</span></div>`
@@ -1227,10 +1335,13 @@ App.registerGame({
           + DECO.map(d=>card(d.e,d.n,s.deco[d.id]?"✅ 已裝好":`$${d.cost.toLocaleString()}`,!s.deco[d.id])).join("") + `</div>`
           + `<div class="stDexHd">🛋️ 家具 ${furnGot}/${FURN.length}</div><div class="stDexGrid">`
           + FURN.map(f=>{ const n=s.layout.filter(i=>i.type===f.type).length;
-              return card(furnSvg(f.type,furnStyleOfType(f.type)),f.n,n?`✅ 已布置 ×${n}`:`$${f.cost.toLocaleString()}`,!n); }).join("") + `</div>`
+              return card(furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic"),f.n,n?`✅ 已布置 ×${n}`:`$${f.cost.toLocaleString()}`,!n); }).join("") + `</div>`
+          + `<div class="stDexHd">🪴 盆栽款式 ${plantGot}/${PLANT_VARIANTS.length}</div><div class="stDexGrid">`
+          + PLANT_VARIANTS.map(d=>{ const n=s.layout.filter(i=>i.type==="plant"&&(i.variant||"classic")===d.id).length, un=plantUnlocked(s,d.id);
+              return card(plantSvg(d.id),d.n,un?(n?`✅ 使用中 ×${n}`:"✅ 已解鎖"):`$${d.cost.toLocaleString()}`,!un); }).join("") + `</div>`
           + `<div class="stDexHd">🎨 風格主題包 ${styleGot}/${FURN_STYLES.length-1}</div><div class="stDexGrid">`
           + FURN_STYLES.filter(d=>d.cost).map(d=>{ const n=styleOwnedCount(s,d.id), whole=!!(s.furnStyles&&s.furnStyles[d.id]);
-              return card(furnSvg("shelf",d.id),d.n,whole?"✅ 整套已擁有（家具＋地板＋牆壁）":n?`已解鎖 ${n}/11 件`:`整套 $${d.cost.toLocaleString()}`,!n); }).join("") + `</div>`
+              return card(furnSvg("shelf",d.id),d.n,whole?"✅ 整套已擁有（8 家具＋地板＋牆壁）":n?`已解鎖 ${n}/10 件`:`整套 $${d.cost.toLocaleString()}`,!n); }).join("") + `</div>`
           + `<div class="stDexHd">🔥 MEOW 字母 ${letterGot}/${LETTERS.length}</div><div class="stDexGrid">`
           + LETTERS.map(l=>card(l,"字母 "+l,s.letters.includes(l)?"✅ 已收集":"客人結帳時掉落",!s.letters.includes(l))).join("") + `</div>`
           + `<div class="stHint">點貨架標籤的補貨鍵把倉庫的貨上架・客人走到收銀檯前點櫃檯結帳・集滿 MEOW 開狂熱模式 🔥</div>`;

@@ -883,9 +883,151 @@
       var cup = makeCupMesh(); cup.position.set(0.35, 0.99, 0.25); g.add(cup);
       return g;
     }
-    function makePlantFurn() { // 辦公室 plant() 原碼，盆改陶土色
-      var g = plant(0, 0, 1.25);
-      g.children[0].material = mat(0xd98a5a, 0.85);
+    // 盆栽款式：15 款不同樣子（盆栽不換風格、不進主題包；variant 存 layout，每盆分開換）
+    function makePlantFurn(variant) {
+      var g = new THREE.Group();
+      var M = function (c, r) { return mat(c, r == null ? 0.9 : r); };
+      var GREEN = 0x2e7d4f, GREEN2 = 0x35965e, GREEN3 = 0x7fc97f, BROWN = 0x5a4030;
+      function pot(c, rim, w, h) {
+        cyl((w || 0.34) * 0.82, (w || 0.34) * 0.62, h || 0.42, M(c, 0.85), 0, (h || 0.42) / 2, 0, g, 18);
+        cyl(w || 0.34, w || 0.34, 0.09, M(rim, 0.85), 0, (h || 0.42) + 0.02, 0, g, 18);
+        cyl((w || 0.34) * 0.88, (w || 0.34) * 0.88, 0.04, M(0x4a3220, 1), 0, (h || 0.42) + 0.05, 0, g, 18);
+        return (h || 0.42) + 0.07;
+      }
+      function leafBall(x, y, z, r, c) { var m = sph(r, M(c, 0.95), x, y, z, g); m.scale.y = 0.72; return m; }
+      function stem(x, y0, y1, z, c, r) { var m = cyl(r || 0.025, r || 0.025, y1 - y0, M(c || 0x3e7d4f, 0.9), x, (y0 + y1) / 2, z || 0, g); return m; }
+      function flowerHead(x, y, z, r, petal, core) {
+        for (var i = 0; i < 6; i++) { var a = i * Math.PI / 3;
+          sph(r * 0.62, M(petal, 0.8), x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.3, z + Math.sin(a) * r * 0.85, g); }
+        sph(r * 0.55, M(core, 0.8), x, y + r * 0.25, z, g);
+      }
+      switch (variant) {
+        case 'succulent': { var y0 = pot(0xe8a2b4, 0xc97a92, 0.36, 0.34);
+          [0.3, 0.21, 0.12].forEach(function (rr, k) {
+            for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4 + k * 0.4;
+              var lf = sph(0.11 - k * 0.02, M([GREEN3, GREEN2, 0xa8d8a8][k], 0.9), Math.cos(a) * rr, y0 + 0.05 + k * 0.07, Math.sin(a) * rr, g);
+              lf.scale.set(1.5, 0.55, 0.8); lf.rotation.y = -a; } });
+          break; }
+        case 'cactus': { var y1 = pot(0xc98d5a, 0xa96f3f, 0.34, 0.38);
+          cyl(0.15, 0.17, 0.85, M(0x3e9e5f, 0.85), 0, y1 + 0.42, 0, g, 16);
+          sph(0.15, M(0x3e9e5f, 0.85), 0, y1 + 0.85, 0, g);
+          [[-0.3, 0.45], [0.3, 0.62]].forEach(function (arm) {
+            var h = cyl(0.07, 0.07, 0.3, M(0x57b878, 0.85), arm[0] * 0.72, y1 + arm[1], 0, g);
+            h.rotation.z = Math.PI / 2;
+            cyl(0.08, 0.08, 0.42, M(0x57b878, 0.85), arm[0], y1 + arm[1] + 0.18, 0, g, 14);
+            sph(0.08, M(0x57b878, 0.85), arm[0], y1 + arm[1] + 0.39, 0, g); });
+          flowerHead(0, y1 + 1.02, 0, 0.09, 0xf78fb0, 0xffd166);
+          break; }
+        case 'catgrass': { var y2 = pot(0xf9c6d4, 0xf78fb0, 0.36, 0.4);
+          for (var i2 = 0; i2 < 11; i2++) { var gx = -0.2 + (i2 % 6) * 0.08, gz = -0.14 + Math.floor(i2 / 6) * 0.22;
+            var blade = cone(0.028, 0.72 + (i2 % 3) * 0.14, M(i2 % 2 ? GREEN2 : GREEN3, 0.9), gx, y2 + 0.38, gz, g, 6);
+            blade.rotation.z = (i2 % 5 - 2) * 0.14; }
+          var paw = sph(0.09, M(0xf0708d, 0.8), 0, 0.2, 0.3, g); paw.scale.set(1.25, 0.9, 0.4);
+          [-0.13, -0.045, 0.045, 0.13].forEach(function (dx) { sph(0.038, M(0xf0708d, 0.8), dx, 0.31, 0.3, g); });
+          break; }
+        case 'sunflower': { var y3 = pot(0xd98a5a, 0xb96f3f);
+          stem(0, y3, y3 + 0.85, 0, 0x3e7d4f, 0.035);
+          leafBall(-0.22, y3 + 0.4, 0, 0.17, GREEN2); leafBall(0.22, y3 + 0.58, 0, 0.15, GREEN);
+          for (var i3 = 0; i3 < 12; i3++) { var a3 = i3 * Math.PI / 6;
+            var pt = sph(0.09, M(0xffcf3f, 0.8), Math.cos(a3) * 0.27, y3 + 1.0 + Math.sin(a3) * 0.27, 0.02, g);
+            pt.scale.set(1.5, 0.6, 0.35); pt.rotation.z = a3; }
+          var disk = cyl(0.19, 0.19, 0.07, M(0x8a5a2e, 0.9), 0, y3 + 1.0, 0.05, g, 20); disk.rotation.x = Math.PI / 2;
+          break; }
+        case 'lavender': { var y4 = pot(0xb8a9d9, 0x8f7ab8);
+          for (var i4 = 0; i4 < 9; i4++) { var lx = -0.24 + (i4 % 5) * 0.12, lz = -0.12 + Math.floor(i4 / 5) * 0.22, lh = 0.62 + (i4 % 3) * 0.13;
+            var st4 = stem(lx * 0.4, y4, y4 + lh, lz * 0.4, 0x5f8a5a, 0.018);
+            st4.rotation.z = -lx * 0.55;
+            for (var k4 = 0; k4 < 4; k4++)
+              sph(0.05, M(k4 % 2 ? 0x9b7ede : 0x7c5cbf, 0.85), lx + (k4 % 2 ? 0.035 : -0.035), y4 + lh + k4 * 0.07, lz, g); }
+          leafBall(0, y4 + 0.1, 0, 0.24, 0x6e9a6a);
+          break; }
+        case 'pothos': { // 小花架＋垂吊黃金葛
+          [[-0.42, -0.3], [0.42, -0.3], [-0.42, 0.3], [0.42, 0.3]].forEach(function (pp) {
+            cyl(0.03, 0.03, 1.35, M(0x8a5a2e, 0.8), pp[0], 0.68, pp[1], g); });
+          box(0.95, 0.05, 0.7, M(0xa96f3f, 0.8), 0, 1.36, 0, g);
+          box(0.95, 0.05, 0.7, M(0xa96f3f, 0.8), 0, 0.32, 0, g);
+          var yp = pot(0x7fb3c8, 0x5a8aa0, 0.3, 0.3); // 盆在地上（花架下層視覺）
+          leafBall(-0.16, 1.52, 0, 0.2, GREEN2); leafBall(0.16, 1.52, 0.05, 0.18, GREEN);
+          [-0.34, -0.12, 0.12, 0.34].forEach(function (vx, vi) {
+            var len = 0.55 + (vi % 3) * 0.22;
+            stem(vx, 1.42 - len, 1.44, 0.34, GREEN, 0.016);
+            for (var k5 = 0; k5 < 4; k5++)
+              leafBall(vx + (k5 % 2 ? 0.07 : -0.07), 1.34 - k5 * (len / 4), 0.36, 0.075, k5 % 2 ? GREEN3 : GREEN2); });
+          break; }
+        case 'bamboo': {
+          cyl(0.42, 0.36, 0.4, M(0x5a6e5a, 0.85), 0, 0.2, 0, g, 20);
+          cyl(0.44, 0.44, 0.08, M(0x43543f, 0.85), 0, 0.42, 0, g, 20);
+          var water = cyl(0.36, 0.36, 0.03, M(0x8fc7dd, 0.3), 0, 0.45, 0, g, 20); water.castShadow = false;
+          [[-0.2, 0.05, 1.25], [-0.05, -0.12, 1.5], [0.12, 0.1, 1.35], [0.24, -0.05, 1.05]].forEach(function (b, bi) {
+            cyl(0.045, 0.05, b[2], M(bi % 2 ? GREEN3 : GREEN2, 0.8), b[0], 0.45 + b[2] / 2, b[1], g, 12);
+            for (var k6 = 1; k6 < 4; k6++)
+              cyl(0.052, 0.052, 0.03, M(0x3e7d4f, 0.8), b[0], 0.45 + b[2] * k6 / 4, b[1], g, 12);
+            leafBall(b[0] + 0.16, 0.45 + b[2] - 0.08, b[1], 0.13, GREEN2);
+            leafBall(b[0] - 0.15, 0.45 + b[2] - 0.3, b[1], 0.11, GREEN); });
+          break; }
+        case 'tulip': { var y7 = pot(0xd98a5a, 0xb96f3f);
+          [[-0.22, 0xf0708d], [0, 0xffcf3f], [0.22, 0xef6f9c]].forEach(function (tp) {
+            var st7 = stem(tp[0] * 0.3, y7, y7 + 0.62, 0, 0x3e7d4f, 0.028); st7.rotation.z = -tp[0] * 0.5;
+            leafBall(tp[0] * 0.7, y7 + 0.16, 0.08, 0.13, GREEN2);
+            var cup = cone(0.13, 0.3, M(tp[1], 0.75), tp[0], y7 + 0.78, 0, g, 12); cup.rotation.x = Math.PI;
+            sph(0.1, M(tp[1], 0.75), tp[0], y7 + 0.92, 0, g); });
+          break; }
+        case 'monstera': { var y8 = pot(0xe8e2d4, 0xc9bda6, 0.38, 0.46);
+          [[-0.34, 0.85], [0, 1.12], [0.34, 0.92]].forEach(function (mp, mi) {
+            var st8 = stem(mp[0] * 0.25, y8, y8 + mp[1] - 0.25, 0, 0x2e6b43, 0.03); st8.rotation.z = -mp[0] * 0.45;
+            var lf8 = sph(0.3, M(mi === 1 ? 0x2e8b57 : 0x3e9e5f, 0.9), mp[0], y8 + mp[1], 0, g);
+            lf8.scale.set(0.95, 1.15, 0.28); lf8.rotation.z = mp[0] * 0.5;
+            [-0.14, 0.14].forEach(function (dx) {
+              var slit = box(0.16, 0.035, 0.02, M(0xfdf3e3, 0.9), mp[0] + dx, y8 + mp[1] - 0.05, 0.09, g, false);
+              slit.rotation.z = dx > 0 ? -0.5 : 0.5; }); });
+          break; }
+        case 'flytrap': { var y9 = pot(0x8a9a5b, 0x6e7d47);
+          [[-0.3, 0.5], [0, 0.72], [0.3, 0.55]].forEach(function (fp) {
+            var st9 = stem(fp[0] * 0.3, y9, y9 + fp[1], 0, GREEN2, 0.028); st9.rotation.z = -fp[0] * 0.5;
+            var jawB = sph(0.17, M(0xa8d8a8, 0.85), fp[0], y9 + fp[1] + 0.05, 0, g); jawB.scale.set(1.15, 0.4, 0.9);
+            var jawT = sph(0.17, M(GREEN3, 0.85), fp[0], y9 + fp[1] + 0.17, -0.05, g); jawT.scale.set(1.15, 0.4, 0.9); jawT.rotation.x = -0.55;
+            var mouth = sph(0.12, M(0xe85d75, 0.8), fp[0], y9 + fp[1] + 0.1, 0.02, g); mouth.scale.set(1.1, 0.35, 0.8);
+            for (var k9 = 0; k9 < 7; k9++) cone(0.016, 0.09, M(0xdff3e2, 0.8), fp[0] - 0.15 + k9 * 0.05, y9 + fp[1] + 0.16, 0.13, g, 5); });
+          sph(0.045, M(0x5a4a42, 0.8), 0.44, y9 + 1.05, 0.1, g); // 小飛蟲
+          leafBall(0.37, y9 + 1.12, 0.1, 0.06, 0xcfeaf8); leafBall(0.51, y9 + 1.12, 0.1, 0.06, 0xcfeaf8);
+          break; }
+        case 'palm': { var y10 = pot(0xc98d5a, 0xa96f3f, 0.38, 0.46);
+          var trunk = cyl(0.07, 0.1, 1.05, M(0xa97c50, 0.9), 0.04, y10 + 0.5, 0, g, 12); trunk.rotation.z = -0.08;
+          [0.25, 0.55, 0.85].forEach(function (ty) { cyl(0.085, 0.085, 0.04, M(0x8a5a2e, 0.9), 0.04 - ty * 0.08, y10 + ty, 0, g, 12); });
+          for (var i10 = 0; i10 < 7; i10++) { var a10 = i10 * Math.PI * 2 / 7;
+            var fr = sph(0.34, M(i10 % 2 ? GREEN2 : GREEN, 0.9), 0.08 + Math.cos(a10) * 0.42, y10 + 1.12 - Math.abs(Math.sin(a10)) * 0.08, Math.sin(a10) * 0.42, g);
+            fr.scale.set(1.6, 0.22, 0.5); fr.rotation.y = -a10; fr.rotation.z = -0.35; }
+          sph(0.07, M(BROWN, 0.9), -0.04, y10 + 0.98, 0.08, g);
+          sph(0.07, M(0xa96f3f, 0.9), 0.16, y10 + 0.98, -0.05, g);
+          break; }
+        case 'sakura': case 'pine': { // 盆景：彎曲樹幹＋雲朵樹冠（櫻花粉/松樹綠）
+          box(0.85, 0.3, 0.6, M(variant === 'sakura' ? 0x7a8ba0 : 0x8a5a6b, 0.85), 0, 0.15, 0, g);
+          box(0.92, 0.08, 0.66, M(variant === 'sakura' ? 0x5a6e84 : 0x6e4554, 0.85), 0, 0.33, 0, g);
+          var tr = cyl(0.06, 0.1, 0.85, M(BROWN, 0.95), -0.05, 0.75, 0, g, 10); tr.rotation.z = 0.22;
+          [[-0.3, 1.05], [0.28, 1.18]].forEach(function (br) {
+            var bch = cyl(0.035, 0.05, 0.55, M(BROWN, 0.95), br[0] * 0.55, br[1] - 0.12, 0, g, 8);
+            bch.rotation.z = br[0] > 0 ? -1.0 : 1.0; });
+          var canopy = variant === 'sakura'
+            ? [[-0.38, 1.18, 0.3, 0xf9a8c0], [0.05, 1.45, 0.36, 0xf9c6d4], [0.42, 1.28, 0.3, 0xf9a8c0], [0.1, 1.2, 0.26, 0xf78fb0]]
+            : [[-0.4, 1.12, 0.32, 0x2e6b43], [0.05, 1.42, 0.36, 0x3e8b57], [0.44, 1.22, 0.32, 0x2e6b43], [-0.05, 0.95, 0.24, 0x35965e]];
+          canopy.forEach(function (cp) { leafBall(cp[0], cp[1], 0, cp[2], cp[3]); });
+          if (variant === 'sakura') [[-0.5, 0.85], [0.55, 0.95], [0.2, 0.7]].forEach(function (pp) {
+            sph(0.04, M(0xf9c6d4, 0.8), pp[0], pp[1], 0.18, g); }); // 飄落花瓣
+          break; }
+        case 'orchid': { var y11 = pot(0xf3e2c7, 0xd9b48f, 0.36, 0.42);
+          leafBall(-0.24, y11 + 0.1, 0.05, 0.19, 0x2e8b57); leafBall(0.24, y11 + 0.1, 0.05, 0.19, 0x2e8b57);
+          [[-0.26, 0.75], [0, 0.95], [0.26, 0.78]].forEach(function (op) {
+            var st11 = stem(op[0] * 0.3, y11, y11 + op[1], 0, 0x5f8a5a, 0.022); st11.rotation.z = -op[0] * 0.45;
+            flowerHead(op[0], y11 + op[1] + 0.1, 0.04, 0.13, 0xe8a2d9, 0xb83a8c);
+            flowerHead(op[0] * 0.7, y11 + op[1] - 0.16, 0.08, 0.1, 0xf3c6e8, 0xb83a8c); });
+          break; }
+        default: { var y12 = pot(0xd98a5a, 0xb96f3f, 0.38, 0.46); // 經典綠植
+          stem(0, y12, y12 + 0.5, 0, BROWN, 0.045);
+          leafBall(0, y12 + 0.78, 0, 0.42, GREEN);
+          leafBall(0.22, y12 + 1.08, 0.1, 0.3, GREEN2);
+          leafBall(-0.24, y12 + 1.0, -0.08, 0.27, 0x256b43);
+          break; }
+      }
       return g;
     }
     // 休閒桌椅：辦公室 makeTable() 改（圓桌＋杯＋椅子）
@@ -976,6 +1118,7 @@
         if (o.material && o.material.color && cmap[o.material.color.getHex()] != null)
           o.material = o.material.clone(), o.material.color.setHex(cmap[o.material.color.getHex()]);
       });
+      if (type === 'table') return g; // 桌椅風格只需要改顏色（上面已換材質色），不加多餘模型
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') { // 地毯：花紋圈＋主題圖案貼在毯面上，不加屋頂
@@ -1254,15 +1397,17 @@
       layout.forEach(function (i) {
         seen[i.id] = true;
         var g = furnById[i.id];
-        var furnStyle = i.style || 'classic';
-        if (!g || g.userData.furnType !== i.type || g.userData.furnStyle !== furnStyle) {
+        var furnStyle = i.type === 'plant' ? 'classic' : (i.style || 'classic'); // 盆栽不換風格，換款式
+        var furnVariant = i.type === 'plant' ? (i.variant || 'classic') : '';
+        if (!g || g.userData.furnType !== i.type || g.userData.furnStyle !== furnStyle || g.userData.furnVariant !== furnVariant) {
           if (g) furnGroup.remove(g);
           var builder = FURN_BUILDERS[i.type];
           if (!builder) return;
-          g = applyFurnStyle(builder(), i.type, furnStyle); // 每件家具自己的風格造型
+          g = applyFurnStyle(builder(furnVariant), i.type, furnStyle); // 每件家具自己的風格造型（盆栽傳款式）
           g.userData.furnId = i.id;
           g.userData.furnType = i.type;
           g.userData.furnStyle = furnStyle;
+          g.userData.furnVariant = furnVariant;
           furnGroup.add(g);
           furnById[i.id] = g;
         }

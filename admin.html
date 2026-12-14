@@ -110,6 +110,7 @@ const STORE_FURN = {shelf:"零食貨架",fridge:"飲料冷藏櫃",bakery:"麵包
 const STORE_DECO = [["sign","🪧 霓虹招牌"],["plant","🪴 門口盆栽"],["music","🎵 店內音樂"],["neon","🌈 彩虹燈條"]];
 const STORE_REG = [["r1","奶茶阿姨"],["r2","飯糰控阿橘"],["r3","布丁公主"],["r4","夜貓咖啡控"]];
 const STORE_STYLES = [["japanese","⛩️ 日式和風"],["nordic","🌿 北歐簡約"],["retro","🪩 復古美式"],["tech","🛸 科技未來"],["industrial","🏭 工業風"]];
+const STORE_PLANTS = [["succulent","多肉小盆 $300"],["cactus","仙人掌 $300"],["catgrass","🐾 貓草盆 $400"],["sunflower","🌻 向日葵 $500"],["lavender","🪻 薰衣草 $500"],["pothos","🌿 黃金葛垂吊 $500"],["bamboo","🎋 竹子盆栽 $500"],["tulip","🌷 鬱金香 $600"],["monstera","🍃 龜背芋 $600"],["flytrap","捕蠅草 $600"],["palm","🌴 棕櫚小樹 $700"],["sakura","🌸 櫻花盆景 $800"],["pine","🌲 松樹盆景 $800"],["orchid","🌺 蘭花 $900"]]; // 經典綠植免費，不用勾
 const STORE_STYLE_ALL = [["classic","🪵 原木經典"],...STORE_STYLES];
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
 async function api(action, extra = {}) {
@@ -377,6 +378,7 @@ function bindStore(box, target, reload) {
       reg: Object.fromEntries(STORE_REG.map(([id]) => [id, +g(`[data-st-reg="${id}"]`).value || 0])),
       regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, g(`[data-st-regdone="${id}"]`).checked])),
       layout,
+      plants: Object.fromEntries(STORE_PLANTS.map(([id]) => [id, !!(g(`[data-st-plant="${id}"]`) && g(`[data-st-plant="${id}"]`).checked)])),
       floorStyle: g('[data-st="floorStyle"]') ? g('[data-st="floorStyle"]').value : "classic",
       wallStyle: g('[data-st="wallStyle"]') ? g('[data-st="wallStyle"]').value : "classic",
       furnStyles: (() => { const o = {};
@@ -420,7 +422,7 @@ function bindStore(box, target, reload) {
           deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
           reg: Object.fromEntries(STORE_REG.map(([id]) => [id, 0])),
           regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, false])),
-          layout: [], furnStyles: {}, floorStyle: "classic", wallStyle: "classic",
+          layout: [], furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
         });
         say("[data-st-msg]", '<span class="ok">商店已重置，回到空店面</span>');
         reload();
@@ -465,15 +467,19 @@ function storeHtml(s) {
     <div style="margin-top:8px"><b class="small">熟客任務</b><div class="qgrid">
       ${STORE_REG.map(([id, n]) => `<div class="small">${n}<div class="row"><label>進度 <input data-st-reg="${id}" type="number" min="0" value="${(v.reg || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label><input type="checkbox" data-st-regdone="${id}" ${(v.regDone || {})[id] ? "checked" : ""} style="width:auto"> 已完成</label></div></div>`).join("")}
     </div></div>
-    <div style="margin-top:8px"><b class="small">🎨 風格解鎖（整套勾選＝9 種家具＋地板＋牆壁共 11 件全解鎖）</b>
+    <div style="margin-top:8px"><b class="small">🎨 風格解鎖（整套勾選＝8 種家具＋地板＋牆壁共 10 件全解鎖；盆栽不進主題包）</b>
       <div class="row" style="margin-top:4px">${STORE_STYLES.map(([id, n]) => `<label class="small"><input type="checkbox" data-st-style="${id}" ${(v.furnStyles || {})[id] ? "checked" : ""} style="width:auto"> ${n}</label>`).join("")}</div>
       <div class="row" style="margin-top:4px">
         <label class="small">🟫 目前地板風格 <select data-st="floorStyle" style="width:auto;padding:4px 6px">${STORE_STYLE_ALL.map(([id, n]) => `<option value="${id}" ${(v.floorStyle || "classic") === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <label class="small">🧱 目前牆壁風格 <select data-st="wallStyle" style="width:auto;padding:4px 6px">${STORE_STYLE_ALL.map(([id, n]) => `<option value="${id}" ${(v.wallStyle || "classic") === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <span class="small">（沒解鎖的風格存檔時會退回原木經典，請先勾整套或在下面加單件）</span>
       </div>
-      <p class="small" style="margin:4px 0">單件解鎖（每行一個，格式 風格:項目，例如 japanese:shelf、japanese:floor、retro:wall；項目代號 shelf/fridge/bakery/ice/coffee/counter/plant/table/rug/floor/wall）。每件已布置家具目前用的風格在下面布置 JSON 的 style 欄位改。</p>
+      <p class="small" style="margin:4px 0">單件解鎖（每行一個，格式 風格:項目，例如 japanese:shelf、japanese:floor、retro:wall；項目代號 shelf/fridge/bakery/ice/coffee/counter/table/rug/floor/wall（盆栽沒有風格））。每件已布置家具目前用的風格在下面布置 JSON 的 style 欄位改。</p>
       <textarea data-st="styleSingles" rows="2" style="font-size:12px">${esc(Object.keys(v.furnStyles || {}).filter(k => k.includes(":")).join("\n"))}</textarea>
+    </div>
+    <div style="margin-top:8px"><b class="small">🪴 盆栽款式解鎖（經典綠植免費；勾選＝永久解鎖，每盆分開換款式）</b>
+      <div class="row" style="margin-top:4px">${STORE_PLANTS.map(([id, n]) => `<label class="small"><input type="checkbox" data-st-plant="${id}" ${(v.plants || {})[id] ? "checked" : ""} style="width:auto"> ${n}</label>`).join("")}</div>
+      <p class="small" style="margin:4px 0">每盆目前用的款式在下面布置 JSON 的 variant 欄位改（classic/succulent/cactus/catgrass/sunflower/lavender/pothos/bamboo/tulip/monstera/flytrap/palm/sakura/pine/orchid；沒解鎖的款式存檔時退回經典綠植）。</p>
     </div>
     <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${[3,5,8,11,15][(v.lv || 1) - 1]} 件）</b>
       <p class="small" style="margin:4px 0">${esc(layoutTxt)}</p>
@@ -481,7 +487,7 @@ function storeHtml(s) {
         <button class="btn sub" data-st-layout="preset" style="padding:4px 10px">套用預設布置</button>
         <button class="btn sub" data-st-layout="clear" style="padding:4px 10px">清空布置（變回空店面）</button>
       </div>
-      <p class="small" style="margin:4px 0">進階：直接改布置 JSON（type/x/y/r/z/style，style 是這件家具的風格），按下面「儲存便利商店」一起送出；清空或少了收銀台/貨架會自動變未開店。</p>
+      <p class="small" style="margin:4px 0">進階：直接改布置 JSON（type/x/y/r/z/style/variant，style 是這件家具的風格、variant 是盆栽款式），按下面「儲存便利商店」一起送出；清空或少了收銀台/貨架會自動變未開店。</p>
       <textarea data-st="layoutJson" rows="4" style="font-size:12px">${esc(JSON.stringify(v.layout || []))}</textarea>
     </div>
     <div class="row" style="margin-top:8px"><button class="btn mint" data-st-save>💾 儲存便利商店</button><button class="btn danger" data-st-reset>↺ 重置商店</button><span class="small" data-st-msg></span></div>
