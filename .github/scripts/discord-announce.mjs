@@ -5,10 +5,13 @@
 // 張貼到 rules 頻道（DISCORD_RULES_WEBHOOK_URL），不發公告。
 // commit message 含 [常見問題]（或 ANNOUNCE_FAQ=1）時，改把 docs/discord-faq.md
 // 張貼到 #常見問題 頻道（DISCORD_FAQ_WEBHOOK_URL），不發公告。
+// commit message 含 [規範圖]（或 ANNOUNCE_RULES_IMAGE=1）時，改把 icons/share.jpg
+// 以附件張貼到 rules 頻道（DISCORD_RULES_WEBHOOK_URL），不發公告、不重貼守則。
 // 本機預覽：DRY_RUN=1 node .github/scripts/discord-announce.mjs
 // 預覽全部：DRY_RUN=1 ANNOUNCE_ALL=1 node .github/scripts/discord-announce.mjs
 // 預覽守則：DRY_RUN=1 ANNOUNCE_RULES=1 node .github/scripts/discord-announce.mjs
 // 預覽常見問題：DRY_RUN=1 ANNOUNCE_FAQ=1 node .github/scripts/discord-announce.mjs
+// 預覽規範圖：DRY_RUN=1 ANNOUNCE_RULES_IMAGE=1 node .github/scripts/discord-announce.mjs
 import { execSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -35,6 +38,36 @@ try {
     stdio: ["ignore", "pipe", "ignore"],
   });
 } catch {}
+// ---- 規範圖模式：把 icons/share.jpg 以附件貼到 rules 頻道，缺 rules webhook 就報錯，絕不退回其他 webhook ----
+if (process.env.ANNOUNCE_RULES_IMAGE === "1" || commitMessage.includes("[規範圖]")) {
+  const buf = await readFile(join(root, "icons", "share.jpg"));
+  const payload = {
+    username: "喵喵小窩",
+    allowed_mentions: { parse: [] },
+  };
+  if (process.env.DRY_RUN === "1") {
+    console.log(`（預覽模式）將送出規範圖附件 share.jpg（${buf.length} bytes）：`);
+    console.log(JSON.stringify(payload, null, 2));
+    console.log("DRY_RUN=1，未實際發送。");
+    process.exit(0);
+  }
+  const rulesWebhook = process.env.DISCORD_RULES_WEBHOOK_URL;
+  if (!rulesWebhook) {
+    console.error("缺少環境變數 DISCORD_RULES_WEBHOOK_URL（rules 頻道 webhook），未發送。不會改用公告 webhook，避免貼錯頻道。");
+    process.exit(1);
+  }
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify(payload));
+  form.append("files[0]", new Blob([buf], { type: "image/jpeg" }), "share.jpg");
+  const res = await fetch(rulesWebhook, { method: "POST", body: form });
+  if (!res.ok) {
+    console.error(`Discord rules webhook 回應失敗：HTTP ${res.status}（規範圖）`);
+    process.exit(1);
+  }
+  console.log(`規範圖已發送到 Discord rules 頻道（share.jpg，${buf.length} bytes）`);
+  process.exit(0);
+}
+
 // ---- 常見問題模式：貼到 #常見問題 頻道，缺 FAQ webhook 就報錯，絕不退回其他 webhook ----
 if (process.env.ANNOUNCE_FAQ === "1" || commitMessage.includes("[常見問題]")) {
   const faq = (await readFile(join(root, "docs", "discord-faq.md"), "utf8")).trim();
