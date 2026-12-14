@@ -1146,18 +1146,26 @@ const App = (function(){
   }
   function locEnable(){
     if(!navigator.geolocation){ toast("這個瀏覽器不支援定位喔"); return Promise.resolve(false); }
-    return new Promise(res => {
-      navigator.geolocation.getCurrentPosition(async pos => {
+    if(LOC.enabling) return LOC.enabling;   // 連點不要重複發請求
+    LOC.enabling = new Promise(res => {
+      const ok = async pos => {
         LOC.denied = false; LOC.lastWrite = 0; LOC.lastPos = null;
         await locOnPos(pos); locStartWatch();
         toast("📍 定位分享開啟了，ta 看得到你在哪（開著小窩才會即時更新）", 4500);
         locPaint(); res(true);
-      }, err => { LOC.denied = !!(err && err.code === 1); locPaint();
-        if(LOC.denied) locHelpModal();
-        else toast("定位失敗了，點按鈕會再重新詢問一次喔", 5500);
-        res(false); },
-      { enableHighAccuracy:true, timeout:15000, maximumAge:0 }); // 每次點按鈕都直接重新發定位請求，不用快取位置
-    });
+      };
+      const fail = err => { LOC.denied = !!(err && err.code === 1); locPaint();
+        // 按鈕只負責開啟定位：被拒不要自動跳說明彈窗（看起來像按鈕壞掉），說明留給「定位開不起來？看這裡」按鈕
+        toast(LOC.denied ? "定位被手機擋住了，點下面「🤔 定位開不起來？看這裡」照步驟開" : "定位失敗了，點按鈕會再重新詢問一次喔", 5500);
+        res(false); };
+      navigator.geolocation.getCurrentPosition(ok, err => {
+        if(err && err.code === 1){ fail(err); return; }
+        // 逾時/暫時拿不到：換低精度再試一次，不要直接判失敗
+        navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy:false, timeout:10000, maximumAge:60000 });
+      }, { enableHighAccuracy:true, timeout:15000, maximumAge:0 }); // 每次點按鈕都直接重新發定位請求，不用快取位置
+    }).finally(()=>{ LOC.enabling = null; locPaint(); });
+    locPaint();
+    return LOC.enabling;
   }
   async function locDisable(){
     if(LOC.watchId != null && navigator.geolocation){ navigator.geolocation.clearWatch(LOC.watchId); LOC.watchId = null; }
@@ -1180,7 +1188,7 @@ const App = (function(){
       body = `<div class="locCx"><b>📍 我們在哪</b><i>${esc(p.name)} 還沒開啟定位分享</i></div>`;
     }
     if(mineOn && !(pr && pr.sharing && pr.lat != null)) body += `<button class="btn mint locMapB" id="locMapB">開啟地圖</button>`;
-    if(!mineOn) body += `<button class="btn locOnB" id="locOnB">${LOC.denied ? "📍 重新詢問定位並開啟分享" : "開啟我的定位分享"}</button>`;
+    if(!mineOn) body += `<button class="btn locOnB" id="locOnB" ${LOC.enabling ? "disabled" : ""}>${LOC.enabling ? "📍 定位中…" : LOC.denied ? "📍 重新詢問定位並開啟分享" : "開啟我的定位分享"}</button>`;
     return `<div class="box locCard" id="locCard">${body}</div>`;
   }
 
@@ -1217,7 +1225,8 @@ const App = (function(){
     if(route === "locmap") locMapSync();
     const sb2 = $("locSetBox"); if(sb2){ const show = LOC.ok && !isSolo(); sb2.classList.toggle("hidden", !show);
       const t = $("bLocTog"); if(t){ const on = !!(LOC.mine && LOC.mine.sharing);
-        t.textContent = on ? "📍 定位分享 開（點我關掉）" : "📍 開啟定位分享"; t.classList.toggle("mint", !on); } }
+        t.textContent = LOC.enabling ? "📍 定位中…" : on ? "📍 定位分享 開（點我關掉）" : LOC.denied ? "📍 重新詢問定位並開啟分享" : "📍 開啟定位分享";
+        t.disabled = !!LOC.enabling; t.classList.toggle("mint", !on); } }
   }
   async function locBoot(){
     if(LOC.booted) return; LOC.booted = true;
