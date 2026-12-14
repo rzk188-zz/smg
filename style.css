@@ -5447,6 +5447,14 @@ body.compact .famTop .ftC{width:56px}
 .crTrayT{display:flex;align-items:baseline;gap:8px;margin:12px 0 5px;font-size:13px}.crTrayT em{font-style:normal;font-size:11px;color:var(--muted)}
 .crTray{display:flex;gap:6px;flex-wrap:wrap;padding:8px;border:3px solid var(--line);background:linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.45) 9px 12px) 0 0/12px 100%,#e86f84;min-height:62px}
 .crTray.ready .crTI:first-child{animation:crNext 1s infinite}
+/* 包裝區的高清包裝圖（寬圖，不要拉成正方形） */
+img.crPhoto{object-fit:contain}
+.crShelf.single .crBk{grid-column:1/-1;width:100%;max-width:230px;margin:0 auto}
+.crPile img.crPhoto{width:104px;height:46px}
+.crPile .p1.crPhoto{left:calc(50% - 86px);bottom:-2px}.crPile .p2.crPhoto{left:calc(50% - 18px);bottom:-4px}.crPile .p3.crPhoto{left:calc(50% - 52px);bottom:12px}
+.crBig img.crPhoto{width:142px;height:120px}
+.crBelt img.crPhoto{width:78px;height:52px}
+.crFly{object-fit:contain}
 @keyframes crNext{50%{transform:translateY(-4px)}}
 .crTI{width:44px;height:44px;padding:2px;background:#fffaf2;border:3px solid #5a3b2e;box-shadow:2px 2px 0 rgba(90,59,46,.3)}.crTI img{width:100%;height:100%}
 .crEmpty{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font-size:14px;text-shadow:1px 1px 0 rgba(60,30,20,.35)}.crEmpty .btn{width:auto;font-size:14px;padding:6px 12px;background:#fffaf2;color:#5a3b2e;text-shadow:none}
