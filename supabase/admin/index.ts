@@ -759,10 +759,7 @@ Deno.serve(async (req) => {
       // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
       if (tier === 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spGalaxy", uid: m.user_id });
       if (tier === 3) for (const k of ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"]) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid: m.user_id });
-      // 贊助名單 NT$99 以上就顯示：update_140 後名單直接讀發放紀錄自動上牆；
-      // 這裡同時留一張感謝便利貼（祝福留言），SQL 還沒跑時前端退回手動名單也看得到。
-      if (body.thanks !== false && amount >= 99)
-        await supabase.from("thanks_notes").insert({ name: String(body.thanksName || m.name).slice(0, 12) || "匿名喵友", wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || ["", "謝謝你支持小窩！", "謝謝你守護小窩，銀河披風喵陪你！", "謝謝你守護小窩，鳳凰喵陪你飛！"][tier]).slice(0, 30) });
+      // 贊助名單只由負責人在後台手動新增（sponsor_thanks_save）；發放回饋不自動上名單。
       // 發放後通知玩家：手機推播只送本人（push 函式指定玩家分支）；
       // 沒開推播也沒關係，玩家下次打開小窩會跳站內通知。通知失敗不影響發放。
       let notified: number | null = null;

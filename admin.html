@@ -659,14 +659,14 @@ async function loadSponsor(){
     <div id="spPayList">${(d.pay||[]).map(payRow).join("")}</div>
     <div id="spPayNew">${payRow({label:"",is_on:true,sort:(d.pay||[]).length})}</div></div>
   <div class="box"><b>🎁 發放贊助回饋</b>
-    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立：99 支持者徽章；299 銀河披風喵（不含 99）；599 六隻鳳凰全解鎖任選（不含 299 銀河披風喵、99 徽章）。贊助名單 NT$99 以上發放後自動顯示（update_140），不用手動加；收回後自動消失。但分次發放會累積保留：先發 299 再發 599，兩級的回饋都還在，不會互相覆蓋。收回也只收回按的那一級。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，99 的名字旁有支持者徽章。玩家離開小窩再用同一個邀請碼＋同暱稱重新加入，贊助回饋會自動接回，不會消失（update_135）。</p>
+    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立：99 支持者徽章；299 銀河披風喵（不含 99）；599 六隻鳳凰全解鎖任選（不含 299 銀河披風喵、99 徽章）。贊助名單不會自動顯示：發放回饋後，要上名單請到下方「贊助名單」手動新增；負責人小窩自己的人不要放。但分次發放會累積保留：先發 299 再發 599，兩級的回饋都還在，不會互相覆蓋。收回也只收回按的那一級。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，99 的名字旁有支持者徽章。玩家離開小窩再用同一個邀請碼＋同暱稱重新加入，贊助回饋會自動接回，不會消失（update_135）。</p>
     <div class="row"><input id="spCode" placeholder="邀請碼" style="width:110px"><input id="spName" placeholder="玩家暱稱" style="width:130px">
     <select id="spTier">${SP_TIERS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
     <input id="spAmount" type="number" placeholder="金額（自訂填）" style="width:120px"></div>
-    <div class="row" style="margin-top:6px"><input id="spWish" maxlength="30" placeholder="贊助名單留言（NT$99 以上上牆，可留空）" style="flex:1;min-width:200px">
+    <div class="row" style="margin-top:6px">
     <button class="btn mint" id="spGrant">🎁 發放回饋</button><span class="small" id="spGrantMsg"></span></div>
     <div style="margin-top:10px">${(d.rewards||[]).length ? (d.rewards||[]).map(r=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(r.name)}</b>${r.left?'<span class="small" style="color:#b3543f;background:#fbe9e4;border:1px solid #e8b4a6;border-radius:6px;padding:1px 7px">已離開</span>':""}<span class="small" style="font-family:monospace;background:#f3e9dc;border:1px solid #d8c8b8;border-radius:6px;padding:1px 7px">代碼 ${esc(r.code||"未知")}</span><span class="small">${esc((SP_TIERS.find(t=>t[0]===r.tier)||[])[1]||("等級"+r.tier))}・NT$${r.amount}・${ago(r.updated_at)}</span><button class="btn danger" data-sp-revoke="${esc(r.user_id)}" data-sp-tier="${r.tier}" data-sp-who="${esc(r.name)}${r.left?"（已離開）":""}（代碼 ${esc(r.code||"未知")}）" style="padding:4px 10px;margin-left:auto">收回這一級</button></div>`).join("") : '<p class="small">還沒有人贊助。</p>'}</div></div>
-  <div class="box"><b>💌 贊助名單留言</b><p class="small">名單本身 NT$99 以上發放後自動顯示（update_140）；這裡是手動加的祝福留言，會併到同名的人身上。</p>
+  <div class="box"><b>💌 贊助名單（手動）</b><p class="small">贊助頁只顯示這裡手動新增的人，發放回饋不會自動上名單。要放誰、名字與留言都由負責人決定；不要放負責人小窩自己的人。</p>
     <div class="row"><input id="thName" maxlength="12" placeholder="名字（空＝匿名喵友）" style="width:150px"><input id="thWish" maxlength="30" placeholder="他的祝福" style="flex:1;min-width:140px"><input id="thReply" maxlength="30" placeholder="我們的感謝語" style="flex:1;min-width:140px"><button class="btn mint" id="thAdd">新增</button></div>
     <div style="margin-top:8px">${(d.thanks||[]).map(t=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(t.name)}</b><span class="small">${esc(t.wish)}${t.reply?"・"+esc(t.reply):""}</span><button class="btn danger" data-th-del="${t.id}" style="padding:4px 10px;margin-left:auto">刪除</button></div>`).join("") || '<p class="small">還沒有手動留言。</p>'}</div></div>`;
   el.querySelectorAll("[data-pay]").forEach(box=>{
@@ -682,7 +682,7 @@ async function loadSponsor(){
   });
   $("spGrant").addEventListener("click", async ()=>{
     const msg = $("spGrantMsg"); msg.textContent = "發放中…";
-    try{ const r = await api("sponsor_grant", { code: $("spCode").value, name: $("spName").value, tier: +$("spTier").value, amount: +$("spAmount").value || undefined, wish: $("spWish").value });
+    try{ const r = await api("sponsor_grant", { code: $("spCode").value, name: $("spName").value, tier: +$("spTier").value, amount: +$("spAmount").value || undefined });
       msg.innerHTML = `<span class="ok">已發放給 ${esc(r.name)}（等級 ${r.tier}）${r.notified > 0 ? "，已推播通知玩家 📲" : "，玩家下次打開小窩會跳通知（沒開推播或 push 函式還沒部署新版）"}</span>`; setTimeout(loadSponsor, 1600);
     }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "not_found" ? "找不到這個玩家，檢查邀請碼和暱稱" : e.message === "need_sql135" ? "還沒跑 update_135_sponsor_rejoin.sql，先到 Supabase SQL Editor 跑那份" : e.message) + "</span>"; }
   });
