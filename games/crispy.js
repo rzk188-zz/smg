@@ -134,8 +134,8 @@ const IT = [
   { id: "cloud",    a: "slow",  n: "雲朵",     f: "marsh",   fe: "soft", sk: "cloud",   hard: .4,  pl: 18, th: .15, d: "一層脆脆的糖霜，裡面輕飄飄" },
   // 12/15 包裝區：草莓牛乳棒用左邊的高清包裝圖（photo），桌上整張圖覆蓋、碎掉的區塊露出草莓牛奶餡；慢回彈
   { id: "strawbar", a: "pack", big: 1, photo: 1, n: "草莓牛乳棒", f: "berry", fe: "soft", sk: "foam", hard: .55, pl: 22, th: .25, d: "透明包裝包著，兩端扭結，壓下去包裝皺起、脆皮在包裝裡裂開，餡只爆在包裝內、不會噴出來" },
-  // 12/15 壽司區 ABCD（逼真版高清圖表面，碎裂格子在底層）：A 鮪魚硬脆／B 甜蝦 Q彈／C 鮭魚慢回彈／D 玉子燒蓬蓬軟軟
-  { id: "tuna",   a: "sushi", big: 1, photo: 1, n: "鮪魚握壽司",   f: "tuna",   hard: 1.15, pl: 20, th: .45, d: "亮面硬脆外殼，壓下去喀嚓裂開，裡面是鮪魚泥餡" },
+  // 12/15 壽司區 ABCD（逼真版高清圖表面，碎裂格子在底層）：A 鮪魚軟慢回彈／B 甜蝦 Q彈／C 鮭魚慢回彈／D 玉子燒蓬蓬軟軟
+  { id: "tuna",   a: "sushi", big: 1, photo: 1, n: "鮪魚握壽司",   f: "tuna",   fe: "soft", sk: "foam",    hard: .55, pl: 20, th: .3,  d: "軟軟的鮪魚，壓下去慢～慢回彈，裡面是鮪魚泥餡" },
   { id: "shrimp", a: "sushi", big: 1, photo: 1, n: "甜蝦握壽司",   f: "shrimp", fe: "soft", sk: "jelly",   hard: .5, pl: 20, th: .25, d: "Q彈的甜蝦，一節一節，蝦尾還留著，裡面是甜蝦泥餡" },
   { id: "salmon", a: "sushi", big: 1, photo: 1, n: "鮭魚握壽司",   f: "salmon", fe: "soft", sk: "foam",    hard: .55, pl: 20, th: .3,  d: "壓下去慢～慢回彈，裡面是鮭魚泥餡" },
   { id: "tamago", a: "sushi", big: 1, photo: 1, n: "玉子燒握壽司", f: "tamago", fe: "soft", sk: "squishy", hard: .5, pl: 20, th: .35, d: "蓬蓬軟軟的玉子燒，海苔腰帶綁著，裡面是蛋香餡" },
