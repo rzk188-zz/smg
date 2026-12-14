@@ -378,8 +378,10 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "unauthorized" }, 401);
 
   if (action === "status") {
-    const { data: link } = await supabase.from("discord_links")
+    const { data: link, error: linkErr } = await supabase.from("discord_links")
       .select("discord_name,last_level").eq("user_id", user.id).maybeSingle();
+    // 表還沒建（update_123 未跑）要講清楚，不要假裝未綁定讓玩家一直綁失敗
+    if (linkErr) return json({ enabled: false, error: "links_table_missing（跑 update_123）", linked: false, level: 1 });
     return json({ enabled, client_id: enabled ? CLIENT_ID : "", redirect_uri: REDIRECT_URI,
       linked: !!link, discord_name: link?.discord_name || "", last_level: link?.last_level ?? null,
       level: (await myInfo(user.id)).level });
@@ -395,13 +397,27 @@ Deno.serve(async (req) => {
         grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI }),
     });
     const tok = await tr.json().catch(() => null);
-    if (!tr.ok || !tok?.access_token) return json({ error: "oauth_failed" }, 400);
+    if (!tr.ok || !tok?.access_token) {
+      // 帶 Discord 回的錯誤碼方便查（invalid_grant＝code 過期/已用過、invalid_client＝Secret 錯、redirect_uri 不符等），不含任何密鑰
+      const detail = String(tok?.error || tr.status).slice(0, 60);
+      return json({ error: `oauth_failed:${detail}` }, 400);
+    }
     const ur = await fetch("https://discord.com/api/v10/users/@me", {
       headers: { Authorization: `Bearer ${tok.access_token}` },
     });
     const du = await ur.json().catch(() => null);
     if (!ur.ok || !du?.id) return json({ error: "oauth_failed" }, 400);
     const name = du.global_name || du.username || "";
+    // 這個 Discord 若綁在別的小窩帳號（換手機/重登後帳號變了最常見）：OAuth 已證明是本人，
+    // 直接把綁定搬到現在登入的帳號，不要讓玩家卡在 discord_taken 無法自救。
+    const { data: prev } = await supabase.from("discord_links")
+      .select("user_id").eq("discord_id", du.id).maybeSingle();
+    const moved = !!(prev && prev.user_id !== user.id);
+    if (moved) {
+      const { error: delErr } = await supabase.from("discord_links")
+        .delete().eq("discord_id", du.id).neq("user_id", user.id);
+      if (delErr) return json({ error: "save_failed" }, 500);
+    }
     const { error } = await supabase.from("discord_links").upsert(
       { user_id: user.id, discord_id: du.id, discord_name: name, updated_at: new Date().toISOString() },
       { onConflict: "user_id" });
@@ -413,7 +429,7 @@ Deno.serve(async (req) => {
     const { level, mode, ttl } = await myInfo(user.id);
     const s = await syncRoles(du.id, level, mode, ttl);
     if (s.ok) await supabase.from("discord_links").update({ last_level: level }).eq("user_id", user.id);
-    return json({ ok: true, discord_name: name, level, sync_error: s.error || null });
+    return json({ ok: true, discord_name: name, level, moved, sync_error: s.error || null });
   }
 
   if (action === "sync") {
