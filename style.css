@@ -3429,6 +3429,7 @@ body[data-theme="night"] .lrRow,body[data-theme="night"] .lrRow.me,body[data-the
 .lbRow{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card);border:3px solid var(--shadow);border-radius:12px;padding:16px 6px 8px}
 .lbRow small{font-size:12px;color:var(--muted);text-align:center;line-height:1.5}.lbRow small b{font-weight:400;color:#ff6f91}
 .lbRow.got{background:#fffaf2}.lbRow.cur{border-color:#ff6f91;background:#fff0f4;box-shadow:0 0 0 3px #ffd0dd}
+.lbRow.pick{cursor:pointer}.lbRow.pick:active{transform:scale(.99)}.lbRow.on{border-color:#e8a13a;background:#fff6e0;box-shadow:0 0 0 3px #ffe3ae}
 .lbRow:not(.got) .lbT{opacity:.85}
 .lbOpen{display:flex;align-items:center;gap:4px;margin:6px auto 0;font:inherit;font-size:13px;color:var(--ink);background:#fff6d6;border:2px solid #e8b93a;border-radius:8px;padding:3px 10px;cursor:pointer}.lbOpen svg{width:15px;height:auto}
 .mqBtns{display:flex;gap:6px}

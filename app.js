@@ -491,7 +491,12 @@ const App = (function(){
   function lvInfo(h){ const n = lvOf(h); return { n, name:lvName(n), cur:lvNeed(n), next:lvNeed(n+1), nextName:lvName(n+1) }; }
   ctx.lvInfo = lvInfo; ctx.lvRank = () => lvRank();
   // ---- 稱號徽章：越高等越華麗；Lv7 起有小翅膀（小天使／小惡魔，兩個人一起選）----
-  let roomWing = "angel", roomWc = "gold", roomDc = "red";
+  let roomWing = "angel", roomWc = "gold", roomDc = "red", roomTtl = null;
+  // 已獲得稱號自由切換：room state.ttl 存選用的稱號等級（1-12 或 40），null＝自動用目前等級的稱號。
+  // 顯示時 Lv 數字永遠是實際等級，只有稱號名字與外觀用選的那個；選到還沒解鎖的（或小魚乾被調低）自動忽略。
+  const TTL_TIERS = [1,2,3,4,5,6,7,8,9,10,11,12,40];
+  const validTtl = (v, cur) => { const n = Math.floor(+v); return TTL_TIERS.includes(n) && (cur === undefined || n <= cur) ? n : null; };
+  const ttlNameOf = (h, sel) => { const cur = lvOf(h || 0), t = validTtl(sel, cur); return lvName(t || cur); };
   // ---- Lv40 起的熾天使翅膀（負責人給的參考圖描成像素），五種顏色可以選，兩個人一起換 ----
   const S40 = ["..................................................................WW.", ".................................................................LOOM", "...............................................................WWOMOM", "...............................................................OOMMOM", "...........................................................LLOODLMOM.", "..........................................................WOOMOLLDOMW", "........................................................WWOWWOLLDOLWO", "......................................................MMOOWMDMMDOMOOD", "....................................................MLOOWWLOMMDODOMMD", "..................................................MLOOLWWLOMDDODMMMOO", "................................................DDDDLWWWMDDDDDDODOODD", "..............................................DDDDLWWWWMODDDDWMOOOOOO", "............................................DDDDLWWWWLMDDDLWLMODDMMMD", "..........................................OOMLWWWWWWLMLLWWWDODMMMMDOD", ".......................................LOOMLLWWWWWWWWLWWWLDOMMLMMOOOO", "....................................OOOOMLLWWWWWWDDWWWWWMODMMOODOOMMM", "........................OOD....OOOOOMWWWWWWWWWWMDMMWWWMOODDDDLWOMLMDO", ".......................OMODOOOOMLWWWWWWWWWWWWWLLMMWWWMMMWWWWWWOLLDOOL", "......................OMWOODLWWWWWWWWLODWWWWWWWMWWWWWWWWWWWMOOMLOOODO", "......................DLMMLLWWWWWWLLDDMDDDDOMMMWWWWWWWWWWMOODMOOODMMM", ".....................OMWLWWWWWWWWLDDMLWWWWMOLWWWWWWWWWLMOODDDDLLLMMMO", ".....................OLWWWWWWWWWLMMLWWWWWOOWWWWWWWWWMDOODDMMLMMLLMOOD", "....................LOLWWWWWWWWWWWWWWWWOOODLWWWWWWWWWWMMMMOODMMDOODL.", "....................OMWWWWWWWWWWWWWWMMDMMLMOOLWWWWWWWWWWWWWWMDOOOOMMM", "....................OLWWWWWWWWWWWWWWWWWWWWWWMOLWWWWWWWWWWWLLLLMODDOOO", "...................DDWWWWWWWWWWWWWWWLLLLMDDDDLWWWLMMMMMMDOOOOODMMMOOO", "...................OMWWWWWWWWWWWWWWWMDDDMMLMWWWWWLDDOOOODDDDOOOOOOMML", "..................WOMWWWWWWWWWWWWWWWWWWMDMWWWWWWWWWLDDDDLMLDOOMLWW...", "..................OLWWWWWLMDDMMLLLMMDDDDLWWWWWWWWWWWWWMDDDMMMMDODDL..", ".................LOLWWWWWWWWWLMMDMLLLLLWWWWWWWWWWWWWWWWWLMDDDDDDOODW.", ".................OMWWWWWWWWLMDODMLWWWWWWWWWWMDWWMMDDLWLLLWWWODOOODDW.", "................LDWWWWWWWWWWWLMDDLWWWWWWLLWWWLDLWWMMOOOOOOOOLMMMDO...", "................OMWWWWWWWWWLLMDMDDLWWWWWLLDDDDDLWWWWWLMMDODDDDOOOM...", "...............WOLWWWWWWWWWWWWWLMDDLWWWWWWWWWWWWWWWWWWWWWWOOOOM......", "...............OLWWWWWWWWLMMMLWLWLMDWWWWWWWWWWWMOOOOOOOOOOMLLDOLW....", "..............OLWWWWWWWWWWMDOOODODMWWWWLWLLWWWWWWLDDODDOOOODDDDOL....", ".............OMWWWWWWWWWMLWWMDDDLLWWWWWLMDDDDMMMMMMMOLDOODDDDDD......", ".............OWWWWWWWWWWWMDODDMDOMLMDLWWWWMDOOODDOODMLLMDOOM.........", "............OLWWWWWWWWWWWWWWWLMMDOMLMOOOMMLLODLLDDOOODDDDDOO.........", "...........OLWWWWWWWWWWWWWLLMMMMDDOOLMODDOOODMMLLDOODOOOOOO..........", "..........OMWWWWWWWWWWWWWWWWLMDDMOODOODMMMDOOODLLLMDO................", "........LOLWWWWWWWWWWWWLMMLWWLDOOMMOMDDDDDLMOWOOODLLMO...............", ".......OOLWWWWWWWWWWWWWWODMLLMMMDOOOMDOOMMODDO...OOOOO...............", ".....LOLWWWWWWWWWWWWWMLLLDOMDDOOOOOOODOLOOOODD.......................", "...WOOMWWWWWWWWWWWMLWWDOODMDDMDOOOODMOOWWOOO.........................", "...OLWWWWWWWWWWWDMWDOOOOMMMMDOOOOWWWWWOOOO...........................", "..LMWWWWWWWWWWWWWLOOMMMMMMDDMDOMWWWWMOMLLMO..........................", "WMOWWWWWWWLWWWLMWWWLMMMDDDOOOOODWWWLOLWWWWMO.........................", "LOLWWWMLWWMDWWWMMMMMDOOMDDDOOOOMWWMOLWWWWWWMO........................", "LOMWWWMDLWLDMWWLODOLLMOOOOOODMLWWDOLWWWWWWWWO........................", "LODMWWWMODWMOLMDMODDOOOOMLLLLWWMOMWWWWWWWWWWLO.......................", "LODDLWWLDODWOMDMOOOOOMMMWWWWWWDDMLWWLLWWWWWWWO.......................", "LODODMLLMDMODMMODOOLWWWWWWWWDODLWWWLOOLWWWWWWMO......................", ".WOLODOMMOMMMMOOOOMWWWWWWWDODMLWWWMDDOLWWWWWWLDO.....................", "..W.MODOODDDDLMDOODLWWWDOODDMLWWLDDDDDLWWWWWWWLO.....................", ".....OOOOODOOOOOOLODMOODMLLWWWMOODDDDLLWWWWWWWLMO....................", "......OOMLOOOOOOOOODDMMLWWWWLDDDDDDDDWLWWWWWWWWMD....................", ".......WWWWOOOOOOMMMLWWWWWLLMMMMMDDDDDLWWWWWWWWOMO...................", ".....MLOOOODMMLWWWWWWWLLLLMLLLLLLMMDDOLWWWWWWWWMOO...................", "....MOODLLWWWWWWWLLLLLLLLLLMLLLLLLMMDDLWWWWWWWWLDO...................", "...MOMWWWWWWWLLWWLLLMLMLLLMMMMMLLLMMDDWWWWWWWWWWDO...................", "...OMLLLLLLLLLLLLLMMLDMLLLMMMMMLLLMDDOWWWWWWWWWWLO...................", "...OMLLLLMLMMLDLMMMDMDMMMLMMLMMMMLMDDOWWWWWWWWMWWDD..................", "...ODMMMLDMMDLDMDDMOMDMDMLDMLMMMDLMDDDWWWWWWWWDWWMO..................", "...DODMMDDODMDMODODDDOMDMLDMLMMMDMMDDMWWWWWWWWOWWMOW.................", "....OODMDDDODOOOOOODDOMDDMDDMMDMDMDDDLWWWWWWWWOWWMMO.................", ".....ODDMODDOOOODODDDODDOMDDMMDDDDODDWWWWWWLWWOLWDLO.................", "......LDOOOOODDDDDDDDDODDDDDDDDDMODOLWWWWWWLWLODWOLOM................", "........OODDDDDLDMDMMDDDDODDOODDDODDWWWWWWWLWMOOWOMMO................", "..........ODDDMMLLMMDMMMDDDDDDDDODDWWWWWWWWLWMOOWOOLOW...............", "...........ODODMLDMDOODMDMMMMDDOODLWWWWWMWWLWODDMODMMO...............", "............OOODMDDDOODDMLLMMMDDOMWWWWWLMWWLWODDODDOMOL..............", ".............OODDDODOOOODMLMLMDDDWWWWWWLDWMMWODWMLLMOOOW.............", "...............DOOOOOWOODDMMMMDDLWWWWWWMLWOLODDWMMLLOLOW.............", "................OO.OL.OOODDMMDDDWWWWLWWOLWOLODLWWMLLOL...............", ".......................DOODDDODLWWWMWWMOWMOODMLWWMLMOL...............", "........................OODDDOMWWWWLWLDOWODDMMLWWLMMMOW..............", "........................OOODDDLWWLMLWLODODDLLMLWWLLMMOW..............", "........................OOOODDMWWMDWLDDMDMLWWMLWLLLMLOW..............", "........................MDOOODWWLDMWDODMMLWWWMLWLLMDLOW..............", ".........................LDOOMWMDDLLDDMMMMWWWMLWDLMOLOW..............", "..........................DODWMDODLDDLLWWMWWWMLWDLMOLOW..............", "...........................ODWDODDDOMLWWWMWWWMWWDLLODOW..............", "..........................DMWMDDMDDMLWWLMLWWWLWWDLLODOW..............", ".........................LDDDOMLLLMMWWWWMWWWWWWWOLLOOOW..............", ".........................DOODMLLLWWMWWWWMWWWWWWWOMLO.OW..............", ".........................MMLLLLLWWWMLMWWMWWWWWWWOMMO.................", "........................ODLWWLMLWLLWLMWMWLWMWWLLOMMO.................", "........................OMWWMDLWWLLWLWWMLLWMWWLDOMO..................", "........................OMWLMLLWWLMWLWWDMWWDWWDDOMO..................", ".......................DLWWDDLWWWLMLLWWMWWWMWWOOMOO..................", ".......................DLWMDMLWWWMDLWWWWWWMMWLOO.O...................", ".......................OLLDMLLLLWMMWWWWWWWDLWDO..W...................", "......................DDMDDLLLLLWLLWLWWLWWDWWO.......................", "......................ODDDLWLLLWWWLLWWWLWMDWLO.......................", "......................OODMLWLLLWWWLMWWLLWDDWMO.......................", "......................OOMLWWWLWWWLMMWWMWWOLLO........................", "......................ODMLWWWWWWWMDLLMMLMOLMO........................", "......................ODLLWWLLWWLDMWMDLLDOLDD........................", ".....................MDMLLWLLLWWMDLWDDWMOOMO.........................", ".....................OMLLWWMMWWLDMLMDMLDD.DD.........................", ".....................OMLWWLMMWLMDMMOOLMO..D..........................", "....................LOMLWWMMLWMDDMDOOLDO.............................", "....................OMMLWLDLWLDDMDDLODD..............................", "....................OMLLWMDLLMOODD.LOD...............................", "....................OMLWLDMWLDOOO....................................", "...................LOMLLDDMLDOM......................................", "...................OOLLLODLMDD.......................................", "...................ODWLMODMOD........................................", "...................ODLDOODDL.........................................", "...................ODLODOOD..........................................", "...................ODMOD.............................................", "...................ODOL..............................................", "....................OW..............................................."];
   const S40C = {
@@ -546,10 +551,10 @@ const App = (function(){
       + `<span class="tail bk"><img src="${D40.tb}" alt=""></span><span class="tail fr"><img src="${D40.tf}" alt=""></span>`
       + `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span><span class="ttl t40d"><span class="pcr">${D40.cr}</span><span class="psh"></span><span class="tlv">Lv${n}</span>${esc(name)}</span>${emb}<span class="aura"></span>${spk}</span>`;
   }
-  function ttlHtml(h, wing, sm, wc){
-    const n = lvOf(h || 0), t = Math.min(n, 11), name = lvName(n).replace(/^Lv\d+\s*/, "");
-    if(n >= 40 && wing === "devil") return d40Html(n, name, sm, wc && wc.dc);
-    if(n >= 40) return s40Html(n, name, sm, wc === undefined ? roomWc : wc);
+  function ttlHtml(h, wing, sm, wc, sel){
+    const n = lvOf(h || 0), chosen = validTtl(sel, n) || n, t = Math.min(chosen, 11), name = lvName(chosen).replace(/^Lv\d+\s*/, "");
+    if(chosen >= 40 && wing === "devil") return d40Html(n, name, sm, wc && wc.dc);
+    if(chosen >= 40) return s40Html(n, name, sm, wc === undefined ? roomWc : wc);
     const ic = TTL_IC[t] ? `<span class="tic">${TTL_IC[t]()}</span>` : "", cr = t >= 10 ? `<span class="tcr">${icon("crown")}</span>` : "";
     const badge = `<span class="ttl t${t}${sm ? " sm" : ""}">${t === 11 ? `<span class="tsh"></span>` : ""}${cr}${ic}<span class="tlv">Lv${n}</span>${esc(name)}</span>`;
     if(t < 7) return `<span class="ttlW">${badge}</span>`;
@@ -561,7 +566,7 @@ const App = (function(){
     const hrn = wing === "devil" ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
     return `<span class="ttlW hw ${wing === "devil" ? "dv" : ""} ${t >= 9 ? "fl" : ""}"><span class="twg l">${w}</span><span class="twg r">${w}</span>${badge}${hrn}${fx}</span>`;
   }
-  ctx.ttlHtml = (h, sm) => ttlHtml(h, roomWing, sm);
+  ctx.ttlHtml = (h, sm) => ttlHtml(h, roomWing, sm, undefined, roomTtl);
   // 給遊戲用的同款稱號牌：t 是外觀等級（0~11，40＝最高的大翅膀），name 是稱號、tag 是前面的小字（原本的 Lv 那格）
   ctx.ttlBadge = (t, name, tag, sm) => {
     if(t >= 40) return s40Html(0, name, sm, "gold").replace('<span class="tlv">Lv0</span>', `<span class="tlv">${esc(tag || "")}</span>`);
@@ -587,7 +592,7 @@ const App = (function(){
   // 首頁：稱號自己佔一整行（點一下可以放大看）；下面是「今日簽到」和「小魚乾」左右並排
 
   // ---------- Discord 等級同步（綁定後身分組跟著親密等級走）----------
-  let dcStatus = null, dcSyncT = 0, dcLastLv = null, dcLastTheme = null, dcLastFont = null;
+  let dcStatus = null, dcSyncT = 0, dcLastLv = null, dcLastTheme = null, dcLastFont = null, dcLastTtl = undefined;
   // 整體風格/字體是個人設定（localStorage mw_theme/mw_font）：同步時一併傳給後端存，/小窩 卡片以打指令者自己的設定渲染
   const DC_THEMES = ["cream","strawberry","mint","sky","lavender","honey","gameboy","night","mono"];
   const dcTheme = () => { const t = store.get("mw_theme") || "cream"; return DC_THEMES.includes(t) ? t : "cream"; };
@@ -599,8 +604,8 @@ const App = (function(){
   async function dcSyncSoon(force){
     const s = stateCache.moqi && stateCache.moqi.state; if(!s) return;
     const lv = lvOf(s.hearts || 0), theme = dcTheme(), font = dcFont();
-    if(!force && dcLastLv === lv && dcLastTheme === theme && dcLastFont === font && Date.now() - dcSyncT < 600000) return;   // 同等級同主題同字體 10 分鐘內不重打
-    dcLastLv = lv; dcLastTheme = theme; dcLastFont = font; dcSyncT = Date.now();
+    if(!force && dcLastLv === lv && dcLastTheme === theme && dcLastFont === font && dcLastTtl === roomTtl && Date.now() - dcSyncT < 600000) return;   // 同等級同稱號同主題同字體 10 分鐘內不重打
+    dcLastLv = lv; dcLastTheme = theme; dcLastFont = font; dcLastTtl = roomTtl; dcSyncT = Date.now();
     const st = await dcLoad(); if(!st || !st.enabled || !st.linked) return;
     dcCall("sync", { theme, font }).then(r=>{ if(r && r.ok) dcStatus.last_level = r.level; });
   }
@@ -651,7 +656,7 @@ const App = (function(){
     const s = stateCache.moqi && stateCache.moqi.state; const h = s ? (s.hearts||0) : 0; const L=lvInfo(h);
     const frac = L.next ? (h-L.cur)/(L.next-L.cur) : 1;
     const tr = $("ttlRow");
-    if(tr){ const sig = h + roomWing + roomWc + roomDc + effMode(); if(tr.dataset.sig !== sig){ tr.dataset.sig = sig; tr.innerHTML = `<span class="ttlBig">${ttlHtml(h, roomWing)}</span><span class="ttlTap">點一下放大看</span>`; }
+    if(tr){ const sig = h + roomWing + roomWc + roomDc + roomTtl + effMode(); if(tr.dataset.sig !== sig){ tr.dataset.sig = sig; tr.innerHTML = `<span class="ttlBig">${ttlHtml(h, roomWing, undefined, undefined, roomTtl)}</span><span class="ttlTap">點一下放大看</span>`; }
       if(!tr.dataset.b){ tr.dataset.b = "1"; tr.addEventListener("click", ()=>{ SFX.tap(); ttlZoom(); }); } }
     const el=$("meter"); if(!el) return;
     el.innerHTML = `<div class="fcH">${icon("fish")}<b>${h}</b></div><div class="fcT">${isSolo() ? "小魚乾" : "親密小魚乾"}</div><span class="segs">${[...Array(8)].map((_,i)=>`<i class="${i<Math.round(frac*8)?'f':''}"></i>`).join("")}</span><div class="fcN">再 <b>${L.next-h}</b> 條升 Lv${L.n+1}</div><div class="fcR">${icon("crown")}排行榜</div>`;
@@ -659,8 +664,8 @@ const App = (function(){
   }
   function ttlZoom(){
     const s = stateCache.moqi && stateCache.moqi.state; const h = s ? (s.hearts||0) : 0; const L = lvInfo(h);
-    const o = modal(`<div class="tzStage"><span class="tzBadge">${ttlHtml(h, roomWing)}</span></div>
-      <div class="tzInfo"><b>${esc(L.name)}</b><span>${icon("fish")} ${h} 條・再 ${L.next-h} 條升 Lv${L.n+1}</span></div>
+    const o = modal(`<div class="tzStage"><span class="tzBadge">${ttlHtml(h, roomWing, undefined, undefined, roomTtl)}</span></div>
+      <div class="tzInfo"><b>${esc(`Lv${L.n} ` + ttlNameOf(h, roomTtl).replace(/^Lv\d+\s*/, ""))}</b><span>${icon("fish")} ${h} 條・再 ${L.next-h} 條升 Lv${L.n+1}</span></div>
       <div class="tzBtns"><button class="btn sub" id="tzBook">${icon("star")} 稱號圖鑑</button><button class="btn sub" id="tzRank">${icon("crown")} 排行榜</button></div>
       <button class="btn" id="tzOk" style="width:100%;margin-top:8px">關閉</button>`, "tzModal");
     o.querySelector("#tzOk").addEventListener("click", ()=>o.remove());
@@ -689,7 +694,7 @@ const App = (function(){
     });
     moodSt = { status, moods, hats, outfits };
     roomWing = data && data.wing === "devil" ? "devil" : "angel";
-    roomWc = validWc(data && data.wc); roomDc = validDc(data && data.dc);
+    roomWc = validWc(data && data.wc); roomDc = validDc(data && data.dc); roomTtl = validTtl(data && data.ttl);
     const hearts = Math.max(0, Math.floor(Number(data && data.hearts) || 0)) || lvNeed(Math.max(1, Math.floor(Number(data && data.level) || 1)));
     stateCache.moqi = { state: { hearts } };
     const b = document.body;
@@ -703,7 +708,7 @@ const App = (function(){
     lastHdr = ""; lastFamTop = ""; wasOnline = null;
     renderHeader();
     const tr = $("ttlRow");
-    if(tr) tr.innerHTML = `<span class="ttlBig">${ttlHtml(hearts, roomWing)}</span>`;
+    if(tr) tr.innerHTML = `<span class="ttlBig">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</span>`;
     return { hearts, level: lvOf(hearts), mode: roomMode };
   }
   // ---------- 家人模式：選「現在一起玩的家人」＋首頁的全家福 ----------
@@ -2968,16 +2973,23 @@ const App = (function(){
   // ---------- 稱號圖鑑：從 Lv1 到最高級的樣子 ----------
   function lvBook(){
     const s = stateCache.moqi && stateCache.moqi.state, h = s ? (s.hearts || 0) : 0, cur = lvOf(h);
+    const using = validTtl(roomTtl, cur);
     const rows = Array.from({ length: 12 }, (_, i) => i + 1).concat([40]).map(n => {
-      const need = lvNeed(n), got = h >= need;
-      return `<div class="lbRow ${n === cur ? "cur" : ""} ${got ? "got" : ""}"><div class="lbT">${ttlHtml(need, roomWing)}</div>
-        <small>${n === cur ? `<b>${roomMode==="solo" ? "你" : "你們"}在這裡！</b>` : got ? "已經解鎖" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === 12 ? "<br>之後每一級都是傳說喵，一直升下去" : n === 40 ? `<br>Lv40 起${roomWing === "devil" ? "換成會變色的惡魔大翅膀，還有尾巴纏著" : "換成會發光的熾天使大翅膀"}` : ""}</small></div>`; }).join("");
+      const need = lvNeed(n), got = h >= need, on = using === n;
+      return `<div class="lbRow ${n === cur ? "cur" : ""} ${got ? "got pick" : ""} ${on ? "on" : ""}" ${got ? `data-ttl="${n}" role="button" tabindex="0"` : ""}><div class="lbT">${ttlHtml(need, roomWing, undefined, undefined, n)}</div>
+        <small>${on ? "<b>使用中</b>" : got ? "已經解鎖・點一下使用" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === cur ? `<br><b>${roomMode==="solo" ? "你" : "你們"}目前 Lv${cur}</b>` : ""}${n === 12 ? "<br>之後每一級都是傳說喵，一直升下去" : n === 40 ? `<br>Lv40 起${roomWing === "devil" ? "換成會變色的惡魔大翅膀，還有尾巴纏著" : "換成會發光的熾天使大翅膀"}` : ""}</small></div>`; }).join("");
     const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${roomMode==="solo" ? `<b>怎麼拿小魚乾升等級</b>
         <span>每天打開小窩 +4<i id="lbB"></i></span><span>玩單人遊戲 +2<i id="lbP">每天最多 3 次</i></span><span>連續 7 天都有來 +10<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
         ${roomMode==="family" && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${roomMode==="family" ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${roomMode==="family" && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
-      <div class="k" style="text-align:center">Lv7 開始會長出小翅膀（到設定選小天使或小惡魔）</div>
+      <div class="k" style="text-align:center">已獲得的稱號可以自由切換，Lv 數字還是顯示目前等級<br>Lv7 開始會長出小翅膀（到設定選小天使或小惡魔）</div><button class="btn sub" id="lbAuto" style="width:100%;margin-top:8px">${using ? "跟著等級自動換稱號" : "✓ 跟著等級自動換稱號（使用中）"}</button>
       <div class="lbList">${rows}</div><button class="btn sub" id="lbOk" style="width:100%;margin-top:8px">關閉</button>`, "svModal lbModal");
     o.querySelector("#lbOk").addEventListener("click", ()=>o.remove());
+    const pickTtl = async v => { if(roomTtl === v) return; SFX.select(); roomTtl = v; lastHdr = ""; renderHeader(); renderMeter();
+      try{ await update("room", st=>Object.assign(st||{}, { ttl:v })); }catch(e){}
+      dcSyncSoon(true); toast(v ? `換上「${lvName(v).replace(/^Lv\d+\s*/, "")}」稱號了，Lv${cur} 不變` : "稱號跟著等級自動換了"); o.remove(); lvBook(); };
+    o.querySelector("#lbAuto").addEventListener("click", ()=>pickTtl(null));
+    o.querySelectorAll("[data-ttl]").forEach(r=>{ r.addEventListener("click", ()=>pickTtl(+r.dataset.ttl));
+      r.addEventListener("keydown", e=>{ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pickTtl(+r.dataset.ttl); } }); });
     B.rpc("lv_status").then(r=>{ if(!r || !o.isConnected) return; const q = id => o.querySelector(id);
       q("#lbM").textContent = `今天 ${r.moqi||0}/20`; q("#lbB").textContent = r.both ? "今天 ✓" : "今天還沒"; q("#lbP").textContent = `今天 ${r.play||0}/3`; q("#lbS").textContent = `已連續 ${r.streak||0} 天`; }).catch(()=>{});
     const c = o.querySelector(".lbRow.cur"); if(c) setTimeout(()=>c.scrollIntoView({ block:"center" }), 60);
@@ -3014,7 +3026,7 @@ const App = (function(){
       const names = me ? mine.map(esc).join(sep) : w.map(m=>esc(m.name)).join(sep);
       const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.kind,{plain:true,moodFace:c.mf})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
-      return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc))); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
+      return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc)), me ? roomTtl : x.ttl); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
     const top = (r && r.top) || [], me = r && r.mine;
     o.querySelector("#lrL").innerHTML = (top.length ? top.map(x=>row(x, x.me)).join("") : `<div class="k" style="text-align:center;padding:20px">還沒有人上榜，快去玩默契大考驗！</div>`)
       + (me && !top.some(x=>x.me) ? `<div class="lrGap">⋯</div>${row(me, true)}` : "")
@@ -6036,10 +6048,10 @@ const App = (function(){
     B.isOwner && B.isOwner().then(async o=>{ if(!o) return; isAdmin = true; document.body.classList.add("admin"); xmasApply(); if(B.adminRole) admRole = await B.adminRole(); document.body.classList.toggle("admsolo", isSolo());
       const hb = document.querySelector('#nav [data-go="home"]'); if(hb) hb.lastChild.textContent = "後台";
       if(route==="home") render(); }).catch(()=>{});
-    try{ const rm = await getState("room"); roomMode = validMode(rm && rm.state && rm.state.mode); roomWing = rm && rm.state && rm.state.wing === "devil" ? "devil" : "angel"; roomWc = validWc(rm && rm.state && rm.state.wc); roomDc = validDc(rm && rm.state && rm.state.dc); }catch(e){}
+    try{ const rm = await getState("room"); roomMode = validMode(rm && rm.state && rm.state.mode); roomWing = rm && rm.state && rm.state.wing === "devil" ? "devil" : "angel"; roomWc = validWc(rm && rm.state && rm.state.wc); roomDc = validDc(rm && rm.state && rm.state.dc); roomTtl = validTtl(rm && rm.state && rm.state.ttl); }catch(e){}
     if(justCreated && pendingMode!=="couple"){ roomMode = pendingMode; await update("room", st=>Object.assign(st||{}, { mode:pendingMode })); }
     finvWatch();
-    onState("room", st=>{ const m = validMode(st && st.mode), w = st && st.wing === "devil" ? "devil" : "angel", wc = validWc(st && st.wc), dc = validDc(st && st.dc); if(m!==roomMode || w!==roomWing || wc!==roomWc || dc!==roomDc){ roomMode = m; roomWing = w; roomWc = wc; roomDc = dc; render(); } });
+    onState("room", st=>{ const m = validMode(st && st.mode), w = st && st.wing === "devil" ? "devil" : "angel", wc = validWc(st && st.wc), dc = validDc(st && st.dc), tt = validTtl(st && st.ttl); if(m!==roomMode || w!==roomWing || wc!==roomWc || dc!==roomDc || tt!==roomTtl){ roomMode = m; roomWing = w; roomWc = wc; roomDc = dc; roomTtl = tt; lastHdr = ""; render(); dcSyncSoon(true); } });
     for(const g of ["daily","pet","fishing","album","notes"]) await getState(g).catch(()=>{});
     onState("album", onAlbumState);
     await getState("voice").catch(()=>{});
