@@ -690,8 +690,14 @@ Deno.serve(async (req) => {
       const uids = (rw.data || []).map((r: any) => r.user_id);
       const ms = uids.length ? (await supabase.from("members").select("user_id,name,cat,couple_id").in("user_id", uids)).data || [] : [];
       const mOf = new Map(ms.map((m: any) => [m.user_id, m]));
+      // 列表要顯示小窩代碼，避免同暱稱分不清是誰：優先用紀錄上的 couple_id（update_135），
+      // 沒有就用目前成員所在小窩；已離開的紀錄靠 couple_id 也查得到代碼。
+      const cidOf = (r: any) => r.couple_id || mOf.get(r.user_id)?.couple_id || null;
+      const cids = [...new Set((rw.data || []).map(cidOf).filter(Boolean))];
+      const cs = cids.length ? (await supabase.from("couples").select("id,code").in("id", cids)).data || [] : [];
+      const codeOf = new Map(cs.map((c: any) => [c.id, c.code]));
       return json({ pay: pay.data || [], thanks: th.data || [],
-        rewards: (rw.data || []).map((r: any) => ({ ...r, name: mOf.get(r.user_id)?.name || (r.name ? `${r.name}（已離開，重新加入同小窩同暱稱會自動接回）` : "（已離開）"), cat: mOf.get(r.user_id)?.cat || "orange" })) });
+        rewards: (rw.data || []).map((r: any) => ({ ...r, code: codeOf.get(cidOf(r)) || null, name: mOf.get(r.user_id)?.name || (r.name ? `${r.name}（已離開，重新加入同小窩同暱稱會自動接回）` : "（已離開）"), cat: mOf.get(r.user_id)?.cat || "orange" })) });
     }
     if (a === "sponsor_pay_save") {
       const label = String(body.label || "").trim().slice(0, 12);
