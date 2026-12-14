@@ -1719,7 +1719,7 @@ App.registerGame({
       const expIn = s.served % 100, expNeed = 100 - expIn; // 經驗條每 100 位客人一輪，顯示還需多少
       $("#stExpBar").style.width = expIn + "%";
       { const nl = mainLvOf(s)+1, r = mainLvReward(nl);
-        $("#stExpTxt").textContent = `經驗 ${expIn}/100・還需 ${expNeed} 位升 Lv${nl}（獎勵 $${r.money.toLocaleString()}+${r.coins}🪙）`; }
+        $("#stExpTxt").textContent = `經驗 ${expIn}/100・還需 ${expNeed} 位升 Lv${nl}（獎勵 $${r.money.toLocaleString()} + ${r.coins} 貓幣）`; }
       { const bd = $("#stAlertBadge"); if(bd){ const n = stockAlerts(s).length;
           bd.textContent = n>99?"99+":n; bd.style.display = n?"":"none"; } } // 報表分頁紅點：庫存警示數量
       if(mode==="arrange"){ paintTab(); return; }
