@@ -3541,7 +3541,7 @@ const App = (function(){
         ${SPON.tier ? `<div class="spMine">你已經是「${SP_TIERS[SPON.tier-1].name}」了，謝謝你 💖${(SPON.tier === 2 || SPON.tier === 3) ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
         ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}${t.hot?' <em class="spHot">最受歡迎</em>':""}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
-        <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b><i>任意金額支持，滿 NT$199 起有徽章</i></span><span class="spAmt">自訂</span></button>
+        <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b></span><span class="spAmt">自訂</span></button>
         ${sel===0 ? `<div class="spCustom"><span>NT$</span><input id="spCustomAmt" type="number" min="1" inputmode="numeric" placeholder="輸入金額" value="${esc(custom)}"></div>` : ""}
         <h4>💳 贊助方式</h4>
         ${pay.length ? `<div class="spPay">${pay.map((x,i) => `<button class="spPayBtn" data-pay="${i}"><b>${esc(x.label||"贊助")}</b><i>${x.url ? "點了開啟連結" : x.qr ? "點了看收款資訊" : "點了看說明"}</i></button>`).join("")}</div>
