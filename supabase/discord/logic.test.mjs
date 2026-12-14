@@ -144,5 +144,8 @@ test("planRoleSync：既有目標組舊顏色要更新、新顏色不動", () =>
 test("lvOf 門檻不變", () => {
   assert.equal(lvOf(0), 1);
   assert.equal(lvOf(25), 5);
-  assert.equal(lvOf(3525), 40);
+  assert.equal(lvOf(1842), 40);
+  assert.equal(lvOf(1841), 39);
+  assert.equal(lvOf(502), 20);
+  assert.equal(lvOf(132), 10);
 });

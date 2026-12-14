@@ -13,7 +13,7 @@
     } catch (e) { return null; }
   }
   const data = parseData() || {
-    mode: "couple", level: 40, hearts: 3525, wing: "angel", wc: "gold",
+    mode: "couple", level: 40, hearts: 1842, wing: "angel", wc: "gold",
     members: [
       { name: "XX", cat: "black", me: true, status: { key: "busy" } },
       { name: "PP", cat: "qn1", me: false, status: null },

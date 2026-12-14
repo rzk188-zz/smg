@@ -46,9 +46,9 @@ async function stats() {
   };
 }
 
-// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級多 5 條）
+// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級增量只多 2 條，Lv40=1842）
 function lvOf(h: number) {
-  const need = (n: number) => n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 15 * (n - 6) + 5 * (n - 6) * (n - 5) / 2;
+  const need = (n: number) => n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 20 * (n - 6) + (n - 6) * (n - 7);
   let n = 1; while (h >= need(n + 1) && n < 9999) n++; return n;
 }
 

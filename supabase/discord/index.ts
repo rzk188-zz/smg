@@ -10,9 +10,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // ---- 純邏輯（原 logic.js，併入單檔方便網頁編輯器部署；logic.js 保留供本機測試，改這裡要同步那邊）----
 
-// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級多 5 條）
+// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級增量只多 2 條，Lv40=1842）
 function lvNeed(n: number): number {
-  return n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 15 * (n - 6) + 5 * (n - 6) * (n - 5) / 2;
+  return n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 20 * (n - 6) + (n - 6) * (n - 7);
 }
 function lvOf(h: unknown): number {
   let hearts = Math.max(0, Math.floor(Number(h) || 0));

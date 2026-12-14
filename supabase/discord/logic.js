@@ -2,9 +2,9 @@
 // 注意：部署用的是單檔版 index.ts，邏輯已併入該檔；改這裡的邏輯時要同步 index.ts，反之亦然。
 // Supabase 網頁編輯器部署時不需要貼這份，只貼 index.ts。
 
-// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級多 5 條）
+// 親密等級換算（與 app.js lvNeed/lvOf 一致：Lv1-6 門檻 0/3/8/15/25/40，之後每級增量只多 2 條，Lv40=1842）
 export function lvNeed(n) {
-  return n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 15 * (n - 6) + 5 * (n - 6) * (n - 5) / 2;
+  return n <= 6 ? [0, 3, 8, 15, 25, 40][n - 1] : 40 + 20 * (n - 6) + (n - 6) * (n - 7);
 }
 export function lvOf(h) {
   h = Math.max(0, Math.floor(+h || 0));

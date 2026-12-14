@@ -479,8 +479,8 @@ const App = (function(){
   const LV_S=[[0,"Lv1 一個人的小窩"],[3,"Lv2 自得其樂"],[8,"Lv3 慢活小貓"],[15,"Lv4 生活達人喵"],[25,"Lv5 自在靈魂喵"],[40,"Lv6 宇宙第一喵獨行俠"]];
   const LV_F=[[0,"Lv1 剛搬進來的貓"],[3,"Lv2 一起吃晚餐"],[8,"Lv3 心有靈喵"],[15,"Lv4 默契滿喵"],[25,"Lv5 溫暖貓窩"],[40,"Lv6 宇宙第一喵家庭"]];
   const LV_M=[[0,"Lv1 點頭之交喵"],[3,"Lv2 一起打電動"],[8,"Lv3 心有靈喵"],[15,"Lv4 默契滿喵"],[25,"Lv5 換帖兄弟喵"],[40,"Lv6 宇宙第一喵兄弟"]];
-  // 親密等級沒有上限：Lv6 之後每升一級要多 5 條小魚乾（Lv7 60、Lv8 85、Lv9 115、Lv10 150…）
-  const lvNeed = n => n <= 6 ? LV_C[n-1][0] : 40 + 15*(n-6) + 5*(n-6)*(n-5)/2;   // 直接算，等級很高也不會變慢
+  // 親密等級沒有上限：Lv6 之後每升一級的增量只多 2 條（2026-12-14 調降，舊制多 5 條太慢；Lv7 60、Lv8 82、Lv9 106、Lv10 132、Lv20 502、Lv40 1842）
+  const lvNeed = n => n <= 6 ? LV_C[n-1][0] : 40 + 20*(n-6) + (n-6)*(n-7);   // 直接算，等級很高也不會變慢
   function lvName(n){
     const LV = roomMode==="bro" ? LV_M : roomMode==="bestie" ? LV_B : roomMode==="family" ? LV_F : roomMode==="solo" ? LV_S : LV_C;
     if(n <= 6) return LV[n-1][1];
@@ -2961,7 +2961,7 @@ const App = (function(){
   let lvPlayBusy = false;
   ctx.lvPlay = async (game) => {
     if(lvPlayBusy || viewSoloOn() || (!realPartner() && roomMode!=="solo")) return; lvPlayBusy = true;
-    try{ const r = await B.rpc("lv_play", { p_game: String(game || "").slice(0, 20) }); if(r && r.ok) setTimeout(()=>toast(`${icon("fish")} ${isSolo() ? "玩遊戲，小魚乾" : "一起玩遊戲，親密小魚乾"} +1（今天 ${r.n}/3）`), 1200); }catch(e){}
+    try{ const r = await B.rpc("lv_play", { p_game: String(game || "").slice(0, 20) }); if(r && r.ok) setTimeout(()=>toast(`${icon("fish")} ${isSolo() ? "玩遊戲，小魚乾" : "一起玩遊戲，親密小魚乾"} +${r.got || 1}（今天 ${r.n}/3 次）`), 1200); }catch(e){}
     lvPlayBusy = false;
   };
 
@@ -2973,7 +2973,7 @@ const App = (function(){
       return `<div class="lbRow ${n === cur ? "cur" : ""} ${got ? "got" : ""}"><div class="lbT">${ttlHtml(need, roomWing)}</div>
         <small>${n === cur ? `<b>${roomMode==="solo" ? "你" : "你們"}在這裡！</b>` : got ? "已經解鎖" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === 12 ? "<br>之後每一級都是傳說喵，一直升下去" : n === 40 ? `<br>Lv40 起${roomWing === "devil" ? "換成會變色的惡魔大翅膀，還有尾巴纏著" : "換成會發光的熾天使大翅膀"}` : ""}</small></div>`; }).join("");
     const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${roomMode==="solo" ? `<b>怎麼拿小魚乾升等級</b>
-        <span>每天打開小窩 +2<i id="lbB"></i></span><span>玩單人遊戲 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天都有來 +5<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
+        <span>每天打開小窩 +4<i id="lbB"></i></span><span>玩單人遊戲 +2<i id="lbP">每天最多 3 次</i></span><span>連續 7 天都有來 +10<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
         ${roomMode==="family" && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${roomMode==="family" ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${roomMode==="family" && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
       <div class="k" style="text-align:center">Lv7 開始會長出小翅膀（到設定選小天使或小惡魔）</div>
       <div class="lbList">${rows}</div><button class="btn sub" id="lbOk" style="width:100%;margin-top:8px">關閉</button>`, "svModal lbModal");

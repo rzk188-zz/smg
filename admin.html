@@ -193,7 +193,7 @@ function drawUsers(q) {
     <div id="cn-out">${CN.code ? `<div class="row" style="margin-top:10px"><span class="small">邀請碼</span><b style="font-size:30px;letter-spacing:3px">${esc(CN.code)}</b><button class="btn sub" id="cn-copy" style="padding:4px 10px">📋 複製邀請碼</button><span class="small" id="cn-cmsg"></span></div>` : ""}${CN.msg}</div>
   </div>
   <div class="box"><div class="row"><input id="uq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadUsers()">🔄 更新</button></div>
-    <p class="small">共 ${list.length} 個小窩</p>
+    <p class="small">共 ${list.length} 個小窩・等級門檻：Lv10=132、Lv20=502、Lv30=1072、Lv40=1842 條小魚乾（2026-12-14 調降；單人簽到/遊戲/連續獎勵加倍）</p>
     ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
       <div class="nh"><b>${esc(n.code || "")}</b>
         <span class="tag">${n.owner ? "👑 負責人小窩" : esc(MODES[n.mode] || n.mode)}</span>
