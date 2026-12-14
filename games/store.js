@@ -29,12 +29,12 @@ const RECIPES = [
   { id:"cheesecake", prod:"cheesecake", cost:16000, desc:"研發重乳酪蛋糕配方，麵包玻璃櫃販售" },
 ];
 const RBY = Object.fromEntries(RECIPES.map(r=>[r.id,r]));
-// 每日任務（每天重置，獎勵以金錢為主、金額刻意不大，避免掛機暴富）
+// 每日任務（每天重置；獎勵約舊版 3 倍，全做完 $1,400，幫前期存擴店錢、後期也不至於暴富）
 const DAILY_TASKS = [
-  { id:"serve", n:"服務 10 位客人", goal:10, reward:120 },
-  { id:"earn", n:"今日營收達 $500", goal:500, reward:150 },
-  { id:"restock", n:"補貨上架 20 件", goal:20, reward:100 },
-  { id:"order", n:"訂貨 30 件", goal:30, reward:100 },
+  { id:"serve", n:"服務 10 位客人", goal:10, reward:350 },
+  { id:"earn", n:"今日營收達 $500", goal:500, reward:450 },
+  { id:"restock", n:"補貨上架 20 件", goal:20, reward:300 },
+  { id:"order", n:"訂貨 30 件", goal:30, reward:300 },
 ];
 // 成就里程碑（達成後手動領取，獎勵貓幣；每項只領一次；依類別分組顯示）
 const ACH_CATS = [
@@ -46,16 +46,16 @@ const ACH_CATS = [
   { id:"recipe", n:"商品研發", e:"🧪" },
 ];
 const ACHS = [
-  { id:"serve100", cat:"serve", n:"服務 100 位客人", metric:"served", goal:100, coins:20 },
-  { id:"serve500", cat:"serve", n:"服務 500 位客人", metric:"served", goal:500, coins:50 },
-  { id:"serve2000", cat:"serve", n:"服務 2000 位客人", metric:"served", goal:2000, coins:100 },
-  { id:"total10k", cat:"earn", n:"累計營收 $10,000", metric:"total", goal:10000, coins:30 },
-  { id:"total100k", cat:"earn", n:"累計營收 $100,000", metric:"total", goal:100000, coins:100 },
-  { id:"lv3", cat:"shop", n:"店面擴充到 Lv3", metric:"lv", goal:3, coins:30 },
-  { id:"lv5", cat:"shop", n:"店面擴充到 Lv5", metric:"lv", goal:5, coins:100 },
-  { id:"staff2", cat:"staff", n:"雇用小雪與花花", metric:"staff", goal:2, coins:50 },
-  { id:"reg4", cat:"regular", n:"完成 4 位熟客任務", metric:"regDone", goal:4, coins:80 },
-  { id:"recipe4", cat:"recipe", n:"研發全部 4 種配方", metric:"recipes", goal:4, coins:80 },
+  { id:"serve100", cat:"serve", n:"服務 100 位客人", metric:"served", goal:100, coins:60 },
+  { id:"serve500", cat:"serve", n:"服務 500 位客人", metric:"served", goal:500, coins:150 },
+  { id:"serve2000", cat:"serve", n:"服務 2000 位客人", metric:"served", goal:2000, coins:300 },
+  { id:"total10k", cat:"earn", n:"累計營收 $10,000", metric:"total", goal:10000, coins:100 },
+  { id:"total100k", cat:"earn", n:"累計營收 $100,000", metric:"total", goal:100000, coins:300 },
+  { id:"lv3", cat:"shop", n:"店面擴充到 Lv3", metric:"lv", goal:3, coins:100 },
+  { id:"lv5", cat:"shop", n:"店面擴充到 Lv5", metric:"lv", goal:5, coins:300 },
+  { id:"staff2", cat:"staff", n:"雇用小雪與花花", metric:"staff", goal:2, coins:150 },
+  { id:"reg4", cat:"regular", n:"完成 4 位熟客任務", metric:"regDone", goal:4, coins:250 },
+  { id:"recipe4", cat:"recipe", n:"研發全部 4 種配方", metric:"recipes", goal:4, coins:250 },
 ];
 const achMetric = (st,m) => m==="staff" ? ((st.staffHire&&st.staffHire.snow?1:0)+(st.staffHire&&st.staffHire.flower?1:0))
   : m==="regDone" ? REGULARS.filter(r=>st.regDone&&st.regDone[r.id]).length
@@ -532,7 +532,7 @@ function norm(st){
   // 操作式同步欄位：vseq 沿伺服器存檔鏈遞增（不用時鐘比新舊）、ops 記錄已套用操作（重送不重複套用）
   s.vseq = Math.max(0, Math.floor(+s.vseq || 0)); s.writer = String(s.writer || "").slice(0,80);
   s.ops = Array.isArray(s.ops) ? s.ops.filter(x=>x && typeof x.i==="string").map(x=>({ i:x.i.slice(0,80), o:x.o?1:0 })).slice(-300) : [];
-  s.coinGrant = (s.coinGrant && typeof s.coinGrant.id==="string") ? { id:s.coinGrant.id.slice(0,80), n:Math.min(100,Math.max(0,Math.floor(+s.coinGrant.n||0))) } : null;
+  s.coinGrant = (s.coinGrant && typeof s.coinGrant.id==="string") ? { id:s.coinGrant.id.slice(0,80), n:Math.min(500,Math.max(0,Math.floor(+s.coinGrant.n||0))) } : null;
   s.adminMoney = Math.min(STORE_CAP.money, Math.max(0, Math.floor(+s.adminMoney || 0)));
   s.adminTotal = Math.min(STORE_CAP.total, Math.max(0, Math.floor(+s.adminTotal || 0)));
   if(!s.v2empty){ s.v2empty = 1; s.layout = []; s.opened = false; s.money = Math.max(s.money||0, 3000); } // 改版：從空店面開始自己布置，給開店基金
@@ -683,9 +683,9 @@ function applyStoreOp(st, op, local){
       if(d.signDay === today) return false; // 今天簽過了，兩人同時簽也只領一次
       const y = dayKeyOf(op.at - 86400e3);
       d.streak = d.signDay === y ? d.streak+1 : 1; d.signDay = today;
-      const reward = Math.min(150, 50 + d.streak*10);
+      const reward = Math.min(500, 170 + d.streak*30); // 簽到 $200 起、連續越久越多、上限 $500
       st.money = Math.min(STORE_CAP.money, st.money+reward);
-      if(d.streak % 7 === 0) st.coinGrant = { id:op.id, n:10 }; // 連續 7 天獎勵貓幣
+      if(d.streak % 7 === 0) st.coinGrant = { id:op.id, n:50 }; // 連續 7 天獎勵貓幣
       return true; }
     case "dailyClaim": { const t = DAILY_TASKS.find(x=>x.id===op.task); if(!t) return false;
       const d = dailyOf(st, op.at);
@@ -1704,7 +1704,7 @@ App.registerGame({
         const del = s.delivery;
         box.innerHTML = `<div class="stFun">
           <div class="stDexHd">📅 每日簽到與任務</div>
-          <div class="stRow"><span class="e">📅</span><div class="grow"><b>每日簽到</b><small>連續 ${d.streak} 天・獎勵 $${Math.min(150,60+d.streak*10)}${(d.streak+1)%7===0?"・明天連續 7 天再送 10 貓幣":""}</small></div>
+          <div class="stRow"><span class="e">📅</span><div class="grow"><b>每日簽到</b><small>連續 ${d.streak} 天・獎勵 $${Math.min(500,200+d.streak*30)}${(d.streak+1)%7===0?"・連續 7 天再送 50 貓幣":""}</small></div>
             <button data-daily-sign ${signed?"disabled":""}>${signed?"✅ 今天簽過了":"簽到領獎"}</button></div>
           ${DAILY_TASKS.map(t=>{ const n = Math.min(d.prog[t.id]||0, t.goal), done = n>=t.goal, claimed = d.claimed[t.id];
             return `<div class="stRow"><span class="e">${claimed?"✅":done?"🎁":"🎯"}</span><div class="grow"><b>${t.n}</b><small>${n}/${t.goal}・獎勵 $${t.reward}</small>
