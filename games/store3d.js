@@ -1912,8 +1912,7 @@
       [-3.75, -0.65].forEach(function (px) {
         cyl(0.045, 0.045, 2.35, sm(0x555c66, 0.5), px, topY + 1.17, D / 2 + 1.72, streetGroup, 8).castShadow = false;
       });
-      // 鄰棟建築（北＋西牆後）＋直式招牌＋騎樓柱列
-      var signs = [['早餐店', '#e67e22'], ['手搖飲', '#1abc9c'], ['藥局', '#2471a3'], ['雞排', '#c0392b'], ['書局', '#6c3483'], ['麵店', '#b7950b']];
+      // 鄰棟建築（北＋西牆後）＋騎樓柱列（後方招牌已全數移除）
       var bCols = ['#cbb59a', '#b8a6c9', '#a9c6b8', '#d9b48f', '#b5c4d6', '#d6a6a6'];
       var si = 0;
       function building(x, z, w, d, h, rotY) {
@@ -1927,11 +1926,7 @@
         for (var px = -w / 2 + 0.5; px <= w / 2 - 0.4; px += 1.9)
           cyl(0.14, 0.14, 2.9, sm(0xd9cfbc, 0.9), px, 1.45, d / 2 + 0.85, g, 10).castShadow = false;
         sbox(w, 0.22, 1.15, sm(0xb9ac97, 0.9), 0, 3.0, d / 2 + 0.55, g);
-        var sg = signs[si % signs.length]; si++;
-        var sign = new THREE.Mesh(new THREE.BoxGeometry(0.72, 3.1, 0.16),
-          new THREE.MeshBasicMaterial({ map: vsignTex(sg[0], sg[1]) }));
-        sign.position.set(w / 2 - 0.75, 4.6, d / 2 + 0.35);
-        g.add(sign);
+        si++;
         return g;
       }
       building(-W / 2 + 2.2, -D / 2 - 3.4, 7.5, 4.2, 10.5, 0);
