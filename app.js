@@ -1058,7 +1058,7 @@ const App = (function(){
 
 
   // ---------- 定位分享（update_116）：雙方同意才看得到，開著小窩才即時更新 ----------
-  const LOC = { ok:false, mine:null, rows:{}, myPos:null, watchId:null, lastWrite:0, lastPos:null, booted:false };
+  const LOC = { ok:false, mine:null, rows:{}, myPos:null, watchId:null, lastWrite:0, lastPos:null, booted:false, denied:false };
   const locDistM = (a, b) => { const R=6371000, rad=x=>x*Math.PI/180, dLa=rad(b.lat-a.lat), dLn=rad(b.lng-a.lng);
     const h=Math.sin(dLa/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
   const locDistTxt = m => m < 1000 ? `約 ${Math.max(10, Math.round(m/10)*10)} 公尺` : `約 ${(m/1000).toFixed(1)} 公里`;
@@ -1094,12 +1094,14 @@ const App = (function(){
     if(!navigator.geolocation){ toast("這個瀏覽器不支援定位喔"); return Promise.resolve(false); }
     return new Promise(res => {
       navigator.geolocation.getCurrentPosition(async pos => {
-        LOC.lastWrite = 0; LOC.lastPos = null;
+        LOC.denied = false; LOC.lastWrite = 0; LOC.lastPos = null;
         await locOnPos(pos); locStartWatch();
         toast("📍 定位分享開啟了，ta 看得到你在哪（開著小窩才會即時更新）", 4500);
         locPaint(); res(true);
-      }, () => { toast("定位權限被拒絕了，要到手機的瀏覽器設定裡允許定位喔", 5000); res(false); },
-      { enableHighAccuracy:true, timeout:15000 });
+      }, err => { LOC.denied = !!(err && err.code === 1); locPaint();
+        toast(LOC.denied ? "定位權限被拒絕了，點「重新詢問定位」會再發一次詢問；如果手機不再跳詢問，要到設定裡允許定位喔"
+                         : "定位失敗了，點按鈕會再重新詢問一次喔", 5500); res(false); },
+      { enableHighAccuracy:true, timeout:15000, maximumAge:0 }); // 每次點按鈕都直接重新發定位請求，不用快取位置
     });
   }
   async function locDisable(){
@@ -1123,7 +1125,7 @@ const App = (function(){
       body = `<div class="locCx"><b>📍 我們在哪</b><i>${esc(p.name)} 還沒開啟定位分享</i></div>`;
     }
     if(mineOn && !(pr && pr.sharing && pr.lat != null)) body += `<button class="btn mint locMapB" id="locMapB">開啟地圖</button>`;
-    if(!mineOn) body += `<button class="btn locOnB" id="locOnB">開啟我的定位分享</button>`;
+    if(!mineOn) body += `<button class="btn locOnB" id="locOnB">${LOC.denied ? "📍 重新詢問定位並開啟分享" : "開啟我的定位分享"}</button>`;
     return `<div class="box locCard" id="locCard">${body}</div>`;
   }
 
@@ -1227,7 +1229,7 @@ const App = (function(){
     const g = themOn ? pr : (mineOn && LOC.myPos ? LOC.myPos : null);
     box.innerHTML = `<div class="lmInfoT"><b>${main}</b>${sub ? `<i>${sub}</i>` : ""}<em>${mineOn ? "我的分享：開" : "我的分享：關"}${p ? "・" + esc(p.name) + "：" + (themOn ? "開" : "關") : ""}</em></div>`
       + (g ? `<a class="btn sub lmG" href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener">用 Google 地圖開啟</a>` : "")
-      + (!mineOn ? `<button class="btn mint lmG" id="lmOn">開啟我的定位分享</button>` : "");
+      + (!mineOn ? `<button class="btn mint lmG" id="lmOn">${LOC.denied ? "📍 重新詢問定位並開啟分享" : "開啟我的定位分享"}</button>` : "");
     const on = $("lmOn"); if(on) on.addEventListener("click", async ()=>{ SFX.tap(); on.disabled = true; await locEnable(); lmFit(); lmDraw(); lmInfo(); }); }
   function locMapSync(){ if(route !== "locmap" || !$("lmMap")) return; lmDraw(); lmInfo(); }
   function viewLocMap(v){
@@ -4137,7 +4139,9 @@ const App = (function(){
     o.querySelector(".hsX").addEventListener("click", close);
     wxLoad(o.querySelector("#wxBody"));
   }
-  function wxMsg(body, html){ body.innerHTML = html; const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body)); }
+  function wxMsg(body, html){ body.innerHTML = html;
+    const b = body.querySelector("#wxRetry"); if(b) b.addEventListener("click", ()=>wxLoad(body, true));
+    const r = body.querySelector("#wxReask"); if(r) r.addEventListener("click", ()=>wxLoad(body, true)); } // 點了直接重新發定位詢問
   // 備援天氣來源（met.no）：Open-Meteo 限流/失敗時自動切換，轉成同一種格式給 wxHtml
   async function wxMet(la, lo){
     const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+la).toFixed(3)}&lon=${(+lo).toFixed(3)}`);
@@ -4191,22 +4195,30 @@ const App = (function(){
       wxMsg(body, wxHtml(d, note)); refreshTiles();
     }catch(e){ if(body.isConnected) wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">天氣抓不到，檢查一下網路再試一次 🥺</div><button class="btn" id="wxRetry">再試一次</button>`); }
   }
-  function wxLoad(body){
+  function wxLoad(body, reask){
     if(!body || !body.isConnected) return;
-    wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">📍 定位中…</div>`);
+    wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">📍 ${reask ? "重新詢問定位中…" : "定位中…"}</div>`);
     // 定位分享已經知道的位置（記憶體裡，不另外存）：即時定位失敗/逾時就退回用它，天氣才不會整個壞掉
     const known = (LOC.myPos && LOC.myPos.lat != null) ? LOC.myPos
       : (LOC.mine && LOC.mine.lat != null) ? { lat:LOC.mine.lat, lng:LOC.mine.lng } : null;
     const fallback = err => {
       if(!body.isConnected) return;
-      if(known){ wxFetch(body, known.lat, known.lng, "即時定位沒成功，先用定位分享的位置抓天氣"); return; }
+      if(known && !reask){ wxFetch(body, known.lat, known.lng, "即時定位沒成功，先用定位分享的位置抓天氣"); return; }
       const denied = err && err.code === 1, timeout = err && err.code === 3;
       wxMsg(body, `<div class="wxHd">🌤️ 天氣預報</div><div class="wxWait">${denied
-        ? "需要開啟定位才能看天氣 📍<br>iPhone：設定 → 隱私權與安全性 → 定位服務 → Safari 網站（或喵喵小窩）→ 使用 App 期間，並開啟「精確位置」，再回來點一次"
-        : timeout ? "定位等太久了 📍<br>到訊號比較好的地方（或開啟 Wi-Fi）再試一次"
-        : "定位失敗了，再試一次看看 🥺"}</div><button class="btn" id="wxRetry">再試一次</button>`);
+        ? "需要開啟定位才能看天氣 📍<br>點下面按鈕會直接再發一次定位詢問；如果手機不再跳詢問（之前按了不允許），要到 iPhone：設定 → 隱私權與安全性 → 定位服務 → Safari 網站（或喵喵小窩）→ 使用 App 期間，並開啟「精確位置」，再回來點按鈕"
+        : timeout ? "定位等太久了 📍<br>到訊號比較好的地方（或開啟 Wi-Fi），點下面按鈕重新詢問"
+        : "定位失敗了，點下面按鈕重新詢問看看 🥺"}</div><button class="btn" id="wxReask">📍 重新詢問定位</button>`);
     };
     if(!navigator.geolocation){ fallback(null); return; }
+    // 重新詢問：使用者點按鈕的當下直接發新的定位請求（maximumAge:0 不用快取），系統還沒永久拒絕就會再跳詢問
+    if(reask){
+      navigator.geolocation.getCurrentPosition(
+        pos => wxFetch(body, pos.coords.latitude, pos.coords.longitude),
+        err => fallback(err),
+        { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+      return;
+    }
     // 先低精度＋可用半小時內的快取位置（快、成功率高）；失敗再高精度重試一次，最後才退回已知位置
     navigator.geolocation.getCurrentPosition(
       pos => wxFetch(body, pos.coords.latitude, pos.coords.longitude),
@@ -4240,7 +4252,7 @@ const App = (function(){
       <div class="wxNow"><span class="wxNowI">${info[0]}</span><span class="wxNowT"><b>${Math.round(c.temperature_2m)}°C</b><i>${info[1]}・體感 ${Math.round(c.apparent_temperature)}°C</i><i>💧 濕度 ${c.relative_humidity_2m}%・🌬️ 風速 ${Math.round(c.wind_speed_10m)} km/h</i></span></div>
       <div class="wxSub">未來 24 小時</div><div class="wxHours">${hours.join("")}</div>
       <div class="wxSub">未來 7 天</div>${days}
-      <div class="wxFoot">${note ? esc(note) + "<br>" : ""}定位只用來抓天氣，不會另外存起來也不會分享給對方</div>`;
+      <div class="wxFoot">${note ? esc(note) + "<br>" : ""}定位只用來抓天氣，不會另外存起來也不會分享給對方<br><button class="btn" id="wxReask" style="margin-top:8px">📍 重新詢問定位</button></div>`;
   }
   // ---- home box helper ----
   function refreshHomeBox(id, html, bind){
