@@ -5825,3 +5825,8 @@ body:has(.careModal){overflow:hidden}
 .spThank small{display:block;color:#7a5a52;margin-top:2px}
 .spFoot{margin-top:14px;text-align:center;font-size:12.5px;color:#7a5a52;line-height:1.6}
 .spLoad{padding:28px;text-align:center;color:#4a2c2a}
+
+.spRewards .spRwWide{grid-column:1/-1}
+.spRewards .spRwPh{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.spRewards .spRwPh svg{width:100%;height:auto;display:block}
+@media (max-width:420px){.spRewards .spRwPh{grid-template-columns:repeat(3,1fr)}}

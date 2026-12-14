@@ -3477,10 +3477,10 @@ const App = (function(){
   const SPON = { tier: 0, amount: 0, ok: false, badges: {} };
   const SP_TIERS = [
     { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章", badge:"🐟 支持者徽章" },
-    { tier:2, amt:299, icon:"🌸", name:"櫻花贊助者", hot:true, desc:"限定貓「櫻花喵」＋櫻花徽章＋名字粉框", badge:"🌸 櫻花徽章" },
-    { tier:3, amt:599, icon:"👑", name:"小窩守護者", desc:"限定貓「皇冠喵」＋金色徽章＋專屬帽子＋感謝名單", badge:"👑 金色徽章" },
+    { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河守護喵」＋星河徽章＋名字星框", badge:"🌌 星河徽章" },
+    { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋火焰徽章＋專屬帽子＋感謝名單", badge:"🔥 火焰徽章" },
   ];
-  const spBadge = uid => { const t = uid === me.uid ? SPON.tier : SPON.badges[uid]; return t ? ["","🐟","🌸","👑"][t] || "" : ""; };
+  const spBadge = uid => { const t = uid === me.uid ? SPON.tier : SPON.badges[uid]; return t ? ["","🐟","🌌","🔥"][t] || "" : ""; };
   async function spLoad(){
     try{ const r = await B.rpc("sponsor_me"); SPON.tier = (r && +r.tier) || 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
     try{ const uids = members.map(m => m.user_id); const r = await B.rpc("sponsor_badges", { p_uids: uids });
@@ -3517,9 +3517,9 @@ const App = (function(){
         : `<div class="spSoon">🚧 贊助方式即將開放<br><small>負責人還在設定收款方式，好了會在這裡顯示，謝謝你的心意 💖</small></div>`}
         <h4>🏅 回饋一覽</h4>
         <div class="spRewards">
-          <div><span class="spRwCat">${sprite("spSakura","happy")}${sprite("spCrown","happy")}</span><b>贊助限定貓</b><i>櫻花喵／皇冠喵，只送不賣戰力</i></div>
+          <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>鳳凰喵六款（NT$699 全解鎖）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。NT$399 另有銀河守護喵。</i></div>
           <div><span>🏅</span><b>支持者徽章</b><i>名字旁顯示徽章</i></div>
-          <div><span>🎩</span><b>專屬外觀</b><i>守護者禮帽與名字粉框</i></div>
+          <div><span>🎩</span><b>專屬外觀</b><i>守護者禮帽（699）與名字星框（399）</i></div>
           <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）</i></div>
         </div>
         ${thanks.length ? `<h4>💌 感謝名單</h4><div class="spThanks">${thanks.slice(-30).reverse().map(t => `<div class="spThank"><b>${esc(t.name||"匿名喵友")}</b>${t.wish?`<i>「${esc(t.wish)}」</i>`:""}${t.reply?`<small>${esc(t.reply)}</small>`:""}</div>`).join("")}</div>` : ""}
@@ -3556,8 +3556,7 @@ const App = (function(){
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
     Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
-    if(SPON.tier >= 2 || PC.cats) out.push("spSakura");
-    if(SPON.tier >= 3 || PC.cats) out.push("spCrown");
+    if(SPON.tier >= 3 || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
   }
@@ -5392,7 +5391,7 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
-      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓「櫻花喵／皇冠喵」、支持者徽章與感謝名單。</div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
+      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$399 銀河守護喵／NT$699 鳳凰喵六款全解鎖任選）、支持者徽章與感謝名單。</div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
@@ -5413,7 +5412,7 @@ const App = (function(){
         + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
             : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "")
-        + Pix.SP_IDS.map((c, i) => (SPON.tier >= i + 2 || PC.cats || pick === c)
+        + Pix.SP_IDS.map(c => (SPON.tier >= Pix.SP_TIER[c] || PC.cats || pick === c)
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${CNAME[c]}</i></button>`
             : `<button class="svPk lock" data-sp="1">${sprite(c,"normal")}<i>贊助限定</i></button>`).join("");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawHat==="function") drawHat(); if(typeof drawOutfit==="function") drawOutfit();}));

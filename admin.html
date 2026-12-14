@@ -643,7 +643,7 @@ async function loadFb() {
 if (KEY) { $("key").value = KEY; enter(); }
 
 // ---- 贊助（update_128）：收款方式設定＋回饋發放＋感謝名單 ----
-const SP_TIERS = [[1,"🐟 小魚乾支持者 NT$99（徽章）"],[2,"🌸 櫻花贊助者 NT$299（櫻花喵＋櫻花徽章）"],[3,"👑 小窩守護者 NT$599（皇冠喵＋金徽章＋專屬帽子＋感謝名單）"]];
+const SP_TIERS = [[1,"🐟 小魚乾支持者 NT$99（徽章）"],[2,"🌌 銀河守護者 NT$399（銀河守護喵＋星河徽章）"],[3,"🔥 鳳凰守護者 NT$699（鳳凰喵六款全解鎖任選＋火焰徽章＋專屬帽子＋感謝名單）"]];
 async function loadSponsor(){
   const el = $("v-sponsor"); el.innerHTML = '<div class="box">讀取中…</div>';
   let d;
@@ -662,7 +662,7 @@ async function loadSponsor(){
     <div id="spPayList">${(d.pay||[]).map(payRow).join("")}</div>
     <div id="spPayNew">${payRow({label:"",is_on:true,sort:(d.pay||[]).length})}</div></div>
   <div class="box"><b>🎁 發放贊助回饋</b>
-    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓、帽子多一頂守護者禮帽，名字旁有徽章。</p>
+    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓（699 六隻鳳凰全解鎖、玩家自己選）、帽子多一頂守護者禮帽，名字旁有徽章。</p>
     <div class="row"><input id="spCode" placeholder="邀請碼" style="width:110px"><input id="spName" placeholder="玩家暱稱" style="width:130px">
     <select id="spTier">${SP_TIERS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
     <input id="spAmount" type="number" placeholder="金額（自訂填）" style="width:120px"></div>

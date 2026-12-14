@@ -346,14 +346,27 @@ function q2Mark(c, rows){
   if(c==="q2gold"){ [[10,3],[11,3],[9,4],[12,4],[9,5],[12,5],[10,6],[11,6]].forEach(([x,y])=>put(x,y,'G')); put(10,4,'L'); put(11,4,'L'); put(10,5,'L'); put(11,5,'L'); }
   return rows.map(r=>r.join(''));
 }
-// ---- 贊助限定貓（update_128）：櫻花喵（NT$299）／皇冠喵（NT$599），後台發放 ----
-const SP_IDS = ["spSakura","spCrown"];
+// ---- 贊助限定貓（update_128）：銀河守護喵（NT$399，造型挑選中）／鳳凰喵六款（NT$699 全解鎖任選），後台發放 ----
+// 鳳凰六款照參考圖 sponsor-phoenix-sample.png 的畫法：四層羽翼剪影＋羽軸分隔＋長尾羽眼斑＋頭冠羽，
+// 每款專屬動畫（拍翅／火星／聖光／盤旋／星塵／小翅膀，SMIL 自帶動畫、不用 CSS）。
+const PH_IDS = ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"];
+const PH_NAMES = {spPh1:"烈焰鳳凰喵",spPh2:"涅槃黑焰喵",spPh3:"金羽聖凰喵",spPh4:"蒼焰鳳凰喵",spPh5:"紫焰幻凰喵",spPh6:"幼鳳寶寶喵"};
+const SP_IDS = PH_IDS.slice();   // 銀河守護喵造型定案後再加入
+const SP_TIER = {spPh1:3, spPh2:3, spPh3:3, spPh4:3, spPh5:3, spPh6:3};   // 哪一級解鎖
+// 鳳凰配色：O/Y/S/D/P/E/B/N/M/W 同一般貓；1 深色描邊、2~5 羽翼四層、6 金、7 眼斑、8 粒子、9 太陽環
 const SP_PAL = {
   spSakura:{O:'#7a4048',Y:'#ffe3ec',S:'#f7b8cc',D:'#f2a0ba',P:'#ff9eb8',E:'#2b1d18',H:'#ffffff',B:'#ff8fab',N:'#e8798a',M:'#7a4048',W:'#fffafc',K:'#ff6f91',T:'#7fc4ff',F:'#ff8fab',f:'#ffc2d4',G:'#58b368'},
-  spCrown:{O:'#6b4a22',Y:'#fff3d6',S:'#f2d9a0',D:'#e8c47a',P:'#ffb3c6',E:'#4a3310',H:'#ffffff',B:'#f0a08a',N:'#d96a4a',M:'#6b4a22',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff',G:'#ffd45c',g:'#e8a83a',R:'#ff5a7a',U:'#7fc4ff'},
+  spPh1:{O:'#5a2e1e',Y:'#f7c98b',S:'#e08a4c',D:'#c96f35',P:'#f2a1ae',E:'#3a1c10',H:'#ffffff',B:'#f59aa6',N:'#d95f4b',M:'#5a2e1e',W:'#fff3df',K:'#ec5f7e',T:'#7fc4ff','1':'#6e1f12','2':'#b3271e','3':'#e85d1f','4':'#f59a23','5':'#ffd23f','6':'#ffe27a','7':'#2a9d8f','8':'#ffb347'},
+  spPh2:{O:'#17121a',Y:'#4a4048',S:'#332b36',D:'#2a232e',P:'#e89aa8',E:'#ffd23f',H:'#fff6c8',B:'#c9707f',N:'#e8798a',M:'#9a92a8',W:'#6e5a52',K:'#ec5f7e',T:'#7fc4ff','1':'#120d14','2':'#2b2126','3':'#7a1e16','4':'#c73e1d','5':'#ff9a3d','6':'#ffb347','7':'#ffd23f','8':'#ff7a3d'},
+  spPh3:{O:'#7a5a2e',Y:'#fff6e8',S:'#f2d8a8',D:'#e3bc7e',P:'#f6b2bf',E:'#6b4210',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#7a5a2e',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff','1':'#8a6420','2':'#d99a26','3':'#f2bc3f','4':'#ffd968','5':'#fff3c4','6':'#fff0a8','7':'#e8798a','8':'#ffe9a8','9':'#f7b733'},
+  spPh4:{O:'#2e4a63',Y:'#dceef7',S:'#a8c8e0',D:'#7fa8c9',P:'#f2b1bc',E:'#14486b',H:'#ffffff',B:'#a8d8ea',N:'#5a8ab0',M:'#2e4a63',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff','1':'#123a52','2':'#14507a','3':'#1a7fa8','4':'#2ec4b6','5':'#a8f0e8','6':'#c8f7f0','7':'#ffd23f','8':'#7fe8dc'},
+  spPh5:{O:'#4a2e63',Y:'#e8d8f7',S:'#c3a3e0',D:'#a37fc9',P:'#ffb3d9',E:'#4a1c6b',H:'#ffffff',B:'#f2a1d9',N:'#c95fa8',M:'#4a2e63',W:'#fdf4ff',K:'#ec5f7e',T:'#7fc4ff','1':'#34124a','2':'#5a1e8a','3':'#8a2eb8','4':'#c94fd9','5':'#ff9ae0','6':'#ffd6f2','7':'#7fe8dc','8':'#e8a8ff'},
+  spPh6:{O:'#6b3f2a',Y:'#ffe3b8',S:'#f2b47c',D:'#e08a4c',P:'#ffb3c2',E:'#3a2410',H:'#ffffff',B:'#ff9eb0',N:'#e8798a',M:'#6b3f2a',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff','1':'#7a3a1e','2':'#e85d1f','3':'#f59a23','4':'#ffb84d','5':'#ffe27a','6':'#fff0a8','7':'#2a9d8f','8':'#ffd23f'},
 };
-CNAME.spSakura = "櫻花喵"; CNAME.spCrown = "皇冠喵";
+CNAME.spSakura = "櫻花喵"; PH_IDS.forEach(id => { CNAME[id] = PH_NAMES[id]; });
+CNAME.spCrown = "烈焰鳳凰喵";   // 舊版皇冠喵 id 相容（sprite 會轉成 spPh1）
 const isSp = c => SP_IDS.includes(c);
+const isPh = c => PH_IDS.includes(c);
 function spMark(c, rows, kind){
   rows = rows.map(r=>[...r]);
   const put=(x,y,ch)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]=ch; };
@@ -364,14 +377,97 @@ function spMark(c, rows, kind){
     [[5,13],[15,14],[7,16],[14,11]].forEach(([x,y])=>{ if(!lie) put(x,y,'F'); });
     if(lie) [[4,5],[12,6]].forEach(([x,y])=>put(x,y,'F'));
   }
-  if(c==="spCrown"){ // 金色項圈＋寶石（皇冠在 sprite 疊帽子圖，趴著也看得到）
-    if(!lie){ const fp=(x,y,ch)=>{ if(rows[y] && rows[y][x]!==undefined) rows[y][x]=ch; };
-      [[7,0],[10,0],[13,0]].forEach(([x,y])=>fp(x,y,'G'));
-      for(let x=7;x<=13;x++){ fp(x,1,'G'); fp(x,2,'g'); } fp(10,1,'R'); fp(8,1,'U'); fp(12,1,'R');
-      for(let x=6;x<=14;x++) put(x,12,'G'); put(10,13,'R'); put(9,13,'g'); put(11,13,'g'); }
-    else { for(let x=3;x<=10;x++) put(x,7,'G'); }
+  if(isPh(c)){ // 額頭火焰印記＋胸口寶石；幼鳳寶寶大眼睛
+    const fx = kind==="curl"?6:kind==="loaf"?18:10, fy = lie?3:3;
+    [[0,-1,'5'],[-1,0,'4'],[0,0,'5'],[1,0,'4'],[0,1,'3']].forEach(([dx,dy,ch])=>put(fx+dx,fy+dy,ch));
+    if(!lie){ put(10,14,'6'); put(9,15,'6'); put(10,15,'7'); put(11,15,'6'); put(10,16,'6'); }
+    if(c==="spPh6" && !lie){ [4,14].forEach(ex=>{ for(let dy=0;dy<3;dy++) for(let dx=0;dx<3;dx++) put(ex+dx,5+dy,'E'); put(ex,5,'H'); put(ex+2,7,'H'); }); }
   }
   return rows.map(r=>r.join(''));
+}
+// ---- 鳳凰翅膀／尾羽／冠羽（照參考圖幾何，SVG 多邊形疊在貓身後）----
+const PH_WING = [[0,2],[2,-5],[6,-11],[11,-15],[17,-17],[20,-14],[15,-10],[20,-7],[15,-3],[19,1],[13,3],[15,8],[9,7],[10,11],[4,9],[1,6]];
+function phFeather(bx, by, ang, len, wid, col, dark, light, curve){
+  const a = ang * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx;
+  const pt = (t, off) => { const cx = bx + dx*len*t + px*(curve||0)*Math.sin(t*Math.PI)*len*.18,
+      cy = by + dy*len*t + py*(curve||0)*Math.sin(t*Math.PI)*len*.18,
+      w = t >= 1 ? .01 : wid * Math.pow(Math.sin(Math.PI*Math.min(1,.12+t*.95)), .75) * (1-t*.25);
+    return [(cx+px*(w+off)).toFixed(2), (cy+py*(w+off)).toFixed(2), (cx-px*(w-off)).toFixed(2), (cy-py*(w-off)).toFixed(2)]; };
+  const poly = (off, fill) => { const L = [], R = []; for(let i=0;i<=10;i++){ const q = pt(i/10, off); L.push(q[0]+","+q[1]); R.unshift(q[2]+","+q[3]); }
+    return `<polygon points="${L.concat(R).join(" ")}" fill="${fill}"/>`; };
+  const tipL = [], tipR = []; [.8,.9,1].forEach(t => { const q = pt(t, -.12); tipL.push(q[0]+","+q[1]); tipR.unshift(q[2]+","+q[3]); });
+  const vein = []; for(let i=0;i<=8;i++){ const t = i/8*.92;
+    vein.push((bx+dx*len*t+px*(curve||0)*Math.sin(t*Math.PI)*len*.18).toFixed(2)+","+(by+dy*len*t+py*(curve||0)*Math.sin(t*Math.PI)*len*.18).toFixed(2)); }
+  return poly(.45, dark) + poly(0, col) + `<polygon points="${tipL.concat(tipR).join(" ")}" fill="${light}"/>`
+    + `<polyline points="${vein.join(" ")}" fill="none" stroke="${dark}" stroke-width=".45" opacity=".55"/>`;
+}
+function phWing(side, sx, sy, pal, scale, dur){
+  const xf = (pts, sc, ox, oy) => pts.map(([x,y]) => (side*(x*sc*scale+ox)).toFixed(2)+","+(y*sc*scale+oy).toFixed(2)).join(" ");
+  let g = `<g transform="translate(${sx} ${sy})"><g>`
+    + `<animateTransform attributeName="transform" type="rotate" values="${side*-5};${side*6};${side*-5}" dur="${dur}s" repeatCount="indefinite"/>`
+    + `<polygon points="${xf(PH_WING,1.06,0,0)}" fill="${pal['1']}"/>`;
+  [[1,pal['2'],0,0],[.76,pal['3'],-.5*side,1.2],[.52,pal['4'],-1*side,2.4],[.32,pal['5'],-1.2*side,3.4]]
+    .forEach(([sc,col,ox,oy]) => { g += `<polygon points="${xf(PH_WING,sc,ox,oy)}" fill="${col}"/>`; });
+  [[15,-10],[15,-3],[13,3]].forEach(n => { g += `<polyline points="${xf([[3,-1],n],1,0,0)}" fill="none" stroke="${pal['1']}" stroke-width=".5" opacity=".6"/>`; });
+  return g + "</g></g>";
+}
+function phTail(cx, cy, pal, scale, n, dur){
+  let g = `<g><animateTransform attributeName="transform" type="rotate" values="-3 ${cx} ${cy};3 ${cx} ${cy};-3 ${cx} ${cy}" dur="${dur}s" repeatCount="indefinite"/>`;
+  for(let i=0;i<n;i++){ const t = n===1 ? 0 : (i/(n-1)-.5)*2, ang = 90 + t*64, len = (16-Math.abs(t)*2.5)*scale;
+    const col = [pal['2'],pal['3'],pal['4']][i%3], bx = cx + t*6.5*scale, by = cy - Math.abs(t)*.8;
+    g += phFeather(bx, by, ang, len, 2*scale, col, pal['1'], pal['5'], -t*.5);
+    const a = ang*Math.PI/180, tx = bx + Math.cos(a)*len*.86, ty = by + Math.sin(a)*len*.86;
+    g += `<rect x="${(tx-1).toFixed(2)}" y="${(ty-1).toFixed(2)}" width="2" height="2" fill="${pal['6']}"/><rect x="${(tx-.4).toFixed(2)}" y="${(ty-.4).toFixed(2)}" width=".8" height=".8" fill="${pal['7']}"/>`; }
+  return g + "</g>";
+}
+function phCrest(cx, cy, pal, scale, n){
+  let g = "";
+  for(let i=0;i<n;i++){ const t = n===1 ? 0 : (i/(n-1)-.5)*2, ang = -90 + t*46, len = (8.5-Math.abs(t)*2.2)*scale;
+    const col = [pal['4'],pal['3'],pal['5'],pal['3'],pal['4']][i%5], bx = cx + t*3.4*scale, by = cy + Math.abs(t)*1.4;
+    g += phFeather(bx, by, ang, len, 1.35*scale, col, pal['1'], pal['6'], t*.4);
+    const a = ang*Math.PI/180, tx = bx + Math.cos(a)*len, ty = by + Math.sin(a)*len;
+    g += `<circle cx="${tx.toFixed(2)}" cy="${ty.toFixed(2)}" r="1.05" fill="${pal['6']}"/>`; }
+  return g;
+}
+function phParticles(cx, cy, pal, mode){
+  // mode: rise 火星上升／fall 聖光飄落／orbit 盤旋／twinkle 明滅
+  const spots = [[-19,-6],[-14,4],[18,-8],[15,6],[-8,-13],[9,-14],[20,14],[-20,13]];
+  return spots.map(([ox,oy],i) => {
+    const x = cx+ox, y = cy+oy, col = i%4 ? pal['8'] : pal['6'], d = (1.6 + i*.37).toFixed(2), b = (-i*.53).toFixed(2);
+    let anim = "";
+    if(mode === "fall") anim = `<animateTransform attributeName="transform" type="translate" values="0 -3;0 5;0 -3" dur="${d}s" begin="${b}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".2;1;.2" dur="${d}s" begin="${b}s" repeatCount="indefinite"/>`;
+    else if(mode === "orbit") anim = `<animateTransform attributeName="transform" type="rotate" values="0 ${cx} ${cy};360 ${cx} ${cy}" dur="${(5+i*.8).toFixed(2)}s" begin="${b}s" repeatCount="indefinite"/>`;
+    else if(mode === "twinkle") anim = `<animate attributeName="opacity" values=".15;1;.15" dur="${d}s" begin="${b}s" repeatCount="indefinite"/>`;
+    else anim = `<animateTransform attributeName="transform" type="translate" values="0 4;0 -5;0 4" dur="${d}s" begin="${b}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".2;1;.2" dur="${d}s" begin="${b}s" repeatCount="indefinite"/>`;
+    return `<g>${anim}<path d="M${x} ${y-1.3}L${x+.45} ${y-.45}L${x+1.3} ${y}L${x+.45} ${y+.45}L${x} ${y+1.3}L${x-.45} ${y+.45}L${x-1.3} ${y}L${x-.45} ${y-.45}Z" fill="${col}"/></g>`;
+  }).join("");
+}
+const PH_ANIM = {spPh1:{wing:1.5,tail:2.6,part:"rise"}, spPh2:{wing:1.9,tail:2.2,part:"rise"},
+  spPh3:{wing:3.4,tail:4.2,part:"fall"}, spPh4:{wing:2.8,tail:3.6,part:"orbit"},
+  spPh5:{wing:2.4,tail:3,part:"twinkle"}, spPh6:{wing:.95,tail:1.6,part:"rise"}};
+function phoenixOverlay(svg, c, kind){
+  const pal = SP_PAL[c], baby = c === "spPh6", an = PH_ANIM[c];
+  const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
+  // 錨點：坐姿中心 12.5；趴姿頭在右、捲姿頭在左（翅膀收小一點、尾羽縮短）
+  const A = lie ? {cx:15, head:20.5, shY:10.5, shX:5.5, tailY:14, crestY:5, ws:.58, ts:.5, vb:"-3 -5 36 36"}
+    : curl ? {cx:13.5, head:8.5, shY:9.5, shX:5.5, tailY:13, crestY:5, ws:.58, ts:.5, vb:"-4.5 -5 36 36"}
+    : {cx:12.5, head:12.5, shY:15, shX:8, tailY:20, crestY:4.5, ws:baby?.6:.82, ts:baby?.5:.82, vb:"-11.5 -10 48 48"};
+  let back = "";
+  if(c === "spPh3" && !lie && !curl) back += `<circle cx="${A.cx}" cy="11" r="16.5" fill="none" stroke="${pal['9']}" stroke-width="2.2" opacity=".9"><animate attributeName="opacity" values=".55;.95;.55" dur="3.4s" repeatCount="indefinite"/></circle>`
+    + `<circle cx="${A.cx}" cy="11" r="14.2" fill="none" stroke="${pal['4']}" stroke-width="1.1" opacity=".8"/>`;
+  if(c === "spPh2" && !lie && !curl){ for(let i=0;i<5;i++){ const bx = A.cx-11+i*5.5;
+      back += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.6;0 0" dur="${(0.9+i*.17).toFixed(2)}s" begin="${(-i*.31).toFixed(2)}s" repeatCount="indefinite"/>`
+        + phFeather(bx, 36, -90+(i-2)*10, 8+(i%3)*2, 2, i%2 ? pal['4'] : pal['3'], pal['1'], pal['5']) + "</g>"; } }
+  back += phTail(A.cx, A.tailY, pal, A.ts, baby ? 3 : 5, an.tail);
+  back += phWing(-1, A.cx-A.shX, A.shY, pal, A.ws, an.wing) + phWing(1, A.cx+A.shX, A.shY, pal, A.ws, an.wing);
+  back += phCrest(A.head, A.crestY, pal, baby ? .5 : lie||curl ? .45 : .68, baby ? 3 : 5);
+  let front = phParticles(A.cx, lie||curl ? 9 : 12, pal, an.part);
+  if(baby && !lie && !curl) front += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -.7;0 0" dur="1.6s" repeatCount="indefinite"/>`
+    + `<polygon points="3.5,26 5.5,22 8.5,25 11.5,22 14.5,25 17.5,22 21.5,26 20.5,31 16.5,33 8.5,33 4.5,31" fill="#fff6e8" stroke="${pal['1']}" stroke-width=".7"/>`
+    + [[7.5,28.5],[15.5,30],[19.5,27.5]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.05" fill="${pal['4']}"/>`).join("") + "</g>";
+  svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${A.vb}"`);
+  const gt = svg.indexOf(">");
+  return svg.slice(0, gt+1) + back + svg.slice(gt+1).replace(/<\/svg>\s*$/, front + "</svg>");
 }
 const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS, Q2_IDS, SP_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
 const PC_YS = [["#efe3d3","#d7c3a8"],["#ffc68c","#f0a060"],["#c9ccd8","#a3a7b9"],["#ffffff","#e4e0ea"],["#a8775e","#8a5e48"],["#4a4452","#37323e"],["#e8c9a0","#b98d5c"],["#ffd6c8","#f4aa96"],["#fff0b0","#efd36c"],["#cdeedd","#9fd5bc"],["#d2e6fb","#9fc4ec"],["#e2d8f6","#bcaee6"]];
@@ -448,6 +544,7 @@ function propAnchor(c, vb, kind){
   else if(isBd(c)){ cx = .50; bottom = .97; s = W / 26; }
   else if(isQn(c)){ cx = .50; bottom = .96; s = W / 28; }
   else if(c === "pj"){ cx = .39; bottom = .84; s = W / 29; }
+  else if(isPh(c)){ cx = .5; bottom = kind === "charge" ? .72 : .8; top = .16; right = .86; s = W / 48; }
   if(kind === "charge"){ top = .22; right = c === "off" ? .80 : .94; }   // 電池放在趴著的背右上方
   if(c === "off" && (kind === "meeting" || kind === "busy")){ right = .82; top = .14; }   // 避開斷線喵右上角的 Wi-Fi
   return { cx: x0 + W * cx, bottom: y0 + H * bottom, top: y0 + H * top, right: x0 + W * right, s };
@@ -617,6 +714,7 @@ function sprite(c, kind, opts){
   if(ST_BASE[kind]){ const k0 = c + kind + (opts&&opts.hat||"") + JSON.stringify((opts&&validOutfit(opts.outfit))||{}) + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':'') + (opts&&opts.xm?'x':'');
     return cache[k0] || (cache[k0] = propOverlay(sprite(c, ST_BASE[kind], opts), c, kind)); }
   if(c === "off"){ const k2 = "off" + kind + mfK + (opts&&opts.soft?'s':'') + (opts&&opts.plain?'p':''); return cache[k2] || (cache[k2] = offSprite(kind, opts)); }
+  if(c === "spCrown") c = "spPh1";   // 舊版皇冠喵改成烈焰鳳凰喵
   c = COLORS.includes(c) || SPECIAL.includes(c) ? c : "orange";
   const xm = !!(opts && opts.xm);
   const key = c+kind+mfK+(opts&&opts.soft?'s':'')+(opts&&opts.plain?'p':'')+(xm?'x':'');
@@ -644,7 +742,8 @@ function sprite(c, kind, opts){
     if(isSp(c)) rows = spMark(c, rows, kind);
     rows = lieFace(rows, kind, mf, c==="siamese" ? 'S' : 'Y'); }
   else rows = baseSit(c, mf || kind);
-  return cache[key] = pix(rows, pal, {pad: kind==="loaf"||kind==="curl" ? 3 : 2});
+  const base = pix(rows, pal, {pad: kind==="loaf"||kind==="curl" ? 3 : 2});
+  return cache[key] = isPh(c) ? phoenixOverlay(base, c, kind) : base;
 }
 // tiny icons
 const ICON = {
@@ -720,5 +819,5 @@ ICON.cup = ["O.....O","OWWWWWO","OKKKKKO","OKWKKKO",".OKKKO.","..OKO..","...O...
 ICON.horn = ["........OO","......OOKO","....OOYYKO","OOOOYYYYKO","OKKYYYYYKO","OOOOYYYYKO","....OOYYKO","......OOKO","........OO"];
 ICON.snow = ["....O....",".O..O..O.","..O.O.O..","...OOO...","OOOOOOOOO","...OOO...","..O.O.O..",".O..O..O.","....O...."];   // 雪花（任務卡）
 ICON.yarn = ["..OOOOO..",".OKKWKKO.","OKWKKWKKO","OKKWKKWKO","OWKKWKKKO","OKWKKWKWO",".OKKWKKO.","..OOOOOO.","......OOO"];   // 毛線球
-const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, HATS, HAT_IDS, hatOverlay, OUTFITS, validOutfit, outfitOverlay, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, SP_IDS, isSp, propOverlay, ST_BASE, FACE_KINDS };
+const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, HATS, HAT_IDS, hatOverlay, OUTFITS, validOutfit, outfitOverlay, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, SP_IDS, isSp, PH_IDS, PH_NAMES, SP_TIER, isPh, propOverlay, ST_BASE, FACE_KINDS };
 if(typeof window !== "undefined") window.Pix = Pix;   // poorcat.js 用 window.Pix 判斷（const 不會自動掛上 window，沒這行乞丐貓睡著趴下分支永遠不觸發）
