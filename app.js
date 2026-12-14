@@ -3079,11 +3079,14 @@ const App = (function(){
       // 表情跟首頁場景一致：狀態牌姿勢優先（睡覺捲著、上班/吃飯等道具），眼睛依玩家選的心情（36 小時內）。
       // 自己這列用本機 moodSt（即時同步），其他人用後端回的 status/mood（update_126，含 update_125 的心情）；都沒設定維持原本愛心/開心臉
       const fb = isFam() ? "happy" : "love";
-      const cl = me ? members.map(m=>({ cat:m.cat, kind:statusFace(m.user_id, fb), mf:moodFaceOf(m.user_id) }))
+      // 服飾跟首頁一致：帽子＋配飾／眼鏡／衣服都套用。自己這列用本機 moodSt 即時顯示，
+      // 其他人用後端回的 hat/outfit（update_131）；hat="" 是玩家選不戴、null/沒回是沒選過（聖誕期間預設聖誕帽，女王維持皇冠）
+      const rankHat = m => typeof m.hat === "string" ? (Pix.HATS[m.hat] ? m.hat : null) : (xmOn() && !Pix.isQn(m.cat) ? "santa" : null);
+      const cl = me ? members.map(m=>({ cat:m.cat, kind:statusFace(m.user_id, fb), mf:moodFaceOf(m.user_id), hat:hatOf(m.user_id, m.cat), outfit:outfitOf(m.user_id) }))
                     : w.map(m=>{ const mf = (MOOD_BY[m.mood] || [])[3] || null;
-                        return { cat:m.cat, kind:STATUS_FACE[m.status] || mf || fb, mf }; });
+                        return { cat:m.cat, kind:STATUS_FACE[m.status] || mf || fb, mf, hat:rankHat(m), outfit:Pix.validOutfit(m.outfit) }; });
       const names = me ? mine.map(esc).join(sep) : w.map(m=>esc(m.name)).join(sep);
-      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.kind,{plain:true,moodFace:c.mf})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
+      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.kind,{plain:true,moodFace:c.mf,hat:c.hat,outfit:c.outfit})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
       return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc)), me ? roomTtl : x.ttl); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
     const top = (r && r.top) || [], me = r && r.mine;
