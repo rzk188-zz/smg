@@ -71,7 +71,14 @@
     B.members = async () => {
       let { data, error } = await sb.from("members").select("user_id,name,cat,created_at,last_read").eq("couple_id", B.coupleId).order("created_at");
       if (error && /last_read/.test(error.message || "")) ({ data, error } = await sb.from("members").select("user_id,name,cat,created_at").eq("couple_id", B.coupleId).order("created_at"));
-      if (error) throw error; return data || [];
+      if (error) throw error;
+      // 創立人綁定（update_136）：離開也還是原創立人，不以目前最早加入者為準。
+      // 還沒跑 SQL 時查不到欄位就忽略，前端退回舊判定。
+      try {
+        const c = await sb.from("couples").select("creator_uid,creator_name").eq("id", B.coupleId).maybeSingle();
+        if (!c.error && c.data) { B.creatorUid = c.data.creator_uid || null; B.creatorName = c.data.creator_name || null; }
+      } catch (e) {}
+      return data || [];
     };
     B.messages = async (limit = 80) => {
       const { data, error } = await sb.from("messages").select("*").eq("couple_id", B.coupleId).order("id", { ascending: false }).limit(limit);
