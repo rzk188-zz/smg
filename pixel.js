@@ -346,15 +346,17 @@ function q2Mark(c, rows){
   if(c==="q2gold"){ [[10,3],[11,3],[9,4],[12,4],[9,5],[12,5],[10,6],[11,6]].forEach(([x,y])=>put(x,y,'G')); put(10,4,'L'); put(11,4,'L'); put(10,5,'L'); put(11,5,'L'); }
   return rows.map(r=>r.join(''));
 }
-// ---- 贊助限定貓（update_128）：銀河守護喵（NT$399，造型挑選中）／鳳凰喵六款（NT$699 全解鎖任選），後台發放 ----
+// ---- 贊助限定貓（update_128）：銀河披風喵 G3（NT$399）／鳳凰喵六款（NT$699 全解鎖任選），後台發放 ----
+// 銀河披風喵照參考圖 sponsor-galaxy-sample.png G3：奶油貓＋紫色星空披風＋金色星冠＋胸口紫星＋兩側小行星，披風飄動＋星冠閃爍。
 // 鳳凰六款照參考圖 sponsor-phoenix-sample.png 的畫法：四層羽翼剪影＋羽軸分隔＋長尾羽眼斑＋頭冠羽，
 // 每款專屬動畫（拍翅／火星／聖光／盤旋／星塵／小翅膀，SMIL 自帶動畫、不用 CSS）。
 const PH_IDS = ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"];
 const PH_NAMES = {spPh1:"烈焰鳳凰喵",spPh2:"涅槃黑焰喵",spPh3:"金羽聖凰喵",spPh4:"蒼焰鳳凰喵",spPh5:"紫焰幻凰喵",spPh6:"幼鳳寶寶喵"};
-const SP_IDS = PH_IDS.slice();   // 銀河守護喵造型定案後再加入
-const SP_TIER = {spPh1:3, spPh2:3, spPh3:3, spPh4:3, spPh5:3, spPh6:3};   // 哪一級解鎖
+const SP_IDS = ["spGalaxy"].concat(PH_IDS);
+const SP_TIER = {spGalaxy:2, spPh1:3, spPh2:3, spPh3:3, spPh4:3, spPh5:3, spPh6:3};   // 哪一級解鎖
 // 鳳凰配色：O/Y/S/D/P/E/B/N/M/W 同一般貓；1 深色描邊、2~5 羽翼四層、6 金、7 眼斑、8 粒子、9 太陽環
 const SP_PAL = {
+  spGalaxy:{O:'#4a3428',Y:'#fff3df',S:'#e8cf9e',D:'#d9b878',P:'#f6b2bf',E:'#2b1d3a',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#4a3428',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff','1':'#241254','2':'#3b1f8a','3':'#5b2fc4','4':'#8a5cf0','5':'#ffd23f','6':'#d6c2ff','7':'#f28bb4','8':'#57c8d8'},
   spSakura:{O:'#7a4048',Y:'#ffe3ec',S:'#f7b8cc',D:'#f2a0ba',P:'#ff9eb8',E:'#2b1d18',H:'#ffffff',B:'#ff8fab',N:'#e8798a',M:'#7a4048',W:'#fffafc',K:'#ff6f91',T:'#7fc4ff',F:'#ff8fab',f:'#ffc2d4',G:'#58b368'},
   spPh1:{O:'#5a2e1e',Y:'#f7c98b',S:'#e08a4c',D:'#c96f35',P:'#f2a1ae',E:'#3a1c10',H:'#ffffff',B:'#f59aa6',N:'#d95f4b',M:'#5a2e1e',W:'#fff3df',K:'#ec5f7e',T:'#7fc4ff','1':'#6e1f12','2':'#b3271e','3':'#e85d1f','4':'#f59a23','5':'#ffd23f','6':'#ffe27a','7':'#2a9d8f','8':'#ffb347'},
   spPh2:{O:'#17121a',Y:'#4a4048',S:'#332b36',D:'#2a232e',P:'#e89aa8',E:'#ffd23f',H:'#fff6c8',B:'#c9707f',N:'#e8798a',M:'#9a92a8',W:'#6e5a52',K:'#ec5f7e',T:'#7fc4ff','1':'#120d14','2':'#2b2126','3':'#7a1e16','4':'#c73e1d','5':'#ff9a3d','6':'#ffb347','7':'#ffd23f','8':'#ff7a3d'},
@@ -363,7 +365,7 @@ const SP_PAL = {
   spPh5:{O:'#4a2e63',Y:'#e8d8f7',S:'#c3a3e0',D:'#a37fc9',P:'#ffb3d9',E:'#4a1c6b',H:'#ffffff',B:'#f2a1d9',N:'#c95fa8',M:'#4a2e63',W:'#fdf4ff',K:'#ec5f7e',T:'#7fc4ff','1':'#34124a','2':'#5a1e8a','3':'#8a2eb8','4':'#c94fd9','5':'#ff9ae0','6':'#ffd6f2','7':'#7fe8dc','8':'#e8a8ff'},
   spPh6:{O:'#6b3f2a',Y:'#ffe3b8',S:'#f2b47c',D:'#e08a4c',P:'#ffb3c2',E:'#3a2410',H:'#ffffff',B:'#ff9eb0',N:'#e8798a',M:'#6b3f2a',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff','1':'#7a3a1e','2':'#e85d1f','3':'#f59a23','4':'#ffb84d','5':'#ffe27a','6':'#fff0a8','7':'#2a9d8f','8':'#ffd23f'},
 };
-CNAME.spSakura = "櫻花喵"; PH_IDS.forEach(id => { CNAME[id] = PH_NAMES[id]; });
+CNAME.spGalaxy = "銀河披風喵"; CNAME.spSakura = "櫻花喵"; PH_IDS.forEach(id => { CNAME[id] = PH_NAMES[id]; });
 CNAME.spCrown = "烈焰鳳凰喵";   // 舊版皇冠喵 id 相容（sprite 會轉成 spPh1）
 const isSp = c => SP_IDS.includes(c);
 const isPh = c => PH_IDS.includes(c);
@@ -376,6 +378,11 @@ function spMark(c, rows, kind){
     [[cx,cy-1],[cx-1,cy],[cx+1,cy],[cx,cy+1]].forEach(([x,y])=>put(x,y,'F')); put(cx,cy,'f');
     [[5,13],[15,14],[7,16],[14,11]].forEach(([x,y])=>{ if(!lie) put(x,y,'F'); });
     if(lie) [[4,5],[12,6]].forEach(([x,y])=>put(x,y,'F'));
+  }
+  if(c==="spGalaxy"){ // 額頭金星＋胸口紫星
+    const fx = kind==="curl"?6:kind==="loaf"?18:10, fy = 3;
+    [[0,-1],[-1,0],[0,0],[1,0],[0,1]].forEach(([dx,dy])=>put(fx+dx,fy+dy,'5'));
+    if(!lie){ [[0,-1],[-1,0],[0,0],[1,0],[0,1]].forEach(([dx,dy])=>put(10+dx,15+dy,'3')); put(10,15,'6'); }
   }
   if(isPh(c)){ // 額頭火焰印記＋胸口寶石；幼鳳寶寶大眼睛
     const fx = kind==="curl"?6:kind==="loaf"?18:10, fy = lie?3:3;
@@ -465,6 +472,40 @@ function phoenixOverlay(svg, c, kind){
   if(baby && !lie && !curl) front += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -.7;0 0" dur="1.6s" repeatCount="indefinite"/>`
     + `<polygon points="3.5,26 5.5,22 8.5,25 11.5,22 14.5,25 17.5,22 21.5,26 20.5,31 16.5,33 8.5,33 4.5,31" fill="#fff6e8" stroke="${pal['1']}" stroke-width=".7"/>`
     + [[7.5,28.5],[15.5,30],[19.5,27.5]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.05" fill="${pal['4']}"/>`).join("") + "</g>";
+  svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${A.vb}"`);
+  const gt = svg.indexOf(">");
+  return svg.slice(0, gt+1) + back + svg.slice(gt+1).replace(/<\/svg>\s*$/, front + "</svg>");
+}
+
+// ---- 銀河披風喵 G3：星空披風（飄動）＋星冠（閃爍）＋小行星 ----
+function galaxyOverlay(svg, kind){
+  const pal = SP_PAL.spGalaxy;
+  const lie = kind === "loaf" || kind === "charge", curl = kind === "curl";
+  const A = lie ? {cx:15, head:20.5, top:6, vb:"-3 -5 36 36", s:.62}
+    : curl ? {cx:13.5, head:8.5, top:6, vb:"-4.5 -5 36 36", s:.62}
+    : {cx:12.5, head:12.5, top:7, vb:"-11.5 -10 48 48", s:1};
+  const cx=A.cx, s=A.s, top=A.top;
+  const cape=(sc,col,dy)=>{ const w=21*sc*s, h=25*sc*s;
+    const pts=[[cx-w,top+6*s+dy],[cx-w*.72,top-1*s+dy],[cx-w*.3,top+2*s+dy],[cx,top+dy],[cx+w*.3,top+2*s+dy],[cx+w*.72,top-1*s+dy],[cx+w,top+6*s+dy],[cx+w*.86,top+h*.62+dy],[cx+w*.55,top+h+dy],[cx+w*.3,top+h*.86+dy],[cx,top+h*1.04+dy],[cx-w*.3,top+h*.86+dy],[cx-w*.55,top+h+dy],[cx-w*.86,top+h*.62+dy]];
+    return `<polygon points="${pts.map(q=>q.map(v=>v.toFixed(2)).join(",")).join(" ")}" fill="${col}"/>`; };
+  const star=(x,y,r,col,d,b)=>`<g><animate attributeName="opacity" values=".55;1;.55" dur="${d}s" begin="${b}s" repeatCount="indefinite"/><path d="M${x} ${y-r}L${x+r*.32} ${y-r*.32}L${x+r} ${y}L${x+r*.32} ${y+r*.32}L${x} ${y+r}L${x-r*.32} ${y+r*.32}L${x-r} ${y}L${x-r*.32} ${y-r*.32}Z" fill="${col}"/></g>`;
+  let back = `<g><animateTransform attributeName="transform" type="rotate" values="-2.2 ${cx} ${top};2.2 ${cx} ${top};-2.2 ${cx} ${top}" dur="3.2s" repeatCount="indefinite"/>`
+    + cape(1.05,pal['1'],.7) + cape(1,pal['2'],0) + cape(.8,pal['3'],2.2*s) + cape(.56,pal['4'],4.6*s);
+  // 披風裡的星星
+  [[-16,12],[-12,22],[-17,27],[16,11],[13,23],[17,28],[-8,29],[9,30],[0,32]].forEach(([ox,oy],i)=>{
+    back += star((cx+ox*s).toFixed(2),(top+oy*s).toFixed(2),(i%3?1.5:2.1)*s,i%2?pal['6']:pal['5'],(1.8+i*.31).toFixed(2),(-i*.47).toFixed(2)); });
+  back += `</g>`;
+  // 兩側小行星（左粉、右金環）慢慢浮動
+  const planet=(x,y,r,col,ring,d)=>`<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.4;0 0" dur="${d}s" repeatCount="indefinite"/><ellipse cx="${x}" cy="${y}" rx="${r*1.9}" ry="${r*.55}" fill="none" stroke="${ring}" stroke-width="${1.1*s}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/><circle cx="${x-r*.35}" cy="${y-r*.3}" r="${r*.28}" fill="${pal['6']}" opacity=".8"/></g>`;
+  if(!lie && !curl) back += planet(cx-19.5,9,2.6,pal['7'],pal['6'],3.6) + planet(cx+19.5,7,2.2,pal['8'],pal['5'],2.9);
+  // 金色星冠：三顆星＋底座，閃爍
+  let front = "";
+  const hy = lie||curl ? 1.2 : .6, hx = A.head;
+  front += `<g><animate attributeName="opacity" values=".75;1;.75" dur="2.2s" repeatCount="indefinite"/>`
+    + star(hx-4.2*s,hy+1.6,1.7*s,pal['5'],1.7,0) + star(hx,hy-.6,2.4*s,pal['5'],2.2,-.6) + star(hx+4.2*s,hy+1.6,1.7*s,pal['5'],1.9,-1.1)
+    + `<rect x="${hx-4.6*s}" y="${hy+2.4*s}" width="${9.2*s}" height="${.8*s}" fill="${pal['5']}"/></g>`;
+  // 周圍金星閃爍
+  [[-18,-2],[18,-4],[-14,30],[15,31]].forEach(([ox,oy],i)=>{ if(!lie&&!curl) front += star(cx+ox,top+oy,1.5,i%2?pal['6']:pal['5'],(1.6+i*.4).toFixed(2),(-i*.5).toFixed(2)); });
   svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${A.vb}"`);
   const gt = svg.indexOf(">");
   return svg.slice(0, gt+1) + back + svg.slice(gt+1).replace(/<\/svg>\s*$/, front + "</svg>");
@@ -743,7 +784,7 @@ function sprite(c, kind, opts){
     rows = lieFace(rows, kind, mf, c==="siamese" ? 'S' : 'Y'); }
   else rows = baseSit(c, mf || kind);
   const base = pix(rows, pal, {pad: kind==="loaf"||kind==="curl" ? 3 : 2});
-  return cache[key] = isPh(c) ? phoenixOverlay(base, c, kind) : base;
+  return cache[key] = isPh(c) ? phoenixOverlay(base, c, kind) : c === "spGalaxy" ? galaxyOverlay(base, kind) : base;
 }
 // tiny icons
 const ICON = {
