@@ -14,14 +14,37 @@
       _h: { msg: [], state: [], members: [], presence: [], status: [], bc: [] } };
 
     B.init = async () => {
+      // 這支手機以前進過小窩（有登入憑證或暱稱）時，讀不到 session 多半是憑證過期＋伺服器忙著刷新失敗，
+      // 絕不能直接 signInAnonymously：那會用一個全新帳號蓋掉舊登入，人就被丟回選貓畫面、還更難找回。
+      const known = !!LS.get("meow-auth") || !!LS.get("mw_name");
       let { data: { session } } = await sb.auth.getSession();
+      for (let i = 0; !session && known && i < 3; i++) {
+        await new Promise(r => setTimeout(r, 700 * (i + 1)));
+        try { const r = await sb.auth.refreshSession(); session = r.data && r.data.session; } catch (e) {}
+        if (!session) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
+      }
       if (!session) {
+        if (known) throw new Error("session_lost");
         const { data, error } = await sb.auth.signInAnonymously();
         if (error) throw new Error("anon:" + error.message);
         session = data.session;
       }
       B.uid = session.user.id;
       return B.uid;
+    };
+    // 找回流程（邀請碼／裝置連結）需要一個登入身分時才建立匿名帳號，不在開機時亂建
+    B.ensureAnon = async () => {
+      if (B.uid) return B.uid;
+      const { data, error } = await sb.auth.signInAnonymously();
+      if (error) throw new Error("anon:" + error.message);
+      B.uid = data.session.user.id;
+      return B.uid;
+    };
+    // 憑證過期時主動刷新（membership 查不到人時先試這個，不要馬上當新玩家）
+    B.reauth = async () => {
+      try { const { data, error } = await sb.auth.refreshSession();
+        if (!error && data && data.session) { B.uid = data.session.user.id; return true; } } catch (e) {}
+      return false;
     };
     B.membership = async () => {
       const { data, error } = await sb.from("members").select("couple_id,name,cat,couples(code)").eq("user_id", B.uid).maybeSingle();
@@ -390,6 +413,8 @@
     B.lobbyConnect = (h) => { window.__lobby = h; };   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
     B.membership = async () => { const m = await call("membership", { uid: B.uid }); if (m) { B.coupleId = m.couple_id; B.code = m.code; } return m; };
+    B.ensureAnon = async () => B.uid || B.init();
+    B.reauth = async () => true;
     B.createCouple = async (name, cat) => { const d = await call("create", { uid: B.uid, name, cat }); B.coupleId = d.couple_id; B.code = d.code; return d; };
     B.joinCouple = async (code, name, cat) => { const d = await call("join", { uid: B.uid, code, name, cat }); if (d.error) throw new Error(d.error); B.coupleId = d.couple_id; B.code = d.code; return d; };
     B.updateMe = async (patch) => call("update", { uid: B.uid, patch });

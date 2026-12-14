@@ -2664,7 +2664,13 @@ const App = (function(){
   function checkStillIn(){   // 負責人把人移出或刪掉小窩後，打開 App 時發現
     if(isAdmin || !B || !B.membership || Date.now() - stillChk < 60000) return; stillChk = Date.now();
     const cid = B.coupleId;
-    B.membership().then(m=>{ if(m && m.couple_id===cid) return;
+    // 查不到人不一定是被移出：憑證過期／伺服器忙的時候也會回空。先刷新憑證再確認一次，
+    // 連續兩次都確定不在，才算真的被移出（不然會誤踢回選貓畫面，還把本機資料清掉）。
+    B.membership().then(async m=>{ if(m && m.couple_id===cid) return;
+      await new Promise(r=>setTimeout(r, 3000));
+      if(B.reauth) await B.reauth().catch(()=>{});
+      const m2 = await B.membership().catch(()=>undefined);
+      if(m2 === undefined || (m2 && m2.couple_id===cid)) return;
       const o = modal(`<h3>你已經不在這個小窩了 🐾</h3><p>這個小窩已經被刪除，或你已經被移出小窩。</p><button class="btn" id="ngOk" style="width:100%">好</button>`);
       const go2 = ()=>{ wipeLocal(); location.replace(location.pathname); };
       o.querySelector("#ngOk").addEventListener("click", go2); setTimeout(go2, 8000);
@@ -6031,7 +6037,7 @@ const App = (function(){
     });
     o.addEventListener("click", e => { if(e.target === o) o.remove(); });
   }
-  function onboarding(prefCode, errMsg){
+  function onboarding(prefCode, errMsg, recover){   // recover＝找回原本的小窩：不給建立新小窩，避免誤建一個空的
     $("nav").classList.add("hidden"); $("top").classList.add("hidden");
     let pick = me.cat||"orange";
     const v=$("view");
@@ -6039,9 +6045,10 @@ const App = (function(){
       <div class="box form"><div class="preview" id="pv"></div><div>選一隻代表你的貓</div><div class="picks" id="pk"></div>
       <input id="nm" maxlength="10" placeholder="你的暱稱，例如：小橘" value="${esc(me.name)}">
       ${prefCode?`<div>你收到的邀請碼</div><input id="cd" maxlength="6" value="${esc(prefCode)}" style="letter-spacing:6px;text-transform:uppercase"><button class="btn" id="bJoin">加入小窩</button>`:
+      `${recover ? `<div class="k joinTip">🏠 回到原本的小窩：輸入原本的邀請碼，暱稱填得<b>跟原本一模一樣</b>；或用還登入著的裝置連結。</div>` :
       `<div class="modePick four" id="mPick">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${m==="couple"?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b><i>${MODES[m].desc}</i></button>`).join("")}</div>
-       <button class="btn" id="bCreate">建立我們的小窩</button><button class="btn sub" id="bHave" style="width:100%">我有邀請碼／換手機</button><button class="btn sub" id="bLinkIn" style="width:100%">用已登入的裝置連結</button>
-       <div id="joinBox" class="hidden" style="display:flex;flex-direction:column;gap:10px"><input id="cd" maxlength="6" placeholder="輸入 6 碼邀請碼" style="letter-spacing:6px;text-transform:uppercase"><div class="k joinTip">📱 換手機的話：輸入原本的邀請碼，上面的暱稱要填得<b>跟原本一模一樣</b>，就能回到原本的小窩。</div><button class="btn" id="bJoin">加入小窩</button></div>`}
+       <button class="btn" id="bCreate">建立我們的小窩</button>`}<button class="btn sub" id="bHave" style="width:100%">我有邀請碼／換手機</button><button class="btn sub" id="bLinkIn" style="width:100%">用已登入的裝置連結</button>
+       <div id="joinBox" class="${recover ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:10px"><input id="cd" maxlength="6" placeholder="輸入 6 碼邀請碼" style="letter-spacing:6px;text-transform:uppercase"><div class="k joinTip">📱 換手機的話：輸入原本的邀請碼，上面的暱稱要填得<b>跟原本一模一樣</b>，就能回到原本的小窩。</div><button class="btn" id="bJoin">加入小窩</button></div>`}
       <div class="err" id="err">${esc(errMsg||"")}</div>
       ${standalone ? "" : `<div class="instRec"><b>📲 建議下載到手機上遊玩</b><span>加到主畫面後，從桌面圖示打開就像 App：全螢幕更順、收得到通知，也不用每次找網址。iPhone 請用 Safari「分享 → 加入主畫面」；Android 按下面按鈕安裝。</span>${installBtn("bInstW","sub")}</div>`}</div>`;
     const drawPk=()=>{ $("pv").innerHTML=sprite(pick,"wave"); $("pk").innerHTML=COLORS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}">${sprite(c,"normal")}</button>`).join(""); $("pk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();})); };
@@ -6066,7 +6073,7 @@ const App = (function(){
       if(inAppName && !inAppOk){ inAppOk = true; const w=v.querySelector(".inAppWarn"); if(w){ w.classList.add("shake"); w.scrollIntoView({block:"center",behavior:"smooth"}); } bc.textContent="還是要在這裡開？再按一次"; return; } bc.disabled=true; try{ save(n); await B.createCouple(n,pick); await enterNest(true); }catch(e){ bc.disabled=false; if(/site_full/.test(String(e.message||e))){ $("err").textContent = ""; siteFullShow(); } else $("err").textContent = "建立失敗："+(e.message||e); } });
     const biw=$("bInstW"); if(biw) biw.addEventListener("click", doInstall);
     const bli=$("bLinkIn"); if(bli) bli.addEventListener("click", ()=>linkJoin(""));
-    const bh=$("bHave"); if(bh) bh.addEventListener("click", ()=>{ $("joinBox").classList.remove("hidden"); bh.classList.add("hidden"); $("cd").focus(); });
+    const bh=$("bHave"); if(bh){ if(recover) bh.classList.add("hidden"); bh.addEventListener("click", ()=>{ $("joinBox").classList.remove("hidden"); bh.classList.add("hidden"); $("cd").focus(); }); }
     const bj=$("bJoin"); if(bj) bj.addEventListener("click", async()=>{ const n=getName(); if(!n) return; const c=$("cd").value.trim().toUpperCase(); if(c.length!==6){ $("err").textContent="邀請碼是 6 碼喔"; return; } bj.disabled=true;
       try{ save(n); await B.joinCouple(c,n,pick); history.replaceState(null,"",location.pathname+"#home"); await enterNest(false); }
       catch(e){ bj.disabled=false; const m=String(e.message||e); $("err").textContent = m.includes("code_not_found")?"找不到這個邀請碼，再確認一下":m.includes("too_many_tries")?"輸錯太多次了，請 1 小時後再試":m.includes("solo_nest")?"這是單人模式的小窩，別人不能加入。如果是你自己換手機，暱稱要填得跟原本一模一樣喔":m.includes("full")?"這個小窩已經有兩個人了；如果是換手機，請用原本的名字加入":"加入失敗："+m; } });
@@ -6212,11 +6219,34 @@ const App = (function(){
       w.innerHTML = (i ? "還在排隊…是喵喵小窩的伺服器太忙，<b>不是你的網路有問題</b>。資料都還在，不用擔心。<br>可以先等一下，或關掉 App 過幾分鐘再打開。" : "喵喵小窩的伺服器有點慢（不是你的網路問題），正在排隊中，請稍等一下喵～")
         + (i ? `<div style="margin-top:10px"><button class="btn" data-reload="1">重新整理</button></div>${miniCard()}` : "");
       const rb = w.querySelector("[data-reload]"); if(rb) rb.addEventListener("click", () => location.reload()); }, ms));
+    // 以前進過小窩、這次卻讀不到登入狀態：資料都還在，不要丟回選貓畫面讓人誤建新小窩
+    const showRecover = ()=>{
+      $("nav").classList.add("hidden"); $("top").classList.add("hidden");
+      $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
+        <div class="box form"><div class="preview">${sprite(me.cat||"orange","surprised")}</div>
+        <h2>登入狀態暫時讀不到</h2>
+        <div class="help">你的小窩和紀錄都還在，只是這支手機的登入狀態一時沒讀到（伺服器忙的時候偶爾會這樣）。<br>先按重新整理，通常就回來了；還是不行的話，用邀請碼或裝置連結找回原本的小窩。</div>
+        <button class="btn" id="rcRetry" style="width:100%">重新整理再試</button>
+        <button class="btn sub" id="rcBack" style="width:100%">用邀請碼／裝置連結找回</button>
+        <button class="btn sub" id="rcNew" style="width:100%">我是新玩家，建立小窩</button></div>`;
+      $("rcRetry").addEventListener("click", ()=>location.reload());
+      const goOnb = async recover => { try{ if(B.ensureAnon) me.uid = await B.ensureAnon(); }catch(e){} onboarding("", "", recover); };
+      $("rcBack").addEventListener("click", ()=>goOnb(true));
+      $("rcNew").addEventListener("click", ()=>goOnb(false));
+    };
     try{
       B = makeBackend(cfg);
-      me.uid = await B.init();
+      try{ me.uid = await B.init(); }
+      catch(e){ if(/session_lost/.test(String(e && e.message || e))){ showRecover(); return; } throw e; }
       const code = new URLSearchParams(location.search).get("join");
-      const mem = await B.membership();
+      let mem = await B.membership();
+      if(!mem && me.name && !code){
+        // 有暱稱＝以前進過小窩。查不到人先刷新憑證重試，不要馬上當新玩家丟回選貓畫面
+        for(let i=0;i<2 && !mem;i++){ await new Promise(r=>setTimeout(r, 900*(i+1)));
+          if(B.reauth) await B.reauth().catch(()=>{});
+          mem = await B.membership().catch(()=>null); }
+        if(!mem){ showRecover(); return; }
+      }
       if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = me.name||mem.name; me.cat = me.cat||mem.cat; await enterNest(false); }
       else onboarding(code||"");
     }catch(e){
