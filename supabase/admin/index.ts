@@ -691,7 +691,7 @@ Deno.serve(async (req) => {
       const ms = uids.length ? (await supabase.from("members").select("user_id,name,cat,couple_id").in("user_id", uids)).data || [] : [];
       const mOf = new Map(ms.map((m: any) => [m.user_id, m]));
       return json({ pay: pay.data || [], thanks: th.data || [],
-        rewards: (rw.data || []).map((r: any) => ({ ...r, name: mOf.get(r.user_id)?.name || "（已離開）", cat: mOf.get(r.user_id)?.cat || "orange" })) });
+        rewards: (rw.data || []).map((r: any) => ({ ...r, name: mOf.get(r.user_id)?.name || (r.name ? `${r.name}（已離開，重新加入同小窩同暱稱會自動接回）` : "（已離開）"), cat: mOf.get(r.user_id)?.cat || "orange" })) });
     }
     if (a === "sponsor_pay_save") {
       const label = String(body.label || "").trim().slice(0, 12);
@@ -724,11 +724,11 @@ Deno.serve(async (req) => {
       const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
       const amount = Math.max(0, Math.floor(+body.amount || [0, 199, 399, 699][tier]));
       // 累積擁有：贊助頁各級距回饋獨立（699 不含 399／199），但分次發放的級距全部保留、不互相覆蓋
-      // （update_132 起 sponsor_rewards 主鍵改 (user_id, tier)，一人可同時擁有多個級距）
+      // （update_132 起主鍵 (user_id, tier)；update_135 起多記 couple_id＋name，離開再重新加入自動接回）
       const { error } = await supabase.from("sponsor_rewards").upsert(
-        { user_id: m.user_id, tier, amount, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() },
+        { user_id: m.user_id, tier, amount, couple_id: m.couple_id, name: m.name, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() },
         { onConflict: "user_id,tier" });
-      if (error) return json({ error: "need_sql132", detail: error.message }, 400);
+      if (error) return json({ error: "need_sql135", detail: error.message }, 400);
       // 只新增這一級的限定貓，不清掉之前發過的（399 銀河披風喵、199 徽章等都保留）
       // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
       if (tier === 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spGalaxy", uid: m.user_id });

@@ -658,7 +658,7 @@ async function loadSponsor(){
     <div id="spPayList">${(d.pay||[]).map(payRow).join("")}</div>
     <div id="spPayNew">${payRow({label:"",is_on:true,sort:(d.pay||[]).length})}</div></div>
   <div class="box"><b>🎁 發放贊助回饋</b>
-    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立：199 只有支持者徽章；399 只有銀河披風喵（不含 199）；699 只有六隻鳳凰全解鎖任選＋感謝名單（不含 399 銀河披風喵、199 徽章）。但分次發放會累積保留：先發 399 再發 699，兩級的回饋都還在，不會互相覆蓋。收回也只收回按的那一級。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，199 的名字旁有支持者徽章。</p>
+    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立：199 只有支持者徽章；399 只有銀河披風喵（不含 199）；699 只有六隻鳳凰全解鎖任選＋感謝名單（不含 399 銀河披風喵、199 徽章）。但分次發放會累積保留：先發 399 再發 699，兩級的回饋都還在，不會互相覆蓋。收回也只收回按的那一級。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，199 的名字旁有支持者徽章。玩家離開小窩再用同一個邀請碼＋同暱稱重新加入，贊助回饋會自動接回，不會消失（update_135）。</p>
     <div class="row"><input id="spCode" placeholder="邀請碼" style="width:110px"><input id="spName" placeholder="玩家暱稱" style="width:130px">
     <select id="spTier">${SP_TIERS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
     <input id="spAmount" type="number" placeholder="金額（自訂填）" style="width:120px"></div>
@@ -683,7 +683,7 @@ async function loadSponsor(){
     const msg = $("spGrantMsg"); msg.textContent = "發放中…";
     try{ const r = await api("sponsor_grant", { code: $("spCode").value, name: $("spName").value, tier: +$("spTier").value, amount: +$("spAmount").value || undefined, wish: $("spWish").value });
       msg.innerHTML = `<span class="ok">已發放給 ${esc(r.name)}（等級 ${r.tier}）</span>`; setTimeout(loadSponsor, 900);
-    }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "not_found" ? "找不到這個玩家，檢查邀請碼和暱稱" : e.message) + "</span>"; }
+    }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "not_found" ? "找不到這個玩家，檢查邀請碼和暱稱" : e.message === "need_sql135" ? "還沒跑 update_135_sponsor_rejoin.sql，先到 Supabase SQL Editor 跑那份" : e.message) + "</span>"; }
   });
   el.querySelectorAll("[data-sp-revoke]").forEach(b=>b.addEventListener("click", async ()=>{
     if(!confirm("確定只收回這一級的贊助回饋？這一級的回饋會消失，其他級距保留。")) return;

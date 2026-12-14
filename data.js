@@ -131,7 +131,7 @@
     B.deleteNest = async () => {
       const { error } = await sb.rpc("delete_my_couple");
       if (error) { if (/delete_my_couple|function/i.test(error.message || "")) throw new Error("NEED_SQL"); throw error; }
-      try { await sb.auth.signOut(); } catch (e) {}
+      // 不登出：登出後重新加入會變成新帳號，贊助限定貓／徽章等個人紀錄就對不上了
     };
     // 移除同小窩成員（update_119）：小窩和紀錄留著，只有對方被移出
     B.removeMember = (uid) => rpcOrThrow("remove_member", { p_uid: uid });
@@ -166,7 +166,8 @@
     B.leaveNest = async () => {
       const { error } = await sb.rpc("leave_couple");
       if (error) { if (/leave_couple|function/i.test(error.message || "")) throw new Error("NEED_SQL"); throw error; }
-      try { await sb.auth.signOut(); } catch (e) {}
+      // 不登出：保留同一個帳號，重新加入時贊助限定貓／徽章等個人紀錄都還在
+      // （換手機／新帳號重新加入的，靠 update_135 用小窩＋暱稱接回贊助紀錄）
     };
     B.uploadImage = async (blob) => {
       const ext = blob.type === "image/gif" ? "gif" : blob.type === "image/png" ? "png" : "jpg";
