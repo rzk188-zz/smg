@@ -668,7 +668,7 @@ const App = (function(){
     if(r && r.ok) toast(r.sync_error === "not_in_guild" ? "綁定好了！先加入 Discord 社群，身分組就會出現" : `🐾 Discord 綁定好了，現在是 Lv${r.level}`, 4500);
     else {
       const err = String((r && r.error) || "unknown");
-      const why = err === "discord_taken" ? "這個 Discord 已經綁了另一個小窩帳號（回家重新部署 discord 函式後會自動改綁到現在這個帳號）"
+      const why = /discord_taken|\(409\)/.test(err) ? "這個 Discord 已經綁了另一個小窩帳號（多半是換手機／重新登入後帳號變了）。現在不用做任何事，回家重新部署 discord 函式後再綁一次，就會自動改綁到現在這個帳號"
         : /oauth_failed/.test(err) ? "Discord 授權失敗或過期，重新綁定一次"
         : /not_enabled/.test(err) ? "後端還沒開通（discord 函式 Secrets 未設好）"
         : /unauthorized|401/.test(err) ? "登入過期，重新整理小窩後再綁一次"

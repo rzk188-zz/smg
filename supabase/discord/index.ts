@@ -418,9 +418,14 @@ Deno.serve(async (req) => {
         .delete().eq("discord_id", du.id).neq("user_id", user.id);
       if (delErr) return json({ error: "save_failed" }, 500);
     }
-    const { error } = await supabase.from("discord_links").upsert(
-      { user_id: user.id, discord_id: du.id, discord_name: name, updated_at: new Date().toISOString() },
-      { onConflict: "user_id" });
+    const row = { user_id: user.id, discord_id: du.id, discord_name: name, updated_at: new Date().toISOString() };
+    let { error } = await supabase.from("discord_links").upsert(row, { onConflict: "user_id" });
+    if (error && /duplicate|unique/i.test(error.message || "")) {
+      // 保險重試：上面的 prev 查詢若沒查到（或同時有人綁），這裡直接刪掉綁在別帳號的那列再寫一次，
+      // OAuth 已證明是本人，絕不讓玩家卡在 409 discord_taken。
+      await supabase.from("discord_links").delete().eq("discord_id", du.id).neq("user_id", user.id);
+      ({ error } = await supabase.from("discord_links").upsert(row, { onConflict: "user_id" }));
+    }
     if (error) {
       if (/duplicate|unique/i.test(error.message || "")) return json({ error: "discord_taken" }, 409);
       return json({ error: "save_failed" }, 500);
