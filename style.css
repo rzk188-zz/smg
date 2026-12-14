@@ -5778,3 +5778,50 @@ body:has(.careModal){overflow:hidden}
 .ptCatRoom button{font:inherit;font-size:14px;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:4px 12px}
 .ptCatRoom button.on{background:var(--pinkL);border-color:var(--pink)}
 .ptCatRoom button small{font-size:11px;color:var(--muted);margin-left:4px}
+
+/* 贊助頁（update_128） */
+.spModal .cmBox{padding:0;overflow:auto;text-align:left;background:#fff8ee}
+.spBox{position:relative;padding:0 14px 16px}
+.spX{position:absolute;top:8px;right:10px;z-index:2;border:0;background:rgba(255,255,255,.85);width:32px;height:32px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer;color:#7a4048}
+.spHd{margin:0 -14px;padding:22px 16px 16px;text-align:center;background:linear-gradient(180deg,#ffb3c6,#ff8fab);color:#fff}
+.spHdIco{font-size:34px}
+.spHd b{display:block;font-size:22px;margin:4px 0}
+.spHd i{font-style:normal;font-size:13px;opacity:.95}
+.spNote,.spMine{margin-top:12px;padding:10px 12px;border:2px solid #f2c6d4;border-radius:12px;background:#fff0f4;font-size:13px;line-height:1.55}
+.spMine{border-color:#f2d38a;background:#fff7dd}
+.spBox h4{margin:16px 0 8px;font-size:15px}
+.spTier{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;margin:0 0 8px;border:2px solid #e8d8c8;border-radius:14px;background:#fff;cursor:pointer;font:inherit;color:inherit}
+.spTier.on{border-color:#f2b84b;background:#fffaf0;box-shadow:0 2px 0 #ecd9ae}
+.spTierIco{font-size:26px}
+.spTierTx{flex:1;min-width:0}
+.spTierTx b{display:block;font-size:15px}
+.spTierTx i{font-style:normal;font-size:12.5px;opacity:.75}
+.spHot{font-style:normal;font-size:11px;background:#ffd45c;border-radius:99px;padding:1px 7px;vertical-align:2px}
+.spAmt{font-weight:700;color:#e84a6f;font-size:17px;white-space:nowrap}
+.spCustom{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.spCustom input{flex:1;padding:10px;border:2px solid #e8d8c8;border-radius:12px;font-size:16px}
+.spPay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.spPayBtn{padding:12px 6px;border:2px solid #e8d8c8;border-radius:14px;background:#fff;cursor:pointer;font:inherit;color:inherit}
+.spPayBtn b{display:block;font-size:14px}
+.spPayBtn i{font-style:normal;font-size:11.5px;opacity:.7}
+.spPayDetail{margin-top:10px}
+.spPayDetail:empty{display:none}
+.spPayDetail{padding:12px;border:2px dashed #f2b8c6;border-radius:14px;background:#fff}
+.spPayDetail pre{white-space:pre-wrap;word-break:break-all;font:inherit;font-size:14px;margin:8px 0;background:#fff8ee;padding:10px;border-radius:10px}
+.spGo{display:block;text-align:center;text-decoration:none;background:#f0708d;color:#fff;margin-top:8px}
+.spSoon{padding:16px 12px;border:2px dashed #d8c8b8;border-radius:14px;background:#fff;text-align:center;line-height:1.6}
+.spSoon small{opacity:.75}
+.spRewards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spRewards>div{padding:12px;border:2px solid #e8d8c8;border-radius:14px;background:#fff}
+.spRewards span{font-size:24px;display:block}
+.spRewards .spRwCat{display:flex}
+.spRewards .spRwCat svg{width:44px;height:44px}
+.spRewards b{display:block;margin:4px 0 2px;font-size:14px}
+.spRewards i{font-style:normal;font-size:12.5px;opacity:.75;line-height:1.5}
+.spThanks{display:grid;gap:8px}
+.spThank{padding:10px 12px;border:2px solid #f2d38a;border-radius:12px;background:#fffdf4}
+.spThank b{display:block}
+.spThank i{display:block;font-style:normal;font-size:13px;margin-top:2px}
+.spThank small{display:block;opacity:.7;margin-top:2px}
+.spFoot{margin-top:14px;text-align:center;font-size:12.5px;opacity:.75;line-height:1.6}
+.spLoad{padding:28px;text-align:center}

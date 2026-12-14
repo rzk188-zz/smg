@@ -371,7 +371,7 @@ const App = (function(){
     getState: g => getState(gk(g)), update: (g, fn) => { soloPlayed(g); return update(gk(g), fn); }, onState: (g, h) => onState(gk(g), h), notifyPartner, back: ()=>go("home") };
   ctx.rawGetState = getState; ctx.rawOnState = onState;
   // 只補還沒問過的（設定頁問過就不再問伺服器）
-  ctx.myCats = async () => { try{ await Promise.all([SV.ok ? 0 : svLoad(), GIFT.ok ? 0 : giftLoad(), PC.ok ? 0 : pcLoad(), BD.ok ? 0 : bdLoad(), QS.ok ? 0 : qsLoad(), Q2.ok ? 0 : q2Load()].map(p => Promise.resolve(p).catch(() => {}))); }catch(e){} return ownedCats(); };
+  ctx.myCats = async () => { try{ await Promise.all([SV.ok ? 0 : svLoad(), GIFT.ok ? 0 : giftLoad(), PC.ok ? 0 : pcLoad(), BD.ok ? 0 : bdLoad(), QS.ok ? 0 : qsLoad(), Q2.ok ? 0 : q2Load(), SPON.ok ? 0 : spLoad()].map(p => Promise.resolve(p).catch(() => {}))); }catch(e){} return ownedCats(); };
   // 用自己的名字在聊天室說一句話（例如轉盤結果「傳給 ta」）；成功回傳 true
   ctx.say = async text => { try{ const row = await B.send(String(text).slice(0, 500), "text", me.name, me.cat); addMessage(row); return true; }catch(e){ return false; } };
   ctx.allMembers = () => members.map(m => ({ uid: m.user_id, name: m.name, cat: m.cat }));   // 全部成員（家人模式也是全家，記帳分帳用）
@@ -460,8 +460,8 @@ const App = (function(){
       $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
       $("catThem").classList.toggle("bob2", fTh !== "curl" && fTh !== "loaf" && fTh !== "charge");
     }
-    $("nmMe").textContent = me.name||"我";
-    $("nmThem").textContent = p ? p.name : "???";
+    $("nmMe").textContent = (me.name||"我") + (spBadge(me.uid) ? " " + spBadge(me.uid) : "");
+    $("nmThem").textContent = p ? p.name + (spBadge(p.user_id) ? " " + spBadge(p.user_id) : "") : "???";
     const fm = isFam() && others().length > 1, wt = $("catThem").parentNode; wt.classList.toggle("famPick", fm);
     let fb = wt.querySelector(".famN"); if(fm){ if(!fb){ fb = document.createElement("span"); fb.className = "famN"; wt.appendChild(fb); } fb.textContent = `換人 ${others().length}`; } else if(fb) fb.remove();
     if(!wt.dataset.fam){ wt.dataset.fam = "1"; wt.addEventListener("click", ()=>{ if(isFam() && others().length > 1){ SFX.tap(); famPick(); } }); }
@@ -3473,6 +3473,76 @@ const App = (function(){
       if(await giftClaim(n.gift)) toast(`${sprite(n.gift,"wave")} 限定「${CNAME[n.gift]}」送到你的小窩了！`);
     }
   }
+  // ---- 贊助（update_128）：收款方式後台設定、回饋後台發放；沒設定顯示「即將開放」 ----
+  const SPON = { tier: 0, amount: 0, ok: false, badges: {} };
+  const SP_TIERS = [
+    { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章", badge:"🐟 支持者徽章" },
+    { tier:2, amt:299, icon:"🌸", name:"櫻花贊助者", hot:true, desc:"限定貓「櫻花喵」＋櫻花徽章＋名字粉框", badge:"🌸 櫻花徽章" },
+    { tier:3, amt:599, icon:"👑", name:"小窩守護者", desc:"限定貓「皇冠喵」＋金色徽章＋專屬帽子＋感謝名單", badge:"👑 金色徽章" },
+  ];
+  const spBadge = uid => { const t = uid === me.uid ? SPON.tier : SPON.badges[uid]; return t ? ["","🐟","🌸","👑"][t] || "" : ""; };
+  async function spLoad(){
+    try{ const r = await B.rpc("sponsor_me"); SPON.tier = (r && +r.tier) || 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
+    try{ const uids = members.map(m => m.user_id); const r = await B.rpc("sponsor_badges", { p_uids: uids });
+      SPON.badges = {}; (Array.isArray(r) ? r : []).forEach(x => { if(x && x.uid) SPON.badges[x.uid] = +x.tier || 0; }); }catch(e){}
+    SPON.ok = true; lastHdr = ""; renderHeader(); return SPON;
+  }
+  async function sponsorOpen(){
+    if(document.querySelector(".spModal")) return;
+    const o = modal(`<div class="spBox"><div class="spLoad">讀取中…</div></div>`, "spModal");
+    let pay = [], thanks = [];
+    try{ pay = await B.rpc("pay_list"); }catch(e){}
+    try{ thanks = await B.rpc("thanks_list"); }catch(e){}
+    await spLoad();
+    if(!o.isConnected) return;
+    pay = (Array.isArray(pay) ? pay : []).filter(x => x && (x.url || x.qr || x.note));
+    thanks = Array.isArray(thanks) ? thanks : [];
+    let sel = 2, custom = "";
+    const box = o.querySelector(".cmBox");
+    const paint = () => {
+      const cur = SP_TIERS.find(t => t.tier === sel);
+      const amt = sel === 0 ? (parseInt(custom, 10) || 0) : cur.amt;
+      box.innerHTML = `<div class="spBox">
+        <button class="spX" aria-label="關閉">×</button>
+        <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助喵喵小窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
+        <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性限定貓、徽章與外觀為主，不影響排行榜公平。</div>
+        ${SPON.tier ? `<div class="spMine">你已經是「${SP_TIERS[SPON.tier-1].name}」了，謝謝你 💖${SPON.tier >= 2 ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
+        <h4>🎁 選擇贊助金額</h4>
+        ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}${t.hot?' <em class="spHot">最受歡迎</em>':""}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
+        <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b><i>任意金額支持，滿 NT$99 起有徽章</i></span><span class="spAmt">自訂</span></button>
+        ${sel===0 ? `<div class="spCustom"><span>NT$</span><input id="spCustomAmt" type="number" min="1" inputmode="numeric" placeholder="輸入金額" value="${esc(custom)}"></div>` : ""}
+        <h4>💳 贊助方式</h4>
+        ${pay.length ? `<div class="spPay">${pay.map((x,i) => `<button class="spPayBtn" data-pay="${i}"><b>${esc(x.label||"贊助")}</b><i>${x.url ? "點了開啟連結" : x.qr ? "點了看收款資訊" : "點了看說明"}</i></button>`).join("")}</div>
+        <div class="spPayDetail" id="spPayDetail"></div>`
+        : `<div class="spSoon">🚧 贊助方式即將開放<br><small>負責人還在設定收款方式，好了會在這裡顯示，謝謝你的心意 💖</small></div>`}
+        <h4>🏅 回饋一覽</h4>
+        <div class="spRewards">
+          <div><span class="spRwCat">${sprite("spSakura","happy")}${sprite("spCrown","happy")}</span><b>贊助限定貓</b><i>櫻花喵／皇冠喵，只送不賣戰力</i></div>
+          <div><span>🏅</span><b>支持者徽章</b><i>名字旁顯示徽章</i></div>
+          <div><span>🎩</span><b>專屬外觀</b><i>守護者禮帽與名字粉框</i></div>
+          <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）</i></div>
+        </div>
+        ${thanks.length ? `<h4>💌 感謝名單</h4><div class="spThanks">${thanks.slice(-30).reverse().map(t => `<div class="spThank"><b>${esc(t.name||"匿名喵友")}</b>${t.wish?`<i>「${esc(t.wish)}」</i>`:""}${t.reply?`<small>${esc(t.reply)}</small>`:""}</div>`).join("")}</div>` : ""}
+        <div class="spFoot">贊助後把付款截圖或末五碼傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
+      </div>`;
+      box.querySelector(".spX").addEventListener("click", () => o.remove());
+      box.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { sel = +b.dataset.tier; SFX.select(); paint(); }));
+      const ci = box.querySelector("#spCustomAmt");
+      if(ci) ci.addEventListener("input", () => { custom = ci.value; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖或末五碼傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${parseInt(custom,10) ? `・你選的是 NT$${parseInt(custom,10)}` : ""}`; });
+      box.querySelectorAll("[data-pay]").forEach(b => b.addEventListener("click", () => {
+        const x = pay[+b.dataset.pay], d = box.querySelector("#spPayDetail"); SFX.tap();
+        const amtNow = sel === 0 ? (parseInt(custom, 10) || 0) : (SP_TIERS.find(t => t.tier === sel) || {}).amt;
+        d.innerHTML = `<b>${esc(x.label||"贊助")}${amtNow ? `・NT$${amtNow}` : ""}</b>`
+          + (x.note ? `<pre>${esc(x.note)}</pre>` : "")
+          + (x.qr ? `<pre>${esc(x.qr)}</pre>` : "")
+          + (x.url ? `<a class="btn spGo" href="${esc(x.url)}" target="_blank" rel="noopener">💖 前往贊助</a>` : "")
+          + ((x.note || x.qr) ? `<button class="btn sub" id="spCopy">📋 複製收款資訊</button>` : "");
+        const cp = d.querySelector("#spCopy");
+        if(cp) cp.addEventListener("click", async () => { try{ await navigator.clipboard.writeText([x.note, x.qr].filter(Boolean).join("\n")); toast("收款資訊複製好了 📋"); }catch(e){ toast("複製失敗，長按文字複製喔"); } });
+      }));
+    };
+    paint();
+  }
   // ---- 乞丐貓（poorcat.js）：每個人開一次禮物盒，顏色由伺服器隨機決定；負責人小窩全部顏色都有 ----
   const PC = { col: 0, all: false, ok: false };
   async function pcLoad(){ try{ const r = await B.rpc("poorcat_me"); PC.col = (r && +r.col) || 0; PC.all = !!(r && r.all); PC.cats = !!(r && r.cats); PC.ok = true; }catch(e){ PC.ok = false; } return PC; }
@@ -3486,6 +3556,8 @@ const App = (function(){
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
     Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
+    if(SPON.tier >= 2 || PC.cats) out.push("spSakura");
+    if(SPON.tier >= 3 || PC.cats) out.push("spCrown");
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
   }
@@ -3700,7 +3772,7 @@ const App = (function(){
   }
   function maybeNews(justCreated){
     if(newsSeen()===null && justCreated){ markNews(); return; }   // brand-new member: nothing is "new" to them
-    giftRetry();
+    giftRetry(); spLoad().catch(()=>{});
     showNews(false);
   }
   // ---- mood ----
@@ -5320,6 +5392,7 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${lockBox()}
+      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓「櫻花喵／皇冠喵」、支持者徽章與感謝名單。</div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
@@ -5339,16 +5412,20 @@ const App = (function(){
           : Pix.isQn(pick) ? `<button class="on svPk qnPk" data-c="${pick}">${sprite(pick,"normal")}<i>女王</i></button>` : QS.on ? `<button class="svPk lock qnPk" data-qs="1">${sprite("qn1","normal")}<i>任務限定</i></button>` : "")
         + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
-            : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "");
+            : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "")
+        + Pix.SP_IDS.map((c, i) => (SPON.tier >= i + 2 || PC.cats || pick === c)
+            ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${CNAME[c]}</i></button>`
+            : `<button class="svPk lock" data-sp="1">${sprite(c,"normal")}<i>贊助限定</i></button>`).join("");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawHat==="function") drawHat(); if(typeof drawOutfit==="function") drawOutfit();}));
       const lk=pk.querySelector("[data-sv]"); if(lk) lk.addEventListener("click", ()=>{ SFX.tap(); svDeclined = true; svForm(false); });
       const pg=pk.querySelector("[data-pcg]"); if(pg) pg.addEventListener("click", ()=>{ SFX.tap(); pcGiftOpen(true); });
       const qg=pk.querySelector("[data-qs]"); if(qg) qg.addEventListener("click", ()=>{ SFX.tap(); questOpen(); });
       pk.querySelectorAll("[data-q2]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); q2Open(); }));
+      pk.querySelectorAll("[data-sp]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); }));
       const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
     const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid, pick) || "";
       hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null,outfit:outfitOf(me.uid)})}<i>不戴</i></button>`]
-        .concat(Pix.HAT_IDS.map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
+        .concat(Pix.HAT_IDS.filter(id => id !== "spguard" || SPON.tier >= 3 || PC.cats || cur === "spguard").map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
       hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return; SFX.select();
         moodSt = moodSt || {}; moodSt.hats = moodSt.hats || {}; moodSt.hats[me.uid] = id;
         lastHdr=""; lastFamTop=""; renderHeader(); drawHat(); drawOutfit();
@@ -5373,6 +5450,7 @@ const App = (function(){
     pcLoad().then(()=>{ if($("pk")) drawPk(); });
     qsLoad().then(()=>{ if($("pk")) drawPk(); });
     q2Load().then(()=>{ if($("pk")) drawPk(); });
+    spLoad().then(()=>{ if($("pk")) drawPk(); if($("hatPk")) drawHat(); });
     drawPk(); svLoad().then(()=>{ if($("pk")) drawPk(); const sb=$("svSet"); if(sb) sb.classList.toggle("hidden", !(SV.on && !SV.done)); });
     $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); try{ await B.updateMe({name:n,cat:pick}); }catch(e){} B.track({name:n,cat:pick}); lastHdr=""; renderHeader(); toast(`${sprite(pick,"wave")} 已儲存！`); });
     const svo=$("svOpen"); if(svo) svo.addEventListener("click", ()=>{ SFX.select(); svDeclined = true; svForm(false); });
@@ -5393,7 +5471,7 @@ const App = (function(){
     const bxe=$("bXmEve"); if(bxe) bxe.addEventListener("click", ()=>{ store.set("mw_xmasEve", store.get("mw_xmasEve")==="1"?"0":"1"); SFX.tap(); xmasApply(); render(); });
     const bph=$("bPushHelp"); if(bph) bph.addEventListener("click", ()=>showPushHelp());
     const bt=$("bTest"); if(bt) bt.addEventListener("click", ()=>{ sendMsg("（測試通知）喵～收到了嗎？","text"); toast("已送出，看看 ta 的手機有沒有跳通知"); });
-    $("bInv2").addEventListener("click", shareInvite); bindLockBox(); dcPaint();
+    $("bInv2").addEventListener("click", shareInvite); { const bs=$("bSponsor"); if(bs) bs.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); }); } bindLockBox(); dcPaint();
     { const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
         bl.disabled = false; locPaint(); }); locLoad(); }
@@ -5449,10 +5527,10 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": (()=>{ const h=hatOf(me.uid, me.cat), o=outfitOf(me.uid), parts=[h ? Pix.HATS[h].name : (Pix.isQn(me.cat) ? "冰晶皇冠" : "")].concat(o ? Object.keys(o).map(k=>Pix.OUTFITS[k][o[k]].name) : []).filter(Boolean); return parts.join("・"); })(), "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "贊助小窩": SPON.tier ? SP_TIERS[SPON.tier-1].name : "自願贊助・限定貓" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>hatSprite(me.cat||"orange","happy",me.uid), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
-    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "其他":()=>icon("gear") };
+    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
     v.querySelectorAll(".box.set").forEach(box=>{ const h = box.querySelector("h2"), t = h ? h.textContent.trim() : "";

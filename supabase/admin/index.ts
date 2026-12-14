@@ -669,6 +669,78 @@ Deno.serve(async (req) => {
       if (error) return json({ error: String(error.message || error) }, 400);
       return json({ ok: true, store: storeView(cur) });
     }
+    // ---- 贊助（update_128）：收款方式設定＋感謝名單＋回饋發放 ----
+    if (a === "sponsor_get") {
+      const pay = await supabase.from("pay_methods").select("*").order("sort").order("id");
+      if (pay.error) return json({ error: "need_sql128", detail: pay.error.message }, 400);
+      const th = await supabase.from("thanks_notes").select("*").order("created_at", { ascending: false }).limit(500);
+      const rw = await supabase.from("sponsor_rewards").select("*").order("updated_at", { ascending: false }).limit(500);
+      const uids = (rw.data || []).map((r: any) => r.user_id);
+      const ms = uids.length ? (await supabase.from("members").select("user_id,name,cat,couple_id").in("user_id", uids)).data || [] : [];
+      const mOf = new Map(ms.map((m: any) => [m.user_id, m]));
+      return json({ pay: pay.data || [], thanks: th.data || [],
+        rewards: (rw.data || []).map((r: any) => ({ ...r, name: mOf.get(r.user_id)?.name || "（已離開）", cat: mOf.get(r.user_id)?.cat || "orange" })) });
+    }
+    if (a === "sponsor_pay_save") {
+      const label = String(body.label || "").trim().slice(0, 12);
+      const qr = String(body.qr || "").trim().slice(0, 1000);
+      const url = String(body.url || "").trim().slice(0, 500);
+      const note = String(body.note || "").trim().slice(0, 500);
+      if (!label || (!qr && !url && !note)) return json({ error: "empty" }, 400);
+      if (url && !url.startsWith("https://")) return json({ error: "bad_url" }, 400);
+      const row = { label, qr, url, note, is_on: body.on !== false, sort: Math.floor(+body.sort || 0), updated_at: new Date().toISOString() };
+      const q = body.id ? supabase.from("pay_methods").update(row).eq("id", body.id).select("id").single()
+                        : supabase.from("pay_methods").insert(row).select("id").single();
+      const { data, error } = await q;
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, id: data.id });
+    }
+    if (a === "sponsor_pay_delete") {
+      const { error } = await supabase.from("pay_methods").delete().eq("id", body.id);
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true });
+    }
+    if (a === "sponsor_grant") {
+      // 用邀請碼＋暱稱找玩家（跟限定小貓補發同方式），或直接給 uid
+      let m: any = null;
+      if (body.uid) m = await memberOf(String(body.uid));
+      else {
+        const { data: c } = await supabase.from("couples").select("id").eq("code", String(body.code || "").trim().toUpperCase()).single();
+        if (c) { const { data } = await supabase.from("members").select("user_id,couple_id,name,cat").eq("couple_id", c.id).eq("name", String(body.name || "").trim()).single(); m = data; }
+      }
+      if (!m) return json({ error: "not_found" }, 404);
+      const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
+      const amount = Math.max(0, Math.floor(+body.amount || [0, 99, 299, 599][tier]));
+      const { error } = await supabase.from("sponsor_rewards").upsert(
+        { user_id: m.user_id, tier, amount, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() });
+      if (error) return json({ error: "need_sql128", detail: error.message }, 400);
+      // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
+      if (tier >= 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spSakura", uid: m.user_id });
+      if (tier >= 3) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spCrown", uid: m.user_id });
+      if (body.thanks !== false && tier >= 3)
+        await supabase.from("thanks_notes").insert({ name: String(body.thanksName || m.name).slice(0, 12) || "匿名喵友", wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || "謝謝你守護小窩！").slice(0, 30) });
+      return json({ ok: true, name: m.name, tier, amount });
+    }
+    if (a === "sponsor_revoke") {
+      const uid = String(body.uid || "");
+      const { error } = await supabase.from("sponsor_rewards").delete().eq("user_id", uid);
+      if (error) return json({ error: String(error.message || error) }, 400);
+      await supabase.from("gift_got").delete().eq("uid", uid).in("k", ["spSakura", "spCrown"]);
+      return json({ ok: true });
+    }
+    if (a === "sponsor_thanks_save") {
+      const name = String(body.name || "").trim().slice(0, 12) || "匿名喵友";
+      const row = { name, wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || "").slice(0, 30), updated_at: new Date().toISOString() };
+      const q = body.id ? supabase.from("thanks_notes").update(row).eq("id", body.id) : supabase.from("thanks_notes").insert(row);
+      const { error } = await q;
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true });
+    }
+    if (a === "sponsor_thanks_delete") {
+      const { error } = await supabase.from("thanks_notes").delete().eq("id", body.id);
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true });
+    }
     if (a === "quest_view") return json(await questView(String(body.uid || "")));
     return json({ error: "bad_action" }, 400);
   } catch (e) {

@@ -72,6 +72,7 @@
       <button data-t="users">🏠 小窩與使用者</button>
       <button data-t="fb">📮 負責人信箱</button>
       <button data-t="store">🏪 便利商店</button>
+      <button data-t="sponsor">💖 贊助</button>
       <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
     </div>
@@ -79,6 +80,7 @@
     <div id="v-users" class="hidden"></div>
     <div id="v-fb" class="hidden"></div>
     <div id="v-store" class="hidden"></div>
+    <div id="v-sponsor" class="hidden"></div>
     <div id="v-play" class="hidden">
       <div class="playBar">
         <button class="btn sub" id="playReload">🔄 重新整理</button>
@@ -134,7 +136,7 @@ async function enter() {
     await api("stats");
     sessionStorage.setItem("mw_admin_key", KEY);
     $("login").classList.add("hidden"); $("main").classList.remove("hidden");
-    showStats(); loadUsers(); loadFb(); loadStores();
+    showStats(); loadUsers(); loadFb(); loadStores(); loadSponsor();
   } catch (e) {
     $("lerr").textContent = e.message === "bad_key" ? "密碼不對喔" : e.message === "no_admin_key" ? "還沒在 Supabase Secrets 設定 ADMIN_KEY" : "連不上後台：" + e.message;
     $("lerr").classList.remove("hidden");
@@ -145,7 +147,7 @@ $("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
 $("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
 document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
-  ["stats","users","fb","store","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  ["stats","users","fb","store","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
   if (b.dataset.t === "play" && !$("playFrame").src) $("playFrame").src = "./index.html"; // 第一次切到遊玩分頁才載入遊戲
 }));
 $("playReload").addEventListener("click", () => { const f = $("playFrame"); if (f.src) f.src = f.src; else f.src = "./index.html"; });
@@ -639,6 +641,61 @@ async function loadFb() {
 }
 
 if (KEY) { $("key").value = KEY; enter(); }
+
+// ---- 贊助（update_128）：收款方式設定＋回饋發放＋感謝名單 ----
+const SP_TIERS = [[1,"🐟 小魚乾支持者 NT$99（徽章）"],[2,"🌸 櫻花贊助者 NT$299（櫻花喵＋櫻花徽章）"],[3,"👑 小窩守護者 NT$599（皇冠喵＋金徽章＋專屬帽子＋感謝名單）"]];
+async function loadSponsor(){
+  const el = $("v-sponsor"); el.innerHTML = '<div class="box">讀取中…</div>';
+  let d;
+  try { d = await api("sponsor_get"); }
+  catch(e){ el.innerHTML = `<div class="box"><b>💖 贊助</b><p class="err">還不能用：${esc(e.message)}<br>需要先跑 update_128_sponsor.sql，並重新部署 admin 函式（回家部署包裡有）。</p></div>`; return; }
+  const payRow = (x) => `<div class="box" style="margin:8px 0" data-pay="${x.id||""}">
+    <div class="row"><input data-f="label" maxlength="12" placeholder="名稱（LINE Pay／銀行轉帳／超商代碼）" value="${esc(x.label||"")}" style="width:190px">
+    <label class="small"><input type="checkbox" data-f="on" ${x.is_on===false?"":"checked"}> 開放</label>
+    <label class="small">排序 <input data-f="sort" type="number" value="${x.sort||0}" style="width:56px"></label></div>
+    <div class="row" style="margin-top:6px"><input data-f="url" placeholder="連結 https://…（LINE Pay 連結／繳費連結）" value="${esc(x.url||"")}" style="flex:1;min-width:220px"></div>
+    <div class="row" style="margin-top:6px"><input data-f="qr" placeholder="QR code 內容文字（掃你的收款碼看到的那串字，會顯示給玩家複製）" value="${esc(x.qr||"")}" style="flex:1;min-width:220px"></div>
+    <div class="row" style="margin-top:6px"><textarea data-f="note" rows="2" placeholder="說明／銀行帳號資訊（例如：台新銀行 812・帳號 xxxx・戶名 xxx；超商代碼贊助後私訊負責人）" style="flex:1;min-width:220px">${esc(x.note||"")}</textarea></div>
+    <div class="row" style="margin-top:6px"><button class="btn mint" data-pay-save>💾 儲存</button>${x.id?'<button class="btn danger" data-pay-del>刪除</button>':""}<span class="small" data-pay-msg></span></div></div>`;
+  el.innerHTML = `<div class="box"><b>💖 贊助・收款方式</b>
+    <p class="small">填了才會在遊戲贊助頁顯示；全部沒填或關掉，玩家看到「即將開放」。收款資訊只存資料庫、不進公開倉庫，想撤掉刪掉就好。</p>
+    <div id="spPayList">${(d.pay||[]).map(payRow).join("")}</div>
+    <div id="spPayNew">${payRow({label:"",is_on:true,sort:(d.pay||[]).length})}</div></div>
+  <div class="box"><b>🎁 發放贊助回饋</b>
+    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓、帽子多一頂守護者禮帽，名字旁有徽章。</p>
+    <div class="row"><input id="spCode" placeholder="邀請碼" style="width:110px"><input id="spName" placeholder="玩家暱稱" style="width:130px">
+    <select id="spTier">${SP_TIERS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
+    <input id="spAmount" type="number" placeholder="金額（自訂填）" style="width:120px"></div>
+    <div class="row" style="margin-top:6px"><input id="spWish" maxlength="30" placeholder="感謝名單留言（守護者才上牆，可留空）" style="flex:1;min-width:200px">
+    <button class="btn mint" id="spGrant">🎁 發放回饋</button><span class="small" id="spGrantMsg"></span></div>
+    <div style="margin-top:10px">${(d.rewards||[]).length ? (d.rewards||[]).map(r=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(r.name)}</b><span class="small">${esc((SP_TIERS.find(t=>t[0]===r.tier)||[])[1]||("等級"+r.tier))}・NT$${r.amount}・${ago(r.updated_at)}</span><button class="btn danger" data-sp-revoke="${esc(r.user_id)}" style="padding:4px 10px;margin-left:auto">收回</button></div>`).join("") : '<p class="small">還沒有人贊助。</p>'}</div></div>
+  <div class="box"><b>💌 感謝名單</b>
+    <div class="row"><input id="thName" maxlength="12" placeholder="名字（空＝匿名喵友）" style="width:150px"><input id="thWish" maxlength="30" placeholder="他的祝福" style="flex:1;min-width:140px"><input id="thReply" maxlength="30" placeholder="我們的感謝語" style="flex:1;min-width:140px"><button class="btn mint" id="thAdd">新增</button></div>
+    <div style="margin-top:8px">${(d.thanks||[]).map(t=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(t.name)}</b><span class="small">${esc(t.wish)}${t.reply?"・"+esc(t.reply):""}</span><button class="btn danger" data-th-del="${t.id}" style="padding:4px 10px;margin-left:auto">刪除</button></div>`).join("") || '<p class="small">感謝牆還空著。</p>'}</div></div>`;
+  el.querySelectorAll("[data-pay]").forEach(box=>{
+    const f = k => box.querySelector(`[data-f="${k}"]`);
+    box.querySelector("[data-pay-save]").addEventListener("click", async ()=>{
+      const msg = box.querySelector("[data-pay-msg]"); msg.textContent = "儲存中…";
+      try{ await api("sponsor_pay_save", { id: box.dataset.pay ? +box.dataset.pay : null, label: f("label").value, url: f("url").value, qr: f("qr").value, note: f("note").value, on: f("on").checked, sort: +f("sort").value || 0 });
+        msg.innerHTML = '<span class="ok">已儲存，玩家贊助頁會顯示</span>'; setTimeout(loadSponsor, 800);
+      }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "empty" ? "名稱和連結/QR/說明至少填一樣" : e.message === "bad_url" ? "連結要 https:// 開頭" : e.message) + "</span>"; }
+    });
+    const del = box.querySelector("[data-pay-del]");
+    if(del) del.addEventListener("click", async ()=>{ if(!confirm("確定刪除這個收款方式？玩家贊助頁就不會顯示了。")) return; await api("sponsor_pay_delete", { id: +box.dataset.pay }); loadSponsor(); });
+  });
+  $("spGrant").addEventListener("click", async ()=>{
+    const msg = $("spGrantMsg"); msg.textContent = "發放中…";
+    try{ const r = await api("sponsor_grant", { code: $("spCode").value, name: $("spName").value, tier: +$("spTier").value, amount: +$("spAmount").value || undefined, wish: $("spWish").value });
+      msg.innerHTML = `<span class="ok">已發放給 ${esc(r.name)}（等級 ${r.tier}）</span>`; setTimeout(loadSponsor, 900);
+    }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "not_found" ? "找不到這個玩家，檢查邀請碼和暱稱" : e.message) + "</span>"; }
+  });
+  el.querySelectorAll("[data-sp-revoke]").forEach(b=>b.addEventListener("click", async ()=>{
+    if(!confirm("確定收回這個玩家的贊助回饋？限定貓和徽章會消失。")) return;
+    await api("sponsor_revoke", { uid: b.dataset.spRevoke }); loadSponsor();
+  }));
+  $("thAdd").addEventListener("click", async ()=>{ await api("sponsor_thanks_save", { name: $("thName").value, wish: $("thWish").value, reply: $("thReply").value }); loadSponsor(); });
+  el.querySelectorAll("[data-th-del]").forEach(b=>b.addEventListener("click", async ()=>{ if(!confirm("刪除這張感謝便利貼？")) return; await api("sponsor_thanks_delete", { id: +b.dataset.thDel }); loadSponsor(); }));
+}
 </script>
 </body>
 </html>

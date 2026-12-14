@@ -346,9 +346,36 @@ function q2Mark(c, rows){
   if(c==="q2gold"){ [[10,3],[11,3],[9,4],[12,4],[9,5],[12,5],[10,6],[11,6]].forEach(([x,y])=>put(x,y,'G')); put(10,4,'L'); put(11,4,'L'); put(10,5,'L'); put(11,5,'L'); }
   return rows.map(r=>r.join(''));
 }
-const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS, Q2_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
+// ---- 贊助限定貓（update_128）：櫻花喵（NT$299）／皇冠喵（NT$599），後台發放 ----
+const SP_IDS = ["spSakura","spCrown"];
+const SP_PAL = {
+  spSakura:{O:'#7a4048',Y:'#ffe3ec',S:'#f7b8cc',D:'#f2a0ba',P:'#ff9eb8',E:'#2b1d18',H:'#ffffff',B:'#ff8fab',N:'#e8798a',M:'#7a4048',W:'#fffafc',K:'#ff6f91',T:'#7fc4ff',F:'#ff8fab',f:'#ffc2d4',G:'#58b368'},
+  spCrown:{O:'#6b4a22',Y:'#fff3d6',S:'#f2d9a0',D:'#e8c47a',P:'#ffb3c6',E:'#4a3310',H:'#ffffff',B:'#f0a08a',N:'#d96a4a',M:'#6b4a22',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff',G:'#ffd45c',g:'#e8a83a',R:'#ff5a7a',U:'#7fc4ff'},
+};
+CNAME.spSakura = "櫻花喵"; CNAME.spCrown = "皇冠喵";
+const isSp = c => SP_IDS.includes(c);
+function spMark(c, rows, kind){
+  rows = rows.map(r=>[...r]);
+  const put=(x,y,ch)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]=ch; };
+  const lie = kind==="loaf"||kind==="curl";
+  if(c==="spSakura"){ // 頭上櫻花＋身上花瓣
+    const cx = kind==="curl"?7:kind==="loaf"?17:10, cy = lie?1:2;
+    [[cx,cy-1],[cx-1,cy],[cx+1,cy],[cx,cy+1]].forEach(([x,y])=>put(x,y,'F')); put(cx,cy,'f');
+    [[5,13],[15,14],[7,16],[14,11]].forEach(([x,y])=>{ if(!lie) put(x,y,'F'); });
+    if(lie) [[4,5],[12,6]].forEach(([x,y])=>put(x,y,'F'));
+  }
+  if(c==="spCrown"){ // 金色項圈＋寶石（皇冠在 sprite 疊帽子圖，趴著也看得到）
+    if(!lie){ const fp=(x,y,ch)=>{ if(rows[y] && rows[y][x]!==undefined) rows[y][x]=ch; };
+      [[7,0],[10,0],[13,0]].forEach(([x,y])=>fp(x,y,'G'));
+      for(let x=7;x<=13;x++){ fp(x,1,'G'); fp(x,2,'g'); } fp(10,1,'R'); fp(8,1,'U'); fp(12,1,'R');
+      for(let x=6;x<=14;x++) put(x,12,'G'); put(10,13,'R'); put(9,13,'g'); put(11,13,'g'); }
+    else { for(let x=3;x<=10;x++) put(x,7,'G'); }
+  }
+  return rows.map(r=>r.join(''));
+}
+const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS, Q2_IDS, SP_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
 const PC_YS = [["#efe3d3","#d7c3a8"],["#ffc68c","#f0a060"],["#c9ccd8","#a3a7b9"],["#ffffff","#e4e0ea"],["#a8775e","#8a5e48"],["#4a4452","#37323e"],["#e8c9a0","#b98d5c"],["#ffd6c8","#f4aa96"],["#fff0b0","#efd36c"],["#cdeedd","#9fd5bc"],["#d2e6fb","#9fc4ec"],["#e2d8f6","#bcaee6"]];
-const palOf = c => c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQ2(c) ? Q2_PAL[c] : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : PAL[c];
+const palOf = c => isSp(c) ? SP_PAL[c] : c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQ2(c) ? Q2_PAL[c] : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : PAL[c];
 function siameseMark(rows){
   rows = rows.map(r=>[...r]);
   const put=(x,y)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]='S'; };
@@ -372,6 +399,7 @@ function baseSit(c, face){
   if(c==="white"||c==="calico"||c==="cow") r = calicoize(r);
   if(c==="siamese") r = siameseMark(r);
   if(isQ2(c)) r = q2Mark(c, r);
+  if(isSp(c)) r = spMark(c, r, "sit");
   if(c==="star") r = starMark(r);
   return r;
 }
@@ -458,6 +486,8 @@ const HATS = {
     ".......OO.......","......OPPO......","......OPpO......",".....OPPPPO.....",".....OPPYPO.....","....OPPPPPPO....","....OPpPPPPO....","...OPPPPPPPPO...","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OPPPPPPPPPPPPPPO",".OOOOOOOOOOOOOO."] },
   frog:   { name:"青蛙帽", w:15, pal:{O:'#2f5a2a',G:'#58c24a',g:'#3fa032',W:'#ffffff',E:'#2b1d18'}, rows:[
     "..OOO......OOO..",".OWEWO....OWEWO.",".OWWWO....OWWWO.","..OGGOOOOOOGGO..",".OGGGGGGGGGGGGO.","OGgGGGGGGGGGGgGO","OGGGWGGGGGGWGGGO",".OOOOOOOOOOOOOO."] },
+  spguard:{ name:"守護者禮帽", w:16, pal:{O:'#3a2a1a',K:'#2e2a33',D:'#1f1c24',G:'#ffd45c',R:'#ff5a7a'}, rows:[
+    "....OOOOOOOO....","...OKKKKKKKKO...","...OKKKKKKKKO...","...OKKKKKKKKO...","...OGGGGGGGGO...","...OKKGRRGKKO...","..OOOOOOOOOOOO..",".OKKKKKKKKKKKKKO",".OOOOOOOOOOOOOO."] },
   straw:  { name:"草帽", w:16, pal:{O:'#6b4f2a',Y:'#f2d98c',y:'#dcbd66',P:'#ff8fab'}, rows:[
     "....OOOOOOOO....","...OYYYYYYYYO...","..OYYYYYYYYYYO..","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OYyYYYYYYYYYYyYO",".OOOOOOOOOOOOOO."] },
 };
@@ -611,6 +641,7 @@ function sprite(c, kind, opts){
     if(c==="white"||c==="calico"||c==="cow") rows = calicoize(rows);   // 趴下花紋還在
     if(c==="siamese") rows = siameseLie(rows, kind);
     if(isQ2(c)) rows = q2Mark(c, rows);
+    if(isSp(c)) rows = spMark(c, rows, kind);
     rows = lieFace(rows, kind, mf, c==="siamese" ? 'S' : 'Y'); }
   else rows = baseSit(c, mf || kind);
   return cache[key] = pix(rows, pal, {pad: kind==="loaf"||kind==="curl" ? 3 : 2});
@@ -689,5 +720,5 @@ ICON.cup = ["O.....O","OWWWWWO","OKKKKKO","OKWKKKO",".OKKKO.","..OKO..","...O...
 ICON.horn = ["........OO","......OOKO","....OOYYKO","OOOOYYYYKO","OKKYYYYYKO","OOOOYYYYKO","....OOYYKO","......OOKO","........OO"];
 ICON.snow = ["....O....",".O..O..O.","..O.O.O..","...OOO...","OOOOOOOOO","...OOO...","..O.O.O..",".O..O..O.","....O...."];   // 雪花（任務卡）
 ICON.yarn = ["..OOOOO..",".OKKWKKO.","OKWKKWKKO","OKKWKKWKO","OWKKWKKKO","OKWKKWKWO",".OKKWKKO.","..OOOOOO.","......OOO"];   // 毛線球
-const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, HATS, HAT_IDS, hatOverlay, OUTFITS, validOutfit, outfitOverlay, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, propOverlay, ST_BASE, FACE_KINDS };
+const Pix = { COLORS, CNAME, SPECIAL, sprite, icon, palOf, HATS, HAT_IDS, hatOverlay, OUTFITS, validOutfit, outfitOverlay, BD_IDS, BD_COL, isBd, PC_IDS, PC_N, isPc, QN_IDS, QN_COL, isQn, Q2_IDS, Q2_META, isQ2, SP_IDS, isSp, propOverlay, ST_BASE, FACE_KINDS };
 if(typeof window !== "undefined") window.Pix = Pix;   // poorcat.js 用 window.Pix 判斷（const 不會自動掛上 window，沒這行乞丐貓睡著趴下分支永遠不觸發）
