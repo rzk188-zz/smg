@@ -11,6 +11,7 @@
 // 批准發布的公告會同步到 Discord #公告；小修小改不發。
 // icon 用 Pix.icon 的名字；items 是一行一行的重點；img 可選填參考圖路徑（放 news/，彈窗與 Discord 公告都會顯示）。
 window.CHANGELOG = [
+{ id:"crispy1215", img:"news/news-crispy1215.svg", date:"2026/12/15", icon:"star", title:"🍣 脆皮捏捏新增壽司區與包裝區", items:["來捏壽司、草莓牛乳棒和雪人吧！"] },
 { id:"font1215", img:"news/news-font1215.svg", date:"2026/12/15", icon:"star", title:"✨ 新字體：大波浪圓體", items:["設定→字體新增大波浪圓體，圓潤活潑，選了全站套用！"] },
 { id:"store1214", img:"news/news-store1214.svg", date:"2026/12/14", icon:"star", title:"🏪 新遊戲：喵喵便利商店開張啦", items:["從空店面布置、訂貨上架招呼客人，慢慢把小店經營成熱鬧的街角便利商店"] },
 { id:"outfit1213", img:"news/news-outfit1213.png", date:"2026/12/13", icon:"star", title:"🧣 貓咪穿搭時間到", items:["天冷了，給貓咪圍上紅圍巾、穿上毛衣吧 🐾","圓框眼鏡和睡衣也來了，在「設定 → 貓咪服飾」自由搭配","帽子＋服飾一起穿，Discord 打 /小窩 曬出你的穿搭 ✨"] },
