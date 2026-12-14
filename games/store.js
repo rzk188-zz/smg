@@ -36,18 +36,26 @@ const DAILY_TASKS = [
   { id:"restock", n:"補貨上架 20 件", goal:20, reward:100 },
   { id:"order", n:"訂貨 30 件", goal:30, reward:100 },
 ];
-// 成就里程碑（達成後手動領取，獎勵貓幣；每項只領一次）
+// 成就里程碑（達成後手動領取，獎勵貓幣；每項只領一次；依類別分組顯示）
+const ACH_CATS = [
+  { id:"serve", n:"服務客人", e:"🙋" },
+  { id:"earn", n:"累計營收", e:"💰" },
+  { id:"shop", n:"店面擴充", e:"🏪" },
+  { id:"staff", n:"店員夥伴", e:"🐱" },
+  { id:"regular", n:"熟客關係", e:"❤️" },
+  { id:"recipe", n:"商品研發", e:"🧪" },
+];
 const ACHS = [
-  { id:"serve100", n:"服務 100 位客人", metric:"served", goal:100, coins:20 },
-  { id:"serve500", n:"服務 500 位客人", metric:"served", goal:500, coins:50 },
-  { id:"serve2000", n:"服務 2000 位客人", metric:"served", goal:2000, coins:100 },
-  { id:"total10k", n:"累計營收 $10,000", metric:"total", goal:10000, coins:30 },
-  { id:"total100k", n:"累計營收 $100,000", metric:"total", goal:100000, coins:100 },
-  { id:"lv3", n:"店面擴充到 Lv3", metric:"lv", goal:3, coins:30 },
-  { id:"lv5", n:"店面擴充到 Lv5", metric:"lv", goal:5, coins:100 },
-  { id:"staff2", n:"雇用小雪與花花", metric:"staff", goal:2, coins:50 },
-  { id:"reg4", n:"完成 4 位熟客任務", metric:"regDone", goal:4, coins:80 },
-  { id:"recipe4", n:"研發全部 4 種配方", metric:"recipes", goal:4, coins:80 },
+  { id:"serve100", cat:"serve", n:"服務 100 位客人", metric:"served", goal:100, coins:20 },
+  { id:"serve500", cat:"serve", n:"服務 500 位客人", metric:"served", goal:500, coins:50 },
+  { id:"serve2000", cat:"serve", n:"服務 2000 位客人", metric:"served", goal:2000, coins:100 },
+  { id:"total10k", cat:"earn", n:"累計營收 $10,000", metric:"total", goal:10000, coins:30 },
+  { id:"total100k", cat:"earn", n:"累計營收 $100,000", metric:"total", goal:100000, coins:100 },
+  { id:"lv3", cat:"shop", n:"店面擴充到 Lv3", metric:"lv", goal:3, coins:30 },
+  { id:"lv5", cat:"shop", n:"店面擴充到 Lv5", metric:"lv", goal:5, coins:100 },
+  { id:"staff2", cat:"staff", n:"雇用小雪與花花", metric:"staff", goal:2, coins:50 },
+  { id:"reg4", cat:"regular", n:"完成 4 位熟客任務", metric:"regDone", goal:4, coins:80 },
+  { id:"recipe4", cat:"recipe", n:"研發全部 4 種配方", metric:"recipes", goal:4, coins:80 },
 ];
 const achMetric = (st,m) => m==="staff" ? ((st.staffHire&&st.staffHire.snow?1:0)+(st.staffHire&&st.staffHire.flower?1:0))
   : m==="regDone" ? REGULARS.filter(r=>st.regDone&&st.regDone[r.id]).length
@@ -853,7 +861,6 @@ background:
 .stLv b{font-size:19px;display:block}
 .stTitle{flex:1;min-width:0}
 .stTitle>b{display:block;font-size:15px;letter-spacing:1px;line-height:1.2}
-.stStoreLv{display:inline-block;margin:2px 0 4px;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.65);border-radius:99px;padding:0 7px;font-size:11px;font-weight:900;vertical-align:2px;white-space:nowrap}
 .stExp{height:14px;background:rgba(20,70,80,.55);border-radius:99px;overflow:hidden;position:relative;margin-top:2px}
 .stExp i{display:block;height:100%;background:#78e6a0}
 .stExp span{position:absolute;inset:0;font-size:10px;text-align:center;line-height:14px}
@@ -895,6 +902,8 @@ background:
 .stFeverPill .lt.on{background:#ffcd4b}
 .stRev{position:absolute;right:8px;top:8px;z-index:3;background:rgba(255,255,255,.94);border:2px solid #aadcbe;border-radius:99px;padding:4px 11px;font-weight:900;color:#328c5f;font-size:13px}
 .stDexHd{font-weight:900;color:#8a5a1e;margin:12px 2px 6px;font-size:15px}
+.stAchCat{display:flex;justify-content:space-between;align-items:center;font-weight:900;color:#a34a63;background:#fdf0f4;border:2px solid #f3d3de;border-radius:10px;padding:5px 10px;margin:10px 0 7px;font-size:14px}
+.stAchCatN{font-size:12px;color:#9a7a84;font-weight:700}
 .stDexGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .stDexCard{background:#fff8ee;border:2px solid #f0d7c8;border-radius:14px;padding:7px 3px 6px;text-align:center;color:#6b4632}
 .stDexCard .de{font-size:26px;line-height:1.15;display:block}
@@ -1350,7 +1359,6 @@ App.registerGame({
       { const sn = $("#stSignName"); if(sn){ const sty = SIGNBY[s.signStyle] || SIGNBY.pink;
           sn.textContent = s.signName || "喵喵便利商店"; sn.style.background = sty.bg; sn.style.color = sty.fg; } }
       $("#stLvN").textContent = mainLvOf(s); // 圓圈是主等級（經驗），不是店面擴充等級
-      const slv = $("#stStoreLvN"); if(slv) slv.textContent = s.lv;
       $("#stGem").textContent = s.served;
       $("#stRev").textContent = "今日營收 $" + s.total.toLocaleString();
       $("#stFeverPill").innerHTML = `<span>${fever()?"🔥狂熱 "+Math.ceil((s.feverUntil-Date.now())/1000)+"s":"狂熱"}</span>` + LETTERS.map(l=>`<span class="lt ${s.letters.includes(l)||fever()?"on":""}">${l}</span>`).join("");
@@ -1718,12 +1726,17 @@ App.registerGame({
           <div class="stDexHd">📊 便利商店營收排行榜（各小窩）</div>
           <div id="stRank">${rankLoading?"<div class=\"stHint\">讀取中…</div>":rankData?rankHtml(rankData):"<div class=\"stHint\">點下面按鈕看各小窩的累計營收排行</div>"}</div>
           <div class="stEditBar"><button data-rank-load>${rankData?"重新整理排行榜":"看排行榜"}</button></div>
-          <div class="stDexHd">🏅 成就（里程碑獎勵貓幣）</div>
-          ${ACHS.map(a=>{ const n = achMetric(s,a.metric), done = n>=a.goal, claimed = s.ach&&s.ach[a.id];
-            return `<div class="stRow"><span class="e">${claimed?"✅":done?"🎁":"🏅"}</span><div class="grow"><b>${a.n}</b>
-              <small>${Math.min(n,a.goal).toLocaleString()}/${a.goal.toLocaleString()}・獎勵 ${a.coins} 貓幣</small>
-              <div class="stStockBar"><i style="width:${Math.min(100,Math.round(n/a.goal*100))}%"></i></div></div>
-              <button data-ach-claim="${a.id}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":"領取"}</button></div>`; }).join("")}
+          <div class="stDexHd">🏅 成就（里程碑獎勵貓幣・已領 ${ACHS.filter(a=>s.ach&&s.ach[a.id]).length}/${ACHS.length}）</div>
+          ${ACH_CATS.map(c=>{ const items = ACHS.filter(a=>a.cat===c.id); if(!items.length) return "";
+            const got = items.filter(a=>s.ach&&s.ach[a.id]).length;
+            const ready = items.filter(a=>!(s.ach&&s.ach[a.id]) && achMetric(s,a.metric)>=a.goal).length;
+            return `<div class="stAchCat"><span>${c.e} ${c.n}</span><span class="stAchCatN">${ready?`🎁 ${ready} 項可領・`:""}${got}/${items.length}</span></div>`
+              + items.map(a=>{ const n = achMetric(s,a.metric), done = n>=a.goal, claimed = s.ach&&s.ach[a.id];
+                return `<div class="stRow"><span class="e">${claimed?"✅":done?"🎁":"🏅"}</span><div class="grow"><b>${a.n}</b>
+                  <small>${Math.min(n,a.goal).toLocaleString()}/${a.goal.toLocaleString()}・獎勵 ${a.coins} 貓幣</small>
+                  <div class="stStockBar"><i style="width:${Math.min(100,Math.round(n/a.goal*100))}%"></i></div></div>
+                  <button data-ach-claim="${a.id}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":"領取"}</button></div>`; }).join("");
+          }).join("")}
         </div>`;
         const on = (sel, fn) => box.querySelectorAll(sel).forEach(b=>b.addEventListener("click", ()=>fn(b)));
         on("[data-daily-sign]", ()=>{ dispatch({ t:"dailySign" }, true);
@@ -1807,7 +1820,7 @@ App.registerGame({
       const nav = [["order","box","訂貨","#f58c46"],["shelf","shelf","貨架","#e0a100"],["arrange","sofa","布置","#46beaf"],["up","cat","店員","#5aa5eb"],["reg","list","任務","#a582eb"],["fun","star","活動","#e8a13a"],["shop","book","圖鑑","#f06e96"]];
       el.innerHTML = `<div class="box" style="padding:8px"><div class="stWrap">
         <div class="stHud"><div class="stLv" title="主等級：依累計服務客人經驗提升">主Lv<b id="stLvN">${mainLvOf(s)}</b></div>
-          <div class="stTitle"><b id="stSignName" style="border-radius:8px;padding:1px 8px">喵喵便利商店</b><span class="stStoreLv" title="店面擴充等級：影響空間、家具上限、商品解鎖與貨架容量">🏪 店面 Lv<span id="stStoreLvN">${s.lv}</span></span><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
+          <div class="stTitle"><b id="stSignName" style="border-radius:8px;padding:1px 8px">喵喵便利商店</b><div class="stExp"><i id="stExpBar"></i><span id="stExpTxt"></span></div></div>
           <div class="stPill" title="金錢：店裡的錢"><span class="ic">$</span><span class="meta"><span class="lab">金錢</span><span class="val" id="stMoney">0</span></span></div>
           <div class="stPill" title="累計客人：累計已服務客人數"><span class="ic gem">◆</span><span class="meta"><span class="lab">累計客人</span><span class="val" id="stGem">0</span></span></div>
         </div>
