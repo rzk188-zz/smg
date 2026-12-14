@@ -195,6 +195,7 @@ function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js
   s.signStyle = (STORE_SIGN_STYLES.includes(s.signStyle) && (s.signStyle === "pink" || s.signStyles[s.signStyle])) ? s.signStyle : "pink";
   s.sound = { music: s.sound?.music !== false, sfx: s.sound?.sfx !== false };
   s.ach = bag(s.ach, STORE_ACHS);
+  s.mainLvRewarded = Math.min(99999, Math.max(1, Math.floor(+s.mainLvRewarded || 1))); // 已領主等級獎勵到哪一級（舊存檔預設 1，進店補領）
   if (s.daily && typeof s.daily === "object") s.daily = { ...s.daily, streak: clamp(s.daily.streak, 9999), delivery: clamp(s.daily.delivery, 99) };
   if (s.event && typeof s.event === "object") s.event = { ...s.event, score: clamp(s.event.score, 99999999) };
   return s;
@@ -304,7 +305,7 @@ function storeView(st0: any) {
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
     regAff: st.regAff, staffLv: st.staffLv, staffOutfit: st.staffOutfit, staffOutfits: st.staffOutfits,
     recipes: st.recipes, signName: st.signName, signStyle: st.signStyle, signStyles: st.signStyles,
-    sound: st.sound, ach: st.ach,
+    sound: st.sound, ach: st.ach, mainLvRewarded: Math.max(1, Math.floor(+st.mainLvRewarded || 1)),
     dailyStreak: num(st.daily?.streak), eventScore: num(st.event?.score),
   };
 }
@@ -566,7 +567,7 @@ Deno.serve(async (req) => {
         // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
         vseq: (+row?.state?.vseq || 0) + 1, writer: "admin", owner: "admin",
         ops: Array.isArray(row?.state?.ops) ? row.state.ops.slice(-300) : [],
-        coinGrant: null, adminMoney: 0, adminTotal: 0, petCat: null, furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
+        coinGrant: null, adminMoney: 0, adminTotal: 0, mainLvRewarded: 1, petCat: null, furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
@@ -630,6 +631,7 @@ Deno.serve(async (req) => {
       if (typeof body.signStyle === "string") cur.signStyle = body.signStyle;
       if (body.sound && typeof body.sound === "object") cur.sound = { music: body.sound.music !== false, sfx: body.sound.sfx !== false };
       if (body.ach && typeof body.ach === "object") cur.ach = body.ach;
+      if (body.mainLvRewarded !== undefined) cur.mainLvRewarded = Math.min(99999, Math.max(1, Math.floor(+body.mainLvRewarded || 1)));
       if (body.dailyStreak !== undefined) { cur.daily = { ...(cur.daily || {}), streak: clamp(body.dailyStreak, 9999) }; }
       if (body.eventScore !== undefined) { cur.event = { ...(cur.event || {}), score: clamp(body.eventScore, 99999999) }; }
       storeExtraSanitize(cur);

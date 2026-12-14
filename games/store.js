@@ -143,6 +143,19 @@ const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
 const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"] }; // 每種貨架賣的商品
 const capOf = s => 8 + (s.lv-1)*4; // 貨架容量依「店面擴充等級」s.lv：Lv1 8 → Lv5 24（每座獨立）
 const mainLvOf = s => Math.floor(Math.max(0,+s.served||0)/100)+1; // 主等級依經驗（累計服務客人，每 100 位升 1 級），與店面擴充等級分開
+const mainLvReward = lv => ({ money:Math.min(5000, 300+lv*200), coins:Math.min(200, 20+lv*10) }); // 主等級每升 1 級獎勵：Lv2 $700+40貓幣、Lv5 $1,300+70、Lv10 $2,300+120，越高越多有上限
+function mainLvRewardSum(fromLv, toLv){ let money=0, coins=0; for(let lv=Math.max(2,fromLv+1); lv<=toLv; lv++){ const r=mainLvReward(lv); money+=r.money; coins+=r.coins; } return { money, coins }; }
+// 結算尚未領的主等級獎勵（mainLvRewarded 記已領到哪一級）：在伺服器存檔上套用，兩人同時升級/進店也只領一次；舊存檔沒領過的級數一次補齊
+function grantMainLvRewards(st, opId){
+  const cur = mainLvOf(st), from = Math.min(99999, Math.max(1, Math.floor(+st.mainLvRewarded||1)));
+  if(cur<=from) return null;
+  const r = mainLvRewardSum(from, cur);
+  st.mainLvRewarded = cur;
+  st.money = Math.min(STORE_CAP.money, st.money+r.money);
+  if(r.coins>0){ if(st.coinGrant && st.coinGrant.id===opId) st.coinGrant.n += r.coins; // 同一筆結帳的貓幣合併，不互相覆蓋
+    else st.coinGrant = { id:opId, n:r.coins }; }
+  return { ...r, lv:cur };
+}
 // ----------每座貨架獨立庫存----------
 // s.shelfStock = { [家具id]: { [商品id]: 數量 } }，每座貨架各自庫存/補貨/被客人拿。
 // s.shelf 保留為各商品合計（訂貨頁/圖鑑/後台/舊版相容），由 syncShelfTotals 從 shelfStock 重算。
@@ -452,7 +465,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, shelfStock:null, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, staffOutfit:{snow:"apron",flower:"apron"}, staffOutfits:{}, recipes:{}, delivery:null, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, staffOutfit:{snow:"apron",flower:"apron"}, staffOutfits:{}, recipes:{}, delivery:null, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1 }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -549,7 +562,8 @@ function norm(st){
   // 操作式同步欄位：vseq 沿伺服器存檔鏈遞增（不用時鐘比新舊）、ops 記錄已套用操作（重送不重複套用）
   s.vseq = Math.max(0, Math.floor(+s.vseq || 0)); s.writer = String(s.writer || "").slice(0,80);
   s.ops = Array.isArray(s.ops) ? s.ops.filter(x=>x && typeof x.i==="string").map(x=>({ i:x.i.slice(0,80), o:x.o?1:0 })).slice(-300) : [];
-  s.coinGrant = (s.coinGrant && typeof s.coinGrant.id==="string") ? { id:s.coinGrant.id.slice(0,80), n:Math.min(500,Math.max(0,Math.floor(+s.coinGrant.n||0))) } : null;
+  s.coinGrant = (s.coinGrant && typeof s.coinGrant.id==="string") ? { id:s.coinGrant.id.slice(0,80), n:Math.min(5000,Math.max(0,Math.floor(+s.coinGrant.n||0))) } : null; // 上限放寬：主等級補領多級時貓幣不被截斷
+  s.mainLvRewarded = Math.min(99999, Math.max(1, Math.floor(+s.mainLvRewarded||1))); // 已領主等級獎勵到哪一級（舊存檔預設 1，進店補領）
   s.adminMoney = Math.min(STORE_CAP.money, Math.max(0, Math.floor(+s.adminMoney || 0)));
   s.adminTotal = Math.min(STORE_CAP.total, Math.max(0, Math.floor(+s.adminTotal || 0)));
   if(!s.v2empty){ s.v2empty = 1; s.layout = []; s.opened = false; s.money = Math.max(s.money||0, 3000); } // 改版：從空店面開始自己布置，給開店基金
@@ -611,6 +625,7 @@ function applyStoreOp(st, op, local){
       if(earned>0){ const give = Math.min(earned, Math.max(0, 100-st.coinGot));
         st.servedMark += earned; st.coinGot += give;
         if(give>0) st.coinGrant = { id:op.id, n:give }; }
+      grantMainLvRewards(st, op.id); // 剛好升主等級：送錢+貓幣（與上面貓幣合併同一筆領取）
       return true; }
     case "restock": { // 補到指定那座貨架（舊操作沒帶 itemId 就補第一座沒滿的）
       const it = op.itemId ? shelfItems(st,op.prod).find(i=>i.id===op.itemId)
@@ -781,6 +796,7 @@ function applyStoreOp(st, op, local){
       if(!st.ach || typeof st.ach!=="object") st.ach = {};
       if(st.ach[a.id] || achMetric(st,a.metric) < a.goal) return false;
       st.ach[a.id] = true; st.coinGrant = { id:op.id, n:a.coins }; return true; }
+    case "mainLvClaim": return !!grantMainLvRewards(st, op.id); // 進店補領舊存檔已升但還沒領的主等級獎勵
     case "repair": if(absurdStore(st)){
       st.money = Math.min(st.money, Math.max(0,Math.floor(+op.money||0)));
       st.total = Math.min(st.total, Math.max(0,Math.floor(+op.total||0)));
@@ -792,7 +808,7 @@ function applyStoreOp(st, op, local){
   }
   return false;
 }
-window.StoreSync = { norm, absurdStore, applyStoreOp, DAILY_TASKS, ACHS, RECIPES, STAFF_OUTFITS, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
+window.StoreSync = { norm, absurdStore, applyStoreOp, DAILY_TASKS, ACHS, RECIPES, STAFF_OUTFITS, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, mainLvReward, mainLvRewardSum, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -1255,6 +1271,8 @@ App.registerGame({
         if(missing.length){ letter = missing[Math.floor(Math.random()*missing.length)];
           if(s.letters.length+1>=4){ ctx.toast("🔥 MEOW 集滿！狂熱模式 45 秒：客人變多、售價 1.5 倍！"); sfx().level && sfx().level(); ctx.burst && ctx.burst(); }
           else ctx.toast(`✨ 客人留下字母 ${letter}（${s.letters.join("")+letter}）集滿 MEOW 開狂熱！`); } }
+      if((s.served+1)%100===0){ const nl = mainLvOf(s)+1, r = mainLvReward(nl);
+        ctx.toast(`🎉 主等級升到 Lv${nl}！獎勵 $${r.money.toLocaleString()} + ${r.coins} 貓幣`, 4600); sfx().level && sfx().level(); ctx.burst && ctx.burst(); }
       dispatch({ t:"checkout", prod:g.want, pick:g.pickOp, earn, reg:g.reg, letter });
       broadcastGuests();
       sfx().coin ? sfx().coin() : (sfx().select && sfx().select());
@@ -1395,7 +1413,8 @@ App.registerGame({
       $("#stFeverPill").innerHTML = `<span>${fever()?"🔥狂熱 "+Math.ceil((s.feverUntil-Date.now())/1000)+"s":"狂熱"}</span>` + LETTERS.map(l=>`<span class="lt ${s.letters.includes(l)||fever()?"on":""}">${l}</span>`).join("");
       const expIn = s.served % 100, expNeed = 100 - expIn; // 經驗條每 100 位客人一輪，顯示還需多少
       $("#stExpBar").style.width = expIn + "%";
-      $("#stExpTxt").textContent = `經驗 ${expIn}/100・還需 ${expNeed} 位升 Lv${mainLvOf(s)+1}`;
+      { const nl = mainLvOf(s)+1, r = mainLvReward(nl);
+        $("#stExpTxt").textContent = `經驗 ${expIn}/100・還需 ${expNeed} 位升 Lv${nl}（獎勵 $${r.money.toLocaleString()}+${r.coins}🪙）`; }
       if(mode==="arrange"){ paintTab(); return; }
       paintGuests(); paintTab();
     }
@@ -1894,6 +1913,9 @@ App.registerGame({
         dispatch({ t:"repair", money:s.money, total:s.total, served:s.served, storage:clone(s.storage), reg:clone(s.reg), coinGot:s.coinGot, servedMark:s.servedMark }, true); }
       if(s.petOn && !s.petCat && petCat)
         dispatch({ t:"petCat", cat:{ name:petCat.name, color:petCat.color, born:petCat.born||0 } }, true); // 舊存檔補快照，讓其他人也看到同一隻
+      if(mainLvOf(s) > (s.mainLvRewarded||1)){ const r = mainLvRewardSum(s.mainLvRewarded||1, mainLvOf(s));
+        dispatch({ t:"mainLvClaim" }, true); // 補領之前已升主等級的獎勵（伺服器結算，只領一次）
+        offlineMsg = `🎉 主等級 Lv${mainLvOf(s)} 獎勵補領：$${r.money.toLocaleString()} + ${r.coins} 貓幣！` + (offlineMsg ? "\n"+offlineMsg : ""); }
       // 離線營收：最高算 4 小時、金額下修，貨架有貨才賣得動（掛 24 小時也不會暴富）。
       // offline 操作以 lastAt 認領，兩個人同時開店也只結算一次。
       const away = Date.now() - (s.lastAt||Date.now());
@@ -1903,7 +1925,7 @@ App.registerGame({
         const rate = ((s.staffHire.flower?60:0) + (s.staffHire.snow?25:0) + s.lv*12) * stockRatio * (s.petOn?1.15:1);
         const earn = Math.floor(rate*hours);
         if(earn>0){ dispatch({ t:"offline", fromAt:s.lastAt, earn, decay:Math.floor(hours*3) }, true);
-          offlineMsg = `🌙 你不在的時候，店裡賣了 $${earn}！`; }
+          offlineMsg = (offlineMsg ? offlineMsg+"\n" : "") + `🌙 你不在的時候，店裡賣了 $${earn}！`; }
       }
       if(!alive) return;
       if(!s.opened || !readyOpen()){ mode = "arrange"; tab = "arrange"; }
