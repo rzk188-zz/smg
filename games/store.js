@@ -192,6 +192,7 @@ const FURN_STYLES = [
   { id:"retro",      n:"復古美式", e:"🪩", cost:5000,  desc:"霓虹招牌＋棋盤格地板＋粉紅牆" },
   { id:"tech",       n:"科技未來", e:"🛸", cost:8000,  desc:"LED 金屬＋發光格地板＋深色光牆" },
   { id:"industrial", n:"工業風",   e:"🏭", cost:5000,  desc:"黑鐵紅磚＋水泥地板＋紅磚牆" },
+  { id:"xmas",       n:"經典聖誕", e:"🎄", cost:5000,  desc:"紅綠金＋雪屋頂花環拐杖糖柱＋深木地板紅地毯＋奶油牆花環燈串" },
 ];
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
 const STYLE_ITEMS = [...FURN.filter(f=>f.type!=="plant" && f.type!=="xmastree").map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽、聖誕樹除外）＋地板＋牆壁
@@ -295,7 +296,7 @@ function furnSvgBase(t){
 const STYLE_PAL = { // [主體, 深色, 強調, 淺色]
   japanese:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"], nordic:["#d9c3a5","#b59a78","#9db8a4","#f7f1e6"],
   retro:["#e85d75","#b83a4e","#2a9d8f","#fde8e0"],    tech:["#2b3442","#171d28","#22d3ee","#3d4a5f"],
-  industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"],
+  industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"], xmas:["#8a4a32","#5c2e1e","#c73e2e","#f7ead2"],
 };
 function styleOverlaySvg(style, t){
   if(t==="table") return ""; // 桌椅風格只需要改顏色，不加多餘模型/裝飾
@@ -309,6 +310,7 @@ function styleOverlaySvg(style, t){
       case "retro": return ring("#2a9d8f")+star(60,52,13,"#e85d75");
       case "tech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22d3ee" stroke-width="3"/>`+star(60,52,11,"#22d3ee");
       case "industrial": return ring("#3a3a3a");
+      case "xmas": return ring("#2e6b43")+star(60,52,14,"#ffd166")+`<circle cx="60" cy="52" r="5" fill="#c73e2e"/>`;
       default: return "";
     }
   }
@@ -332,6 +334,19 @@ function styleOverlaySvg(style, t){
       <rect x="4" y="4" width="112" height="8" fill="#2f2f2f"/>
       ${[26,60,94].map(x=>`<path d="M${x} 12 v8" stroke="#2f2f2f" stroke-width="2.5"/><circle cx="${x}" cy="26" r="6" fill="#ffcf87"/>`).join("")}
       ${Array.from({length:6},(_,i)=>`<rect x="${8+i*18}" y="84" width="16" height="9" fill="#b5533c" stroke="#8a3b28"/>`).join("")}`;
+    case "xmas": { // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（A 經典聖誕：紅綠金）
+      const cane = x=>Array.from({length:9},(_,i)=>`<rect x="${x}" y="${14+i*8}" width="8" height="8" fill="${i%2?"#ffffff":"#c73e2e"}"/>`).join("");
+      const swag = Array.from({length:11},(_,i)=>{const x=14+i*9.2, y=17+Math.sin(i/10*Math.PI)*7;
+        return `<circle cx="${x}" cy="${y}" r="4.6" fill="#2e6b43"/>`+(i%2?`<circle cx="${x}" cy="${y+1}" r="2.2" fill="${i%4===1?"#e85d75":"#ffd166"}"/>`:"");}).join("");
+      const wreath = `<circle cx="60" cy="68" r="12" fill="none" stroke="#2e6b43" stroke-width="7"/>
+        ${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${60+Math.cos(a)*12}" cy="${68+Math.sin(a)*12}" r="2.4" fill="${i%2?"#ffd166":"#e85d75"}"/>`;}).join("")}
+        <path d="M60 79 l-7-5 v10 Z M60 79 l7-5 v10 Z" fill="#c73e2e"/><circle cx="60" cy="79" r="3" fill="#ffd166"/>`;
+      return cane(4)+cane(108)+swag+wreath+
+        `<rect x="2" y="2" width="116" height="13" rx="6.5" fill="#ffffff"/>
+         ${[14,34,54,74,94].map(x=>`<circle cx="${x}" cy="14" r="6" fill="#ffffff"/>`).join("")}`+
+        star(60,7,7,"#ffd166")+
+        `<rect x="34" y="86" width="52" height="8" rx="4" fill="#c73e2e"/><rect x="34" y="86" width="52" height="2.5" fill="#ffd166"/>`;
+    }
     default: return "";
   }
 }
@@ -399,6 +414,7 @@ function roomSvg(kind, style){
     nordic:`<rect width="120" height="96" fill="#e8dcc4"/>${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="32" fill="${i%2?"#e2d2b2":"#efe3cb"}"/><rect y="${i*32}" width="120" height="2" fill="#c8ab84"/><rect x="${(i*53)%80+15}" y="${i*32}" width="2" height="32" fill="#c8ab84"/>`).join("")}`,
     retro:`${Array.from({length:48},(_,i)=>{const x=i%8,y=Math.floor(i/8);return `<rect x="${x*15}" y="${y*16}" width="15" height="16" fill="${(x+y)%2?"#2a9d8f":"#fdf3e3"}"/>`;}).join("")}`,
     tech:`<rect width="120" height="96" fill="#1b2432"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="2.5" height="96" fill="#22d3ee"/><rect y="${i*24}" width="120" height="2.5" fill="#22d3ee"/>`).join("")}${[[15,12],[75,36],[45,60],[105,84],[15,84]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#a5f3fc"/>`).join("")}`,
+    xmas:`<rect width="120" height="96" fill="#6e3b22"/>${[0,1,2,3].map(i=>`<rect y="${i*24}" width="120" height="24" fill="${i%2?"#63331d":"#7a4527"}"/><rect y="${i*24}" width="120" height="2.5" fill="#472512"/><rect x="${(i*47)%90+10}" y="${i*24}" width="2.5" height="24" fill="#472512"/>`).join("")}<rect x="26" y="18" width="68" height="60" rx="8" fill="#b83a2e"/><rect x="26" y="18" width="68" height="60" rx="8" fill="none" stroke="#ffd166" stroke-width="3"/><rect x="34" y="26" width="52" height="44" rx="6" fill="none" stroke="#2e6b43" stroke-width="3" stroke-dasharray="7 5"/>`,
     industrial:`<rect width="120" height="96" fill="#9a958c"/>${[0,1].map(r=>[0,1].map(c=>`<rect x="${3+c*59}" y="${3+r*46}" width="55" height="42" fill="${(r+c)%2?"#a39d93":"#8f8a81"}"/>`).join("")).join("")}<rect x="58" width="4" height="96" fill="#5c574f"/><rect y="46" width="120" height="4" fill="#5c574f"/>${[[14,14],[106,14],[14,82],[106,82]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#4a463f"/>`).join("")}`,
   };
   const W = {
@@ -407,6 +423,7 @@ function roomSvg(kind, style){
     nordic:`<rect width="120" height="96" fill="#faf6ec"/><path d="M18 96 V44 Q18 12 46 12 Q74 12 74 44 V96Z" fill="#dfe8dc"/><path d="M82 96 V52 Q82 26 100 26 Q118 26 118 52 V96Z" fill="#efe3cb"/>${[0,1,2,3,4,5].map(i=>`<rect x="${6+i*20}" y="78" width="3" height="18" fill="#c8ab84"/>`).join("")}`,
     retro:`<rect width="120" height="96" fill="#f9c6d4"/><rect y="58" width="120" height="7" fill="#2a9d8f"/>${Array.from({length:8},(_,i)=>`<rect x="${i*15}" y="81" width="15" height="15" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}<ellipse cx="60" cy="28" rx="34" ry="14" fill="none" stroke="#ff4d8d" stroke-width="4"/><text x="60" y="33" font-size="13" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>`,
     tech:`<rect width="120" height="96" fill="#232e3f"/>${[0,1,2].map(i=>`<rect x="${8+i*38}" y="8" width="32" height="80" fill="#2b3442" stroke="#3d4a5f" stroke-width="2"/>`).join("")}<rect y="30" width="120" height="3" fill="#22d3ee"/><rect y="66" width="120" height="3" fill="#22d3ee" opacity=".65"/><circle cx="60" cy="48" r="5" fill="#22d3ee"/>`,
+    xmas:`<rect width="120" height="96" fill="#f7ead2"/>${Array.from({length:13},(_,i)=>{const x=5+i*9.2,y=12+Math.sin(i/12*Math.PI)*13;return `<circle cx="${x}" cy="${y}" r="5" fill="#2e6b43"/>`+(i%2?`<circle cx="${x}" cy="${y+1}" r="2.4" fill="${i%4===1?"#e85d75":"#ffd166"}"/>`:"");}).join("")}<circle cx="60" cy="52" r="15" fill="none" stroke="#2e6b43" stroke-width="8"/>${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${60+Math.cos(a)*15}" cy="${52+Math.sin(a)*15}" r="2.8" fill="${i%2?"#ffd166":"#e85d75"}"/>`;}).join("")}<path d="M60 66 l-8-6 v12 Z M60 66 l8-6 v12 Z" fill="#c73e2e"/><circle cx="60" cy="66" r="3.4" fill="#ffd166"/><rect y="82" width="120" height="14" fill="#8a4a32"/><rect y="79" width="120" height="4" fill="#2e6b43"/>`,
     industrial:`<rect width="120" height="96" fill="#8a6a58"/>${Array.from({length:6},(_,r)=>Array.from({length:4},(_,c)=>`<rect x="${c*32+(r%2?-16:0)}" y="${r*16+2}" width="29" height="12" fill="${(r+c)%2?"#b5533c":"#a84a34"}"/>`).join("")).join("")}<rect width="120" height="9" fill="#2f2f2f"/>${[24,60,96].map(x=>`<circle cx="${x}" cy="22" r="5" fill="#ffcf87"/>`).join("")}`,
   };
   return `<svg viewBox="0 0 120 96">${(kind==="floor"?F:W)[style]||(kind==="floor"?F:W).classic}</svg>`;

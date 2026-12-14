@@ -152,15 +152,15 @@ const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "
 const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug", "xmastree"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
-const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "industrial"];
-const STORE_STYLE_ITEMS = [...STORE_FURN.filter((t) => t !== "plant"), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽除外）＋地板＋牆壁
+const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "industrial", "xmas"];
+const STORE_STYLE_ITEMS = [...STORE_FURN.filter((t) => t !== "plant" && t !== "xmastree"), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽、聖誕樹除外）＋地板＋牆壁
 const STORE_PLANTS = ["classic", "succulent", "cactus", "catgrass", "sunflower", "lavender", "pothos", "bamboo", "tulip", "monstera", "flytrap", "palm", "sakura", "pine", "orchid"];
 const STORE_PLANT_COST: Record<string, number> = { classic: 0, succulent: 300, cactus: 300, catgrass: 400, sunflower: 500, lavender: 500, pothos: 500, bamboo: 500, tulip: 600, monstera: 600, flytrap: 600, palm: 700, sakura: 800, pine: 800, orchid: 900 };
 function storePlantSanitize(o: any) { // 盆栽款式解鎖：只留合法款式（經典免費不用記）
   if (!o || typeof o !== "object") return {};
   return Object.fromEntries(Object.entries(o).filter(([k, v]) => v && STORE_PLANTS.includes(k) && k !== "classic").map(([k]) => [k, true]));
 }
-const STORE_STYLE_COST: Record<string, number> = { japanese: 4000, nordic: 4000, retro: 5000, tech: 8000, industrial: 5000 };
+const STORE_STYLE_COST: Record<string, number> = { japanese: 4000, nordic: 4000, retro: 5000, tech: 8000, industrial: 5000, xmas: 5000 };
 function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
   if (!o || typeof o !== "object") return {};
   return Object.fromEntries(Object.entries(o).filter(([k, v]) => {
