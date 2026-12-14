@@ -107,6 +107,7 @@ const GRANT_CATS = ["star","pj","qn","q2star","q2rainbow","q2game","q2gold",...A
 const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
 const STORE_PROD = [["milk","🥛 鮮奶"],["bread","🍞 菠蘿麵包"],["onigiri","🍙 鮭魚飯糰"],["drink","🥤 氣泡飲"],["pudding","🍮 布丁"],["fishcan","🐟 鮪魚罐罐"],["cake","🍰 草莓蛋糕"],["coffee","☕ 貓掌咖啡"]];
 const STORE_FURN = {shelf:"零食貨架",fridge:"飲料冷藏櫃",bakery:"麵包玻璃櫃",ice:"冰品櫃",coffee:"咖啡機台",counter:"收銀台",plant:"盆栽",table:"休閒桌椅",rug:"貓掌地毯"};
+const STORE_SHELF_PROD = {shelf:["onigiri","fishcan"],fridge:["milk","drink"],bakery:["bread","cake"],ice:["pudding"],coffee:["coffee"]}; // 每座貨架賣的商品（庫存各自獨立）
 const STORE_DECO = [["sign","🪧 霓虹招牌"],["plant","🪴 門口盆栽"],["music","🎵 店內音樂"],["neon","🌈 彩虹燈條"]];
 const STORE_REG = [["r1","奶茶阿姨"],["r2","飯糰控阿橘"],["r3","布丁公主"],["r4","夜貓咖啡控"]];
 const STORE_STYLES = [["japanese","⛩️ 日式和風"],["nordic","🌿 北歐簡約"],["retro","🪩 復古美式"],["tech","🛸 科技未來"],["industrial","🏭 工業風"]];
@@ -360,6 +361,11 @@ function bindStore(box, target, reload) {
     try { layout = JSON.parse(g('[data-st="layoutJson"]').value || "[]"); }
     catch (e) { say("[data-st-msg]", '<span class="err">布置 JSON 格式不對，沒有儲存</span>'); return; }
     const bag = attr => Object.fromEntries(STORE_PROD.map(([id]) => [id, +g(`[data-st-${attr}="${id}"]`).value || 0]));
+    const shelfStock = {};
+    box.querySelectorAll("[data-st-stock]").forEach(inp => { const [itemId, prod] = inp.dataset.stStock.split(":");
+      (shelfStock[itemId] = shelfStock[itemId] || {})[prod] = +inp.value || 0; });
+    const shelfTotals = Object.fromEntries(STORE_PROD.map(([id]) => [id,
+      Object.values(shelfStock).reduce((a, b) => a + (+b[id] || 0), 0)]));
     const payload = {
       ...target,
       money: +g('[data-st="money"]').value || 0,
@@ -373,7 +379,7 @@ function bindStore(box, target, reload) {
       paused: g('[data-st="paused"]') ? g('[data-st="paused"]').checked : false,
       clearOrders: g('[data-st="clearOrders"]').checked,
       letters: ["M", "E", "O", "W"].filter(l => g(`[data-st-letter="${l}"]`).checked),
-      shelf: bag("shelf"), storage: bag("storage"),
+      shelf: shelfTotals, shelfStock, storage: bag("storage"),
       deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, g(`[data-st-deco="${id}"]`).checked])),
       reg: Object.fromEntries(STORE_REG.map(([id]) => [id, +g(`[data-st-reg="${id}"]`).value || 0])),
       regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, g(`[data-st-regdone="${id}"]`).checked])),
@@ -418,7 +424,7 @@ function bindStore(box, target, reload) {
         await api("store_set", {
           ...target, money: 3000, total: 0, served: 0, coinGot: 0, lv: 1, staffHire: { snow: false, flower: false },
           petOn: false, opened: false, clearOrders: true, letters: [],
-          shelf: { ...zero }, storage: { ...zero },
+          shelf: { ...zero }, shelfStock: {}, storage: { ...zero },
           deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
           reg: Object.fromEntries(STORE_REG.map(([id]) => [id, 0])),
           regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, false])),
@@ -458,9 +464,18 @@ function storeHtml(s) {
       <span class="small">狂熱字母 ${["M","E","O","W"].map(l => `<label><input type="checkbox" data-st-letter="${l}" ${(v.letters || []).includes(l) ? "checked" : ""} style="width:auto">${l}</label>`).join(" ")}</span>
       <span class="small">訂貨中 ${v.orders || 0} 筆 <label><input type="checkbox" data-st="clearOrders" style="width:auto"> 清空訂單</label></span>
     </div>
-    <div style="margin-top:8px"><b class="small">貨架庫存／倉庫庫存</b><div class="qgrid">
-      ${STORE_PROD.map(([id, n]) => `<div class="small">${n}<div class="row"><label>貨架 <input data-st-shelf="${id}" type="number" min="0" value="${(v.shelf || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label>倉庫 <input data-st-storage="${id}" type="number" min="0" value="${(v.storage || {})[id] || 0}" style="width:64px;padding:4px 6px"></label></div></div>`).join("")}
-    </div></div>
+    <div style="margin-top:8px"><b class="small">每座貨架庫存（各自獨立）／倉庫庫存</b>
+      ${(() => { const shelves = (v.layout || []).filter(i => STORE_SHELF_PROD[i.type]);
+        const seen = {};
+        if (!shelves.length) return '<p class="small">還沒布置貨架，布置後這裡會逐座顯示庫存。</p>';
+        return shelves.map(i => { seen[i.type] = (seen[i.type] || 0) + 1;
+          const stock = (v.shelfStock && v.shelfStock[i.id]) || {};
+          return `<div class="small" style="margin-top:4px">${STORE_FURN[i.type]} #${seen[i.type]}（${esc(i.id)}）<div class="row">${STORE_SHELF_PROD[i.type].map(pid => {
+            const pn = (STORE_PROD.find(([id]) => id === pid) || [pid, pid])[1];
+            return `<label>${pn} <input data-st-stock="${esc(i.id)}:${pid}" type="number" min="0" value="${stock[pid] || 0}" style="width:64px;padding:4px 6px"></label>`; }).join("")}</div></div>`; }).join(""); })()}
+      <div class="qgrid" style="margin-top:6px">
+      ${STORE_PROD.map(([id, n]) => `<div class="small">${n}<div class="row"><span>貨架合計 ${(v.shelf || {})[id] || 0}</span><label>倉庫 <input data-st-storage="${id}" type="number" min="0" value="${(v.storage || {})[id] || 0}" style="width:64px;padding:4px 6px"></label></div></div>`).join("")}
+      </div></div>
     <div class="row" style="margin-top:8px"><b class="small">裝飾</b>
       ${STORE_DECO.map(([id, n]) => `<label class="small"><input type="checkbox" data-st-deco="${id}" ${(v.deco || {})[id] ? "checked" : ""} style="width:auto"> ${n}</label>`).join("")}
     </div>

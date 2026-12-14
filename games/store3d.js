@@ -1624,9 +1624,12 @@
         if (moving && !reduceMotion) u.plane.rotateZ(Math.sin(t * 9 + u.phase) * 0.05);
       });
       if (opts.onCameraMove) {
-        var cp = camera.position;
-        if (!frame._cp || Math.abs(cp.x-frame._cp[0])>0.001 || Math.abs(cp.y-frame._cp[1])>0.001 || Math.abs(cp.z-frame._cp[2])>0.001) {
-          frame._cp = [cp.x, cp.y, cp.z];
+        // 相機位置/目標/視角/畫面比例任一改變都要重定位貨架標籤（縮放、平移、旋轉、視窗尺寸變化）
+        var cp = camera.position, ct = camTarget;
+        var sig = [cp.x, cp.y, cp.z, ct.x, ct.y, ct.z, camera.fov, camera.aspect,
+          container.clientWidth, container.clientHeight].map(function (v) { return (+v).toFixed(3); }).join(',');
+        if (frame._cp !== sig) {
+          frame._cp = sig;
           opts.onCameraMove();
         }
       }

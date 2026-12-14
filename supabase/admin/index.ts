@@ -174,6 +174,49 @@ function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furn
 const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38 };
 const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5 };
 const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500 };
+const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan"], fridge: ["milk", "drink"], bakery: ["bread", "cake"], ice: ["pudding"], coffee: ["coffee"] };
+// 每座貨架獨立庫存 shelfStock[家具id][商品]=數量；s.shelf 為合計（與 games/store.js ensureShelfStock 一致）：
+// 舊全域庫存遷移到第一座對應貨架、放不下依序下一座/回倉庫；移除貨架的貨回倉庫；合計對不上時差額套回各貨架。
+function storeShelfNormalize(s: any) {
+  const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
+  const cap = 8 + (s.lv - 1) * 4;
+  s.storage = { ...(s.storage || {}) };
+  for (const id of STORE_PROD) s.storage[id] = clamp(s.storage[id], 9999);
+  const layout = Array.isArray(s.layout) ? s.layout.filter((i: any) => i && STORE_SHELF_PROD[i.type]) : [];
+  const has = !!(s.shelfStock && typeof s.shelfStock === "object" && !Array.isArray(s.shelfStock));
+  const oldTotals = s.shelf && typeof s.shelf === "object" ? { ...s.shelf } : null;
+  if (!has) s.shelfStock = {};
+  const toStorage = (prod: string, n: number) => { if (n > 0) s.storage[prod] = Math.min(9999, s.storage[prod] + n); };
+  const ids = new Set(layout.map((i: any) => String(i.id)));
+  for (const id of Object.keys(s.shelfStock)) {
+    const bag = s.shelfStock[id];
+    if (!ids.has(id) || !bag || typeof bag !== "object") {
+      if (bag && typeof bag === "object") for (const pid of STORE_PROD) toStorage(pid, clamp(bag[pid], 9999));
+      delete s.shelfStock[id];
+    }
+  }
+  for (const i of layout) {
+    const id = String(i.id);
+    if (!s.shelfStock[id] || typeof s.shelfStock[id] !== "object") s.shelfStock[id] = {};
+    const bag = s.shelfStock[id];
+    for (const pid of Object.keys(bag)) if (!STORE_SHELF_PROD[i.type].includes(pid)) { toStorage(pid, clamp(bag[pid], 9999)); delete bag[pid]; }
+    for (const pid of STORE_SHELF_PROD[i.type]) bag[pid] = clamp(bag[pid], cap);
+  }
+  const stockOf = (itemId: string, prod: string) => +(s.shelfStock[itemId]?.[prod]) || 0;
+  if (oldTotals) for (const prod of STORE_PROD) {
+    const items = layout.filter((i: any) => STORE_SHELF_PROD[i.type].includes(prod));
+    let delta = clamp(oldTotals[prod], 9999) - (has ? items.reduce((a: number, i: any) => a + stockOf(String(i.id), prod), 0) : 0);
+    if (delta > 0) {
+      for (const i of items) { if (delta <= 0) break; const put = Math.min(cap - stockOf(String(i.id), prod), delta); s.shelfStock[String(i.id)][prod] += put; delta -= put; }
+      toStorage(prod, delta);
+    } else if (delta < 0) {
+      for (const i of items) { if (delta >= 0) break; const take = Math.min(stockOf(String(i.id), prod), -delta); s.shelfStock[String(i.id)][prod] -= take; delta += take; }
+    }
+  }
+  s.shelf = Object.fromEntries(STORE_PROD.map((prod) => [prod,
+    layout.filter((i: any) => STORE_SHELF_PROD[i.type].includes(prod)).reduce((a: number, i: any) => a + stockOf(String(i.id), prod), 0)]));
+  return s;
+}
 const STORE_DECO_COST: Record<string, number> = { sign: 2500, plant: 4500, music: 9000, neon: 18000 };
 function storeSanitize(st: any) {
   if (!st || typeof st !== "object") return st;
@@ -187,7 +230,7 @@ function storeSanitize(st: any) {
   s.lv = Math.min(5, Math.max(1, Math.floor(+s.lv || 1)));
   s.money = clamp(s.money, 9999999); s.total = clamp(s.total, 99999999); s.served = clamp(s.served, 9999999);
   s.shelf = { ...(s.shelf || {}) }; s.storage = { ...(s.storage || {}) };
-  for (const id of STORE_PROD) { s.shelf[id] = clamp(s.shelf[id], 8 + (s.lv - 1) * 4); s.storage[id] = clamp(s.storage[id], 9999); }
+  for (const id of STORE_PROD) { s.shelf[id] = clamp(s.shelf[id], 9999); s.storage[id] = clamp(s.storage[id], 9999); }
   if (absurd) {
     s.served = Math.min(s.served, 100000);
     const maxPrice = Math.max(...STORE_PROD.filter((id) => STORE_PROD_LV[id] <= s.lv).map((id) => STORE_PRICE[id]));
@@ -210,7 +253,7 @@ function storeSanitize(st: any) {
   if (Array.isArray(s.layout)) s.layout = s.layout.map((i: any) => i && typeof i === "object"
     ? { ...i, style: i.type === "plant" ? "classic" : ((i.style === "classic" || s.furnStyles[i.style] || s.furnStyles[i.style + ":" + i.type]) ? i.style : "classic"),
         variant: i.type === "plant" && (i.variant === "classic" || s.plants[i.variant]) ? i.variant : "classic" } : i);
-  return s;
+  return storeShelfNormalize(s); // 每座貨架獨立庫存遷移/清理/合計重算
 }
 function storeView(st0: any) {
   if (!st0 || typeof st0 !== "object") return null;
@@ -223,7 +266,7 @@ function storeView(st0: any) {
     staff: Math.min(2, Math.max(0, Math.floor(+st.staff || 0))),
     staffHire: st.staffHire && typeof st.staffHire === "object" ? { snow: !!st.staffHire.snow, flower: !!st.staffHire.flower } : { snow: (+st.staff || 0) >= 1, flower: (+st.staff || 0) >= 2 },
     petOn: !!st.petOn, opened: !!st.opened, paused: !!st.paused,
-    shelf: bag(st.shelf), storage: bag(st.storage),
+    shelf: bag(st.shelf), shelfStock: st.shelfStock || {}, storage: bag(st.storage),
     deco: Object.fromEntries(STORE_DECO.map((id) => [id, !!st.deco?.[id]])),
     letters: Array.isArray(st.letters) ? st.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l)) : [],
     reg: Object.fromEntries(STORE_REG.map((id) => [id, num(st.reg?.[id])])),
@@ -488,7 +531,7 @@ Deno.serve(async (req) => {
       const now = Math.max(Date.now(), (+row?.state?.rev || 0) + 1);
       const cur: any = {
         v: 1, money: 3000, total: 0, served: 0, lv: 1, staff: 0, staffHire: { snow: false, flower: false }, petOn: false,
-        shelf: {}, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
+        shelf: {}, shelfStock: {}, storage: {}, orders: [], deco: {}, reg: {}, regDone: {},
         letters: [], feverUntil: 0, lastAt: now, coinDay: "", coinGot: 0, servedMark: 0,
         layout: [], layoutRev: now, opened: false, paused: false, v2empty: 1, adminRev: now, resetRev: now, petRev: now, rev: now,
         // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
@@ -525,6 +568,7 @@ Deno.serve(async (req) => {
       if (typeof body.opened === "boolean") cur.opened = body.opened;
       if (typeof body.paused === "boolean") cur.paused = body.paused;
       if (body.coinGot !== undefined) cur.coinGot = clamp(body.coinGot, 100000);
+      if (body.shelfStock && typeof body.shelfStock === "object") { cur.shelfStock = body.shelfStock; delete cur.shelf; } // 每座獨立庫存為準，合計重算
       for (const bagName of ["shelf", "storage"] as const) {
         if (body[bagName] && typeof body[bagName] === "object") {
           cur[bagName] = { ...(cur[bagName] || {}) };
@@ -573,6 +617,7 @@ Deno.serve(async (req) => {
       cur.vseq = (+cur.vseq || 0) + 1; cur.writer = "admin"; cur.owner = "admin"; // 操作式同步版本鏈
       if (!Array.isArray(cur.ops)) cur.ops = [];
       cur.lastAt = Date.now();
+      Object.assign(cur, storeSanitize(cur)); // 布置可能已換：每座貨架庫存依新布置清理/遷移、合計重算後才存
       const { error } = await supabase.from("game_state").upsert(
         { couple_id: coupleId, game: "store", state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
         { onConflict: "couple_id,game" });
