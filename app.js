@@ -1009,7 +1009,7 @@ const App = (function(){
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
     if(false) html += `<div class="box banner ${apct>=.85?"warn":""}"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div>`;
-    if(!standalone && !store.get("mw_instHide")) html += `<div class="box banner instBan"><span class="bi">📲</span><div style="flex:1">下載到手機，用起來像 App，也收得到通知</div><button class="btn" id="bInstH">下載</button><button class="instX" id="bInstX" aria-label="關閉">✕</button></div>`;
+    if(!standalone && !store.get("mw_instHide")) html += `<div class="box banner instBan"><span class="bi">📲</span><div style="flex:1">建議下載到手機上遊玩：加到主畫面後從桌面打開像 App，全螢幕更順，也收得到通知</div><button class="btn" id="bInstH">下載</button><button class="instX" id="bInstX" aria-label="關閉">✕</button></div>`;
     if(pushState()!=="on" && store.get("mw_pushOff")!=="1") html += `<div class="box banner"><span class="bi">${icon("bell")}</span><div style="flex:1">${isSolo() ? "開啟通知，記事本的提醒時間到了手機會跳出來" : "開啟通知，ta 傳訊息時手機會跳出來"}</div><button class="btn mint" id="bPush">開啟</button></div>`;
     // 雙人小窩還在等 ta 加入：一個人能玩的排前面，要兩個人的加上「等 ta 加入」
     const waitingTa = !p && !isSolo(), ALONE = ["pool","stars","notes","pet"];
@@ -5518,7 +5518,7 @@ const App = (function(){
   const inAppBrowser = /Instagram|Barcelona|Threads|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|KAKAOTALK/i.test(navigator.userAgent);
   window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt = e; });
   window.addEventListener("appinstalled", ()=>{ installEvt = null; store.set("mw_instHide", "1"); document.querySelectorAll(".instBan").forEach(x=>x.remove()); toast("裝好了！之後從手機桌面的喵喵小窩打開就好 🐾", 5000); });
-  const installBtn = (id, cls) => standalone ? "" : `<button class="btn ${cls||""} instBtn" id="${id}">📲 下載 App 到手機</button>`;
+  const installBtn = (id, cls) => standalone ? "" : `<button class="btn ${cls||""} instBtn" id="${id}">📲 下載 App 到手機（建議）</button>`;
   async function doInstall(){
     SFX.tap();
     if(inAppBrowser) return showInAppTip();
@@ -5834,9 +5834,10 @@ const App = (function(){
       <input id="nm" maxlength="10" placeholder="你的暱稱，例如：小橘" value="${esc(me.name)}">
       ${prefCode?`<div>你收到的邀請碼</div><input id="cd" maxlength="6" value="${esc(prefCode)}" style="letter-spacing:6px;text-transform:uppercase"><button class="btn" id="bJoin">加入小窩</button>`:
       `<div class="modePick four" id="mPick">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${m==="couple"?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b><i>${MODES[m].desc}</i></button>`).join("")}</div>
-       <button class="btn" id="bCreate">建立我們的小窩</button><button class="btn sub" id="bHave" style="width:100%">我有邀請碼／換手機</button><button class="btn sub" id="bLinkIn" style="width:100%">用已登入的裝置連結</button>${installBtn("bInstW","sub")}
+       <button class="btn" id="bCreate">建立我們的小窩</button><button class="btn sub" id="bHave" style="width:100%">我有邀請碼／換手機</button><button class="btn sub" id="bLinkIn" style="width:100%">用已登入的裝置連結</button>
        <div id="joinBox" class="hidden" style="display:flex;flex-direction:column;gap:10px"><input id="cd" maxlength="6" placeholder="輸入 6 碼邀請碼" style="letter-spacing:6px;text-transform:uppercase"><div class="k joinTip">📱 換手機的話：輸入原本的邀請碼，上面的暱稱要填得<b>跟原本一模一樣</b>，就能回到原本的小窩。</div><button class="btn" id="bJoin">加入小窩</button></div>`}
-      <div class="err" id="err">${esc(errMsg||"")}</div></div>`;
+      <div class="err" id="err">${esc(errMsg||"")}</div>
+      ${standalone ? "" : `<div class="instRec"><b>📲 建議下載到手機上遊玩</b><span>加到主畫面後，從桌面圖示打開就像 App：全螢幕更順、收得到通知，也不用每次找網址。iPhone 請用 Safari「分享 → 加入主畫面」；Android 按下面按鈕安裝。</span>${installBtn("bInstW","sub")}</div>`}</div>`;
     const drawPk=()=>{ $("pv").innerHTML=sprite(pick,"wave"); $("pk").innerHTML=COLORS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}">${sprite(c,"normal")}</button>`).join(""); $("pk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();})); };
     drawPk();
     const getName=()=>{ const n=$("nm").value.trim().slice(0,10); if(!n){ $("err").textContent="先取個暱稱吧～"; $("nm").focus(); return null; } return n; };
