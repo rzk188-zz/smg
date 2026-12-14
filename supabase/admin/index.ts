@@ -149,7 +149,7 @@ async function questView(uid: string) {
 
 // 喵喵便利商店存檔（game_state game="store"，小窩共用一間店；欄位與 games/store.js norm 一致）
 const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee", "xmascookie", "sakuramochi", "summersoda", "halloweencandy", "matcha", "caramel", "seaonigiri", "cheesecake"];
-const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug"];
+const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug", "xmastree"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
 const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "industrial"];
@@ -173,7 +173,7 @@ function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furn
 // 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
 const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38, xmascookie: 26, sakuramochi: 28, summersoda: 24, halloweencandy: 23, matcha: 36, caramel: 44, seaonigiri: 50, cheesecake: 60 };
 const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5, xmascookie: 1, sakuramochi: 1, summersoda: 1, halloweencandy: 1, matcha: 2, caramel: 2, seaonigiri: 3, cheesecake: 3 };
-const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500 };
+const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500, xmastree: 1200 };
 const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan", "xmascookie", "halloweencandy", "seaonigiri"], fridge: ["milk", "drink", "summersoda", "matcha"], bakery: ["bread", "cake", "sakuramochi", "cheesecake"], ice: ["pudding", "caramel"], coffee: ["coffee"] };
 const STORE_RECIPES = ["matcha", "caramel", "seaonigiri", "cheesecake"];
 const STORE_OUTFITS = ["apron", "bow", "straw", "frog", "wizard", "crown"];
@@ -296,7 +296,7 @@ function storeView(st0: any) {
     letters: Array.isArray(st.letters) ? st.letters.filter((l: string) => ["M", "E", "O", "W"].includes(l)) : [],
     reg: Object.fromEntries(STORE_REG.map((id) => [id, num(st.reg?.[id])])),
     regDone: Object.fromEntries(STORE_REG.map((id) => [id, !!st.regDone?.[id]])),
-    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40) : [],
+    layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 180) : [],
     furnStyles: storeStyleSanitize(st.furnStyles),
     plants: storePlantSanitize(st.plants),
     floorStyle: st.floorStyle || "classic", wallStyle: st.wallStyle || "classic",
@@ -643,7 +643,7 @@ Deno.serve(async (req) => {
       if (body.clearOrders) cur.orders = [];
       if (body.layout !== undefined) {
         if (!Array.isArray(body.layout)) return json({ error: "bad_layout" }, 400);
-        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40).map((i: any, ix: number) => ({
+        cur.layout = body.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 180).map((i: any, ix: number) => ({
           id: String(i.id || "adm" + ix), type: i.type,
           x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
           r: ((+i.r || 0) % 360 + 360) % 360, sc: 1, z: Math.floor(+i.z || 0),

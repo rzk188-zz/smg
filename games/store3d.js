@@ -1059,13 +1059,50 @@
       });
       return g;
     }
+    // 聖誕樹：三層松樹＋彩球燈串＋金星＋樹下禮物盒（固定聖誕造型，不換風格）
+    function makeXmasTree() {
+      var g = new THREE.Group();
+      cyl(0.42, 0.5, 0.12, mat(0xc73e2e, 0.8), 0, 0.06, 0, g, 24); // 紅色樹裙
+      cyl(0.09, 0.12, 0.42, mat(0x8a5a2e, 0.9), 0, 0.3, 0, g, 12); // 樹幹
+      cone(0.78, 0.95, mat(0x256b43, 0.95), 0, 0.92, 0, g, 24);
+      cone(0.62, 0.88, mat(0x35965e, 0.95), 0, 1.42, 0, g, 24);
+      cone(0.44, 0.8, mat(0x2e7d4f, 0.95), 0, 1.9, 0, g, 24);
+      cone(0.26, 0.55, mat(0x35965e, 0.95), 0, 2.28, 0, g, 20);
+      var cols = [0xef6f9c, 0xffd166, 0x6ec3df, 0xe85d75, 0x7fc97f];
+      // 燈串：三圈小燈泡沿樹身螺旋
+      for (var ring = 0; ring < 3; ring++) {
+        var ry = 0.78 + ring * 0.52, rr = 0.72 - ring * 0.17;
+        for (var i = 0; i < 10; i++) {
+          var a = i * Math.PI * 2 / 10 + ring * 0.35;
+          var bulb = sph(0.045, glowMat(cols[(i + ring) % cols.length]), Math.cos(a) * rr, ry + Math.sin(a * 2) * 0.05, Math.sin(a) * rr, g);
+          bulb.castShadow = false;
+        }
+        var garland = torus(rr, 0.018, mat(0xffd166, 0.5, 0.4), 0, ry, 0, g);
+        garland.rotation.x = Math.PI / 2; garland.castShadow = false;
+      }
+      // 彩球
+      [[0.55,1.05,0.3],[-0.5,1.2,0.35],[0.15,1.35,0.55],[-0.35,1.65,0.3],[0.38,1.78,0.22],[0,2.02,0.34],[-0.2,2.18,0.18],[0.62,0.82,-0.2],[-0.62,0.9,-0.15]]
+        .forEach(function (p, i) { sph(0.07, mat(cols[i % cols.length], 0.35, 0.3), p[0], p[1], p[2], g); });
+      // 樹頂金星（兩片交叉星形以扁球＋尖角示意，發光）
+      var star = sph(0.13, glowMat(0xffd166), 0, 2.68, 0, g); star.scale.set(1, 1.25, 0.35); star.castShadow = false;
+      [[0,2.88],[0.16,2.72],[-0.16,2.72],[0.1,2.52],[-0.1,2.52]].forEach(function (p) {
+        var tip = cone(0.055, 0.16, glowMat(0xffd166), p[0], p[1], 0, g, 8); tip.castShadow = false;
+      });
+      // 樹下禮物盒
+      [[-0.48,0.42,0xe85d75],[0.5,0.36,0x6ec3df],[0.08,0.58,0x9b7ede]].forEach(function (p) {
+        box(0.3, 0.24, 0.3, mat(p[2], 0.7), p[0], 0.12, p[1], g);
+        box(0.32, 0.05, 0.08, mat(0xffd166, 0.6), p[0], 0.25, p[1], g, false);
+        box(0.08, 0.05, 0.32, mat(0xffd166, 0.6), p[0], 0.25, p[1], g, false);
+      });
+      return g;
+    }
     var FURN_BUILDERS = {
       counter: makeCounter, shelf: makeShelf, fridge: makeFridge, bakery: makeBakery,
       ice: makeIce, coffee: makeCoffee, plant: makePlantFurn,
-      table: makeTableFurn, rug: makeRug
+      table: makeTableFurn, rug: makeRug, xmastree: makeXmasTree
     };
     var FURN_RADIUS = { counter: 1.7, shelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
-      plant: 0.7, table: 1.3, rug: 1.5 };
+      plant: 0.7, table: 1.3, rug: 1.5, xmastree: 0.85 };
 
 
     /* ═══════════ 風格主題包：換造型不是只換色 ═══════════
@@ -1079,7 +1116,7 @@
     };
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
       shelf: [2.36, 2.2, 0.66], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
-      coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7]
+      coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56]
     };
     function sph(r, material, x, y, z, parent) {
       var m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), material);
@@ -1284,7 +1321,7 @@
     /* ═══════════ 駐店寵物隨意走動 ═══════════
        自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
        避開家具（地毯可踩過），面向移動方向左右翻面。 */
-    var WANDER_CLEAR = { rug: 0, plant: 0.85 };
+    var WANDER_CLEAR = { rug: 0, plant: 0.85, xmastree: 0.85 };
     function wanderObstacles() {
       return (state.layout || []).map(function (i) {
         var w = toWorld(i.x, i.y);
@@ -1407,7 +1444,7 @@
       layout.forEach(function (i) {
         seen[i.id] = true;
         var g = furnById[i.id];
-        var furnStyle = i.type === 'plant' ? 'classic' : (i.style || 'classic'); // 盆栽不換風格，換款式
+        var furnStyle = (i.type === 'plant' || i.type === 'xmastree') ? 'classic' : (i.style || 'classic'); // 盆栽換款式、聖誕樹固定造型
         var furnVariant = i.type === 'plant' ? (i.variant || 'classic') : '';
         if (!g || g.userData.furnType !== i.type || g.userData.furnStyle !== furnStyle || g.userData.furnVariant !== furnVariant) {
           if (g) furnGroup.remove(g);

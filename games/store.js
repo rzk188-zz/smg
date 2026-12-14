@@ -136,6 +136,7 @@ const FURN = [
   { type:"plant",   n:"盆栽",     cost:400, w:16 },
   { type:"table",   n:"休閒桌椅", cost:1000, w:28 },
   { type:"rug",     n:"貓掌地毯", cost:500, w:36 },
+  { type:"xmastree",n:"聖誕樹",   cost:1200, w:22 },
 ];
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
@@ -193,7 +194,7 @@ const FURN_STYLES = [
   { id:"industrial", n:"工業風",   e:"🏭", cost:5000,  desc:"黑鐵紅磚＋水泥地板＋紅磚牆" },
 ];
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
-const STYLE_ITEMS = [...FURN.filter(f=>f.type!=="plant").map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽除外）＋地板＋牆壁
+const STYLE_ITEMS = [...FURN.filter(f=>f.type!=="plant" && f.type!=="xmastree").map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽、聖誕樹除外）＋地板＋牆壁
 const STYLE_ITEM_N = { ...Object.fromEntries(FURN.map(f=>[f.type,f.n])), floor:"地板", wall:"牆壁" };
 const styleSingleCost = d => d.cost ? Math.round(d.cost/STYLE_ITEMS.length*1.4/100)*100 : 0; // 單件價（買齊 10 件比整套貴約四成）
 
@@ -278,6 +279,14 @@ function furnSvgBase(t){
     <rect x="90" y="52" width="22" height="8" rx="4" fill="#f9a8c0"/><rect x="94" y="60" width="5" height="22" fill="#d98aa5"/><rect x="104" y="60" width="5" height="22" fill="#d98aa5"/></svg>`;
   case "rug": return `<svg viewBox="0 0 120 96"><ellipse cx="60" cy="52" rx="54" ry="34" fill="#f9c6d4"/><ellipse cx="60" cy="52" rx="44" ry="26" fill="#fdeef2"/>
     <ellipse cx="60" cy="58" rx="15" ry="11" fill="#f78fb0"/>${[38,52,68,82].map((x,i)=>`<ellipse cx="${x}" cy="${38+(i%2)*4}" rx="7" ry="9" fill="#f78fb0"/>`).join("")}</svg>`;
+  case "xmastree": return `<svg viewBox="0 0 120 96">${shadow}
+    <polygon points="60,2 65,12 76,12 67,19 70,30 60,23 50,30 53,19 44,12 55,12" fill="#ffd166" stroke="#e8a34c" stroke-width="1.5"/>
+    <path d="M60 14 L82 42 H38 Z" fill="#2e7d4f"/><path d="M60 30 L90 62 H30 Z" fill="#35965e"/><path d="M60 46 L96 80 H24 Z" fill="#256b43"/>
+    <path d="M42 38 Q60 48 78 38M34 58 Q60 70 86 58M28 76 Q60 86 92 76" stroke="#ffd166" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${[[52,34,"#ef6f9c"],[68,40,"#ffd166"],[46,54,"#6ec3df"],[62,58,"#ef6f9c"],[78,54,"#ffd166"],[38,70,"#ffd166"],[56,72,"#6ec3df"],[74,70,"#ef6f9c"],[88,72,"#7fc97f"]].map(o=>`<circle cx="${o[0]}" cy="${o[1]}" r="4" fill="${o[2]}"/>`).join("")}
+    <rect x="54" y="80" width="12" height="10" fill="#8a5a2e"/>
+    <rect x="28" y="82" width="18" height="12" rx="2" fill="#e85d75"/><path d="M37 82 v12M28 88 h18" stroke="#ffd166" stroke-width="3"/>
+    <rect x="76" y="84" width="15" height="10" rx="2" fill="#6ec3df"/><path d="M83.5 84 v10M76 89 h15" stroke="#fff" stroke-width="2.5"/></svg>`;
   default: return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="24" width="72" height="56" rx="10" fill="#f6e8ee"/></svg>`;
   }
 }
@@ -371,6 +380,7 @@ function plantSvg(v){
 }
 function furnSvg(t, style, variant){
   if(t==="plant") return plantSvg(variant || "classic"); // 盆栽不換風格，換不同樣子的款式
+  if(t==="xmastree") return furnSvgBase(t); // 聖誕樹固定聖誕造型
   let svg = furnSvgBase(t);
   if(!style || style==="classic" || !STYLE_PAL[style]) return svg;
   const [main,dark,accent,light] = STYLE_PAL[style];
@@ -515,7 +525,7 @@ function norm(st){
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0),
-    style: i.type==="plant" ? "classic" : (styleUnlocked(s, i.style, i.type) ? i.style : "classic"),
+    style: (i.type==="plant" || i.type==="xmastree") ? "classic" : (styleUnlocked(s, i.style, i.type) ? i.style : "classic"),
     variant: i.type==="plant" && plantUnlocked(s, i.variant) ? i.variant : "classic" })) : []; // 每件家具自己的風格（盆栽改款式 variant）；未解鎖退回經典
   s.layout = s.layout.filter((i,ix,a)=>a.findIndex(x=>x.id===i.id)===ix);
   ensureShelfStock(s); // 每座貨架獨立庫存：舊全域庫存遷移、移除貨架的貨回倉庫、合計重算
@@ -626,7 +636,7 @@ function applyStoreOp(st, op, local){
         if(!SBY[op.style] || !styleUnlocked(st, op.style, target)) return false;
         st[target+"Style"] = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
       const it = st.layout.find(i=>i.id===op.itemId);
-      if(!it || it.type==="plant" || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽不換風格，換款式
+      if(!it || it.type==="plant" || it.type==="xmastree" || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽換款式、聖誕樹固定聖誕造型，都不換風格
       it.style = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "plantBuy": { const d = PVBY[op.variant]; if(!d || d.id==="classic" || plantUnlocked(st, d.id)) return false;
       if(st.money<d.cost) return false; st.money-=d.cost;
@@ -636,7 +646,7 @@ function applyStoreOp(st, op, local){
       if(!it || it.type!=="plant" || !PVBY[op.variant] || !plantUnlocked(st, op.variant)) return false;
       it.variant = op.variant; it.style = "classic"; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnAdd": { const it = op.item; if(!it || !FBY[it.type] || st.layout.some(i=>i.id===it.id)) return false;
-      if(it.type==="plant"){ it.style = "classic"; if(!plantUnlocked(st, it.variant)) it.variant = "classic"; }
+      if(it.type==="plant" || it.type==="xmastree"){ it.style = "classic"; if(it.type==="plant" && !plantUnlocked(st, it.variant)) it.variant = "classic"; }
       else if(!styleUnlocked(st, it.style, it.type)) it.style = "classic";
       if(it.type==="counter" && st.layout.some(i=>i.type==="counter")) return false;
       if(!canAddFurn(st,it.type) || st.money<FBY[it.type].cost) return false;
@@ -1310,7 +1320,7 @@ App.registerGame({
     }
     // 預覽套用：只改送進 3D 的顯示資料，不動存檔 s（取消預覽就回到原樣）
     const effLayout = () => !previewStyle ? s.layout
-      : previewStyle.kind==="pack" ? s.layout.map(i=>i.type==="plant" ? i : { ...i, style:previewStyle.style }) // 盆栽不進主題包，預覽整套也不換它
+      : previewStyle.kind==="pack" ? s.layout.map(i=>(i.type==="plant" || i.type==="xmastree") ? i : { ...i, style:previewStyle.style }) // 盆栽、聖誕樹不進主題包，預覽整套也不換它
       : previewStyle.kind==="item" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, style:previewStyle.style } : i)
       : previewStyle.kind==="plant" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, variant:previewStyle.variant } : i)
       : s.layout;
@@ -1414,6 +1424,7 @@ App.registerGame({
             <div class="stStyleGrid">${PLANT_VARIANTS.map(d=>{ const un = plantUnlocked(s,d.id), cur = (sel.variant||"classic")===d.id,
                 pvOn = pv && pv.kind==="plant" && pv.itemId===sel.id && pv.variant===d.id;
               return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-plant-pick="${d.id}">${plantSvg(d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":`👁 預覽・$${d.cost.toLocaleString()}`}</small></button>`; }).join("")}</div>`
+          : sel && sel.type==="xmastree" ? `<div class="stDexHd">🎄 聖誕樹</div><div class="stHint" style="text-align:left">聖誕樹固定是聖誕造型（彩球、燈串、星星和禮物盒），不換風格主題；可以拖曳、旋轉、複製或移除。</div>`
           : sel ? `<div class="stDexHd">🎨 ${FBY[sel.type].n}的風格（每件家具分開換）</div>
             <div class="stHint" style="text-align:left">已解鎖的點了就換；未解鎖的點了先預覽效果，喜歡再單件購買，或在下面預覽／購買整套主題包（整套較優惠）。</div>
             <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,sel.type), cur = (sel.style||"classic")===d.id,
@@ -1435,7 +1446,7 @@ App.registerGame({
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
-              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:SBY[sel.style||"classic"].n}）</div>` + stylePicker
+              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:sel.type==="xmastree"?"聖誕造型":SBY[sel.style||"classic"].n}）</div>` + stylePicker
             : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（家具+裝飾 ${furnCountOf(s)}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
               `<button data-add="${f.type}" ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
@@ -1506,7 +1517,7 @@ App.registerGame({
             dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
             dispatch({ t:"styleSet", target:"floor", style:d.id }, true);
             dispatch({ t:"styleSet", target:"wall", style:d.id }, true);
-            s.layout.slice().filter(i=>i.type!=="plant").forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 盆栽不進主題包
+            s.layout.slice().filter(i=>i.type!=="plant" && i.type!=="xmastree").forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 盆栽、聖誕樹不進主題包
             ctx.toast(`🎁 「${d.n}」整套主題包解鎖並全部套用！`, 4200);
           } else {
             const type = pv2.kind==="item" ? pv2.type : pv2.kind;
