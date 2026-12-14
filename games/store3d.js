@@ -56,7 +56,7 @@
 
     /* ═══════════ 相機控制：旋轉＋平移＋縮放（辦公室原碼） ═══════════ */
       var camTarget = new THREE.Vector3(0, 0.4, -0.3);
-      var CAM_HOME = { az: 0.78, pol: 0.95, dist: 23.5, tx: 1.0, ty: 0.4, tz: 1.4 }; // 拉遠讓店外台灣街景（人行道/馬路/招牌）入鏡
+      var CAM_HOME = { az: 0.88, pol: 0.95, dist: 30, tx: 4.4, ty: 0.4, tz: 2.8 }; // 拉遠讓店外台灣街景＋東側卸貨區/貨車入鏡
       var camAz = CAM_HOME.az;
       var camPol = CAM_HOME.pol;
       var camDist = CAM_HOME.dist * roomScale;
@@ -2168,7 +2168,13 @@
       name.renderOrder = c.clerk ? 21 : 7;
       name.visible = false;
       g.add(name);
-      g.userData = { plane: plane, bub: bub, name: name, target: new THREE.Vector3(),
+      var carry = new THREE.Group(); // 小雪收貨時抱的紙箱
+      box(0.62, 0.5, 0.5, mat(0xc98d5a, 0.9), 0, 0, 0, carry);
+      box(0.64, 0.08, 0.52, mat(0xe8c39a, 0.9), 0, 0.27, 0, carry, false);
+      box(0.14, 0.52, 0.52, mat(0xf7f3ea, 0.85), 0, 0.01, 0, carry, false); // 封箱膠帶
+      box(0.3, 0.2, 0.02, mat(0xfff8ee, 0.85), 0, 0.02, 0.26, carry, false); // 貨運標籤
+      carry.position.set(0.55, 0.68, 0.16); carry.visible = false; g.add(carry);
+      g.userData = { plane: plane, bub: bub, name: name, carry: carry, target: new THREE.Vector3(), groundY: 0,
         svgKey: c.svg, bubble: null, nameText: null, phase: Math.random() * 6.28, speed: 2.3,
         // 駐店寵物隨意走動：idle 停留趴下 / walk 走去下一個點；flip 面向移動方向（左右翻面）
         wander: !!c.wander, svgIdle: c.svg, svgWalk: c.svgWalk || c.svg, pose: 'idle',
@@ -2347,15 +2353,15 @@
       building(W / 2 - 1.6, -D / 2 - 3.4, 7, 4.2, 9, 0);
       building(-W / 2 - 4.6, -D / 2 + 2.4, 7.5, 4.2, 11.5, Math.PI / 2);
       building(-W / 2 - 4.9, 1.2, 8, 4.4, 8.5, Math.PI / 2);
-      // 機車停車格＋機車（東側人行道邊）
+      // 機車停車格＋機車（南側人行道邊；東側留給卸貨區）
       for (var mi = 0; mi < 4; mi++) {
-        var mz = D / 2 - 3.4 + mi * 1.85;
-        sbox(1.7, 0.04, 0.12, sm(0xf7f3ea, 0.75), W / 2 + SW - 0.95, topY + 0.02, mz - 0.85);
-        sbox(0.12, 0.04, 1.7, sm(0xf7f3ea, 0.75), W / 2 + SW - 1.78, topY + 0.02, mz);
+        var mx = W / 2 - 5.4 + mi * 1.85;
+        sbox(0.12, 0.04, 1.7, sm(0xf7f3ea, 0.75), mx - 0.85, topY + 0.02, D / 2 + SW - 0.95);
+        sbox(1.7, 0.04, 0.12, sm(0xf7f3ea, 0.75), mx, topY + 0.02, D / 2 + SW - 1.78);
       }
-      scooter(W / 2 + SW - 0.95, D / 2 - 3.4, Math.PI / 2, 0xd64541);
-      scooter(W / 2 + SW - 0.95, D / 2 - 1.55, Math.PI / 2, 0x2471a3);
-      scooter(W / 2 + SW - 0.95, D / 2 + 0.3, Math.PI / 2, 0xf2c94c);
+      scooter(W / 2 - 5.4, D / 2 + SW - 0.95, 0, 0xd64541);
+      scooter(W / 2 - 3.55, D / 2 + SW - 0.95, 0, 0x2471a3);
+      scooter(W / 2 - 1.7, D / 2 + SW - 0.95, 0, 0xf2c94c);
       // 紅綠燈（東南角）
       var tl = new THREE.Group(); tl.position.set(W / 2 + SW - 0.55, topY, D / 2 + SW - 0.55); streetGroup.add(tl);
       cyl(0.07, 0.09, 4.3, sm(0x3a4048, 0.55), 0, 2.15, 0, tl, 10);
@@ -2404,6 +2410,36 @@
         cyl(0.17, 0.2, 0.16, sm(0xf7f3ea, 0.7), 0, 0.4, 0, coneG, 14).castShadow = false;
         sbox(0.55, 0.07, 0.55, sm(0xd35400, 0.8), 0, 0.035, 0, coneG);
       });
+      // 東側卸貨區（A）：東側人行道黃框＋斜紋＋卸貨區立牌，貨車停東側馬路靠路緣卸貨
+      var zoneX0 = W / 2 + 0.55, zoneX1 = W / 2 + SW - 0.45, zoneZ0 = -2.0, zoneZ1 = 4.55;
+      var zoneFill = new THREE.Mesh(new THREE.PlaneGeometry(zoneX1 - zoneX0, zoneZ1 - zoneZ0),
+        new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.13, depthWrite: false }));
+      zoneFill.rotation.x = -Math.PI / 2;
+      zoneFill.position.set((zoneX0 + zoneX1) / 2, topY + 0.035, (zoneZ0 + zoneZ1) / 2);
+      zoneFill.renderOrder = 2; streetGroup.add(zoneFill);
+      var zoneMat = sm(0xf2c94c, 0.65);
+      sbox(zoneX1 - zoneX0, 0.05, 0.22, zoneMat, (zoneX0 + zoneX1) / 2, topY + 0.045, zoneZ0);
+      sbox(zoneX1 - zoneX0, 0.05, 0.22, zoneMat, (zoneX0 + zoneX1) / 2, topY + 0.045, zoneZ1);
+      sbox(0.22, 0.05, zoneZ1 - zoneZ0, zoneMat, zoneX0, topY + 0.045, (zoneZ0 + zoneZ1) / 2);
+      sbox(0.22, 0.05, zoneZ1 - zoneZ0, zoneMat, zoneX1, topY + 0.045, (zoneZ0 + zoneZ1) / 2);
+      for (var hz = zoneZ0 + 0.8; hz < zoneZ1 - 0.4; hz += 1.35) { // 斜紋警示
+        var hatch = sbox(1.15, 0.04, 0.2, zoneMat, zoneX1 - 0.55, topY + 0.04, hz);
+        hatch.rotation.y = 0.7;
+      }
+      var zoneSign = new THREE.Group(); zoneSign.position.set(zoneX1 - 0.15, topY, zoneZ1 - 0.25); streetGroup.add(zoneSign);
+      cyl(0.045, 0.045, 2.5, sm(0x555c66, 0.5), 0, 1.25, 0, zoneSign, 8).castShadow = false;
+      var zoneTex = streetTex(function (g) {
+        g.fillStyle = '#fff8ee'; g.fillRect(0, 0, 256, 256);
+        g.strokeStyle = '#e8a13a'; g.lineWidth = 14; g.strokeRect(10, 10, 236, 236);
+        g.fillStyle = '#8a5a00'; g.textAlign = 'center';
+        g.font = '900 62px "PingFang TC","Microsoft JhengHei",sans-serif';
+        g.fillText('卸貨區', 128, 118);
+        g.font = '900 44px sans-serif'; g.fillText('🚚', 128, 196);
+      });
+      zoneTex.wrapS = zoneTex.wrapT = THREE.ClampToEdgeWrapping;
+      var zoneBoard = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 0.07),
+        new THREE.MeshBasicMaterial({ map: zoneTex }));
+      zoneBoard.position.set(0, 2.35, 0); zoneBoard.rotation.y = Math.PI / 4; zoneSign.add(zoneBoard);
       // 路過的貓：原像素貓走人行道／過斑馬線，提著購物袋
       var PixRef = window.Pix;
       if (PixRef && PixRef.sprite) {
@@ -2457,6 +2493,133 @@
       });
     }
     buildStreet();
+
+    /* ═══════════ 東側卸貨：貨車進場／卸貨／離場（A 東側卸貨區） ═══════════
+       訂貨後貨車沿東側馬路開到卸貨區旁停好、開後門放斜坡與紙箱；
+       小雪（store.js 路線）走來收貨抱回店裡；最後一張訂單入庫後貨車開走。 */
+    var deliveryGroup = new THREE.Group(); scene.add(deliveryGroup);
+    var truck = null, truckParts = null, deliveryBoxes = [];
+    function truckSideTex() {
+      var t = streetTex(function (g) {
+        g.fillStyle = '#fff8ee'; g.fillRect(0, 0, 512, 256);
+        g.fillStyle = '#f0708d'; g.fillRect(0, 196, 512, 60);
+        g.fillStyle = '#d94f73'; g.textAlign = 'center';
+        g.font = '900 74px "PingFang TC","Microsoft JhengHei",sans-serif';
+        g.fillText('喵喵物流', 256, 118);
+        g.font = '52px sans-serif'; g.fillText('🐾', 256, 182);
+      }, 512, 256);
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    }
+    function buildTruck() {
+      var g = new THREE.Group();
+      var white = new THREE.MeshStandardMaterial({ color: 0xfff8ee, emissive: 0x8a7a68, emissiveIntensity: 0.28, roughness: 0.55 }), pink = sm(0xf0708d, 0.5), teal = new THREE.MeshStandardMaterial({ color: 0x2a9d8f, emissive: 0x0d4f46, emissiveIntensity: 0.35, roughness: 0.45 }),
+        dark = sm(0x23272e, 0.7), glass = sm(0x9fd4e8, 0.25), chrome = sm(0xc9ced4, 0.35);
+      // 貨廂（車頭朝 -z、後門朝 +z）
+      box(2.55, 2.55, 4.35, white, 0, 1.95, 0.62, g);
+      box(2.6, 0.28, 4.4, pink, 0, 0.82, 0.62, g, false); // 粉紅腰線
+      box(2.62, 0.16, 4.42, white, 0, 3.3, 0.62, g, false); // 廂頂
+      var sideMat = new THREE.MeshBasicMaterial({ map: truckSideTex() });
+      [-1, 1].forEach(function (sd) {
+        var side = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.95), sideMat);
+        side.position.set(sd * 1.285, 2.05, 0.62); side.rotation.y = sd * Math.PI / 2; side.scale.x = sd > 0 ? -1 : 1; g.add(side); // 東側面文字不鏡像
+      });
+      box(2.3, 2.3, 0.1, sm(0x4a3a30, 0.95), 0, 1.95, 2.78, g, false); // 廂內暗面
+      // 後門（左右對開，卸貨時打開）
+      var doors = [-1, 1].map(function (sd) {
+        var pivot = new THREE.Group(); pivot.position.set(sd * 1.24, 1.95, 2.82); g.add(pivot);
+        box(1.22, 2.45, 0.09, white, -sd * 0.61, 0, 0.02, pivot);
+        box(1.0, 0.5, 0.04, glass, -sd * 0.61, 0.72, 0.08, pivot, false); // 後門窗
+        box(0.08, 0.5, 0.06, chrome, -sd * 0.14, -0.25, 0.09, pivot, false); // 把手
+        return pivot;
+      });
+      // 斜坡（卸貨時放下）
+      var rampPivot = new THREE.Group(); rampPivot.position.set(0, 0.78, 2.82); g.add(rampPivot);
+      var ramp = box(1.9, 0.09, 2.1, new THREE.MeshStandardMaterial({ color: 0xb8c2cc, emissive: 0x3a424c, emissiveIntensity: 0.35, roughness: 0.5 }), 0, 0, 1.05, rampPivot);
+      ramp.castShadow = false;
+      for (var ri = 0; ri < 5; ri++) box(1.9, 0.04, 0.12, sm(0x6b7280, 0.6), 0, 0.06, 0.3 + ri * 0.42, rampPivot, false);
+      // 駕駛艙
+      box(2.35, 1.55, 1.75, teal, 0, 1.28, -2.42, g);
+      box(2.4, 0.5, 1.8, teal, 0, 0.55, -2.42, g);
+      var shield = box(2.05, 0.95, 0.08, glass, 0, 1.72, -3.28, g, false); shield.rotation.x = 0.1;
+      [-1, 1].forEach(function (sd) {
+        box(0.06, 0.72, 1.15, glass, sd * 1.19, 1.68, -2.5, g, false); // 側窗
+        var mirror = box(0.08, 0.42, 0.24, dark, sd * 1.38, 1.78, -3.12, g, false);
+        box(0.34, 0.06, 0.06, dark, sd * 1.28, 1.98, -3.12, g, false);
+      });
+      box(2.0, 0.42, 0.1, dark, 0, 0.78, -3.32, g, false); // 水箱罩
+      var headMat = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd98a, emissiveIntensity: 0.7, roughness: 0.35 });
+      [-0.82, 0.82].forEach(function (dx) { box(0.42, 0.26, 0.08, headMat, dx, 0.82, -3.34, g, false); });
+      box(2.45, 0.32, 0.22, chrome, 0, 0.34, -3.34, g, false); // 前保桿
+      box(0.72, 0.3, 0.04, sm(0xf7f3ea, 0.6), 0, 0.36, -3.47, g, false); // 車牌
+      var hazardMat = new THREE.MeshStandardMaterial({ color: 0xff9f1a, emissive: 0xff9f1a, emissiveIntensity: 0.2, roughness: 0.4 });
+      [-1.05, 1.05].forEach(function (dx) { box(0.24, 0.18, 0.07, hazardMat, dx, 0.95, 2.86, g, false); }); // 後警示燈
+      box(2.4, 0.3, 6.9, dark, 0, 0.42, -0.25, g, false); // 底盤
+      var wheels = [];
+      [[-1.18, -2.55], [1.18, -2.55], [-1.18, 1.75], [1.18, 1.75]].forEach(function (wp) {
+        var wheel = cyl(0.52, 0.52, 0.34, dark, wp[0], 0.52, wp[1], g, 22);
+        wheel.rotation.z = Math.PI / 2;
+        var hub = cyl(0.24, 0.24, 0.37, chrome, wp[0], 0.52, wp[1], g, 16);
+        hub.rotation.z = Math.PI / 2; hub.castShadow = false;
+        wheels.push(wheel, hub);
+      });
+      g.visible = false;
+      deliveryGroup.add(g);
+      truck = g;
+      truckParts = { doors: doors, rampPivot: rampPivot, wheels: wheels, hazardMat: hazardMat, headMat: headMat };
+      // 卸貨紙箱（堆在東側人行道卸貨區內，數量依訂貨量）
+      deliveryBoxes = [];
+      var boxSpots = [[3.7, 2.95, 0], [4.45, 3.25, 0.4], [3.55, 3.7, -0.3], [4.3, 2.45, 0.2], [3.85, 3.05, 0.15], [4.5, 3.35, -0.2]];
+      boxSpots.forEach(function (sp, i) {
+        var bg = new THREE.Group();
+        var sz = 0.78 - (i % 3) * 0.09;
+        box(sz, sz * 0.78, sz, sm(i % 2 ? 0xbd8552 : 0xc98d5a, 0.92), 0, sz * 0.39, 0, bg);
+        box(sz + 0.02, 0.07, sz + 0.02, sm(0xe8c39a, 0.9), 0, sz * 0.78, 0, bg, false);
+        box(0.13, sz * 0.8, sz + 0.02, sm(0xf7f3ea, 0.85), 0, sz * 0.4, 0, bg, false);
+        bg.userData.spot = sp;
+        bg.visible = false;
+        deliveryGroup.add(bg);
+        deliveryBoxes.push(bg);
+      });
+    }
+    buildTruck();
+    function deliveryStep(dt, t) {
+      var d = state.delivery;
+      if (!truck) return;
+      if (!d) { truck.visible = false; deliveryBoxes.forEach(function (b) { b.visible = false; }); return; }
+      var parkX = roomW / 2 + 5.65, parkZ = 1.2, now = Date.now();
+      truck.visible = true;
+      var doorOpen = 0, boxesOn = 0;
+      if (d.leaving) {
+        var lf = Math.min(1, (now - d.leaveAt) / 3000);
+        var le = lf * lf * (3 - 2 * lf);
+        truck.position.set(parkX, -0.58, parkZ - le * 26); // 向北開走
+        truckParts.wheels.forEach(function (w) { w.rotation.x -= dt * 9; });
+      } else {
+        var elapsed = now - (d.startAt || now);
+        var driveF = reduceMotion ? 1 : Math.min(1, Math.max(0, elapsed / 3400));
+        var de = 1 - Math.pow(1 - driveF, 3); // 減速停靠
+        truck.position.set(parkX, -0.58 + (driveF < 1 && !reduceMotion ? Math.abs(Math.sin(t * 14)) * 0.025 : 0),
+          parkZ + (1 - de) * 25);
+        if (driveF < 1) truckParts.wheels.forEach(function (w) { w.rotation.x -= dt * 10 * (1 - driveF + 0.25); });
+        doorOpen = reduceMotion ? 1 : Math.min(1, Math.max(0, (elapsed - 3400) / 700));
+        boxesOn = doorOpen > 0.55 ? (d.boxes || 0) : 0;
+      }
+      truckParts.doors[0].rotation.y = -doorOpen * 2.25;
+      truckParts.doors[1].rotation.y = doorOpen * 2.25;
+      truckParts.rampPivot.rotation.x = doorOpen * 0.42; // 斜坡放下到路面
+      truckParts.hazardMat.emissiveIntensity = (!d.leaving && doorOpen > 0 && (t % 1) < 0.55) ? 1.9 : 0.18;
+      truckParts.headMat.emissiveIntensity = 0.35 + lampFactor * 1.5;
+      deliveryBoxes.forEach(function (b, i) {
+        b.visible = i < boxesOn;
+        if (b.visible) {
+          var sp = b.userData.spot;
+          var stackY = i >= 4 ? 0.62 : 0; // 後兩箱疊在上面
+          b.position.set(roomW / 2 + sp[0], -0.58 + stackY, sp[1]);
+          b.rotation.y = sp[2];
+        }
+      });
+    }
 
     /* ═══════════ 駐店寵物隨意走動 ═══════════
        自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
@@ -2557,9 +2720,12 @@
           u0.plane.material.map = catTexture(wantSvg);
           u0.plane.material.needsUpdate = true;
         }
-        if (!u0.wander) u0.target.set(w.x, 0, w.z); // 走動中的寵物自己決定目的地，不被 home 拉回去
+        u0.groundY = c.groundY || 0;
+        if (c.flip) u0.flip = c.flip;
+        if (u0.carry) { u0.carry.visible = !!c.carry; u0.carry.position.x = 0.55 * (u0.flip || 1); }
+        if (!u0.wander) u0.target.set(w.x, u0.groundY, w.z); // 走動中的寵物自己決定目的地，不被 home 拉回去
         else if (!u0.wInit) { u0.wInit = true; u0.target.set(w.x, 0, w.z); }
-        u0.speed = c.leave ? 3.6 : 2.3;
+        u0.speed = c.speed || (c.leave ? 3.6 : 2.3);
         g.visible = state.mode !== 'arrange' || !!c.always || !!c.clerk;
         if (c.clerk) { g.userData.plane.material.depthTest = false; g.userData.plane.renderOrder = 20 + (c.order || 0); }
         var bub = c.bubble || (u0.wander ? u0.wBubble : null);
@@ -2773,6 +2939,7 @@
       applyLighting(hourCache);
       var t = now * 0.001;
       streetStep(dt, t);
+      deliveryStep(dt, t);
       if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
       if (locateRing.visible) {
         var pulse = reduceMotion ? 0 : Math.sin(t * 6);
@@ -2806,14 +2973,15 @@
           var step = Math.min(dist, u.speed * dt);
           g.position.x += dx / dist * step;
           g.position.z += dz / dist * step;
-          g.position.y = Math.abs(Math.sin(t * 9 + u.phase)) * 0.09;
+          g.position.y = (u.groundY || 0) + Math.abs(Math.sin(t * 9 + u.phase)) * 0.09;
         } else {
           if (dist > 0.04) { g.position.x = u.target.x; g.position.z = u.target.z; }
-          g.position.y = reduceMotion ? 0 : Math.sin(t * 2 + u.phase) * 0.02;
+          g.position.y = (u.groundY || 0) + (reduceMotion ? 0 : Math.sin(t * 2 + u.phase) * 0.02);
         }
         // billboard 只轉貓圖本身（繞自己的中心），不要轉整個 group：
         // 轉 group 會把貓中心往後倒進收銀台後面被擋住（店員看不見的主因）
         u.plane.quaternion.copy(camera.quaternion);
+        u.plane.scale.x = u.flip || 1;
         u.bub.quaternion.copy(camera.quaternion);
         u.name.quaternion.copy(camera.quaternion);
         if (moving && !reduceMotion) u.plane.rotateZ(Math.sin(t * 9 + u.phase) * 0.05);
