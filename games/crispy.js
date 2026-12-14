@@ -128,7 +128,7 @@ const IT = [
   { id: "gmarsh",   a: "giant", big: 1, n: "巨大棉花糖", f: "marsh",   fe: "soft", sk: "squishy", hard: .5, pl: 32, th: .3, d: "烤脆的皮，裡面可以整個壓扁" },
   { id: "cloud",    a: "slow",  n: "雲朵",     f: "marsh",   fe: "soft", sk: "cloud",   hard: .4,  pl: 18, th: .15, d: "一層脆脆的糖霜，裡面輕飄飄" },
   // 12/15 包裝區：草莓牛乳棒用左邊的高清包裝圖（photo），桌上整張圖覆蓋、碎掉的區塊露出草莓牛奶餡；慢回彈
-  { id: "strawbar", a: "pack", big: 1, photo: 1, n: "草莓牛乳棒", f: "berry", fe: "soft", sk: "foam", hard: .55, pl: 22, th: .25, d: "透明包裝包著，兩端扭結，壓下去包裝皺起、脆皮裂開" },
+  { id: "strawbar", a: "pack", big: 1, photo: 1, n: "草莓牛乳棒", f: "berry", fe: "soft", sk: "foam", hard: .55, pl: 22, th: .25, d: "透明包裝包著，兩端扭結，壓下去包裝皺起、脆皮在包裝裡裂開，餡只爆在包裝內、不會噴出來" },
 ];
 const ITM = {}; IT.forEach(i => ITM[i.id] = i);
 const GS = id => ITM[id] && ITM[id].big ? 36 : 24;
@@ -597,7 +597,7 @@ App.registerGame({
       item.F = makeField(item);
       if(t.fe === "soft"){ const n = G * G; item.soft = SOFT[t.sk]; item.so = { ox: new Float32Array(n), oy: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), bx: new Float32Array(n), by: new Float32Array(n), mem: new Float32Array(n), dent: new Float32Array(n), hadT: false }; }
       if(t.fe === "burst"){ item.pres = t.pres; item.flow = 0; item.hole = null; }
-      { const hi = tb.querySelector("#crHi"); if(hi) hi.textContent = t.fe === "soft" ? "先捏碎脆皮，再把它整個壓扁" : t.fe === "burst" ? "壓破它！裡面會爆出來" : "按住捏捏，越壓越裂"; }
+      { const hi = tb.querySelector("#crHi"); if(hi) hi.textContent = t.a === "pack" ? "隔著包裝捏，餡只會爆在包裝裡、不會噴出來" : t.fe === "soft" ? "先捏碎脆皮，再把它整個壓扁" : t.fe === "burst" ? "壓破它！裡面會爆出來" : "按住捏捏，越壓越裂"; }
       parts = parts.filter(p => p.k !== "fly"); S = 0; Sv = 0; drop = 14; dropV = 0;
       tb.querySelector("#crHi").classList.remove("off"); trayPaint(); dirty = true;
 
@@ -609,9 +609,21 @@ App.registerGame({
     // 還沒碎的外殼下面的黏土動不了（F.pin）；碎掉的外殼變成一片一片（item.fl）浮在黏土上，跟著被推走。
     let FW = 0, FH = 0, fs = 5, AX0 = 0, AY0 = 0;
     const fx2x = X => (X * fs - cx) / cs, fy2y = Y => (Y * fs - fy) / cs;   // 小格 → 粒子座標（以捏捏像素為單位、桌子中心是 0）
+    const isPack = it => !!(it && it.t && it.t.a === "pack");   // 包裝系列：碎片與內餡只爆在包裝內，不噴到桌上
+    function clampPackFl(fl){ const b = item && item.packBox; if(!b || !fl.cells.length) return;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; fl.cells.forEach(c => { x0 = Math.min(x0, c.dx); x1 = Math.max(x1, c.dx); y0 = Math.min(y0, c.dy); y1 = Math.max(y1, c.dy); });
+      fl.x = Math.max(b.x0 - x0, Math.min(b.x1 - x1, fl.x)); fl.y = Math.max(b.y0 - y0, Math.min(b.y1 - y1, fl.y)); }
+    function clampPackBit(q){ const b = item && item.packBox; if(!b) return; q.x = Math.max(b.x0, Math.min(b.x1, q.x)); q.y = Math.max(b.y0, Math.min(b.y1, q.y)); }
     function makeField(it){
       FW = Math.ceil(W / fs) + 1; FH = Math.ceil(H / fs) + 1; AX0 = Math.round(cx / fs) - G; AY0 = Math.round(fy / fs) - G;
       const F = { h: new Float32Array(FW * FH), d: new Float32Array(FW * FH), pin: new Int16Array(FW * FH) };
+      if(isPack(it)){   // 包裝內範圍：原本輪廓往外一點點（還在包裝裡），內餡只能在這裡面攤開
+        F.pack = new Uint8Array(FW * FH); let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+        it.cells.forEach(k => { const ax = k % G, ay = (k - ax) / G; mnx = Math.min(mnx, ax); mxx = Math.max(mxx, ax); mny = Math.min(mny, ay); mxy = Math.max(mxy, ay);
+          for(let dy = -1; dy <= 2; dy++) for(let dx = -2; dx <= 3; dx++){ const X = AX0 + ax * 2 + dx, Y = AY0 + ay * 2 + dy;
+            if(X >= 0 && Y >= 0 && X < FW && Y < FH) F.pack[Y * FW + X] = 1; } });
+        it.packBox = { x0: AX0 + mnx * 2 - 2, x1: AX0 + mxx * 2 + 3, y0: AY0 + mny * 2 - 1, y1: AY0 + mxy * 2 + 2 };
+      }
       // 離邊邊越遠越厚（圓圓的）
       const dist = new Array(G * G).fill(0), q = [];
       it.cells.forEach(k => { const x = k % G, y = (k - x) / G; if([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const x2 = x + a, y2 = y + b; return x2 < 0 || y2 < 0 || x2 >= G || y2 >= G || it.own[y2 * G + x2] < 0; })){ dist[k] = 1; q.push(k); } });
@@ -626,7 +638,7 @@ App.registerGame({
     function dep(F, x, y, amt, src){ const x0 = Math.floor(x - .5), y0 = Math.floor(y - .5), fx = x - .5 - x0, fy3 = y - .5 - y0;
       const w0 = (1 - fx) * (1 - fy3), w1 = fx * (1 - fy3), w2 = (1 - fx) * fy3, w3 = fx * fy3;
       put1(F, x0, y0, amt * w0, src); put1(F, x0 + 1, y0, amt * w1, src); put1(F, x0, y0 + 1, amt * w2, src); put1(F, x0 + 1, y0 + 1, amt * w3, src); }
-    function put1(F, X, Y, a, src){ if(X < 1 || Y < 1 || X >= FW - 1 || Y >= FH - 1 || F.pin[Y * FW + X]) F.d[src] += a; else F.d[Y * FW + X] += a; }
+    function put1(F, X, Y, a, src){ if(X < 1 || Y < 1 || X >= FW - 1 || Y >= FH - 1 || F.pin[Y * FW + X] || (F.pack && !F.pack[Y * FW + X])) F.d[src] += a; else F.d[Y * FW + X] += a; }
     // 一隻手指的作用；回傳動了多少
     function sculpt(t, dt, held){ const it = item, F = it.F, Hh = F.h, cp = it.soft ? it.soft.cl : null, PU = cp ? cp.push : 1, MN = cp ? cp.min : .14, DR = cp ? cp.drag : 1;
       const R = t.R = (2.3 + t.pr * 1.6 + Math.min(3, Math.max(0, held - .4) * 1.4)) * 2 * (cp ? cp.rad : 1), mvx = t.fx - (t.lx == null ? t.fx : t.lx), mvy = t.fy - (t.ly == null ? t.fy : t.ly); t.lx = t.fx; t.ly = t.fy;
@@ -650,15 +662,15 @@ App.registerGame({
       const crush = [];
       it.fl.forEach(fl => { const ddx = fl.x - t.fx, ddy = fl.y - t.fy, d = Math.hypot(ddx, ddy), RR = R * 1.35 + Math.sqrt(fl.cells.length); if(d > RR) return; const f = 1 - (d / RR) ** 2;
         const pu = dt * t.pr * 9 * f; fl.x += (d > .3 ? ddx / d : 0) * pu + mvx * f * .9; fl.y += (d > .3 ? ddy / d : 0) * pu + mvy * f * .9;
-        fl.dmg = (fl.dmg || 0) + (dt * t.pr * 2.4 + dm * .12) * f / it.t.hard; if(fl.dmg >= 1) crush.push(fl); });
+        fl.dmg = (fl.dmg || 0) + (dt * t.pr * 2.4 + dm * .12) * f / it.t.hard; if(isPack(it)) clampPackFl(fl); if(fl.dmg >= 1) crush.push(fl); });
       crush.forEach(fl => crushFlake(fl, t));
       // 渣渣也跟著被推
       if(it.bits.length){ const RR = R * 1.2; for(const b of it.bits){ const ddx = b.x - t.fx, ddy = b.y - t.fy, d = Math.hypot(ddx, ddy); if(d > RR) continue; const f = 1 - (d / RR) ** 2, pu = dt * t.pr * 3 * f;
-        b.x += (d > .3 ? ddx / d : 0) * pu + mvx * f * .6; b.y += (d > .3 ? ddy / d : 0) * pu + mvy * f * .6; } }
+        b.x += (d > .3 ? ddx / d : 0) * pu + mvx * f * .6; b.y += (d > .3 ? ddy / d : 0) * pu + mvy * f * .6; if(isPack(it)) clampPackBit(b); } }
       return moved; }
     function relax(F, x0, x1, y0, y1, n, sl, rt){ const Hh = F.h; sl = sl || .34; rt = rt || .25;
       for(let r = 0; r < n; r++) for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const i = y * FW + x; if(F.pin[i]) continue;
-        for(let q = 0; q < 2; q++){ const j = q ? i + FW : i + 1; if(F.pin[j]) continue; const df = Hh[i] - Hh[j], ad = df < 0 ? -df : df; if(ad <= sl) continue; const tr = (ad - sl) * rt; if(df > 0){ Hh[i] -= tr; Hh[j] += tr; } else { Hh[i] += tr; Hh[j] -= tr; } } } }
+        for(let q = 0; q < 2; q++){ const j = q ? i + FW : i + 1; if(F.pin[j] || (F.pack && (!F.pack[i] || !F.pack[j]))) continue; const df = Hh[i] - Hh[j], ad = df < 0 ? -df : df; if(ad <= sl) continue; const tr = (ad - sl) * rt; if(df > 0){ Hh[i] -= tr; Hh[j] += tr; } else { Hh[i] += tr; Hh[j] -= tr; } } } }
 
     // ---------- 手指 ----------
     const posT = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -693,8 +705,8 @@ App.registerGame({
       const cells = p.cells.map(k => { const x = k % G, y = (k - x) / G; return { dx: (x + .5 - p.sx) * 2, dy: (y + .5 - p.sy) * 2, col: it.art.g[k].col, rgb: hx(it.art.g[k].col), rgbD: hx(shade(it.art.g[k].col, -.18)),
         bd: [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const x2 = x + a, y2 = y + b; return x2 < 0 || y2 < 0 || x2 >= G || y2 >= G || it.own[y2 * G + x2] !== j; }) }; });
       const fl = { x: AX0 + p.sx * 2, y: AY0 + p.sy * 2, cells, n0: cells.length };
-      if(p.cells.length < 6 || Math.random() < .18) parts.push({ k: "sh", cells: cells.map(c => ({ dx: c.dx / 2, dy: c.dy / 2, col: c.col })), x: fx2x(fl.x), y: fy2y(fl.y), vx: dx * (5 + Math.random() * 8), vy: dy * (5 + Math.random() * 8), z: .5, vz: 7 + Math.random() * 8, b: 0 });
-      else { it.fl.push(fl); shed(fl, 2 + Math.floor(Math.random() * 3), dx, dy); }
+      if(!isPack(it) && (p.cells.length < 6 || Math.random() < .18)) parts.push({ k: "sh", cells: cells.map(c => ({ dx: c.dx / 2, dy: c.dy / 2, col: c.col })), x: fx2x(fl.x), y: fy2y(fl.y), vx: dx * (5 + Math.random() * 8), vy: dy * (5 + Math.random() * 8), z: .5, vz: 7 + Math.random() * 8, b: 0 });
+      else { if(isPack(it)) clampPackFl(fl); it.fl.push(fl); shed(fl, 2 + Math.floor(Math.random() * 3), dx, dy); }
       // 旁邊的也鬆動
       p.nb.forEach(n => { const q = it.pl[n]; if(!q.broken) setTimeout(() => { if(item === it && !q.broken) dmgPlate(n, touches.size ? .1 + Math.random() * .16 : .03 + Math.random() * .06, gx, gy); }, 30 + Math.random() * 120); });
       crunch(.55 + Math.min(.5, p.cells.length / 40), it.t.th); vib(it.t.th > .5 ? 28 : 18); shakeV += (Math.random() - .5) * 18;
@@ -703,12 +715,12 @@ App.registerGame({
       dirty = true; }
     // 碎片掉屑：大部分變成渣渣黏在黏土上，一些彈到桌上
     function shed(fl, n, dx, dy){ const it = item; for(let i = 0; i < n && fl.cells.length; i++){ const c = fl.cells.splice(Math.floor(Math.random() * fl.cells.length), 1)[0];
-      if(Math.random() < .6) toBits(fl.x + c.dx, fl.y + c.dy, c);
+      if(isPack(it) || Math.random() < .6) toBits(fl.x + c.dx, fl.y + c.dy, c);
       else { const a = Math.random() * 6.28, sp = 3 + Math.random() * 7; parts.push({ k: "cr", col: c.col, x: fx2x(fl.x + c.dx), y: fy2y(fl.y + c.dy), vx: (dx || 0) * sp + Math.cos(a) * 4, vy: (dy || 0) * sp + Math.sin(a) * 4, z: .5, vz: 4 + Math.random() * 7, b: 0 }); } }
       if(!fl.cells.length) it.fl.splice(it.fl.indexOf(fl), 1); }
     // 一格外殼 → 2～3 顆渣渣
     function toBits(x, y, c){ const it = item; if(it.bits.length > 1400) it.bits.splice(0, 60); const n = 2 + (Math.random() < .5 ? 1 : 0);
-      for(let i = 0; i < n; i++){ const r = Math.random(); it.bits.push({ x: x + (Math.random() - .5) * 2.6, y: y + (Math.random() - .5) * 2.6, rgb: r < .3 ? c.rgbD : r < .4 ? dk(c.rgb, -.0) : c.rgb }); } }
+      for(let i = 0; i < n; i++){ const r = Math.random(), q = { x: x + (Math.random() - .5) * 2.6, y: y + (Math.random() - .5) * 2.6, rgb: r < .3 ? c.rgbD : r < .4 ? dk(c.rgb, -.0) : c.rgb }; if(isPack(it)) clampPackBit(q); it.bits.push(q); } }
     // 碎片被壓到：裂成兩片；很小的就整個變渣渣
     function crushFlake(fl, t){ const it = item, i0 = it.fl.indexOf(fl); if(i0 < 0) return;
       if(fl.cells.length <= 3){ it.fl.splice(i0, 1); fl.cells.forEach(c => toBits(fl.x + c.dx, fl.y + c.dy, c)); crackle(.3, it.t.th, 4); tick(); return; }
@@ -717,7 +729,7 @@ App.registerGame({
       it.fl.splice(i0, 1);
       [A, B].forEach((g, gi) => { if(!g.length) return; let mx = 0, my = 0; g.forEach(c => { mx += c.dx; my += c.dy; }); mx /= g.length; my /= g.length;
         const nf = { x: fl.x + mx + (gi ? -nx : nx) * .6, y: fl.y + my + (gi ? -ny : ny) * .6, n0: g.length, dmg: Math.random() * .3, cells: g.map(c => Object.assign({}, c, { dx: c.dx - mx, dy: c.dy - my, bd: true })) };
-        it.fl.push(nf); });
+        if(isPack(it)) clampPackFl(nf); it.fl.push(nf); });
       // 裂開的邊會掉一點渣
       if(Math.random() < .7){ const f2 = it.fl[it.fl.length - 1]; shed(f2, 1, 0, 0); }
       crackle(.35 + Math.random() * .25, it.t.th, 5 + Math.floor(Math.random() * 4)); vib(5); }
@@ -726,7 +738,7 @@ App.registerGame({
     function burstOut(p, dx, dy){ const it = item, F = it.F, P = it.pres; if(P <= .05) return;
       p.cells.forEach(k => { const ax = k % G, ay = (k - ax) / G; for(let b = 0; b < 2; b++) for(let a = 0; a < 2; a++){ const X = AX0 + ax * 2 + a, Y = AY0 + ay * 2 + b; if(X >= 1 && Y >= 1 && X < FW - 1 && Y < FH - 1) F.h[Y * FW + X] += .6 * P; } });
       it.flow = Math.max(it.flow, .9 + P * .8); it.hole = { x: AX0 + p.sx * 2, y: AY0 + p.sy * 2, dx, dy };
-      const n = Math.round(5 + P * 7); for(let i = 0; i < n; i++){ const [x, y] = ap(p.cells[Math.floor(Math.random() * p.cells.length)]); spurt(x, y, dx, dy, .8 + P * .5); }
+      if(!isPack(it)){ const n = Math.round(5 + P * 7); for(let i = 0; i < n; i++){ const [x, y] = ap(p.cells[Math.floor(Math.random() * p.cells.length)]); spurt(x, y, dx, dy, .8 + P * .5); } }   // 包裝系列：壓力只把餡擠在包裝內，不噴出來
       splurt(P); vib(40); shakeV += (Math.random() - .5) * 26; it.pres = P * .78; if(!it.popd){ it.popd = 1; popTxt("爆漿了！"); } }
     function spurt(x, y, dx, dy, s){ const c = item.f.c, a = Math.atan2(dy, dx) + (Math.random() - .5) * 1.5, sp = (3 + Math.random() * 7) * s;
       parts.push({ k: "dr", col: Math.random() < .7 ? c[0] : c[1], x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, z: 1, vz: 3 + Math.random() * 6 * s, b: 0 }); }
@@ -734,13 +746,15 @@ App.registerGame({
     function squeeze(it, t, dt){ const F = it.F, h = it.hole; if(!h || it.pres <= .05) return; const am = dt * t.pr * it.pres * .9;
       for(let b = -2; b <= 2; b++) for(let a = -2; a <= 2; a++){ const X = Math.round(h.x) + a, Y = Math.round(h.y) + b; if(X >= 1 && Y >= 1 && X < FW - 1 && Y < FH - 1 && !F.pin[Y * FW + X]) F.h[Y * FW + X] += am * .2; }
       it.pres -= am * .12; it.flow = Math.max(it.flow, .5);
-      if(Math.random() < dt * 7 * t.pr){ spurt(fx2x(h.x), fy2y(h.y), h.dx, h.dy, .6 + it.pres * .4); squelch(.8); vib(6); } }
-    function dust(p, n){ for(let i = 0; i < n; i++){ const k = p.cells[Math.floor(Math.random() * p.cells.length)], [x, y] = ap(k);
+      if(!isPack(it) && Math.random() < dt * 7 * t.pr){ spurt(fx2x(h.x), fy2y(h.y), h.dx, h.dy, .6 + it.pres * .4); squelch(.8); vib(6); } }
+    function dust(p, n){ if(isPack(item)){ for(let i = 0; i < n; i++){ const k = p.cells[Math.floor(Math.random() * p.cells.length)], ax = k % G, ay = (k - ax) / G, col = item.art.g[k].col;
+        toBits(AX0 + (ax + .5) * 2, AY0 + (ay + .5) * 2, { rgb: hx(col), rgbD: hx(shade(col, -.18)) }); } return; }   // 屑屑也留在包裝裡
+      for(let i = 0; i < n; i++){ const k = p.cells[Math.floor(Math.random() * p.cells.length)], [x, y] = ap(k);
       parts.push({ k: "cr", col: item.art.g[k].col, x, y, vx: (Math.random() - .5) * 9, vy: (Math.random() - .5) * 9, z: .5, vz: 3 + Math.random() * 5, b: 0 }); } }
     // 手指附近露出來的黏土（隨便挑一格，回傳粒子座標）
     function exposedAt(fx, fy4, r){ const F = item.F; for(let tries = 0; tries < 12; tries++){ const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r, X = Math.floor(fx + Math.cos(a) * d), Y = Math.floor(fy4 + Math.sin(a) * d);
       if(X < 0 || Y < 0 || X >= FW || Y >= FH) continue; const i = Y * FW + X; if(F.h[i] > .12 && !F.pin[i]) return [fx2x(X + .5), fy2y(Y + .5), X, Y]; } return null; }
-    function fillBurst(p){ const it = item, f = it.f, ks = p.cells.filter(k => it.art.g[k].inner); if(!ks.length) return; const pk = () => ap(ks[Math.floor(Math.random() * ks.length)]);
+    function fillBurst(p){ const it = item; if(isPack(it)) return; f = it.f, ks = p.cells.filter(k => it.art.g[k].inner); if(!ks.length) return; const pk = () => ap(ks[Math.floor(Math.random() * ks.length)]);
       const n = { liquid: 7, drip: 3, ooze: 0, slime: 1, fizz: 0, sparkle: 0 }[f.k];
       for(let i = 0; i < n; i++){ const [x, y] = pk(); spawnDrop(x, y, 1.2); }
       if(f.k === "fizz") for(let i = 0; i < 6; i++){ const [x, y] = pk(); spawnBub(x, y); }
@@ -748,7 +762,7 @@ App.registerGame({
     function spawnDrop(x, y, s){ const c = item.f.c, l = Math.hypot(x, y) || 1; parts.push({ k: "dr", col: Math.random() < .7 ? c[0] : c[1], x, y, vx: x / l * (2 + Math.random() * 4) * s + (Math.random() - .5) * 3, vy: y / l * (2 + Math.random() * 4) * s + (Math.random() - .5) * 3, z: 1, vz: 2 + Math.random() * 4 * s, b: 0 }); }
     function spawnBub(x, y){ parts.push({ k: "bu", x: x + (Math.random() - .5), y: y + (Math.random() - .5), life: 0, max: .35 + Math.random() * .7 }); }
     function spawnGlit(x, y, s){ const a = Math.random() * 6.28, sp = (3 + Math.random() * 9) * s; parts.push({ k: "gl", col: ["#ff9ec0", "#ffe27a", "#9fe0c0", "#9fc8ff", "#d8b0ff", "#ffffff"][Math.floor(Math.random() * 6)], x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, z: 1, vz: 5 + Math.random() * 7 * s, b: 0 }); }
-    function burstSlime(){ const sl = item.sl; if(!sl) return; for(let i = 0; i < 6; i++){ const u = Math.random(); parts.push({ k: "dr", col: item.f.c[i % 2], x: fx2x(sl.ax + (sl.tid.fx - sl.ax) * u), y: fy2y(sl.ay + (sl.tid.fy - sl.ay) * u), vx: (Math.random() - .5) * 4, vy: (Math.random() - .5) * 4, z: 1.2, vz: 2 + Math.random() * 3, b: 0 }); } }
+    function burstSlime(){ const sl = item.sl; if(!sl || isPack(item)) return; for(let i = 0; i < 6; i++){ const u = Math.random(); parts.push({ k: "dr", col: item.f.c[i % 2], x: fx2x(sl.ax + (sl.tid.fx - sl.ax) * u), y: fy2y(sl.ay + (sl.tid.fy - sl.ay) * u), vx: (Math.random() - .5) * 4, vy: (Math.random() - .5) * 4, z: 1.2, vz: 2 + Math.random() * 3, b: 0 }); } }
     function popTxt(s){ const p = tb.querySelector("#crPop"); if(!p) return; const d = document.createElement("div"); d.className = "crPopT"; d.textContent = s; p.appendChild(d); setTimeout(() => d.remove(), 1500); }
     function startSweep(){ if(!parts.length && !pud.size && !(item && item.broken) && !rlDirty) { ctx.toast("桌子很乾淨喔"); return; } sweep(); sweepX = -4; dirty = true; }
 
@@ -843,14 +857,14 @@ App.registerGame({
       c.fillStyle = col; c.fillRect(x, y, cs, cs);
       if(!sp && ((a * 7 + b * 13) % 11 === 0)){ c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x + cs * .25, y + cs * .25, Math.ceil(cs * .35), Math.ceil(cs * .35)); }
       if(sp && twk.length < 80) twk.push({ a, b }); }
-    // 包裝圖覆蓋：整張高清圖切成直條，依軟軟變形位移；已碎的外殼區塊從圖上挖掉，露出下面的餡與碎片；裂痕畫在圖上
+    // 包裝圖覆蓋：整張高清圖切成直條，依軟軟變形位移；已碎的區塊變半透明＋包裝光澤，餡只爆在包裝內；裂痕畫在圖上
     function drawPhoto(c, it, bx, dy0){
       if(!it.t.photo || !strawbarPhoto.complete || !strawbarPhoto.naturalWidth) return;
       const pw = G * cs, ph = pw * strawbarPhoto.naturalHeight / strawbarPhoto.naturalWidth, px = cx - pw / 2 + bx, py = fy - ph / 2 + dy0;
       if(PC.width !== strawbarPhoto.naturalWidth){ PC.width = strawbarPhoto.naturalWidth; PC.height = strawbarPhoto.naturalHeight; }
       PCX.setTransform(1, 0, 0, 1, 0, 0); PCX.globalCompositeOperation = "source-over"; PCX.clearRect(0, 0, PC.width, PC.height); PCX.drawImage(strawbarPhoto, 0, 0);
       const ayTop = G / 2 - (ph / cs) / 2, cw = PC.width / G, ch = PC.height / (ph / cs);
-      PCX.globalCompositeOperation = "destination-out";
+      PCX.globalCompositeOperation = "destination-out"; PCX.fillStyle = "rgba(0,0,0,.8)";   // 包裝不撕開：碎掉的地方變半透明，看得到餡爆在包裝裡
       it.pl.forEach(p => { if(!p.broken) return; for(const k of p.cells){ const ax = k % G, ay = (k - ax) / G; PCX.fillRect(ax * cw - .5, (ay - ayTop) * ch - .5, cw + 1, ch + 1); } });
       PCX.globalCompositeOperation = "source-over";
       const so = it.so, N = 54, off = [];
@@ -860,6 +874,11 @@ App.registerGame({
       c.imageSmoothingEnabled = true;
       for(let i = 0; i < N; i++){ const sx = i * PC.width / N, dx = px + i * pw / N;
         c.drawImage(PC, sx, 0, PC.width / N + 1, PC.height, dx + off[i][0], py + off[i][1], pw / N + 1, ph); }
+      // 碎掉的地方蓋一層透明包裝的光澤（餡在包裝裡面、包裝還在）
+      it.pl.forEach(p => { if(!p.broken) return; for(const k of p.cells){ const ax = k % G, ay = (k - ax) / G;
+        const x0 = cx + (ax - G / 2) * cs + bx + (so ? so.ox[k] * cs : 0), y0 = fy + (ay - G / 2) * cs + dy0 + (so ? so.oy[k] * cs : 0);
+        c.fillStyle = "rgba(255,255,255,.15)"; c.fillRect(x0, y0, cs + 1, cs + 1);
+        if((ax + ay * 2) % 5 === 0){ c.fillStyle = "rgba(255,255,255,.38)"; c.fillRect(x0, y0 + cs * .18, cs + 1, Math.max(1, cs * .16)); } } });
       // 受損變色＋裂痕（畫在包裝圖上）
       it.pl.forEach(p => { if(p.broken || p.dmg <= .04) return; c.fillStyle = `rgba(120,70,35,${Math.min(.2, p.dmg * .18)})`;
         for(const k of p.cells){ const ax = k % G, ay = (k - ax) / G;
