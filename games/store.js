@@ -1021,6 +1021,15 @@ background:
 .stRow button{padding:7px 12px;border-radius:10px;border:none;background:#f0708d;color:#fff;font-weight:700;cursor:pointer}
 .stRow button:disabled{opacity:.4}
 .stRow button.sub{background:#f6e8ee;color:#a34a63}
+.stOrderRow{align-items:stretch;gap:10px;padding:10px}
+.stOrderRow .e{flex:none;width:34px;display:flex;align-items:center;justify-content:center}
+.stOrderRow .grow{flex:1;min-width:0;align-self:center}
+.stOrderRow .grow b{display:block;font-size:17px;line-height:1.35;white-space:nowrap}
+.stOrderRow small{margin-top:3px;font-size:13px;line-height:1.55}
+.stOrderRow small span{display:block;white-space:nowrap}
+.stOrderBtns{flex:none;width:104px;margin-left:auto;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.stOrderBtns button{width:100%;padding:9px 8px;font-size:15px;line-height:1.25;white-space:nowrap}
+@media(max-width:360px){.stOrderRow{gap:7px;padding:9px}.stOrderRow .e{width:28px}.stOrderRow small{font-size:12px}.stOrderBtns{width:96px}.stOrderBtns button{font-size:14px}}
 .stHint{font-size:13px;color:#9a7a84;text-align:center;margin:6px 0}
 .stLetters{letter-spacing:3px;font-weight:800}
 
@@ -1866,8 +1875,8 @@ App.registerGame({
         const alerts = stockAlerts(s), critN = alerts.filter(a=>a.level==="crit").length;
         box.innerHTML = (alerts.length ? `<div class="stAlertBanner"><span>⚠️</span><div class="grow">庫存警示 ${alerts.length} 樣${critN?`・${critN} 樣貨架已空`:"・快沒了"}，先補貨/訂貨客人比較不會撲空</div><button data-goto-report>看報表</button></div>` : "")
           + `<div class="stHint">訂貨後貨車約 12 秒開到東側卸貨區；雇用小雪會走去收貨進倉庫並自動上架，沒雇用就到「貨架」分頁自己補貨</div>` + unlocked(s).map(p=>
-          `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>進價 $${p.cost}・售價 $${p.price}・倉庫 ${s.storage[p.id]}・貨架合計 ${s.shelf[p.id]}（${shelfItems(s,p.id).length} 座，每座上限 ${capOf(s)}）</small></div>
-           <button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div>`).join("")
+          `<div class="stRow stOrderRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small><span>進價 $${p.cost}・售價 $${p.price}</span><span>倉庫 ${s.storage[p.id]}・貨架合計 ${s.shelf[p.id]}</span><span>${shelfItems(s,p.id).length} 座・每座上限 ${capOf(s)}</span></small></div>
+           <div class="stOrderBtns"><button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div></div>`).join("")
           + PROD.filter(p=>!prodAvailable(s,p)).map(p=>`<div class="stRow" style="opacity:.55"><span class="e">🔒</span><div class="grow"><b>${p.n}</b><small>${p.recipe && !(s.recipes&&s.recipes[p.recipe]) ? "研發配方後解鎖（見下方）" : p.season && !p.season.includes(new Date().getMonth()+1) ? `節日限定・${p.season.join("、")} 月才有` : `店面 Lv${p.lv} 解鎖`}</small></div></div>`).join("")
           + `<div class="stDexHd">🧪 商品研發（研發後永久解鎖新商品）</div>`
           + RECIPES.map(r=>{ const p = PBY[r.prod], done = s.recipes && s.recipes[r.id];
