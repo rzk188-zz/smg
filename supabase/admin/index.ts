@@ -194,6 +194,19 @@ function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js
   s.sound = { music: s.sound?.music !== false, sfx: s.sound?.sfx !== false };
   s.ach = bag(s.ach, STORE_ACHS);
   s.mainLvRewarded = Math.min(99999, Math.max(1, Math.floor(+s.mainLvRewarded || 1))); // 已領主等級獎勵到哪一級（舊存檔預設 1，進店補領）
+  { // 銷售報表（與 games/store.js norm 一致）：只留合法日期/商品、最近 30 天，後台存檔不會把報表洗掉
+    const sa = s.sales && typeof s.sales === "object" ? s.sales : {};
+    const days: Record<string, unknown> = {};
+    const parse = (k: string) => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(k); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0; };
+    for (const k of Object.keys(sa.days || {}).filter((k) => parse(k)).sort((a, b) => parse(a) - parse(b)).slice(-30)) {
+      const d = sa.days[k] || {};
+      days[k] = { earn: clamp(d.earn, 99999999), served: clamp(d.served, 9999999),
+        items: Object.fromEntries(STORE_PROD.filter((id) => +d.items?.[id] > 0).map((id) => [id, clamp(d.items[id], 9999999)])) };
+    }
+    s.sales = { days,
+      soldN: Object.fromEntries(STORE_PROD.filter((id) => +sa.soldN?.[id] > 0).map((id) => [id, clamp(sa.soldN[id], 9999999)])),
+      soldEarn: Object.fromEntries(STORE_PROD.filter((id) => +sa.soldEarn?.[id] > 0).map((id) => [id, clamp(sa.soldEarn[id], 99999999)])) };
+  }
   if (s.daily && typeof s.daily === "object") s.daily = { ...s.daily, streak: clamp(s.daily.streak, 9999), delivery: clamp(s.daily.delivery, 99) };
   if (s.event && typeof s.event === "object") s.event = { ...s.event, score: clamp(s.event.score, 99999999) };
   return s;
@@ -304,7 +317,7 @@ function storeView(st0: any) {
     regAff: st.regAff, staffLv: st.staffLv,
     recipes: st.recipes, signName: st.signName, signStyle: st.signStyle, signStyles: st.signStyles,
     sound: st.sound, ach: st.ach, mainLvRewarded: Math.max(1, Math.floor(+st.mainLvRewarded || 1)),
-    dailyStreak: num(st.daily?.streak), eventScore: num(st.event?.score),
+    dailyStreak: num(st.daily?.streak), eventScore: num(st.event?.score), sales: st.sales || { days: {}, soldN: {}, soldEarn: {} },
   };
 }
 
@@ -565,7 +578,7 @@ Deno.serve(async (req) => {
         // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
         vseq: (+row?.state?.vseq || 0) + 1, writer: "admin", owner: "admin",
         ops: Array.isArray(row?.state?.ops) ? row.state.ops.slice(-300) : [],
-        coinGrant: null, adminMoney: 0, adminTotal: 0, mainLvRewarded: 1, petCat: null, furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
+        coinGrant: null, adminMoney: 0, adminTotal: 0, mainLvRewarded: 1, sales: { days: {}, soldN: {}, soldEarn: {} }, petCat: null, furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
