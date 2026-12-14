@@ -61,16 +61,6 @@ const achMetric = (st,m) => m==="staff" ? ((st.staffHire&&st.staffHire.snow?1:0)
   : m==="regDone" ? REGULARS.filter(r=>st.regDone&&st.regDone[r.id]).length
   : m==="recipes" ? RECIPES.filter(r=>st.recipes&&st.recipes[r.id]).length
   : Math.max(0, Math.floor(+st[m]||0));
-// 店員服裝（購買後永久解鎖、兩位店員都能穿；用像素貓既有帽子+服飾組合顯示）
-const STAFF_OUTFITS = [
-  { id:"apron", n:"經典圍裙", e:"👩‍🍳", cost:0, hat:"chef", outfit:{neck:"scarf"} },
-  { id:"bow", n:"蝴蝶結毛衣", e:"🎀", cost:1500, hat:"bow", outfit:{clothes:"sweater"} },
-  { id:"straw", n:"草帽度假風", e:"👒", cost:2500, hat:"straw", outfit:{clothes:"sweater"} },
-  { id:"frog", n:"青蛙睡衣", e:"🐸", cost:4000, hat:"frog", outfit:{clothes:"pajama"} },
-  { id:"wizard", n:"魔法店員", e:"🧙", cost:6000, hat:"wizard", outfit:{glasses:"round"} },
-  { id:"crown", n:"皇家店員", e:"👑", cost:10000, hat:"crown", outfit:{neck:"scarf",glasses:"round"} },
-];
-const SOBY = Object.fromEntries(STAFF_OUTFITS.map(o=>[o.id,o]));
 const staffUpCost = lv => [0,3000,7000,14000,24000][lv] || 0; // 店員 Lv1→5 升級費，越來越貴
 // 店面招牌樣式（購買解鎖，店名免費改）
 const SIGN_STYLES = [
@@ -465,7 +455,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, shelfStock:null, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, staffOutfit:{snow:"apron",flower:"apron"}, staffOutfits:{}, recipes:{}, delivery:null, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, delivery:null, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1 }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -525,7 +515,7 @@ function norm(st){
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
   s.floorStyle = styleUnlocked(s, s.floorStyle, "floor") ? s.floorStyle : "classic";
   s.wallStyle = styleUnlocked(s, s.wallStyle, "wall") ? s.wallStyle : "classic";
-  // 新增系統欄位正規化（每日/熟客好感/活動/店員升級服裝/配方/外送/招牌/音效/成就）
+  // 新增系統欄位正規化（每日/熟客好感/活動/店員升級/配方/外送/招牌/音效/成就）
   dailyOf(s, Date.now()); eventOf(s, Date.now());
   if(!s.regAff || typeof s.regAff!=="object") s.regAff = {};
   REGULARS.forEach(r=>{ s.regAff[r.id] = Math.min(999, Math.max(0, Math.floor(+s.regAff[r.id]||0))); });
@@ -534,11 +524,9 @@ function norm(st){
         reward:Math.min(100000,Math.max(0,Math.floor(+s.regOrder.reward||0))), day:String(s.regOrder.day||"") } : null;
   if(!s.staffLv || typeof s.staffLv!=="object") s.staffLv = {};
   s.staffLv = { snow:Math.min(5,Math.max(1,Math.floor(+s.staffLv.snow||1))), flower:Math.min(5,Math.max(1,Math.floor(+s.staffLv.flower||1))) };
-  s.staffOutfits = (s.staffOutfits && typeof s.staffOutfits==="object")
-    ? Object.fromEntries(Object.entries(s.staffOutfits).filter(([k,v])=>v && SOBY[k] && k!=="apron").map(([k])=>[k,true])) : {};
-  if(!s.staffOutfit || typeof s.staffOutfit!=="object") s.staffOutfit = {};
-  ["snow","flower"].forEach(id=>{ const o = s.staffOutfit[id];
-    s.staffOutfit[id] = (SOBY[o] && (o==="apron" || s.staffOutfits[o])) ? o : "apron"; });
+  // 店員服裝已移除；舊存檔欄位原樣保留（不顯示、不套用），日後若加回可延續已購買紀錄
+  if(s.staffOutfits && typeof s.staffOutfits!=="object") delete s.staffOutfits;
+  if(s.staffOutfit && typeof s.staffOutfit!=="object") delete s.staffOutfit;
   s.recipes = (s.recipes && typeof s.recipes==="object")
     ? Object.fromEntries(Object.entries(s.recipes).filter(([k,v])=>v && RBY[k]).map(([k])=>[k,true])) : {};
   s.delivery = (s.delivery && PBY[s.delivery.prod])
@@ -751,15 +739,6 @@ function applyStoreOp(st, op, local){
       const lv = Math.min(5, Math.max(1, Math.floor(+st.staffLv[d.id]||1)));
       if(lv>=5 || st.money < staffUpCost(lv)) return false;
       st.money -= staffUpCost(lv); st.staffLv[d.id] = lv+1; return true; }
-    case "staffOutfitBuy": { const o = SOBY[op.outfit]; if(!o || o.id==="apron") return false;
-      if(!st.staffOutfits || typeof st.staffOutfits!=="object") st.staffOutfits = {};
-      if(st.staffOutfits[o.id] || st.money < o.cost) return false;
-      st.money -= o.cost; st.staffOutfits[o.id] = true; return true; }
-    case "staffOutfitSet": { const o = SOBY[op.outfit];
-      if(!o || !STAFF_DEFS.some(d=>d.id===op.staff)) return false;
-      if(o.id!=="apron" && !(st.staffOutfits && st.staffOutfits[o.id])) return false;
-      if(!st.staffOutfit || typeof st.staffOutfit!=="object") st.staffOutfit = { snow:"apron", flower:"apron" };
-      st.staffOutfit[op.staff] = o.id; return true; }
     case "recipe": { const r = RBY[op.recipe]; if(!r) return false;
       if(!st.recipes || typeof st.recipes!=="object") st.recipes = {};
       if(st.recipes[r.id] || st.money < r.cost) return false;
@@ -808,7 +787,7 @@ function applyStoreOp(st, op, local){
   }
   return false;
 }
-window.StoreSync = { norm, absurdStore, applyStoreOp, DAILY_TASKS, ACHS, RECIPES, STAFF_OUTFITS, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, mainLvReward, mainLvRewardSum, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
+window.StoreSync = { norm, absurdStore, applyStoreOp, DAILY_TASKS, ACHS, RECIPES, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, mainLvReward, mainLvRewardSum, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -1155,7 +1134,7 @@ App.registerGame({
           grantedCoinOps.add(merged.coinGrant.id); grantCoins(merged.coinGrant.n); }
         // 前提不成立被跳過的使用者操作（例如對方先雇用/先擴店/錢被先花掉）要讓玩家知道沒扣錢
         const recMap = new Map(merged.ops.map(x=>[x.i,x.o]));
-        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy","staffUp","staffOutfitBuy","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone","deliveryDone"].includes(o.t));
+        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy","staffUp","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone","deliveryDone"].includes(o.t));
         if(failed.length && alive) ctx.toast("🐾 有操作跟對方同時進行、沒有生效（沒有扣錢），畫面已同步最新狀態", 4200);
         if(alive && $("#stScene")){ paintLayout(); paint(); }
       } else if(alive){ // 同步失敗：操作保留在佇列，稍後原封不動重送（ops 紀錄保證不重複套用）
@@ -1321,8 +1300,8 @@ App.registerGame({
       const crew = members.map(m=>({ key:"clerk-"+m.uid, cat:m.cat || "orange", name:m.name || "玩家",
           hat: typeof allHats[m.uid]==="string" ? (Pix.HATS[allHats[m.uid]] ? allHats[m.uid] : null) : (m.uid===me() ? myHat : (Pix.isQn(m.cat) ? null : "santa")),
           outfit: Pix.validOutfit(allOutfits[m.uid]) || (m.uid===me() ? myOutfit : null) }))
-        .concat(STAFF_DEFS.filter(d=>s.staffHire[d.id]).map(d=>{ const o = SOBY[(s.staffOutfit&&s.staffOutfit[d.id])||"apron"] || SOBY.apron;
-          return { key:"staff-"+d.id, cat:d.cat, name:d.n+" Lv"+((s.staffLv&&s.staffLv[d.id])||1), hat:o.hat, outfit:o.outfit }; }));
+        .concat(STAFF_DEFS.filter(d=>s.staffHire[d.id]).map(d=>
+          ({ key:"staff-"+d.id, cat:d.cat, name:d.n+" Lv"+((s.staffLv&&s.staffLv[d.id])||1), hat:null, outfit:null })));
       const rad = counter ? (counter.r||0)*Math.PI/180 : 0;
       const cx = counter ? counter.x : 50, cy = counter ? counter.y : 72;
       const behind = counter ? 0.72 : 0; // 收銀台後方距離（world 單位）
@@ -1682,21 +1661,10 @@ App.registerGame({
         box.innerHTML += `<div class="stDexHd">⬆️ 店員升級（速度變快）</div>`
           + STAFF_DEFS.map(d=>{ const lv = (s.staffLv&&s.staffLv[d.id])||1, cost = staffUpCost(lv);
               return `<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>${d.n} Lv${lv}${lv>=5?"（最大）":""}</b><small>${d.id==="snow"?"一次補貨 "+(1+lv)+" 件，升級後 "+(2+lv)+" 件":"結帳速度提升，升級後更快"}</small></div>${!s.staffHire[d.id]?"先雇用":lv>=5?"✅ 滿級":`<button data-staffup="${d.id}" ${s.money<cost?"disabled":""}>升級 $${cost.toLocaleString()}</button>`}</div>`; }).join("")
-          + `<div class="stDexHd">👗 店員服裝（購買後兩位都能穿）</div>`
-          + STAFF_OUTFITS.map(o=>{ const un = o.id==="apron" || (s.staffOutfits&&s.staffOutfits[o.id]);
-              return `<div class="stRow"><span class="e">${o.e}</span><div class="grow"><b>${o.n}</b><small>${un?"已解鎖":"購買後永久解鎖"}</small></div>
-                ${un ? STAFF_DEFS.map(d=>`<button class="sub" data-outfit-set="${d.id}:${o.id}" ${!s.staffHire[d.id]||(s.staffOutfit&&s.staffOutfit[d.id])===o.id?"disabled":""}>${d.n}穿</button>`).join("")
-                     : `<button data-outfit-buy="${o.id}" ${s.money<o.cost?"disabled":""}>購買 $${o.cost.toLocaleString()}</button>`}</div>`; }).join("");
+;
         box.querySelectorAll("[data-staffup]").forEach(b=>b.addEventListener("click", ()=>{
           dispatch({ t:"staffUp", staff:b.dataset.staffup }, true);
           ctx.toast("⬆️ 店員升級了，工作更快！"); sfx().level && sfx().level(); paint(); }));
-        box.querySelectorAll("[data-outfit-buy]").forEach(b=>b.addEventListener("click", ()=>{
-          dispatch({ t:"staffOutfitBuy", outfit:b.dataset.outfitBuy }, true);
-          ctx.toast("👗 服裝解鎖！點「小雪穿／花花穿」換上"); sfx().level && sfx().level(); paint(); }));
-        box.querySelectorAll("[data-outfit-set]").forEach(b=>b.addEventListener("click", ()=>{
-          const [staff,outfit] = b.dataset.outfitSet.split(":");
-          dispatch({ t:"staffOutfitSet", staff, outfit }, true);
-          sfx().select && sfx().select(); paintLayout(); paint(); }));
         box.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.up;
           if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return;

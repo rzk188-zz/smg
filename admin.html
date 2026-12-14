@@ -109,7 +109,6 @@ const GRANT_CATS = ["star","pj","qn","q2star","q2rainbow","q2game","q2gold",...A
 const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
 const STORE_PROD = [["milk","🥛 鮮奶"],["bread","🍞 菠蘿麵包"],["onigiri","🍙 鮭魚飯糰"],["drink","🥤 氣泡飲"],["pudding","🍮 布丁"],["fishcan","🐟 鮪魚罐罐"],["cake","🍰 草莓蛋糕"],["coffee","☕ 貓掌咖啡"],["xmascookie","🍪 聖誕薑餅"],["sakuramochi","🌸 櫻花麻糬"],["summersoda","🫧 夏日彈珠汽水"],["halloweencandy","🍬 萬聖節糖果"],["matcha","🍵 抹茶拿鐵"],["caramel","🍮 焦糖布丁塔"],["seaonigiri","🍙 豪華海鮮飯糰"],["cheesecake","🧀 重乳酪蛋糕"]];
 const STORE_RECIPES = [["matcha","🍵 抹茶拿鐵"],["caramel","🍮 焦糖布丁塔"],["seaonigiri","🍙 豪華海鮮飯糰"],["cheesecake","🧀 重乳酪蛋糕"]];
-const STORE_OUTFITS = [["apron","👩‍🍳 經典圍裙"],["bow","🎀 蝴蝶結毛衣"],["straw","👒 草帽度假風"],["frog","🐸 青蛙睡衣"],["wizard","🧙 魔法店員"],["crown","👑 皇家店員"]];
 const STORE_SIGN_STYLES = [["pink","🌸 櫻花粉"],["mint","🌿 薄荷綠"],["sky","☁️ 天空藍"],["honey","🍯 蜂蜜黃"],["grape","🍇 葡萄紫"],["gold","✨ 黑金高級"]];
 const STORE_ACH_CATS = [["serve","🙋 服務客人"],["earn","💰 累計營收"],["shop","🏪 店面擴充"],["staff","🐱 店員夥伴"],["regular","❤️ 熟客關係"],["recipe","🧪 商品研發"]];
 const STORE_ACHS = [["serve100","服務100位","serve"],["serve500","服務500位","serve"],["serve2000","服務2000位","serve"],["total10k","營收1萬","earn"],["total100k","營收10萬","earn"],["lv3","店面Lv3","shop"],["lv5","店面Lv5","shop"],["staff2","雇用兩位店員","staff"],["reg4","熟客任務4位","regular"],["recipe4","研發4配方","recipe"]];
@@ -394,8 +393,6 @@ function bindStore(box, target, reload) {
       plants: Object.fromEntries(STORE_PLANTS.map(([id]) => [id, !!(g(`[data-st-plant="${id}"]`) && g(`[data-st-plant="${id}"]`).checked)])),
       regAff: Object.fromEntries(STORE_REG.map(([id]) => [id, +(g(`[data-st-regaff="${id}"]`)?.value || 0)])),
       staffLv: { snow: +(g('[data-st-stafflv="snow"]')?.value || 1), flower: +(g('[data-st-stafflv="flower"]')?.value || 1) },
-      staffOutfits: Object.fromEntries(STORE_OUTFITS.map(([id]) => [id, !!(g(`[data-st-outfit="${id}"]`) && g(`[data-st-outfit="${id}"]`).checked)])),
-      staffOutfit: { snow: g('[data-st-staffoutfit="snow"]')?.value || "apron", flower: g('[data-st-staffoutfit="flower"]')?.value || "apron" },
       recipes: Object.fromEntries(STORE_RECIPES.map(([id]) => [id, !!(g(`[data-st-recipe="${id}"]`) && g(`[data-st-recipe="${id}"]`).checked)])),
       signName: g('[data-st="signName"]')?.value || "喵喵便利商店",
       signStyle: g('[data-st="signStyle"]')?.value || "pink",
@@ -526,10 +523,9 @@ function storeHtml(s) {
       </div>
       <div class="row" style="margin-top:4px"><span class="small">招牌樣式解鎖</span>${STORE_SIGN_STYLES.filter(([id])=>id!=="pink").map(([id,n])=>`<label class="small"><input type="checkbox" data-st-signstyle="${id}" ${(v.signStyles||{})[id]?"checked":""} style="width:auto"> ${n}</label>`).join("")}</div>
       <div class="row" style="margin-top:4px"><span class="small">🧪 配方研發</span>${STORE_RECIPES.map(([id,n])=>`<label class="small"><input type="checkbox" data-st-recipe="${id}" ${(v.recipes||{})[id]?"checked":""} style="width:auto"> ${n}</label>`).join("")}</div>
-      <div class="row" style="margin-top:4px"><span class="small">👗 店員服裝解鎖</span>${STORE_OUTFITS.filter(([id])=>id!=="apron").map(([id,n])=>`<label class="small"><input type="checkbox" data-st-outfit="${id}" ${(v.staffOutfits||{})[id]?"checked":""} style="width:auto"> ${n}</label>`).join("")}</div>
       <div class="row" style="margin-top:4px">
         ${[["snow","小雪"],["flower","花花"]].map(([id,n])=>`<label class="small">${n}等級 <select data-st-stafflv="${id}" style="width:auto;padding:4px 6px">${[1,2,3,4,5].map(x=>`<option value="${x}" ${((v.staffLv||{})[id]||1)===x?"selected":""}>Lv${x}</option>`).join("")}</select></label>
-        <label class="small">${n}服裝 <select data-st-staffoutfit="${id}" style="width:auto;padding:4px 6px">${STORE_OUTFITS.map(([oid,on])=>`<option value="${oid}" ${((v.staffOutfit||{})[id]||"apron")===oid?"selected":""}>${on}</option>`).join("")}</select></label>`).join("")}
+`).join("")}
       </div>
       <div class="row" style="margin-top:4px"><span class="small">❤️ 熟客好感度</span>${STORE_REG.map(([id,n])=>`<label class="small">${n} <input data-st-regaff="${id}" type="number" min="0" value="${(v.regAff||{})[id]||0}" style="width:64px;padding:4px 6px"></label>`).join("")}</div>
       <div class="row" style="margin-top:4px"><span class="small"><b>🏅 成就已領取</b></span></div>

@@ -176,7 +176,6 @@ const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, d
 const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500, xmastree: 1200 };
 const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan", "xmascookie", "halloweencandy", "seaonigiri"], fridge: ["milk", "drink", "summersoda", "matcha"], bakery: ["bread", "cake", "sakuramochi", "cheesecake"], ice: ["pudding", "caramel"], coffee: ["coffee"] };
 const STORE_RECIPES = ["matcha", "caramel", "seaonigiri", "cheesecake"];
-const STORE_OUTFITS = ["apron", "bow", "straw", "frog", "wizard", "crown"];
 const STORE_SIGN_STYLES = ["pink", "mint", "sky", "honey", "grape", "gold"];
 const STORE_ACHS = ["serve100", "serve500", "serve2000", "total10k", "total100k", "lv3", "lv5", "staff2", "reg4", "recipe4"];
 function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js norm 一致）
@@ -184,11 +183,9 @@ function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js
   const bag = (o: any, ids: string[]) => Object.fromEntries(ids.filter((id) => o?.[id]).map((id) => [id, true]));
   s.regAff = Object.fromEntries(STORE_REG.map((id) => [id, clamp(s.regAff?.[id], 999)]));
   s.staffLv = { snow: Math.min(5, Math.max(1, Math.floor(+s.staffLv?.snow || 1))), flower: Math.min(5, Math.max(1, Math.floor(+s.staffLv?.flower || 1))) };
-  s.staffOutfits = bag(s.staffOutfits, STORE_OUTFITS.filter((id) => id !== "apron"));
-  const so = (s as any)._staffOutfitIn || s.staffOutfit || {};
-  s.staffOutfit = { snow: "apron", flower: "apron" };
-  for (const id of ["snow", "flower"]) s.staffOutfit[id] = (STORE_OUTFITS.includes(so[id]) && (so[id] === "apron" || s.staffOutfits[so[id]])) ? so[id] : "apron";
-  delete (s as any)._staffOutfitIn;
+  // 店員服裝已移除；舊存檔欄位保留但不回傳、不接受後台修改
+  if (s.staffOutfits && typeof s.staffOutfits !== "object") delete s.staffOutfits;
+  if (s.staffOutfit && typeof s.staffOutfit !== "object") delete s.staffOutfit;
   s.recipes = bag(s.recipes, STORE_RECIPES);
   s.signName = String(s.signName || "喵喵便利商店").replace(/[<>]/g, "").trim().slice(0, 16) || "喵喵便利商店";
   s.signStyles = bag(s.signStyles, STORE_SIGN_STYLES.filter((id) => id !== "pink"));
@@ -272,7 +269,7 @@ function storeSanitize(st: any) {
   }
   s.furnStyles = storeStyleSanitize(s.furnStyles);
   s.plants = storePlantSanitize(s.plants);
-  s._staffOutfitIn = s.staffOutfit; storeExtraSanitize(s);
+  storeExtraSanitize(s);
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
   s.floorStyle = (s.floorStyle === "classic" || s.furnStyles[s.floorStyle] || s.furnStyles[s.floorStyle + ":floor"]) ? s.floorStyle : "classic";
   s.wallStyle = (s.wallStyle === "classic" || s.furnStyles[s.wallStyle] || s.furnStyles[s.wallStyle + ":wall"]) ? s.wallStyle : "classic";
@@ -303,7 +300,7 @@ function storeView(st0: any) {
     floorStyle: st.floorStyle || "classic", wallStyle: st.wallStyle || "classic",
     layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
-    regAff: st.regAff, staffLv: st.staffLv, staffOutfit: st.staffOutfit, staffOutfits: st.staffOutfits,
+    regAff: st.regAff, staffLv: st.staffLv,
     recipes: st.recipes, signName: st.signName, signStyle: st.signStyle, signStyles: st.signStyles,
     sound: st.sound, ach: st.ach, mainLvRewarded: Math.max(1, Math.floor(+st.mainLvRewarded || 1)),
     dailyStreak: num(st.daily?.streak), eventScore: num(st.event?.score),
@@ -623,8 +620,6 @@ Deno.serve(async (req) => {
       if (body.staffLv && typeof body.staffLv === "object") cur.staffLv = {
         snow: Math.min(5, Math.max(1, Math.floor(+body.staffLv.snow || 1))),
         flower: Math.min(5, Math.max(1, Math.floor(+body.staffLv.flower || 1))) };
-      if (body.staffOutfits && typeof body.staffOutfits === "object") cur.staffOutfits = body.staffOutfits;
-      if (body.staffOutfit && typeof body.staffOutfit === "object") cur._staffOutfitIn = body.staffOutfit;
       if (body.recipes && typeof body.recipes === "object") cur.recipes = body.recipes;
       if (typeof body.signName === "string") cur.signName = body.signName;
       if (body.signStyles && typeof body.signStyles === "object") cur.signStyles = body.signStyles;
