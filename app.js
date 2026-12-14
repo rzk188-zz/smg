@@ -3569,7 +3569,7 @@ const App = (function(){
   const SP_TIERS = [
     { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名", badge:"🐟 支持者徽章" },
     { tier:2, amt:299, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名" },
-    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋贊助名單留名" },
+    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", desc:"鳳凰喵六款全解鎖任選＋贊助名單留名" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
@@ -3676,7 +3676,7 @@ const App = (function(){
         <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性限定貓、徽章與外觀為主，不影響排行榜公平。</div>
         ${SPON.tiers.length ? `<div class="spMine">你已經擁有「${SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋")}」的回饋了，謝謝你 💖${SPON.tiers.some(t => t >= 2) ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
-        ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}${t.hot?' <em class="spHot">最受歡迎</em>':""}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
+        ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
         <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b></span><span class="spAmt">自訂</span></button>
         ${sel===0 ? `<div class="spCustom"><span>NT$</span><input id="spCustomAmt" type="number" min="1" inputmode="numeric" placeholder="輸入金額" value="${esc(custom)}"></div>` : ""}
         <h4>💳 贊助方式</h4>

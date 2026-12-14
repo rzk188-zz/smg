@@ -5854,7 +5854,6 @@ body:has(.careModal){overflow:hidden}
 .spTierTx{flex:1;min-width:0}
 .spTierTx b{display:block;font-size:15px}
 .spTierTx i{font-style:normal;font-size:12.5px;color:#7a5a52}
-.spHot{font-style:normal;font-size:11px;color:#6b4a00;background:#ffd45c;border-radius:99px;padding:1px 7px;vertical-align:2px}
 .spAmt{font-weight:700;color:#e84a6f;font-size:17px;white-space:nowrap}
 .spCustom{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .spCustom input{flex:1;padding:10px;border:2px solid #e8d8c8;border-radius:12px;font-size:16px;color:#4a2c2a;background:#fff}
