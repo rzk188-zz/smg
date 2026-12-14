@@ -3514,6 +3514,24 @@ const App = (function(){
     thanks = Array.isArray(thanks) ? thanks : [];
     let sel = 2, custom = "";
     const box = o.querySelector(".cmBox");
+    const effTier = amtNow => amtNow >= 699 ? 3 : amtNow >= 399 ? 2 : amtNow >= 199 ? 1 : 0;
+    const rewardsHtml = eff => {
+      if(eff >= 3) return `
+          <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>🔥 鳳凰喵六款全解鎖（NT$699）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。</i></div>
+          <div><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>銀河披風喵</b><i>399 的限定貓也一起解鎖，披著星空披風、戴星冠，披風會飄動。</i></div>
+          <div><span>🔥</span><b>火焰徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個（支持者／星河徽章也都能選）。</i></div>
+          <div><span>🎩</span><b>守護者禮帽</b><i>699 專屬外觀，貓咪帽子裡可以換上。</i></div>
+          <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）。</i></div>`;
+      if(eff === 2) return `
+          <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$399）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
+          <div><span>🌌</span><b>星河徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個（支持者徽章也能選）。</i></div>
+          <div><span>✨</span><b>名字星框</b><i>名字旁的星星外框，399 專屬。</i></div>`;
+      if(eff === 1) return `
+          <div class="spRwWide"><span>🐟</span><b>🐟 支持者徽章（NT$199）</b><i>名字旁顯示支持者徽章，在「設定 → 我的徽章」選擇使用哪一個。</i></div>
+          <div><span>💖</span><b>謝謝你的支持</b><i>贊助會用在伺服器與新功能開發。</i></div>`;
+      return `
+          <div class="spRwWide"><span>💖</span><b>謝謝你的心意</b><i>任意金額都是支持，滿 NT$199 起有支持者徽章，399 解鎖銀河披風喵，699 鳳凰喵六款全解鎖。輸入金額後這裡會顯示對應回饋。</i></div>`;
+    };
     const paint = () => {
       const cur = SP_TIERS.find(t => t.tier === sel);
       const amt = sel === 0 ? (parseInt(custom, 10) || 0) : cur.amt;
@@ -3530,20 +3548,15 @@ const App = (function(){
         ${pay.length ? `<div class="spPay">${pay.map((x,i) => `<button class="spPayBtn" data-pay="${i}"><b>${esc(x.label||"贊助")}</b><i>${x.url ? "點了開啟連結" : x.qr ? "點了看收款資訊" : "點了看說明"}</i></button>`).join("")}</div>
         <div class="spPayDetail" id="spPayDetail"></div>`
         : `<div class="spSoon">🚧 贊助方式即將開放<br><small>負責人還在設定收款方式，好了會在這裡顯示，謝謝你的心意 💖</small></div>`}
-        <h4>🏅 回饋一覽</h4>
-        <div class="spRewards">
-          <div class="spRwWide"><span class="spRwPh">${sprite("spGalaxy","happy")}${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>銀河披風喵（NT$399）＋鳳凰喵六款（NT$699 全解鎖）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。NT$399 另有銀河披風喵（披著星空披風、戴星冠，披風會飄動）。</i></div>
-          <div><span>🏅</span><b>徽章</b><i>199 支持者／399 星河／699 火焰，在「設定 → 我的徽章」選擇使用哪一個</i></div>
-          <div><span>🎩</span><b>專屬外觀</b><i>守護者禮帽（699）與名字星框（399）</i></div>
-          <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）</i></div>
-        </div>
+        <h4 id="spRwTitle">🏅 回饋一覽${amt ? `・NT$${amt} 的回饋` : ""}</h4>
+        <div class="spRewards" id="spRewards">${rewardsHtml(sel === 0 ? effTier(amt) : sel)}</div>
         ${thanks.length ? `<h4>💌 感謝名單</h4><div class="spThanks">${thanks.slice(-30).reverse().map(t => `<div class="spThank"><b>${esc(t.name||"匿名喵友")}</b>${t.wish?`<i>「${esc(t.wish)}」</i>`:""}${t.reply?`<small>${esc(t.reply)}</small>`:""}</div>`).join("")}</div>` : ""}
         <div class="spFoot">贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
       </div>`;
       box.querySelector(".spX").addEventListener("click", () => o.remove());
       box.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { sel = +b.dataset.tier; SFX.select(); paint(); }));
       const ci = box.querySelector("#spCustomAmt");
-      if(ci) ci.addEventListener("input", () => { custom = ci.value; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${parseInt(custom,10) ? `・你選的是 NT$${parseInt(custom,10)}` : ""}`; });
+      if(ci) ci.addEventListener("input", () => { custom = ci.value; const a = parseInt(custom,10) || 0; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${a ? `・你選的是 NT$${a}` : ""}`; const rw = box.querySelector("#spRewards"); if(rw) rw.innerHTML = rewardsHtml(effTier(a)); const rt = box.querySelector("#spRwTitle"); if(rt) rt.textContent = `🏅 回饋一覽${a ? `・NT$${a} 的回饋` : ""}`; });
       box.querySelectorAll("[data-pay]").forEach(b => b.addEventListener("click", () => {
         const x = pay[+b.dataset.pay], d = box.querySelector("#spPayDetail"); SFX.tap();
         const amtNow = sel === 0 ? (parseInt(custom, 10) || 0) : (SP_TIERS.find(t => t.tier === sel) || {}).amt;
