@@ -152,6 +152,16 @@ const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "
 const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
+const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "fairy", "cat", "industrial", "island", "xmas"];
+const STORE_STYLE_COST: Record<string, number> = { japanese: 4000, nordic: 4000, retro: 5000, tech: 8000, fairy: 6000, cat: 10000, industrial: 5000, island: 5000, xmas: 5000 };
+function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
+  if (!o || typeof o !== "object") return {};
+  return Object.fromEntries(Object.entries(o).filter(([k, v]) => {
+    if (!v) return false;
+    const [sty, ty] = k.split(":");
+    return STORE_STYLES.includes(sty) && (ty === undefined || STORE_FURN.includes(ty));
+  }).map(([k]) => [k, true]));
+}
 // 與 games/store.js norm 一致的上限與異常合理化（2026-12-14 同步暴增事故）：
 // 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
 const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38 };
@@ -178,10 +188,15 @@ function storeSanitize(st: any) {
     const invested = (Array.isArray(s.layout) ? s.layout.reduce((a: number, i: any) => a + (STORE_FURN_COST[i?.type] || 0), 0) : 0)
       + ((s.staffHire?.snow || (!s.staffHire && (+s.staff || 0) >= 1)) ? 8000 : 0)
       + ((s.staffHire?.flower || (!s.staffHire && (+s.staff || 0) >= 2)) ? 18000 : 0)
-      + STORE_DECO.reduce((a, id) => a + (s.deco?.[id] ? STORE_DECO_COST[id] : 0), 0);
+      + STORE_DECO.reduce((a, id) => a + (s.deco?.[id] ? STORE_DECO_COST[id] : 0), 0)
+      + STORE_STYLES.reduce((a, id) => a + (s.furnStyles?.[id] ? STORE_STYLE_COST[id]
+          : STORE_FURN.filter((t) => s.furnStyles?.[id + ":" + t]).length * Math.round(STORE_STYLE_COST[id] / 9 * 1.4 / 100) * 100), 0);
     s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney || 0) + s.total - invested));
     for (const id of STORE_PROD) s.storage[id] = Math.min(s.storage[id], 99);
   }
+  s.furnStyles = storeStyleSanitize(s.furnStyles);
+  if (Array.isArray(s.layout)) s.layout = s.layout.map((i: any) => i && typeof i === "object"
+    ? { ...i, style: (i.style === "classic" || s.furnStyles[i.style] || s.furnStyles[i.style + ":" + i.type]) ? i.style : "classic" } : i);
   return s;
 }
 function storeView(st0: any) {
@@ -201,6 +216,7 @@ function storeView(st0: any) {
     reg: Object.fromEntries(STORE_REG.map((id) => [id, num(st.reg?.[id])])),
     regDone: Object.fromEntries(STORE_REG.map((id) => [id, !!st.regDone?.[id]])),
     layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40) : [],
+    furnStyles: storeStyleSanitize(st.furnStyles),
     layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
   };
@@ -463,7 +479,7 @@ Deno.serve(async (req) => {
         // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
         vseq: (+row?.state?.vseq || 0) + 1, writer: "admin", owner: "admin",
         ops: Array.isArray(row?.state?.ops) ? row.state.ops.slice(-300) : [],
-        coinGrant: null, adminMoney: 0, adminTotal: 0, petCat: null,
+        coinGrant: null, adminMoney: 0, adminTotal: 0, petCat: null, furnStyles: {},
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
@@ -513,6 +529,7 @@ Deno.serve(async (req) => {
         cur.regDone = { ...(cur.regDone || {}) };
         for (const id of STORE_REG) if (typeof body.regDone[id] === "boolean") cur.regDone[id] = body.regDone[id];
       }
+      if (body.furnStyles && typeof body.furnStyles === "object") cur.furnStyles = storeStyleSanitize(body.furnStyles);
       if (body.clearOrders) cur.orders = [];
       if (body.layout !== undefined) {
         if (!Array.isArray(body.layout)) return json({ error: "bad_layout" }, 400);
@@ -520,6 +537,7 @@ Deno.serve(async (req) => {
           id: String(i.id || "adm" + ix), type: i.type,
           x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
           r: ((+i.r || 0) % 360 + 360) % 360, sc: 1, z: Math.floor(+i.z || 0),
+          style: (i.style === "classic" || cur.furnStyles?.[i.style] || cur.furnStyles?.[i.style + ":" + i.type]) ? i.style : "classic",
         }));
         cur.layoutRev = Date.now();
         // 布置被清空或少了收銀台/貨架就不能營業，跟遊戲內規則一致
