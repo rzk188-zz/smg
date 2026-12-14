@@ -3554,7 +3554,7 @@ const App = (function(){
   const SPON = { tier: 0, tiers: [], amount: 0, ok: false, badges: {} };   // tiers＝已發放累積擁有的全部級距；tier＝其中最高（相容舊顯示）
   const SP_TIERS = [
     { tier:1, amt:199, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章", badge:"🐟 支持者徽章" },
-    { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋名字星框" },
+    { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」" },
     { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋感謝名單" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
@@ -3598,7 +3598,7 @@ const App = (function(){
           <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）。</i></div>`;
       if(eff === 2) return `
           <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$399）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
-          <div><span>✨</span><b>名字星框</b><i>名字旁的星星外框，399 專屬。</i></div>`;
+`;
       if(eff === 1) return `
           <div class="spRwWide"><span>🐟</span><b>🐟 支持者徽章（NT$199）</b><i>名字旁顯示支持者徽章，在「設定 → 我的徽章」選擇使用哪一個。</i></div>
           <div><span>💖</span><b>謝謝你的支持</b><i>贊助會用在伺服器與新功能開發。</i></div>`;
