@@ -1979,24 +1979,12 @@
         }
         streetGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
       });
-      // 公車站牌＋小吃攤＋三角錐＋花箱
+      // 公車站牌＋三角錐＋花箱
       var bus = new THREE.Group(); bus.position.set(-W / 2 + 4.6, topY, D / 2 + SW - 0.75); streetGroup.add(bus);
       cyl(0.05, 0.05, 2.9, sm(0x555c66, 0.5), 0, 1.45, 0, bus, 8).castShadow = false;
       var busSign = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.07),
         new THREE.MeshBasicMaterial({ map: vsignTex('公車', '#2471a3') }));
       busSign.position.set(0, 2.55, 0); bus.add(busSign);
-      var cart = new THREE.Group(); cart.position.set(W / 2 + 2.4, topY, -2.4); cart.rotation.y = -1.25; streetGroup.add(cart);
-      box(1.9, 0.95, 0.95, sm(0xc9ced4, 0.45), 0, 0.62, 0, cart);
-      box(2.0, 0.08, 1.05, sm(0x8a5a2e, 0.8), 0, 1.14, 0, cart, false);
-      var cartSign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.5),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture('香雞排', 'MEOW'), side: THREE.DoubleSide }));
-      cartSign.position.set(0, 1.62, 0.3); cart.add(cartSign);
-      cyl(0.04, 0.04, 1.5, sm(0x555c66, 0.5), 0, 1.75, -0.15, cart, 8).castShadow = false;
-      var umb = cone(1.45, 0.55, sm(0xe67e22, 0.8), 0, 2.62, -0.15, cart, 10); umb.castShadow = true;
-      [[-0.65, 0.62], [0.65, 0.62]].forEach(function (p) {
-        var cw = cyl(0.24, 0.24, 0.1, sm(0x23272e, 0.7), p[0], 0.24, p[1] - 0.35, cart, 14);
-        cw.rotation.z = Math.PI / 2; cw.castShadow = false;
-      });
       [[W / 2 + SW + 0.9, D / 2 + 4.6], [W / 2 + 4.4, D / 2 + SW + 0.9], [-W / 2 - 1.2, D / 2 + SW + 0.9]].forEach(function (p) {
         var coneG = new THREE.Group(); coneG.position.set(p[0], topY - 0.08, p[1]); streetGroup.add(coneG);
         cone(0.26, 0.72, sm(0xe67e22, 0.75), 0, 0.36, 0, coneG, 14);
@@ -2235,9 +2223,6 @@
     }
 
     /* ═══════════ 燈具（辦公室原碼） ═══════════ */
-      var lampShadeMat = new THREE.MeshStandardMaterial({
-        color: 0xf5ead2, roughness: 0.6, emissive: 0xffc46b, emissiveIntensity: 0
-      });
       var lampLights = [];
       // 天花板吊燈已移除（擋視野）；只留隱形點光源，夜間照明不變
       var ceilLights = [];
@@ -2249,16 +2234,11 @@
         lampLights.push(pl);
         ceilLights.push(pl);
       });
-      var standLamp = new THREE.Group(); scene.add(standLamp);
-      box(0.07, 1.5, 0.07, mat(0x555c66, 0.5), 0, 0.75, 0, standLamp);
-      var standShade = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.36, 6), lampShadeMat);
-      standShade.position.set(0, 1.62, 0);
-      standLamp.add(standShade);
-      var standLight = new THREE.PointLight(0xffbe78, 0, 7, 1.6);
-      standLight.position.set(0, 1.55, 0);
-      standLamp.add(standLight);
-      standLamp.position.set(roomW / 2 - 0.8, 0, roomD / 2 - 1.15);
-      lampLights.push(standLight);
+      // 店內檯燈已移除；只留隱形角落點光源，夜間照明不變
+      var cornerLight = new THREE.PointLight(0xffbe78, 0, 7, 1.6);
+      cornerLight.position.set(roomW / 2 - 0.8, 1.55, roomD / 2 - 1.15);
+      scene.add(cornerLight);
+      lampLights.push(cornerLight);
 
 
     /* ═══════════ 光源（辦公室原碼） ═══════════ */
@@ -2348,7 +2328,6 @@
         sunPatch.position.z = -1.6 + dayF * 2.6;
 
         lampFactor = lamp;
-        lampShadeMat.emissiveIntensity = lamp * 1.6;
         lampLights.forEach(function (pl, i) {
           pl.intensity = lamp * (i === lampLights.length - 1 ? 5.5 : 9);
         });
@@ -2505,7 +2484,7 @@
         pl.position.x = pl.userData.base[0] * roomW / 15;
         pl.position.z = pl.userData.base[1] * roomD / 11;
       });
-      standLamp.position.set(roomW / 2 - 0.8, 0, roomD / 2 - 1.15);
+      cornerLight.position.set(roomW / 2 - 0.8, 1.55, roomD / 2 - 1.15);
       var sc = sun.shadow.camera, ext = roomW / 2 + 5;
       sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext;
       sc.updateProjectionMatrix();
