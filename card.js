@@ -33,9 +33,9 @@
   };
   window.__cardInfo = info;
   window.__cardReady = (async () => {
-    // 粉圓/清松是 unicode-range 分片：依卡片實際文字明確載入需要的片，截圖才不會先用 fallback 字
+    // 粉圓/清松/大波浪是 unicode-range 分片：依卡片實際文字明確載入需要的片，截圖才不會先用 fallback 字
     try {
-      const fam = data.font === "huninn" ? "Huninn" : data.font === "jason" ? "JasonHandwriting" : null;
+      const fam = data.font === "huninn" ? "Huninn" : data.font === "jason" ? "JasonHandwriting" : data.font === "pop" ? "PopGothic" : null;
       if (fam) await document.fonts.load(`16px ${fam}`, document.body.innerText || "喵喵小窩");
     } catch (e) {}
     try { await document.fonts.ready; } catch (e) {}

@@ -148,7 +148,7 @@ const STATUS_DEFS: Record<string, [string, string]> = {
 const THEMES = ["cream", "strawberry", "mint", "sky", "lavender", "honey", "gameboy", "night", "mono"];
 const validTheme = (t: unknown): string | null =>
   (typeof t === "string" && THEMES.includes(t) ? t : null);
-const FONTS = ["pixel", "sys", "huninn", "jason"];
+const FONTS = ["pixel", "sys", "huninn", "jason", "pop"];
 const validFont = (f: unknown): string | null =>
   (typeof f === "string" && FONTS.includes(f) ? f : null);
 // 存主題/字體：欄位還沒加（update_124 未跑或只跑舊版）就靜默略過/退回單欄，不擋等級同步
