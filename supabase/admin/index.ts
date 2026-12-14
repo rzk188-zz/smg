@@ -710,7 +710,7 @@ Deno.serve(async (req) => {
       }
       if (!m) return json({ error: "not_found" }, 404);
       const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
-      const amount = Math.max(0, Math.floor(+body.amount || [0, 99, 399, 699][tier]));
+      const amount = Math.max(0, Math.floor(+body.amount || [0, 199, 399, 699][tier]));
       const { error } = await supabase.from("sponsor_rewards").upsert(
         { user_id: m.user_id, tier, amount, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() });
       if (error) return json({ error: "need_sql128", detail: error.message }, 400);
