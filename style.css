@@ -157,10 +157,10 @@ body.compact #top .mid{padding-bottom:26px}
 /* forms / settings / onboarding */
 .form{padding:16px;text-align:center;display:flex;flex-direction:column;gap:10px}
 .form input{width:100%;font-size:18px;padding:10px;border:3px solid var(--line);text-align:center;outline:none;background:var(--card);border-radius:0;user-select:text;-webkit-user-select:text}
-.picks{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.picks button{border:3px solid #e3cfba;background:var(--card);padding:0;aspect-ratio:1/1}
+.picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;width:100%;min-width:0;max-width:100%}
+.picks button{border:3px solid #e3cfba;background:var(--card);padding:0;aspect-ratio:1/1;width:100%;min-width:0}
 .picks button.on{border-color:var(--line);background:var(--pinkL);box-shadow:3px 3px 0 var(--shadow)}
-.picks svg{width:100%;height:100%;display:block}
+.picks svg{width:100%;height:100%;max-width:100%;display:block}
 .preview svg{width:120px;height:120px}
 .bootCat{animation:bootBounce .9s ease-in-out infinite;transform-origin:50% 92%}
 @keyframes bootBounce{0%,100%{transform:translateY(0) scale(1,1)}32%{transform:translateY(-12px) scale(.98,1.02)}56%{transform:translateY(0) scale(1.04,.94)}76%{transform:translateY(-5px) scale(1,1)}}
@@ -1003,7 +1003,8 @@ body[data-theme="mono"] svg{filter:grayscale(.85)}
 .shSum{flex:1;font-style:normal;font-size:13px;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shArr{font-size:14px;color:var(--pinkT);width:14px;text-align:center}
 .setHd.open b{color:var(--pinkT)}
-.setBody{display:flex;flex-direction:column;gap:10px;padding:2px 2px 12px}
+.setBody{display:flex;flex-direction:column;gap:10px;padding:2px 2px 12px;min-width:0;max-width:100%}
+.setBody>*{min-width:0;max-width:100%}
 /* home: slim level + quick tiles */
 .meterSlim{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin-top:4px}
 .meterSlim .segs{display:flex;gap:2px}.meterSlim .segs i{width:9px;height:9px;border:2px solid var(--line);background:var(--card)}.meterSlim .segs i.f{background:var(--pink)}
@@ -5824,6 +5825,10 @@ body:has(.careModal){overflow:hidden}
 
 .outfitLbl{font-size:14px;margin:10px 0 5px;color:var(--ink)}
 .hatPick button{position:relative}.hatPick i{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);font-style:normal;font-size:10px;white-space:nowrap;background:#8a5a2e;color:#fff;padding:0 4px;border:1.5px solid #5a3b2e}
+/* 格子標籤不能撐寬格線、也不能跑出框外（iOS Safari 會用標籤寬度算格子最小寬） */
+.picks .svPk i{font-size:9px;padding:0 2px}
+.picks button:nth-child(6n+1) i{left:-3px;transform:none}
+.picks button:nth-child(6n) i{left:auto;right:-3px;transform:none}
 
 /* 貓咪房間：首頁場景每隻貓自己的空間（客廳/臥室/院子），不同房間左右分區 */
 
