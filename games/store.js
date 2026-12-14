@@ -154,9 +154,9 @@ const FURN = [
   { type:"table",   n:"休閒桌椅", cost:1000, w:28 },
   { type:"rug",     n:"貓掌地毯", cost:500, w:36 },
   { type:"xmastree",n:"聖誕樹",   cost:1200, w:22 },
-  { type:"aquarium",n:"大魚缸",   cost:1800, w:34 },
+  { type:"aquarium",n:"魚缸",   cost:1800, w:34 },
   { type:"gacha",   n:"扭蛋機",   cost:2000, w:24 },
-  { type:"claw",    n:"抓娃娃機", cost:3000, w:28 },
+  { type:"claw",    n:"夾娃娃機", cost:3000, w:28 },
   { type:"fireplace",n:"暖爐",    cost:1600, w:34 },
   { type:"wishing", n:"許願池",   cost:2800, w:36 },
 ];
@@ -339,7 +339,7 @@ function furnSvgBase(t){
     <path d="M60 0 l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" fill="#ffd166"/><rect x="34" y="54" width="52" height="8" rx="4" fill="#b83a54"/>
     <rect x="32" y="62" width="56" height="28" rx="6" fill="#d94f6d"/><rect x="40" y="66" width="40" height="11" rx="5" fill="#fff7ec"/><text x="60" y="75" font-size="9" font-weight="900" fill="#c94f6d" text-anchor="middle">扭蛋</text>
     <circle cx="60" cy="84" r="6" fill="#ffd166"/><rect x="54" y="82" width="12" height="3" fill="#8a5a2e"/></svg>`;
-  case "claw": return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="6" width="72" height="84" rx="8" fill="#f6a8bf"/><rect x="24" y="6" width="72" height="15" rx="7" fill="#f0708d"/><text x="60" y="17" font-size="10" font-weight="900" fill="#fff" text-anchor="middle">抓娃娃</text>
+  case "claw": return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="6" width="72" height="84" rx="8" fill="#f6a8bf"/><rect x="24" y="6" width="72" height="15" rx="7" fill="#f0708d"/><text x="60" y="17" font-size="10" font-weight="900" fill="#fff" text-anchor="middle">夾娃娃</text>
     <rect x="32" y="25" width="56" height="42" rx="4" fill="#ffeef4" stroke="#f0708d" stroke-width="3"/>
     ${[[44,56],[60,60],[76,56]].map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="10" fill="${["#fff6ea","#f9c6d4","#dfeef5"][i]}"/><polygon points="${p[0]-9},${p[1]-6} ${p[0]-6},${p[1]-15} ${p[0]-1},${p[1]-8}" fill="${["#fff6ea","#f9c6d4","#dfeef5"][i]}"/><polygon points="${p[0]+9},${p[1]-6} ${p[0]+6},${p[1]-15} ${p[0]+1},${p[1]-8}" fill="${["#fff6ea","#f9c6d4","#dfeef5"][i]}"/><circle cx="${p[0]-3}" cy="${p[1]}" r="1.6" fill="#333"/><circle cx="${p[0]+3}" cy="${p[1]}" r="1.6" fill="#333"/>`).join("")}
     <path d="M60 25 v12 M60 37 l-9 10 M60 37 v11 M60 37 l9 10" stroke="#8a97a5" stroke-width="3.4" fill="none" stroke-linecap="round"/>

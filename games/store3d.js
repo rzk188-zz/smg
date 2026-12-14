@@ -1240,7 +1240,7 @@
       });
       return g;
     }
-    /* ═══════════ 精細裝飾（C大魚缸/G扭蛋機/H抓娃娃機/J暖爐/L許願池，沿用成果圖精細版造型） ═══════════ */
+    /* ═══════════ 精細裝飾（C魚缸/G扭蛋機/H夾娃娃機/J暖爐/L許願池，沿用成果圖精細版造型） ═══════════ */
     function decorGlass(op) { return new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: op == null ? 0.18 : op, roughness: 0.05, depthWrite: false }); }
     function decorTube(pts, r, material, parent) {
       var curve = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }));
@@ -1316,7 +1316,7 @@
       var b = sph(0.16 * s, mat(0xf6b73c, 0.3, 0.6), x, y, z, g); b.scale.set(1.35, 0.55, 0.9);
       var t = sph(0.1 * s, mat(0xffd166, 0.3, 0.6), x, y + 0.07 * s, z, g); t.scale.set(1, 0.6, 0.85);
     }
-    // C 大魚缸 $1,800：木櫃＋玻璃缸＋彩色魚條紋＋水草＋粉色城堡＋寶箱＋氣泡柱＋燈
+    // C 魚缸 $1,800：木櫃＋玻璃缸＋彩色魚條紋＋水草＋粉色城堡＋寶箱＋氣泡柱＋燈
     function makeAquarium() {
       var g = new THREE.Group(), PK = PK_COLS;
       box(2.5, 0.18, 1.15, mat(WOOD_D, 0.8), 0, 0.09, 0, g);
@@ -1389,7 +1389,7 @@
       g.scale.setScalar(0.88);
       return g;
     }
-    // H 抓娃娃機 $3,000：粉色機身＋玻璃櫥窗貓娃娃堆＋抓爪＋跑馬燈＋操作台
+    // H 夾娃娃機 $3,000：粉色機身＋玻璃櫥窗貓娃娃堆＋抓爪＋跑馬燈＋操作台
     function makeClaw() {
       var g = new THREE.Group();
       box(1.65, 0.18, 1.1, mat(0xc94f6d, 0.65), 0, 0.09, 0, g);
