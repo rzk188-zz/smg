@@ -1375,14 +1375,6 @@ App.registerGame({
     const hasCounter = () => s.layout.some(i=>i.type==="counter");
     const hasShelf = () => s.layout.some(i=>SHELF_TYPES.includes(i.type));
     const readyOpen = () => hasCounter() && hasShelf();
-    async function resetStore(){
-      if(!confirm("確定要重置商店嗎？\n\n布置、家具／地板／牆壁風格、盆栽款式、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
-      selId = null; previewStyle = null; mode = "arrange"; tab = "arrange";
-      dispatch({ t:"reset" }, true); // 重置操作：重置前的舊操作之後都會被跳過，不會把進度加回來
-      paintLayout(); paint();
-      sfx().level && sfx().level();
-      ctx.toast("↺ 商店已重置，回到空店面，重新布置吧！", 4200);
-    }
     function setMode(m){
       if(m==="open" && !readyOpen()){ ctx.toast(!hasCounter() ? "先布置收銀台才能開店 🧾" : "先布置至少一座貨架才能開店 🛒", 3600); sfx().tap && sfx().tap(); return; }
       mode = m; selId = null; previewStyle = null;
@@ -1580,8 +1572,7 @@ App.registerGame({
               `<button data-add="${f.type}" ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
           + roomPicker
           + packShop
-          + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
-             <div class="stEditBar"><button data-ed="resetStore" class="danger">↺ 重置商店（清空布置與進度，回到空店面）</button></div>`;
+          + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>`;
         box.querySelectorAll("[data-plant-pick]").forEach(b=>b.addEventListener("click", ()=>{
           const it = s.layout.find(i=>i.id===selId); if(!it || it.type!=="plant") return;
           const d = PVBY[b.dataset.plantPick]; if(!d || (it.variant||"classic")===d.id) return;
@@ -1680,7 +1671,6 @@ App.registerGame({
         box.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.ed;
           if(k==="done"){ setMode("open"); return; }
-          if(k==="resetStore"){ resetStore(); return; }
           editSel(i=>{
             if(k==="rotL") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+345)%360 }, true);
             else if(k==="rotR") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+15)%360 }, true);
