@@ -2910,7 +2910,7 @@ const App = (function(){
   }
   // 負責人：隨機配對被檢舉的人，可以禁止 ta 配對（更新 68）
   // 負責人後台：快被刪掉的等人小窩＋最近被刪的小窩（update_88）
-  const DEL_WHY = { wait14:"等人超過 14 天", idle90:"90 天沒人用", empty:"沒有人的空小窩", self:"自己按刪除", left:"最後一個人離開", join:"加入別的小窩", admin:"負責人刪除" };
+  const DEL_WHY = { wait14:"等人超過 14 天", wait30:"等人超過 30 天", idle90:"90 天沒人用", empty:"沒有人的空小窩", self:"自己按刪除", left:"最後一個人離開", join:"加入別的小窩", admin:"負責人刪除" };
   let admDelTab = "soon";
   // 客滿時按「跟負責人抗議」的人數（更新 97）
   async function admKnock(){
@@ -2925,11 +2925,11 @@ const App = (function(){
     if(!r || !$("admDel")) return;
     const soon = r.soon || [], log = r.log || [], wk = r.week || {}, wkN = Object.values(wk).reduce((a, b) => a + b, 0);
     const n = $("admDelN"); if(n) n.textContent = soon.length ? `${soon.length} 個快被刪` : "";
-    const idle = $("admIdleN"); if(idle){ if(idle.dataset.base == null) idle.dataset.base = idle.innerHTML; idle.innerHTML = idle.dataset.base + (soon.length ? `<br>有 <b>${soon.length}</b> 個小窩等人快滿 14 天（5 天內會被刪），在「小窩刪除」看` : "<br>5 天內沒有等人的小窩要被刪"); }
+    const idle = $("admIdleN"); if(idle){ if(idle.dataset.base == null) idle.dataset.base = idle.innerHTML; idle.innerHTML = idle.dataset.base + (soon.length ? `<br>有 <b>${soon.length}</b> 個小窩等人快滿 30 天（5 天內會被刪），在「小窩刪除」看` : "<br>5 天內沒有等人的小窩要被刪"); }
     const md = m => (MODES[m] || MODES.couple).name.replace("模式", "");
     const d = t => t ? new Date(t).toLocaleString("zh-TW", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit", hour12:false }) : "—";
     const left = t => { const h = (new Date(t).getTime() - Date.now()) / 36e5; return h <= 0 ? "今天就會被刪" : h < 24 ? `${Math.ceil(h)} 小時後` : `${Math.ceil(h / 24)} 天後`; };
-    box.innerHTML = `<div class="k">雙人小窩開了 14 天還是只有一個人、而且 14 天沒人打開，會自動刪除；最後一個人離開、加入別的小窩，也會刪掉舊的小窩。</div>
+    box.innerHTML = `<div class="k">雙人小窩開了 30 天還是只有一個人、而且 30 天沒人打開，會自動刪除；最後一個人離開、加入別的小窩，也會刪掉舊的小窩。</div>
       <div class="admDelWk">這 7 天刪了 <b>${wkN}</b> 個${wkN ? "：" + Object.entries(wk).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${DEL_WHY[k] || k} ${v}`).join("、") : ""}<br><small>（從跑更新 88 開始記錄）</small></div>
       <div class="admTabs"><button data-dt="soon" class="${admDelTab === "soon" ? "on" : ""}">快被刪 ${soon.length}</button><button data-dt="log" class="${admDelTab === "log" ? "on" : ""}">最近被刪 ${log.length}</button></div>
       <div class="admDelL">${admDelTab === "soon"
