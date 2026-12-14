@@ -3688,12 +3688,12 @@ const App = (function(){
         <h4>💌 贊助名單</h4>
         ${spRows.length ? `<div class="spThanks">${spRows.map(t => `<div class="spThank"><b>${esc(t.name||"匿名喵友")}${t.tier ? ` <span class="spThankTier">${SP_TIERS[t.tier-1].icon} ${SP_TIERS[t.tier-1].name}</span>` : ""}</b>${t.wish?`<i>「${esc(t.wish)}」</i>`:""}${t.reply?`<small>${esc(t.reply)}</small>`:""}</div>`).join("")}</div>`
         : `<div class="spSoon">還沒有人上名單<br><small>贊助 NT$199 以上就會顯示在這裡 💖</small></div>`}
-        <div class="spFoot">贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
+        <div class="spFoot">贊助後把付款截圖＋小窩代碼＋名字一起傳給負責人，請到 Discord「問題回報」開單傳送，回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
       </div>`;
       box.querySelector(".spX").addEventListener("click", () => o.remove());
       box.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { sel = +b.dataset.tier; SFX.select(); paint(); }));
       const ci = box.querySelector("#spCustomAmt");
-      if(ci) ci.addEventListener("input", () => { custom = ci.value; const a = parseInt(custom,10) || 0; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${a ? `・你選的是 NT$${a}` : ""}`; const rw = box.querySelector("#spRewards"); if(rw) rw.innerHTML = rewardsHtml(effTier(a)); const rt = box.querySelector("#spRwTitle"); if(rt) rt.textContent = `🏅 回饋一覽${a ? `・NT$${a} 的回饋` : ""}`; });
+      if(ci) ci.addEventListener("input", () => { custom = ci.value; const a = parseInt(custom,10) || 0; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖＋小窩代碼＋名字一起傳給負責人，請到 Discord「問題回報」開單傳送，回饋會發放到你的小窩${a ? `・你選的是 NT$${a}` : ""}`; const rw = box.querySelector("#spRewards"); if(rw) rw.innerHTML = rewardsHtml(effTier(a)); const rt = box.querySelector("#spRwTitle"); if(rt) rt.textContent = `🏅 回饋一覽${a ? `・NT$${a} 的回饋` : ""}`; });
       box.querySelectorAll("[data-pay]").forEach(b => b.addEventListener("click", () => {
         const x = pay[+b.dataset.pay], d = box.querySelector("#spPayDetail"); SFX.tap();
         const amtNow = sel === 0 ? (parseInt(custom, 10) || 0) : (SP_TIERS.find(t => t.tier === sel) || {}).amt;
