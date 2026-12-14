@@ -648,8 +648,6 @@ const HATS = {
     ".......OO.......","......OPPO......","......OPpO......",".....OPPPPO.....",".....OPPYPO.....","....OPPPPPPO....","....OPpPPPPO....","...OPPPPPPPPO...","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OPPPPPPPPPPPPPPO",".OOOOOOOOOOOOOO."] },
   frog:   { name:"青蛙帽", w:15, pal:{O:'#2f5a2a',G:'#58c24a',g:'#3fa032',W:'#ffffff',E:'#2b1d18'}, rows:[
     "..OOO......OOO..",".OWEWO....OWEWO.",".OWWWO....OWWWO.","..OGGOOOOOOGGO..",".OGGGGGGGGGGGGO.","OGgGGGGGGGGGGgGO","OGGGWGGGGGGWGGGO",".OOOOOOOOOOOOOO."] },
-  spguard:{ name:"守護者禮帽", w:16, pal:{O:'#3a2a1a',K:'#2e2a33',D:'#1f1c24',G:'#ffd45c',R:'#ff5a7a'}, rows:[
-    "....OOOOOOOO....","...OKKKKKKKKO...","...OKKKKKKKKO...","...OKKKKKKKKO...","...OGGGGGGGGO...","...OKKGRRGKKO...","..OOOOOOOOOOOO..",".OKKKKKKKKKKKKKO",".OOOOOOOOOOOOOO."] },
   straw:  { name:"草帽", w:16, pal:{O:'#6b4f2a',Y:'#f2d98c',y:'#dcbd66',P:'#ff8fab'}, rows:[
     "....OOOOOOOO....","...OYYYYYYYYO...","..OYYYYYYYYYYO..","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OYyYYYYYYYYYYyYO",".OOOOOOOOOOOOOO."] },
 };

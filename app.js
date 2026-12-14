@@ -3478,7 +3478,7 @@ const App = (function(){
   const SP_TIERS = [
     { tier:1, amt:199, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章", badge:"🐟 支持者徽章" },
     { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋星河徽章＋名字星框", badge:"🌌 星河徽章" },
-    { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋火焰徽章＋專屬帽子＋感謝名單", badge:"🔥 火焰徽章" },
+    { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋火焰徽章＋感謝名單", badge:"🔥 火焰徽章" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
@@ -3520,7 +3520,6 @@ const App = (function(){
       if(eff >= 3) return `
           <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>🔥 鳳凰喵六款全解鎖（NT$699）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。</i></div>
           <div><span>🔥</span><b>火焰徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個。各級距回饋獨立，699 不含 399／199 的回饋。</i></div>
-          <div><span>🎩</span><b>守護者禮帽</b><i>699 專屬外觀，貓咪帽子裡可以換上。</i></div>
           <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）。</i></div>`;
       if(eff === 2) return `
           <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$399）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
@@ -5454,7 +5453,7 @@ const App = (function(){
       const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
     const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid, pick) || "";
       hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null,outfit:outfitOf(me.uid)})}<i>不戴</i></button>`]
-        .concat(Pix.HAT_IDS.filter(id => id !== "spguard" || SPON.tier === 3 || PC.cats || cur === "spguard").map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
+        .concat(Pix.HAT_IDS.map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
       hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return; SFX.select();
         moodSt = moodSt || {}; moodSt.hats = moodSt.hats || {}; moodSt.hats[me.uid] = id;
         lastHdr=""; lastFamTop=""; renderHeader(); drawHat(); drawOutfit();

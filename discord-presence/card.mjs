@@ -12,7 +12,7 @@
 // 畫質：整數倍率 S=3（1170 寬）＋像素圖座標取整＋不縮放，避免像素邊界落在小數位置被抗鋸齒糊掉。
 // 資料限制：Edge Function 不回在線/心情/翅膀選擇，狀態照離線顯示、稱號翅膀用預設天使金翼。
 // 版本標記：presence 啟動與每次產圖都會印出，使用者看 log 就能確認跑的是不是新版。
-export const CARD_VERSION = "card v2026-12-14-phoenix";
+export const CARD_VERSION = "card v2026-12-14-sponsor-nonstack";
 
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -615,8 +615,6 @@ const HATS = {
     ".......OO.......","......OPPO......","......OPpO......",".....OPPPPO.....",".....OPPYPO.....","....OPPPPPPO....","....OPpPPPPO....","...OPPPPPPPPO...","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OPPPPPPPPPPPPPPO",".OOOOOOOOOOOOOO."] },
   frog:   { name:"青蛙帽", w:15, pal:{O:'#2f5a2a',G:'#58c24a',g:'#3fa032',W:'#ffffff',E:'#2b1d18'}, rows:[
     "..OOO......OOO..",".OWEWO....OWEWO.",".OWWWO....OWWWO.","..OGGOOOOOOGGO..",".OGGGGGGGGGGGGO.","OGgGGGGGGGGGGgGO","OGGGWGGGGGGWGGGO",".OOOOOOOOOOOOOO."] },
-  spguard:{ name:"守護者禮帽", w:16, pal:{O:'#3a2a1a',K:'#2e2a33',D:'#1f1c24',G:'#ffd45c',R:'#ff5a7a'}, rows:[
-    "....OOOOOOOO....","...OKKKKKKKKO...","...OKKKKKKKKO...","...OKKKKKKKKO...","...OGGGGGGGGO...","...OKKGRRGKKO...","..OOOOOOOOOOOO..",".OKKKKKKKKKKKKKO",".OOOOOOOOOOOOOO."] },
   straw:  { name:"草帽", w:16, pal:{O:'#6b4f2a',Y:'#f2d98c',y:'#dcbd66',P:'#ff8fab'}, rows:[
     "....OOOOOOOO....","...OYYYYYYYYO...","..OYYYYYYYYYYO..","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OYyYYYYYYYYYYyYO",".OOOOOOOOOOOOOO."] },
 };
