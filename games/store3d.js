@@ -1240,13 +1240,279 @@
       });
       return g;
     }
+    /* ═══════════ 精細裝飾（C大魚缸/G扭蛋機/H抓娃娃機/J暖爐/L許願池，沿用成果圖精細版造型） ═══════════ */
+    function decorGlass(op) { return new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: op == null ? 0.18 : op, roughness: 0.05, depthWrite: false }); }
+    function decorTube(pts, r, material, parent) {
+      var curve = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }));
+      var m = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, r, 8), material);
+      m.receiveShadow = true; (parent || scene).add(m); return m;
+    }
+    function decorSign(txt, w, x, y, z, parent, bg, fg, fs) {
+      var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      var g2 = c.getContext('2d');
+      g2.fillStyle = bg || '#fff7ec';
+      if (g2.roundRect) { g2.beginPath(); g2.roundRect(6, 6, 500, 244, 42); g2.fill(); } else g2.fillRect(6, 6, 500, 244);
+      g2.strokeStyle = fg || '#8a4a3a'; g2.lineWidth = 10; g2.strokeRect(10, 10, 492, 236);
+      g2.fillStyle = fg || '#8a4a3a'; g2.font = 'bold ' + (fs || 92) + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(txt, 256, 134);
+      var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+      m.position.set(x, y, z); (parent || scene).add(m); return m;
+    }
+    function decorCatHead(parent, x, y, z, s, body, earIn) {
+      s = s || 1; body = body || 0xfff6ea; earIn = earIn || 0xf9a8c0;
+      var g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
+      var h = sph(0.42, mat(body, 0.9), 0, 0, 0, g); h.scale.set(1, 0.88, 0.82);
+      [-0.27, 0.27].forEach(function (dx) {
+        var e = cone(0.17, 0.34, mat(body, 0.9), dx, 0.38, -0.02, g, 4); e.rotation.y = Math.PI / 4; e.scale.z = 0.55;
+        var ei = cone(0.09, 0.2, mat(earIn, 0.85), dx, 0.36, 0.1, g, 4); ei.rotation.y = Math.PI / 4; ei.scale.z = 0.35;
+      });
+      [-0.15, 0.15].forEach(function (dx) { var e = sph(0.045, mat(0x33302e, 0.5), dx, 0.03, 0.35, g); e.scale.z = 0.45; });
+      var n = sph(0.045, mat(0xe85d75, 0.7), 0, -0.08, 0.37, g); n.scale.set(1.25, 0.7, 0.45);
+      [-0.27, 0.27].forEach(function (dx) { var ch = sph(0.07, mat(0xf9c6d4, 0.95), dx, -0.1, 0.31, g); ch.scale.set(1.2, 0.65, 0.35); });
+      [-1, 1].forEach(function (sd) { for (var i = 0; i < 3; i++) decorTube([[sd * 0.2, -0.06 + i * 0.045, 0.36], [sd * 0.42, -0.1 + i * 0.07, 0.4]], 0.006, mat(0xb9a99a, 0.8), g); });
+      decorTube([[-0.07, -0.17, 0.37], [0, -0.21, 0.39], [0.07, -0.17, 0.37]], 0.008, mat(0x8a5a52, 0.8), g);
+      [-0.13, 0, 0.13].forEach(function (dx) { var st = box(0.035, 0.11, 0.02, mat(0xf0dfca, 0.9), dx, 0.3, 0.34, g, false); st.rotation.x = -0.35; });
+      return g;
+    }
+    function decorPaw(parent, x, y, z, s, c) {
+      s = s || 1; c = c || 0xfff6ea;
+      var g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
+      var m = sph(0.16, mat(c, 0.9), 0, 0, 0, g); m.scale.set(1.15, 0.9, 0.55);
+      [-0.1, 0, 0.1].forEach(function (dx) { var t = sph(0.045, mat(0xf28bab, 0.85), dx, 0.1, 0.08, g); t.scale.z = 0.5; });
+      var pad = sph(0.06, mat(0xf28bab, 0.85), 0, -0.05, 0.09, g); pad.scale.set(1.2, 0.9, 0.5);
+      return g;
+    }
+    function decorWaterArc(parent, x, y, z, dir, scale) {
+      dir = dir || 1; scale = scale || 1;
+      var mt = new THREE.MeshPhysicalMaterial({ color: 0x8fd4f2, transparent: true, opacity: 0.75, roughness: 0.1 });
+      decorTube([[x, y, z], [x + dir * 0.35 * scale, y + 0.12 * scale, z], [x + dir * 0.62 * scale, y - 0.35 * scale, z], [x + dir * 0.68 * scale, y - 0.85 * scale, z]], 0.035 * scale, mt, parent);
+      for (var i = 0; i < 4; i++) sph(0.035, mt, x + dir * (0.6 + i * 0.04) * scale, y - (0.55 + i * 0.22) * scale, z, parent).castShadow = false;
+    }
+    function decorBeadRing(g, r, y, n, c, br) {
+      for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; sph(br || 0.035, mat(c, 0.45, 0.25), Math.cos(a) * r, y, Math.sin(a) * r, g).castShadow = false; }
+    }
+    function decorFlower(g, x, y, z, s, c) {
+      s = s || 1; c = c || 0xf78fb0;
+      for (var i = 0; i < 5; i++) { var a = i / 5 * Math.PI * 2; var p = sph(0.055 * s, mat(c, 0.85), x + Math.cos(a) * 0.06 * s, y + Math.sin(a) * 0.06 * s, z, g); p.scale.z = 0.4; }
+      sph(0.04 * s, glowMat(0xffd166), x, y, z + 0.02, g);
+    }
+    function decorLantern(g, x, y, z, c) {
+      decorTube([[x, y + 0.34, z], [x, y + 0.14, z]], 0.012, mat(0x8a5a2e, 0.8), g);
+      var b = sph(0.15, glowMat(c || 0xf6a8bf), x, y, z, g); b.scale.y = 0.88;
+      [-0.08, 0, 0.08].forEach(function (dy) { var t = torus(0.145 - Math.abs(dy) * 0.35, 0.012, mat(0xc94f6d, 0.7), x, y + dy, z, g); t.rotation.x = Math.PI / 2; });
+      cyl(0.06, 0.06, 0.05, mat(0xffd166, 0.5, 0.4), x, y + 0.15, z, g, 14);
+      decorTube([[x, y - 0.14, z], [x, y - 0.34, z]], 0.012, mat(0xc73e2e, 0.8), g);
+      cone(0.045, 0.14, mat(0xc73e2e, 0.8), x, y - 0.4, z, g, 10).rotation.x = Math.PI;
+    }
+    function decorStar(g, x, y, z, s, c) {
+      var a = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * s), glowMat(c || 0xffd166));
+      a.position.set(x, y, z); a.scale.set(0.75, 1.35, 0.32); g.add(a);
+      var b = new THREE.Mesh(new THREE.OctahedronGeometry(0.11 * s), glowMat(0xffffff));
+      b.position.set(x, y, z + 0.03); b.scale.set(0.6, 1.1, 0.3); g.add(b);
+    }
+    function decorIngot(g, x, y, z, s) {
+      s = s || 1;
+      var b = sph(0.16 * s, mat(0xf6b73c, 0.3, 0.6), x, y, z, g); b.scale.set(1.35, 0.55, 0.9);
+      var t = sph(0.1 * s, mat(0xffd166, 0.3, 0.6), x, y + 0.07 * s, z, g); t.scale.set(1, 0.6, 0.85);
+    }
+    // C 大魚缸 $1,800：木櫃＋玻璃缸＋彩色魚條紋＋水草＋粉色城堡＋寶箱＋氣泡柱＋燈
+    function makeAquarium() {
+      var g = new THREE.Group(), PK = PK_COLS;
+      box(2.5, 0.18, 1.15, mat(WOOD_D, 0.8), 0, 0.09, 0, g);
+      [-1.08, 1.08].forEach(function (dx) { [-0.42, 0.42].forEach(function (dz) { box(0.16, 0.62, 0.16, mat(WOOD, 0.8), dx, 0.48, dz, g); }); });
+      box(2.34, 0.12, 1.02, mat(WOOD, 0.8), 0, 0.82, 0, g);
+      [-0.55, 0.55].forEach(function (dx) { box(0.86, 0.5, 0.04, mat(0x9a6a3a, 0.85), dx, 0.5, 0.52, g, false); sph(0.045, mat(0xffd166, 0.35, 0.6), dx + (dx < 0 ? 0.32 : -0.32), 0.5, 0.56, g); });
+      box(2.34, 0.14, 1.04, mat(0x4a6b7a, 0.6), 0, 0.94, 0, g);
+      var water = box(2.18, 1.28, 0.88, new THREE.MeshPhysicalMaterial({ color: 0x8fd4f2, transparent: true, opacity: 0.42, roughness: 0.08, depthWrite: false }), 0, 1.66, 0, g, false); water.renderOrder = 3;
+      var glass = box(2.3, 1.4, 0.98, decorGlass(0.16), 0, 1.7, 0, g, false); glass.renderOrder = 6;
+      [-1.16, 1.16].forEach(function (dx) { [-0.5, 0.5].forEach(function (dz) { box(0.07, 1.44, 0.07, mat(0x4a6b7a, 0.5, 0.3), dx, 1.7, dz, g, false); }); });
+      box(2.36, 0.12, 1.04, mat(0x7fa8ba, 0.6), 0, 2.44, 0, g);
+      box(1.1, 0.07, 0.22, mat(0x333a42, 0.5), -0.35, 2.54, 0, g);
+      box(0.95, 0.035, 0.14, glowMat(0xfff2c8), -0.35, 2.5, 0, g, false);
+      decorTube([[1.02, 2.42, -0.32], [1.02, 1.25, -0.32]], 0.035, mat(0xb9c8d4, 0.5), g);
+      for (var i = 0; i < 26; i++) { var sx = -1 + ((i * 37) % 100) / 50, sz = -0.34 + ((i * 53) % 68) / 100; sph(0.055, mat(PK[i % PK.length], 0.9), sx, 1.05, sz, g).scale.y = 0.55; }
+      [-0.9, -0.68, 0.82].forEach(function (x, ix) { for (var k = 0; k < 4; k++) { var lf = cone(0.07, 0.72 + k * 0.12, mat(k % 2 ? 0x35965e : 0x57b878, 0.9), x + (k - 1.5) * 0.09, 1.42, -0.25 + ix * 0.16, g, 8); lf.rotation.z = (k - 1.5) * 0.22; } });
+      [-0.35, 0.15, 0.95].forEach(function (x, k2) { for (var j = 0; j < 5; j++) { var lf2 = cone(0.055, 0.6 + j * 0.1, mat(j % 2 ? 0x2e8b6e : 0x57b878, 0.9), x + (j - 2) * 0.07, 1.36, -0.32 + k2 * 0.1, g, 8); lf2.rotation.z = (j - 2) * 0.26; } });
+      var castle = new THREE.Group(); castle.position.set(0.55, 1.02, -0.18); g.add(castle);
+      box(0.42, 0.34, 0.34, mat(0xf3c6d9, 0.85), 0, 0.17, 0, castle);
+      [-0.24, 0.24].forEach(function (dx) { cyl(0.12, 0.12, 0.48, mat(0xf9a8c0, 0.85), dx, 0.24, 0, castle); cone(0.17, 0.26, mat(PINK, 0.8), dx, 0.6, 0, castle); });
+      var chest = new THREE.Group(); chest.position.set(-0.62, 1.02, -0.22); g.add(chest);
+      box(0.46, 0.26, 0.34, mat(0x8a5a2e, 0.8), 0, 0.13, 0, chest);
+      var lid = cyl(0.18, 0.18, 0.46, mat(0xa8763e, 0.8), 0, 0.27, 0, chest, 18); lid.rotation.z = Math.PI / 2; lid.scale.z = 0.95;
+      box(0.08, 0.2, 0.05, mat(0xffd166, 0.35, 0.6), 0, 0.18, 0.19, chest, false);
+      decorIngot(chest, 0.1, 0.34, 0.1, 0.55); decorIngot(chest, -0.14, 0.33, -0.05, 0.5);
+      function fish(x, y, z, c, dir, s) {
+        var f = new THREE.Group(); f.position.set(x, y, z); f.scale.set(dir * s, s, s); g.add(f);
+        var b = sph(0.22, mat(c, 0.55), 0, 0, 0, f); b.scale.set(1.45, 0.78, 0.42);
+        var t = cone(0.17, 0.3, mat(c, 0.6), -0.38, 0, 0, f, 4); t.rotation.z = Math.PI / 2; t.scale.z = 0.35;
+        sph(0.035, mat(0x222222, 0.4), 0.2, 0.06, 0.1, f);
+        var fin = cone(0.1, 0.2, mat(0xffffff, 0.7), -0.02, 0.2, 0, f, 4); fin.scale.z = 0.35;
+        [-0.12, 0.02, 0.16].forEach(function (dx) { var st = box(0.045, 0.2, 0.02, mat(0xffffff, 0.6), dx, 0, 0.1, f, false); st.rotation.z = 0.25; });
+      }
+      fish(-0.55, 1.95, 0.22, 0xf28b3c, 1, 1.25); fish(0.28, 1.58, 0.3, 0xef6f9c, -1, 1.1);
+      fish(0.74, 2.08, 0.05, 0xffd166, -1, 0.95); fish(-0.18, 1.32, -0.05, 0x4aa8d8, 1, 0.9);
+      for (var bi = 0; bi < 12; bi++) sph(0.028, mat(0xffffff, 0.2), 0.95 + ((bi % 3) - 1) * 0.07, 1.25 + bi * 0.09, 0.3, g).castShadow = false;
+      return g;
+    }
+    // G 扭蛋機 $2,000：透明圓頂彩色扭蛋＋燈泡圈＋投幣口＋展示扭蛋＋星星
+    function makeGacha() {
+      var g = new THREE.Group(), PK = PK_COLS;
+      box(1.35, 0.16, 1.05, mat(0x8a2f3e, 0.7), 0, 0.08, 0, g);
+      box(1.25, 1.18, 0.95, mat(0xd94f6d, 0.55), 0, 0.74, 0, g);
+      [-0.64, 0.64].forEach(function (dx) { for (var k = 0; k < 4; k++) box(0.04, 0.16, 0.8, mat(k % 2 ? 0xffd166 : 0xffffff, 0.65), dx, 0.35 + k * 0.3, 0, g, false); });
+      box(1.31, 0.14, 1.0, mat(0xffd166, 0.55), 0, 1.38, 0, g);
+      decorSign('扭蛋', 0.82, 0, 1.02, 0.49, g, '#fff7ec', '#c94f6d', 120);
+      box(0.2, 0.3, 0.05, mat(0x8a5a2e, 0.5, 0.4), 0.42, 1.02, 0.5, g, false);
+      box(0.035, 0.16, 0.03, mat(0x2e2a30, 0.5), 0.42, 1.06, 0.54, g, false);
+      sph(0.04, mat(0xffd166, 0.35, 0.6), 0.42, 0.92, 0.54, g);
+      var knob = cyl(0.2, 0.2, 0.14, mat(0xffd166, 0.35, 0.45), -0.18, 0.58, 0.52, g, 28); knob.rotation.x = Math.PI / 2;
+      box(0.3, 0.07, 0.05, mat(0x8a5a2e, 0.6), -0.18, 0.58, 0.6, g);
+      box(0.62, 0.3, 0.06, mat(0x5a2432, 0.6), 0.12, 0.24, 0.49, g);
+      box(0.5, 0.18, 0.04, mat(0x2e2a30, 0.5), 0.12, 0.24, 0.53, g, false);
+      decorSign('★ 限定 ★', 0.95, 0, 0.34, 0.52, g, '#5a2432', '#ffd9e4', 72);
+      cyl(0.62, 0.7, 0.18, mat(0xb83a54, 0.6), 0, 1.48, 0, g, 36);
+      decorBeadRing(g, 0.8, 1.52, 22, 0xfff0bd, 0.04);
+      for (var i = 0; i < 46; i++) {
+        var a = i * 2.399, r = 0.14 + ((i * 31) % 46) / 100, y = 1.6 + ((i * 47) % 92) / 100;
+        var cap = sph(0.165, mat(PK[i % PK.length], 0.35), Math.cos(a) * r, y, Math.sin(a) * r, g); cap.scale.y = 0.85;
+        var top = sph(0.165, mat(0xffffff, 0.45), Math.cos(a) * r, y + 0.06, Math.sin(a) * r, g); top.scale.set(0.92, 0.42, 0.92);
+      }
+      var dome = sph(0.78, decorGlass(0.18), 0, 2.08, 0, g); dome.renderOrder = 6; dome.castShadow = false;
+      sph(0.16, glowMat(0xffd166), 0, 2.92, 0, g); cone(0.09, 0.22, glowMat(0xffd166), 0, 3.1, 0, g, 8);
+      decorStar(g, 0, 3.32, 0, 1.15); decorStar(g, -0.62, 2.62, 0.5, 0.8, 0xffffff); decorStar(g, 0.62, 2.62, 0.5, 0.8);
+      decorCatHead(g, -0.48, 1.62, 0.48, 0.48, 0xfff6ea);
+      [[-0.85, 0.22, 0.62, 0x6ec3df], [0.88, 0.22, 0.58, 0xef6f9c]].forEach(function (p) {
+        var c = sph(0.21, mat(p[3], 0.35), p[0], p[1], p[2], g); c.scale.y = 0.88;
+        var t = sph(0.21, mat(0xffffff, 0.45), p[0], p[1] + 0.08, p[2], g); t.scale.set(0.92, 0.45, 0.92);
+      });
+      g.scale.setScalar(0.88);
+      return g;
+    }
+    // H 抓娃娃機 $3,000：粉色機身＋玻璃櫥窗貓娃娃堆＋抓爪＋跑馬燈＋操作台
+    function makeClaw() {
+      var g = new THREE.Group();
+      box(1.65, 0.18, 1.1, mat(0xc94f6d, 0.65), 0, 0.09, 0, g);
+      box(1.58, 2.35, 1.02, mat(0xf6a8bf, 0.6), 0, 1.35, 0, g);
+      [-0.81, 0.81].forEach(function (dx) { for (var k = 0; k < 5; k++) box(0.04, 0.3, 0.9, mat(k % 2 ? 0xffffff : 0xffd166, 0.65), dx, 0.45 + k * 0.45, 0, g, false); });
+      box(1.66, 0.22, 1.08, mat(PINK, 0.6), 0, 2.62, 0, g);
+      decorSign('抓娃娃', 1.05, 0, 2.62, 0.56, g, '#fff7ec', '#c94f6d', 96);
+      for (var li = 0; li < 9; li++) {
+        var lx = -0.72 + li * 0.18;
+        sph(0.045, glowMat(li % 2 ? 0xffd166 : 0xffffff), lx, 2.82, 0.56, g).castShadow = false;
+        sph(0.04, glowMat(li % 2 ? 0xffffff : 0xffd166), lx, 0.18, 0.56, g).castShadow = false;
+      }
+      decorStar(g, -0.62, 2.62, 0.58, 0.85, 0xffffff); decorStar(g, 0.62, 2.62, 0.58, 0.85);
+      box(1.34, 1.42, 0.06, mat(0xffeef4, 0.85), 0, 1.72, 0.52, g, false);
+      var plush = [[-0.42, 1.26, 0.66, 0xfff6ea], [0.05, 1.22, 0.7, 0xf3e2c7], [0.48, 1.28, 0.64, 0xdfeef5], [-0.2, 1.54, 0.6, 0xf9c6d4], [0.36, 1.56, 0.58, 0xfff6ea]];
+      plush.forEach(function (p) { decorCatHead(g, p[0], p[1], p[2], 0.52, p[3]); var b = sph(0.24, mat(p[3], 0.92), p[0], p[1] - 0.34, p[2] - 0.05, g); b.scale.y = 0.75; });
+      [[-0.56, 1.78, 0.62, 0xf9c6d4], [0.58, 1.8, 0.6, 0xd8c7f2]].forEach(function (p) {
+        sph(0.2, mat(p[3], 0.92), p[0], p[1], p[2], g).scale.set(1, 0.9, 0.8);
+        [-0.1, 0.1].forEach(function (dx) { var e = sph(0.07, mat(p[3], 0.92), p[0] + dx, p[1] + 0.3, p[2], g); e.scale.set(0.65, 1.7, 0.5); });
+        [-0.07, 0.07].forEach(function (dx) { sph(0.028, mat(0x33302e, 0.5), p[0] + dx, p[1] + 0.03, p[2] + 0.17, g); });
+        sph(0.035, mat(0xe85d75, 0.7), p[0], p[1] - 0.05, p[2] + 0.18, g);
+      });
+      box(1.25, 0.07, 0.07, mat(0xb9c2cc, 0.35, 0.6), 0, 2.34, 0.68, g);
+      box(0.22, 0.16, 0.18, mat(0xffd166, 0.5), 0.28, 2.26, 0.68, g);
+      cyl(0.018, 0.018, 0.42, mat(0x666666, 0.5, 0.5), 0.28, 1.98, 0.68, g, 8);
+      [-0.16, 0, 0.16].forEach(function (dx) { decorTube([[0.28, 1.78, 0.68], [0.28 + dx, 1.62, 0.72], [0.28 + dx * 1.25, 1.5, 0.68]], 0.028, mat(0x8a97a5, 0.3, 0.7), g); });
+      var glass = box(1.34, 1.42, 0.04, decorGlass(0.13), 0, 1.72, 0.82, g, false); glass.renderOrder = 6;
+      [[0, 2.45], [0, 0.99]].forEach(function (q) { box(1.44, 0.09, 0.08, mat(PINK, 0.6), q[0], q[1], 0.8, g, false); });
+      [-0.7, 0.7].forEach(function (dx) { box(0.09, 1.5, 0.08, mat(PINK, 0.6), dx, 1.72, 0.8, g, false); });
+      box(1.42, 0.42, 0.16, mat(0xfff7ec, 0.65), 0, 0.72, 0.55, g);
+      cyl(0.035, 0.035, 0.24, mat(0x555555, 0.4, 0.5), -0.42, 0.98, 0.62, g, 10).rotation.x = 0.25;
+      sph(0.09, mat(0xe85d75, 0.4), -0.42, 1.13, 0.65, g);
+      var btn = cyl(0.1, 0.1, 0.06, glowMat(0xffd166), 0.05, 0.84, 0.65, g, 24); btn.rotation.x = Math.PI / 2;
+      box(0.48, 0.26, 0.05, mat(0x5a2432, 0.6), 0.48, 0.68, 0.64, g);
+      var prizeGlow = box(0.44, 0.22, 0.03, glowMat(0xfff0bd), 0.48, 0.68, 0.67, g, false); prizeGlow.material.emissiveIntensity = 0.35;
+      decorSign('取物', 0.34, 0.48, 0.68, 0.7, g, '#5a2432', '#ffd9e4', 110);
+      [-0.62, 0.62].forEach(function (dx) { sph(0.055, glowMat(0xfff0bd), dx, 2.38, 0.56, g).castShadow = false; });
+      return g;
+    }
+    // J 暖爐 $1,600：磚造爐身＋拱門火口火焰＋花環燈串＋聖誕襪＋地毯＋柴堆
+    function makeFireplace() {
+      var g = new THREE.Group(), PK = PK_COLS;
+      var rug = cyl(0.95, 0.95, 0.035, mat(0xc94f6d, 0.95), 0, 0.03, 0.95, g, 36); rug.scale.z = 0.62; rug.castShadow = false;
+      var rug2 = cyl(0.72, 0.72, 0.04, mat(0xf9c6d4, 0.95), 0, 0.04, 0.95, g, 36); rug2.scale.z = 0.62; rug2.castShadow = false;
+      box(2.05, 0.18, 1.15, mat(0x8a6a5a, 0.9), 0, 0.09, 0, g);
+      box(1.9, 1.85, 0.92, mat(0xa85a44, 0.92), 0, 1.1, 0, g);
+      for (var r = 0; r < 6; r++) for (var c = 0; c < 4; c++) {
+        if (r > 0 && r < 4 && c > 0 && c < 3) continue;
+        box(0.4, 0.2, 0.035, mat((r + c) % 2 ? 0xb9684e : 0x9c5040, 0.92), -0.72 + c * 0.48, 0.42 + r * 0.29, 0.48, g, false);
+      }
+      box(2.12, 0.18, 1.08, mat(WOOD_D, 0.8), 0, 2.12, 0, g);
+      box(0.62, 0.72, 0.62, mat(0x9c5040, 0.92), 0.45, 2.55, -0.08, g);
+      box(0.74, 0.12, 0.74, mat(0x7a4034, 0.9), 0.45, 2.95, -0.08, g);
+      box(1.0, 0.98, 0.08, mat(0x2e211d, 0.95), 0, 0.78, 0.48, g, false);
+      var arch = cyl(0.5, 0.5, 0.08, mat(0x2e211d, 0.95), 0, 1.27, 0.48, g, 32); arch.rotation.x = Math.PI / 2;
+      torus(0.52, 0.055, mat(0xd9a05a, 0.75), 0, 1.27, 0.53, g, Math.PI);
+      [-0.52, 0.52].forEach(function (dx) { box(0.1, 0.82, 0.06, mat(0xd9a05a, 0.75), dx, 0.86, 0.53, g, false); });
+      [[-0.22, 0.42, 0.55, 0.5], [0.18, 0.42, 0.58, -0.45], [0, 0.55, 0.52, 0.15]].forEach(function (l) {
+        var log = cyl(0.09, 0.09, 0.72, mat(0x6e4a32, 0.95), l[0], l[1], l[2], g, 14); log.rotation.z = Math.PI / 2; log.rotation.y = l[3];
+      });
+      [[0, 0.92, 0.56, 0.3, 0xff8a3c], [-0.24, 0.8, 0.58, 0.21, 0xffb03c], [0.25, 0.82, 0.58, 0.22, 0xff7a2e], [0, 0.78, 0.62, 0.18, 0xffd166]].forEach(function (f) {
+        var fl = cone(f[3], f[3] * 2.6, glowMat(f[4]), f[0], f[1], f[2], g, 14); fl.scale.z = 0.55; fl.castShadow = false;
+      });
+      for (var si = 0; si < 14; si++) sph(0.028, glowMat(si % 2 ? 0xffd166 : 0xff8a3c), -0.35 + ((si * 37) % 70) / 100, 0.62 + ((si * 53) % 75) / 100, 0.66, g).castShadow = false;
+      var halo = sph(0.72, new THREE.MeshBasicMaterial({ color: 0xffa54d, transparent: true, opacity: 0.14, depthWrite: false }), 0, 0.9, 0.62, g); halo.castShadow = false; halo.renderOrder = 5;
+      decorTube([[-0.95, 2.02, 0.58], [-0.5, 1.84, 0.62], [0, 1.9, 0.64], [0.5, 1.84, 0.62], [0.95, 2.02, 0.58]], 0.055, mat(0x35965e, 0.92), g);
+      for (var gi = 0; gi < 12; gi++) { var gx = -0.9 + gi * 0.164, gy = 1.93 - Math.sin(gi / 11 * Math.PI) * 0.09; sph(0.045, glowMat(PK[gi % PK.length]), gx, gy, 0.66, g).castShadow = false; }
+      [[-0.62, 0xc73e2e], [0.62, 0x2a9d8f]].forEach(function (p) {
+        box(0.2, 0.34, 0.06, mat(p[1], 0.9), p[0], 1.62, 0.56, g, false);
+        box(0.2, 0.1, 0.065, mat(0xffffff, 0.9), p[0], 1.8, 0.56, g, false);
+        var toe = sph(0.11, mat(p[1], 0.9), p[0] + 0.08, 1.44, 0.56, g); toe.scale.set(1.25, 0.7, 0.4);
+      });
+      decorCatHead(g, -0.62, 2.42, 0.28, 0.5, 0xfff6ea);
+      cyl(0.07, 0.09, 0.28, mat(0xfff7ec, 0.8), 0.02, 2.35, 0.3, g);
+      cone(0.05, 0.16, glowMat(0xffd166), 0.02, 2.58, 0.3, g, 10);
+      box(0.34, 0.26, 0.06, mat(0xf9c6d4, 0.8), -0.05, 1.82, 0.5, g, false);
+      decorSign('♥', 0.24, -0.05, 1.82, 0.54, g, '#f9c6d4', '#c94f6d', 150);
+      box(0.4, 0.5, 0.05, mat(0xffd166, 0.55, 0.35), 0.78, 2.5, 0.32, g, false).rotation.y = -0.2;
+      decorCatHead(g, 0.78, 2.52, 0.38, 0.42, 0xf3e2c7);
+      [[1.15, 0.16, 0.55], [1.15, 0.16, 0.82], [1.15, 0.42, 0.68]].forEach(function (p) {
+        var l = cyl(0.11, 0.11, 0.72, mat(0x6e4a32, 0.95), p[0], p[1], p[2], g, 14); l.rotation.z = Math.PI / 2;
+        var e = cyl(0.1, 0.1, 0.03, mat(0xd9b48f, 0.95), p[0] + 0.37, p[1], p[2], g, 14); e.rotation.z = Math.PI / 2;
+      });
+      return g;
+    }
+    // L 許願池 $2,800：石造圓池＋貓咪雕像＋水弧＋燈籠＋睡蓮＋金幣
+    function makeWishing() {
+      var g = new THREE.Group();
+      cyl(1.34, 1.48, 0.46, mat(0xa8b6c2, 0.88), 0, 0.23, 0, g, 40);
+      cyl(1.4, 1.4, 0.14, mat(0xc7d3dd, 0.85), 0, 0.5, 0, g, 40);
+      var w = cyl(1.16, 1.16, 0.06, new THREE.MeshPhysicalMaterial({ color: 0x6ec3df, transparent: true, opacity: 0.85, roughness: 0.08 }), 0, 0.56, 0, g, 40); w.castShadow = false;
+      for (var i = 0; i < 12; i++) { var a = i * Math.PI / 6; box(0.34, 0.34, 0.08, mat(i % 2 ? 0xb9c8d4 : 0x9fb2c0, 0.9), Math.cos(a) * 1.38, 0.27, Math.sin(a) * 1.38, g, false).rotation.y = -a + Math.PI / 2; }
+      for (var mi = 0; mi < 10; mi++) { var ma = mi * 2.5 + 0.4; sph(0.07, mat(0x6e9a6a, 0.95), Math.cos(ma) * 1.42, 0.48, Math.sin(ma) * 1.42, g).scale.y = 0.5; }
+      cyl(0.26, 0.38, 1.2, mat(0xb9c8d4, 0.85), 0, 1.12, 0, g, 24);
+      cyl(0.58, 0.44, 0.18, mat(0xc7d3dd, 0.85), 0, 1.78, 0, g, 30);
+      var uw = cyl(0.46, 0.46, 0.05, new THREE.MeshPhysicalMaterial({ color: 0x8fd4f2, transparent: true, opacity: 0.85, roughness: 0.08 }), 0, 1.88, 0, g, 30); uw.castShadow = false;
+      decorBeadRing(g, 0.6, 1.9, 20, 0xeaf7ff, 0.032);
+      decorCatHead(g, 0, 2.36, 0, 0.92, 0xe8eef2);
+      var cb = sph(0.34, mat(0xe8eef2, 0.9), 0, 1.98, 0.08, g); cb.scale.set(1, 0.75, 0.85);
+      decorPaw(g, -0.42, 2.12, 0.36, 0.8, 0xe8eef2); decorPaw(g, 0.42, 2.12, 0.36, 0.8, 0xe8eef2);
+      sph(0.11, glowMat(0xffd166), 0, 2.02, 0.48, g);
+      decorWaterArc(g, -0.48, 1.86, 0.22, -1, 0.82); decorWaterArc(g, 0.48, 1.86, 0.22, 1, 0.82);
+      for (var ci = 0; ci < 18; ci++) {
+        var ca = ci * 2.4, cr = 0.55 + ((ci * 37) % 55) / 100;
+        var coin = cyl(0.09, 0.09, 0.025, mat(0xf6b73c, 0.35, 0.55), Math.cos(ca) * cr, 0.6, Math.sin(ca) * cr, g, 18); coin.rotation.y = ci;
+      }
+      for (var ii = 0; ii < 8; ii++) { var ia = ii * 2.3; decorIngot(g, Math.cos(ia) * 1.05, 0.62, Math.sin(ia) * 1.05, 0.55); }
+      [0.5, 0.82].forEach(function (r) { var t = torus(r, 0.016, mat(0xeaf7ff, 0.3), 0, 0.6, 0, g); t.rotation.x = Math.PI / 2; t.castShadow = false; });
+      [[-0.95, 0.62, 0.65], [1.0, 0.62, 0.5], [-0.7, 0.62, -0.8]].forEach(function (p) { sph(0.1, mat(0xf9a8c0, 0.8), p[0], p[1], p[2], g); sph(0.055, glowMat(0xffd166), p[0], p[1] + 0.06, p[2], g); });
+      [[-0.8, 0.6, -0.55], [0.85, 0.6, 0.72]].forEach(function (p, k) { cyl(0.16, 0.16, 0.025, mat(0x57b878, 0.85), p[0], p[1], p[2], g, 20); decorFlower(g, p[0], p[1] + 0.09, p[2], 0.9, k ? 0xffffff : 0xf9a8c0); });
+      decorLantern(g, -1.25, 1.15, 0.55, 0xf9c6d4); decorLantern(g, 1.25, 1.15, 0.55, 0xfff0bd);
+      decorStar(g, 0, 3.05, 0.25, 1.0); decorStar(g, -0.72, 2.6, 0.45, 0.75, 0xffffff); decorStar(g, 0.72, 2.6, 0.45, 0.75);
+      g.scale.setScalar(0.92);
+      return g;
+    }
     var FURN_BUILDERS = {
       counter: makeCounter, shelf: makeShelf, fridge: makeFridge, bakery: makeBakery,
       ice: makeIce, coffee: makeCoffee, plant: makePlantFurn,
-      table: makeTableFurn, rug: makeRug, xmastree: makeXmasTree
+      table: makeTableFurn, rug: makeRug, xmastree: makeXmasTree,
+      aquarium: makeAquarium, gacha: makeGacha, claw: makeClaw, fireplace: makeFireplace, wishing: makeWishing
     };
     var FURN_RADIUS = { counter: 1.7, shelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
-      plant: 0.7, table: 1.3, rug: 1.5, xmastree: 0.85 };
+      plant: 0.7, table: 1.3, rug: 1.5, xmastree: 0.85, aquarium: 1.35, gacha: 0.85, claw: 0.95, fireplace: 1.25, wishing: 1.45 };
 
 
     /* ═══════════ 風格主題包：換造型不是只換色 ═══════════
@@ -1260,7 +1526,7 @@
     };
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
       shelf: [2.36, 2.2, 0.66], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
-      coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56]
+      coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56], aquarium: [2.5, 2.6, 1.15], gacha: [1.8, 3.0, 1.2], claw: [1.7, 2.85, 1.2], fireplace: [2.5, 3.05, 1.5], wishing: [2.9, 3.0, 2.9]
     };
     function sph(r, material, x, y, z, parent) {
       var m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), material);
@@ -1491,7 +1757,7 @@
     /* ═══════════ 駐店寵物隨意走動 ═══════════
        自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
        避開家具（地毯可踩過），面向移動方向左右翻面。 */
-    var WANDER_CLEAR = { rug: 0, plant: 0.85, xmastree: 0.85 };
+    var WANDER_CLEAR = { rug: 0, plant: 0.85, xmastree: 0.85, aquarium: 1.35, gacha: 0.9, claw: 1.0, fireplace: 1.3, wishing: 1.5 };
     function wanderObstacles() {
       return (state.layout || []).map(function (i) {
         var w = toWorld(i.x, i.y);
@@ -1614,7 +1880,7 @@
       layout.forEach(function (i) {
         seen[i.id] = true;
         var g = furnById[i.id];
-        var furnStyle = (i.type === 'plant' || i.type === 'xmastree') ? 'classic' : (i.style || 'classic'); // 盆栽換款式、聖誕樹固定造型
+        var furnStyle = (['plant','xmastree','aquarium','gacha','claw','fireplace','wishing'].indexOf(i.type) >= 0) ? 'classic' : (i.style || 'classic'); // 盆栽換款式、固定造型裝飾不換風格
         var furnVariant = i.type === 'plant' ? (i.variant || 'classic') : '';
         if (!g || g.userData.furnType !== i.type || g.userData.furnStyle !== furnStyle || g.userData.furnVariant !== furnVariant) {
           if (g) furnGroup.remove(g);

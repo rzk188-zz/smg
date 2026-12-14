@@ -127,7 +127,15 @@ const FURN = [
   { type:"table",   n:"休閒桌椅", cost:1000, w:28 },
   { type:"rug",     n:"貓掌地毯", cost:500, w:36 },
   { type:"xmastree",n:"聖誕樹",   cost:1200, w:22 },
+  { type:"aquarium",n:"大魚缸",   cost:1800, w:34 },
+  { type:"gacha",   n:"扭蛋機",   cost:2000, w:24 },
+  { type:"claw",    n:"抓娃娃機", cost:3000, w:28 },
+  { type:"fireplace",n:"暖爐",    cost:1600, w:34 },
+  { type:"wishing", n:"許願池",   cost:2800, w:36 },
 ];
+const FIXED_DECOR = ["plant","xmastree","aquarium","gacha","claw","fireplace","wishing"]; // 固定造型裝飾：不進風格主題包（盆栽換款式、其餘固定造型）
+const isFixedDecor = t => FIXED_DECOR.includes(t);
+const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"] };
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
 const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"] }; // 每種貨架賣的商品
@@ -198,7 +206,7 @@ const FURN_STYLES = [
   { id:"xmas",       n:"經典聖誕", e:"🎄", cost:5000,  desc:"紅綠金＋雪屋頂花環拐杖糖柱＋深木地板紅地毯＋奶油牆花環燈串" },
 ];
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
-const STYLE_ITEMS = [...FURN.filter(f=>f.type!=="plant" && f.type!=="xmastree").map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽、聖誕樹除外）＋地板＋牆壁
+const STYLE_ITEMS = [...FURN.filter(f=>!isFixedDecor(f.type)).map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽與固定造型裝飾除外）＋地板＋牆壁
 const STYLE_ITEM_N = { ...Object.fromEntries(FURN.map(f=>[f.type,f.n])), floor:"地板", wall:"牆壁" };
 const styleSingleCost = d => d.cost ? Math.round(d.cost/STYLE_ITEMS.length*1.4/100)*100 : 0; // 單件價（買齊 10 件比整套貴約四成）
 
@@ -291,6 +299,35 @@ function furnSvgBase(t){
     <rect x="54" y="80" width="12" height="10" fill="#8a5a2e"/>
     <rect x="28" y="82" width="18" height="12" rx="2" fill="#e85d75"/><path d="M37 82 v12M28 88 h18" stroke="#ffd166" stroke-width="3"/>
     <rect x="76" y="84" width="15" height="10" rx="2" fill="#6ec3df"/><path d="M83.5 84 v10M76 89 h15" stroke="#fff" stroke-width="2.5"/></svg>`;
+
+  case "aquarium": return `<svg viewBox="0 0 120 96">${shadow}<rect x="8" y="72" width="104" height="16" rx="3" fill="#8a5a2e"/><rect x="16" y="76" width="38" height="9" fill="#9a6a3a"/><rect x="66" y="76" width="38" height="9" fill="#9a6a3a"/><circle cx="50" cy="80" r="2.5" fill="#ffd166"/><circle cx="70" cy="80" r="2.5" fill="#ffd166"/>
+    <rect x="8" y="18" width="104" height="56" rx="5" fill="#a8dff2" stroke="#4a6b7a" stroke-width="5"/><rect x="8" y="12" width="104" height="9" rx="4" fill="#7fa8ba"/><rect x="42" y="6" width="36" height="7" rx="3" fill="#333a42"/><rect x="46" y="12" width="28" height="3" fill="#fff2c8"/>
+    <path d="M18 68 q4-22 0-34 M28 68 q-3-18 3-28 M96 68 q3-24-2-36" stroke="#35965e" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <rect x="76" y="52" width="24" height="18" fill="#f3c6d9"/><polygon points="76,52 82,40 88,52" fill="#f0708d"/><polygon points="92,52 98,40 104,52" fill="#f0708d"/>
+    <ellipse cx="42" cy="38" rx="15" ry="8" fill="#f28b3c"/><polygon points="28,38 18,30 18,46" fill="#f28b3c"/><circle cx="50" cy="36" r="2.4" fill="#222"/><path d="M38 31 v14M46 31 v14" stroke="#fff" stroke-width="3"/>
+    <ellipse cx="72" cy="52" rx="12" ry="7" fill="#ef6f9c"/><polygon points="83,52 92,45 92,59" fill="#ef6f9c"/><circle cx="65" cy="50" r="2" fill="#222"/>
+    ${[24,34,52,66,88].map((x,i)=>`<circle cx="${x}" cy="${66-i*3}" r="3" fill="${cols[i]}"/>`).join("")}<circle cx="102" cy="30" r="3" fill="#fff"/><circle cx="98" cy="40" r="2.4" fill="#fff"/></svg>`;
+  case "gacha": return `<svg viewBox="0 0 120 96">${shadow}<circle cx="60" cy="30" r="27" fill="rgba(200,235,250,.55)" stroke="#a8ccd8" stroke-width="3"/>
+    ${[[42,34],[58,40],[74,34],[50,22],[68,20],[60,30]].map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="${cols[i]}"/><path d="M${p[0]-9} ${p[1]} a9 9 0 0 1 18 0Z" fill="#fff"/>`).join("")}
+    <path d="M60 0 l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" fill="#ffd166"/><rect x="34" y="54" width="52" height="8" rx="4" fill="#b83a54"/>
+    <rect x="32" y="62" width="56" height="28" rx="6" fill="#d94f6d"/><rect x="40" y="66" width="40" height="11" rx="5" fill="#fff7ec"/><text x="60" y="75" font-size="9" font-weight="900" fill="#c94f6d" text-anchor="middle">扭蛋</text>
+    <circle cx="60" cy="84" r="6" fill="#ffd166"/><rect x="54" y="82" width="12" height="3" fill="#8a5a2e"/></svg>`;
+  case "claw": return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="6" width="72" height="84" rx="8" fill="#f6a8bf"/><rect x="24" y="6" width="72" height="15" rx="7" fill="#f0708d"/><text x="60" y="17" font-size="10" font-weight="900" fill="#fff" text-anchor="middle">抓娃娃</text>
+    <rect x="32" y="25" width="56" height="42" rx="4" fill="#ffeef4" stroke="#f0708d" stroke-width="3"/>
+    ${[[44,56],[60,60],[76,56]].map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="10" fill="${["#fff6ea","#f9c6d4","#dfeef5"][i]}"/><polygon points="${p[0]-9},${p[1]-6} ${p[0]-6},${p[1]-15} ${p[0]-1},${p[1]-8}" fill="${["#fff6ea","#f9c6d4","#dfeef5"][i]}"/><polygon points="${p[0]+9},${p[1]-6} ${p[0]+6},${p[1]-15} ${p[0]+1},${p[1]-8}" fill="${["#fff6ea","#f9c6d4","#dfeef5"][i]}"/><circle cx="${p[0]-3}" cy="${p[1]}" r="1.6" fill="#333"/><circle cx="${p[0]+3}" cy="${p[1]}" r="1.6" fill="#333"/>`).join("")}
+    <path d="M60 25 v12 M60 37 l-9 10 M60 37 v11 M60 37 l9 10" stroke="#8a97a5" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    <rect x="32" y="71" width="56" height="15" rx="4" fill="#fff7ec"/><circle cx="44" cy="78" r="5" fill="#e85d75"/><circle cx="60" cy="78" r="5" fill="#ffd166"/><rect x="70" y="73" width="14" height="10" rx="2" fill="#5a2432"/></svg>`;
+  case "fireplace": return `<svg viewBox="0 0 120 96">${shadow}<rect x="18" y="24" width="84" height="64" rx="5" fill="#a85a44"/>
+    ${[0,1,2,3].map(r=>[0,1,2].map(c=>`<rect x="${24+c*26+(r%2)*8}" y="${30+r*15}" width="20" height="10" fill="${(r+c)%2?"#b9684e":"#9c5040"}"/>`).join("")).join("")}
+    <rect x="12" y="16" width="96" height="11" rx="4" fill="#8a5a2e"/><path d="M20 16 Q60 30 100 16" stroke="#35965e" stroke-width="6" fill="none"/>${[30,45,60,75,90].map((x,i)=>`<circle cx="${x}" cy="${20+Math.sin(i/4*Math.PI)*5}" r="3.4" fill="${cols[i]}"/>`).join("")}
+    <path d="M38 88 V58 a22 20 0 0 1 44 0 V88Z" fill="#2e211d"/><path d="M60 48 q13 16 4 30 q-4 6-10 2 q-12-8 6-32Z" fill="#ff8a3c"/><path d="M60 62 q8 9 2 18 q-8 3-9-6 q0-7 7-12Z" fill="#ffd166"/>
+    <rect x="42" y="84" width="36" height="7" rx="3" fill="#6e4a32" transform="rotate(-5 60 88)"/><path d="M28 34 h10 v14 q8 2 5 9 q-2 5-9 3 l-6-4Z" fill="#c73e2e"/><rect x="28" y="34" width="10" height="5" fill="#fff"/>
+    <path d="M84 34 h10 v14 q8 2 5 9 q-2 5-9 3 l-6-4Z" fill="#2a9d8f"/><rect x="84" y="34" width="10" height="5" fill="#fff"/></svg>`;
+  case "wishing": return `<svg viewBox="0 0 120 96">${shadow}<ellipse cx="60" cy="76" rx="52" ry="15" fill="#a8b6c2"/><ellipse cx="60" cy="72" rx="52" ry="15" fill="#c7d3dd"/><ellipse cx="60" cy="72" rx="42" ry="11" fill="#6ec3df"/>
+    ${[28,42,78,92].map(x=>`<ellipse cx="${x}" cy="74" rx="6" ry="3" fill="#f6b73c"/>`).join("")}<rect x="52" y="42" width="16" height="30" fill="#b9c8d4"/><ellipse cx="60" cy="44" rx="24" ry="8" fill="#c7d3dd"/><ellipse cx="60" cy="43" rx="18" ry="6" fill="#8fd4f2"/>
+    <circle cx="60" cy="28" r="15" fill="#e8eef2"/><polygon points="48,20 50,8 58,16" fill="#e8eef2"/><polygon points="72,20 70,8 62,16" fill="#e8eef2"/><circle cx="54" cy="28" r="2.2" fill="#333"/><circle cx="66" cy="28" r="2.2" fill="#333"/><ellipse cx="60" cy="33" rx="3" ry="2" fill="#e85d75"/>
+    <path d="M42 44 Q28 52 26 68 M78 44 Q92 52 94 68" stroke="#8fd4f2" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="14" cy="48" r="8" fill="#f9c6d4"/><circle cx="106" cy="48" r="8" fill="#fff0bd"/><path d="M60 2 l2.5 6 6 .8-4.5 4.2 1.2 6-5.2-3.2L54.8 19 56 13l-4.5-4.2 6-.8Z" fill="#ffd166"/></svg>`;
   default: return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="24" width="72" height="56" rx="10" fill="#f6e8ee"/></svg>`;
   }
 }
@@ -398,7 +435,7 @@ function plantSvg(v){
 }
 function furnSvg(t, style, variant){
   if(t==="plant") return plantSvg(variant || "classic"); // 盆栽不換風格，換不同樣子的款式
-  if(t==="xmastree") return furnSvgBase(t); // 聖誕樹固定聖誕造型
+  if(isFixedDecor(t)) return furnSvgBase(t); // 固定造型裝飾不換風格
   let svg = furnSvgBase(t);
   if(!style || style==="classic" || !STYLE_PAL[style]) return svg;
   const [main,dark,accent,light] = STYLE_PAL[style];
@@ -543,7 +580,7 @@ function norm(st){
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0),
-    style: (i.type==="plant" || i.type==="xmastree") ? "classic" : (styleUnlocked(s, i.style, i.type) ? i.style : "classic"),
+    style: isFixedDecor(i.type) ? "classic" : (styleUnlocked(s, i.style, i.type) ? i.style : "classic"),
     variant: i.type==="plant" && plantUnlocked(s, i.variant) ? i.variant : "classic" })) : []; // 每件家具自己的風格（盆栽改款式 variant）；未解鎖退回經典
   s.layout = s.layout.filter((i,ix,a)=>a.findIndex(x=>x.id===i.id)===ix);
   ensureShelfStock(s); // 每座貨架獨立庫存：舊全域庫存遷移、移除貨架的貨回倉庫、合計重算
@@ -656,7 +693,7 @@ function applyStoreOp(st, op, local){
         if(!SBY[op.style] || !styleUnlocked(st, op.style, target)) return false;
         st[target+"Style"] = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
       const it = st.layout.find(i=>i.id===op.itemId);
-      if(!it || it.type==="plant" || it.type==="xmastree" || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽換款式、聖誕樹固定聖誕造型，都不換風格
+      if(!it || isFixedDecor(it.type) || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽換款式、固定造型裝飾不換風格
       it.style = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "plantBuy": { const d = PVBY[op.variant]; if(!d || d.id==="classic" || plantUnlocked(st, d.id)) return false;
       if(st.money<d.cost) return false; st.money-=d.cost;
@@ -666,7 +703,7 @@ function applyStoreOp(st, op, local){
       if(!it || it.type!=="plant" || !PVBY[op.variant] || !plantUnlocked(st, op.variant)) return false;
       it.variant = op.variant; it.style = "classic"; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnAdd": { const it = op.item; if(!it || !FBY[it.type] || st.layout.some(i=>i.id===it.id)) return false;
-      if(it.type==="plant" || it.type==="xmastree"){ it.style = "classic"; if(it.type==="plant" && !plantUnlocked(st, it.variant)) it.variant = "classic"; }
+      if(isFixedDecor(it.type)){ it.style = "classic"; if(it.type==="plant" && !plantUnlocked(st, it.variant)) it.variant = "classic"; }
       else if(!styleUnlocked(st, it.style, it.type)) it.style = "classic";
       if(it.type==="counter" && st.layout.some(i=>i.type==="counter")) return false;
       if(!canAddFurn(st,it.type) || st.money<FBY[it.type].cost) return false;
@@ -1334,7 +1371,7 @@ App.registerGame({
     }
     // 預覽套用：只改送進 3D 的顯示資料，不動存檔 s（取消預覽就回到原樣）
     const effLayout = () => !previewStyle ? s.layout
-      : previewStyle.kind==="pack" ? s.layout.map(i=>(i.type==="plant" || i.type==="xmastree") ? i : { ...i, style:previewStyle.style }) // 盆栽、聖誕樹不進主題包，預覽整套也不換它
+      : previewStyle.kind==="pack" ? s.layout.map(i=>isFixedDecor(i.type) ? i : { ...i, style:previewStyle.style }) // 固定造型裝飾不進主題包，預覽整套也不換它
       : previewStyle.kind==="item" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, style:previewStyle.style } : i)
       : previewStyle.kind==="plant" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, variant:previewStyle.variant } : i)
       : s.layout;
@@ -1428,7 +1465,7 @@ App.registerGame({
         const sel = s.layout.find(i=>i.id===selId);
         const pv = previewStyle, pvPlant = pv && pv.kind==="plant" ? PVBY[pv.variant] : null, pvD = pv && !pvPlant ? SBY[pv.style] : null;
         const pvPrice = pvPlant ? pvPlant.cost : pv ? (pv.kind==="pack" ? styleSetPrice(s,pvD) : styleSingleCost(pvD)) : 0;
-        const pvWhat = pvPlant ? "盆栽款式（解鎖後每盆都能換）" : pv ? (pv.kind==="pack" ? "整套主題包（8 種家具＋地板＋牆壁，盆栽不含）"
+        const pvWhat = pvPlant ? "盆栽款式（解鎖後每盆都能換）" : pv ? (pv.kind==="pack" ? "整套主題包（8 種家具＋地板＋牆壁，固定造型裝飾不含）"
           : pv.kind==="item" ? `${FBY[pv.type].n}風格` : `${STYLE_ITEM_N[pv.kind]}風格`) : "";
         const previewBar = pv ? `<div class="stPreviewBar"><div class="grow"><b>👁 預覽中：${(pvPlant||pvD).e} ${(pvPlant||pvD).n}・${pvWhat}</b>
             <small>這是預覽效果，還沒購買、沒有扣錢。喜歡再買，不喜歡取消就回到原樣。</small></div>
@@ -1439,7 +1476,7 @@ App.registerGame({
             <div class="stStyleGrid">${PLANT_VARIANTS.map(d=>{ const un = plantUnlocked(s,d.id), cur = (sel.variant||"classic")===d.id,
                 pvOn = pv && pv.kind==="plant" && pv.itemId===sel.id && pv.variant===d.id;
               return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-plant-pick="${d.id}">${plantSvg(d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":`👁 預覽・$${d.cost.toLocaleString()}`}</small></button>`; }).join("")}</div>`
-          : sel && sel.type==="xmastree" ? `<div class="stDexHd">🎄 聖誕樹</div><div class="stHint" style="text-align:left">聖誕樹固定是聖誕造型（彩球、燈串、星星和禮物盒），不換風格主題；可以拖曳、旋轉、複製或移除。</div>`
+          : sel && DECOR_INFO[sel.type] ? `<div class="stDexHd">${DECOR_INFO[sel.type][0]} ${FBY[sel.type].n}</div><div class="stHint" style="text-align:left">${FBY[sel.type].n}固定是${DECOR_INFO[sel.type][1]}（${DECOR_INFO[sel.type][2]}），不換風格主題；可以拖曳、旋轉、複製或移除。</div>`
           : sel ? `<div class="stDexHd">🎨 ${FBY[sel.type].n}的風格（每件家具分開換）</div>
             <div class="stHint" style="text-align:left">已解鎖的點了就換；未解鎖的點了先預覽效果，喜歡再單件購買，或在下面預覽／購買整套主題包（整套較優惠）。</div>
             <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,sel.type), cur = (sel.style||"classic")===d.id,
@@ -1461,7 +1498,7 @@ App.registerGame({
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
-              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:sel.type==="xmastree"?"聖誕造型":SBY[sel.style||"classic"].n}）</div>` + stylePicker
+              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:DECOR_INFO[sel.type]?DECOR_INFO[sel.type][1]:SBY[sel.style||"classic"].n}）</div>` + stylePicker
             : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（家具+裝飾 ${furnCountOf(s)}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
               `<button data-add="${f.type}" ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
@@ -1532,7 +1569,7 @@ App.registerGame({
             dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
             dispatch({ t:"styleSet", target:"floor", style:d.id }, true);
             dispatch({ t:"styleSet", target:"wall", style:d.id }, true);
-            s.layout.slice().filter(i=>i.type!=="plant" && i.type!=="xmastree").forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 盆栽、聖誕樹不進主題包
+            s.layout.slice().filter(i=>!isFixedDecor(i.type)).forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 固定造型裝飾不進主題包
             ctx.toast(`🎁 「${d.n}」整套主題包解鎖並全部套用！`, 4200);
           } else {
             const type = pv2.kind==="item" ? pv2.type : pv2.kind;

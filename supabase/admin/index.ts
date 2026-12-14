@@ -149,11 +149,12 @@ async function questView(uid: string) {
 
 // 喵喵便利商店存檔（game_state game="store"，小窩共用一間店；欄位與 games/store.js norm 一致）
 const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee", "xmascookie", "sakuramochi", "summersoda", "halloweencandy", "matcha", "caramel", "seaonigiri", "cheesecake"];
-const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug", "xmastree"];
+const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug", "xmastree", "aquarium", "gacha", "claw", "fireplace", "wishing"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
 const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "industrial", "xmas"];
-const STORE_STYLE_ITEMS = [...STORE_FURN.filter((t) => t !== "plant" && t !== "xmastree"), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽、聖誕樹除外）＋地板＋牆壁
+const STORE_FIXED_DECOR = ["plant", "xmastree", "aquarium", "gacha", "claw", "fireplace", "wishing"];
+const STORE_STYLE_ITEMS = [...STORE_FURN.filter((t) => !STORE_FIXED_DECOR.includes(t)), "floor", "wall"]; // 主題包 10 件：8 種家具（固定造型裝飾除外）＋地板＋牆壁
 const STORE_PLANTS = ["classic", "succulent", "cactus", "catgrass", "sunflower", "lavender", "pothos", "bamboo", "tulip", "monstera", "flytrap", "palm", "sakura", "pine", "orchid"];
 const STORE_PLANT_COST: Record<string, number> = { classic: 0, succulent: 300, cactus: 300, catgrass: 400, sunflower: 500, lavender: 500, pothos: 500, bamboo: 500, tulip: 600, monstera: 600, flytrap: 600, palm: 700, sakura: 800, pine: 800, orchid: 900 };
 function storePlantSanitize(o: any) { // 盆栽款式解鎖：只留合法款式（經典免費不用記）
@@ -173,7 +174,7 @@ function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furn
 // 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
 const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38, xmascookie: 26, sakuramochi: 28, summersoda: 24, halloweencandy: 23, matcha: 36, caramel: 44, seaonigiri: 50, cheesecake: 60 };
 const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5, xmascookie: 1, sakuramochi: 1, summersoda: 1, halloweencandy: 1, matcha: 2, caramel: 2, seaonigiri: 3, cheesecake: 3 };
-const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500, xmastree: 1200 };
+const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500, xmastree: 1200, aquarium: 1800, gacha: 2000, claw: 3000, fireplace: 1600, wishing: 2800 };
 const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan", "xmascookie", "halloweencandy", "seaonigiri"], fridge: ["milk", "drink", "summersoda", "matcha"], bakery: ["bread", "cake", "sakuramochi", "cheesecake"], ice: ["pudding", "caramel"], coffee: ["coffee"] };
 const STORE_RECIPES = ["matcha", "caramel", "seaonigiri", "cheesecake"];
 const STORE_SIGN_STYLES = ["pink", "mint", "sky", "honey", "grape", "gold"];
@@ -274,7 +275,7 @@ function storeSanitize(st: any) {
   s.floorStyle = (s.floorStyle === "classic" || s.furnStyles[s.floorStyle] || s.furnStyles[s.floorStyle + ":floor"]) ? s.floorStyle : "classic";
   s.wallStyle = (s.wallStyle === "classic" || s.furnStyles[s.wallStyle] || s.furnStyles[s.wallStyle + ":wall"]) ? s.wallStyle : "classic";
   if (Array.isArray(s.layout)) s.layout = s.layout.map((i: any) => i && typeof i === "object"
-    ? { ...i, style: i.type === "plant" ? "classic" : ((i.style === "classic" || s.furnStyles[i.style] || s.furnStyles[i.style + ":" + i.type]) ? i.style : "classic"),
+    ? { ...i, style: STORE_FIXED_DECOR.includes(i.type) ? "classic" : ((i.style === "classic" || s.furnStyles[i.style] || s.furnStyles[i.style + ":" + i.type]) ? i.style : "classic"),
         variant: i.type === "plant" && (i.variant === "classic" || s.plants[i.variant]) ? i.variant : "classic" } : i);
   return storeShelfNormalize(s); // 每座貨架獨立庫存遷移/清理/合計重算
 }
@@ -644,7 +645,7 @@ Deno.serve(async (req) => {
           id: String(i.id || "adm" + ix), type: i.type,
           x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
           r: ((+i.r || 0) % 360 + 360) % 360, sc: 1, z: Math.floor(+i.z || 0),
-          style: i.type === "plant" ? "classic" : ((i.style === "classic" || cur.furnStyles?.[i.style] || cur.furnStyles?.[i.style + ":" + i.type]) ? i.style : "classic"),
+          style: STORE_FIXED_DECOR.includes(i.type) ? "classic" : ((i.style === "classic" || cur.furnStyles?.[i.style] || cur.furnStyles?.[i.style + ":" + i.type]) ? i.style : "classic"),
           variant: i.type === "plant" && (i.variant === "classic" || cur.plants?.[i.variant]) ? i.variant : "classic",
         }));
         cur.layoutRev = Date.now();
