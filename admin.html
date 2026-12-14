@@ -682,7 +682,7 @@ async function loadSponsor(){
   $("spGrant").addEventListener("click", async ()=>{
     const msg = $("spGrantMsg"); msg.textContent = "發放中…";
     try{ const r = await api("sponsor_grant", { code: $("spCode").value, name: $("spName").value, tier: +$("spTier").value, amount: +$("spAmount").value || undefined, wish: $("spWish").value });
-      msg.innerHTML = `<span class="ok">已發放給 ${esc(r.name)}（等級 ${r.tier}）</span>`; setTimeout(loadSponsor, 900);
+      msg.innerHTML = `<span class="ok">已發放給 ${esc(r.name)}（等級 ${r.tier}）${r.notified > 0 ? "，已推播通知玩家 📲" : "，玩家下次打開小窩會跳通知（沒開推播或 push 函式還沒部署新版）"}</span>`; setTimeout(loadSponsor, 1600);
     }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "not_found" ? "找不到這個玩家，檢查邀請碼和暱稱" : e.message === "need_sql135" ? "還沒跑 update_135_sponsor_rejoin.sql，先到 Supabase SQL Editor 跑那份" : e.message) + "</span>"; }
   });
   el.querySelectorAll("[data-sp-revoke]").forEach(b=>b.addEventListener("click", async ()=>{

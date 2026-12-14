@@ -749,7 +749,27 @@ Deno.serve(async (req) => {
       if (tier === 3) for (const k of ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"]) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid: m.user_id });
       if (body.thanks !== false && tier === 3)
         await supabase.from("thanks_notes").insert({ name: String(body.thanksName || m.name).slice(0, 12) || "匿名喵友", wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || "謝謝你守護小窩，鳳凰喵陪你飛！").slice(0, 30) });
-      return json({ ok: true, name: m.name, tier, amount });
+      // 發放後通知玩家：手機推播只送本人（push 函式指定玩家分支）；
+      // 沒開推播也沒關係，玩家下次打開小窩會跳站內通知。通知失敗不影響發放。
+      let notified: number | null = null;
+      try {
+        const tierName = ["", "🐟 小魚乾支持者（支持者徽章）", "🌌 銀河守護者（銀河披風喵）", "🔥 鳳凰守護者（鳳凰喵六款）"][tier];
+        const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/push`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ notify: {
+            user_id: m.user_id,
+            title: "🎁 贊助回饋已發放",
+            body: `${m.name}，謝謝你支持喵喵小窩！${tierName}已經到你的小窩了，打開看看 💖`,
+            tag: "meow-sponsor",
+            url: "./#home",
+          } }),
+        });
+        const j = await r.json().catch(() => null);
+        if (j && typeof j.ok === "number") notified = j.ok;
+      } catch (e) { /* push 還沒部署新版或暫時失敗：站內通知仍會跳 */ }
+      return json({ ok: true, name: m.name, tier, amount, notified });
     }
     if (a === "sponsor_revoke") {
       // 只收回指定的那一級（body.tier）；沒給 tier 才全收（舊版相容）。其他級距保留不動

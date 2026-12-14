@@ -3586,13 +3586,50 @@ const App = (function(){
     const b = badgeOf(uid, tier); return b ? b.icon : ""; };
   const myBadgeId = () => { if(!badgeChoice(me.uid) && store.get("mw_sp_badge") === "0") return "none";
     const b = badgeOf(me.uid, SPON.tiers); return b ? b.id : "none"; };
+  // 贊助發放通知：後台發放後，玩家下次打開小窩跳彈窗（沒開手機推播也看得到，只跳一次）
+  let spNotifyKey = "";
+  function spNotify(){
+    if(!SPON.tiers.length || !me.uid) return;
+    const key = me.uid + "|" + SPON.tiers.slice().sort().join(",") + "|" + (SPON.at || "");
+    const seen = store.get("mw_sp_seen") || "";
+    if(seen === key || spNotifyKey === key) return;
+    const atMs = Date.parse(SPON.at || "");
+    // 很久以前發放的不要突然跳通知嚇人；沒有發放時間的舊資料只在級距有變時跳
+    if(atMs && Date.now() - atMs > 7 * 86400e3){ store.set("mw_sp_seen", key); return; }
+    if(!atMs && !seen){ store.set("mw_sp_seen", key); return; }
+    spNotifyKey = key;
+    const prev = seen.split("|")[0] === me.uid ? (seen.split("|")[1] || "").split(",").map(Number) : [];
+    const fresh = SPON.tiers.filter(t => !prev.includes(t));
+    const show = fresh.length ? fresh : SPON.tiers;
+    const tryShow = (n) => {
+      if(document.querySelector(".newsModal,.spModal,.spNotifyModal")){ if(n < 40) setTimeout(() => tryShow(n + 1), 900); return; }
+      store.set("mw_sp_seen", key);
+      const o = modal(`<div style="text-align:center"><div style="font-size:44px">🎁</div>
+        <h3 style="margin:6px 0">贊助回饋已發放！</h3>
+        <div class="k">謝謝你支持喵喵小窩 💖 負責人已經把回饋發到你的小窩了：</div>
+        ${show.map(t => { const x = SP_TIERS[t - 1]; return `<div class="k" style="margin-top:8px"><b>${x.icon} ${x.name}</b><br>${x.desc}</div>`; }).join("")}
+        <div class="k" style="margin-top:10px">${show.includes(1) ? "支持者徽章可以在「設定 → 我的徽章」選用。" : ""}${show.some(t => t >= 2) ? "限定貓在「設定 → 我的貓」就可以換上。" : ""}</div>
+        <button class="btn" id="spNotifyGo" style="width:100%;margin-top:12px">去看看 ✨</button>
+        <button class="btn sub" id="spNotifyOk" style="width:100%;margin-top:8px">知道了</button></div>`, "spNotifyModal");
+      SFX.select();
+      o.querySelector("#spNotifyOk").addEventListener("click", () => o.remove());
+      o.querySelector("#spNotifyGo").addEventListener("click", () => { o.remove(); location.hash = "settings"; render(); });
+    };
+    setTimeout(() => tryShow(0), 700);
+  }
   async function spLoad(){
     try{ const r = await B.rpc("sponsor_me"); SPON.tiers = (r && Array.isArray(r.tiers) ? r.tiers.map(Number) : r && +r.tier ? [+r.tier] : []).filter(t => t >= 1 && t <= 3);
-      SPON.tier = SPON.tiers.length ? Math.max(...SPON.tiers) : 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
+      SPON.tier = SPON.tiers.length ? Math.max(...SPON.tiers) : 0; SPON.amount = (r && +r.amount) || 0; SPON.at = (r && r.at) || ""; }catch(e){}
     try{ const uids = members.map(m => m.user_id); const r = await B.rpc("sponsor_badges", { p_uids: uids });
       SPON.badges = {}; (Array.isArray(r) ? r : []).forEach(x => { if(x && x.uid) SPON.badges[x.uid] = (Array.isArray(x.tiers) ? x.tiers.map(Number) : +x.tier ? [+x.tier] : []).filter(t => t >= 1 && t <= 3); }); }catch(e){}
-    SPON.ok = true; lastHdr = ""; renderHeader(); return SPON;
+    SPON.ok = true; lastHdr = ""; renderHeader(); spNotify(); return SPON;
   }
+  // 玩家開著小窩時被發放：切回 App 時重新檢查一次，通知彈窗馬上跳（30 秒內不重複查）
+  let spCheckAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden || !SPON.ok || !me.uid || Date.now() - spCheckAt < 30000) return;
+    spCheckAt = Date.now(); spLoad().catch(() => {});
+  });
   async function sponsorOpen(){
     if(document.querySelector(".spModal")) return;
     const o = modal(`<div class="spBox"><div class="spLoad">讀取中…</div></div>`, "spModal");

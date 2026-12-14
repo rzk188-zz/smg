@@ -23,6 +23,32 @@ const STICKER: Record<string, string> = {
 Deno.serve(async (req) => {
   try {
     const payload = await req.json();
+    // 指定玩家通知（例如後台發放贊助回饋）：只接受帶 service role 的呼叫（admin 函式），
+    // 只送給該玩家自己的裝置，不會通知小窩裡的其他人。
+    if (payload?.notify?.user_id) {
+      const auth = req.headers.get("authorization") || "";
+      if (auth !== `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) return new Response("unauthorized", { status: 401 });
+      const n = payload.notify;
+      const { data: rows, error } = await supabase.from("push_subs").select("endpoint, sub, user_id").eq("user_id", String(n.user_id));
+      if (error) throw error;
+      const msg = JSON.stringify({
+        title: String(n.title || "喵喵小窩 🐾").slice(0, 80),
+        body: String(n.body || "").slice(0, 200),
+        tag: String(n.tag || "meow-notify").slice(0, 40),
+        url: String(n.url || "./#home").slice(0, 100),
+      });
+      const results = await Promise.all((rows || []).map(async (s) => {
+        try {
+          await webpush.sendNotification(s.sub, msg, { TTL: 60 * 60 * 24, urgency: "high" });
+          return "ok";
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) await supabase.from("push_subs").delete().eq("endpoint", s.endpoint);
+          return "fail:" + code;
+        }
+      }));
+      return new Response(JSON.stringify({ sent: results, ok: results.filter((r) => r === "ok").length }), { headers: { "Content-Type": "application/json" } });
+    }
     const m = payload?.record;
     if (!m || !m.couple_id || !m.sender) return new Response("skip");
 
