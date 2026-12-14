@@ -605,10 +605,16 @@ const App = (function(){
     const s = stateCache.moqi && stateCache.moqi.state; if(!s) return;
     const lv = lvOf(s.hearts || 0), theme = dcTheme(), font = dcFont();
     if(!force && dcLastLv === lv && dcLastTheme === theme && dcLastFont === font && dcLastTtl === roomTtl && Date.now() - dcSyncT < 600000) return;   // 同等級同稱號同主題同字體 10 分鐘內不重打
-    dcLastLv = lv; dcLastTheme = theme; dcLastFont = font; dcLastTtl = roomTtl; dcSyncT = Date.now();
     const st = await dcLoad(); if(!st || !st.enabled || !st.linked) return;
-    dcCall("sync", { theme, font }).then(r=>{ if(r && r.ok) dcStatus.last_level = r.level; });
+    const r = await dcCall("sync", { theme, font });
+    if(r && r.ok){ dcLastLv = lv; dcLastTheme = theme; dcLastFont = font; dcLastTtl = roomTtl; dcSyncT = Date.now(); dcStatus.last_level = r.level; }
   }
+  // 回到 App（切回分頁/視窗）就重同步一次：字體/主題在後端更新前切換過、或同步失敗時，
+  // 不用重開 App 或再切一次設定，/小窩 卡片就會拿到最新字體（60 秒內不重打）
+  let dcFocusT = 0;
+  const dcResyncOnReturn = () => { if(document.visibilityState === "hidden") return; if(Date.now() - dcFocusT < 60000) return; dcFocusT = Date.now(); dcSyncSoon(true); };
+  document.addEventListener("visibilitychange", dcResyncOnReturn);
+  window.addEventListener("focus", dcResyncOnReturn);
   async function dcPaint(force){
     const box = $("dcLinkBox"); if(!box) return;
     const st = await dcLoad(force);
