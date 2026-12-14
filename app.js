@@ -3538,12 +3538,12 @@ const App = (function(){
           <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）</i></div>
         </div>
         ${thanks.length ? `<h4>💌 感謝名單</h4><div class="spThanks">${thanks.slice(-30).reverse().map(t => `<div class="spThank"><b>${esc(t.name||"匿名喵友")}</b>${t.wish?`<i>「${esc(t.wish)}」</i>`:""}${t.reply?`<small>${esc(t.reply)}</small>`:""}</div>`).join("")}</div>` : ""}
-        <div class="spFoot">贊助後把付款截圖或末五碼傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
+        <div class="spFoot">贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
       </div>`;
       box.querySelector(".spX").addEventListener("click", () => o.remove());
       box.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { sel = +b.dataset.tier; SFX.select(); paint(); }));
       const ci = box.querySelector("#spCustomAmt");
-      if(ci) ci.addEventListener("input", () => { custom = ci.value; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖或末五碼傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${parseInt(custom,10) ? `・你選的是 NT$${parseInt(custom,10)}` : ""}`; });
+      if(ci) ci.addEventListener("input", () => { custom = ci.value; const f = box.querySelector(".spFoot"); if(f) f.textContent = `贊助後把付款截圖或末五碼＋小窩代碼＋名字一起傳給負責人（設定 → 負責人信箱），回饋會發放到你的小窩${parseInt(custom,10) ? `・你選的是 NT$${parseInt(custom,10)}` : ""}`; });
       box.querySelectorAll("[data-pay]").forEach(b => b.addEventListener("click", () => {
         const x = pay[+b.dataset.pay], d = box.querySelector("#spPayDetail"); SFX.tap();
         const amtNow = sel === 0 ? (parseInt(custom, 10) || 0) : (SP_TIERS.find(t => t.tier === sel) || {}).amt;
