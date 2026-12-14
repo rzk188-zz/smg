@@ -748,20 +748,20 @@ Deno.serve(async (req) => {
       }
       if (!m) return json({ error: "not_found" }, 404);
       const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
-      const amount = Math.max(0, Math.floor(+body.amount || [0, 199, 399, 699][tier]));
-      // 累積擁有：贊助頁各級距回饋獨立（699 不含 399／199），但分次發放的級距全部保留、不互相覆蓋
+      const amount = Math.max(0, Math.floor(+body.amount || [0, 99, 299, 599][tier]));
+      // 累積擁有：贊助頁各級距回饋獨立（599 不含 299／99），但分次發放的級距全部保留、不互相覆蓋
       // （update_132 起主鍵 (user_id, tier)；update_135 起多記 couple_id＋name，離開再重新加入自動接回）
       const { error } = await supabase.from("sponsor_rewards").upsert(
         { user_id: m.user_id, tier, amount, couple_id: m.couple_id, name: m.name, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() },
         { onConflict: "user_id,tier" });
       if (error) return json({ error: "need_sql135", detail: error.message }, 400);
-      // 只新增這一級的限定貓，不清掉之前發過的（399 銀河披風喵、199 徽章等都保留）
+      // 只新增這一級的限定貓，不清掉之前發過的（299 銀河披風喵、99 徽章等都保留）
       // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
       if (tier === 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spGalaxy", uid: m.user_id });
       if (tier === 3) for (const k of ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"]) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid: m.user_id });
-      // 贊助名單 NT$199 以上就顯示：update_139 後名單直接讀發放紀錄自動上牆；
+      // 贊助名單 NT$99 以上就顯示：update_140 後名單直接讀發放紀錄自動上牆；
       // 這裡同時留一張感謝便利貼（祝福留言），SQL 還沒跑時前端退回手動名單也看得到。
-      if (body.thanks !== false && amount >= 199)
+      if (body.thanks !== false && amount >= 99)
         await supabase.from("thanks_notes").insert({ name: String(body.thanksName || m.name).slice(0, 12) || "匿名喵友", wish: String(body.wish || "").slice(0, 30), reply: String(body.reply || ["", "謝謝你支持小窩！", "謝謝你守護小窩，銀河披風喵陪你！", "謝謝你守護小窩，鳳凰喵陪你飛！"][tier]).slice(0, 30) });
       // 發放後通知玩家：手機推播只送本人（push 函式指定玩家分支）；
       // 沒開推播也沒關係，玩家下次打開小窩會跳站內通知。通知失敗不影響發放。

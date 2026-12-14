@@ -3567,15 +3567,15 @@ const App = (function(){
   // ---- 贊助（update_128）：收款方式後台設定、回饋後台發放；沒設定顯示「即將開放」 ----
   const SPON = { tier: 0, tiers: [], amount: 0, ok: false, badges: {} };   // tiers＝已發放累積擁有的全部級距；tier＝其中最高（相容舊顯示）
   const SP_TIERS = [
-    { tier:1, amt:199, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名", badge:"🐟 支持者徽章" },
-    { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名" },
-    { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋贊助名單留名" },
+    { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名", badge:"🐟 支持者徽章" },
+    { tier:2, amt:299, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名" },
+    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋贊助名單留名" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
-  // 贊助頁各級距回饋獨立（699 不含 399／199），但分次發放的級距累積保留：發過的徽章／限定貓都還在。
+  // 贊助頁各級距回饋獨立（599 不含 299／99），但分次發放的級距累積保留：發過的徽章／限定貓都還在。
   const BADGES = [
-    { id:"fish", icon:"🐟", name:"支持者徽章", tier:1, src:"贊助 NT$199「小魚乾支持者」" },
+    { id:"fish", icon:"🐟", name:"支持者徽章", tier:1, src:"贊助 NT$99「小魚乾支持者」" },
   ];
   const badgeOwned = (b, tiers) => b.owned ? !!b.owned() : (Array.isArray(tiers) ? tiers : [tiers || 0]).includes(b.tier || 99);   // 發放過的級距都算擁有
   const badgeChoice = uid => moodSt && moodSt.badges && moodSt.badges[uid];
@@ -3636,7 +3636,7 @@ const App = (function(){
     let pay = [], thanks = [], spList = null;
     try{ pay = await B.rpc("pay_list"); }catch(e){}
     try{ thanks = await B.rpc("thanks_list"); }catch(e){}
-    // 贊助名單（update_139）：發放過 NT$199 以上自動顯示；SQL 還沒跑時退回手動感謝名單
+    // 贊助名單（update_140）：發放過 NT$99 以上自動顯示；SQL 還沒跑時退回手動感謝名單
     try{ const r = await B.rpc("sponsor_list"); if(Array.isArray(r)) spList = r; }catch(e){}
     await spLoad();
     if(!o.isConnected) return;
@@ -3653,19 +3653,19 @@ const App = (function(){
     })();
     let sel = 2, custom = "";
     const box = o.querySelector(".cmBox");
-    const effTier = amtNow => amtNow >= 699 ? 3 : amtNow >= 399 ? 2 : amtNow >= 199 ? 1 : 0;
+    const effTier = amtNow => amtNow >= 599 ? 3 : amtNow >= 299 ? 2 : amtNow >= 99 ? 1 : 0;
     const rewardsHtml = eff => {
       if(eff >= 3) return `
-          <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>🔥 鳳凰喵六款全解鎖（NT$699）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。</i></div>
-          <div><span>💌</span><b>贊助名單留名</b><i>NT$199 以上就會顯示在贊助名單。</i></div>`;
+          <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>🔥 鳳凰喵六款全解鎖（NT$599）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。</i></div>
+          <div><span>💌</span><b>贊助名單留名</b><i>NT$99 以上就會顯示在贊助名單。</i></div>`;
       if(eff === 2) return `
-          <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$399）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
-          <div><span>💌</span><b>贊助名單留名</b><i>NT$199 以上就會顯示在贊助名單。</i></div>`;
+          <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$299）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
+          <div><span>💌</span><b>贊助名單留名</b><i>NT$99 以上就會顯示在贊助名單。</i></div>`;
       if(eff === 1) return `
-          <div class="spRwWide"><span>🐟</span><b>🐟 支持者徽章（NT$199）</b><i>名字旁顯示支持者徽章，在「設定 → 我的徽章」選擇使用哪一個。</i></div>
-          <div><span>💌</span><b>贊助名單留名</b><i>NT$199 以上就會顯示在贊助名單。</i></div>`;
+          <div class="spRwWide"><span>🐟</span><b>🐟 支持者徽章（NT$99）</b><i>名字旁顯示支持者徽章，在「設定 → 我的徽章」選擇使用哪一個。</i></div>
+          <div><span>💌</span><b>贊助名單留名</b><i>NT$99 以上就會顯示在贊助名單。</i></div>`;
       return `
-          <div class="spRwWide"><span>💖</span><b>謝謝你的心意</b><i>任意金額都是支持，滿 NT$199 起有支持者徽章，399 解鎖銀河披風喵，699 鳳凰喵六款全解鎖。輸入金額後這裡會顯示對應回饋。</i></div>`;
+          <div class="spRwWide"><span>💖</span><b>謝謝你的心意</b><i>任意金額都是支持，滿 NT$99 起有支持者徽章，299 解鎖銀河披風喵，599 鳳凰喵六款全解鎖。輸入金額後這裡會顯示對應回饋。</i></div>`;
     };
     const paint = () => {
       const cur = SP_TIERS.find(t => t.tier === sel);
@@ -3687,7 +3687,7 @@ const App = (function(){
         <div class="spRewards" id="spRewards">${rewardsHtml(sel === 0 ? effTier(amt) : sel)}</div>
         <h4>💌 贊助名單</h4>
         ${spRows.length ? `<div class="spThanks">${spRows.map(t => `<div class="spThank"><b>${esc(t.name||"匿名喵友")}${t.tier ? ` <span class="spThankTier">${SP_TIERS[t.tier-1].icon} ${SP_TIERS[t.tier-1].name}</span>` : ""}</b>${t.wish?`<i>「${esc(t.wish)}」</i>`:""}${t.reply?`<small>${esc(t.reply)}</small>`:""}</div>`).join("")}</div>`
-        : `<div class="spSoon">還沒有人上名單<br><small>贊助 NT$199 以上就會顯示在這裡 💖</small></div>`}
+        : `<div class="spSoon">還沒有人上名單<br><small>贊助 NT$99 以上就會顯示在這裡 💖</small></div>`}
         <div class="spFoot">贊助後把付款截圖＋小窩代碼＋名字一起傳給負責人，請到 Discord「問題回報」開單傳送，回饋會發放到你的小窩${amt ? `・你選的是 NT$${amt}` : ""}</div>
       </div>`;
       box.querySelector(".spX").addEventListener("click", () => o.remove());
@@ -3719,7 +3719,7 @@ const App = (function(){
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
     Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
-    if(SPON.tiers.includes(2) || PC.cats) out.push("spGalaxy");   // 發放過 399 就保留（699 本身不含，但分次發放累積擁有）
+    if(SPON.tiers.includes(2) || PC.cats) out.push("spGalaxy");   // 發放過 299 就保留（599 本身不含，但分次發放累積擁有）
     if(SPON.tiers.includes(3) || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
@@ -5560,7 +5560,7 @@ const App = (function(){
       ${moveBox()}
       ${lockBox()}
       <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁與排行榜名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
-      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$399 銀河披風喵／NT$699 鳳凰喵六款全解鎖任選）、徽章，贊助 NT$199 以上還會顯示在贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
+      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$299 銀河披風喵／NT$599 鳳凰喵六款全解鎖任選）、徽章，贊助 NT$99 以上還會顯示在贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
