@@ -1439,7 +1439,7 @@
         locateRing.position.z = loc.position.z;
         var lr = (FURN_RADIUS[loc.userData.furnType] || 1.2) * loc.scale.x;
         locateRing.scale.setScalar(lr);
-        locateBaseY = ((FURN_DIM[loc.userData.furnType] || [0, 2])[1] || 2) * loc.scale.y + 0.85;
+        locateBaseY = ((FURN_DIM[loc.userData.furnType] || [0, 2])[1] || 2) * loc.scale.y + 0.55;
         locateArrow.position.set(loc.position.x, locateBaseY, loc.position.z);
       }
       var sel = state.mode === 'arrange' && state.selId ? furnById[state.selId] : null;
