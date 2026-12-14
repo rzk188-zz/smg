@@ -2242,7 +2242,7 @@ const App = (function(){
       <div class="xmScene" id="xmScene"><div class="xmWin"><i></i></div><div class="xmFlakes">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 29 + 5) % 100}%;animation-delay:${-((i * 11) % 13)}s;animation-duration:${7 + i % 5}s"></i>`).join("")}</div>
         <div class="xmEveB" id="xmEveB">Merry Christmas<b>聖誕快樂</b></div>
         <div class="xmTreeW" id="xmTreeW"></div>
-        <div class="xmCats">${cats.map((m, i) => `<span class="xmCat ${i % 2 ? "bob2" : "bob"}">${xmSprite(m.cat || "white", "happy")}</span>`).join("")}</div>
+        <div class="xmCats">${cats.map((m, i) => `<span class="xmCat ${i % 2 ? "bob2" : "bob"}">${hatSprite(m.cat || "white", "happy", m.user_id)}</span>`).join("")}</div>
         <div class="xmFloor"></div><div class="xmHint" id="xmHint" hidden>點樹上發亮的小十字，把裝飾掛上去</div></div>
       <div class="xmInfo" id="xmInfo"></div><div class="box xmPanel" id="xmPanel"></div>`;
     $("bBack").addEventListener("click", () => go(isAdmin ? "games" : "home"));
@@ -2255,7 +2255,7 @@ const App = (function(){
       $("xmInfo").innerHTML = xmasEve() ? `<b>聖誕快樂！</b>這棵樹上有 ${n} 個大家的心意` : `樹上有 <b>${n}</b> 個裝飾${n < 30 ? `・掛到 30 個，頂端的星星會亮起來` : "・星星亮起來了！"}`;
       const P = $("xmPanel");
       if(!xmasOn()){ P.innerHTML = `<div class="xmDone">${sprite("orange", "sleep")}<span>聖誕活動結束了，<br>這棵樹會留到 1/10 給大家看</span></div>`; return; }
-      if(left <= 0){ P.innerHTML = `<div class="xmDone">${sprite(me.cat || "orange", "love")}<span>今天掛滿 ${XM.perDay} 個了！<br>明天再來幫樹添裝飾吧</span></div>`; return; }
+      if(left <= 0){ P.innerHTML = `<div class="xmDone">${hatSprite(me.cat || "orange", "love", me.uid)}<span>今天掛滿 ${XM.perDay} 個了！<br>明天再來幫樹添裝飾吧</span></div>`; return; }
       if(P.dataset.ready === "1"){ P.querySelector("#xmLeft").textContent = left; return; }
       P.dataset.ready = "1";
       P.innerHTML = `<h3>選一個裝飾 <small>今天還可以掛 <b id="xmLeft">${left}</b> 個</small></h3>
@@ -2367,7 +2367,7 @@ const App = (function(){
       let r; try{ r = await B.rpc("link_mine"); }catch(e){ return; } if(!r || done) return;
       if(r.state === "claimed" && !asked) ask(r.dev);
       else if(r.state === "ok"){ done = true; stop(); SFX.select && SFX.select();
-        body.innerHTML = `<div class="lkWait">${sprite(me.cat || "orange", "love")}<div><b>連結好了！</b><br>兩台都可以用了，聊天和遊戲會自動同步</div></div>`; o.querySelector("#lkX").textContent = "好"; }
+        body.innerHTML = `<div class="lkWait">${hatSprite(me.cat || "orange", "love", me.uid)}<div><b>連結好了！</b><br>兩台都可以用了，聊天和遊戲會自動同步</div></div>`; o.querySelector("#lkX").textContent = "好"; }
       else if(r.state === "none" && code && Date.now() > exp - 1000){ stop(); expired(); } };
     async function start(){ asked = false; done = false; stop();
       body.innerHTML = `<div class="lkWait">${sprite(me.cat || "orange", "loaf")}<div>產生中…</div></div>`;
@@ -4525,6 +4525,7 @@ const App = (function(){
     if(mk && shownMakeup!==null && mk.n !== shownMakeup) playHug(mk.n);
     if(mk) shownMakeup = mk.n; else if(shownMakeup===null) shownMakeup = 0;
     renderHeader();
+    if(route==="xmas"){ const xc=document.querySelector(".xmCats"); if(xc){ const cats=(isSolo()?[{user_id:me.uid,cat:me.cat,name:me.name}]:members).slice(0,6); xc.innerHTML=cats.map((m,i)=>`<span class="xmCat ${i%2?"bob2":"bob"}">${hatSprite(m.cat||"white","happy",m.user_id)}</span>`).join(""); } }
     if(route==="home"){ const c=$("care"); if(c){ const html = careCard(); if(c._h !== html){ const tmp=document.createElement("div"); tmp.innerHTML=html; tmp.firstChild._h = html; c.replaceWith(tmp.firstChild); bindCare(document); } } refreshTiles(); const tb=$("truceHome"); if(tb){ const th = truceBar(); if(tb._h !== th){ tb._h = th; tb.innerHTML = th; } } }
     document.querySelectorAll(".chatTruce").forEach(e=>{ const th = truceBar()+busyBar(); if(e._h !== th){ e._h = th; e.innerHTML = th; } });
     refreshStatus(true); paintMiss();
