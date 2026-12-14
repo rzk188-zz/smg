@@ -55,6 +55,9 @@ function lvOf(h: number) {
 async function users() {
   const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats, rank_ok").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
+  // 已離開的玩家（update_137 member_history）：名字不要直接消失，後台標「已離開」；
+  // 還沒跑 update_137 時表不存在，讀不到就當沒有，不影響其他功能。
+  const { data: history } = await supabase.from("member_history").select("couple_id, user_id, name, cat, joined_at, left_at").order("left_at", { ascending: false });
   const { data: rooms } = await supabase.from("game_state").select("couple_id, state").eq("game", "room");
   const { data: pets } = await supabase.from("game_state").select("couple_id, state").eq("game", "pet");
   const { data: moqis } = await supabase.from("game_state").select("couple_id, state").eq("game", "moqi");
@@ -71,6 +74,15 @@ async function users() {
       hearts: heartsOf.get(c.id) || 0, lv: lvOf(heartsOf.get(c.id) || 0),
       last_at: ms.reduce((a, m) => Math.max(a, +new Date(m.updated_at)), +new Date(c.created_at)),
       members: ms.map((m) => ({ uid: m.user_id, name: m.name, cat: m.cat, seen: m.updated_at, joined: m.created_at })),
+      // 已離開：同帳號或同暱稱還在小窩裡（重新加入）就不算離開；同暱稱多筆只留最近離開的那筆
+      former: (() => {
+        const seenNames = new Set<string>();
+        return (history || [])
+          .filter((h) => h.couple_id === c.id && h.name
+            && !ms.some((m) => m.user_id === h.user_id || m.name === h.name))
+          .filter((h) => (seenNames.has(h.name) ? false : (seenNames.add(h.name), true)))
+          .map((h) => ({ uid: h.user_id, name: h.name, cat: h.cat, joined: h.joined_at, left: h.left_at }));
+      })(),
     });
   }
   out.sort((a, b) => b.last_at - a.last_at);

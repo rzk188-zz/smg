@@ -180,7 +180,7 @@ async function loadUsers() {
 }
 function drawUsers(q) {
   const el = $("v-users");
-  const list = USERS.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q)));
+  const list = USERS.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q)) || (n.former || []).some(m => String(m.name || "").toLowerCase().includes(q)));
   el.innerHTML = `<div class="box"><b>🏠 建立小窩</b>
     <p class="small" style="margin:6px 0">先建好小窩、產生邀請碼，玩家在加入畫面輸入邀請碼就能進來，你自己也能用邀請碼加入玩。</p>
     <div class="row">
@@ -203,6 +203,8 @@ function drawUsers(q) {
         <button class="btn mint" data-ed="${m.uid}" style="padding:4px 10px">✏️ 編輯玩家</button>
         ${!n.owner ? `<button class="btn danger" data-rm="${m.uid}" data-nm="${esc(m.name || "")}" style="padding:4px 10px">移出</button>` : ""}
         <div style="flex-basis:100%" data-edbox="${m.uid}"></div></div>`).join("")}
+      ${(n.former || []).map(m => `<div class="mem" style="opacity:.75"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span><span class="small" style="color:#b3543f;background:#fbe9e4;border:1px solid #e8b4a6;border-radius:6px;padding:1px 7px">已離開</span>
+        <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・離開 ${ago(m.left)}</span></div>`).join("")}
       <div class="row" style="margin-top:8px">
         <label class="small">模式 <select data-mode="${n.id}" style="width:auto;padding:4px 6px">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${n.mode === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="small">邀請碼 <input data-code="${n.id}" value="${esc(n.code || "")}" style="width:110px;padding:4px 6px"></label>
