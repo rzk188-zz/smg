@@ -3481,16 +3481,17 @@ const App = (function(){
     { tier:3, amt:699, icon:"🔥", name:"鳳凰守護者", hot:true, desc:"鳳凰喵六款全解鎖任選＋火焰徽章＋專屬帽子＋感謝名單", badge:"🔥 火焰徽章" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
-  // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用已擁有最高級的。
+  // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
+  // 非累積：各級距獨立回饋，699 不含 399／199 的東西（徽章、限定貓、帽子都只認自己那一級）。
   const BADGES = [
     { id:"fish", icon:"🐟", name:"支持者徽章", tier:1, src:"贊助 NT$199「小魚乾支持者」" },
     { id:"galaxy", icon:"🌌", name:"星河徽章", tier:2, src:"贊助 NT$399「銀河守護者」" },
     { id:"phoenix", icon:"🔥", name:"火焰徽章", tier:3, src:"贊助 NT$699「鳳凰守護者」" },
   ];
-  const badgeOwned = (b, tier) => b.owned ? !!b.owned() : (tier || 0) >= (b.tier || 99);
+  const badgeOwned = (b, tier) => b.owned ? !!b.owned() : (tier || 0) === (b.tier || 99);   // 非累積：只擁有自己那一級的徽章
   const badgeChoice = uid => moodSt && moodSt.badges && moodSt.badges[uid];
   const badgeOf = (uid, tier) => { const ch = badgeChoice(uid); if(ch === "none") return null;
-    return BADGES.find(b => b.id === ch && badgeOwned(b, tier)) || BADGES.filter(b => badgeOwned(b, tier)).pop() || null; };
+    return BADGES.find(b => b.id === ch && badgeOwned(b, tier)) || BADGES.find(b => badgeOwned(b, tier)) || null; };
   const spBadge = uid => { const tier = uid === me.uid ? SPON.tier : SPON.badges[uid];
     if(uid === me.uid && !badgeChoice(uid) && store.get("mw_sp_badge") === "0") return "";   // 舊開關關閉的人維持不顯示，直到在徽章區重新選
     const b = badgeOf(uid, tier); return b ? b.icon : ""; };
@@ -3518,13 +3519,12 @@ const App = (function(){
     const rewardsHtml = eff => {
       if(eff >= 3) return `
           <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>🔥 鳳凰喵六款全解鎖（NT$699）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。</i></div>
-          <div><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>銀河披風喵</b><i>399 的限定貓也一起解鎖，披著星空披風、戴星冠，披風會飄動。</i></div>
-          <div><span>🔥</span><b>火焰徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個（支持者／星河徽章也都能選）。</i></div>
+          <div><span>🔥</span><b>火焰徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個。各級距回饋獨立，699 不含 399／199 的回饋。</i></div>
           <div><span>🎩</span><b>守護者禮帽</b><i>699 專屬外觀，貓咪帽子裡可以換上。</i></div>
           <div><span>💌</span><b>感謝名單</b><i>小窩感謝牆留名（可匿名）。</i></div>`;
       if(eff === 2) return `
           <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$399）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
-          <div><span>🌌</span><b>星河徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個（支持者徽章也能選）。</i></div>
+          <div><span>🌌</span><b>星河徽章</b><i>名字旁顯示，在「設定 → 我的徽章」選擇使用哪一個。各級距回饋獨立，399 不含 199 的回饋。</i></div>
           <div><span>✨</span><b>名字星框</b><i>名字旁的星星外框，399 專屬。</i></div>`;
       if(eff === 1) return `
           <div class="spRwWide"><span>🐟</span><b>🐟 支持者徽章（NT$199）</b><i>名字旁顯示支持者徽章，在「設定 → 我的徽章」選擇使用哪一個。</i></div>
@@ -3538,8 +3538,8 @@ const App = (function(){
       box.innerHTML = `<div class="spBox">
         <button class="spX" aria-label="關閉">×</button>
         <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助喵喵小窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
-        <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性限定貓、徽章與外觀為主，不影響排行榜公平。</div>
-        ${SPON.tier ? `<div class="spMine">你已經是「${SP_TIERS[SPON.tier-1].name}」了，謝謝你 💖${SPON.tier >= 2 ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
+        <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性限定貓、徽章與外觀為主，不影響排行榜公平。各級距回饋獨立、不累積（例如 699 只含鳳凰喵六款那一級，不含 399／199 的回饋）。</div>
+        ${SPON.tier ? `<div class="spMine">你已經是「${SP_TIERS[SPON.tier-1].name}」了，謝謝你 💖${(SPON.tier === 2 || SPON.tier === 3) ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
         ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}${t.hot?' <em class="spHot">最受歡迎</em>':""}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
         <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b><i>任意金額支持，滿 NT$199 起有徽章</i></span><span class="spAmt">自訂</span></button>
@@ -3584,8 +3584,8 @@ const App = (function(){
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
     Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
-    if(SPON.tier >= 2 || PC.cats) out.push("spGalaxy");
-    if(SPON.tier >= 3 || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
+    if(SPON.tier === 2 || PC.cats) out.push("spGalaxy");   // 非累積：699 沒有銀河披風喵
+    if(SPON.tier === 3 || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
   }
@@ -5442,7 +5442,7 @@ const App = (function(){
         + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
             : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "")
-        + Pix.SP_IDS.map(c => (SPON.tier >= Pix.SP_TIER[c] || PC.cats || pick === c)
+        + Pix.SP_IDS.map(c => (SPON.tier === Pix.SP_TIER[c] || PC.cats || pick === c)
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${CNAME[c]}</i></button>`
             : `<button class="svPk lock" data-sp="1">${sprite(c,"normal")}<i>贊助限定</i></button>`).join("");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawHat==="function") drawHat(); if(typeof drawOutfit==="function") drawOutfit();}));
@@ -5454,7 +5454,7 @@ const App = (function(){
       const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
     const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid, pick) || "";
       hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null,outfit:outfitOf(me.uid)})}<i>不戴</i></button>`]
-        .concat(Pix.HAT_IDS.filter(id => id !== "spguard" || SPON.tier >= 3 || PC.cats || cur === "spguard").map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
+        .concat(Pix.HAT_IDS.filter(id => id !== "spguard" || SPON.tier === 3 || PC.cats || cur === "spguard").map(id=>`<button class="${cur===id?"on":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${Pix.HATS[id].name}</i></button>`)).join("");
       hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return; SFX.select();
         moodSt = moodSt || {}; moodSt.hats = moodSt.hats || {}; moodSt.hats[me.uid] = id;
         lastHdr=""; lastFamTop=""; renderHeader(); drawHat(); drawOutfit();

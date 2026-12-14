@@ -353,7 +353,7 @@ function q2Mark(c, rows){
 const PH_IDS = ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"];
 const PH_NAMES = {spPh1:"烈焰鳳凰喵",spPh2:"涅槃黑焰喵",spPh3:"金羽聖凰喵",spPh4:"蒼焰鳳凰喵",spPh5:"紫焰幻凰喵",spPh6:"幼鳳寶寶喵"};
 const SP_IDS = ["spGalaxy"].concat(PH_IDS);
-const SP_TIER = {spGalaxy:2, spPh1:3, spPh2:3, spPh3:3, spPh4:3, spPh5:3, spPh6:3};   // 哪一級解鎖
+const SP_TIER = {spGalaxy:2, spPh1:3, spPh2:3, spPh3:3, spPh4:3, spPh5:3, spPh6:3};   // 哪一級解鎖（非累積：只認自己那一級，699 沒有銀河披風喵）
 // 鳳凰配色：O/Y/S/D/P/E/B/N/M/W 同一般貓；1 深色描邊、2~5 羽翼四層、6 金、7 眼斑、8 粒子、9 太陽環
 const SP_PAL = {
   spGalaxy:{O:'#4a3428',Y:'#fff3df',S:'#e8cf9e',D:'#d9b878',P:'#f6b2bf',E:'#2b1d3a',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#4a3428',W:'#fffaf0',K:'#ec5f7e',T:'#7fc4ff','1':'#241254','2':'#3b1f8a','3':'#5b2fc4','4':'#8a5cf0','5':'#ffd23f','6':'#d6c2ff','7':'#f28bb4','8':'#57c8d8'},

@@ -662,7 +662,7 @@ async function loadSponsor(){
     <div id="spPayList">${(d.pay||[]).map(payRow).join("")}</div>
     <div id="spPayNew">${payRow({label:"",is_on:true,sort:(d.pay||[]).length})}</div></div>
   <div class="box"><b>🎁 發放贊助回饋</b>
-    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓（399 銀河披風喵、699 六隻鳳凰全解鎖玩家自己選）、帽子多一頂守護者禮帽，名字旁有徽章。</p>
+    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立、不累積：199 只有支持者徽章；399 只有銀河披風喵＋星河徽章（不含 199）；699 只有六隻鳳凰全解鎖任選＋火焰徽章＋守護者禮帽＋感謝名單（不含 399 銀河披風喵、199 徽章）。發放會取代玩家原本的級距，舊級距的限定貓會一併收回。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，名字旁有該級徽章。</p>
     <div class="row"><input id="spCode" placeholder="邀請碼" style="width:110px"><input id="spName" placeholder="玩家暱稱" style="width:130px">
     <select id="spTier">${SP_TIERS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
     <input id="spAmount" type="number" placeholder="金額（自訂填）" style="width:120px"></div>
