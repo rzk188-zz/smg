@@ -2522,7 +2522,7 @@
       var sideMat = new THREE.MeshBasicMaterial({ map: truckSideTex() });
       [-1, 1].forEach(function (sd) {
         var side = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.95), sideMat);
-        side.position.set(sd * 1.285, 2.05, 0.62); side.rotation.y = sd * Math.PI / 2; side.scale.x = sd > 0 ? -1 : 1; g.add(side); // 東側面文字不鏡像
+        side.position.set(sd * 1.285, 2.05, 0.62); side.rotation.y = sd * Math.PI / 2; g.add(side); // 兩側面朝外，文字不鏡像（勿加 scale.x 翻轉）
       });
       box(2.3, 2.3, 0.1, sm(0x4a3a30, 0.95), 0, 1.95, 2.78, g, false); // 廂內暗面
       // 後門（左右對開，卸貨時打開）
