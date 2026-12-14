@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   try {
     const payload = await req.json();
     const m = payload?.record;
-    if (!m || !m.couple_id) return new Response("skip");
+    if (!m || !m.couple_id || !m.sender) return new Response("skip");
 
     const name = m.name || "另一半";
     let body = String(m.body || "");
@@ -33,14 +33,18 @@ Deno.serve(async (req) => {
     if (body.length > 120) body = body.slice(0, 117) + "…";
     const title = m.kind === "game" ? "喵喵小窩 🎮" : `${name} 🐾`;
 
-    let q = supabase.from("push_subs").select("endpoint, sub").eq("couple_id", m.couple_id);
+    let q = supabase.from("push_subs").select("endpoint, sub, user_id").eq("couple_id", m.couple_id);
     if (m.kind === "memo") {
       // 單人模式只有一個人：備忘錄提醒要送給自己
       const { count } = await supabase.from("members").select("user_id", { count: "exact", head: true }).eq("couple_id", m.couple_id);
       q = (count ?? 0) <= 1 ? q.eq("user_id", m.sender) : q.neq("user_id", m.sender);
     } else q = q.neq("user_id", m.sender);
-    const { data: subs, error } = await q;
+    const { data: rows, error } = await q;
     if (error) throw error;
+    // 再擋一次：除了單人備忘錄提醒，寄件者自己的裝置永遠不收自己這則通知
+    // （即使訂閱資料的 user_id 是舊的、查詢條件漏掉，也不會通知自己）
+    const soloMemo = m.kind === "memo" && (rows || []).length > 0 && (rows || []).every((s) => s.user_id === m.sender);
+    const subs = soloMemo ? rows : (rows || []).filter((s) => s.user_id !== m.sender);
 
     const msg = JSON.stringify({ title, body: m.kind === "game" ? body : body, tag: "meow-" + m.kind, url: m.kind === "game" ? "./#home" : "./#chat" });
     const results = await Promise.all((subs || []).map(async (s) => {

@@ -246,8 +246,13 @@
       return !error;
     };
     B.savePush = async (sub) => {
-      const { error } = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, sub, user_id: B.uid, couple_id: B.coupleId }, { onConflict: "endpoint" });
-      if (error) throw error;
+      // 同一支手機換帳號／換小窩時，endpoint 可能還掛在舊 user_id 名下；用 claim 把這支裝置的訂閱改回目前登入者，
+      // 否則自己傳訊息時，後端排除 sender 後仍會把通知送到這支手機（看起來像通知自己）。
+      const { error } = await sb.rpc("claim_push_sub", { p_endpoint: sub.endpoint, p_sub: sub });
+      if (!error) return;
+      if (!/claim_push_sub|function|schema cache|PGRST202/i.test(error.message || error.code || "")) throw error;
+      const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, sub, user_id: B.uid, couple_id: B.coupleId }, { onConflict: "endpoint" });
+      if (r.error) throw r.error;
     };
     // 關掉通知：把這支手機的訂閱從伺服器刪掉（失敗也沒關係，手機那邊已經退訂了）
     B.delPush = async (endpoint) => { try { await sb.from("push_subs").delete().eq("endpoint", endpoint); } catch (e) {} };
