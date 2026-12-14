@@ -1198,6 +1198,23 @@
     selRing.visible = false;
     scene.add(selRing);
 
+    // 貨架面板點選標示：金色光圈＋上方跳動箭頭，讓玩家一眼認出是哪一座
+    var locateRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.04, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.95,
+        side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+    locateRing.rotation.x = -Math.PI / 2;
+    locateRing.position.y = 0.06;
+    locateRing.renderOrder = 30;
+    locateRing.visible = false;
+    scene.add(locateRing);
+    var locateArrow = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.72, 20),
+      new THREE.MeshBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.96, depthTest: false }));
+    locateArrow.rotation.x = Math.PI; // 尖端朝下指著貨架
+    locateArrow.renderOrder = 31;
+    locateArrow.visible = false;
+    scene.add(locateArrow);
+    var locateBaseY = 3;
+
     /* ═══════════ 貓：小窩像素貓 SVG → texture 貼 billboard plane ═══════════ */
     var texCache = {};
     function catTexture(svg) {
@@ -1414,6 +1431,17 @@
       Object.keys(furnById).forEach(function (id) {
         if (!seen[id]) { furnGroup.remove(furnById[id]); delete furnById[id]; }
       });
+      var loc = state.locateId ? furnById[state.locateId] : null;
+      locateRing.visible = !!loc;
+      locateArrow.visible = !!loc;
+      if (loc) {
+        locateRing.position.x = loc.position.x;
+        locateRing.position.z = loc.position.z;
+        var lr = (FURN_RADIUS[loc.userData.furnType] || 1.2) * loc.scale.x;
+        locateRing.scale.setScalar(lr);
+        locateBaseY = ((FURN_DIM[loc.userData.furnType] || [0, 2])[1] || 2) * loc.scale.y + 0.85;
+        locateArrow.position.set(loc.position.x, locateBaseY, loc.position.z);
+      }
       var sel = state.mode === 'arrange' && state.selId ? furnById[state.selId] : null;
       selRing.visible = !!sel;
       if (sel) {
@@ -1577,6 +1605,12 @@
       applyLighting(hourCache);
       var t = now * 0.001;
       if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
+      if (locateRing.visible) {
+        var pulse = reduceMotion ? 0 : Math.sin(t * 6);
+        locateRing.material.opacity = 0.78 + pulse * 0.22;
+        locateArrow.position.y = locateBaseY + (reduceMotion ? 0 : Math.abs(Math.sin(t * 4)) * 0.38);
+        locateArrow.material.opacity = 0.82 + pulse * 0.18;
+      }
       Object.keys(catByKey).forEach(function (k) {
         var g = catByKey[k], u = g.userData;
         if (u.wander) {

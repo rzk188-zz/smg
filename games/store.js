@@ -754,8 +754,9 @@ background:
 #st3dMount{position:absolute;inset:0;z-index:0}
 #st3dMount canvas{display:block}
 /* 獨立貨架面板：場景內不放標籤，每座貨架的剩餘量與補貨集中在「貨架」分頁 */
-.stShelfPanel{border:2px solid #e8c9d4;border-radius:14px;padding:9px 10px;margin-bottom:9px;background:var(--card,#fff)}
+.stShelfPanel{border:2px solid #e8c9d4;border-radius:14px;padding:9px 10px;margin-bottom:9px;background:var(--card,#fff);cursor:pointer}
 .stShelfPanel.empty{border-color:#e07070}
+.stShelfPanel.located{border-color:#f5a623;box-shadow:0 0 0 3px rgba(245,166,35,.35)}
 .stShelfPanelHd{display:flex;align-items:center;gap:8px;font-weight:900;color:#6b4632;margin-bottom:7px}
 .stShelfPanelHd .ic{width:42px;height:36px;flex:none}.stShelfPanelHd .ic svg{width:100%;height:100%}
 .stShelfPanelHd small{display:block;color:#9a7a84;font-weight:700}
@@ -880,7 +881,7 @@ App.registerGame({
       if(opQueue.length && alive) scheduleFlush();
     }
 
-    let mode = "open", selId = null;
+    let mode = "open", selId = null, locatedShelfId = null; // 貨架面板點選標示：場景中該座貨架高亮
     let previewStyle = null; // 購買前預覽（本機顯示，不存檔不扣錢）：{kind:"item"|"floor"|"wall"|"pack", style, itemId?, type?} 或盆栽 {kind:"plant", variant, itemId}
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, petCats = [], offlineMsg = "";
@@ -1073,7 +1074,7 @@ App.registerGame({
       : s.layout;
     const effRoomStyle = kind => (previewStyle && (previewStyle.kind==="pack" || previewStyle.kind===kind))
       ? previewStyle.style : s[kind+"Style"];
-    function push3D(){ if(store3d && s) store3d.update({ mode, selId, lv:s.lv, layout:effLayout(), cats:catsFor3D(),
+    function push3D(){ if(store3d && s) store3d.update({ mode, selId, locateId:(tab==="shelf" ? locatedShelfId : null), lv:s.lv, layout:effLayout(), cats:catsFor3D(),
       floorStyle:effRoomStyle("floor"), wallStyle:effRoomStyle("wall") }); }
     function paintLayout(){
       const sc = $("#stScene"); if(!sc || !s) return;
@@ -1305,7 +1306,8 @@ App.registerGame({
       if(tab==="shelf"){
         // 獨立貨架面板：每座貨架各自列剩餘量、倉庫量與補貨鍵，場景內不再放標籤擋畫面
         const items = shelfItems(s), cap = capOf(s);
-        const sig = [s.lv, items.map(i=>i.id+i.type+":"+(SHELF_PROD[i.type]||[]).map(pid=>stockOf(s,i.id,pid)).join("/")).join(";"),
+        if(locatedShelfId && !items.some(i=>i.id===locatedShelfId)) locatedShelfId = null;
+        const sig = [s.lv, locatedShelfId||"", items.map(i=>i.id+i.type+":"+(SHELF_PROD[i.type]||[]).map(pid=>stockOf(s,i.id,pid)).join("/")).join(";"),
           PROD.map(pr=>s.storage[pr.id]+"/"+s.orders.filter(o=>o.id===pr.id).reduce((a,o)=>a+o.n,0)).join(",")].join("|");
         if(sig === shelfPanelSig && box.querySelector(".stShelfPanel, .stShelfEmpty")) return;
         shelfPanelSig = sig;
@@ -1316,7 +1318,7 @@ App.registerGame({
         const typeTotal = {}, typeSeen = {};
         items.forEach(i=>{ typeTotal[i.type] = (typeTotal[i.type]||0)+1; });
         const emptyRows = items.reduce((a,i)=>a+(SHELF_PROD[i.type]||[]).filter(pid=>PBY[pid].lv<=s.lv && stockOf(s,i.id,pid)===0).length,0);
-        box.innerHTML = `<div class="stHint">🧺 貨架總覽：每座貨架庫存分開計算${emptyRows?`・有 ${emptyRows} 樣商品已空`:"・目前沒有空貨"}<br>點「補貨」只補那一座；每座容量依店面擴充 Lv${s.lv}（上限 ${cap}），與主等級分開；倉庫沒貨先到「訂貨」。</div>`
+        box.innerHTML = `<div class="stHint">🧺 貨架總覽：每座貨架庫存分開計算${emptyRows?`・有 ${emptyRows} 樣商品已空`:"・目前沒有空貨"}<br>點一下卡片，場景裡那一座貨架會亮起來；點「補貨」只補那一座；每座容量依店面擴充 Lv${s.lv}（上限 ${cap}），與主等級分開；倉庫沒貨先到「訂貨」。</div>`
           + items.map(i=>{
             typeSeen[i.type] = (typeSeen[i.type]||0)+1;
             const ids = SHELF_PROD[i.type]||[];
@@ -1335,13 +1337,22 @@ App.registerGame({
                 <span class="cnt ${n===0?"low":""}">剩 ${n}/${cap}</span>
                 <button data-restock="${i.id}:${pid}" ${can>0?"":"disabled"}>${n>=cap?"已滿":wh<=0?"倉庫沒貨":`補貨 +${can}`}</button></div>`;
             }).join("");
-            return `<div class="stShelfPanel${anyEmpty?" empty":""}">
+            return `<div class="stShelfPanel${anyEmpty?" empty":""}${locatedShelfId===i.id?" located":""}" data-shelf-card="${i.id}" title="點一下在場景中標示這座貨架">
               <div class="stShelfPanelHd"><span class="ic">${furnSvg(i.type,i.style||"classic")}</span>
-              <span>${FBY[i.type].n}${typeTotal[i.type]>1?`・第 ${typeSeen[i.type]} 座`:""}<small>位置 ${Math.round(i.x)}%, ${Math.round(i.y)}%</small></span>
+              <span>${FBY[i.type].n}${typeTotal[i.type]>1?`・第 ${typeSeen[i.type]} 座`:""}</span>
               <span class="badge${anyEmpty?" low":""}">${anyEmpty?"有商品空了":`剩 ${total}/${totalCap}`}</span></div>${rows}</div>`;
           }).join("");
         box.querySelectorAll("[data-restock]").forEach(b=>b.addEventListener("click", ()=>{
           const [itemId, prod] = b.dataset.restock.split(":"); restock(prod, itemId); }));
+        box.querySelectorAll("[data-shelf-card]").forEach(card=>card.addEventListener("click", e=>{
+          if(e.target.closest("button")) return; // 補貨鍵不觸發標示
+          locatedShelfId = locatedShelfId===card.dataset.shelfCard ? null : card.dataset.shelfCard;
+          box.querySelectorAll("[data-shelf-card]").forEach(c=>c.classList.toggle("located", c.dataset.shelfCard===locatedShelfId));
+          shelfPanelSig = ""; // 下次 paint 依新標示重建，class 不被舊 sig 吃掉
+          push3D();
+          if(locatedShelfId){ const sc = $("#stScene"); if(sc) sc.scrollIntoView({ behavior:"smooth", block:"center" });
+            SFX.select && SFX.select(); }
+        }));
       } else if(tab==="order"){
         box.innerHTML = `<div class="stHint">訂貨後貨車約 12 秒送到倉庫，再到「貨架」分頁補貨上架（雇用小雪會自動上架）</div>` + unlocked(s).map(p=>
           `<div class="stRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small>進價 $${p.cost}・售價 $${p.price}・倉庫 ${s.storage[p.id]}・貨架合計 ${s.shelf[p.id]}（${shelfItems(s,p.id).length} 座，每座上限 ${capOf(s)}）</small></div>
@@ -1437,7 +1448,7 @@ App.registerGame({
         SFX.tap && SFX.tap();
         if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); return; }
         if(mode==="arrange") setMode("open");
-        tab=b.dataset.tab; paint(); }));
+        tab=b.dataset.tab; if(tab!=="shelf") locatedShelfId = null; paint(); }));
       $("#stCamReset").addEventListener("click", ()=>{ if(store3d) store3d.resetView(); });
       $("#stPauseBtn").addEventListener("click", togglePause);
       mount3D();
