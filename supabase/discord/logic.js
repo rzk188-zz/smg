@@ -30,17 +30,23 @@ export function titleFor(n, mode) {
   return `${["銀河", "流星", "彩虹", "永恆"][n - 7] || "傳說"}喵${LV_WHO[mode]}`;
 }
 
-// 身分組命名：🐾 Lv{n} {遊戲內稱號}（例：🐾 Lv5 靈魂貓伴、🐾 Lv40 傳說喵情侶）
-export const roleName = (n, mode) => `🐾 Lv${n} ${titleFor(n, mode)}`;
+// 已獲得稱號自由切換：選用的稱號等級（1-12 或 40）且不能高於實際等級；null＝自動用目前等級稱號
+export const TTL_TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 40];
+export function validTtl(v, cur) {
+  const n = Math.floor(+v);
+  return TTL_TIERS.includes(n) && (cur === undefined || n <= cur) ? n : null;
+}
+// 身分組命名：🐾 Lv{實際等級} {選用稱號}（例：Lv12 選永恆稱號→🐾 Lv12 永恆喵情侶；沒選＝目前等級稱號）
+export const roleName = (n, mode, sel) => `🐾 Lv${n} ${titleFor(validTtl(sel, n) || n, mode)}`;
 // 辨認等級組：舊格式「🐾 Lv{n}」與新格式「🐾 Lv{n} {稱號}」都算；
-// 稱號必須是該等級任一模式的真稱號，避免誤刪管理員自建的相似名稱身分組。
+// 稱號必須是圖鑑裡任一已解鎖階的真稱號（自由切換後稱號可以不是該等級的），避免誤刪管理員自建的相似名稱身分組。
 export function parseLvRole(name) {
   const m = /^🐾 Lv(\d+)(?: (.+))?$/.exec(String(name || ""));
   if (!m) return null;
   const n = +m[1];
   if (n < 1) return null;
   if (!m[2]) return n;
-  return Object.keys(LV_TITLES).some((mode) => titleFor(n, mode) === m[2]) ? n : null;
+  return Object.keys(LV_TITLES).some((mode) => TTL_TIERS.some((t) => titleFor(t, mode) === m[2])) ? n : null;
 }
 
 // 顏色越高等越好看：低等低調灰粉 → 櫻花粉 → 小窩粉紅 → 夢幻紫 → 金色 → 皇冠金
@@ -65,9 +71,9 @@ export function colorForLevel(n) {
 // 回傳 { create: 是否要建目標組, addRoleId: 要給的組 id（已建好時）,
 //        removeRoleIds: 要移除的舊等級組,
 //        updateColor: 目標組已存在但顏色不是新配色時 { roleId, color }，否則 null }
-export function planRoleSync(guildRoles, memberRoleIds, level, mode) {
+export function planRoleSync(guildRoles, memberRoleIds, level, mode, sel) {
   const mine = new Set(memberRoleIds || []);
-  const targetName = roleName(level, mode);
+  const targetName = roleName(level, mode, sel);
   const target = (guildRoles || []).find((r) => r.name === targetName);
   // 舊格式、同級其他模式稱號、其他等級的組都要清掉，只留目標組
   const removeRoleIds = (guildRoles || [])

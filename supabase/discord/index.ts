@@ -38,17 +38,23 @@ function titleFor(n: number, mode?: unknown): string {
   return `${["銀河", "流星", "彩虹", "永恆"][n - 7] || "傳說"}喵${LV_WHO[md]}`;
 }
 
-// 身分組命名：🐾 Lv{n} {遊戲內稱號}（例：🐾 Lv5 靈魂貓伴、🐾 Lv40 傳說喵情侶）
-const roleName = (n: number, mode?: unknown) => `🐾 Lv${n} ${titleFor(n, mode)}`;
+// 已獲得稱號自由切換：選用的稱號等級（1-12 或 40）且不能高於實際等級；null＝自動用目前等級稱號
+const TTL_TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 40];
+function validTtl(v: unknown, cur?: number): number | null {
+  const n = Math.floor(Number(v));
+  return TTL_TIERS.includes(n) && (cur === undefined || n <= cur) ? n : null;
+}
+// 身分組命名：🐾 Lv{實際等級} {選用稱號}（例：Lv12 選永恆稱號→🐾 Lv12 永恆喵情侶；沒選＝目前等級稱號）
+const roleName = (n: number, mode?: unknown, sel?: unknown) => `🐾 Lv${n} ${titleFor(validTtl(sel, n) || n, mode)}`;
 // 辨認等級組：舊格式「🐾 Lv{n}」與新格式「🐾 Lv{n} {稱號}」都算；
-// 稱號必須是該等級任一模式的真稱號，避免誤刪管理員自建的相似名稱身分組。
+// 稱號必須是圖鑑裡任一已解鎖階的真稱號（自由切換後稱號可以不是該等級的），避免誤刪管理員自建的相似名稱身分組。
 function parseLvRole(name: unknown): number | null {
   const m = /^🐾 Lv(\d+)(?: (.+))?$/.exec(String(name || ""));
   if (!m) return null;
   const n = +m[1];
   if (n < 1) return null;
   if (!m[2]) return n;
-  return Object.keys(LV_TITLES).some((mode) => titleFor(n, mode) === m[2]) ? n : null;
+  return Object.keys(LV_TITLES).some((mode) => TTL_TIERS.some((t) => titleFor(t, mode) === m[2])) ? n : null;
 }
 
 // 顏色越高等越好看：低等低調灰粉 → 櫻花粉 → 小窩粉紅 → 夢幻紫 → 金色 → 皇冠金
@@ -75,9 +81,9 @@ type GuildRole = { id: string; name: string; color?: number };
 // 回傳 { create: 是否要建目標組, addRoleId: 要給的組 id（已建好時）,
 //        removeRoleIds: 要移除的舊等級組,
 //        updateColor: 目標組已存在但顏色不是新配色時 { roleId, color }，否則 null }
-function planRoleSync(guildRoles: GuildRole[], memberRoleIds: string[], level: number, mode?: unknown) {
+function planRoleSync(guildRoles: GuildRole[], memberRoleIds: string[], level: number, mode?: unknown, sel?: unknown) {
   const mine = new Set(memberRoleIds || []);
-  const targetName = roleName(level, mode);
+  const targetName = roleName(level, mode, sel);
   const target = (guildRoles || []).find((r) => r.name === targetName);
   // 舊格式、同級其他模式稱號、其他等級的組都要清掉，只留目標組
   const removeRoleIds = (guildRoles || [])
@@ -283,7 +289,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
   };
   return json({
     ok: true, linked: true, mode, mode_label: MODE_LABELS[mode],
-    level, title: titleFor(level, mode), hearts,
+    level, ttl: validTtl(room?.state?.ttl, level), title: titleFor(validTtl(room?.state?.ttl, level) || level, mode), hearts,
     // 稱號翅膀選擇（room state）：卡片截圖要跟遊戲內選的一樣
     // 打指令者自己的整體風格（沒同步過就維持原本的夜間主題）
     theme: validTheme((link as { theme?: unknown }).theme) || "night",
@@ -303,29 +309,30 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
 }
 
 // 讀自己的等級與小窩模式（模式存 game_state game="room" 的 state.mode，讀不到預設情侶）
-async function myInfo(uid: string): Promise<{ level: number; mode: string }> {
+async function myInfo(uid: string): Promise<{ level: number; mode: string; ttl: number | null }> {
   const { data: m } = await supabase.from("members").select("couple_id").eq("user_id", uid).maybeSingle();
-  if (!m) return { level: 1, mode: "couple" };
+  if (!m) return { level: 1, mode: "couple", ttl: null };
   const { data: rows } = await supabase.from("game_state").select("game,state")
     .eq("couple_id", m.couple_id).in("game", ["moqi", "room"]);
   const moqi = (rows || []).find((r) => r.game === "moqi");
   const room = (rows || []).find((r) => r.game === "room");
-  return { level: lvOf(moqi?.state?.hearts || 0), mode: validMode(room?.state?.mode) };
+  const level = lvOf(moqi?.state?.hearts || 0);
+  return { level, mode: validMode(room?.state?.mode), ttl: validTtl(room?.state?.ttl, level) };
 }
 
 // 把某個 Discord 成員的身分組換成目前等級（建組/移除舊組/給新組）
-async function syncRoles(discordId: string, level: number, mode: string) {
+async function syncRoles(discordId: string, level: number, mode: string, ttl?: number | null) {
   const rolesR = await discord(`/guilds/${GUILD_ID}/roles`);
   if (!rolesR.ok) return { error: "bot_roles_failed" };
   const memberR = await discord(`/guilds/${GUILD_ID}/members/${discordId}`);
   if (memberR.status === 404) return { error: "not_in_guild" };
   if (!memberR.ok) return { error: "bot_member_failed" };
-  const plan = planRoleSync(rolesR.body, memberR.body.roles || [], level, mode);
+  const plan = planRoleSync(rolesR.body, memberR.body.roles || [], level, mode, ttl);
   let addId = plan.addRoleId;
   if (plan.create) {
     const c = await discord(`/guilds/${GUILD_ID}/roles`, {
       method: "POST",
-      body: JSON.stringify({ name: roleName(level, mode), color: colorForLevel(level), mentionable: false }),
+      body: JSON.stringify({ name: roleName(level, mode, ttl), color: colorForLevel(level), mentionable: false }),
     });
     if (!c.ok) return { error: "bot_create_role_failed" };
     addId = c.body.id;
@@ -403,8 +410,8 @@ Deno.serve(async (req) => {
       return json({ error: "save_failed" }, 500);
     }
     await savePrefs(user.id, theme, font);
-    const { level, mode } = await myInfo(user.id);
-    const s = await syncRoles(du.id, level, mode);
+    const { level, mode, ttl } = await myInfo(user.id);
+    const s = await syncRoles(du.id, level, mode, ttl);
     if (s.ok) await supabase.from("discord_links").update({ last_level: level }).eq("user_id", user.id);
     return json({ ok: true, discord_name: name, level, sync_error: s.error || null });
   }
@@ -414,8 +421,8 @@ Deno.serve(async (req) => {
       .select("discord_id,last_level").eq("user_id", user.id).maybeSingle();
     if (!link) return json({ ok: true, linked: false });
     await savePrefs(user.id, theme, font);
-    const { level, mode } = await myInfo(user.id);
-    const s = await syncRoles(link.discord_id, level, mode);
+    const { level, mode, ttl } = await myInfo(user.id);
+    const s = await syncRoles(link.discord_id, level, mode, ttl);
     if (!s.ok) return json({ ok: false, level, sync_error: s.error });
     await supabase.from("discord_links")
       .update({ last_level: level, updated_at: new Date().toISOString() }).eq("user_id", user.id);

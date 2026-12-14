@@ -1,7 +1,7 @@
 // 喵喵小窩 Discord 等級同步純邏輯測試：node --test supabase/discord/logic.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lvOf, titleFor, roleName, parseLvRole, colorForLevel, planRoleSync, planUnlink } from "./logic.js";
+import { lvOf, titleFor, roleName, parseLvRole, colorForLevel, planRoleSync, planUnlink, validTtl } from "./logic.js";
 
 test("各模式 Lv1-6 稱號", () => {
   assert.equal(roleName(5, "couple"), "🐾 Lv5 靈魂貓伴");
@@ -42,7 +42,7 @@ test("parseLvRole：新舊格式都認、相似名稱不誤認", () => {
   assert.equal(parseLvRole("🐾 Lv7 銀河喵一家人"), 7);
   assert.equal(parseLvRole("🐾 小窩成員"), null);
   assert.equal(parseLvRole("🐾 Lv5 管理員"), null); // 非真稱號不誤刪
-  assert.equal(parseLvRole("🐾 Lv5 傳說喵情侶"), null); // 稱號與等級不符
+  assert.equal(parseLvRole("🐾 Lv12 永恆喵情侶"), 12); // 自由切換：實際 Lv12 用 Lv10 稱號
   assert.equal(parseLvRole("Lv5 靈魂貓伴"), null);
   assert.equal(parseLvRole(""), null);
   assert.equal(parseLvRole(null), null);
@@ -148,4 +148,18 @@ test("lvOf 門檻不變", () => {
   assert.equal(lvOf(1841), 39);
   assert.equal(lvOf(502), 20);
   assert.equal(lvOf(132), 10);
+});
+
+test("自由切換稱號：Lv 數字是實際等級、稱號用選的", () => {
+  assert.equal(roleName(12, "couple", 10), "🐾 Lv12 永恆喵情侶");
+  assert.equal(roleName(45, "couple", 40), "🐾 Lv45 傳說喵情侶");
+  assert.equal(roleName(12, "couple", 40), "🐾 Lv12 傳說喵情侶"); // 還沒解鎖 40→自動
+  assert.equal(roleName(12, "couple", null), "🐾 Lv12 傳說喵情侶");
+  assert.equal(roleName(12, "couple", 13), "🐾 Lv12 傳說喵情侶"); // 13 不在圖鑑階
+  assert.equal(validTtl(10, 12), 10);
+  assert.equal(validTtl(40, 12), null);
+  const roles = [{ id: "a", name: "🐾 Lv12 傳說喵情侶" }, { id: "b", name: "🐾 Lv12 永恆喵情侶" }];
+  const plan = planRoleSync(roles, ["a"], 12, "couple", 10);
+  assert.equal(plan.addRoleId, "b");
+  assert.deepEqual(plan.removeRoleIds, ["a"]);
 });

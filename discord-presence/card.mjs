@@ -1153,11 +1153,13 @@ function keyLerp(t,dur,stops){ // stops: [[比例,值],...] 循環
     if(ph>=p0&&ph<=p1) return v0+(v1-v0)*easeIO(p1===p0?0:(ph-p0)/(p1-p0)); }
   return stops[stops.length-1][1];
 }
-function ttlSvg(level,title,cx,cy,anim=null){
+function ttlSvg(level,title,cx,cy,anim=null,sel=null){
   const n=Math.max(1,level|0), name=String(title||"").replace(/^Lv\d+\s*/,"");
+  // 自由切換稱號：外觀用選的階（1-12/40 且不高於實際等級），Lv 數字仍是實際等級 n
+  const chosen=[1,2,3,4,5,6,7,8,9,10,11,12,40].includes(sel|0)&&(sel|0)<=n?sel|0:n;
   // style.css .ttlRow .ttlBig zoom:1.12，但 .ttlW.s40/.d40 zoom:1（Lv40 不放大）
-  const z=(n>=40?1:1.12)*S;
-  if(n>=40){
+  const z=(chosen>=40?1:1.12)*S;
+  if(chosen>=40){
     // .ttl.t40：height:28px、padding:0 20px、font-size:14px、.tlv 10px #ffe9a8、gap:5px
     const fs=14*z, tlvFs=10*z, gap=5*z, bh=28*z;
     const tw=textEm(name)*fs, lw=textEm("Lv"+n)*tlvFs, bw=tw+lw+gap+40*z, x=cx-bw/2, y=cy-bh/2;
@@ -1242,7 +1244,7 @@ function ttlSvg(level,title,cx,cy,anim=null){
       g+=`<g opacity="${op.toFixed(2)}" transform="translate(${(px+8*z*ph).toFixed(1)} ${(py+(-6+40*ph)*z).toFixed(1)}) rotate(${(160*ph).toFixed(0)} ${(3.5*z).toFixed(1)} ${(6.3*z).toFixed(1)})">${embedSvg(FEATHER,0,0,7*z,7*z*9/5)}</g>`; });
     return g;
   }
-  const t=Math.min(n,11), c=TTL_CSS[t], fs=15*z, tlvFs=11*z, gap=5*z;
+  const t=Math.min(chosen,11), c=TTL_CSS[t], fs=15*z, tlvFs=11*z, gap=5*z;
   const pad=c.pad.length===2?[c.pad[0],c.pad[1],c.pad[0],c.pad[1]]:c.pad;
   const icW=t===3?21*z:t===4?0:0;
   const lw=t===3?textEm("Lv"+n)*tlvFs+8*z:textEm("Lv"+n)*tlvFs;
@@ -1329,7 +1331,7 @@ export function renderCardSvg(data = {}, anim = null) {
   // #top xmas padding:34px 6px 12px；雙人貓 104px＋名字15px/狀態11px（margin-top:-4px）=> 高約 176px
   // 家人貓 92px＋名字14px/狀態10px => 高約 164px。非聖誕 #top 無框無 padding，貓直接在頂部。
   const sx=14*S,sy=(xmas?20:10)*S,sw=362*S,sh=((fam?164:176)-(xmas?0:46))*S;
-  const lv40=(data.level|0)>=40;
+  const lv40=[40].includes(data.ttl|0)&&(data.ttl|0)<=(data.level|0)||(!data.ttl&&(data.level|0)>=40);
   // 稱號列（標題/模式行已移除）：.ttlRow margin:6px 0 2px、.ttlBig padding:4px 0；
   // Lv40 .ttlW.s40 margin:26px 38px 14px、名牌高 28px => 中心在舞台下 6+4+26+14=50px
   const ttlCy=sy+sh+(lv40?50:46)*S; // 非 Lv40：zoom 1.12 後皇冠/貓耳/星光往上延伸約 28px，不壓舞台
@@ -1416,7 +1418,7 @@ export function renderCardSvg(data = {}, anim = null) {
     stage=cats;
   }
   // 標題與模式行依使用者要求不顯示；版面＝舞台＋稱號牌
-  const ttl=ttlSvg(data.level,data.title,W/2,ttlCy,anim);
+  const ttl=ttlSvg(data.level,data.title,W/2,ttlCy,anim,data.ttl);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   ${fontFaceSvg()}
   ${bgSvg}
