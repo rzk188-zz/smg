@@ -1901,17 +1901,9 @@
         sbox(2.6, 0.045, 0.55, sm(0xf7f3ea, 0.75), W / 2 + 2.7, topY - 0.045, D / 2 + SW + 0.75 + cz * 0.82);
       for (var cx = 0; cx < 6; cx++)
         sbox(0.55, 0.045, 2.6, sm(0xf7f3ea, 0.75), W / 2 + SW + 0.75 + cx * 0.82, topY - 0.045, D / 2 + 2.7);
-      // 入口台階＋紅白條紋遮雨棚（騎樓感）
+      // 入口台階（店門口棚子已移除）
       sbox(2.6, 0.22, 1.1, sm(0xcbbda6, 0.95), -2.2, -0.47, D / 2 + 0.55);
       sbox(2.6, 0.22, 0.7, sm(0xb9ac97, 0.95), -2.2, -0.25, D / 2 + 0.35);
-      var awningTex = streetTex(function (g) {
-        for (var i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f7f3ea' : '#d64541'; g.fillRect(i * 32, 0, 32, 256); }
-      });
-      var awning = sbox(3.4, 0.08, 1.9, new THREE.MeshBasicMaterial({ map: slabTex(awningTex, 3.4, 1.9, 3.4).map, color: 0xd8d8d8 }), -2.2, 2.95, D / 2 + 0.95);
-      awning.rotation.x = 0.32;
-      [-3.75, -0.65].forEach(function (px) {
-        cyl(0.045, 0.045, 2.35, sm(0x555c66, 0.5), px, topY + 1.17, D / 2 + 1.72, streetGroup, 8).castShadow = false;
-      });
       // 鄰棟建築（北＋西牆後）＋騎樓柱列（後方招牌已全數移除）
       var bCols = ['#cbb59a', '#b8a6c9', '#a9c6b8', '#d9b48f', '#b5c4d6', '#d6a6a6'];
       var si = 0;
