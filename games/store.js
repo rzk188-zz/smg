@@ -1124,14 +1124,16 @@ background:
 .stStyleBtn small{display:block;color:#b97a00;font-weight:800}
 .stStyleBtn.on{border-color:#f0708d;background:#ffeef3;box-shadow:inset 0 0 0 1.5px #f0708d}
 .stStyleBtn.lock{opacity:.88}
-.stPack{display:flex;gap:8px;align-items:center;border:2px solid #f0d7c8;background:#fff8ee;border-radius:14px;padding:6px 8px;margin-bottom:7px}
-.stPack .pv{display:grid;grid-template-columns:repeat(2,38px);flex:none;gap:2px}
+.stPack{display:flex;gap:10px;align-items:stretch;border:2px solid #f0d7c8;background:#fff8ee;border-radius:14px;padding:10px;margin-bottom:7px}
+.stPack .pv{display:grid;grid-template-columns:repeat(2,38px);flex:none;gap:2px;align-self:center}
 .stPack .pv svg{width:38px;height:31px;border-radius:5px}
-.stPack .grow{flex:1;min-width:0;color:#6b4632}
-.stPack .grow b{font-size:14px}
-.stPack .grow small{display:block;color:#9a7a84;line-height:1.4}
-.stPack button{flex:none;padding:8px 10px;border-radius:11px;border:none;background:#f0708d;color:#fff;font-weight:900;cursor:pointer}
+.stPack .grow{flex:1;min-width:0;color:#6b4632;align-self:center}
+.stPack .grow b{display:block;font-size:16px;line-height:1.35;white-space:nowrap}
+.stPack .grow small{display:block;color:#9a7a84;font-size:13px;line-height:1.55;margin-top:3px}
+.stPackBtns{flex:none;width:104px;margin-left:auto;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.stPack button{width:100%;padding:9px 8px;border-radius:11px;border:none;background:#f0708d;color:#fff;font-weight:900;cursor:pointer;font-size:15px;line-height:1.25;white-space:nowrap}
 .stPack button:disabled{opacity:.4}
+@media(max-width:360px){.stPack{gap:7px;padding:9px}.stPack .pv{grid-template-columns:repeat(2,32px)}.stPack .pv svg{width:32px;height:27px}.stPack .grow small{font-size:12px}.stPackBtns{width:96px}.stPack button{font-size:14px}}
 .stPreviewBar{display:flex;gap:8px;align-items:center;border:2px solid #f0708d;background:#ffeef3;border-radius:14px;padding:8px 10px;margin-bottom:8px;color:#6b4632}
 .stPreviewBar .grow{flex:1;min-width:0}.stPreviewBar b{font-size:14px}.stPreviewBar small{display:block;color:#9a7a84;line-height:1.4}
 .stPreviewBar button{flex:none;padding:8px 10px;border-radius:11px;border:none;background:#f0708d;color:#fff;font-weight:900;cursor:pointer}
@@ -1697,7 +1699,7 @@ App.registerGame({
               const price = styleSetPrice(s,d), singleAll = styleSingleCost(d)*STYLE_ITEMS.length;
               return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${roomSvg("floor",d.id)}${roomSvg("wall",d.id)}</div>
                 <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（10/10）":owned?`已單件解鎖 ${owned}/10・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
-                ${whole?"":`<button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套<br>$${price.toLocaleString()}</button>`}</div>`; }).join("");
+                ${whole?"":`<div class="stPackBtns"><button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套 $${price.toLocaleString()}</button></div>`}</div>`; }).join("");
         box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置，布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
