@@ -207,7 +207,8 @@ function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js
       soldN: Object.fromEntries(STORE_PROD.filter((id) => +sa.soldN?.[id] > 0).map((id) => [id, clamp(sa.soldN[id], 9999999)])),
       soldEarn: Object.fromEntries(STORE_PROD.filter((id) => +sa.soldEarn?.[id] > 0).map((id) => [id, clamp(sa.soldEarn[id], 99999999)])) };
   }
-  if (s.daily && typeof s.daily === "object") s.daily = { ...s.daily, streak: clamp(s.daily.streak, 9999), delivery: clamp(s.daily.delivery, 99) };
+  delete s.delivery; // 外送訂單已移除
+  if (s.daily && typeof s.daily === "object") { s.daily = { ...s.daily, streak: clamp(s.daily.streak, 9999) }; delete s.daily.delivery; }
   if (s.event && typeof s.event === "object") s.event = { ...s.event, score: clamp(s.event.score, 99999999) };
   return s;
 }

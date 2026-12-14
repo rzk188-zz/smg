@@ -78,10 +78,10 @@ function dailyOf(st, at){ // 每日狀態：跨日自動重置任務進度（簽
   const today = dayKeyOf(at||Date.now());
   if(!st.daily || typeof st.daily!=="object") st.daily = {};
   const d = st.daily;
-  if(d.day !== today){ d.day = today; d.prog = { serve:0, earn:0, restock:0, order:0 }; d.claimed = {}; d.delivery = 0; }
+  if(d.day !== today){ d.day = today; d.prog = { serve:0, earn:0, restock:0, order:0 }; d.claimed = {}; }
   if(!d.prog || typeof d.prog!=="object") d.prog = { serve:0, earn:0, restock:0, order:0 };
   if(!d.claimed || typeof d.claimed!=="object") d.claimed = {};
-  d.streak = Math.max(0, Math.floor(+d.streak||0)); d.delivery = Math.max(0, Math.floor(+d.delivery||0));
+  d.streak = Math.max(0, Math.floor(+d.streak||0)); delete d.delivery; // 外送已移除，舊計數清掉
   d.signDay = typeof d.signDay==="string" ? d.signDay : "";
   return d;
 }
@@ -94,7 +94,7 @@ function eventOf(st, at){ // 週末營收大賽：以週一為一週，跨週重
 }
 // ----------銷售報表紀錄----------
 // s.sales = { days:{ "2026-12-14":{earn,served,items:{商品:數量}} }, soldN:{商品:累計售出}, soldEarn:{商品:累計營收} }
-// 只在操作式同步的結帳/外送/熟客交單/離線營收裡記錄，ops 去重保證兩人同時操作也只算一次；保留最近 30 天。
+// 只在操作式同步的結帳/熟客交單/離線營收裡記錄，ops 去重保證兩人同時操作也只算一次；保留最近 30 天。
 const dayKeyParse = k => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(k||"")); return m ? new Date(+m[1],+m[2]-1,+m[3]).getTime() : 0; };
 function salesOf(st){
   if(!st.sales || typeof st.sales!=="object") st.sales = {};
@@ -111,7 +111,7 @@ function recordSale(st, at, earn, prod, n, served){
   const e = Math.max(0, Math.floor(+earn||0)), cnt = Math.max(0, Math.floor(+n||0));
   d.earn = Math.min(99999999, Math.max(0,Math.floor(+d.earn||0))+e);
   if(cnt>0 && prod && PBY[prod]){
-    d.served = Math.min(9999999, Math.max(0,Math.floor(+d.served||0))+Math.max(0,Math.floor(+served||0))); // 只有客人結帳算服務客人，交單/外送/離線不算
+    d.served = Math.min(9999999, Math.max(0,Math.floor(+d.served||0))+Math.max(0,Math.floor(+served||0))); // 只有客人結帳算服務客人，交單/離線不算
     d.items[prod] = Math.min(9999999, Math.max(0,Math.floor(+d.items[prod]||0))+cnt);
     sa.soldN[prod] = Math.min(9999999, Math.max(0,Math.floor(+sa.soldN[prod]||0))+cnt);
     sa.soldEarn[prod] = Math.min(99999999, Math.max(0,Math.floor(+sa.soldEarn[prod]||0))+e);
@@ -519,7 +519,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, shelfStock:null, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, delivery:null, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1, sales:null }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{music:true,sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1, sales:null }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -579,7 +579,7 @@ function norm(st){
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
   s.floorStyle = styleUnlocked(s, s.floorStyle, "floor") ? s.floorStyle : "classic";
   s.wallStyle = styleUnlocked(s, s.wallStyle, "wall") ? s.wallStyle : "classic";
-  // 新增系統欄位正規化（每日/熟客好感/活動/店員升級/配方/外送/招牌/音效/成就）
+  // 新增系統欄位正規化（每日/熟客好感/活動/店員升級/配方/招牌/音效/成就）
   dailyOf(s, Date.now()); eventOf(s, Date.now());
   if(!s.regAff || typeof s.regAff!=="object") s.regAff = {};
   REGULARS.forEach(r=>{ s.regAff[r.id] = Math.min(999, Math.max(0, Math.floor(+s.regAff[r.id]||0))); });
@@ -593,9 +593,7 @@ function norm(st){
   if(s.staffOutfit && typeof s.staffOutfit!=="object") delete s.staffOutfit;
   s.recipes = (s.recipes && typeof s.recipes==="object")
     ? Object.fromEntries(Object.entries(s.recipes).filter(([k,v])=>v && RBY[k]).map(([k])=>[k,true])) : {};
-  s.delivery = (s.delivery && PBY[s.delivery.prod])
-    ? { prod:s.delivery.prod, n:Math.min(10,Math.max(1,Math.floor(+s.delivery.n||1))),
-        reward:Math.min(100000,Math.max(0,Math.floor(+s.delivery.reward||0))), day:String(s.delivery.day||"") } : null;
+  delete s.delivery; // 外送訂單已移除：舊存檔欄位清掉，不顯示、不套用
   s.signName = String(s.signName || "喵喵便利商店").replace(/[<>]/g,"").trim().slice(0,16) || "喵喵便利商店";
   s.signStyles = (s.signStyles && typeof s.signStyles==="object")
     ? Object.fromEntries(Object.entries(s.signStyles).filter(([k,v])=>v && SIGNBY[k] && k!=="pink").map(([k])=>[k,true])) : {};
@@ -802,7 +800,7 @@ function applyStoreOp(st, op, local){
     case "dailySign": { const d = dailyOf(st, op.at), today = dayKeyOf(op.at);
       if(d.signDay === today) return false; // 今天簽過了，兩人同時簽也只領一次
       const y = dayKeyOf(op.at - 86400e3);
-      d.streak = d.signDay === y ? d.streak+1 : 1; d.signDay = today;
+     d.streak = d.signDay === y ? d.streak+1 : 1; d.signDay = today;
       const reward = Math.min(500, 170 + d.streak*30); // 簽到 $200 起、連續越久越多、上限 $500
       st.money = Math.min(STORE_CAP.money, st.money+reward);
       if(d.streak % 7 === 0) st.coinGrant = { id:op.id, n:50 }; // 連續 7 天獎勵貓幣
@@ -844,24 +842,6 @@ function applyStoreOp(st, op, local){
       if(!st.recipes || typeof st.recipes!=="object") st.recipes = {};
       if(st.recipes[r.id] || st.money < r.cost) return false;
       st.money -= r.cost; st.recipes[r.id] = true; return true; }
-    case "deliveryNew": { const d = dailyOf(st, op.at);
-      if(d.delivery >= 5) return false; // 每天最多 5 張外送單
-      if(st.delivery && st.delivery.day === dayKeyOf(op.at)) return false;
-      const pool = unlocked(st); if(!pool.length) return false;
-      const p = pool[Math.abs(Math.floor(+op.seed||0)) % pool.length];
-      const n = 2 + (Math.abs(Math.floor(+op.seed||0)) % 4);
-      st.delivery = { prod:p.id, n, reward:Math.round(p.price*n*1.6)+50, day:dayKeyOf(op.at) };
-      return true; }
-    case "deliveryDone": { const o = st.delivery; if(!o) return false;
-      const d = dailyOf(st, op.at); if(d.delivery >= 5) return false;
-      if((st.storage[o.prod]||0) < o.n) return false;
-      const score = Math.min(100, Math.max(0, Math.floor(+op.score||0)));
-      const reward = Math.round(o.reward * (0.5 + score/100)); // 小遊戲分數決定報酬 50%~150%
-      st.storage[o.prod] -= o.n; d.delivery++;
-      st.money = Math.min(STORE_CAP.money, st.money+reward);
-      st.total = Math.min(STORE_CAP.total, st.total+reward);
-      recordSale(st, op.at, reward, o.prod, o.n);
-      st.delivery = null; return true; }
     case "signBuy": { const x = SIGNBY[op.style]; if(!x || x.id==="pink") return false;
       if(!st.signStyles || typeof st.signStyles!=="object") st.signStyles = {};
       if(st.signStyles[x.id] || st.money < x.cost) return false;
@@ -1167,7 +1147,7 @@ App.registerGame({
     let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null;
     const sfx = () => (s && s.sound && !s.sound.sfx) ? new Proxy({}, { get: () => () => {} }) : SFX; // 音效開關（共用存檔）
     let funSig = "", rankData = null, rankLoading = false;
-    let delGame = null, musicTimer = null, musicCtx = null;
+    let musicTimer = null, musicCtx = null;
     function stopMusic(){ if(musicTimer){ clearInterval(musicTimer); musicTimer = null; } }
     function startMusic(){ // 店內背景音樂：WebAudio 輕柔琶音（不用外部音檔）
       if(musicTimer || !s || !s.sound || !s.sound.music) return;
@@ -1265,7 +1245,7 @@ App.registerGame({
           grantedCoinOps.add(merged.coinGrant.id); grantCoins(merged.coinGrant.n); }
         // 前提不成立被跳過的使用者操作（例如對方先雇用/先擴店/錢被先花掉）要讓玩家知道沒扣錢
         const recMap = new Map(merged.ops.map(x=>[x.i,x.o]));
-        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy","staffUp","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone","deliveryDone"].includes(o.t));
+        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy","staffUp","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone"].includes(o.t));
         if(failed.length && alive) ctx.toast("🐾 有操作跟對方同時進行、沒有生效（沒有扣錢），畫面已同步最新狀態", 4200);
         if(alive && $("#stScene")){ paintLayout(); paint(); }
       } else if(alive){ // 同步失敗：操作保留在佇列，稍後原封不動重送（ops 紀錄保證不重複套用）
@@ -1832,16 +1812,15 @@ App.registerGame({
             dispatch({ t:"regOrderDone" }, true);
             ctx.toast("💌 專屬訂單完成，好感度上升！"); sfx().coin && sfx().coin(); ctx.burst && ctx.burst(); paint(); }); }
       } else if(tab==="fun"){
-        // 活動分頁：每日簽到/任務、週末大賽、外送小遊戲、招牌自訂、音樂音效、營收排行榜、成就
+        // 活動分頁：每日簽到/任務、週末大賽、招牌自訂、音樂音效、營收排行榜、成就
         const d = dailyOf(clone(s), Date.now()), ev = eventOf(clone(s), Date.now());
-        const sig = JSON.stringify([s.money,s.total,s.served,s.lv,d,ev,s.delivery,s.signName,s.signStyle,s.signStyles,s.sound,s.ach,
-          s.storage, rankData, rankLoading, delGame?1:0]);
-        if(sig === funSig && box.querySelector(".stFun")) return; // 內容沒變不重建（招牌輸入/外送遊戲不被 tick 打斷）
+        const sig = JSON.stringify([s.money,s.total,s.served,s.lv,d,ev,s.signName,s.signStyle,s.signStyles,s.sound,s.ach,
+          s.storage, rankData, rankLoading]);
+        if(sig === funSig && box.querySelector(".stFun")) return; // 內容沒變不重建（招牌輸入不被 tick 打斷）
         funSig = sig;
         const today = dayKeyOf(Date.now()), signed = d.signDay === today;
         const dow = new Date().getDay(), weekend = dow===0 || dow===6;
         const seasonProd = PROD.filter(x=>x.season && x.season.includes(new Date().getMonth()+1));
-        const del = s.delivery;
         box.innerHTML = `<div class="stFun">
           <div class="stDexHd">📅 每日簽到與任務</div>
           <div class="stRow"><span class="e">📅</span><div class="grow"><b>每日簽到</b><small>連續 ${d.streak} 天・獎勵 $${Math.min(500,200+d.streak*30)}${(d.streak+1)%7===0?"・連續 7 天再送 50 貓幣":""}</small></div>
@@ -1856,16 +1835,6 @@ App.registerGame({
             return `<div class="stRow"><span class="e">${claimed?"✅":"🏆"}</span><div class="grow"><b>大賽分數 ${t.goal.toLocaleString()}</b><small>獎勵 $${t.reward}${t.coins?` + ${t.coins} 貓幣`:""}</small>
               <div class="stStockBar"><i style="width:${Math.min(100,Math.round(ev.score/t.goal*100))}%"></i></div></div>
               <button data-event-claim="${t.id}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":"領取"}</button></div>`; }).join("")}
-          <div class="stDexHd">🛵 外送訂單（每天最多 5 張・今天已送 ${d.delivery}/5）</div>
-          ${del ? `<div class="stRow"><span class="e">🛵</span><div class="grow"><b>外送 ${PBY[del.prod].e} ${PBY[del.prod].n} ×${del.n}</b>
-              <small>倉庫 ${s.storage[del.prod]||0}・基本報酬 $${del.reward.toLocaleString()}（小遊戲分數決定 50%~150%）</small></div></div>
-            <div class="stHint" style="text-align:left">小遊戲：按「出發」後指針會移動，在綠色區按「停」分數最高！</div>
-            <div style="position:relative;height:26px;background:linear-gradient(90deg,#f3e2e8 0 35%,#7fc97f 35% 65%,#f3e2e8 65% 100%);border-radius:99px;margin:6px 0">
-              <div id="stDelMark" style="position:absolute;top:-3px;left:0;width:6px;height:32px;background:#d64560;border-radius:3px"></div></div>
-            <div class="stEditBar"><button data-del-start ${(s.storage[del.prod]||0)>=del.n?"":"disabled"}>🛵 出發</button>
-              <button data-del-stop disabled>停！</button><span class="small" id="stDelMsg">${(s.storage[del.prod]||0)>=del.n?"":"倉庫貨不夠，先去訂貨"}</span></div>`
-            : `<div class="stRow"><span class="e">🛵</span><div class="grow"><b>接外送訂單</b><small>從倉庫拿貨外送，玩小遊戲決定報酬</small></div>
-              <button data-del-new ${d.delivery>=5?"disabled":""}>${d.delivery>=5?"今天送完了":"接單"}</button></div>`}
           <div class="stDexHd">🪧 店面招牌自訂</div>
           <div class="stRow"><span class="e">🪧</span><div class="grow"><b>店名</b><small>最多 16 字，顯示在店面上方</small></div>
             <input id="stSignInput" maxlength="16" value="${esc(s.signName)}" style="width:150px;padding:8px;border-radius:10px;border:2px solid #e8b4c4">
@@ -1902,21 +1871,6 @@ App.registerGame({
           ctx.toast("🏆 週末大賽獎勵入帳！"); sfx().level && sfx().level(); funSig=""; paint(); });
         on("[data-ach-claim]", b=>{ dispatch({ t:"achClaim", ach:b.dataset.achClaim }, true);
           ctx.toast("🏅 成就達成，貓幣獎勵送出！"); sfx().level && sfx().level(); ctx.burst && ctx.burst(); funSig=""; paint(); });
-        on("[data-del-new]", ()=>{ dispatch({ t:"deliveryNew", seed:Math.floor(Math.random()*100000) }, true);
-          sfx().select && sfx().select(); funSig=""; paint(); });
-        on("[data-del-start]", b=>{ if(delGame) return;
-          const mark = box.querySelector("#stDelMark"), stop = box.querySelector("[data-del-stop]");
-          if(!mark || !stop) return; b.disabled = true; stop.disabled = false;
-          let pos = 0, dir = 1;
-          delGame = { pos:0, timer:setInterval(()=>{ pos += dir*2.2; if(pos>=98){ pos=98; dir=-1; } if(pos<=0){ pos=0; dir=1; }
-            delGame.pos = pos; mark.style.left = pos+"%"; }, 16) };
-          sfx().select && sfx().select(); });
-        on("[data-del-stop]", ()=>{ if(!delGame) return;
-          clearInterval(delGame.timer);
-          const score = Math.max(0, Math.round(100 - Math.abs(delGame.pos-50)*2)); delGame = null;
-          dispatch({ t:"deliveryDone", score }, true);
-          ctx.toast(`🛵 外送完成！小遊戲 ${score} 分，報酬入帳`); sfx().coin && sfx().coin(); ctx.burst && ctx.burst();
-          funSig=""; paint(); });
         on("[data-sign-save]", ()=>{ const inp = box.querySelector("#stSignInput");
           const name = inp ? inp.value.trim().slice(0,16) : ""; if(!name){ ctx.toast("店名不能是空的 🪧"); return; }
           dispatch({ t:"signSet", name }, true); ctx.toast(`🪧 招牌改成「${name}」！`); funSig=""; paint(); });
@@ -1980,7 +1934,7 @@ App.registerGame({
             <div class="stChartBar" style="height:${x.earn?Math.max(5,Math.round(x.earn/maxEarn*104)):3}px"></div>
             <div class="stChartLab">${x.today?"今天":(x.d.getMonth()+1)+"/"+x.d.getDate()+"（"+wd[x.d.getDay()]+"）"}</div>
             <div class="stChartSub">${x.served?x.served+" 位":""}</div></div>`).join("")}</div>
-          <div class="stHint" style="text-align:left">橘色是今天。營收含客人結帳、熟客/外送交單與離線營收；報表從今天開始累積，保留最近 30 天。</div>
+          <div class="stHint" style="text-align:left">橘色是今天。營收含客人結帳、熟客交單與離線營收；報表從今天開始累積，保留最近 30 天。</div>
           <div class="stDexHd">🔥 熱賣排行（累計售出）</div>`
           + (hot.length ? hot.map((x,i)=>`<div class="stHotRow"><span class="e">${x.pr.e}</span>
               <div class="grow"><b>${i+1}. ${x.pr.n}</b><small>營收 $${x.earn.toLocaleString()}</small>
@@ -2152,7 +2106,7 @@ App.registerGame({
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
-      alive = false; stopMusic(); if(delGame) clearInterval(delGame.timer);
+      alive = false; stopMusic();
       if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer);
       if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
       if(store3d){ store3d.unmount(); store3d = null; } flush(); };
