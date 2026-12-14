@@ -1024,118 +1024,956 @@
     function makePlantFurn(variant) {
       var g = new THREE.Group();
       var M = function (c, r) { return mat(c, r == null ? 0.9 : r); };
-      var GREEN = 0x2e7d4f, GREEN2 = 0x35965e, GREEN3 = 0x7fc97f, BROWN = 0x5a4030;
-      function pot(c, rim, w, h) {
-        cyl((w || 0.34) * 0.82, (w || 0.34) * 0.62, h || 0.42, M(c, 0.85), 0, (h || 0.42) / 2, 0, g, 18);
-        cyl(w || 0.34, w || 0.34, 0.09, M(rim, 0.85), 0, (h || 0.42) + 0.02, 0, g, 18);
-        cyl((w || 0.34) * 0.88, (w || 0.34) * 0.88, 0.04, M(0x4a3220, 1), 0, (h || 0.42) + 0.05, 0, g, 18);
-        return (h || 0.42) + 0.07;
+      /* ── 寫實盆栽工具：參數化葉/花瓣曲面、收細枝幹、Canvas 紋理、instancing ──
+         不用球體拼葉團；每款依植物型態（葉形、葉脈、花器、刺/針葉/花序）建模。 */
+      var seed = 987654321;
+      String(variant || 'classic').split('').forEach(function (ch) { seed = (seed * 33 + ch.charCodeAt(0)) >>> 0; });
+      var rnd = function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      var rr = function (a, b) { return a + rnd() * (b - a); };
+      var V3 = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+      var texCache = makePlantFurn._tex || (makePlantFurn._tex = {});
+      function ptex(key, w, h, draw, rx, ry) {
+        if (texCache[key]) return texCache[key];
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        draw(c.getContext('2d'), w, h);
+        var t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1);
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+        texCache[key] = t; return t;
       }
-      function leafBall(x, y, z, r, c) { var m = sph(r, M(c, 0.95), x, y, z, g); m.scale.y = 0.72; return m; }
-      function stem(x, y0, y1, z, c, r) { var m = cyl(r || 0.025, r || 0.025, y1 - y0, M(c || 0x3e7d4f, 0.9), x, (y0 + y1) / 2, z || 0, g); return m; }
-      function flowerHead(x, y, z, r, petal, core) {
-        for (var i = 0; i < 6; i++) { var a = i * Math.PI / 3;
-          sph(r * 0.62, M(petal, 0.8), x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.3, z + Math.sin(a) * r * 0.85, g); }
-        sph(r * 0.55, M(core, 0.8), x, y + r * 0.25, z, g);
+      var soilTex = ptex('soil', 256, 256, function (x, w, h) {
+        x.fillStyle = '#332216'; x.fillRect(0, 0, w, h);
+        var cols = ['#54381f', '#241610', '#6e4c2c', '#7d5f3d', '#3d2817', '#8a7350'];
+        for (var i = 0; i < 6500; i++) {
+          x.fillStyle = cols[Math.floor(rnd() * cols.length)];
+          x.save(); x.translate(rnd() * w, rnd() * h); x.rotate(rnd() * Math.PI);
+          x.fillRect(-2.4, -.8, 2 + rnd() * 5, 1 + rnd() * 2.4); x.restore();
+        }
+        for (var j = 0; j < 260; j++) { x.fillStyle = 'rgba(210,190,160,.5)';
+          x.beginPath(); x.arc(rnd() * w, rnd() * h, .8 + rnd() * 1.8, 0, 7); x.fill(); }
+      }, 3, 3);
+      function potTex(key, base, dark, light, rough) {
+        return ptex('pot-' + key, 256, 192, function (x, w, h) {
+          var gr = x.createLinearGradient(0, 0, 0, h);
+          gr.addColorStop(0, light); gr.addColorStop(.45, base); gr.addColorStop(1, dark);
+          x.fillStyle = gr; x.fillRect(0, 0, w, h);
+          for (var i = 0; i < 46; i++) { // 拉坯橫紋
+            x.strokeStyle = 'rgba(0,0,0,' + (.03 + rnd() * .09) + ')';
+            x.lineWidth = 1 + rnd() * 2; var y = rnd() * h;
+            x.beginPath(); x.moveTo(0, y);
+            x.bezierCurveTo(w * .3, y + rr(-3, 3), w * .7, y + rr(-3, 3), w, y); x.stroke();
+          }
+          for (var j = 0; j < 2400; j++) {
+            x.fillStyle = rnd() > .5 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.16)';
+            x.fillRect(rnd() * w, rnd() * h, 1.3, 1.3);
+          }
+          if (rough) for (var k = 0; k < 90; k++) { // 陶土風化斑
+            x.fillStyle = 'rgba(240,225,205,' + (.04 + rnd() * .1) + ')';
+            x.beginPath(); x.ellipse(rnd() * w, rnd() * h, 4 + rnd() * 16, 2 + rnd() * 6, rnd(), 0, 7); x.fill();
+          }
+        }, 2, 1);
+      }
+      var barkTex2 = ptex('bark2', 256, 256, function (x, w, h) {
+        var gr = x.createLinearGradient(0, 0, w, 0);
+        gr.addColorStop(0, '#4c3524'); gr.addColorStop(.5, '#7d5c3e'); gr.addColorStop(1, '#3d2a1c');
+        x.fillStyle = gr; x.fillRect(0, 0, w, h);
+        for (var i = 0; i < 150; i++) {
+          var px = rnd() * w, py = rnd() * h, len = 24 + rnd() * 90;
+          x.strokeStyle = rnd() > .4 ? 'rgba(24,14,8,.62)' : 'rgba(150,112,76,.45)';
+          x.lineWidth = .8 + rnd() * 3; x.beginPath(); x.moveTo(px, py);
+          x.bezierCurveTo(px + rr(-7, 7), py + len * .35, px + rr(-9, 9), py + len * .7, px + rr(-6, 6), py + len);
+          x.stroke();
+        }
+        for (var j = 0; j < 900; j++) { x.fillStyle = rnd() > .5 ? 'rgba(230,200,160,.12)' : 'rgba(0,0,0,.2)';
+          x.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
+      }, 2, 2);
+      var woodTex2 = ptex('wood2', 256, 256, function (x, w, h) {
+        x.fillStyle = '#8a5f38'; x.fillRect(0, 0, w, h);
+        for (var i = 0; i < 90; i++) {
+          x.strokeStyle = 'rgba(' + (rnd() > .5 ? '58,36,18' : '190,140,90') + ',' + (.12 + rnd() * .25) + ')';
+          x.lineWidth = .8 + rnd() * 2.4; var y = rnd() * h;
+          x.beginPath(); x.moveTo(0, y);
+          x.bezierCurveTo(w * .3, y + rr(-5, 5), w * .7, y + rr(-5, 5), w, y + rr(-3, 3)); x.stroke();
+        }
+      }, 1, 1);
+      function leafTex(key, base, tip, vein, pattern) {
+        return ptex('leaf-' + key, 128, 192, function (x, w, h) {
+          var gr = x.createLinearGradient(0, h, 0, 0);
+          gr.addColorStop(0, base); gr.addColorStop(1, tip);
+          x.fillStyle = gr; x.fillRect(0, 0, w, h);
+          if (pattern === 'variegated') for (var i = 0; i < 42; i++) {
+            x.fillStyle = 'rgba(238,230,160,' + (.25 + rnd() * .5) + ')';
+            x.beginPath(); x.ellipse(rnd() * w, rnd() * h, 4 + rnd() * 17, 3 + rnd() * 10, rnd() * 3, 0, 7); x.fill();
+          }
+          if (pattern === 'spots') for (var s = 0; s < 130; s++) {
+            x.fillStyle = 'rgba(255,255,255,' + (.1 + rnd() * .3) + ')';
+            x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 3.4, 0, 7); x.fill();
+          }
+          x.strokeStyle = vein; x.lineWidth = 3.4;
+          x.beginPath(); x.moveTo(w / 2, h); x.quadraticCurveTo(w / 2 + 3, h / 2, w / 2, 0); x.stroke();
+          x.lineWidth = 1.1;
+          if (pattern === 'parallel') {
+            for (var p = -5; p <= 5; p++) { if (!p) continue;
+              x.strokeStyle = 'rgba(230,245,210,.34)'; x.beginPath();
+              x.moveTo(w / 2 + p * 3, h); x.quadraticCurveTo(w / 2 + p * 10, h / 2, w / 2 + p * 4, 0); x.stroke(); }
+          } else {
+            for (var v = 1; v < 11; v++) {
+              var y = h - v * h / 11;
+              x.strokeStyle = 'rgba(232,246,214,.4)'; x.beginPath();
+              x.moveTo(w / 2, y); x.quadraticCurveTo(w * .28, y - 12, 3, y - 26);
+              x.moveTo(w / 2, y); x.quadraticCurveTo(w * .72, y - 12, w - 3, y - 26); x.stroke();
+            }
+          }
+          for (var n = 0; n < 700; n++) { x.fillStyle = rnd() > .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.09)';
+            x.fillRect(rnd() * w, rnd() * h, 1.2, 1.2); }
+        });
+      }
+      function petalTex2(key, base, tip, vein) {
+        return ptex('petal-' + key, 128, 192, function (x, w, h) {
+          var gr = x.createLinearGradient(0, h, 0, 0);
+          gr.addColorStop(0, base); gr.addColorStop(.55, tip); gr.addColorStop(1, tip);
+          x.fillStyle = gr; x.fillRect(0, 0, w, h);
+          for (var i = -7; i <= 7; i++) {
+            x.strokeStyle = vein; x.globalAlpha = i === 0 ? .42 : .18; x.lineWidth = i === 0 ? 2.2 : 1;
+            x.beginPath(); x.moveTo(w / 2, h);
+            x.quadraticCurveTo(w / 2 + i * 5, h * .55, w / 2 + i * 9, 3); x.stroke();
+          }
+          x.globalAlpha = 1;
+          for (var j = 0; j < 420; j++) { x.fillStyle = 'rgba(255,255,255,.13)';
+            x.fillRect(rnd() * w, rnd() * h, 1.2, 1.2); }
+        });
+      }
+      function leafMat(key, base, tip, pattern, rough) {
+        return new THREE.MeshStandardMaterial({ map: leafTex(key, base, tip, 'rgba(235,248,218,.75)', pattern),
+          roughness: rough == null ? .62 : rough, side: THREE.DoubleSide });
+      }
+      function petalMat(key, base, tip, vein) {
+        return new THREE.MeshStandardMaterial({ map: petalTex2(key, base, tip, vein || 'rgba(160,60,90,1)'),
+          roughness: .74, side: THREE.DoubleSide });
+      }
+      /* 葉/花瓣參數曲面：沿 +Y 生長，寬度剖面、V 折、捲曲、鋸齒依種類不同 */
+      function bladeGeo(kind) {
+        var rows = 13, cols = 9, pos = [], uv = [], idx = [];
+        for (var iy = 0; iy < rows; iy++) {
+          var v = iy / (rows - 1), width;
+          if (kind === 'heart') width = Math.pow(Math.sin(Math.PI * (.16 + .78 * v)), .62) * (1 - .22 * v);
+          else if (kind === 'lance') width = Math.pow(Math.sin(Math.PI * (.05 + .9 * v)), .9);
+          else if (kind === 'strap') width = (.72 + .28 * Math.sin(Math.PI * Math.min(1, v * 1.15))) * (1 - Math.pow(Math.max(0, v - .78) / .22, 2) * .92);
+          else if (kind === 'grass') width = (1 - v * .88) * (.55 + .45 * Math.sin(Math.PI * Math.min(1, v * 2)));
+          else if (kind === 'petal') width = Math.pow(Math.sin(Math.PI * (.08 + .86 * v)), .66);
+          else if (kind === 'petalLong') width = Math.pow(Math.sin(Math.PI * (.04 + .92 * v)), 1.05);
+          else if (kind === 'needle') width = (1 - v * .94);
+          else width = Math.pow(Math.sin(Math.PI * (.07 + .88 * v)), .74); // oval
+          if (kind === 'serrated') width *= 1 + .07 * Math.sin(v * 72);
+          for (var ix = 0; ix < cols; ix++) {
+            var u = ix / (cols - 1) * 2 - 1;
+            var fold = kind === 'grass' || kind === 'strap' ? .3 : .17;
+            var zz = fold * Math.abs(u) * width - .26 * v * v
+              + .035 * Math.sin(v * 11 + u * 2.4) + (kind === 'petal' ? .12 * u * u : 0);
+            var yy = v;
+            if (kind === 'heart') yy -= .1 * Math.pow(1 - Math.abs(u), 2) * Math.max(0, 1 - v * 4);
+            pos.push(u * .5 * width, yy, zz);
+            uv.push((u + 1) / 2, v);
+          }
+        }
+        for (var y = 0; y < rows - 1; y++) for (var x2 = 0; x2 < cols - 1; x2++) {
+          var a = y * cols + x2, b = a + cols;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+      }
+      var GEO = {};
+      ['oval', 'heart', 'lance', 'strap', 'grass', 'petal', 'petalLong', 'needle', 'serrated'].forEach(function (k) { GEO[k] = bladeGeo(k); });
+      /* 厚葉（多肉/蘭花葉）：橢圓截面沿長度收細、尖端上翹、背面龍骨 */
+      function thickLeafGeo() {
+        var rings = 12, radial = 10, pos = [], uv = [], idx = [];
+        for (var i = 0; i <= rings; i++) {
+          var v = i / rings;
+          var wdt = .5 * Math.pow(Math.sin(Math.PI * (.1 + .86 * v)), .72);
+          var th = .16 * Math.pow(Math.sin(Math.PI * (.12 + .8 * v)), .8);
+          var cy = v, cz = .1 * v * v;
+          for (var j = 0; j <= radial; j++) {
+            var a = j / radial * Math.PI * 2;
+            var px = Math.cos(a) * wdt;
+            var pz = Math.sin(a) * th + cz - (Math.sin(a) < 0 ? .035 * (1 - Math.abs(Math.cos(a))) : 0);
+            pos.push(px, cy, pz); uv.push(j / radial, v);
+          }
+        }
+        for (var y = 0; y < rings; y++) for (var x2 = 0; x2 < radial; x2++) {
+          var a2 = y * (radial + 1) + x2, b2 = a2 + radial + 1;
+          idx.push(a2, b2, a2 + 1, b2, b2 + 1, a2 + 1);
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+      }
+      GEO.thick = thickLeafGeo();
+      GEO.bud = new THREE.LatheGeometry([
+        new THREE.Vector2(.04, -.5), new THREE.Vector2(.55, -.36), new THREE.Vector2(.92, -.08),
+        new THREE.Vector2(.78, .24), new THREE.Vector2(.34, .46), new THREE.Vector2(.05, .55)], 11);
+      GEO.spine = new THREE.ConeGeometry(.16, 1, 5); GEO.spine.translate(0, .5, 0);
+      GEO.needleSolid = new THREE.ConeGeometry(.14, 1, 5); GEO.needleSolid.translate(0, .5, 0);
+      GEO.pebble = new THREE.DodecahedronGeometry(1, 0);
+      GEO.floret = new THREE.CylinderGeometry(.72, 1, 1, 6); GEO.floret.translate(0, .5, 0);
+      var instGroups = [];
+      function inst(geo, material, matrix, shadow) {
+        for (var i = 0; i < instGroups.length; i++)
+          if (instGroups[i].geo === geo && instGroups[i].mat === material) { instGroups[i].mats.push(matrix); return; }
+        instGroups.push({ geo: geo, mat: material, mats: [matrix], shadow: shadow !== false });
+      }
+      function flushInst() {
+        instGroups.forEach(function (grp) {
+          var im = new THREE.InstancedMesh(grp.geo, grp.mat, grp.mats.length);
+          grp.mats.forEach(function (m, i) { im.setMatrixAt(i, m); });
+          im.instanceMatrix.needsUpdate = true;
+          im.castShadow = grp.shadow; im.receiveShadow = true; g.add(im);
+        });
+        instGroups = [];
+      }
+      function basisM(origin, xA, yA, zA, sx, sy, sz) {
+        var m = new THREE.Matrix4().makeBasis(
+          xA.clone().multiplyScalar(sx), yA.clone().multiplyScalar(sy), zA.clone().multiplyScalar(sz));
+        m.setPosition(origin); return m;
+      }
+      /* 把葉片（+Y）對齊 dir，葉面法線朝 normalHint */
+      function leafAt(geo, material, origin, dir, normalHint, w, l, thick) {
+        var yA = dir.clone().normalize();
+        var zA = normalHint.clone().sub(yA.clone().multiplyScalar(normalHint.dot(yA)));
+        if (zA.lengthSq() < .001) zA = V3(0, 0, 1).sub(yA.clone().multiplyScalar(yA.z));
+        zA.normalize();
+        var xA = V3(0, 0, 0).crossVectors(yA, zA).normalize();
+        inst(geo, material, basisM(origin, xA, yA, zA, w, l, thick == null ? l : thick));
+      }
+      function tubeM(a, b, radius) {
+        var dir = b.clone().sub(a), len = dir.length(); dir.normalize();
+        var helper = Math.abs(dir.y) > .9 ? V3(1, 0, 0) : V3(0, 1, 0);
+        var xA = V3(0, 0, 0).crossVectors(helper, dir).normalize();
+        var zA = V3(0, 0, 0).crossVectors(xA, dir).normalize();
+        return basisM(a.clone().add(b).multiplyScalar(.5), xA, dir, zA, radius, len, radius);
+      }
+      /* 沿曲線收細的枝幹/莖/藤（截面微橢圓＋噪聲） */
+      function stemTube(pts, r0, r1, material, radial, segs) {
+        var curve = new THREE.CatmullRomCurve3(pts.map(function (p) { return V3(p[0], p[1], p[2]); }));
+        radial = radial || 8; segs = segs || 12;
+        var frames = curve.computeFrenetFrames(segs, false);
+        var pos = [], uv = [], idx = [];
+        for (var i = 0; i <= segs; i++) {
+          var t = i / segs, c = curve.getPointAt(t);
+          var baseR = r0 + (r1 - r0) * Math.pow(t, .85);
+          for (var j = 0; j <= radial; j++) {
+            var a = j / radial * Math.PI * 2;
+            var rad = baseR * (1 + .06 * Math.sin(a * 3 + t * 15));
+            var off = frames.normals[i].clone().multiplyScalar(Math.cos(a) * rad)
+              .add(frames.binormals[i].clone().multiplyScalar(Math.sin(a) * rad * .92));
+            pos.push(c.x + off.x, c.y + off.y, c.z + off.z);
+            uv.push(j / radial * 2, t * Math.max(1, curve.getLength() * 2));
+          }
+        }
+        for (var y = 0; y < segs; y++) for (var x2 = 0; x2 < radial; x2++) {
+          var a2 = y * (radial + 1) + x2, b2 = a2 + radial + 1;
+          idx.push(a2, b2, a2 + 1, b2, b2 + 1, a2 + 1);
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals();
+        var mesh = new THREE.Mesh(geo, material);
+        mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); return curve;
+      }
+      var barkMat2 = new THREE.MeshStandardMaterial({ map: barkTex2, bumpMap: barkTex2, bumpScale: .5, roughness: .96 });
+      var stemGreen = new THREE.MeshStandardMaterial({ color: 0x4a7d46, roughness: .82 });
+      var stemPale = new THREE.MeshStandardMaterial({ color: 0x7d9a68, roughness: .85 });
+      /* 寫實花盆：lathe 剖面（外壁→盆沿→內壁）、底盤、起伏土面、礫石 */
+      function potReal(o) {
+        o = o || {};
+        var R = o.r || .36, H = o.h || .44, yBase = o.y || 0;
+        var matPot = new THREE.MeshStandardMaterial({
+          map: potTex(o.key || 'terra', o.base || '#b96f45', o.dark || '#8a4f30', o.light || '#d99a68', o.rough),
+          bumpMap: potTex(o.key || 'terra', o.base || '#b96f45', o.dark || '#8a4f30', o.light || '#d99a68', o.rough),
+          bumpScale: .06, roughness: o.gloss ? .42 : .88 });
+        if (o.saucer !== false) {
+          var saucer = new THREE.Mesh(new THREE.LatheGeometry([
+            new THREE.Vector2(.01, 0), new THREE.Vector2(R * .78, 0), new THREE.Vector2(R * 1.02, .035),
+            new THREE.Vector2(R * 1.12, .085), new THREE.Vector2(R * 1.06, .1), new THREE.Vector2(R * .8, .055),
+            new THREE.Vector2(.01, .045)], 36), matPot);
+          saucer.position.y = yBase; saucer.castShadow = true; saucer.receiveShadow = true; g.add(saucer);
+          yBase += .055;
+        }
+        var belly = o.belly || .82;
+        var prof = [
+          new THREE.Vector2(.01, 0), new THREE.Vector2(R * .62, 0), new THREE.Vector2(R * .68, .03),
+          new THREE.Vector2(R * belly, H * .42), new THREE.Vector2(R * .94, H * .78),
+          new THREE.Vector2(R * .97, H * .86), new THREE.Vector2(R * 1.08, H * .9),
+          new THREE.Vector2(R * 1.08, H), new THREE.Vector2(R * .94, H),
+          new THREE.Vector2(R * .9, H * .88), new THREE.Vector2(R * .86, H * .8)];
+        var potMesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), matPot);
+        potMesh.position.y = yBase; potMesh.castShadow = true; potMesh.receiveShadow = true; g.add(potMesh);
+        var soilY = yBase + H * .84;
+        var soilGeo = new THREE.CircleGeometry(R * .88, 36, 0, Math.PI * 2);
+        var sp = soilGeo.attributes.position;
+        for (var i = 0; i < sp.count; i++) {
+          var sx = sp.getX(i), sy = sp.getY(i);
+          var d = Math.hypot(sx, sy) / (R * .88);
+          sp.setZ(i, (1 - d * d) * .028 + (rnd() - .5) * .014);
+        }
+        soilGeo.computeVertexNormals();
+        var soil = new THREE.Mesh(soilGeo, new THREE.MeshStandardMaterial({
+          map: o.mediumTex || soilTex, bumpMap: o.mediumTex || soilTex, bumpScale: .16, roughness: 1 }));
+        soil.rotation.x = -Math.PI / 2; soil.position.y = soilY;
+        soil.receiveShadow = true; g.add(soil);
+        if (o.pebbles) {
+          var pebMats = [M(0xb9a88f, .95), M(0x8d7d68, .95), M(0xd8cbb2, .95)];
+          for (var p = 0; p < o.pebbles; p++) {
+            var pa = rnd() * Math.PI * 2, pr = Math.sqrt(rnd()) * R * .78;
+            var s = rr(.016, .04);
+            var m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3));
+            m.scale(V3(s * rr(1, 1.7), s * .55, s));
+            m.setPosition(Math.cos(pa) * pr, soilY + .018, Math.sin(pa) * pr);
+            inst(GEO.pebble, pebMats[p % 3], m, false);
+          }
+        }
+        return soilY + .02;
+      }
+      function rockAt(x, y, z, s, c) {
+        var geo = new THREE.DodecahedronGeometry(s, 1);
+        var pa = geo.attributes.position;
+        for (var i = 0; i < pa.count; i++) {
+          var vx = pa.getX(i), vy = pa.getY(i), vz = pa.getZ(i);
+          var n = 1 + .18 * Math.sin(vx * 29 + vy * 17) + .11 * Math.cos(vz * 33 - vx * 11);
+          pa.setXYZ(i, vx * n * 1.2, vy * n * .52, vz * n * .85);
+        }
+        geo.computeVertexNormals();
+        var rock = new THREE.Mesh(geo, M(c || 0x7d8894, .97));
+        rock.position.set(x, y, z); rock.rotation.set(rnd(), rnd() * 3, rnd() * .6);
+        rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
+      }
+      function mossPatch(x, y, z, r) {
+        var mossTex = ptex('moss', 128, 128, function (cx, w, h) {
+          cx.fillStyle = '#2c4c2e'; cx.fillRect(0, 0, w, h);
+          for (var i = 0; i < 3000; i++) {
+            cx.strokeStyle = ['#4d7d42', '#6b9a52', '#24452a', '#86ad63'][Math.floor(rnd() * 4)];
+            var px = rnd() * w, py = rnd() * h;
+            cx.beginPath(); cx.moveTo(px, py); cx.lineTo(px + rr(-2, 2), py - 2 - rnd() * 4); cx.stroke();
+          }
+        }, 2, 2);
+        var pos = [0, .02, 0], uv = [.5, .5], idx = [], ring = 14;
+        for (var i = 0; i < ring; i++) {
+          var a = i / ring * Math.PI * 2, rad = r * rr(.68, 1.12);
+          pos.push(Math.cos(a) * rad, rnd() * .014, Math.sin(a) * rad * .7);
+          uv.push(.5 + Math.cos(a) * .5, .5 + Math.sin(a) * .5);
+        }
+        for (var j = 0; j < ring; j++) idx.push(0, 1 + j, 1 + (j + 1) % ring);
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals();
+        var mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+          map: mossTex, color: 0xb4c2a8, bumpMap: mossTex, bumpScale: .2, roughness: 1, side: THREE.DoubleSide }));
+        mesh.position.set(x, y, z); mesh.receiveShadow = true; g.add(mesh);
+      }
+      /* 花：花瓣環＋花心/雄蕊（依種類參數） */
+      function flowerAt(center, normal, size, petalMaterial, opts) {
+        opts = opts || {};
+        var n = normal.clone().normalize();
+        var helper = Math.abs(n.y) > .88 ? V3(1, 0, 0) : V3(0, 1, 0);
+        var tan = V3(0, 0, 0).crossVectors(helper, n).normalize();
+        var bit = V3(0, 0, 0).crossVectors(n, tan).normalize();
+        var petals = opts.petals || 6, spin = rnd() * Math.PI * 2;
+        for (var i = 0; i < petals; i++) {
+          var a = spin + i * Math.PI * 2 / petals;
+          var radial = tan.clone().multiplyScalar(Math.cos(a)).add(bit.clone().multiplyScalar(Math.sin(a))).normalize();
+          var dir = radial.clone().multiplyScalar(Math.cos(opts.cup || .28))
+            .add(n.clone().multiplyScalar(Math.sin(opts.cup || .28))).normalize();
+          leafAt(opts.geo || GEO.petal, petalMaterial,
+            center.clone().add(radial.clone().multiplyScalar(size * .07)), dir, n,
+            size * (opts.petalW || .72), size, size);
+        }
+        if (opts.core) {
+          var core = new THREE.Mesh(GEO.bud, opts.core);
+          core.position.copy(center).add(n.clone().multiplyScalar(size * .1));
+          core.scale.set(size * .3, size * .42, size * .3);
+          core.quaternion.setFromUnitVectors(V3(0, 1, 0), n);
+          core.castShadow = true; g.add(core);
+        }
+        if (opts.stamens) {
+          var filMat = M(opts.filament || 0xf7e8c8, .8), anthMat = M(opts.anther || 0xd98a2e, .75);
+          for (var s = 0; s < opts.stamens; s++) {
+            var sa = rnd() * Math.PI * 2, sr = size * rr(.05, .2);
+            var base = center.clone().add(tan.clone().multiplyScalar(Math.cos(sa) * sr))
+              .add(bit.clone().multiplyScalar(Math.sin(sa) * sr)).add(n.clone().multiplyScalar(size * .06));
+            var dir2 = n.clone().add(tan.clone().multiplyScalar(Math.cos(sa) * .4))
+              .add(bit.clone().multiplyScalar(Math.sin(sa) * .4)).normalize();
+            var tip = base.clone().add(dir2.clone().multiplyScalar(size * rr(.3, .48)));
+            inst(GEO.floret, filMat, tubeM(base, tip, .0022), false);
+            var ah = Math.abs(dir2.y) > .9 ? V3(1, 0, 0) : V3(0, 1, 0);
+            var ax = V3(0, 0, 0).crossVectors(ah, dir2).normalize();
+            var az = V3(0, 0, 0).crossVectors(ax, dir2).normalize();
+            inst(GEO.bud, anthMat, basisM(tip, ax, dir2, az, size * .055, size * .13, size * .055), false);
+          }
+        }
       }
       switch (variant) {
-        case 'succulent': { var y0 = pot(0xe8a2b4, 0xc97a92, 0.36, 0.34);
-          [0.3, 0.21, 0.12].forEach(function (rr, k) {
-            for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4 + k * 0.4;
-              var lf = sph(0.11 - k * 0.02, M([GREEN3, GREEN2, 0xa8d8a8][k], 0.9), Math.cos(a) * rr, y0 + 0.05 + k * 0.07, Math.sin(a) * rr, g);
-              lf.scale.set(1.5, 0.55, 0.8); lf.rotation.y = -a; } });
+        case 'succulent': { // 石蓮花：厚葉蓮座（葉尖粉紅）、礫石面、粉色釉盆
+          var y0 = potReal({ key: 'pinkglaze', base: '#d98aa4', dark: '#b46584', light: '#f2c2d2',
+            r: .37, h: .34, gloss: true, pebbles: 90 });
+          var sucMats = [leafMat('suc1', '#5f9a7d', '#a8c8a8', 'spots', .58),
+                         leafMat('suc2', '#6fae8d', '#c2d8b4', 'spots', .58),
+                         leafMat('suc3', '#7fb894', '#d8c8b8', 'spots', .55)];
+          var sucTip = petalMat('suctip', '#c97a92', '#f2a8bc');
+          [[14, .34, .46, .42], [11, .24, .38, .68], [8, .15, .3, .95], [5, .06, .2, 1.2]].forEach(function (ring, ri) {
+            for (var i = 0; i < ring[0]; i++) {
+              var a = i / ring[0] * Math.PI * 2 + ri * .42 + rr(-.06, .06);
+              var dir = V3(Math.cos(a) * Math.cos(ring[3] - .5), Math.sin(ring[3] - .5) + .32, Math.sin(a) * Math.cos(ring[3] - .5)).normalize();
+              var origin = V3(Math.cos(a) * ring[1] * .35, y0 + .015 + ri * .045, Math.sin(a) * ring[1] * .35);
+              leafAt(GEO.thick, sucMats[ri % 3], origin, dir, V3(0, 1, 0), ring[2] * .66, ring[2], ring[2] * .6);
+              // 葉尖小刺（粉紅 mucro）
+              var tipP = origin.clone().add(dir.clone().multiplyScalar(ring[2] * .97));
+              tipP.y += ring[2] * .08;
+              leafAt(GEO.spine, sucTip, tipP, dir.clone().add(V3(0, .45, 0)), V3(0, 1, 0), .018, .045, .018);
+            }
+          });
+          // 側芽小蓮座
+          for (var si2 = 0; si2 < 7; si2++) {
+            var sa2 = si2 / 7 * Math.PI * 2 + .4;
+            leafAt(GEO.thick, sucMats[1], V3(.24, y0 + .01, .16),
+              V3(Math.cos(sa2) * .8, .55, Math.sin(sa2) * .8), V3(0, 1, 0), .07, .13, .07);
+          }
           break; }
-        case 'cactus': { var y1 = pot(0xc98d5a, 0xa96f3f, 0.34, 0.38);
-          cyl(0.15, 0.17, 0.85, M(0x3e9e5f, 0.85), 0, y1 + 0.42, 0, g, 16);
-          sph(0.15, M(0x3e9e5f, 0.85), 0, y1 + 0.85, 0, g);
-          [[-0.3, 0.45], [0.3, 0.62]].forEach(function (arm) {
-            var h = cyl(0.07, 0.07, 0.3, M(0x57b878, 0.85), arm[0] * 0.72, y1 + arm[1], 0, g);
-            h.rotation.z = Math.PI / 2;
-            cyl(0.08, 0.08, 0.42, M(0x57b878, 0.85), arm[0], y1 + arm[1] + 0.18, 0, g, 14);
-            sph(0.08, M(0x57b878, 0.85), arm[0], y1 + arm[1] + 0.39, 0, g); });
-          flowerHead(0, y1 + 1.02, 0, 0.09, 0xf78fb0, 0xffd166);
+        case 'cactus': { // 柱狀仙人掌：稜紋表皮、刺座與放射刺、彎曲側臂、頂花
+          var y1 = potReal({ key: 'terra', r: .35, h: .4, rough: true, pebbles: 55 });
+          var cactusTex = ptex('cactus', 256, 256, function (x, w, h) {
+            for (var i = 0; i < 14; i++) {
+              var gr = x.createLinearGradient(i * w / 14, 0, (i + 1) * w / 14, 0);
+              gr.addColorStop(0, '#2c6e44'); gr.addColorStop(.5, '#4da368'); gr.addColorStop(1, '#265c3a');
+              x.fillStyle = gr; x.fillRect(i * w / 14, 0, w / 14 + 1, h);
+            }
+            for (var j = 0; j < 1600; j++) { x.fillStyle = rnd() > .5 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.12)';
+              x.fillRect(rnd() * w, rnd() * h, 1.4, 1.4); }
+          }, 1, 2);
+          var cactusMat = new THREE.MeshStandardMaterial({ map: cactusTex, bumpMap: cactusTex, bumpScale: .35, roughness: .72 });
+          var spineMat = M(0xf3e6c8, .85), areoleMat = M(0xe8dcc0, .95);
+          function ribbedColumn(pts, r0, r1) {
+            var curve = stemTube(pts, r0, r1, cactusMat, 28, 16);
+            // 稜上刺座＋放射刺（沿曲線取樣）
+            var len = curve.getLength(), steps = Math.max(5, Math.floor(len / .13));
+            for (var s = 1; s <= steps; s++) {
+              var t = s / (steps + .5), c = curve.getPointAt(t), tan = curve.getTangentAt(t);
+              var rad = r0 + (r1 - r0) * t;
+              for (var k = 0; k < 10; k++) {
+                var a = k / 10 * Math.PI * 2 + .18;
+                var helper = Math.abs(tan.y) > .9 ? V3(1, 0, 0) : V3(0, 1, 0);
+                var bx = V3(0, 0, 0).crossVectors(helper, tan).normalize();
+                var bz = V3(0, 0, 0).crossVectors(bx, tan).normalize();
+                var out = bx.clone().multiplyScalar(Math.cos(a)).add(bz.clone().multiplyScalar(Math.sin(a))).normalize();
+                if (out.z < -.55 && rnd() > .4) continue; // 背面少一點，省效能
+                var base = c.clone().add(out.clone().multiplyScalar(rad * .97));
+                inst(GEO.pebble, areoleMat, basisM(base, bx, tan, bz, .014, .01, .014), false);
+                for (var sp = 0; sp < 4; sp++) {
+                  var sd = out.clone().add(tan.clone().multiplyScalar(rr(-.55, .55)))
+                    .add(bx.clone().multiplyScalar(rr(-.4, .4))).normalize();
+                  leafAt(GEO.spine, spineMat, base, sd, tan, .0075, rr(.05, .085), .0075);
+                }
+              }
+            }
+            return curve;
+          }
+          ribbedColumn([[0, y1 - .04, 0], [.01, y1 + .42, 0], [-.01, y1 + .82, .01], [0, y1 + 1.08, 0]], .165, .125);
+          ribbedColumn([[-.12, y1 + .38, .02], [-.3, y1 + .42, .03], [-.37, y1 + .62, .03], [-.37, y1 + .88, .03]], .085, .07);
+          ribbedColumn([[.12, y1 + .58, -.02], [.29, y1 + .63, -.02], [.36, y1 + .84, -.02], [.36, y1 + 1.06, -.02]], .08, .065);
+          // 頂端花：多層尖瓣＋黃色雄蕊
+          flowerAt(V3(0, y1 + 1.1, .02), V3(.15, .75, .65), .15,
+            petalMat('cactusfl', '#e85d8a', '#f9a8c0'), { petals: 9, geo: GEO.petalLong, cup: .55, petalW: .5,
+              core: M(0xf7d774, .8), stamens: 12, anther: 0xf2b83c });
+          flowerAt(V3(.36, y1 + 1.08, .02), V3(.3, .7, .65), .1,
+            petalMat('cactusfl', '#e85d8a', '#f9a8c0'), { petals: 8, geo: GEO.petalLong, cup: .6, petalW: .5, core: M(0xf7d774, .8) });
           break; }
-        case 'catgrass': { var y2 = pot(0xf9c6d4, 0xf78fb0, 0.36, 0.4);
-          for (var i2 = 0; i2 < 11; i2++) { var gx = -0.2 + (i2 % 6) * 0.08, gz = -0.14 + Math.floor(i2 / 6) * 0.22;
-            var blade = cone(0.028, 0.72 + (i2 % 3) * 0.14, M(i2 % 2 ? GREEN2 : GREEN3, 0.9), gx, y2 + 0.38, gz, g, 6);
-            blade.rotation.z = (i2 % 5 - 2) * 0.14; }
-          var paw = sph(0.09, M(0xf0708d, 0.8), 0, 0.2, 0.3, g); paw.scale.set(1.25, 0.9, 0.4);
-          [-0.13, -0.045, 0.045, 0.13].forEach(function (dx) { sph(0.038, M(0xf0708d, 0.8), dx, 0.31, 0.3, g); });
+        case 'catgrass': { // 貓草：細長彎垂葉片叢、粉盆肉球浮雕
+          var y2 = potReal({ key: 'catpink', base: '#f2a8bc', dark: '#d97d9a', light: '#fbd3de',
+            r: .37, h: .4, gloss: true, pebbles: 26 });
+          var grassMats = [leafMat('grass1', '#3e8b4f', '#8fce7a', 'parallel', .7),
+                           leafMat('grass2', '#57a75e', '#b4e09a', 'parallel', .7),
+                           leafMat('grass3', '#2e7d46', '#6fbc6e', 'parallel', .72)];
+          for (var i2 = 0; i2 < 95; i2++) {
+            var ga = rnd() * Math.PI * 2, gr2 = Math.sqrt(rnd()) * .24;
+            var gx = Math.cos(ga) * gr2, gz = Math.sin(ga) * gr2;
+            var lean = .18 + gr2 * 1.5 + rnd() * .35;
+            var dir = V3(Math.cos(ga) * Math.sin(lean), Math.cos(lean), Math.sin(ga) * Math.sin(lean)).normalize();
+            leafAt(GEO.grass, grassMats[i2 % 3], V3(gx, y2, gz), dir,
+              V3(Math.cos(ga + 1.57), .25, Math.sin(ga + 1.57)), rr(.035, .055), rr(.62, 1.05), .3);
+          }
+          // 肉球浮雕（扁橢圓貼盆面）
+          var pawMat = M(0xe85d8a, .55);
+          var paw = new THREE.Mesh(GEO.bud, pawMat);
+          paw.position.set(0, y2 - .17, .335); paw.scale.set(.1, .085, .035); g.add(paw);
+          [-.13, -.045, .045, .13].forEach(function (dx, di) {
+            var toe = new THREE.Mesh(GEO.bud, pawMat);
+            toe.position.set(dx, y2 - .075 + (di === 1 || di === 2 ? .018 : 0), .325 - Math.abs(dx) * .12);
+            toe.scale.set(.042, .055, .028); toe.rotation.z = -dx * 1.4; g.add(toe);
+          });
           break; }
-        case 'sunflower': { var y3 = pot(0xd98a5a, 0xb96f3f);
-          stem(0, y3, y3 + 0.85, 0, 0x3e7d4f, 0.035);
-          leafBall(-0.22, y3 + 0.4, 0, 0.17, GREEN2); leafBall(0.22, y3 + 0.58, 0, 0.15, GREEN);
-          for (var i3 = 0; i3 < 12; i3++) { var a3 = i3 * Math.PI / 6;
-            var pt = sph(0.09, M(0xffcf3f, 0.8), Math.cos(a3) * 0.27, y3 + 1.0 + Math.sin(a3) * 0.27, 0.02, g);
-            pt.scale.set(1.5, 0.6, 0.35); pt.rotation.z = a3; }
-          var disk = cyl(0.19, 0.19, 0.07, M(0x8a5a2e, 0.9), 0, y3 + 1.0, 0.05, g, 20); disk.rotation.x = Math.PI / 2;
+        case 'sunflower': { // 向日葵：毛莖、心形鋸齒葉、舌狀花＋管狀花盤（螺旋籽）
+          var y3 = potReal({ key: 'terra', r: .37, h: .44, rough: true, pebbles: 40 });
+          var sunStemTex = ptex('sunstem', 128, 256, function (x, w, h) {
+            x.fillStyle = '#4a7d46'; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 2200; i++) { x.strokeStyle = 'rgba(230,240,200,' + (.15 + rnd() * .4) + ')';
+              var px = rnd() * w, py = rnd() * h;
+              x.beginPath(); x.moveTo(px, py); x.lineTo(px + rr(-4, 4), py - 3 - rnd() * 5); x.stroke(); }
+          }, 2, 3);
+          var sunStemMat = new THREE.MeshStandardMaterial({ map: sunStemTex, bumpMap: sunStemTex, bumpScale: .3, roughness: .9 });
+          stemTube([[0, y3 - .03, 0], [.03, y3 + .42, .01], [-.02, y3 + .8, 0], [0, y3 + 1.02, .03]], .042, .03, sunStemMat, 10, 16);
+          var sunLeaf = leafMat('sunleaf', '#2e6b3a', '#5da354', 'serrated', .78);
+          [[-.3, .34, .5], [.3, .52, -.4], [-.26, .7, .9], [.24, .84, -.8]].forEach(function (lp) {
+            var base = V3(lp[0] * .12, y3 + lp[1], 0);
+            var tip = V3(lp[0], y3 + lp[1] + .1, .1);
+            stemTube([[base.x, base.y, base.z], [(base.x + tip.x) / 2, base.y + .07, .05], [tip.x, tip.y, tip.z]],
+              .016, .01, stemGreen, 7, 8);
+            leafAt(GEO.serrated, sunLeaf, tip,
+              V3(lp[0] * 1.4, .32, .55), V3(lp[0] * .4, .8, .75), .42, .5, .3);
+          });
+          var headC = V3(0, y3 + 1.14, .1), headN = V3(.06, .32, .95).normalize();
+          var helper = V3(0, 1, 0);
+          var tan = V3(0, 0, 0).crossVectors(helper, headN).normalize();
+          var bit = V3(0, 0, 0).crossVectors(headN, tan).normalize();
+          // 總苞（綠色苞片兩圈）
+          var bractMat = leafMat('bract', '#2e6b3a', '#4d8a4a', null, .8);
+          for (var bi = 0; bi < 22; bi++) {
+            var ba = bi / 22 * Math.PI * 2;
+            var brad = tan.clone().multiplyScalar(Math.cos(ba)).add(bit.clone().multiplyScalar(Math.sin(ba))).normalize();
+            leafAt(GEO.lance, bractMat, headC.clone().sub(headN.clone().multiplyScalar(.05))
+              .add(brad.clone().multiplyScalar(.13)),
+              brad.clone().multiplyScalar(.85).sub(headN.clone().multiplyScalar(.45)), headN, .09, .2, .1);
+          }
+          // 舌狀花兩圈
+          var rayMats = [petalMat('sunray1', '#e89a1e', '#ffcf3f'), petalMat('sunray2', '#f2b83c', '#ffe27a')];
+          [[26, .4, .16], [20, .33, .3]].forEach(function (ring, ri) {
+            for (var i = 0; i < ring[0]; i++) {
+              var a = i / ring[0] * Math.PI * 2 + ri * .16 + rr(-.03, .03);
+              var radial = tan.clone().multiplyScalar(Math.cos(a)).add(bit.clone().multiplyScalar(Math.sin(a))).normalize();
+              var dir = radial.clone().multiplyScalar(Math.cos(ring[2]))
+                .add(headN.clone().multiplyScalar(Math.sin(ring[2]))).normalize();
+              leafAt(GEO.petalLong, rayMats[(i + ri) % 2],
+                headC.clone().add(radial.clone().multiplyScalar(.15)), dir, headN, .105, ring[1], .12);
+            }
+          });
+          // 花盤：管狀花螺旋排列（外圈開花黃、內圈種子棕）
+          var diskBase = new THREE.Mesh(new THREE.LatheGeometry([
+            new THREE.Vector2(.01, -.09), new THREE.Vector2(.15, -.07), new THREE.Vector2(.2, -.02),
+            new THREE.Vector2(.205, .03), new THREE.Vector2(.16, .055), new THREE.Vector2(.01, .065)], 28),
+            M(0x5a4020, .95));
+          diskBase.position.copy(headC);
+          diskBase.quaternion.setFromUnitVectors(V3(0, 1, 0), headN);
+          diskBase.castShadow = true; g.add(diskBase);
+          var floretMats = [M(0x6e4a22, .9), M(0x8a5f2a, .9), M(0xf2b83c, .8), M(0xffd166, .75)];
+          for (var fi = 0; fi < 260; fi++) {
+            var fa = fi * 2.39996, fr = .185 * Math.sqrt(fi / 260);
+            var fp = headC.clone().add(tan.clone().multiplyScalar(Math.cos(fa) * fr))
+              .add(bit.clone().multiplyScalar(Math.sin(fa) * fr))
+              .add(headN.clone().multiplyScalar(.045 + .035 * (1 - fr / .185)));
+            var fdir = headN.clone().add(tan.clone().multiplyScalar(Math.cos(fa) * fr * 1.4))
+              .add(bit.clone().multiplyScalar(Math.sin(fa) * fr * 1.4)).normalize();
+            var fm = fr > .155 ? floretMats[2 + (fi % 2)] : floretMats[fi % 2];
+            inst(GEO.floret, fm, tubeM(fp, fp.clone().add(fdir.clone().multiplyScalar(.045)), .0115), false);
+          }
           break; }
-        case 'lavender': { var y4 = pot(0xb8a9d9, 0x8f7ab8);
-          for (var i4 = 0; i4 < 9; i4++) { var lx = -0.24 + (i4 % 5) * 0.12, lz = -0.12 + Math.floor(i4 / 5) * 0.22, lh = 0.62 + (i4 % 3) * 0.13;
-            var st4 = stem(lx * 0.4, y4, y4 + lh, lz * 0.4, 0x5f8a5a, 0.018);
-            st4.rotation.z = -lx * 0.55;
-            for (var k4 = 0; k4 < 4; k4++)
-              sph(0.05, M(k4 % 2 ? 0x9b7ede : 0x7c5cbf, 0.85), lx + (k4 % 2 ? 0.035 : -0.035), y4 + lh + k4 * 0.07, lz, g); }
-          leafBall(0, y4 + 0.1, 0, 0.24, 0x6e9a6a);
+        case 'lavender': { // 薰衣草：木質基部、灰綠窄葉、花穗小花苞密排
+          var y4 = potReal({ key: 'lavpot', base: '#9a86c4', dark: '#75609e', light: '#c4b4e2',
+            r: .37, h: .44, gloss: true, pebbles: 44 });
+          var lavLeaf = leafMat('lavleaf', '#5f7d62', '#9ab09a', 'parallel', .85);
+          // 基部葉叢
+          for (var li = 0; li < 70; li++) {
+            var la = rnd() * Math.PI * 2, lr2 = Math.sqrt(rnd()) * .2;
+            leafAt(GEO.lance, lavLeaf, V3(Math.cos(la) * lr2, y4 + rr(0, .06), Math.sin(la) * lr2),
+              V3(Math.cos(la) * rr(.5, 1), rr(.45, .95), Math.sin(la) * rr(.5, 1)),
+              V3(0, 1, .4), .045, rr(.24, .4), .12);
+          }
+          stemTube([[0, y4 - .02, 0], [.02, y4 + .14, 0], [-.01, y4 + .24, .01]], .05, .032, barkMat2, 9, 8);
+          var budMatsLav = [petalMat('lavbud1', '#6a4fa8', '#9b7ede'), petalMat('lavbud2', '#7c5cbf', '#b49ae8'),
+                            M(0x5f8a5a, .85)];
+          for (var si3 = 0; si3 < 15; si3++) {
+            var sa3 = si3 / 15 * Math.PI * 2 + rr(-.15, .15);
+            var lean = rr(.12, .42), hgt = rr(.78, 1.12);
+            var base = V3(Math.cos(sa3) * .07, y4 + .12, Math.sin(sa3) * .07);
+            var top = V3(Math.cos(sa3) * lean, y4 + hgt, Math.sin(sa3) * lean);
+            var mid = base.clone().lerp(top, .5); mid.x += rr(-.03, .03);
+            var curve = stemTube([[base.x, base.y, base.z], [mid.x, mid.y, mid.z], [top.x, top.y - .16, top.z]],
+              .013, .008, stemPale, 6, 10);
+            // 花穗：沿頂端軸螺旋排小花苞＋幾朵開花
+            var axis = top.clone().sub(curve.getPointAt(.82)).normalize();
+            var helper2 = Math.abs(axis.y) > .9 ? V3(1, 0, 0) : V3(0, 1, 0);
+            var bx = V3(0, 0, 0).crossVectors(helper2, axis).normalize();
+            var bz = V3(0, 0, 0).crossVectors(bx, axis).normalize();
+            for (var bi2 = 0; bi2 < 30; bi2++) {
+              var bt = bi2 / 30;
+              var bc = top.clone().add(axis.clone().multiplyScalar(-.17 + bt * .2));
+              var ba2 = bi2 * 2.4;
+              var off = bx.clone().multiplyScalar(Math.cos(ba2) * .032 * (1 - bt * .45))
+                .add(bz.clone().multiplyScalar(Math.sin(ba2) * .032 * (1 - bt * .45)));
+              var bdir = axis.clone().add(off.clone().multiplyScalar(7)).normalize();
+              inst(GEO.bud, budMatsLav[bi2 % 3 === 2 ? 2 : bi2 % 2],
+                basisM(bc.clone().add(off), bx, bdir, bz, .02, .052, .02), false);
+            }
+            if (si3 % 3 === 0) flowerAt(top.clone().add(axis.clone().multiplyScalar(.035)),
+              axis.clone().add(V3(0, .2, .45)), .055, budMatsLav[1],
+              { petals: 4, cup: .7, petalW: .62, core: M(0xf7e8ff, .8) });
+          }
           break; }
-        case 'pothos': { // 小花架＋垂吊黃金葛
+        case 'pothos': { // 黃金葛：木花架＋盆在架上、垂藤心形斑葉、氣根
+          var standMat = new THREE.MeshStandardMaterial({ map: woodTex2, bumpMap: woodTex2, bumpScale: .12, roughness: .8 });
           [[-0.42, -0.3], [0.42, -0.3], [-0.42, 0.3], [0.42, 0.3]].forEach(function (pp) {
-            cyl(0.03, 0.03, 1.35, M(0x8a5a2e, 0.8), pp[0], 0.68, pp[1], g); });
-          box(0.95, 0.05, 0.7, M(0xa96f3f, 0.8), 0, 1.36, 0, g);
-          box(0.95, 0.05, 0.7, M(0xa96f3f, 0.8), 0, 0.32, 0, g);
-          var yp = pot(0x7fb3c8, 0x5a8aa0, 0.3, 0.3); // 盆在地上（花架下層視覺）
-          leafBall(-0.16, 1.52, 0, 0.2, GREEN2); leafBall(0.16, 1.52, 0.05, 0.18, GREEN);
-          [-0.34, -0.12, 0.12, 0.34].forEach(function (vx, vi) {
-            var len = 0.55 + (vi % 3) * 0.22;
-            stem(vx, 1.42 - len, 1.44, 0.34, GREEN, 0.016);
-            for (var k5 = 0; k5 < 4; k5++)
-              leafBall(vx + (k5 % 2 ? 0.07 : -0.07), 1.34 - k5 * (len / 4), 0.36, 0.075, k5 % 2 ? GREEN3 : GREEN2); });
+            var leg = new THREE.Mesh(new THREE.CylinderGeometry(.032, .038, 1.32, 10), standMat);
+            leg.position.set(pp[0], .66, pp[1]); leg.castShadow = true; leg.receiveShadow = true; g.add(leg);
+          });
+          [1.3, .3].forEach(function (sy) {
+            for (var sl = 0; sl < 5; sl++) {
+              var slat = new THREE.Mesh(new THREE.BoxGeometry(.92, .04, .1), standMat);
+              slat.position.set(0, sy, -.28 + sl * .14);
+              slat.castShadow = true; slat.receiveShadow = true; g.add(slat);
+            }
+          });
+          var yp = potReal({ key: 'blueglaze', base: '#6f9db8', dark: '#4d748c', light: '#a8cadd',
+            r: .31, h: .34, y: 1.32, saucer: false, gloss: true, pebbles: 30 });
+          var pothosMats = [leafMat('pothos1', '#2e7d46', '#57a75e', 'variegated', .55),
+                            leafMat('pothos2', '#3e9455', '#7fbc6e', 'variegated', .55),
+                            leafMat('pothos3', '#256b3a', '#4d9a52', null, .58)];
+          function vine(points, leafCount, leafSize) {
+            var curve = stemTube(points, .014, .007, stemGreen, 6, 20);
+            for (var i = 1; i <= leafCount; i++) {
+              var t = i / (leafCount + .5);
+              var p = curve.getPointAt(t), tan = curve.getTangentAt(t);
+              var side = (i % 2 ? 1 : -1);
+              var out = V3(tan.z * side, .25, -tan.x * side).add(V3(rr(-.2, .2), 0, rr(.25, .6))).normalize();
+              var petEnd = p.clone().add(out.clone().multiplyScalar(.09));
+              inst(GEO.floret, stemPale, tubeM(p, petEnd, .007), false);
+              var s = leafSize * rr(.75, 1.15) * (1 - t * .25);
+              leafAt(GEO.heart, pothosMats[i % 3], petEnd,
+                out.clone().add(V3(0, rr(-.55, -.1), 0)), V3(out.x * .4, .75, .8), s * .92, s, s * .55);
+              if (i % 3 === 0) { // 氣根細鬚
+                var rootEnd = p.clone().add(V3(rr(-.05, .05), -.14, rr(-.05, .05)));
+                inst(GEO.floret, M(0x9a7d5a, .9), tubeM(p, rootEnd, .004), false);
+              }
+            }
+          }
+          vine([[0, yp, 0], [-.3, yp + .12, .18], [-.48, 1.45, .34], [-.52, .95, .4], [-.44, .45, .36], [-.5, .12, .3]], 11, .3);
+          vine([[.05, yp, .05], [.34, yp + .1, .2], [.5, 1.4, .36], [.54, .9, .42], [.46, .38, .38]], 10, .29);
+          vine([[-.05, yp, -.05], [-.36, yp + .16, -.12], [-.55, 1.5, -.2], [-.58, 1.0, -.24], [-.5, .55, -.2]], 9, .27);
+          vine([[.08, yp, -.02], [.38, yp + .18, -.14], [.56, 1.52, -.22], [.58, 1.05, -.26]], 8, .26);
+          vine([[0, yp + .02, .1], [.02, yp + .22, .3], [-.08, 1.62, .48], [.04, 1.15, .52], [-.04, .72, .48]], 9, .28);
+          // 盆面新葉
+          for (var ni = 0; ni < 9; ni++) {
+            var na = ni / 9 * Math.PI * 2;
+            leafAt(GEO.heart, pothosMats[ni % 3], V3(Math.cos(na) * .1, yp + .02, Math.sin(na) * .1),
+              V3(Math.cos(na) * .75, rr(.5, .9), Math.sin(na) * .75), V3(0, 1, .5), .2, .23, .13);
+          }
           break; }
-        case 'bamboo': {
-          cyl(0.42, 0.36, 0.4, M(0x5a6e5a, 0.85), 0, 0.2, 0, g, 20);
-          cyl(0.44, 0.44, 0.08, M(0x43543f, 0.85), 0, 0.42, 0, g, 20);
-          var water = cyl(0.36, 0.36, 0.03, M(0x8fc7dd, 0.3), 0, 0.45, 0, g, 20); water.castShadow = false;
-          [[-0.2, 0.05, 1.25], [-0.05, -0.12, 1.5], [0.12, 0.1, 1.35], [0.24, -0.05, 1.05]].forEach(function (b, bi) {
-            cyl(0.045, 0.05, b[2], M(bi % 2 ? GREEN3 : GREEN2, 0.8), b[0], 0.45 + b[2] / 2, b[1], g, 12);
-            for (var k6 = 1; k6 < 4; k6++)
-              cyl(0.052, 0.052, 0.03, M(0x3e7d4f, 0.8), b[0], 0.45 + b[2] * k6 / 4, b[1], g, 12);
-            leafBall(b[0] + 0.16, 0.45 + b[2] - 0.08, b[1], 0.13, GREEN2);
-            leafBall(b[0] - 0.15, 0.45 + b[2] - 0.3, b[1], 0.11, GREEN); });
+        case 'bamboo': { // 富貴竹：節間竹稈、枝條披針葉、水盤鵝卵石
+          var yb = potReal({ key: 'bamboopot', base: '#5f7263', dark: '#41523f', light: '#8aa48d',
+            r: .42, h: .4, gloss: true, pebbles: 0 });
+          // 水面
+          var water = new THREE.Mesh(new THREE.CircleGeometry(.35, 36),
+            new THREE.MeshPhysicalMaterial({ color: 0x9fd2e2, transparent: true, opacity: .72, roughness: .08 }));
+          water.rotation.x = -Math.PI / 2; water.position.y = yb + .012; g.add(water);
+          for (var pi = 0; pi < 46; pi++) {
+            var pa2 = rnd() * Math.PI * 2, pr2 = Math.sqrt(rnd()) * .32, ps = rr(.025, .055);
+            var pm = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3));
+            pm.scale(V3(ps * 1.5, ps * .55, ps));
+            pm.setPosition(Math.cos(pa2) * pr2, yb + .008, Math.sin(pa2) * pr2);
+            inst(GEO.pebble, [M(0xcabfa8, .8), M(0x9ab0a2, .8), M(0xe2d8c2, .8)][pi % 3], pm, false);
+          }
+          var culmTex = ptex('culm', 128, 256, function (x, w, h) {
+            var gr = x.createLinearGradient(0, 0, w, 0);
+            gr.addColorStop(0, '#4d8a52'); gr.addColorStop(.42, '#8fce7a'); gr.addColorStop(.58, '#a8dd8f'); gr.addColorStop(1, '#3e7d46');
+            x.fillStyle = gr; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 70; i++) { x.strokeStyle = 'rgba(240,250,220,' + (.08 + rnd() * .18) + ')';
+              var px = rnd() * w; x.beginPath(); x.moveTo(px, 0); x.lineTo(px + rr(-4, 4), h); x.stroke(); }
+          }, 1, 1);
+          var culmMat = new THREE.MeshStandardMaterial({ map: culmTex, bumpMap: culmTex, bumpScale: .12, roughness: .5 });
+          var nodeMat = M(0xd8e8b8, .7);
+          var bambooLeaf = leafMat('bambooleaf', '#2e7d46', '#6fbc6e', 'parallel', .62);
+          [[-0.2, 0.06, 1.18], [-0.05, -0.13, 1.46], [0.13, 0.1, 1.32], [0.25, -0.06, 1.02], [0.02, 0.18, .86]].forEach(function (b, bi) {
+            var leanX = b[0] * .22;
+            var curve = stemTube([[b[0], yb - .05, b[1]], [b[0] + leanX * .4, yb + b[2] * .5, b[1]],
+              [b[0] + leanX, yb + b[2], b[1] + rr(-.03, .03)]], .047, .036, culmMat, 14, 18);
+            var nodes = Math.floor(b[2] / .24);
+            for (var nd = 1; nd <= nodes; nd++) {
+              var np = curve.getPointAt(nd / (nodes + .6));
+              var ring = new THREE.Mesh(new THREE.TorusGeometry(.045 - nd * .0012, .009, 8, 20), nodeMat);
+              ring.position.copy(np); ring.rotation.x = Math.PI / 2;
+              ring.castShadow = true; g.add(ring);
+              // 節上枝條＋葉簇（上半部）
+              if (nd >= 2) {
+                var branches = nd === nodes ? 3 : 2;
+                for (var br = 0; br < branches; br++) {
+                  var ba3 = rnd() * Math.PI * 2;
+                  var bEnd = np.clone().add(V3(Math.cos(ba3) * rr(.2, .34), rr(.1, .24), Math.sin(ba3) * rr(.2, .34)));
+                  var bCurve = stemTube([[np.x, np.y, np.z],
+                    [(np.x + bEnd.x) / 2, np.y + .06, (np.z + bEnd.z) / 2],
+                    [bEnd.x, bEnd.y, bEnd.z]], .011, .005, stemGreen, 6, 8);
+                  for (var lf = 0; lf < 6; lf++) {
+                    var lt = .35 + lf / 6 * .65;
+                    var lp2 = bCurve.getPointAt(lt);
+                    var ldir = bEnd.clone().sub(np).normalize()
+                      .add(V3(rr(-.7, .7), rr(-.35, .3), rr(-.7, .7))).normalize();
+                    leafAt(GEO.lance, bambooLeaf, lp2, ldir, V3(0, 1, .45), .085, rr(.3, .44), .16);
+                  }
+                }
+              }
+            }
+            // 竹筍尖
+            leafAt(GEO.spine, M(0x8fce7a, .65), curve.getPointAt(1), V3(leanX, 1, 0), V3(0, 0, 1), .035, .12, .035);
+          });
           break; }
-        case 'tulip': { var y7 = pot(0xd98a5a, 0xb96f3f);
-          [[-0.22, 0xf0708d], [0, 0xffcf3f], [0.22, 0xef6f9c]].forEach(function (tp) {
-            var st7 = stem(tp[0] * 0.3, y7, y7 + 0.62, 0, 0x3e7d4f, 0.028); st7.rotation.z = -tp[0] * 0.5;
-            leafBall(tp[0] * 0.7, y7 + 0.16, 0.08, 0.13, GREEN2);
-            var cup = cone(0.13, 0.3, M(tp[1], 0.75), tp[0], y7 + 0.78, 0, g, 12); cup.rotation.x = Math.PI;
-            sph(0.1, M(tp[1], 0.75), tp[0], y7 + 0.92, 0, g); });
+        case 'tulip': { // 鬱金香：蠟質寬葉、六瓣杯形花、雄蕊雌蕊
+          var y7 = potReal({ key: 'terra', r: .37, h: .44, rough: true, pebbles: 42 });
+          var tulipLeaf = leafMat('tulipleaf', '#3e7d5a', '#6fae7d', 'parallel', .5);
+          [[-0.23, 0xf0708d, '#c94f78', '#f9a8c0'], [0, 0xffcf3f, '#e89a1e', '#ffe27a'],
+           [0.23, 0xef6f9c, '#d94f78', '#fbc2d4'], [-0.11, 0xe85d75, '#c73e5a', '#f78fb0'],
+           [0.12, 0xf78fb0, '#e06a96', '#fbd3de']].forEach(function (tp, ti) {
+            var hgt = .72 + (ti % 3) * .13;
+            var top = V3(tp[0], y7 + hgt, (ti % 2 ? .07 : -.05));
+            stemTube([[tp[0] * .3, y7 - .02, 0], [tp[0] * .65, y7 + hgt * .55, top.z * .5],
+              [top.x, top.y, top.z]], .026, .019, stemGreen, 8, 12);
+            // 基生寬葉兩片
+            [-1, 1].forEach(function (sd) {
+              leafAt(GEO.strap, tulipLeaf, V3(tp[0] * .35, y7 + .01, sd * .04),
+                V3(sd * rr(.55, .85) + tp[0], rr(.75, 1.05), sd * .3), V3(0, .6, .8), .17, rr(.55, .72), .3);
+            });
+            leafAt(GEO.strap, tulipLeaf, V3(tp[0] * .55, y7 + hgt * .38, .03),
+              V3((tp[0] > 0 ? .8 : -.8), .55, .45), V3(0, .6, .8), .13, .42, .22);
+            // 六片花被片圍成杯形（外三內三交錯）
+            var tMat = petalMat('tulip' + ti, tp[2], tp[3]);
+            for (var pet = 0; pet < 6; pet++) {
+              var a = pet / 6 * Math.PI * 2 + ti * .5;
+              var inner = pet % 2 === 1;
+              var radial = V3(Math.cos(a), 0, Math.sin(a));
+              var dir = radial.clone().multiplyScalar(inner ? .2 : .34).add(V3(0, 1, 0)).normalize();
+              leafAt(GEO.petal, tMat, top.clone().add(radial.clone().multiplyScalar(.035)),
+                dir, radial.clone().add(V3(0, .35, 0)), .135, .36, .16);
+            }
+            // 花心：雌蕊柱頭＋六雄蕊（深色花藥）
+            inst(GEO.floret, M(0xf7e8a8, .7), tubeM(top.clone().add(V3(0, .02, 0)), top.clone().add(V3(0, .17, 0)), .014), false);
+            for (var st = 0; st < 3; st++) {
+              var sa4 = st / 3 * Math.PI * 2;
+              leafAt(GEO.spine, M(0xf7d774, .7), top.clone().add(V3(0, .17, 0)),
+                V3(Math.cos(sa4) * .8, .55, Math.sin(sa4) * .8), V3(0, 1, 0), .016, .06, .016);
+            }
+            for (var an = 0; an < 6; an++) {
+              var aa = an / 6 * Math.PI * 2 + .3;
+              var abase = top.clone().add(V3(Math.cos(aa) * .045, .03, Math.sin(aa) * .045));
+              var atip = top.clone().add(V3(Math.cos(aa) * .075, .15, Math.sin(aa) * .075));
+              inst(GEO.floret, M(0x4a3a5a, .8), tubeM(abase, atip, .007), false);
+              inst(GEO.bud, M(0x2e2438, .85), basisM(atip, V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .02, .055, .02), false);
+            }
+          });
           break; }
-        case 'monstera': { var y8 = pot(0xe8e2d4, 0xc9bda6, 0.38, 0.46);
-          [[-0.34, 0.85], [0, 1.12], [0.34, 0.92]].forEach(function (mp, mi) {
-            var st8 = stem(mp[0] * 0.25, y8, y8 + mp[1] - 0.25, 0, 0x2e6b43, 0.03); st8.rotation.z = -mp[0] * 0.45;
-            var lf8 = sph(0.3, M(mi === 1 ? 0x2e8b57 : 0x3e9e5f, 0.9), mp[0], y8 + mp[1], 0, g);
-            lf8.scale.set(0.95, 1.15, 0.28); lf8.rotation.z = mp[0] * 0.5;
-            [-0.14, 0.14].forEach(function (dx) {
-              var slit = box(0.16, 0.035, 0.02, M(0xfdf3e3, 0.9), mp[0] + dx, y8 + mp[1] - 0.05, 0.09, g, false);
-              slit.rotation.z = dx > 0 ? -0.5 : 0.5; }); });
+        case 'monstera': { // 龜背芋：羽裂＋孔洞葉（Shape 挖洞）、葉柄、水苔柱、氣根
+          var y8 = potReal({ key: 'creamglaze', base: '#e2d8c4', dark: '#bfae92', light: '#f7f0e0',
+            r: .39, h: .47, gloss: true, pebbles: 36 });
+          // 水苔柱
+          var mossPoleTex = ptex('mosspole', 128, 256, function (x, w, h) {
+            x.fillStyle = '#4a5a3a'; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 2600; i++) {
+              x.strokeStyle = ['#6b7d4a', '#3d4c2e', '#8a9a5b', '#5a6e42'][Math.floor(rnd() * 4)];
+              var px = rnd() * w, py = rnd() * h;
+              x.beginPath(); x.moveTo(px, py); x.lineTo(px + rr(-5, 5), py + rr(3, 9)); x.stroke();
+            }
+          }, 2, 3);
+          var pole = new THREE.Mesh(new THREE.CylinderGeometry(.075, .085, 1.25, 14),
+            new THREE.MeshStandardMaterial({ map: mossPoleTex, bumpMap: mossPoleTex, bumpScale: .3, roughness: 1 }));
+          pole.position.set(0, y8 + .58, -.14); pole.castShadow = true; pole.receiveShadow = true; g.add(pole);
+          // 龜背葉幾何：心形輪廓＋羽裂缺口＋橢圓孔洞，微彎曲
+          function monsteraGeo() {
+            var shape = new THREE.Shape();
+            shape.moveTo(0, 0);
+            shape.bezierCurveTo(-.3, .04, -.44, .3, -.42, .58);
+            shape.bezierCurveTo(-.4, .84, -.2, 1.0, 0, 1.04);
+            shape.bezierCurveTo(.2, 1.0, .4, .84, .42, .58);
+            shape.bezierCurveTo(.44, .3, .3, .04, 0, 0);
+            // 羽裂：從邊緣往中脈的細長缺口（以孔洞近似，留窄橋）
+            [[-1, .3], [-1, .52], [-1, .72], [1, .36], [1, .58], [1, .78]].forEach(function (sl) {
+              var hole = new THREE.Path();
+              var x0 = sl[0] * .52, x1 = sl[0] * .07, y = sl[1];
+              hole.moveTo(x0, y - .032); hole.lineTo(x1, y + .03); hole.lineTo(x1, y + .085); hole.lineTo(x0, y + .06);
+              hole.closePath(); shape.holes.push(hole);
+            });
+            [[-.24, .42], [.25, .48], [-.2, .66], [.21, .7], [-.13, .84], [.14, .86]].forEach(function (hp) {
+              var hole = new THREE.Path();
+              hole.absellipse(hp[0], hp[1], .062, .115, .25, Math.PI * 2, true);
+              shape.holes.push(hole);
+            });
+            var geo = new THREE.ShapeGeometry(shape, 14);
+            var pa = geo.attributes.position, uvs = [];
+            for (var i = 0; i < pa.count; i++) {
+              var vx = pa.getX(i), vy = pa.getY(i);
+              pa.setZ(i, .16 * Math.abs(vx) - .2 * vy * vy + .03 * Math.sin(vy * 9));
+              uvs.push(vx + .5, vy);
+            }
+            geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            geo.computeVertexNormals(); return geo;
+          }
+          var monGeo = monsteraGeo();
+          var monMats = [leafMat('monstera1', '#1e5c38', '#2e8b57', null, .42),
+                         leafMat('monstera2', '#256b43', '#3da365', null, .45)];
+          [[-0.42, .92, .18, -.5], [0.02, 1.24, .1, .05], [0.44, 1.0, .16, .55],
+           [-0.3, .58, .3, -.85], [0.34, .66, .3, .9], [-0.08, 1.48, -.02, -.18]].forEach(function (mp, mi) {
+            var leafBase = V3(mp[0], y8 + mp[1], mp[2]);
+            stemTube([[0, y8 + mp[1] * .45, -.12],
+              [mp[0] * .55, y8 + mp[1] * .72, mp[2] * .4],
+              [leafBase.x, leafBase.y, leafBase.z]], .026, .019, stemGreen, 8, 12);
+            leafAt(monGeo, monMats[mi % 2], leafBase,
+              V3(mp[3] * .75, .82, .5), V3(mp[3] * .3, .45, .9), .52, .76, .42);
+          });
+          // 新葉卷（未展開）
+          stemTube([[0, y8 + .7, -.1], [.16, y8 + 1.05, .02], [.2, y8 + 1.3, .06]], .02, .014, stemPale, 7, 10);
+          var roll = new THREE.Mesh(new THREE.CylinderGeometry(.035, .05, .34, 12),
+            leafMat('monstera2', '#256b43', '#3da365', null, .45));
+          roll.position.set(.21, y8 + 1.44, .07); roll.rotation.z = -.18;
+          roll.castShadow = true; g.add(roll);
+          // 氣根垂下
+          [[-.2, .8], [.24, .95], [.05, .6]].forEach(function (ap) {
+            stemTube([[ap[0] * .4, y8 + ap[1], -.1], [ap[0], y8 + ap[1] * .55, .02],
+              [ap[0] * 1.15, y8 + .04, .1]], .013, .008, M(0x8a6e4a, .9), 6, 12);
+          });
           break; }
-        case 'flytrap': { var y9 = pot(0x8a9a5b, 0x6e7d47);
-          [[-0.3, 0.5], [0, 0.72], [0.3, 0.55]].forEach(function (fp) {
-            var st9 = stem(fp[0] * 0.3, y9, y9 + fp[1], 0, GREEN2, 0.028); st9.rotation.z = -fp[0] * 0.5;
-            var jawB = sph(0.17, M(0xa8d8a8, 0.85), fp[0], y9 + fp[1] + 0.05, 0, g); jawB.scale.set(1.15, 0.4, 0.9);
-            var jawT = sph(0.17, M(GREEN3, 0.85), fp[0], y9 + fp[1] + 0.17, -0.05, g); jawT.scale.set(1.15, 0.4, 0.9); jawT.rotation.x = -0.55;
-            var mouth = sph(0.12, M(0xe85d75, 0.8), fp[0], y9 + fp[1] + 0.1, 0.02, g); mouth.scale.set(1.1, 0.35, 0.8);
-            for (var k9 = 0; k9 < 7; k9++) cone(0.016, 0.09, M(0xdff3e2, 0.8), fp[0] - 0.15 + k9 * 0.05, y9 + fp[1] + 0.16, 0.13, g, 5); });
-          sph(0.045, M(0x5a4a42, 0.8), 0.44, y9 + 1.05, 0.1, g); // 小飛蟲
-          leafBall(0.37, y9 + 1.12, 0.1, 0.06, 0xcfeaf8); leafBall(0.51, y9 + 1.12, 0.1, 0.06, 0xcfeaf8);
+        case 'flytrap': { // 捕蠅草：地面蓮座、夾子兩瓣＋緣毛＋觸發毛、紅色消化腺、花莖
+          var y9 = potReal({ key: 'flypot', base: '#7d8f57', dark: '#5a6b3e', light: '#a4b57d',
+            r: .38, h: .42, gloss: true, pebbles: 0 });
+          mossPatch(-.16, y9 + .005, .1, .2); mossPatch(.18, y9 + .005, -.08, .22); mossPatch(.05, y9 + .005, .2, .15);
+          var trapOuter = leafMat('trapout', '#57a75e', '#a8d8a8', null, .6);
+          var trapInnerTex = ptex('trapinner', 128, 128, function (x, w, h) {
+            var gr = x.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, w / 2);
+            gr.addColorStop(0, '#c73e5a'); gr.addColorStop(.6, '#e85d75'); gr.addColorStop(1, '#f2a8b4');
+            x.fillStyle = gr; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 900; i++) { x.fillStyle = 'rgba(255,220,228,' + (.2 + rnd() * .5) + ')';
+              x.beginPath(); x.arc(rnd() * w, rnd() * h, .8 + rnd() * 1.6, 0, 7); x.fill(); }
+          });
+          var trapInner = new THREE.MeshStandardMaterial({ map: trapInnerTex, roughness: .55, side: THREE.DoubleSide });
+          var ciliaMat = M(0xbfe3c0, .7);
+          function trap(center, dir, size, openAngle) {
+            var n = V3(dir.x * .35, 1, .55).normalize(); // 夾面朝上前方
+            var hinge = V3(-dir.z, 0, dir.x).normalize();
+            [-1, 1].forEach(function (sd) {
+              var lobeDir = dir.clone().multiplyScalar(sd * Math.cos(openAngle))
+                .add(n.clone().multiplyScalar(Math.sin(openAngle))).normalize();
+              // 外瓣（綠）＋內瓣（紅，略小、貼在內側）
+              leafAt(GEO.heart, trapOuter, center, lobeDir, n, size * 1.05, size, size * .5);
+              leafAt(GEO.heart, trapInner, center.clone().add(n.clone().multiplyScalar(.006)),
+                lobeDir, n, size * .8, size * .8, size * .44);
+              // 緣毛 cilia 沿瓣緣
+              for (var ci = 0; ci < 11; ci++) {
+                var ct = ci / 10;
+                var edge = center.clone().add(lobeDir.clone().multiplyScalar(size * (.25 + ct * .72)))
+                  .add(hinge.clone().multiplyScalar((ct - .5) * size * .92 * (1 - Math.abs(ct - .5))))
+                  .add(n.clone().multiplyScalar(size * .1));
+                var cdir = lobeDir.clone().add(n.clone().multiplyScalar(.85))
+                  .add(hinge.clone().multiplyScalar((ct - .5) * .8)).normalize();
+                leafAt(GEO.spine, ciliaMat, edge, cdir, n, .013, size * .46, .013);
+              }
+              // 觸發毛三根
+              [-.18, 0, .18].forEach(function (off) {
+                var tp2 = center.clone().add(lobeDir.clone().multiplyScalar(size * .48))
+                  .add(hinge.clone().multiplyScalar(off * size)).add(n.clone().multiplyScalar(.012));
+                leafAt(GEO.spine, M(0x8a2f44, .7), tp2, n, hinge, .006, size * .2, .006);
+              });
+            });
+            // 中肋
+            inst(GEO.floret, stemGreen, tubeM(center.clone().add(hinge.clone().multiplyScalar(-size * .42)),
+              center.clone().add(hinge.clone().multiplyScalar(size * .42)), .014), false);
+          }
+          var trapDefs = [[-0.34, .34, .16, .62], [0.02, .52, .2, .5], [0.36, .38, .14, .7],
+                          [-0.18, .2, .3, .85], [0.24, .16, .32, .95], [-0.4, .14, -.12, .8], [0.42, .2, -.14, .75]];
+          trapDefs.forEach(function (fp, fi2) {
+            var dir = V3(fp[0], 0, fp[2] + .25).normalize();
+            var center = V3(fp[0], y9 + fp[1], fp[2]);
+            // 葉柄（扁平翼狀）
+            var petBase = V3(fp[0] * .25, y9 + .02, fp[2] * .25);
+            stemTube([[petBase.x, petBase.y, petBase.z],
+              [(petBase.x + center.x) / 2, y9 + fp[1] * .45, (petBase.z + center.z) / 2],
+              [center.x - dir.x * .08, center.y - .03, center.z - dir.z * .08]], .02, .014, stemPale, 7, 10);
+            leafAt(GEO.strap, trapOuter, petBase,
+              center.clone().sub(petBase).add(V3(0, .12, 0)), V3(0, 1, .4), .11,
+              petBase.distanceTo(center) * .92, .16);
+            trap(center, dir, .3 - (fi2 % 3) * .035, fp[3]);
+          });
+          // 花莖＋小白花
+          var fTop = V3(.14, y9 + 1.06, -.06);
+          stemTube([[0, y9, 0], [.06, y9 + .55, -.03], [fTop.x, fTop.y, fTop.z]], .013, .009, stemPale, 6, 14);
+          [[0, 0], [.13, .07], [-.12, .1], [.05, .16]].forEach(function (fo) {
+            flowerAt(fTop.clone().add(V3(fo[0], fo[1], .05)), V3(fo[0] * 2, .45, .9), .085,
+              petalMat('flyfl', '#e8f2e2', '#ffffff'), { petals: 5, cup: .45, petalW: .58,
+                core: M(0x9ab86e, .8), stamens: 7, anther: 0xf2d774 });
+          });
+          // 小飛蟲（身體＋複眼＋翅）
+          var fly = new THREE.Group(); fly.position.set(.5, y9 + .92, .22); fly.rotation.y = -.7; g.add(fly);
+          var fbody = new THREE.Mesh(GEO.bud, M(0x4a4038, .65));
+          fbody.scale.set(.045, .11, .045); fbody.rotation.x = Math.PI / 2.4; fly.add(fbody);
+          [-.028, .028].forEach(function (dx) {
+            var eye = new THREE.Mesh(GEO.pebble, M(0x8a2f3e, .35));
+            eye.position.set(dx, .035, .055); eye.scale.setScalar(.026); fly.add(eye);
+            var wing = new THREE.Mesh(GEO.petal, new THREE.MeshPhysicalMaterial({
+              color: 0xeaf6ff, transparent: true, opacity: .45, roughness: .15, side: THREE.DoubleSide }));
+            wing.position.set(dx * 1.4, .05, -.01); wing.rotation.set(-.9, dx > 0 ? -.8 : .8, dx > 0 ? -1.1 : 1.1);
+            wing.scale.set(.09, .13, .04); fly.add(wing);
+          });
           break; }
-        case 'palm': { var y10 = pot(0xc98d5a, 0xa96f3f, 0.38, 0.46);
-          var trunk = cyl(0.07, 0.1, 1.05, M(0xa97c50, 0.9), 0.04, y10 + 0.5, 0, g, 12); trunk.rotation.z = -0.08;
-          [0.25, 0.55, 0.85].forEach(function (ty) { cyl(0.085, 0.085, 0.04, M(0x8a5a2e, 0.9), 0.04 - ty * 0.08, y10 + ty, 0, g, 12); });
-          for (var i10 = 0; i10 < 7; i10++) { var a10 = i10 * Math.PI * 2 / 7;
-            var fr = sph(0.34, M(i10 % 2 ? GREEN2 : GREEN, 0.9), 0.08 + Math.cos(a10) * 0.42, y10 + 1.12 - Math.abs(Math.sin(a10)) * 0.08, Math.sin(a10) * 0.42, g);
-            fr.scale.set(1.6, 0.22, 0.5); fr.rotation.y = -a10; fr.rotation.z = -0.35; }
-          sph(0.07, M(BROWN, 0.9), -0.04, y10 + 0.98, 0.08, g);
-          sph(0.07, M(0xa96f3f, 0.9), 0.16, y10 + 0.98, -0.05, g);
+        case 'palm': { // 棕櫚：環紋纖維幹、羽狀複葉（羽軸＋小葉片）、椰果
+          var y10 = potReal({ key: 'terra', r: .39, h: .47, rough: true, pebbles: 52 });
+          var palmTrunkTex = ptex('palmtrunk', 128, 256, function (x, w, h) {
+            x.fillStyle = '#8a6a4a'; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 12; i++) {
+              x.fillStyle = i % 2 ? 'rgba(70,48,28,.55)' : 'rgba(190,155,110,.4)';
+              x.fillRect(0, i * h / 12, w, h / 24);
+            }
+            for (var j = 0; j < 3200; j++) {
+              x.strokeStyle = rnd() > .5 ? 'rgba(60,40,22,.5)' : 'rgba(210,180,140,.4)';
+              var px = rnd() * w, py = rnd() * h;
+              x.beginPath(); x.moveTo(px, py); x.lineTo(px + rr(-3, 3), py + 4 + rnd() * 8); x.stroke();
+            }
+          }, 2, 3);
+          var trunkMat = new THREE.MeshStandardMaterial({ map: palmTrunkTex, bumpMap: palmTrunkTex, bumpScale: .4, roughness: .95 });
+          var crown = V3(.09, y10 + 1.02, 0);
+          stemTube([[0, y10 - .04, 0], [.03, y10 + .5, .01], [crown.x, crown.y, crown.z]], .095, .068, trunkMat, 14, 16);
+          // 幹基根盤
+          for (var ri2 = 0; ri2 < 9; ri2++) {
+            var ra = ri2 / 9 * Math.PI * 2;
+            stemTube([[Math.cos(ra) * .05, y10 + .12, Math.sin(ra) * .05],
+              [Math.cos(ra) * .16, y10 + .03, Math.sin(ra) * .16],
+              [Math.cos(ra) * .24, y10 - .015, Math.sin(ra) * .24]], .026, .012, trunkMat, 7, 8);
+          }
+          var frondMats = [leafMat('frond1', '#256b43', '#4da368', 'parallel', .6),
+                           leafMat('frond2', '#2e7d4f', '#6fbc7a', 'parallel', .6)];
+          for (var fi3 = 0; fi3 < 10; fi3++) {
+            var fa2 = fi3 / 10 * Math.PI * 2 + rr(-.12, .12);
+            var lift = fi3 % 3 === 0 ? .72 : (fi3 % 3 === 1 ? .42 : .14);
+            var reach = rr(.78, .98);
+            var end = crown.clone().add(V3(Math.cos(fa2) * reach, lift - .34, Math.sin(fa2) * reach));
+            var mid1 = crown.clone().add(V3(Math.cos(fa2) * reach * .38, lift * .85 + .16, Math.sin(fa2) * reach * .38));
+            var mid2 = crown.clone().add(V3(Math.cos(fa2) * reach * .72, lift * .62 + .05, Math.sin(fa2) * reach * .72));
+            var rachis = stemTube([[crown.x, crown.y, crown.z], [mid1.x, mid1.y, mid1.z],
+              [mid2.x, mid2.y, mid2.z], [end.x, end.y, end.z]], .02, .006, stemGreen, 7, 20);
+            // 小葉片沿羽軸兩側 V 形排列
+            for (var lf2 = 2; lf2 < 26; lf2++) {
+              var lt2 = lf2 / 26;
+              var lp3 = rachis.getPointAt(lt2), ltan = rachis.getTangentAt(lt2);
+              var sideDir = V3(-Math.sin(fa2), 0, Math.cos(fa2));
+              [-1, 1].forEach(function (sd) {
+                var ldir = sideDir.clone().multiplyScalar(sd * .88)
+                  .add(ltan.clone().multiplyScalar(.42)).add(V3(0, -.16 - lt2 * .3, 0)).normalize();
+                var llen = .34 * Math.sin(Math.PI * (.12 + .8 * lt2)) + .05;
+                leafAt(GEO.lance, frondMats[(fi3 + lf2) % 2], lp3, ldir,
+                  V3(0, .85, .35), .042, llen, .1);
+              });
+            }
+          }
+          // 椰果串
+          [[-.07, .06], [.12, -.04], [.03, .13]].forEach(function (cp) {
+            var nut = new THREE.Mesh(GEO.bud, M(0x7d5a34, .85));
+            nut.position.set(crown.x + cp[0], crown.y - .14, cp[1]);
+            nut.scale.set(.085, .115, .085); nut.castShadow = true; g.add(nut);
+          });
           break; }
         case 'sakura': { // 櫻花盆景寫實版：不用球體花簇；缺口彎曲花瓣、雄蕊、櫻樹皮紋與不規則枝幹
           var sakSeed = 20251215;
@@ -1562,30 +2400,243 @@
             map: petalTex, color: 0xfbd7e0, roughness: .84, side: THREE.DoubleSide }),
             fallenMats, false);
           break; }
-        case 'pine': { // 松樹盆景：彎曲樹幹＋雲朵樹冠
-          box(0.85, 0.3, 0.6, M(0x8a5a6b, 0.85), 0, 0.15, 0, g);
-          box(0.92, 0.08, 0.66, M(0x6e4554, 0.85), 0, 0.33, 0, g);
-          var tr = cyl(0.06, 0.1, 0.85, M(BROWN, 0.95), -0.05, 0.75, 0, g, 10); tr.rotation.z = 0.22;
-          [[-0.3, 1.05], [0.28, 1.18]].forEach(function (br) {
-            var bch = cyl(0.035, 0.05, 0.55, M(BROWN, 0.95), br[0] * 0.55, br[1] - 0.12, 0, g, 8);
-            bch.rotation.z = br[0] > 0 ? -1.0 : 1.0; });
-          [[-0.4, 1.12, 0.32, 0x2e6b43], [0.05, 1.42, 0.36, 0x3e8b57], [0.44, 1.22, 0.32, 0x2e6b43], [-0.05, 0.95, 0.24, 0x35965e]]
-            .forEach(function (cp) { leafBall(cp[0], cp[1], 0, cp[2], cp[3]); });
+        case 'pine': { // 松樹盆景：扭曲幹、枝棚針葉束、苔石、長方盆
+          // 長方盆（釉面）＋四足＋土面苔蘚
+          var pinePotMat = new THREE.MeshStandardMaterial({
+            map: potTex('pinepot', '#7a4a5c', '#54303f', '#a06a7d', false),
+            bumpMap: potTex('pinepot', '#7a4a5c', '#54303f', '#a06a7d', false), bumpScale: .05, roughness: .55 });
+          [[-0.34, -0.19], [0.34, -0.19], [-0.34, 0.19], [0.34, 0.19]].forEach(function (fp) {
+            var foot = new THREE.Mesh(new THREE.BoxGeometry(.15, .08, .12), M(0x3d2833, .8));
+            foot.position.set(fp[0], .04, fp[1]); foot.castShadow = true; g.add(foot);
+          });
+          var pinePot = new THREE.Mesh(new THREE.CylinderGeometry(.62, .5, .3, 4), pinePotMat);
+          pinePot.rotation.y = Math.PI / 4; pinePot.scale.z = .72; pinePot.position.y = .23;
+          pinePot.castShadow = true; pinePot.receiveShadow = true; g.add(pinePot);
+          var pineRim = new THREE.Mesh(new THREE.CylinderGeometry(.67, .63, .09, 4), pinePotMat);
+          pineRim.rotation.y = Math.PI / 4; pineRim.scale.z = .72; pineRim.position.y = .405;
+          pineRim.castShadow = true; pineRim.receiveShadow = true; g.add(pineRim);
+          var pineSoil = new THREE.Mesh(new THREE.BoxGeometry(.82, .045, .57),
+            new THREE.MeshStandardMaterial({ map: soilTex, bumpMap: soilTex, bumpScale: .16, roughness: 1 }));
+          pineSoil.position.y = .455; pineSoil.receiveShadow = true; g.add(pineSoil);
+          var yP = .478;
+          mossPatch(-.28, yP, .13, .2); mossPatch(.3, yP, -.1, .22); mossPatch(.26, yP, .17, .14); mossPatch(-.12, yP, -.18, .15);
+          rockAt(-.34, yP + .025, -.06, .1, 0x707d88); rockAt(.37, yP + .02, .06, .085, 0x8d97a1); rockAt(.12, yP + .015, .21, .06, 0x7d8894);
+          // 露根＋扭曲主幹（樹皮紋）
+          [[-.3, .14], [.28, .17], [.22, -.19], [-.24, -.17]].forEach(function (rp) {
+            stemTube([[-.06, yP + .09, 0], [(rp[0] - .06) / 2, yP + .035, rp[1] / 2], [rp[0], yP - .01, rp[1]]],
+              .05, .015, barkMat2, 9, 10);
+          });
+          stemTube([[-.09, yP - .03, 0], [-.02, yP + .24, .02], [.09, yP + .46, -.02],
+            [.03, yP + .68, .015], [-.07, yP + .9, .02], [-.01, yP + 1.08, 0]],
+            .108, .034, barkMat2, 13, 24);
+          var needleMats = [leafMat('pine1', '#1e4d33', '#2e7d4f', 'parallel', .72),
+                            leafMat('pine2', '#256b43', '#3da365', 'parallel', .7),
+                            leafMat('pine3', '#2e7d4f', '#57b878', 'parallel', .68)];
+          var candleMat = M(0xd8c8a8, .85);
+          /* 枝棚：枝條末端多束針葉（每束 9 根細針向外放射），不用葉球 */
+          function pinePad(center, radius, flat) {
+            var tufts = Math.round(26 + radius * 52);
+            for (var ti = 0; ti < tufts; ti++) {
+              var ta = rnd() * Math.PI * 2, tr = Math.sqrt(rnd()) * radius;
+              var tp3 = center.clone().add(V3(Math.cos(ta) * tr, rr(-.035, .06) * (1 - tr / radius) + .02,
+                Math.sin(ta) * tr * .78));
+              // 新芽燭（淺色柱）偶爾出現
+              if (ti % 7 === 0) inst(GEO.floret, candleMat, tubeM(tp3, tp3.clone().add(V3(0, .07, 0)), .013), false);
+              for (var nd2 = 0; nd2 < 11; nd2++) {
+                var na2 = nd2 / 9 * Math.PI * 2 + rnd() * .5;
+                var ndir = V3(Math.cos(na2) * rr(.55, .95), rr(.18, .75), Math.sin(na2) * rr(.55, .95)).normalize();
+                leafAt(GEO.needleSolid, needleMats[(ti + nd2) % 3], tp3, ndir, V3(0, 1, .3),
+                  .014, rr(.17, .26) * (flat || 1), .014);
+              }
+            }
+          }
+          var pineBranches = [
+            [[.05, yP + .52, 0], [-.26, yP + .6, .07], [-.52, yP + .68, .1], .34],
+            [[.07, yP + .6, -.01], [.3, yP + .7, .03], [.5, yP + .82, .05], .32],
+            [[.02, yP + .76, 0], [-.2, yP + .92, -.05], [-.34, yP + 1.04, -.06], .28],
+            [[-.03, yP + .86, .01], [.18, yP + 1.0, .07], [.36, yP + 1.1, .1], .27],
+            [[-.01, yP + 1.02, 0], [.0, yP + 1.2, -.01], [.02, yP + 1.34, 0], .3],
+            [[.03, yP + .66, .02], [.05, yP + .8, .2], [.03, yP + .9, .34], .22],
+            [[.01, yP + .8, -.01], [-.02, yP + .94, -.2], [-.05, yP + 1.04, -.34], .22]
+          ];
+          pineBranches.forEach(function (path) {
+            stemTube([path[0], path[1], path[2]], .042, .013, barkMat2, 9, 14);
+            var end = V3(path[2][0], path[2][1], path[2][2]);
+            // 枝梢小枝
+            for (var tw = 0; tw < 4; tw++) {
+              var tdir = V3(rr(-.8, .8), rr(.25, .7), rr(-.8, .8)).normalize();
+              var tend = end.clone().add(tdir.clone().multiplyScalar(rr(.12, .2)));
+              stemTube([[end.x, end.y, end.z], [(end.x + tend.x) / 2, (end.y + tend.y) / 2 + .02, (end.z + tend.z) / 2],
+                [tend.x, tend.y, tend.z]], .011, .004, barkMat2, 6, 7);
+            }
+            pinePad(end.clone().add(V3(0, .05, 0)), path[3]);
+          });
+          // 松果兩顆（鱗片 lathe 噪聲）
+          [[-.44, yP + .58, .16], [.42, yP + .72, .12]].forEach(function (cp2) {
+            var coneGeo = new THREE.LatheGeometry([
+              new THREE.Vector2(.015, -.09), new THREE.Vector2(.055, -.05), new THREE.Vector2(.068, 0),
+              new THREE.Vector2(.055, .05), new THREE.Vector2(.03, .09), new THREE.Vector2(.008, .11)], 12);
+            var cpa = coneGeo.attributes.position;
+            for (var cvi = 0; cvi < cpa.count; cvi++) {
+              var cvx = cpa.getX(cvi), cvy = cpa.getY(cvi), cvz = cpa.getZ(cvi);
+              var cn = 1 + .16 * Math.sin(Math.atan2(cvz, cvx) * 8 + cvy * 55);
+              cpa.setX(cvi, cvx * cn); cpa.setZ(cvi, cvz * cn);
+            }
+            coneGeo.computeVertexNormals();
+            var pinecone = new THREE.Mesh(coneGeo, M(0x6e4a2c, .92));
+            pinecone.position.set(cp2[0], cp2[1], cp2[2]); pinecone.rotation.z = .35;
+            pinecone.castShadow = true; g.add(pinecone);
+          });
           break; }
-        case 'orchid': { var y11 = pot(0xf3e2c7, 0xd9b48f, 0.36, 0.42);
-          leafBall(-0.24, y11 + 0.1, 0.05, 0.19, 0x2e8b57); leafBall(0.24, y11 + 0.1, 0.05, 0.19, 0x2e8b57);
-          [[-0.26, 0.75], [0, 0.95], [0.26, 0.78]].forEach(function (op) {
-            var st11 = stem(op[0] * 0.3, y11, y11 + op[1], 0, 0x5f8a5a, 0.022); st11.rotation.z = -op[0] * 0.45;
-            flowerHead(op[0], y11 + op[1] + 0.1, 0.04, 0.13, 0xe8a2d9, 0xb83a8c);
-            flowerHead(op[0] * 0.7, y11 + op[1] - 0.16, 0.08, 0.1, 0xf3c6e8, 0xb83a8c); });
+        case 'orchid': { // 蝴蝶蘭：厚葉、銀白氣根、樹皮介質、拱形花梗、唇瓣花
+          var barkChipTex = ptex('barkchip', 256, 256, function (x, w, h) {
+            x.fillStyle = '#4a3220'; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 420; i++) {
+              x.save(); x.translate(rnd() * w, rnd() * h); x.rotate(rnd() * Math.PI);
+              x.fillStyle = ['#6e4a2c', '#8a6238', '#54381f', '#7d5a34'][Math.floor(rnd() * 4)];
+              x.fillRect(-14, -4, 16 + rnd() * 22, 6 + rnd() * 7);
+              x.strokeStyle = 'rgba(30,18,10,.5)'; x.strokeRect(-14, -4, 16 + rnd() * 22, 6 + rnd() * 7);
+              x.restore();
+            }
+          }, 2, 2);
+          var y11 = potReal({ key: 'orchidpot', base: '#e8d3ae', dark: '#c2a678', light: '#f9eed6',
+            r: .37, h: .44, gloss: true, pebbles: 0, mediumTex: barkChipTex });
+          // 樹皮塊散佈
+          for (var ci2 = 0; ci2 < 34; ci2++) {
+            var ca3 = rnd() * Math.PI * 2, cr3 = Math.sqrt(rnd()) * .27, cs = rr(.03, .06);
+            var cm = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rr(-.4, .4), rnd() * 3, rr(-.4, .4)));
+            cm.scale(V3(cs * 2.1, cs * .5, cs));
+            cm.setPosition(Math.cos(ca3) * cr3, y11 + .012, Math.sin(ca3) * cr3);
+            inst(GEO.pebble, [M(0x6e4a2c, .95), M(0x8a6238, .95), M(0x54381f, .95)][ci2 % 3], cm, false);
+          }
+          var orchidLeaf = leafMat('orchidleaf', '#2e6b43', '#4d9a5f', null, .42);
+          // 厚實橢圓葉兩列對生、下垂
+          [[-1, .1], [1, .1], [-1, .2], [1, .2], [-1, .3], [1, .3]].forEach(function (lp, li2) {
+            leafAt(GEO.thick, orchidLeaf, V3(lp[0] * .045, y11 + lp[1] * .42, (li2 % 3 - 1) * .05),
+              V3(lp[0] * rr(.95, 1.2), rr(.18, .42) - li2 * .045, rr(-.25, .45)),
+              V3(0, 1, .55), .3 - li2 * .018, .56 - li2 * .035, .17);
+          });
+          // 銀白氣根（velamen）垂出盆外、綠色根尖
+          var rootMat = M(0xc9d4c2, .85);
+          [[-.3, .3], [.32, .24], [.1, .38]].forEach(function (rp2) {
+            var rootCurve = stemTube([[rp2[0] * .3, y11 + .06, rp2[1] * .4],
+              [rp2[0], y11 + .02, rp2[1]], [rp2[0] * 1.12, y11 - .22, rp2[1] * 1.05],
+              [rp2[0] * 1.05, y11 - .42, rp2[1]]], .021, .013, rootMat, 8, 16);
+            leafAt(GEO.spine, M(0x6fbc7a, .6), rootCurve.getPointAt(1), V3(0, -1, .15), V3(0, 0, 1), .02, .07, .02);
+          });
+          // 支撐桿＋夾子
+          var stake = new THREE.Mesh(new THREE.CylinderGeometry(.014, .016, 1.25, 8), M(0x5a6e4a, .8));
+          stake.position.set(-.09, y11 + .58, -.1); stake.rotation.z = .06;
+          stake.castShadow = true; g.add(stake);
+          [.45, .85].forEach(function (cy) {
+            var clip = new THREE.Mesh(new THREE.TorusGeometry(.035, .011, 8, 16), M(0x8a97a5, .45, 0.5));
+            clip.position.set(-.09 + cy * .06, y11 + cy, -.08); clip.rotation.y = .5; g.add(clip);
+          });
+          var orchidPetal = petalMat('orchidpetal', '#d97ab8', '#f3c6e8', 'rgba(150,40,110,1)');
+          var orchidSepal = petalMat('orchidsepal', '#e8a2d9', '#fbdff2', 'rgba(150,40,110,1)');
+          var labellumMat = petalMat('labellum', '#8a1e6e', '#c73e9a', 'rgba(255,220,120,1)');
+          function orchidFlower(center, normal, size) {
+            var n = normal.clone().normalize();
+            var helper = Math.abs(n.y) > .88 ? V3(1, 0, 0) : V3(0, 1, 0);
+            var tan = V3(0, 0, 0).crossVectors(helper, n).normalize();
+            var bit = V3(0, 0, 0).crossVectors(n, tan).normalize();
+            // 三萼片（後）＋兩花瓣（大圓）＋唇瓣（下、深色）
+            [[-90, orchidSepal, .82], [150, orchidSepal, .82], [30, orchidSepal, .82],
+             [205, orchidPetal, 1.05], [-25, orchidPetal, 1.05]].forEach(function (pd) {
+              var a = pd[0] * Math.PI / 180;
+              var radial = tan.clone().multiplyScalar(Math.cos(a)).add(bit.clone().multiplyScalar(Math.sin(a))).normalize();
+              var dir = radial.clone().multiplyScalar(.97).add(n.clone().multiplyScalar(.18)).normalize();
+              leafAt(GEO.petal, pd[1], center.clone().add(radial.clone().multiplyScalar(size * .05)),
+                dir, n, size * .64 * pd[2], size * pd[2], size * .42);
+            });
+            var labDir = bit.clone().multiplyScalar(-.72).add(n.clone().multiplyScalar(.68)).normalize();
+            leafAt(GEO.petal, labellumMat, center.clone().add(n.clone().multiplyScalar(size * .1)),
+              labDir, n, size * .52, size * .62, size * .4);
+            [-1, 1].forEach(function (sd) { // 唇瓣側裂片＋鬚
+              leafAt(GEO.petal, labellumMat, center.clone().add(tan.clone().multiplyScalar(sd * size * .13))
+                .add(n.clone().multiplyScalar(size * .12)),
+                bit.clone().multiplyScalar(-.25).add(tan.clone().multiplyScalar(sd * .55)).add(n.clone().multiplyScalar(.8)),
+                n, size * .3, size * .4, size * .3);
+              inst(GEO.floret, M(0xf7d774, .7), tubeM(
+                center.clone().add(bit.clone().multiplyScalar(-size * .42)).add(n.clone().multiplyScalar(size * .34)),
+                center.clone().add(bit.clone().multiplyScalar(-size * .62))
+                  .add(tan.clone().multiplyScalar(sd * size * .2)).add(n.clone().multiplyScalar(size * .42)), .004), false);
+            });
+            // 蕊柱
+            var column = new THREE.Mesh(GEO.bud, M(0xfff2f8, .55));
+            column.position.copy(center).add(n.clone().multiplyScalar(size * .2));
+            column.scale.set(size * .16, size * .3, size * .16);
+            column.quaternion.setFromUnitVectors(V3(0, 1, 0), n.clone().add(bit.clone().multiplyScalar(-.35)).normalize());
+            g.add(column);
+            var throat = new THREE.Mesh(GEO.pebble, M(0xf7d774, .65));
+            throat.position.copy(center).add(n.clone().multiplyScalar(size * .16)).add(bit.clone().multiplyScalar(-size * .08));
+            throat.scale.set(size * .13, size * .1, size * .07); g.add(throat);
+          }
+          // 兩支拱形花梗，花沿梗排列＋花苞
+          [[-1, 1.12], [1, .96]].forEach(function (spike, spi) {
+            var top = V3(spike[0] * .42, y11 + spike[1], .12);
+            var curve = stemTube([[spike[0] * .06, y11 + .04, -.04],
+              [spike[0] * .12, y11 + spike[1] * .55, -.02],
+              [spike[0] * .3, y11 + spike[1] * .92, .06],
+              [top.x, top.y, top.z]], .016, .009, stemGreen, 7, 20);
+            var flowers = spi ? 4 : 5;
+            for (var fi4 = 0; fi4 < flowers; fi4++) {
+              var ft = .46 + fi4 / flowers * .5;
+              var fp3 = curve.getPointAt(ft);
+              var fcenter = fp3.clone().add(V3(spike[0] * .05 + (fi4 % 2 ? .07 : -.04), -.045, .1));
+              inst(GEO.floret, stemPale, tubeM(fp3, fcenter.clone().add(V3(0, .03, -.04)), .009), false);
+              orchidFlower(fcenter, V3(spike[0] * .32, .18, .93), .19 - fi4 * .012);
+            }
+            for (var bu = 0; bu < 3; bu++) {
+              var bp = curve.getPointAt(.97).add(V3(spike[0] * bu * .055, bu * .035, .02 * bu));
+              inst(GEO.bud, orchidSepal, basisM(bp, V3(1, 0, 0),
+                V3(spike[0] * .55, .75, .3).normalize(), V3(0, 0, 1), .038 - bu * .007, .1 - bu * .018, .038 - bu * .007), false);
+            }
+          });
           break; }
-        default: { var y12 = pot(0xd98a5a, 0xb96f3f, 0.38, 0.46); // 經典綠植
-          stem(0, y12, y12 + 0.5, 0, BROWN, 0.045);
-          leafBall(0, y12 + 0.78, 0, 0.42, GREEN);
-          leafBall(0.22, y12 + 1.08, 0.1, 0.3, GREEN2);
-          leafBall(-0.24, y12 + 1.0, -0.08, 0.27, 0x256b43);
+        default: { // 經典綠植（榕樹型）：分枝木幹＋光澤橢圓葉、嫩芽
+          var y12 = potReal({ key: 'terra', r: .38, h: .47, rough: true, pebbles: 48 });
+          var ficusMats = [leafMat('ficus1', '#1e5c38', '#2e8b57', null, .38),
+                           leafMat('ficus2', '#256b43', '#3da365', null, .4),
+                           leafMat('ficus3', '#2e7d4f', '#57b878', null, .42)];
+          var leafTips = [];
+          function ficusBranch(from, dir, len, radius, depth) {
+            var end = from.clone().add(dir.clone().multiplyScalar(len));
+            end.y += len * .18;
+            var mid = from.clone().lerp(end, .5); mid.x += rr(-.04, .04); mid.z += rr(-.04, .04);
+            var curve = stemTube([[from.x, from.y, from.z], [mid.x, mid.y, mid.z], [end.x, end.y, end.z]],
+              radius, radius * .55, depth < 2 ? barkMat2 : stemGreen, 8, 10);
+            // 沿枝葉片（互生）
+            var leafN = depth === 0 ? 3 : 7;
+            for (var i = 0; i < leafN; i++) {
+              var t = .35 + i / leafN * .65;
+              var p = curve.getPointAt(t);
+              var la = rnd() * Math.PI * 2;
+              var ldir = V3(Math.cos(la) * rr(.55, .95), rr(.25, .7), Math.sin(la) * rr(.55, .95)).normalize();
+              inst(GEO.floret, stemPale, tubeM(p, p.clone().add(ldir.clone().multiplyScalar(.07)), .008), false);
+              var ls = rr(.36, .5) * (depth === 2 ? .85 : 1);
+              leafAt(GEO.oval, ficusMats[Math.floor(rnd() * 3)],
+                p.clone().add(ldir.clone().multiplyScalar(.07)), ldir, V3(ldir.x * .35, .85, .55), ls * .58, ls, ls * .5);
+            }
+            if (depth >= 2) { leafTips.push(end); return; }
+            var kids = depth === 0 ? 4 : 3;
+            for (var k = 0; k < kids; k++) {
+              var ka = k / kids * Math.PI * 2 + rr(-.4, .4) + depth;
+              var kdir = V3(Math.cos(ka) * rr(.45, .8), rr(.65, 1), Math.sin(ka) * rr(.45, .8)).normalize();
+              ficusBranch(end, kdir, len * rr(.58, .72), radius * .58, depth + 1);
+            }
+          }
+          stemTube([[0, y12 - .04, 0], [.02, y12 + .2, .01], [-.01, y12 + .36, 0]], .062, .045, barkMat2, 11, 12);
+          ficusBranch(V3(-.01, y12 + .34, 0), V3(.05, 1, .05).normalize(), .46, .042, 0);
+          // 枝梢嫩芽（淺綠尖苞）
+          leafTips.forEach(function (tip) {
+            inst(GEO.bud, M(0xa8dd8f, .6), basisM(tip.clone().add(V3(0, .035, 0)),
+              V3(1, 0, 0), V3(rr(-.3, .3), 1, rr(-.3, .3)).normalize(), V3(0, 0, 1), .026, .1, .026), false);
+          });
+          mossPatch(-.2, y12 + .005, .14, .16); mossPatch(.22, y12 + .005, -.12, .17);
           break; }
       }
+      flushInst();
       return g;
     }
     // 休閒桌椅：辦公室 makeTable() 改（圓桌＋杯＋椅子）

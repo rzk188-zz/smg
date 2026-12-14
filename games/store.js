@@ -421,31 +421,75 @@ function styleOverlaySvg(style, t){
 // 盆栽款式圖示：15 款造型都不同（多肉/仙人掌/貓草肉球盆/花/垂吊花架/竹/龜背/捕蠅草/棕櫚/盆景/蘭花）
 function plantSvg(v){
   const shadow = `<ellipse cx="60" cy="90" rx="42" ry="6" fill="rgba(90,50,30,.25)"/>`;
-  const pot = (c="#d98a5a", rim="#b96f3f")=>`<path d="M42 62 h36 l-5 26 h-26 Z" fill="${c}"/><rect x="39" y="58" width="42" height="9" rx="4" fill="${rim}"/>`;
-  const leaf = (x,y,r,rot,c="#57a773")=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.45}" fill="${c}" transform="rotate(${rot} ${x} ${y})"/>`;
-  const flower = (x,y,r,c,core="#ffd166")=>Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return `<circle cx="${(x+Math.cos(a)*r).toFixed(1)}" cy="${(y+Math.sin(a)*r).toFixed(1)}" r="${r*0.72}" fill="${c}"/>`;}).join("")+`<circle cx="${x}" cy="${y}" r="${r*0.62}" fill="${core}"/>`;
+  const pot = (c="#d98a5a", rim="#b96f3f")=>`<ellipse cx="60" cy="88" rx="27" ry="5" fill="${rim}"/><path d="M42 62 h36 l-5 25 h-26 Z" fill="${c}"/><path d="M46 64 h7 l-3 21 h-6 Z" fill="rgba(255,255,255,.28)"/><rect x="39" y="57" width="42" height="9" rx="4" fill="${rim}"/><ellipse cx="60" cy="58" rx="19" ry="3.4" fill="#4a3220"/>`;
+  // 尖葉路徑＋中脈（不用橢圓葉團）
+  const leaf = (x,y,r,rot,c="#57a773")=>`<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M${-r} 0 C${-r*.45} ${-r*.62} ${r*.45} ${-r*.58} ${r} 0 C${r*.45} ${r*.58} ${-r*.45} ${r*.62} ${-r} 0Z" fill="${c}"/><path d="M${-r*.92} 0 H${r*.92}" stroke="rgba(235,248,218,.65)" stroke-width="1.3"/><path d="M${-r*.5} 0 l${r*.28} ${-r*.3}M0 0 l${r*.3} ${-r*.34}M${-r*.5} 0 l${r*.28} ${r*.3}M0 0 l${r*.3} ${r*.34}" stroke="rgba(235,248,218,.4)" stroke-width="1"/></g>`;
+  const petal = (x,y,r,rot,c)=>`<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 0 C${-r*.55} ${-r*.3} ${-r*.5} ${-r*.9} 0 ${-r*1.25} C${r*.5} ${-r*.9} ${r*.55} ${-r*.3} 0 0Z" fill="${c}"/><path d="M0 ${-r*.15} V${-r*1.05}" stroke="rgba(160,60,90,.35)" stroke-width="1"/></g>`;
+  const flower = (x,y,r,c,core="#ffd166")=>Array.from({length:6},(_,i)=>petal(x,y,r,i*60,c)).join("")
+    +Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7;return `<path d="M${x} ${y} l${Math.cos(a)*r*.42} ${Math.sin(a)*r*.42}" stroke="#fff6d8" stroke-width="1.1"/><circle cx="${x+Math.cos(a)*r*.48}" cy="${y+Math.sin(a)*r*.48}" r="1.3" fill="${core}"/>`;}).join("")
+    +`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="${core}"/>`;
   let body = "";
   switch(v){
-  case "succulent": body = [0,1,2].map(k=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4+k*.4,r=20-k*6;return leaf(60+Math.cos(a)*r*.8,52+Math.sin(a)*r*.38,11-k*2,a*57.3,["#7fc97f","#57a773","#a8d8a8"][k]);}).join("")).join("")+pot("#e8a2b4","#c97a92"); break;
-  case "cactus": body = `<rect x="50" y="12" width="20" height="50" rx="10" fill="#3e9e5f"/><rect x="30" y="30" width="13" height="26" rx="6" fill="#57b878"/><rect x="77" y="24" width="13" height="30" rx="6" fill="#57b878"/><path d="M43 42 h10M70 40 h10" stroke="#3e9e5f" stroke-width="9"/>${[22,34,46].map(y=>`<path d="M55 ${y} l-4-4M65 ${y} l4-4" stroke="#dff3e2" stroke-width="2.4"/>`).join("")}`+flower(60,10,6,"#f78fb0")+pot("#c98d5a","#a96f3f"); break;
-  case "catgrass": body = Array.from({length:9},(_,i)=>`<path d="M${44+i*4} 60 Q${38+i*5} ${26+(i%3)*8} ${34+i*7} ${10+(i%4)*7}" stroke="${i%2?"#57a773":"#7fc97f"}" stroke-width="4" fill="none" stroke-linecap="round"/>`).join("")
-    +`<path d="M40 60 h40 l-5 28 h-30 Z" fill="#f9c6d4"/><rect x="37" y="56" width="46" height="9" rx="4" fill="#f78fb0"/><ellipse cx="60" cy="76" rx="8" ry="6" fill="#f0708d"/>${[48,55,65,72].map(x=>`<circle cx="${x}" cy="68" r="3" fill="#f0708d"/>`).join("")}`; break;
-  case "sunflower": body = `<path d="M60 62 V30" stroke="#3e7d4f" stroke-width="5"/>${leaf(46,48,13,-30)}${leaf(74,42,13,30)}`
-    +Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return leaf(60+Math.cos(a)*17,24+Math.sin(a)*17,10,a*57.3,"#ffcf3f");}).join("")
-    +`<circle cx="60" cy="24" r="13" fill="#8a5a2e"/>${[54,60,66].map(x=>`<circle cx="${x}" cy="20" r="2" fill="#6e4423"/><circle cx="${x}" cy="28" r="2" fill="#6e4423"/>`).join("")}`+pot(); break;
-  case "lavender": body = Array.from({length:7},(_,i)=>{const x=40+i*7;return `<path d="M60 62 Q${x} 40 ${x} ${18+(i%3)*6}" stroke="#5f8a5a" stroke-width="3" fill="none"/>${[0,1,2,3].map(k=>`<circle cx="${x+(k%2?3:-3)}" cy="${14+(i%3)*6+k*6}" r="4.4" fill="${k%2?"#9b7ede":"#7c5cbf"}"/>`).join("")}`;}).join("")+pot("#b8a9d9","#8f7ab8"); break;
-  case "pothos": body = `<path d="M28 88 V34M92 88 V34M28 34 h64" stroke="#8a5a2e" stroke-width="5" fill="none"/>`
-    +[36,50,64,78].map((x,i)=>`<path d="M${x} 40 q${i%2?8:-8} 18 0 ${34+(i%3)*8}" stroke="#57a773" stroke-width="3" fill="none"/>${[0,1,2,3].map(k=>leaf(x+(k%2?6:-6),48+k*11,7,k%2?35:-35,k%2?"#7fc97f":"#57a773")).join("")}`).join("")
-    +leaf(48,30,12,-25)+leaf(72,30,12,25)+pot("#7fb3c8","#5a8aa0"); break;
-  case "bamboo": body = [42,56,70,82].map((x,i)=>`<rect x="${x-4}" y="${8+i*7}" width="8" height="${56-i*7}" rx="4" fill="${i%2?"#7fc97f":"#57a773"}"/>${[0,1,2].map(k=>`<rect x="${x-4}" y="${24+i*7+k*14}" width="8" height="3" fill="#3e7d4f"/>`).join("")}${leaf(x+11,16+i*7,10,-35)}${leaf(x-11,26+i*7,9,215)}`).join("")
-    +`<path d="M38 60 h44 l-4 28 h-36 Z" fill="#5a6e5a"/><rect x="35" y="56" width="50" height="9" rx="4" fill="#43543f"/><ellipse cx="60" cy="74" rx="14" ry="5" fill="#8fc7dd" opacity=".7"/>`; break;
-  case "tulip": body = [38,60,82].map((x,i)=>`<path d="M60 62 Q${x} 44 ${x} 30" stroke="#3e7d4f" stroke-width="4" fill="none"/>${leaf(x+(i-1)*8,52,11,(i-1)*40)}<path d="M${x-9} 12 q3 12 9 14 q6-2 9-14 q-5 4-9 1 q-4 3-9-1Z" fill="${["#f0708d","#ffcf3f","#ef6f9c"][i]}"/>`).join("")+pot(); break;
-  case "monstera": body = [36,60,84].map((x,i)=>`<path d="M60 62 Q${x} 46 ${x} ${30+(i%2)*8}" stroke="#2e6b43" stroke-width="4" fill="none"/><path d="M${x} ${6+(i%2)*8} q${i===1?0:(i?-16:16)} 4 ${i===1?-15:(i?-14:14)} 18 q${i===1?7:4} 14 15 12 q11 2 15-12 q0-14-15-18Z" fill="${i===1?"#2e8b57":"#3e9e5f"}"/><path d="M${x-8} ${22+(i%2)*8} l7 3M${x+8} ${22+(i%2)*8} l-7 3" stroke="#fdf3e3" stroke-width="3.4"/>`).join("")+pot("#e8e2d4","#c9bda6"); break;
-  case "flytrap": body = [34,60,86].map((x,i)=>`<path d="M60 62 Q${x} 48 ${x} 38" stroke="#57a773" stroke-width="4" fill="none"/><path d="M${x-13} 36 a13 10 0 0 1 26 0 Z" fill="#7fc97f"/><path d="M${x-13} 36 a13 10 0 0 0 26 0 Z" fill="#a8d8a8"/><ellipse cx="${x}" cy="36" rx="10" ry="4.6" fill="#e85d75"/>${Array.from({length:7},(_,k)=>`<path d="M${x-12+k*4} 33 l2-6 2 6" stroke="#dff3e2" stroke-width="2" fill="none"/>`).join("")}`).join("")
-    +`<circle cx="96" cy="14" r="4" fill="#5a4a42"/><ellipse cx="90" cy="9" rx="6" ry="3" fill="#cfeaf8" transform="rotate(-30 90 9)"/><ellipse cx="102" cy="9" rx="6" ry="3" fill="#cfeaf8" transform="rotate(30 102 9)"/>`+pot("#8a9a5b","#6e7d47"); break;
-  case "palm": body = `<path d="M60 64 q-4-26 2-42" stroke="#a97c50" stroke-width="9" fill="none"/>${[0,1,2].map(k=>`<path d="M${57+k} ${52-k*11} h9" stroke="#8a5a2e" stroke-width="3"/>`).join("")}`
-    +Array.from({length:7},(_,i)=>{const a=-2.7+i*.48;return `<path d="M62 22 Q${62+Math.cos(a)*34} ${22+Math.sin(a)*22-8} ${62+Math.cos(a)*46} ${30+Math.sin(a)*30}" stroke="${i%2?"#57a773":"#3e9e5f"}" stroke-width="5" fill="none" stroke-linecap="round"/>`;}).join("")
-    +`<circle cx="56" cy="27" r="5" fill="#8a5a2e"/><circle cx="68" cy="27" r="5" fill="#a96f3f"/>`+pot("#c98d5a","#a96f3f"); break;
+  case "succulent": body = [0,1,2,3].map(k=>Array.from({length:12-k*2},(_,i)=>{const a=i/(12-k*2)*Math.PI*2+k*.42,r=23-k*6;
+      return `<g transform="translate(${60+Math.cos(a)*r*.82} ${54+Math.sin(a)*r*.4-k*2.4}) rotate(${a*57.3+90})"><path d="M0 6 C${-7+k} 0 ${-5+k*.6} ${-11+k*1.6} 0 ${-15+k*2.2} C${5-k*.6} ${-11+k*1.6} ${7-k} 0 0 6Z" fill="${["#6fae8d","#7fb894","#a8c8a8","#c2d8b4"][k]}" stroke="#4d8a6a" stroke-width=".8"/><path d="M0 4 V${-12+k*2}" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/><path d="M0 ${-15+k*2.2} l0 -3" stroke="#e88bab" stroke-width="1.8"/></g>`;}).join("")).join("")
+    +pot("#e8a2b4","#c97a92"); break;
+  case "cactus": body = `<path d="M50 62 V22 a10 10 0 0 1 20 0 V62Z" fill="#3e9e5f"/><path d="M55 62 V16M60 62 V12M65 62 V16" stroke="#2c6e44" stroke-width="2.2" fill="none"/><path d="M57 62 V15" stroke="#7fc97f" stroke-width="2.4"/>`
+    +`<rect x="29" y="30" width="13" height="27" rx="6.5" fill="#57b878"/><rect x="38" y="46" width="14" height="10" rx="5" fill="#57b878"/><rect x="78" y="24" width="13" height="27" rx="6.5" fill="#57b878"/><rect x="68" y="40" width="14" height="10" rx="5" fill="#57b878"/><path d="M35 52 V34M84 46 V28" stroke="#3e9e5f" stroke-width="2"/>`
+    +[20,30,40,50].map(y=>`<path d="M54 ${y} l-5-4M54 ${y} l-6 1M66 ${y} l5-4M66 ${y} l6 1M60 ${y-4} v-6" stroke="#f3e6c8" stroke-width="1.7"/>`).join("")
+    +flower(60,9,6.5,"#f78fb0")+flower(83,25,4.5,"#f9a8c0")+pot("#c98d5a","#a96f3f"); break;
+  case "catgrass": body = Array.from({length:17},(_,i)=>{const x=42+i*2.2,tx=26+i*4.4,ty=6+(i%5)*5;
+      return `<path d="M${x} 60 Q${(x+tx)/2+(i%3-1)*4} 32 ${tx} ${ty}" stroke="${["#3e8b4f","#57a75e","#8fce7a"][i%3]}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;}).join("")
+    +`<path d="M40 60 h40 l-5 28 h-30 Z" fill="#f9c6d4"/><path d="M45 62 h6 l-3 24 h-5Z" fill="rgba(255,255,255,.35)"/><rect x="37" y="56" width="46" height="9" rx="4" fill="#f78fb0"/><ellipse cx="60" cy="58" rx="19" ry="3.2" fill="#4a3220"/><ellipse cx="60" cy="77" rx="8" ry="6" fill="#f0708d"/>${[48,55,65,72].map(x=>`<ellipse cx="${x}" cy="69" rx="3.2" ry="4" fill="#f0708d"/>`).join("")}`; break;
+  case "sunflower": body = `<path d="M60 62 C58 48 62 38 60 30" stroke="#3e7d4f" stroke-width="5" fill="none"/>${leaf(45,50,14,-32,"#2e6b3a")}${leaf(75,44,13,30,"#35784a")}`
+    +Array.from({length:14},(_,i)=>petal(60,24,15,i*360/14+8,"#ffcf3f")).join("")
+    +Array.from({length:11},(_,i)=>petal(60,24,12,i*360/11-6,"#ffe27a")).join("")
+    +`<circle cx="60" cy="24" r="12.5" fill="#6e4423"/>`
+    +Array.from({length:42},(_,i)=>{const a=i*2.4,r=10.5*Math.sqrt(i/42);return `<circle cx="${60+Math.cos(a)*r}" cy="${24+Math.sin(a)*r}" r="1.5" fill="${r>8.6?"#f2b83c":(i%2?"#8a5f2a":"#54381f")}"/>`;}).join("")
+    +pot(); break;
+  case "lavender": body = Array.from({length:9},(_,i)=>{const x=36+i*6,top=14+(i%3)*6;
+      return `<path d="M60 62 Q${x} 42 ${x} ${top+12}" stroke="#5f8a5a" stroke-width="2.6" fill="none"/>`
+      +Array.from({length:9},(_,k)=>`<ellipse cx="${x+(k%2?3.2:-3.2)}" cy="${top+k*3.4}" rx="3.4" ry="4.6" fill="${["#6a4fa8","#7c5cbf","#9b7ede"][k%3]}" transform="rotate(${k%2?24:-24} ${x+(k%2?3.2:-3.2)} ${top+k*3.4})"/>`).join("");}).join("")
+    +Array.from({length:11},(_,i)=>leaf(42+i*3.6,58,9,-70+i*14,"#6e9a6a")).join("")
+    +pot("#b8a9d9","#8f7ab8"); break;
+  case "pothos": body = `<path d="M26 90 V38M94 90 V38M22 38 h76M26 74 h68" stroke="#8a5a2e" stroke-width="4.6" fill="none"/>`
+    +`<path d="M42 22 h36 l-4 17 h-28 Z" fill="#7fb3c8"/><rect x="39" y="17" width="42" height="8" rx="4" fill="#5a8aa0"/><ellipse cx="60" cy="18" rx="18" ry="3" fill="#4a3220"/>`
+    +leaf(46,13,11,-24,"#3e9455")+leaf(74,13,11,24,"#2e7d46")+leaf(60,9,10,-2,"#57a75e")
+    +[32,44,76,88].map((x,i)=>`<path d="M${x<60?46:74} 26 Q${x} 44 ${x} ${62+(i%2)*14}" stroke="#3e7d4f" stroke-width="2.6" fill="none"/>`
+      +[0,1,2,3].map(k=>`<g transform="translate(${x+(k%2?6:-6)} ${40+k*11+(i%2)*5}) rotate(${k%2?38:-38})"><path d="M0 -7 C-8 -9 -11 2 0 10 C11 2 8 -9 0 -7Z" fill="${k%2?"#57a75e":"#2e7d46"}"/><path d="M0 -6 V9" stroke="rgba(238,230,160,.75)" stroke-width="1.4"/><ellipse cx="${k%2?3:-3}" cy="0" rx="3" ry="4.4" fill="rgba(238,230,160,.55)"/></g>`).join("")).join(""); break;
+  case "bamboo": body = [40,54,68,82].map((x,i)=>`<rect x="${x-4.4}" y="${6+i*8}" width="8.8" height="${58-i*8}" rx="4" fill="${i%2?"#8fce7a":"#57a75e"}"/><path d="M${x-1.6} ${8+i*8} V62" stroke="rgba(255,255,255,.5)" stroke-width="2"/>`
+      +[0,1,2].map(k=>`<rect x="${x-4.8}" y="${22+i*8+k*15}" width="9.6" height="3.2" rx="1.6" fill="#d8e8b8"/>`).join("")
+      +leaf(x+13,14+i*8,11,-38,"#2e7d46")+leaf(x-13,24+i*8,10,218,"#3e9455")+leaf(x+12,34+i*8,9,-18,"#57a75e")).join("")
+    +`<path d="M38 60 h44 l-4 28 h-36 Z" fill="#5a6e5a"/><rect x="35" y="56" width="50" height="9" rx="4" fill="#43543f"/><ellipse cx="60" cy="58" rx="20" ry="3.4" fill="#9fd2e2"/>${[46,56,66,74].map(x=>`<ellipse cx="${x}" cy="72" rx="6" ry="3.4" fill="#cabfa8"/>`).join("")}`; break;
+  case "tulip": body = [34,52,68,86].map((x,i)=>`<path d="M60 62 Q${x} 46 ${x} 32" stroke="#3e7d4f" stroke-width="3.6" fill="none"/>`).join("")
+    +[30,48,72,90].map((x,i)=>`<path d="M60 62 Q${x} 48 ${x+(i<2?-4:4)} 34 Q${x+8} 50 62 60Z" fill="${i%2?"#57a75e":"#3e7d5a"}"/>`).join("")
+    +[34,52,68,86].map((x,i)=>{const c=[["#c94f78","#f9a8c0"],["#e89a1e","#ffe27a"],["#d94f78","#fbc2d4"],["#e06a96","#fbd3de"]][i];
+      return `<g transform="translate(${x} 30)"><path d="M-8 0 C-9 -12 -5 -20 0 -23 C5 -20 9 -12 8 0 C4 4 -4 4 -8 0Z" fill="${c[1]}"/><path d="M-8 0 C-9 -12 -5 -20 0 -23 C-2 -14 -2 -6 0 2 C-4 3 -7 2 -8 0Z" fill="${c[0]}" opacity=".75"/><path d="M8 0 C9 -12 5 -20 0 -23 C2 -14 2 -6 0 2 C4 3 7 2 8 0Z" fill="${c[0]}" opacity=".55"/><path d="M0 -22 V1" stroke="${c[0]}" stroke-width="1.3" opacity=".6"/></g>`;}).join("")
+    +pot(); break;
+  case "monstera": body = `<path d="M60 62 V26" stroke="#6e8a5a" stroke-width="6"/>`
+    +[32,60,88].map((x,i)=>`<path d="M60 62 Q${x} 48 ${x} ${34+(i%2)*7}" stroke="#2e6b43" stroke-width="3.6" fill="none"/>`
+      +`<g transform="translate(${x} ${22+(i%2)*7}) rotate(${(i-1)*16})"><path d="M0 16 C-17 12 -20 -8 -9 -17 C-3 -21 3 -21 9 -17 C20 -8 17 12 0 16Z" fill="${i===1?"#2e8b57":"#35784a"}"/>`
+      +`<path d="M0 -19 V15" stroke="rgba(235,248,218,.6)" stroke-width="1.6"/>`
+      +[-12,-5,3].map(y=>`<path d="M-16 ${y} L-6 ${y+3.4} M16 ${y} L6 ${y+3.4}" stroke="#f7f0e0" stroke-width="2.4"/>`).join("")
+      +[[-8,-8],[8,-4],[-7,5],[7,8]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="2.6" ry="4.6" fill="#f7f0e0" transform="rotate(18 ${p[0]} ${p[1]})"/>`).join("")
+      +`</g>`).join("")
+    +pot("#e8e2d4","#c9bda6"); break;
+  case "flytrap": body = [30,52,74,94].map((x,i)=>`<path d="M60 62 Q${x} 52 ${x} 44" stroke="#57a75e" stroke-width="3.4" fill="none"/>`
+      +`<path d="M60 62 Q${x-4} 50 ${x-8} 46 Q${x+2} 54 58 60Z" fill="#a8d8a8"/>`
+      +`<g transform="translate(${x} 42) rotate(${(i-1.5)*9})"><path d="M-14 0 A14 11 0 0 1 14 0 Z" fill="#57a75e"/><path d="M-14 0 A14 11 0 0 0 14 0 Z" fill="#7fc97f"/><ellipse cx="0" cy="0" rx="10.5" ry="4.8" fill="#c73e5a"/><ellipse cx="0" cy="0" rx="7" ry="3" fill="#e85d75"/>`
+      +Array.from({length:9},(_,k)=>`<path d="M${-13+k*3.25} ${-4-Math.sin(k/8*Math.PI)*6} l${(k-4)*.7} -7" stroke="#bfe3c0" stroke-width="1.9"/>`).join("")
+      +`<path d="M-4 0 v-5M0 1 v-6M4 0 v-5" stroke="#8a2f44" stroke-width="1.4"/></g>`).join("")
+    +`<path d="M60 62 C64 44 70 30 80 20" stroke="#7d9a68" stroke-width="2.6" fill="none"/>`+flower(84,16,5.4,"#ffffff","#f7d774")+flower(94,24,4.6,"#ffffff","#f7d774")
+    +`<ellipse cx="102" cy="8" rx="6" ry="3" fill="#cfeaf8" opacity=".8" transform="rotate(-28 102 8)"/><ellipse cx="110" cy="10" rx="5" ry="2.6" fill="#cfeaf8" opacity=".8" transform="rotate(24 110 10)"/><ellipse cx="106" cy="13" rx="3.4" ry="5" fill="#4a4038"/><circle cx="103" cy="9" r="2" fill="#8a2f3e"/><circle cx="109" cy="9" r="2" fill="#8a2f3e"/>`
+    +pot("#8a9a5b","#6e7d47"); break;
+  case "palm": body = `<path d="M58 64 C56 48 58 34 62 22 L68 24 C64 36 64 50 66 64Z" fill="#8a6a4a"/>`
+    +[30,40,50].map(y=>`<path d="M${57+(y-30)*.12} ${y} h10" stroke="#5a4030" stroke-width="2.6"/>`).join("")
+    +Array.from({length:8},(_,i)=>{const a=-2.85+i*.44,ex=62+Math.cos(a)*42,ey=34+Math.sin(a)*24;
+      let fr=`<path d="M62 26 Q${62+Math.cos(a)*28} ${20+Math.sin(a)*17} ${ex} ${ey}" stroke="#2e6b43" stroke-width="2.8" fill="none"/>`;
+      for(let k=1;k<8;k++){const t=k/8,px=62+Math.cos(a)*42*t,py=26+(ey-26)*t-Math.sin(t*Math.PI)*8;
+        fr+=`<path d="M${px} ${py} l${Math.cos(a+1.15)*10.5} ${Math.sin(a+1.15)*10.5+4}M${px} ${py} l${Math.cos(a-1.15)*10.5} ${Math.sin(a-1.15)*10.5+4}" stroke="${i%2?"#3da365":"#2e7d4f"}" stroke-width="2.2"/>`;}
+      return fr;}).join("")
+    +`<circle cx="57" cy="27" r="5" fill="#7d5a34"/><circle cx="69" cy="27" r="5" fill="#8a6238"/><circle cx="63" cy="31" r="4.6" fill="#6e4a2c"/>`
+    +pot("#c98d5a","#a96f3f"); break;
   case "sakura": { const sakuraFlower=(x,y,r,c)=>Array.from({length:5},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/5;
         return `<g transform="translate(${x} ${y}) rotate(${a*57.3+90})"><path d="M0 0 C${-r*.62} ${-r*.18} ${-r*.58} ${-r*.82} ${-r*.24} ${-r*1.18} L0 ${-r*.94} L${r*.24} ${-r*1.18} C${r*.58} ${-r*.82} ${r*.62} ${-r*.18} 0 0Z" fill="${c}" stroke="#e88bab" stroke-width=".7"/><path d="M0 ${-r*.12} V${-r*.88}" stroke="#e96791" stroke-width=".8" opacity=".55"/></g>`;}).join("")
         +Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7;return `<path d="M${x} ${y} l${Math.cos(a)*r*.48} ${Math.sin(a)*r*.48}" stroke="#fff0f4" stroke-width=".8"/><circle cx="${x+Math.cos(a)*r*.52}" cy="${y+Math.sin(a)*r*.52}" r="1" fill="#d94f78"/>`;}).join("");
@@ -461,13 +505,26 @@ function plantSvg(v){
       <ellipse cx="43" cy="64" rx="9" ry="3" fill="#67b873"/><ellipse cx="78" cy="64" rx="10" ry="3" fill="#4e9a5f"/>
       <path d="M36 86 h8 v4 h-8ZM76 86 h8 v4 h-8Z" fill="#46586c"/>`
     +sakuraFlower(60,78,3.6,"#f9c6d4"); break; }
-  case "pine": body = `<path d="M60 64 q-6-16 2-30 q6-10 2-24" stroke="#5a4030" stroke-width="7" fill="none" stroke-linecap="round"/>`
-    +[[40,44,20],[82,36,22],[60,16,18],[30,58,14],[90,56,15]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[2]*.42}" fill="#2e6b43"/><ellipse cx="${p[0]}" cy="${p[1]-4}" rx="${p[2]*.72}" ry="${p[2]*.3}" fill="#3e8b57"/>`).join("")
-    +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#8a5a6b"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#6e4554"/>`; break;
-  case "orchid": body = [44,60,76].map((x,i)=>`<path d="M60 62 Q${x} 40 ${x+(i-1)*6} ${18+(i%2)*8}" stroke="#5f8a5a" stroke-width="3.4" fill="none"/>`).join("")
-    +[[38,20],[60,12],[82,20],[48,32],[72,32]].map(p=>flower(p[0],p[1],7.5,"#e8a2d9","#b83a8c")).join("")
-    +leaf(42,56,14,-28,"#2e8b57")+leaf(78,56,14,28,"#2e8b57")+pot("#f3e2c7","#d9b48f"); break;
-  default: body = `<path d="M60 58 C40 40 34 22 40 6 C54 16 60 34 60 52 C60 34 68 14 84 6 C88 26 78 46 62 58Z" fill="#57a773"/><path d="M60 58 C48 46 30 42 20 46 C30 58 48 62 60 58 C74 62 92 56 100 44 C86 40 70 46 60 58Z" fill="#7fc97f"/>`+pot();
+  case "pine": body = `<path d="M58 66 C52 52 58 40 64 30 C68 22 66 14 62 8" stroke="#4c3524" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M60 58 L34 46M62 48 L88 38M63 34 L44 22M64 26 L82 16" stroke="#4c3524" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    +[[32,44,21],[88,36,23],[42,20,18],[80,14,17],[60,30,16]].map(p=>{
+      let pad="";for(let k=0;k<26;k++){const a=k/26*Math.PI*2,r1=p[2]*(.35+((k*37)%60)/90);
+        pad+=`<path d="M${p[0]} ${p[1]} L${p[0]+Math.cos(a)*r1} ${p[1]+Math.sin(a)*r1*.42-3}" stroke="${["#1e4d33","#2e7d4f","#3da365"][k%3]}" stroke-width="2.1" stroke-linecap="round"/>`;}
+      return pad;}).join("")
+    +`<path d="M34 66 h52 l-6 20 h-40 Z" fill="#7a4a5c"/><rect x="31" y="61" width="58" height="8" rx="3" fill="#54303f"/><ellipse cx="44" cy="64" rx="10" ry="3" fill="#4d7d42"/><ellipse cx="76" cy="64" rx="11" ry="3" fill="#3d6b38"/><path d="M38 86 h8 v4 h-8ZM74 86 h8 v4 h-8Z" fill="#3d2833"/>`; break;
+  case "orchid": body = `<path d="M52 62 C50 42 54 26 68 14M68 62 C70 44 78 32 92 26" stroke="#3e7d4f" stroke-width="3.2" fill="none"/>`
+    +[[70,14],[84,20],[96,28],[60,24]].map((p,i)=>{
+      let f=[[-90,"#f3c6e8"],[150,"#f3c6e8"],[30,"#f3c6e8"],[205,"#e8a2d9"],[-25,"#e8a2d9"]]
+        .map(pd=>petal(p[0],p[1],10,pd[0]+90,pd[1])).join("");
+      f+=`<path d="M${p[0]-4} ${p[1]+3} q4 7 8 0 q-2 8-4 9 q-2-1-4-9Z" fill="#a81e7e"/><circle cx="${p[0]}" cy="${p[1]+2}" r="2.4" fill="#f7d774"/>`;
+      return f;}).join("")
+    +[[98,36],[104,44]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="4" ry="6.4" fill="#e8a2d9" transform="rotate(28 ${p[0]} ${p[1]})"/>`).join("")
+    +leaf(40,56,16,-24,"#2e6b43")+leaf(80,56,16,24,"#35784a")+leaf(48,50,13,-48,"#3da365")+leaf(72,50,13,48,"#2e8b57")
+    +`<path d="M44 64 q-6 10-4 20M78 64 q7 9 5 19" stroke="#c9d4c2" stroke-width="3.4" fill="none" stroke-linecap="round"/>`
+    +pot("#f3e2c7","#d9b48f"); break;
+  default: body = `<path d="M58 64 C56 50 58 40 62 32M60 46 L42 34M61 40 L80 28M62 34 L52 20M62 32 L74 18" stroke="#4c3524" stroke-width="4.6" fill="none" stroke-linecap="round"/>`
+    +[[36,30,-38],[48,18,-18],[66,12,8],[84,22,34],[92,36,52],[30,44,-58],[60,24,-4],[76,36,24]].map((p,i)=>leaf(p[0],p[1],13-(i%3)*1.6,p[2],["#1e5c38","#2e8b57","#3da365"][i%3])).join("")
+    +pot();
   }
   return `<svg viewBox="0 0 120 96">${shadow}${body}</svg>`;
 }
