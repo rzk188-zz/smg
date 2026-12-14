@@ -3648,13 +3648,13 @@ const App = (function(){
     const rewardsHtml = eff => {
       if(eff >= 3) return `
           <div class="spRwWide"><span class="spRwPh">${Pix.PH_IDS.map(c => sprite(c,"happy")).join("")}</span><b>🔥 鳳凰喵六款全解鎖（NT$599）</b><i>烈焰／涅槃黑焰／金羽聖凰／蒼焰／紫焰幻凰／幼鳳寶寶，贊助後在「設定 → 我的貓」自己選、隨時切換，每隻都有專屬動畫。</i></div>
-          <div><span>💌</span><b>贊助名單留名</b><i>負責人確認後會手動放上贊助名單。</i></div>`;
+          <div><span>💌</span><b>贊助名單留名</b><i>名字會顯示在贊助頁。</i></div>`;
       if(eff === 2) return `
           <div class="spRwWide"><span class="spRwCat">${sprite("spGalaxy","happy")}</span><b>🌌 銀河披風喵（NT$299）</b><i>限定貓，披著星空披風、戴星冠，披風會飄動。贊助後在「設定 → 我的貓」換上。</i></div>
-          <div><span>💌</span><b>贊助名單留名</b><i>負責人確認後會手動放上贊助名單。</i></div>`;
+          <div><span>💌</span><b>贊助名單留名</b><i>名字會顯示在贊助頁。</i></div>`;
       if(eff === 1) return `
           <div class="spRwWide"><span>🐟</span><b>🐟 支持者徽章（NT$99）</b><i>名字旁顯示支持者徽章，在「設定 → 我的徽章」選擇使用哪一個。</i></div>
-          <div><span>💌</span><b>贊助名單留名</b><i>負責人確認後會手動放上贊助名單。</i></div>`;
+          <div><span>💌</span><b>贊助名單留名</b><i>名字會顯示在贊助頁。</i></div>`;
       return `
           <div class="spRwWide"><span>💖</span><b>謝謝你的心意</b><i>任意金額都是支持，滿 NT$99 起有支持者徽章，299 解鎖銀河披風喵，599 鳳凰喵六款全解鎖。輸入金額後這裡會顯示對應回饋。</i></div>`;
     };
