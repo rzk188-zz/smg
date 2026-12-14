@@ -5454,7 +5454,8 @@ img.crPhoto{object-fit:contain;image-rendering:auto}
 .crPile .p1.crPhoto{left:calc(50% - 86px);bottom:-2px}.crPile .p2.crPhoto{left:calc(50% - 18px);bottom:-4px}.crPile .p3.crPhoto{left:calc(50% - 52px);bottom:12px}
 .crBig img.crPhoto{width:142px;height:120px}
 .crBelt img.crPhoto{width:78px;height:52px}
-/* 壽司區逼真圖（比例約 1.4，不要用包裝區的寬圖尺寸） */
+/* 壽司區 96 像素圖（比例約 1.4，不要用包裝區的寬圖尺寸；像素圖要銳利、不要被平滑糊掉） */
+img.crSushi{image-rendering:pixelated}
 .crPile img.crSushi{width:92px;height:66px}
 .crPile .p1.crSushi{left:calc(50% - 80px);bottom:-2px}.crPile .p2.crSushi{left:calc(50% - 12px);bottom:-4px}.crPile .p3.crSushi{left:calc(50% - 46px);bottom:16px}
 .crBig img.crSushi{width:176px;height:132px}
