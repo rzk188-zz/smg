@@ -2097,7 +2097,7 @@
         }
         streetGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
       });
-      // 公車站牌＋三角錐＋花箱
+      // 公車站牌＋三角錐（街道花箱已移除）
       var bus = new THREE.Group(); bus.position.set(-W / 2 + 4.6, topY, D / 2 + SW - 0.75); streetGroup.add(bus);
       cyl(0.05, 0.05, 2.9, sm(0x555c66, 0.5), 0, 1.45, 0, bus, 8).castShadow = false;
       var busSign = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.07),
@@ -2108,12 +2108,6 @@
         cone(0.26, 0.72, sm(0xe67e22, 0.75), 0, 0.36, 0, coneG, 14);
         cyl(0.17, 0.2, 0.16, sm(0xf7f3ea, 0.7), 0, 0.4, 0, coneG, 14).castShadow = false;
         sbox(0.55, 0.07, 0.55, sm(0xd35400, 0.8), 0, 0.035, 0, coneG);
-      });
-      [[-W / 2 + 6.4, D / 2 + 0.75], [W / 2 - 0.8, D / 2 + 0.75], [W / 2 + 0.75, D / 2 - 4.6]].forEach(function (p) {
-        sbox(1.5, 0.42, 0.55, sm(0xa9744f, 0.9), p[0], topY + 0.21, p[1]);
-        for (var fi = 0; fi < 5; fi++)
-          sphLow(0.13, sm([0xe85d75, 0xffd166, 0xf28b82, 0xb388eb, 0x57a773][fi], 0.8),
-            p[0] - 0.55 + fi * 0.28, topY + 0.52, p[1], streetGroup).castShadow = false;
       });
       // 路過的貓：原像素貓走人行道／過斑馬線，提著購物袋
       var PixRef = window.Pix;
