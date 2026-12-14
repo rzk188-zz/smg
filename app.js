@@ -3548,7 +3548,7 @@ const App = (function(){
     }
   }
   // ---- 贊助（update_128）：收款方式後台設定、回饋後台發放；沒設定顯示「即將開放」 ----
-  const SPON = { tier: 0, amount: 0, ok: false, badges: {} };
+  const SPON = { tier: 0, tiers: [], amount: 0, ok: false, badges: {} };   // tiers＝已發放累積擁有的全部級距；tier＝其中最高（相容舊顯示）
   const SP_TIERS = [
     { tier:1, amt:199, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章", badge:"🐟 支持者徽章" },
     { tier:2, amt:399, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋星河徽章＋名字星框", badge:"🌌 星河徽章" },
@@ -3556,25 +3556,26 @@ const App = (function(){
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
-  // 非累積：各級距獨立回饋，699 不含 399／199 的東西（徽章、限定貓、帽子都只認自己那一級）。
+  // 贊助頁各級距回饋獨立（699 不含 399／199），但分次發放的級距累積保留：發過的徽章／限定貓都還在。
   const BADGES = [
     { id:"fish", icon:"🐟", name:"支持者徽章", tier:1, src:"贊助 NT$199「小魚乾支持者」" },
     { id:"galaxy", icon:"🌌", name:"星河徽章", tier:2, src:"贊助 NT$399「銀河守護者」" },
     { id:"phoenix", icon:"🔥", name:"火焰徽章", tier:3, src:"贊助 NT$699「鳳凰守護者」" },
   ];
-  const badgeOwned = (b, tier) => b.owned ? !!b.owned() : (tier || 0) === (b.tier || 99);   // 非累積：只擁有自己那一級的徽章
+  const badgeOwned = (b, tiers) => b.owned ? !!b.owned() : (Array.isArray(tiers) ? tiers : [tiers || 0]).includes(b.tier || 99);   // 發放過的級距都算擁有
   const badgeChoice = uid => moodSt && moodSt.badges && moodSt.badges[uid];
-  const badgeOf = (uid, tier) => { const ch = badgeChoice(uid); if(ch === "none") return null;
-    return BADGES.find(b => b.id === ch && badgeOwned(b, tier)) || BADGES.find(b => badgeOwned(b, tier)) || null; };
-  const spBadge = uid => { const tier = uid === me.uid ? SPON.tier : SPON.badges[uid];
+  const badgeOf = (uid, tiers) => { const ch = badgeChoice(uid); if(ch === "none") return null;
+    return BADGES.find(b => b.id === ch && badgeOwned(b, tiers)) || [...BADGES].reverse().find(b => badgeOwned(b, tiers)) || null; };
+  const spBadge = uid => { const tier = uid === me.uid ? SPON.tiers : SPON.badges[uid];
     if(uid === me.uid && !badgeChoice(uid) && store.get("mw_sp_badge") === "0") return "";   // 舊開關關閉的人維持不顯示，直到在徽章區重新選
     const b = badgeOf(uid, tier); return b ? b.icon : ""; };
   const myBadgeId = () => { if(!badgeChoice(me.uid) && store.get("mw_sp_badge") === "0") return "none";
-    const b = badgeOf(me.uid, SPON.tier); return b ? b.id : "none"; };
+    const b = badgeOf(me.uid, SPON.tiers); return b ? b.id : "none"; };
   async function spLoad(){
-    try{ const r = await B.rpc("sponsor_me"); SPON.tier = (r && +r.tier) || 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
+    try{ const r = await B.rpc("sponsor_me"); SPON.tiers = (r && Array.isArray(r.tiers) ? r.tiers.map(Number) : r && +r.tier ? [+r.tier] : []).filter(t => t >= 1 && t <= 3);
+      SPON.tier = SPON.tiers.length ? Math.max(...SPON.tiers) : 0; SPON.amount = (r && +r.amount) || 0; }catch(e){}
     try{ const uids = members.map(m => m.user_id); const r = await B.rpc("sponsor_badges", { p_uids: uids });
-      SPON.badges = {}; (Array.isArray(r) ? r : []).forEach(x => { if(x && x.uid) SPON.badges[x.uid] = +x.tier || 0; }); }catch(e){}
+      SPON.badges = {}; (Array.isArray(r) ? r : []).forEach(x => { if(x && x.uid) SPON.badges[x.uid] = (Array.isArray(x.tiers) ? x.tiers.map(Number) : +x.tier ? [+x.tier] : []).filter(t => t >= 1 && t <= 3); }); }catch(e){}
     SPON.ok = true; lastHdr = ""; renderHeader(); return SPON;
   }
   async function sponsorOpen(){
@@ -3611,8 +3612,8 @@ const App = (function(){
       box.innerHTML = `<div class="spBox">
         <button class="spX" aria-label="關閉">×</button>
         <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助喵喵小窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
-        <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性限定貓、徽章與外觀為主，不影響排行榜公平。各級距回饋獨立、不累積（例如 699 只含鳳凰喵六款那一級，不含 399／199 的回饋）。</div>
-        ${SPON.tier ? `<div class="spMine">你已經是「${SP_TIERS[SPON.tier-1].name}」了，謝謝你 💖${(SPON.tier === 2 || SPON.tier === 3) ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
+        <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性限定貓、徽章與外觀為主，不影響排行榜公平。各級距回饋獨立（例如 699 只含鳳凰喵六款那一級，不含 399／199 的回饋）；分次贊助發放過的回饋會累積保留。</div>
+        ${SPON.tiers.length ? `<div class="spMine">你已經擁有「${SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋")}」的回饋了，謝謝你 💖${SPON.tiers.some(t => t >= 2) ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
         ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}${t.hot?' <em class="spHot">最受歡迎</em>':""}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
         <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b></span><span class="spAmt">自訂</span></button>
@@ -3657,8 +3658,8 @@ const App = (function(){
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
     Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
-    if(SPON.tier === 2 || PC.cats) out.push("spGalaxy");   // 非累積：699 沒有銀河披風喵
-    if(SPON.tier === 3 || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
+    if(SPON.tiers.includes(2) || PC.cats) out.push("spGalaxy");   // 發放過 399 就保留（699 本身不含，但分次發放累積擁有）
+    if(SPON.tiers.includes(3) || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
   }
@@ -5518,7 +5519,7 @@ const App = (function(){
         + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
             : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "")
-        + Pix.SP_IDS.map(c => (SPON.tier === Pix.SP_TIER[c] || PC.cats || pick === c)
+        + Pix.SP_IDS.map(c => (SPON.tiers.includes(Pix.SP_TIER[c]) || PC.cats || pick === c)
             ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${CNAME[c]}</i></button>`
             : `<button class="svPk lock" data-sp="1">${sprite(c,"normal")}<i>贊助限定</i></button>`).join("");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawHat==="function") drawHat(); if(typeof drawOutfit==="function") drawOutfit();}));
@@ -5553,11 +5554,11 @@ const App = (function(){
     const drawBadge=()=>{ const bp=$("badgePk"); if(!bp) return; const cur=myBadgeId();
       const card=(id,icon,name,sub,owned)=>`<button class="${cur===id?"on":""} ${owned?"":"lock"}" data-badge="${id}" ${owned?"":"data-bsrc=\"1\""}><span class="bdgIco">${icon}</span><b>${name}</b><i>${sub}</i></button>`;
       bp.innerHTML = card("none","🚫","不使用",cur==="none"?"使用中":"名字旁不顯示",true)
-        + BADGES.map(b=>{ const owned=badgeOwned(b,SPON.tier);
+        + BADGES.map(b=>{ const owned=badgeOwned(b,SPON.tiers);
             return card(b.id,b.icon,b.name,cur===b.id?"使用中":owned?"已擁有・點了使用":"未擁有・"+b.src,owned); }).join("");
       bp.querySelectorAll("[data-badge]").forEach(btn=>btn.addEventListener("click", async ()=>{
         const id=btn.dataset.badge, b=BADGES.find(x=>x.id===id);
-        if(b && !badgeOwned(b,SPON.tier)){ SFX.tap(); toast(`「${b.name}」還沒擁有喔<br>來源：${b.src}`,5000); return; }
+        if(b && !badgeOwned(b,SPON.tiers)){ SFX.tap(); toast(`「${b.name}」還沒擁有喔<br>來源：${b.src}`,5000); return; }
         if(id===cur) return; SFX.select(); store.set("mw_sp_badge", id==="none"?"0":"1");
         moodSt=moodSt||{}; moodSt.badges=moodSt.badges||{}; moodSt.badges[me.uid]=id;
         lastHdr=""; lastFamTop=""; renderHeader(); drawBadge();
@@ -5648,7 +5649,7 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": (()=>{ const h=hatOf(me.uid, me.cat), o=outfitOf(me.uid), parts=[h ? Pix.HATS[h].name : (Pix.isQn(me.cat) ? "冰晶皇冠" : "")].concat(o ? Object.keys(o).map(k=>Pix.OUTFITS[k][o[k]].name) : []).filter(Boolean); return parts.join("・"); })(), "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tier ? SP_TIERS[SPON.tier-1].name : "自願贊助・限定貓" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋") : "自願贊助・限定貓" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>hatSprite(me.cat||"orange","happy",me.uid), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
     "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };

@@ -711,12 +711,14 @@ Deno.serve(async (req) => {
       if (!m) return json({ error: "not_found" }, 404);
       const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
       const amount = Math.max(0, Math.floor(+body.amount || [0, 199, 399, 699][tier]));
+      // 累積擁有：贊助頁各級距回饋獨立（699 不含 399／199），但分次發放的級距全部保留、不互相覆蓋
+      // （update_132 起 sponsor_rewards 主鍵改 (user_id, tier)，一人可同時擁有多個級距）
       const { error } = await supabase.from("sponsor_rewards").upsert(
-        { user_id: m.user_id, tier, amount, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() });
-      if (error) return json({ error: "need_sql128", detail: error.message }, 400);
-      // 非累積：各級距獨立回饋（699 不含 399 銀河披風喵／199 徽章）。先清掉舊級距的限定貓，再只發這一級的
+        { user_id: m.user_id, tier, amount, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() },
+        { onConflict: "user_id,tier" });
+      if (error) return json({ error: "need_sql132", detail: error.message }, 400);
+      // 只新增這一級的限定貓，不清掉之前發過的（399 銀河披風喵、199 徽章等都保留）
       // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
-      await supabase.from("gift_got").delete().eq("uid", m.user_id).in("k", ["spSakura", "spGalaxy", "spCrown", "spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"]);
       if (tier === 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spGalaxy", uid: m.user_id });
       if (tier === 3) for (const k of ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"]) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid: m.user_id });
       if (body.thanks !== false && tier === 3)
@@ -724,11 +726,17 @@ Deno.serve(async (req) => {
       return json({ ok: true, name: m.name, tier, amount });
     }
     if (a === "sponsor_revoke") {
+      // 只收回指定的那一級（body.tier）；沒給 tier 才全收（舊版相容）。其他級距保留不動
       const uid = String(body.uid || "");
-      const { error } = await supabase.from("sponsor_rewards").delete().eq("user_id", uid);
+      const tier = Math.floor(+body.tier || 0);
+      let q = supabase.from("sponsor_rewards").delete().eq("user_id", uid);
+      if (tier >= 1 && tier <= 3) q = q.eq("tier", tier);
+      const { error } = await q;
       if (error) return json({ error: String(error.message || error) }, 400);
-      await supabase.from("gift_got").delete().eq("uid", uid).in("k", ["spSakura", "spGalaxy", "spCrown", "spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"]);
-      return json({ ok: true });
+      const cats = tier === 2 ? ["spGalaxy"] : tier === 3 ? ["spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"]
+        : tier === 1 ? [] : ["spSakura", "spGalaxy", "spCrown", "spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"];
+      if (cats.length) await supabase.from("gift_got").delete().eq("uid", uid).in("k", cats);
+      return json({ ok: true, tier: tier || null });
     }
     if (a === "sponsor_thanks_save") {
       const name = String(body.name || "").trim().slice(0, 12) || "匿名喵友";

@@ -662,13 +662,13 @@ async function loadSponsor(){
     <div id="spPayList">${(d.pay||[]).map(payRow).join("")}</div>
     <div id="spPayNew">${payRow({label:"",is_on:true,sort:(d.pay||[]).length})}</div></div>
   <div class="box"><b>🎁 發放贊助回饋</b>
-    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立、不累積：199 只有支持者徽章；399 只有銀河披風喵＋星河徽章（不含 199）；699 只有六隻鳳凰全解鎖任選＋火焰徽章＋感謝名單（不含 399 銀河披風喵、199 徽章）。發放會取代玩家原本的級距，舊級距的限定貓會一併收回。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，名字旁有該級徽章。</p>
+    <p class="small">玩家贊助後，用他的邀請碼＋暱稱發放（暱稱要跟遊戲裡一樣）。各級距回饋獨立：199 只有支持者徽章；399 只有銀河披風喵＋星河徽章（不含 199）；699 只有六隻鳳凰全解鎖任選＋火焰徽章＋感謝名單（不含 399 銀河披風喵、199 徽章）。但分次發放會累積保留：先發 399 再發 699，兩級的貓和徽章都還在，不會互相覆蓋。收回也只收回按的那一級。發放後玩家重開小窩就能在「設定 → 我的貓」換限定貓，名字旁有該級徽章。</p>
     <div class="row"><input id="spCode" placeholder="邀請碼" style="width:110px"><input id="spName" placeholder="玩家暱稱" style="width:130px">
     <select id="spTier">${SP_TIERS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
     <input id="spAmount" type="number" placeholder="金額（自訂填）" style="width:120px"></div>
     <div class="row" style="margin-top:6px"><input id="spWish" maxlength="30" placeholder="感謝名單留言（守護者才上牆，可留空）" style="flex:1;min-width:200px">
     <button class="btn mint" id="spGrant">🎁 發放回饋</button><span class="small" id="spGrantMsg"></span></div>
-    <div style="margin-top:10px">${(d.rewards||[]).length ? (d.rewards||[]).map(r=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(r.name)}</b><span class="small">${esc((SP_TIERS.find(t=>t[0]===r.tier)||[])[1]||("等級"+r.tier))}・NT$${r.amount}・${ago(r.updated_at)}</span><button class="btn danger" data-sp-revoke="${esc(r.user_id)}" style="padding:4px 10px;margin-left:auto">收回</button></div>`).join("") : '<p class="small">還沒有人贊助。</p>'}</div></div>
+    <div style="margin-top:10px">${(d.rewards||[]).length ? (d.rewards||[]).map(r=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(r.name)}</b><span class="small">${esc((SP_TIERS.find(t=>t[0]===r.tier)||[])[1]||("等級"+r.tier))}・NT$${r.amount}・${ago(r.updated_at)}</span><button class="btn danger" data-sp-revoke="${esc(r.user_id)}" data-sp-tier="${r.tier}" style="padding:4px 10px;margin-left:auto">收回這一級</button></div>`).join("") : '<p class="small">還沒有人贊助。</p>'}</div></div>
   <div class="box"><b>💌 感謝名單</b>
     <div class="row"><input id="thName" maxlength="12" placeholder="名字（空＝匿名喵友）" style="width:150px"><input id="thWish" maxlength="30" placeholder="他的祝福" style="flex:1;min-width:140px"><input id="thReply" maxlength="30" placeholder="我們的感謝語" style="flex:1;min-width:140px"><button class="btn mint" id="thAdd">新增</button></div>
     <div style="margin-top:8px">${(d.thanks||[]).map(t=>`<div class="row" style="border-top:1px dashed #d8c8b8;padding:6px 0"><b>${esc(t.name)}</b><span class="small">${esc(t.wish)}${t.reply?"・"+esc(t.reply):""}</span><button class="btn danger" data-th-del="${t.id}" style="padding:4px 10px;margin-left:auto">刪除</button></div>`).join("") || '<p class="small">感謝牆還空著。</p>'}</div></div>`;
@@ -690,8 +690,8 @@ async function loadSponsor(){
     }catch(e){ msg.innerHTML = '<span class="err">' + esc(e.message === "not_found" ? "找不到這個玩家，檢查邀請碼和暱稱" : e.message) + "</span>"; }
   });
   el.querySelectorAll("[data-sp-revoke]").forEach(b=>b.addEventListener("click", async ()=>{
-    if(!confirm("確定收回這個玩家的贊助回饋？限定貓和徽章會消失。")) return;
-    await api("sponsor_revoke", { uid: b.dataset.spRevoke }); loadSponsor();
+    if(!confirm("確定只收回這一級的贊助回饋？這一級的限定貓和徽章會消失，其他級距保留。")) return;
+    await api("sponsor_revoke", { uid: b.dataset.spRevoke, tier: +b.dataset.spTier || undefined }); loadSponsor();
   }));
   $("thAdd").addEventListener("click", async ()=>{ await api("sponsor_thanks_save", { name: $("thName").value, wish: $("thWish").value, reply: $("thReply").value }); loadSponsor(); });
   el.querySelectorAll("[data-th-del]").forEach(b=>b.addEventListener("click", async ()=>{ if(!confirm("刪除這張感謝便利貼？")) return; await api("sponsor_thanks_delete", { id: +b.dataset.thDel }); loadSponsor(); }));
