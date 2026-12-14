@@ -1137,19 +1137,145 @@
           sph(0.07, M(BROWN, 0.9), -0.04, y10 + 0.98, 0.08, g);
           sph(0.07, M(0xa96f3f, 0.9), 0.16, y10 + 0.98, -0.05, g);
           break; }
-        case 'sakura': case 'pine': { // 盆景：彎曲樹幹＋雲朵樹冠（櫻花粉/松樹綠）
-          box(0.85, 0.3, 0.6, M(variant === 'sakura' ? 0x7a8ba0 : 0x8a5a6b, 0.85), 0, 0.15, 0, g);
-          box(0.92, 0.08, 0.66, M(variant === 'sakura' ? 0x5a6e84 : 0x6e4554, 0.85), 0, 0.33, 0, g);
+        case 'sakura': { // 櫻花盆景精細版：梯形盆＋苔石＋彎曲枝幹＋多層五瓣花簇（花瓣用 InstancedMesh，不拖效能）
+          var sakSeed = 1215;
+          var sakRnd = function () { sakSeed = (sakSeed * 1664525 + 1013904223) >>> 0; return sakSeed / 4294967296; };
+          var barkMat = M(0x5a4030, 0.98), barkDark = M(0x3f2b20, 1), barkLight = M(0x7a5a42, 0.95);
+          var branchSeg = function (a, b, r0, r1, material) {
+            var va = new THREE.Vector3(a[0], a[1], a[2]), vb = new THREE.Vector3(b[0], b[1], b[2]);
+            var dir = vb.clone().sub(va), len = dir.length();
+            var seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 9), material || barkMat);
+            seg.position.copy(va).add(vb).multiplyScalar(0.5);
+            seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            seg.castShadow = true; seg.receiveShadow = true; g.add(seg); return seg;
+          };
+          // 盆：四足、梯形盆身、盆沿、裝飾帶與正面櫻花紋
+          [[-0.28, -0.16], [0.28, -0.16], [-0.28, 0.16], [0.28, 0.16]].forEach(function (fp) {
+            box(0.13, 0.07, 0.11, M(0x46586c, 0.9), fp[0], 0.035, fp[1], g); });
+          var sakPot = cyl(0.58, 0.47, 0.3, M(0x8fa3b8, 0.82), 0, 0.22, 0, g, 4);
+          sakPot.rotation.y = Math.PI / 4; sakPot.scale.z = 0.72;
+          var sakRim = cyl(0.63, 0.59, 0.09, M(0x6d8299, 0.82), 0, 0.4, 0, g, 4);
+          sakRim.rotation.y = Math.PI / 4; sakRim.scale.z = 0.72;
+          box(0.66, 0.035, 0.02, M(0xd9e6f2, 0.75), 0, 0.29, 0.298, g, false);
+          box(0.6, 0.025, 0.02, M(0xf2b8c6, 0.8), 0, 0.16, 0.282, g, false);
+          for (var epi = 0; epi < 5; epi++) { var epa = epi * Math.PI * 2 / 5 - Math.PI / 2;
+            var ep = sph(0.035, M(0xf9c6d4, 0.8), Math.cos(epa) * 0.055, 0.225 + Math.sin(epa) * 0.055, 0.3, g);
+            ep.scale.set(1, 1, 0.35); }
+          sph(0.025, M(0xffd166, 0.75), 0, 0.225, 0.315, g).scale.z = 0.4;
+          // 土壤、苔蘚、石頭與落花
+          var sakSoil = cyl(0.53, 0.53, 0.045, M(0x4a3220, 1), 0, 0.455, 0, g, 4);
+          sakSoil.rotation.y = Math.PI / 4; sakSoil.scale.z = 0.72;
+          [[-0.28, 0.12, 0.1], [0.25, -0.1, 0.12], [0.3, 0.16, 0.08], [-0.12, -0.18, 0.09]].forEach(function (mp, mi) {
+            var moss = sph(mp[2], M(mi % 2 ? 0x3e7d4f : 0x4e9a5f, 1), mp[0], 0.478, mp[1], g);
+            moss.scale.set(1.25, 0.24, 0.8); moss.rotation.y = mi * 0.8; });
+          [[-0.34, -0.08, 0.11], [0.36, 0.05, 0.09], [0.14, 0.2, 0.065]].forEach(function (rp, ri) {
+            var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rp[2], 0), M(ri ? 0x9aa3ad : 0x7f8a96, 0.95));
+            rock.position.set(rp[0], 0.51, rp[1]); rock.scale.y = 0.62; rock.rotation.set(ri, ri * 1.7, ri * 0.6);
+            rock.castShadow = true; rock.receiveShadow = true; g.add(rock); });
+          for (var spi = 0; spi < 9; spi++) {
+            var spp = sph(0.032, M(spi % 2 ? 0xf9c6d4 : 0xf7a8bf, 0.85),
+              -0.36 + sakRnd() * 0.72, 0.49, -0.2 + sakRnd() * 0.4, g);
+            spp.scale.set(1.35, 0.25, 0.75); spp.rotation.y = sakRnd() * Math.PI; }
+          // 根部與彎曲主幹（分段收細，另加樹皮紋與樹瘤）
+          [[-0.3, 0.12], [0.28, 0.16], [0.22, -0.18], [-0.24, -0.16]].forEach(function (rp) {
+            branchSeg([-0.05, 0.52, 0], [rp[0], 0.47, rp[1]], 0.055, 0.025, barkDark); });
+          var trunkPts = [[-0.07, 0.45, 0], [-0.02, 0.68, 0.01], [0.09, 0.9, -0.02], [0.03, 1.12, 0.01], [-0.08, 1.34, 0.02], [-0.02, 1.52, 0]];
+          for (var tpi = 0; tpi < trunkPts.length - 1; tpi++)
+            branchSeg(trunkPts[tpi], trunkPts[tpi + 1], 0.105 - tpi * 0.014, 0.09 - tpi * 0.014);
+          [[0.035, 0.76, 0.085], [0.1, 1.0, 0.065], [-0.015, 1.24, 0.06]].forEach(function (kp) {
+            var knot = sph(0.045, barkDark, kp[0], kp[1], kp[2], g); knot.scale.set(0.8, 1.15, 0.45); });
+          [[-0.055, 0.56, 0.09, -0.015, 0.82, 0.085], [0.035, 0.84, 0.075, 0.09, 1.08, 0.055],
+           [0.055, 1.08, 0.06, -0.035, 1.34, 0.055]].forEach(function (bp) {
+            branchSeg([bp[0], bp[1], bp[2]], [bp[3], bp[4], bp[5]], 0.014, 0.01, barkLight); });
+          // 主枝與細枝，末端接花簇
+          var sakClusters = [
+            [-0.5, 1.2, 0.08, 0.3], [0.46, 1.3, 0.03, 0.32], [-0.3, 1.52, -0.04, 0.34],
+            [0.32, 1.58, 0.08, 0.33], [0, 1.76, -0.02, 0.35], [0.03, 1.38, 0.3, 0.27], [-0.04, 1.46, -0.3, 0.27]
+          ];
+          var branchPaths = [
+            [[0.05, 0.98, 0], [-0.28, 1.08, 0.05], [-0.5, 1.2, 0.08]],
+            [[0.07, 1.04, -0.01], [0.3, 1.16, 0.02], [0.46, 1.3, 0.03]],
+            [[0.02, 1.18, 0], [-0.18, 1.36, -0.03], [-0.3, 1.52, -0.04]],
+            [[-0.03, 1.28, 0.01], [0.18, 1.44, 0.05], [0.32, 1.58, 0.08]],
+            [[-0.08, 1.34, 0.02], [-0.05, 1.58, 0], [0, 1.76, -0.02]],
+            [[0.03, 1.12, 0.02], [0.04, 1.26, 0.18], [0.03, 1.38, 0.3]],
+            [[0.02, 1.2, -0.01], [-0.02, 1.34, -0.18], [-0.04, 1.46, -0.3]]
+          ];
+          branchPaths.forEach(function (path) {
+            branchSeg(path[0], path[1], 0.045, 0.032);
+            branchSeg(path[1], path[2], 0.032, 0.018);
+            var end = path[2];
+            [[-0.13, 0.08, 0.03], [0.12, 0.1, -0.02], [0.02, 0.15, 0.08]].forEach(function (tw) {
+              branchSeg(end, [end[0] + tw[0], end[1] + tw[1], end[2] + tw[2]], 0.014, 0.007, barkDark); });
+          });
+          // 花簇底層小蓬鬆團＋五瓣花＋花苞＋嫩葉，全部 instanced
+          var puffMats = [[], [], []], petalMats = [[], [], [], []], centerMats = [], budMats = [], leafMats = [];
+          var addInst = function (list, x, y, z, sx, sy, sz, rx, ry, rz) {
+            var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0));
+            list.push(new THREE.Matrix4().compose(
+              new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)));
+          };
+          sakClusters.forEach(function (cl, ci) {
+            for (var pi2 = 0; pi2 < 5; pi2++) {
+              var pa = sakRnd() * Math.PI * 2, pr = cl[3] * (0.25 + sakRnd() * 0.55);
+              addInst(puffMats[(ci + pi2) % 3],
+                cl[0] + Math.cos(pa) * pr, cl[1] + (sakRnd() - 0.5) * cl[3] * 0.72,
+                cl[2] + Math.sin(pa) * pr * 0.72,
+                cl[3] * (0.2 + sakRnd() * 0.12), cl[3] * 0.15, cl[3] * 0.2,
+                sakRnd() * 0.5, sakRnd() * Math.PI, sakRnd() * 0.5);
+            }
+            for (var fi = 0; fi < 19; fi++) {
+              var fa = sakRnd() * Math.PI * 2, fr = Math.sqrt(sakRnd()) * cl[3] * 0.92;
+              var fx = cl[0] + Math.cos(fa) * fr;
+              var fy = cl[1] + (sakRnd() - 0.42) * cl[3] * 0.95;
+              var fz = cl[2] + Math.sin(fa) * fr * 0.68 + 0.08;
+              var fs = 0.068 + sakRnd() * 0.036, tilt = -0.28 - sakRnd() * 0.25, spin = sakRnd() * Math.PI;
+              for (var pet = 0; pet < 5; pet++) {
+                var pang = spin + pet * Math.PI * 2 / 5;
+                var pox = Math.cos(pang) * fs * 0.72, poy = Math.sin(pang) * fs * 0.72;
+                addInst(petalMats[(ci + fi + pet) % 4],
+                  fx + pox, fy + poy * Math.cos(tilt), fz - poy * Math.sin(tilt),
+                  fs * 0.9, fs * 0.58, fs * 0.22, tilt, 0, pang);
+              }
+              addInst(centerMats, fx, fy, fz + fs * 0.18, fs * 0.3, fs * 0.3, fs * 0.18, tilt, 0, 0);
+              if (fi % 3 === 0) addInst(budMats,
+                fx + (sakRnd() - 0.5) * 0.16, fy - 0.07 - sakRnd() * 0.05, fz + 0.03,
+                0.032, 0.045, 0.032, sakRnd() * 0.8, sakRnd() * Math.PI, sakRnd() * 0.8);
+              if (fi % 4 === 1) addInst(leafMats,
+                fx + (sakRnd() - 0.5) * 0.2, fy - 0.04, fz - 0.02,
+                0.075, 0.028, 0.045, -0.4, sakRnd() * Math.PI, sakRnd() * Math.PI);
+            }
+          });
+          var makeInst = function (lists, colors, rough) {
+            var geo = new THREE.SphereGeometry(1, 9, 7);
+            lists.forEach(function (list, li) {
+              if (!list.length) return;
+              var inst = new THREE.InstancedMesh(geo, M(colors[li], rough == null ? 0.88 : rough), list.length);
+              list.forEach(function (m, mi) { inst.setMatrixAt(mi, m); });
+              inst.instanceMatrix.needsUpdate = true;
+              inst.castShadow = true; inst.receiveShadow = true; g.add(inst);
+            });
+          };
+          makeInst(puffMats, [0xf6b8ca, 0xf9cbd8, 0xf3a6bd]);
+          makeInst(petalMats, [0xfff0f4, 0xfbd3de, 0xf7a8bf, 0xf48fb1], 0.82);
+          makeInst([centerMats], [0xffd166], 0.75);
+          makeInst([budMats], [0xe85d8a], 0.82);
+          makeInst([leafMats], [0x67b873], 0.9);
+          // 飄落中的花瓣
+          [[-0.62, 0.92, 0.28], [0.58, 1.02, 0.24], [0.24, 0.78, 0.34], [-0.3, 0.72, 0.3],
+           [0.66, 1.48, 0.12], [-0.68, 1.42, 0.16]].forEach(function (pp, ppi) {
+            var falling = sph(0.042, M(ppi % 2 ? 0xfbd3de : 0xf7a8bf, 0.85), pp[0], pp[1], pp[2], g);
+            falling.scale.set(1.35, 0.32, 0.72); falling.rotation.set(0.5, ppi * 0.8, ppi * 0.55); });
+          break; }
+        case 'pine': { // 松樹盆景：彎曲樹幹＋雲朵樹冠
+          box(0.85, 0.3, 0.6, M(0x8a5a6b, 0.85), 0, 0.15, 0, g);
+          box(0.92, 0.08, 0.66, M(0x6e4554, 0.85), 0, 0.33, 0, g);
           var tr = cyl(0.06, 0.1, 0.85, M(BROWN, 0.95), -0.05, 0.75, 0, g, 10); tr.rotation.z = 0.22;
           [[-0.3, 1.05], [0.28, 1.18]].forEach(function (br) {
             var bch = cyl(0.035, 0.05, 0.55, M(BROWN, 0.95), br[0] * 0.55, br[1] - 0.12, 0, g, 8);
             bch.rotation.z = br[0] > 0 ? -1.0 : 1.0; });
-          var canopy = variant === 'sakura'
-            ? [[-0.38, 1.18, 0.3, 0xf9a8c0], [0.05, 1.45, 0.36, 0xf9c6d4], [0.42, 1.28, 0.3, 0xf9a8c0], [0.1, 1.2, 0.26, 0xf78fb0]]
-            : [[-0.4, 1.12, 0.32, 0x2e6b43], [0.05, 1.42, 0.36, 0x3e8b57], [0.44, 1.22, 0.32, 0x2e6b43], [-0.05, 0.95, 0.24, 0x35965e]];
-          canopy.forEach(function (cp) { leafBall(cp[0], cp[1], 0, cp[2], cp[3]); });
-          if (variant === 'sakura') [[-0.5, 0.85], [0.55, 0.95], [0.2, 0.7]].forEach(function (pp) {
-            sph(0.04, M(0xf9c6d4, 0.8), pp[0], pp[1], 0.18, g); }); // 飄落花瓣
+          [[-0.4, 1.12, 0.32, 0x2e6b43], [0.05, 1.42, 0.36, 0x3e8b57], [0.44, 1.22, 0.32, 0x2e6b43], [-0.05, 0.95, 0.24, 0x35965e]]
+            .forEach(function (cp) { leafBall(cp[0], cp[1], 0, cp[2], cp[3]); });
           break; }
         case 'orchid': { var y11 = pot(0xf3e2c7, 0xd9b48f, 0.36, 0.42);
           leafBall(-0.24, y11 + 0.1, 0.05, 0.19, 0x2e8b57); leafBall(0.24, y11 + 0.1, 0.05, 0.19, 0x2e8b57);

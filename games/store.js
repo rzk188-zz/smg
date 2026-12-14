@@ -446,10 +446,17 @@ function plantSvg(v){
   case "palm": body = `<path d="M60 64 q-4-26 2-42" stroke="#a97c50" stroke-width="9" fill="none"/>${[0,1,2].map(k=>`<path d="M${57+k} ${52-k*11} h9" stroke="#8a5a2e" stroke-width="3"/>`).join("")}`
     +Array.from({length:7},(_,i)=>{const a=-2.7+i*.48;return `<path d="M62 22 Q${62+Math.cos(a)*34} ${22+Math.sin(a)*22-8} ${62+Math.cos(a)*46} ${30+Math.sin(a)*30}" stroke="${i%2?"#57a773":"#3e9e5f"}" stroke-width="5" fill="none" stroke-linecap="round"/>`;}).join("")
     +`<circle cx="56" cy="27" r="5" fill="#8a5a2e"/><circle cx="68" cy="27" r="5" fill="#a96f3f"/>`+pot("#c98d5a","#a96f3f"); break;
-  case "sakura": body = `<path d="M60 64 q-2-18-14-28M60 58 q4-20 16-30M58 52 q-12-6-22-4M62 48 q12-8 24-6" stroke="#5a4030" stroke-width="6" fill="none" stroke-linecap="round"/>`
-    +[[34,30],[52,18],[78,22],[92,38],[62,34],[24,46]].map(p=>flower(p[0],p[1],8,"#f9a8c0","#f0708d")).join("")
-    +[[44,52],[84,54],[98,24]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.4" fill="#f9c6d4"/>`).join("")
-    +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#7a8ba0"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#5a6e84"/>`; break;
+  case "sakura": body = `<path d="M58 66 q-3-13 3-23 q5-9 0-20M59 55 q-14-3-25-13M61 51 q15-5 25-15M60 42 q-11-8-15-19M61 40 q9-9 10-20M57 62 q-12 1-20-6M63 60 q12 0 19-7" stroke="#5a4030" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M57 64 q-1-12 4-22M61 50 q11-5 19-12M59 45 q-8-7-11-15" stroke="#7a5a42" stroke-width="1.8" fill="none" stroke-linecap="round"/>`
+    +[[24,42,7],[38,29,8],[52,17,8],[70,15,8],[88,31,8],[96,46,6],[61,32,9],[42,43,7],[79,44,7],[31,53,5],[90,55,5]]
+      .map((p,i)=>flower(p[0],p[1],p[2],["#f9c6d4","#f7a8bf","#fbd3de"][i%3],"#f0708d")).join("")
+    +[[18,58],[48,55],[72,56],[102,25],[104,62]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="4" ry="2.2" fill="#f9c6d4" transform="rotate(-25 ${p[0]} ${p[1]})"/>`).join("")
+    +[[45,50],[76,50],[58,24]].map(p=>leaf(p[0],p[1],7,p[0]<60?-35:35,"#67b873")).join("")
+    +`<path d="M34 66 h52 l-6 20 h-40 Z" fill="#7a8ba0"/><rect x="31" y="61" width="58" height="8" rx="3" fill="#5a6e84"/>
+      <rect x="37" y="72" width="46" height="2.6" fill="#d9e6f2"/><rect x="40" y="82" width="40" height="2.2" fill="#f2b8c6"/>
+      <ellipse cx="43" cy="64" rx="9" ry="3" fill="#67b873"/><ellipse cx="78" cy="64" rx="10" ry="3" fill="#4e9a5f"/>
+      <path d="M36 86 h8 v4 h-8ZM76 86 h8 v4 h-8Z" fill="#46586c"/>`
+    +flower(60,78,3.6,"#f9c6d4","#ffd166"); break;
   case "pine": body = `<path d="M60 64 q-6-16 2-30 q6-10 2-24" stroke="#5a4030" stroke-width="7" fill="none" stroke-linecap="round"/>`
     +[[40,44,20],[82,36,22],[60,16,18],[30,58,14],[90,56,15]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[2]*.42}" fill="#2e6b43"/><ellipse cx="${p[0]}" cy="${p[1]-4}" rx="${p[2]*.72}" ry="${p[2]*.3}" fill="#3e8b57"/>`).join("")
     +`<path d="M34 64 h52 l-6 22 h-40 Z" fill="#8a5a6b"/><rect x="31" y="60" width="58" height="8" rx="3" fill="#6e4554"/>`; break;
