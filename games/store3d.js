@@ -524,17 +524,21 @@
     /* ═══════════ 牆面（北牆整面＋西牆三窗，辦公室原碼） ═══════════ */
       var wallMatIn = new THREE.MeshStandardMaterial({ map: wallTexture('classic'), roughness: 0.95, metalness: 0 });
       var frameMat = mat(0x6b4f35, 0.7); // 窗框色跟牆壁風格走
-      // 牆面紋理依牆段長度換算 repeat（clone 紋理），磚/障子格子不被拉伸
-      function wallMaterial(len) {
+      // 牆面紋理依牆段實際長高裁切（clone 紋理）：窗下/窗上短牆段只取對應高度的那一段紋理，
+      // 不把整張牆紙壓扁；橫向 offset 依牆面座標連續，腰牆/鑲板跨牆段與窗洞都對齊。
+      // len=牆段長、y0/y1=牆段實際高度範圍（0..4.4）、along0=沿牆起點座標、flip=西牆 +x 面 u 反向
+      function wallMaterial(len, y0, y1, along0, flip) {
+        y0 = y0 || 0; y1 = (y1 == null ? 4.4 : y1); along0 = along0 || 0;
         var t = wallTexture(curWallStyle).clone();
         t.needsUpdate = true;
-        t.repeat.set(Math.max(0.35, len / 7.2), 1);
+        t.repeat.set(len / 7.2, (y1 - y0) / 4.4);
+        t.offset.set((flip ? -(along0 + len) : along0) / 7.2, y0 / 4.4);
         var m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0 });
         m.userData.own = true;
         return m;
       }
       var WALL_H = 4.4, WALL_T = 0.3;
-      var northWall = box(roomW, WALL_H, WALL_T, wallMaterial(roomW), 0, WALL_H / 2, -roomD / 2); // 北牆
+      var northWall = box(roomW, WALL_H, WALL_T, wallMaterial(roomW, 0, WALL_H, -roomW / 2), 0, WALL_H / 2, -roomD / 2); // 北牆
 
       var westWindows = [];
       // 店後方不放藍色天空板（看起來像一面藍牆）；窗外只用場景背景色
@@ -574,14 +578,17 @@
         segs.forEach(function (sg) {
           var len = sg[1] - sg[0];
           if (len <= 0.01) return;
-          box(WALL_T, WALL_H, len, wallMaterial(len), x, WALL_H / 2, (sg[0] + sg[1]) / 2, westGroup);
+          box(WALL_T, WALL_H, len, wallMaterial(len, 0, WALL_H, sg[0], true), x, WALL_H / 2, (sg[0] + sg[1]) / 2, westGroup);
         });
         wins.forEach(function (zc) {
-          box(WALL_T, 1.35, 2.1, wallMaterial(2.1), x, 0.675, zc, westGroup);
-          box(WALL_T, 0.75, 2.1, wallMaterial(2.1), x, 4.025, zc, westGroup);
+          box(WALL_T, 1.35, 2.1, wallMaterial(2.1, 0, 1.35, zc - 1.05, true), x, 0.675, zc, westGroup);
+          box(WALL_T, 0.75, 2.1, wallMaterial(2.1, 3.65, WALL_H, zc - 1.05, true), x, 4.025, zc, westGroup);
           box(0.36, 0.1, 2.2, frameMat, x, 1.33, zc, westGroup);
           box(0.36, 0.1, 2.2, frameMat, x, 3.67, zc, westGroup);
           box(0.36, 2.4, 0.09, frameMat, x, 2.5, zc, westGroup);
+          box(0.36, 2.44, 0.12, frameMat, x, 2.5, zc - 1.06, westGroup); // 窗框左右側柱（玻璃邊不裸露）
+          box(0.36, 2.44, 0.12, frameMat, x, 2.5, zc + 1.06, westGroup);
+          box(0.46, 0.07, 2.3, frameMat, x + 0.04, 1.3, zc, westGroup); // 窗台
           var gp = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.3), glassMat);
           gp.position.set(x, 2.5, zc);
           gp.rotation.y = Math.PI / 2;
@@ -814,7 +821,7 @@
         xmasWreath(xmasWallGroup, fx * roomW, 2.38, -roomD / 2 + 0.28, 0, 1);
       });
       // 西牆：窗上垂弧燈串＋每扇窗掛一個花環（不再被牆段切碎）
-      xmasGarland(xmasWallGroup, roomD - 0.7, -roomW / 2 + 0.27, 4.02, 0, Math.PI / 2);
+      xmasGarland(xmasWallGroup, roomD - 1.5, -roomW / 2 + 0.27, 3.94, 0, Math.PI / 2);
       westWindows.forEach(function (zc) {
         xmasWreath(xmasWallGroup, -roomW / 2 + 0.28, 2.62, zc, Math.PI / 2, 0.86);
       });
@@ -1884,7 +1891,7 @@
       if (ws !== curWallStyle) {
         curWallStyle = ws;
         if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
-        northWall.material = wallMaterial(roomW);
+        northWall.material = wallMaterial(roomW, 0, WALL_H, -roomW / 2);
         frameMat.color.setHex({ classic: 0x6b4f35, japanese: 0x6e3b22, nordic: 0xc8ab84, retro: 0x2a9d8f, tech: 0x22d3ee, industrial: 0x2f2f2f, xmas: 0x2e6b43 }[ws]);
         brandBand.material.color.setHex(ws === 'xmas' ? 0xa93226 : PINK); // 經典聖誕品牌帶改聖誕紅
         buildWestWall();
@@ -1908,7 +1915,7 @@
       northWall.geometry = new THREE.BoxGeometry(roomW, WALL_H, WALL_T);
       northWall.position.z = -roomD / 2;
       if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
-      northWall.material = wallMaterial(roomW); // 牆變長，紋理 repeat 跟著換算不拉伸
+      northWall.material = wallMaterial(roomW, 0, WALL_H, -roomW / 2); // 牆變長，紋理 repeat 跟著換算不拉伸
       brandBand.geometry.dispose();
       brandBand.geometry = new THREE.BoxGeometry(roomW, 0.78, 0.06);
       northGroup.position.z = -roomD / 2;
