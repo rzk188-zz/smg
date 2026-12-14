@@ -56,7 +56,7 @@
 
     /* ═══════════ 相機控制：旋轉＋平移＋縮放（辦公室原碼） ═══════════ */
       var camTarget = new THREE.Vector3(0, 0.4, -0.3);
-      var CAM_HOME = { az: 0.78, pol: 0.92, dist: 18.5, tx: 0, ty: 0.4, tz: -0.3 };
+      var CAM_HOME = { az: 0.78, pol: 0.95, dist: 23.5, tx: 1.0, ty: 0.4, tz: 1.4 }; // 拉遠讓店外台灣街景（人行道/馬路/招牌）入鏡
       var camAz = CAM_HOME.az;
       var camPol = CAM_HOME.pol;
       var camDist = CAM_HOME.dist * roomScale;
@@ -1754,6 +1754,320 @@
         wState: 'idle', wWait: 0.6 + Math.random() * 1.2, wSpeed: 1, flip: 1, wBubble: null };
       return g;
     }
+    /* ═══════════ 台灣街景（B）：店外人行道／馬路／騎樓招牌／機車格／紅綠燈＋路過的貓 ═══════════
+       南、東兩側開放面外是人行道＋馬路＋斑馬線；北、西牆後是鄰棟建築與直式招牌。
+       路人用小窩原像素貓 billboard 在人行道走動、過斑馬線。擴店時依新店面尺寸重建。 */
+    var streetGroup = new THREE.Group(); scene.add(streetGroup);
+    var streetCats = [], trafficMats = [], streetLampMats = [];
+    var streetMatCache = {};
+    function sm(color, rough) {
+      var key = color + '|' + (rough || 0.9);
+      if (!streetMatCache[key]) streetMatCache[key] = mat(color, rough);
+      return streetMatCache[key];
+    }
+    function sbox(w, h, d, material, x, y, z, parent) { // 街景大件不投陰影（鄰棟擋住陽光會整間店變暗）
+      var m = box(w, h, d, material, x, y, z, parent || streetGroup, false);
+      m.receiveShadow = true;
+      return m;
+    }
+    function streetTex(draw, w, h) {
+      var c = document.createElement('canvas'); c.width = w || 256; c.height = h || 256;
+      draw(c.getContext('2d'), c.width, c.height);
+      var t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    }
+    var sidewalkTex = streetTex(function (g) {
+      g.fillStyle = '#d9d0bf'; g.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 500; i++) {
+        g.fillStyle = 'rgba(' + (150 + Math.random() * 60) + ',' + (135 + Math.random() * 50) + ',110,0.25)';
+        g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+      }
+      g.strokeStyle = 'rgba(120,105,85,0.65)'; g.lineWidth = 4;
+      g.strokeRect(0, 0, 256, 256);
+      g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+    });
+    var asphaltTex = streetTex(function (g) {
+      g.fillStyle = '#3c4149'; g.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 700; i++) {
+        g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.09) + ')';
+        g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+    });
+    function slabTex(base, w, d, unit) {
+      var t = base.clone(); t.needsUpdate = true;
+      t.repeat.set(Math.max(1, w / unit), Math.max(1, d / unit));
+      return new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0 });
+    }
+    function facadeTex(base, litRatio) {
+      return streetTex(function (g) {
+        g.fillStyle = base; g.fillRect(0, 0, 256, 384);
+        g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, 352, 256, 32); // 騎樓陰影帶
+        for (var r = 0; r < 6; r++) for (var col = 0; col < 4; col++) {
+          var lit = Math.random() < litRatio;
+          g.fillStyle = lit ? '#ffd9a0' : '#7d94a8';
+          g.fillRect(22 + col * 58, 26 + r * 54, 38, 36);
+          g.strokeStyle = 'rgba(70,60,50,0.7)'; g.lineWidth = 3;
+          g.strokeRect(22 + col * 58, 26 + r * 54, 38, 36);
+          g.beginPath(); g.moveTo(41 + col * 58, 26 + r * 54); g.lineTo(41 + col * 58, 62 + r * 54); g.stroke();
+          if (Math.random() < 0.35) { // 冷氣室外機
+            g.fillStyle = '#c9ced4'; g.fillRect(26 + col * 58, 64 + r * 54, 26, 14);
+            g.strokeStyle = 'rgba(90,95,100,0.8)'; g.lineWidth = 1.5;
+            g.strokeRect(26 + col * 58, 64 + r * 54, 26, 14);
+          }
+        }
+      }, 256, 384);
+    }
+    function vsignTex(text, bg) {
+      return streetTex(function (g) {
+        g.fillStyle = bg; g.fillRect(0, 0, 128, 512);
+        g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.strokeRect(8, 8, 112, 496);
+        g.fillStyle = '#ffffff'; g.textAlign = 'center';
+        g.font = 'bold 76px "PingFang TC","Microsoft JhengHei",sans-serif';
+        text.split('').forEach(function (ch, i) { g.fillText(ch, 64, 118 + i * 108); });
+      }, 128, 512);
+    }
+    function streetTree(x, z, s) {
+      var g = new THREE.Group(); g.position.set(x, -0.58, z); g.scale.setScalar(s || 1); streetGroup.add(g);
+      cyl(0.55, 0.65, 0.35, sm(0x9a8a76, 0.95), 0, 0.17, 0, g, 14).castShadow = false; // 樹穴
+      cyl(0.09, 0.13, 1.5, sm(0x6b4a2e, 0.95), 0, 0.95, 0, g, 10);
+      [[0, 2.15, 0, 0.95], [-0.55, 1.8, 0.2, 0.65], [0.55, 1.85, -0.15, 0.7], [0.1, 2.6, 0.25, 0.6]].forEach(function (p, i) {
+        var leaf = sphLow(p[3], sm([0x2e7d4f, 0x35965e, 0x256b43, 0x3fae6a][i % 4], 0.95), p[0], p[1], p[2], g);
+        leaf.castShadow = true;
+      });
+      return g;
+    }
+    function streetLamp(x, z, rotY) {
+      var g = new THREE.Group(); g.position.set(x, -0.58, z); g.rotation.y = rotY || 0; streetGroup.add(g);
+      cyl(0.06, 0.08, 3.4, sm(0x3a4048, 0.6), 0, 1.7, 0, g, 10);
+      var arm = box(0.07, 0.07, 1.1, sm(0x3a4048, 0.6), 0, 3.38, 0.5, g);
+      arm.castShadow = false;
+      var bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd98a, emissiveIntensity: 0.3, roughness: 0.4 });
+      streetLampMats.push(bulbMat);
+      var bulb = sphLow(0.12, bulbMat, 0, 3.3, 1.0, g); bulb.castShadow = false;
+      cyl(0.26, 0.34, 0.16, sm(0x3a4048, 0.6), 0, 3.48, 1.0, g, 14).castShadow = false;
+      return g;
+    }
+    function scooter(x, z, rotY, color) {
+      var g = new THREE.Group(); g.position.set(x, -0.58, z); g.rotation.y = rotY; streetGroup.add(g);
+      var body = sm(color, 0.45), dark = sm(0x23272e, 0.7);
+      [[0, 0.62], [0, -0.62]].forEach(function (p) { // 輪胎＋輪框
+        var wheel = cyl(0.27, 0.27, 0.13, dark, p[0], 0.27, p[1], g, 18);
+        wheel.rotation.z = Math.PI / 2;
+        var hub = cyl(0.11, 0.11, 0.15, sm(0xc9ced4, 0.4), p[0], 0.27, p[1], g, 12);
+        hub.rotation.z = Math.PI / 2; hub.castShadow = false;
+      });
+      box(0.42, 0.1, 0.85, dark, 0, 0.42, 0.05, g); // 踏板
+      var shield = box(0.5, 0.95, 0.16, body, 0, 0.85, 0.58, g); shield.rotation.x = -0.22; // 前擋板
+      box(0.34, 0.22, 0.1, sm(0xfff2c8, 0.35), 0, 1.22, 0.66, g, false); // 大燈
+      box(0.55, 0.5, 0.85, body, 0, 0.68, -0.42, g); // 車身
+      box(0.5, 0.16, 0.95, dark, 0, 1.0, -0.4, g); // 坐墊
+      box(0.52, 0.42, 0.45, dark, 0, 1.28, -0.85, g); // 後置物箱
+      var bar = cyl(0.035, 0.035, 0.72, sm(0x555c66, 0.4), 0, 1.42, 0.5, g, 8);
+      bar.rotation.z = Math.PI / 2; bar.castShadow = false;
+      [-0.34, 0.34].forEach(function (dx) { // 後照鏡
+        var stem = cyl(0.02, 0.02, 0.3, dark, dx, 1.58, 0.5, g, 6);
+        stem.rotation.z = dx > 0 ? -0.3 : 0.3; stem.castShadow = false;
+        box(0.2, 0.13, 0.04, dark, dx * 1.25, 1.74, 0.5, g, false);
+      });
+      var stand = cyl(0.025, 0.025, 0.55, dark, -0.3, 0.22, -0.15, g, 6); // 側柱
+      stand.rotation.z = 0.55; stand.castShadow = false;
+      g.rotation.z = 0.045; // 停車微傾
+      return g;
+    }
+    function buildStreet() {
+      clearGroup(streetGroup);
+      streetCats = []; trafficMats = []; streetLampMats = [];
+      var W = roomW, D = roomD, SW = 5.2, RD = 5.4, topY = -0.58;
+      // 人行道（南＋東 L 形）與馬路
+      sbox(W + SW + 7, 0.24, SW, slabTex(sidewalkTex, W + SW + 7, SW, 2.6), (SW - 7) / 2 + 0, topY - 0.12, D / 2 + SW / 2);
+      sbox(SW, 0.24, D + 3.5, slabTex(sidewalkTex, SW, D + 3.5, 2.6), W / 2 + SW / 2, topY - 0.12, -1.75 + 0);
+      sbox(SW, 0.24, D + SW + 3.5, slabTex(sidewalkTex, SW, D + SW + 3.5, 2.6), -W / 2 - SW / 2 + 1.2, topY - 0.12, (SW - 3.5) / 2); // 西側窄人行道（窗外）
+      sbox(W + SW + RD + 9, 0.18, RD, slabTex(asphaltTex, W + SW + RD + 9, RD, 3.4), (SW + RD - 9) / 2, topY - 0.17, D / 2 + SW + RD / 2);
+      sbox(RD, 0.18, D + SW + RD + 4, slabTex(asphaltTex, RD, D + SW + RD + 4, 3.4), W / 2 + SW + RD / 2, topY - 0.17, (SW + RD - 4) / 2);
+      // 路緣＋紅線（台灣紅線禁停）
+      sbox(W + SW + 7, 0.3, 0.28, sm(0xb9ac97, 0.95), (SW - 7) / 2, topY - 0.1, D / 2 + SW + 0.05);
+      sbox(0.28, 0.3, D + SW + 3.5, sm(0xb9ac97, 0.95), W / 2 + SW + 0.05, topY - 0.1, (SW - 3.5) / 2);
+      sbox(W * 0.55, 0.05, 0.22, sm(0xc73e2e, 0.8), -W * 0.18, topY + 0.03, D / 2 + SW - 0.12);
+      sbox(0.22, 0.05, D * 0.5, sm(0xc73e2e, 0.8), W / 2 + SW - 0.12, topY + 0.03, -D * 0.2);
+      // 車道線：南路黃虛線、東路白虛線
+      for (var lx = -W / 2 - 6; lx < W / 2 + SW + RD; lx += 2.4)
+        sbox(1.3, 0.04, 0.18, sm(0xf2c94c, 0.7), lx, topY - 0.05, D / 2 + SW + RD / 2);
+      for (var lz = -D / 2 - 2; lz < D / 2 + SW + RD; lz += 2.4)
+        sbox(0.18, 0.04, 1.3, sm(0xf2ecdf, 0.7), W / 2 + SW + RD / 2, topY - 0.05, lz);
+      // 斑馬線（東南角兩向）
+      for (var cz = 0; cz < 6; cz++)
+        sbox(2.6, 0.045, 0.55, sm(0xf7f3ea, 0.75), W / 2 + 2.7, topY - 0.045, D / 2 + SW + 0.75 + cz * 0.82);
+      for (var cx = 0; cx < 6; cx++)
+        sbox(0.55, 0.045, 2.6, sm(0xf7f3ea, 0.75), W / 2 + SW + 0.75 + cx * 0.82, topY - 0.045, D / 2 + 2.7);
+      // 入口台階＋紅白條紋遮雨棚（騎樓感）
+      sbox(2.6, 0.22, 1.1, sm(0xcbbda6, 0.95), -2.2, -0.47, D / 2 + 0.55);
+      sbox(2.6, 0.22, 0.7, sm(0xb9ac97, 0.95), -2.2, -0.25, D / 2 + 0.35);
+      var awningTex = streetTex(function (g) {
+        for (var i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f7f3ea' : '#d64541'; g.fillRect(i * 32, 0, 32, 256); }
+      });
+      var awning = sbox(3.4, 0.08, 1.9, new THREE.MeshBasicMaterial({ map: slabTex(awningTex, 3.4, 1.9, 3.4).map, color: 0xd8d8d8 }), -2.2, 2.95, D / 2 + 0.95);
+      awning.rotation.x = 0.32;
+      [-3.75, -0.65].forEach(function (px) {
+        cyl(0.045, 0.045, 2.35, sm(0x555c66, 0.5), px, topY + 1.17, D / 2 + 1.72, streetGroup, 8).castShadow = false;
+      });
+      // 鄰棟建築（北＋西牆後）＋直式招牌＋騎樓柱列
+      var signs = [['早餐店', '#e67e22'], ['手搖飲', '#1abc9c'], ['藥局', '#2471a3'], ['雞排', '#c0392b'], ['書局', '#6c3483'], ['麵店', '#b7950b']];
+      var bCols = ['#cbb59a', '#b8a6c9', '#a9c6b8', '#d9b48f', '#b5c4d6', '#d6a6a6'];
+      var si = 0;
+      function building(x, z, w, d, h, rotY) {
+        var g = new THREE.Group(); g.position.set(x, topY, z); g.rotation.y = rotY || 0; streetGroup.add(g);
+        var facade = new THREE.MeshStandardMaterial({ map: facadeTex(bCols[si % bCols.length], 0.32), roughness: 0.95 });
+        sbox(w, h, d, facade, 0, h / 2, 0, g);
+        sbox(w + 0.3, 0.35, d + 0.3, sm(0x8a7a68, 0.95), 0, h + 0.17, 0, g); // 屋頂女兒牆
+        sbox(w * 0.34, 0.9, d * 0.4, sm(0xa99a88, 0.95), -w * 0.2, h + 0.75, 0, g); // 頂樓加蓋
+        cyl(0.55, 0.55, 1.0, sm(0xc9ced4, 0.6), w * 0.28, h + 0.85, 0, g, 14).castShadow = false; // 水塔
+        // 騎樓：柱列＋雨遮（朝 +z 面）
+        for (var px = -w / 2 + 0.5; px <= w / 2 - 0.4; px += 1.9)
+          cyl(0.14, 0.14, 2.9, sm(0xd9cfbc, 0.9), px, 1.45, d / 2 + 0.85, g, 10).castShadow = false;
+        sbox(w, 0.22, 1.15, sm(0xb9ac97, 0.9), 0, 3.0, d / 2 + 0.55, g);
+        var sg = signs[si % signs.length]; si++;
+        var sign = new THREE.Mesh(new THREE.BoxGeometry(0.72, 3.1, 0.16),
+          new THREE.MeshBasicMaterial({ map: vsignTex(sg[0], sg[1]) }));
+        sign.position.set(w / 2 - 0.75, 4.6, d / 2 + 0.35);
+        g.add(sign);
+        return g;
+      }
+      building(-W / 2 + 2.2, -D / 2 - 3.4, 7.5, 4.2, 10.5, 0);
+      building(0.6, -D / 2 - 3.8, 8.5, 4.6, 13, 0);
+      building(W / 2 - 1.6, -D / 2 - 3.4, 7, 4.2, 9, 0);
+      building(-W / 2 - 4.6, -D / 2 + 2.4, 7.5, 4.2, 11.5, Math.PI / 2);
+      building(-W / 2 - 4.9, 1.2, 8, 4.4, 8.5, Math.PI / 2);
+      // 機車停車格＋機車（東側人行道邊）
+      for (var mi = 0; mi < 4; mi++) {
+        var mz = D / 2 - 3.4 + mi * 1.85;
+        sbox(1.7, 0.04, 0.12, sm(0xf7f3ea, 0.75), W / 2 + SW - 0.95, topY + 0.02, mz - 0.85);
+        sbox(0.12, 0.04, 1.7, sm(0xf7f3ea, 0.75), W / 2 + SW - 1.78, topY + 0.02, mz);
+      }
+      scooter(W / 2 + SW - 0.95, D / 2 - 3.4, Math.PI / 2, 0xd64541);
+      scooter(W / 2 + SW - 0.95, D / 2 - 1.55, Math.PI / 2, 0x2471a3);
+      scooter(W / 2 + SW - 0.95, D / 2 + 0.3, Math.PI / 2, 0xf2c94c);
+      // 紅綠燈（東南角）
+      var tl = new THREE.Group(); tl.position.set(W / 2 + SW - 0.55, topY, D / 2 + SW - 0.55); streetGroup.add(tl);
+      cyl(0.07, 0.09, 4.3, sm(0x3a4048, 0.55), 0, 2.15, 0, tl, 10);
+      var tlArm = box(0.08, 0.08, 2.2, sm(0x3a4048, 0.55), 0, 4.25, 1.0, tl); tlArm.castShadow = false;
+      sbox(0.42, 1.25, 0.34, sm(0x23272e, 0.6), 0, 3.55, 2.0, tl);
+      [0xe74c3c, 0xf2c94c, 0x2ecc71].forEach(function (col, i) {
+        var m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.15, roughness: 0.4 });
+        trafficMats.push(m);
+        var lamp = sphLow(0.14, m, 0, 3.95 - i * 0.4, 2.19, tl); lamp.castShadow = false;
+        var lamp2 = sphLow(0.14, m, 0.22, 3.95 - i * 0.4, 2.0, tl); lamp2.castShadow = false;
+      });
+      // 路燈＋行道樹＋電線桿
+      streetLamp(-W / 2 + 1.2, D / 2 + 0.9, 0);
+      streetLamp(W / 2 - 2.2, D / 2 + 0.9, 0);
+      streetLamp(W / 2 + 0.9, -D / 2 + 1.4, Math.PI / 2);
+      streetTree(-W / 2 - 2.4, D / 2 + 4.3, 0.85);
+      streetTree(W / 2 - 5.2, D / 2 + SW - 1.0, 0.95);
+      streetTree(W / 2 + SW - 1.0, -D / 2 - 0.6, 1.0);
+      streetTree(W / 2 + 1.6, D / 2 + SW - 1.0, 0.85);
+      var pole = new THREE.Group(); pole.position.set(-W / 2 - 2.6, topY, D / 2 + SW - 0.7); streetGroup.add(pole);
+      cyl(0.11, 0.14, 6.4, sm(0x7a7f87, 0.8), 0, 3.2, 0, pole, 10);
+      box(1.9, 0.12, 0.12, sm(0x6b4a2e, 0.9), 0, 5.9, 0, pole, false);
+      box(1.5, 0.12, 0.12, sm(0x6b4a2e, 0.9), 0, 5.35, 0, pole, false);
+      cyl(0.34, 0.34, 0.95, sm(0x9aa4b2, 0.55), 0.55, 4.75, 0, pole, 14).castShadow = false; // 變壓器
+      var wireMat = new THREE.LineBasicMaterial({ color: 0x2b2f36, transparent: true, opacity: 0.75 });
+      [[-0.85, 5.95], [0, 6.05], [0.85, 5.95]].forEach(function (wp) {
+        var pts = [];
+        for (var wi = 0; wi <= 16; wi++) {
+          var f = wi / 16;
+          pts.push(new THREE.Vector3(
+            -W / 2 - 2.6 + wp[0] + f * (W + 6),
+            topY + wp[1] - Math.sin(f * Math.PI) * 0.55,
+            D / 2 + SW - 0.7 - f * 1.2));
+        }
+        streetGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+      });
+      // 公車站牌＋小吃攤＋三角錐＋花箱
+      var bus = new THREE.Group(); bus.position.set(-W / 2 + 4.6, topY, D / 2 + SW - 0.75); streetGroup.add(bus);
+      cyl(0.05, 0.05, 2.9, sm(0x555c66, 0.5), 0, 1.45, 0, bus, 8).castShadow = false;
+      var busSign = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.07),
+        new THREE.MeshBasicMaterial({ map: vsignTex('公車', '#2471a3') }));
+      busSign.position.set(0, 2.55, 0); bus.add(busSign);
+      var cart = new THREE.Group(); cart.position.set(W / 2 + 2.4, topY, -2.4); cart.rotation.y = -1.25; streetGroup.add(cart);
+      box(1.9, 0.95, 0.95, sm(0xc9ced4, 0.45), 0, 0.62, 0, cart);
+      box(2.0, 0.08, 1.05, sm(0x8a5a2e, 0.8), 0, 1.14, 0, cart, false);
+      var cartSign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.5),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture('香雞排', 'MEOW'), side: THREE.DoubleSide }));
+      cartSign.position.set(0, 1.62, 0.3); cart.add(cartSign);
+      cyl(0.04, 0.04, 1.5, sm(0x555c66, 0.5), 0, 1.75, -0.15, cart, 8).castShadow = false;
+      var umb = cone(1.45, 0.55, sm(0xe67e22, 0.8), 0, 2.62, -0.15, cart, 10); umb.castShadow = true;
+      [[-0.65, 0.62], [0.65, 0.62]].forEach(function (p) {
+        var cw = cyl(0.24, 0.24, 0.1, sm(0x23272e, 0.7), p[0], 0.24, p[1] - 0.35, cart, 14);
+        cw.rotation.z = Math.PI / 2; cw.castShadow = false;
+      });
+      [[W / 2 + SW + 0.9, D / 2 + 4.6], [W / 2 + 4.4, D / 2 + SW + 0.9], [-W / 2 - 1.2, D / 2 + SW + 0.9]].forEach(function (p) {
+        var coneG = new THREE.Group(); coneG.position.set(p[0], topY - 0.08, p[1]); streetGroup.add(coneG);
+        cone(0.26, 0.72, sm(0xe67e22, 0.75), 0, 0.36, 0, coneG, 14);
+        cyl(0.17, 0.2, 0.16, sm(0xf7f3ea, 0.7), 0, 0.4, 0, coneG, 14).castShadow = false;
+        sbox(0.55, 0.07, 0.55, sm(0xd35400, 0.8), 0, 0.035, 0, coneG);
+      });
+      [[-W / 2 + 6.4, D / 2 + 0.75], [W / 2 - 0.8, D / 2 + 0.75], [W / 2 + 0.75, D / 2 - 4.6]].forEach(function (p) {
+        sbox(1.5, 0.42, 0.55, sm(0xa9744f, 0.9), p[0], topY + 0.21, p[1]);
+        for (var fi = 0; fi < 5; fi++)
+          sphLow(0.13, sm([0xe85d75, 0xffd166, 0xf28b82, 0xb388eb, 0x57a773][fi], 0.8),
+            p[0] - 0.55 + fi * 0.28, topY + 0.52, p[1], streetGroup).castShadow = false;
+      });
+      // 路過的貓：原像素貓走人行道／過斑馬線，提著購物袋
+      var PixRef = window.Pix;
+      if (PixRef && PixRef.sprite) {
+        var paths = [
+          { ax: 'x', fixed: D / 2 + 2.5, from: -W / 2 - 7, to: W / 2 + SW + 5, cat: 'orange', speed: 1.25, off: 0.15, bag: 0xf2c94c },
+          { ax: 'x', fixed: D / 2 + 4.1, from: W / 2 + SW + 4, to: -W / 2 - 6, cat: 'gray', speed: 1.05, off: 0.55, bag: 0x6ec3df },
+          { ax: 'z', fixed: W / 2 + 2.6, from: -D / 2 - 5, to: D / 2 + SW + 3, cat: 'calico', speed: 1.15, off: 0.35, bag: 0xef6f9c },
+          { ax: 'z', fixed: W / 2 + 2.7, from: D / 2 + SW - 1.1, to: D / 2 + SW + RD + 0.6, cat: 'black', speed: 0.95, off: 0.7, bag: 0x57a773 },
+          { ax: 'x', fixed: D / 2 + 3.3, from: -W / 2 - 5, to: W / 2 + 3, cat: 'siamese', speed: 1.4, off: 0.85, bag: 0xb388eb }
+        ];
+        paths.forEach(function (p) {
+          var g = new THREE.Group(); streetGroup.add(g);
+          var size = 1.38;
+          var plane = new THREE.Mesh(new THREE.PlaneGeometry(size, size),
+            new THREE.MeshBasicMaterial({ map: catTexture(PixRef.sprite(p.cat, 'happy')), transparent: true, alphaTest: 0.08, depthWrite: false }));
+          plane.position.y = size / 2; plane.renderOrder = 6;
+          g.add(plane);
+          var bag = box(0.34, 0.42, 0.16, sm(p.bag, 0.7), 0.58, 0.42, 0, g, false);
+          box(0.34, 0.09, 0.17, sm(0xf7f3ea, 0.8), 0.58, 0.66, 0, g, false);
+          streetCats.push({ g: g, plane: plane, bag: bag, path: p, phase: Math.random() * 6.28, flip: 1 });
+        });
+      }
+    }
+    function streetStep(dt, t) {
+      // 紅綠燈 9 秒一輪：綠 4s → 黃 1s → 紅 4s
+      if (trafficMats.length === 3) {
+        var cyc = t % 9;
+        trafficMats[0].emissiveIntensity = cyc >= 5 ? 1.6 : 0.12;
+        trafficMats[1].emissiveIntensity = (cyc >= 4 && cyc < 5) ? 1.6 : 0.12;
+        trafficMats[2].emissiveIntensity = cyc < 4 ? 1.6 : 0.12;
+      }
+      streetLampMats.forEach(function (m) { m.emissiveIntensity = 0.25 + lampFactor * 1.5; });
+      var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      streetCats.forEach(function (c) {
+        var p = c.path, len = Math.abs(p.to - p.from);
+        var prog = reduceMotion ? p.off : ((t * p.speed / len + p.off) % 2);
+        var f = prog < 1 ? prog : 2 - prog; // 來回走
+        var dir = (prog < 1 ? 1 : -1) * Math.sign(p.to - p.from);
+        var pos = p.from + (p.to - p.from) * f;
+        var bob = reduceMotion ? 0 : Math.abs(Math.sin(t * 8 + c.phase)) * 0.07;
+        if (p.ax === 'x') c.g.position.set(pos, -0.58 + bob, p.fixed);
+        else c.g.position.set(p.fixed, -0.58 + bob, pos);
+        var vx = p.ax === 'x' ? dir : 0, vz = p.ax === 'z' ? dir : 0;
+        var side = vx * right.x + vz * right.z;
+        if (Math.abs(side) > 0.18) c.flip = side > 0 ? 1 : -1;
+        c.plane.quaternion.copy(camera.quaternion);
+        c.plane.scale.x = c.flip;
+        if (!reduceMotion) c.plane.rotateZ(Math.sin(t * 8 + c.phase) * 0.045);
+        c.bag.position.x = 0.58 * c.flip;
+        c.bag.position.y = 0.42 + (reduceMotion ? 0 : Math.sin(t * 8 + c.phase) * 0.05);
+      });
+    }
+    buildStreet();
+
     /* ═══════════ 駐店寵物隨意走動 ═══════════
        自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
        避開家具（地毯可踩過），面向移動方向左右翻面。 */
@@ -2077,6 +2391,7 @@
       if (Date.now() - hourAt > 30000) { hourCache = taipeiHour(); hourAt = Date.now(); }
       applyLighting(hourCache);
       var t = now * 0.001;
+      streetStep(dt, t);
       if (selRing.visible) selRing.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
       if (locateRing.visible) {
         var pulse = reduceMotion ? 0 : Math.sin(t * 6);
@@ -2188,6 +2503,7 @@
       entranceGroup.position.z = roomD / 2;
       buildWestWall();
       buildXmasWallDecor(); // 擴店後花環燈串依新牆長重排
+      buildStreet(); // 擴店後街景依新店面尺寸重建
       sunPatch.geometry.dispose();
       sunPatch.geometry = new THREE.PlaneGeometry(10.5 * roomW / 15, 7.6 * roomD / 11);
       ceilLights.forEach(function (pl) {
