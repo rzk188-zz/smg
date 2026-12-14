@@ -1874,7 +1874,7 @@ App.registerGame({
       } else if(tab==="order"){
         const alerts = stockAlerts(s), critN = alerts.filter(a=>a.level==="crit").length;
         box.innerHTML = (alerts.length ? `<div class="stAlertBanner"><span>⚠️</span><div class="grow">庫存警示 ${alerts.length} 樣${critN?`・${critN} 樣貨架已空`:"・快沒了"}，先補貨/訂貨客人比較不會撲空</div><button data-goto-report>看報表</button></div>` : "")
-          + `<div class="stHint">訂貨後貨車約 12 秒開到東側卸貨區；雇用小雪會走去收貨進倉庫並自動上架，沒雇用就到「貨架」分頁自己補貨</div>` + unlocked(s).map(p=>
+          + unlocked(s).map(p=>
           `<div class="stRow stOrderRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small><span>進價 $${p.cost}・售價 $${p.price}</span><span>倉庫 ${s.storage[p.id]}・貨架合計 ${s.shelf[p.id]}</span><span>${shelfItems(s,p.id).length} 座・每座上限 ${capOf(s)}</span></small></div>
            <div class="stOrderBtns"><button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div></div>`).join("")
           + PROD.filter(p=>!prodAvailable(s,p)).map(p=>`<div class="stRow" style="opacity:.55"><span class="e">🔒</span><div class="grow"><b>${p.n}</b><small>${p.recipe && !(s.recipes&&s.recipes[p.recipe]) ? "研發配方後解鎖（見下方）" : p.season && !p.season.includes(new Date().getMonth()+1) ? `節日限定・${p.season.join("、")} 月才有` : `店面 Lv${p.lv} 解鎖`}</small></div></div>`).join("")
