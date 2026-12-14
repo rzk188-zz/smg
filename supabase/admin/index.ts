@@ -148,7 +148,7 @@ async function questView(uid: string) {
 
 
 // 喵喵便利商店存檔（game_state game="store"，小窩共用一間店；欄位與 games/store.js norm 一致）
-const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee"];
+const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee", "xmascookie", "sakuramochi", "summersoda", "halloweencandy", "matcha", "caramel", "seaonigiri", "cheesecake"];
 const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
@@ -171,10 +171,34 @@ function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furn
 }
 // 與 games/store.js norm 一致的上限與異常合理化（2026-12-14 同步暴增事故）：
 // 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
-const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38 };
-const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5 };
+const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38, xmascookie: 26, sakuramochi: 28, summersoda: 24, halloweencandy: 23, matcha: 36, caramel: 44, seaonigiri: 50, cheesecake: 60 };
+const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5, xmascookie: 1, sakuramochi: 1, summersoda: 1, halloweencandy: 1, matcha: 2, caramel: 2, seaonigiri: 3, cheesecake: 3 };
 const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500 };
-const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan"], fridge: ["milk", "drink"], bakery: ["bread", "cake"], ice: ["pudding"], coffee: ["coffee"] };
+const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan", "xmascookie", "halloweencandy", "seaonigiri"], fridge: ["milk", "drink", "summersoda", "matcha"], bakery: ["bread", "cake", "sakuramochi", "cheesecake"], ice: ["pudding", "caramel"], coffee: ["coffee"] };
+const STORE_RECIPES = ["matcha", "caramel", "seaonigiri", "cheesecake"];
+const STORE_OUTFITS = ["apron", "bow", "straw", "frog", "wizard", "crown"];
+const STORE_SIGN_STYLES = ["pink", "mint", "sky", "honey", "grape", "gold"];
+const STORE_ACHS = ["serve100", "serve500", "serve2000", "total10k", "total100k", "lv3", "lv5", "staff2", "reg4", "recipe4"];
+function storeExtraSanitize(s: any) { // 新增系統欄位（與 games/store.js norm 一致）
+  const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
+  const bag = (o: any, ids: string[]) => Object.fromEntries(ids.filter((id) => o?.[id]).map((id) => [id, true]));
+  s.regAff = Object.fromEntries(STORE_REG.map((id) => [id, clamp(s.regAff?.[id], 999)]));
+  s.staffLv = { snow: Math.min(5, Math.max(1, Math.floor(+s.staffLv?.snow || 1))), flower: Math.min(5, Math.max(1, Math.floor(+s.staffLv?.flower || 1))) };
+  s.staffOutfits = bag(s.staffOutfits, STORE_OUTFITS.filter((id) => id !== "apron"));
+  const so = (s as any)._staffOutfitIn || s.staffOutfit || {};
+  s.staffOutfit = { snow: "apron", flower: "apron" };
+  for (const id of ["snow", "flower"]) s.staffOutfit[id] = (STORE_OUTFITS.includes(so[id]) && (so[id] === "apron" || s.staffOutfits[so[id]])) ? so[id] : "apron";
+  delete (s as any)._staffOutfitIn;
+  s.recipes = bag(s.recipes, STORE_RECIPES);
+  s.signName = String(s.signName || "喵喵便利商店").replace(/[<>]/g, "").trim().slice(0, 16) || "喵喵便利商店";
+  s.signStyles = bag(s.signStyles, STORE_SIGN_STYLES.filter((id) => id !== "pink"));
+  s.signStyle = (STORE_SIGN_STYLES.includes(s.signStyle) && (s.signStyle === "pink" || s.signStyles[s.signStyle])) ? s.signStyle : "pink";
+  s.sound = { music: s.sound?.music !== false, sfx: s.sound?.sfx !== false };
+  s.ach = bag(s.ach, STORE_ACHS);
+  if (s.daily && typeof s.daily === "object") s.daily = { ...s.daily, streak: clamp(s.daily.streak, 9999), delivery: clamp(s.daily.delivery, 99) };
+  if (s.event && typeof s.event === "object") s.event = { ...s.event, score: clamp(s.event.score, 99999999) };
+  return s;
+}
 // 每座貨架獨立庫存 shelfStock[家具id][商品]=數量；s.shelf 為合計（與 games/store.js ensureShelfStock 一致）：
 // 舊全域庫存遷移到第一座對應貨架、放不下依序下一座/回倉庫；移除貨架的貨回倉庫；合計對不上時差額套回各貨架。
 function storeShelfNormalize(s: any) {
@@ -247,6 +271,7 @@ function storeSanitize(st: any) {
   }
   s.furnStyles = storeStyleSanitize(s.furnStyles);
   s.plants = storePlantSanitize(s.plants);
+  s._staffOutfitIn = s.staffOutfit; storeExtraSanitize(s);
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
   s.floorStyle = (s.floorStyle === "classic" || s.furnStyles[s.floorStyle] || s.furnStyles[s.floorStyle + ":floor"]) ? s.floorStyle : "classic";
   s.wallStyle = (s.wallStyle === "classic" || s.furnStyles[s.wallStyle] || s.furnStyles[s.wallStyle + ":wall"]) ? s.wallStyle : "classic";
@@ -277,6 +302,10 @@ function storeView(st0: any) {
     floorStyle: st.floorStyle || "classic", wallStyle: st.wallStyle || "classic",
     layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
+    regAff: st.regAff, staffLv: st.staffLv, staffOutfit: st.staffOutfit, staffOutfits: st.staffOutfits,
+    recipes: st.recipes, signName: st.signName, signStyle: st.signStyle, signStyles: st.signStyles,
+    sound: st.sound, ach: st.ach,
+    dailyStreak: num(st.daily?.streak), eventScore: num(st.event?.score),
   };
 }
 
@@ -588,6 +617,22 @@ Deno.serve(async (req) => {
         cur.regDone = { ...(cur.regDone || {}) };
         for (const id of STORE_REG) if (typeof body.regDone[id] === "boolean") cur.regDone[id] = body.regDone[id];
       }
+      if (body.regAff && typeof body.regAff === "object") { cur.regAff = { ...(cur.regAff || {}) };
+        for (const id of STORE_REG) if (body.regAff[id] !== undefined) cur.regAff[id] = clamp(body.regAff[id], 999); }
+      if (body.staffLv && typeof body.staffLv === "object") cur.staffLv = {
+        snow: Math.min(5, Math.max(1, Math.floor(+body.staffLv.snow || 1))),
+        flower: Math.min(5, Math.max(1, Math.floor(+body.staffLv.flower || 1))) };
+      if (body.staffOutfits && typeof body.staffOutfits === "object") cur.staffOutfits = body.staffOutfits;
+      if (body.staffOutfit && typeof body.staffOutfit === "object") cur._staffOutfitIn = body.staffOutfit;
+      if (body.recipes && typeof body.recipes === "object") cur.recipes = body.recipes;
+      if (typeof body.signName === "string") cur.signName = body.signName;
+      if (body.signStyles && typeof body.signStyles === "object") cur.signStyles = body.signStyles;
+      if (typeof body.signStyle === "string") cur.signStyle = body.signStyle;
+      if (body.sound && typeof body.sound === "object") cur.sound = { music: body.sound.music !== false, sfx: body.sound.sfx !== false };
+      if (body.ach && typeof body.ach === "object") cur.ach = body.ach;
+      if (body.dailyStreak !== undefined) { cur.daily = { ...(cur.daily || {}), streak: clamp(body.dailyStreak, 9999) }; }
+      if (body.eventScore !== undefined) { cur.event = { ...(cur.event || {}), score: clamp(body.eventScore, 99999999) }; }
+      storeExtraSanitize(cur);
       if (body.furnStyles && typeof body.furnStyles === "object") cur.furnStyles = storeStyleSanitize(body.furnStyles);
       if (body.plants && typeof body.plants === "object") cur.plants = storePlantSanitize(body.plants);
       if (typeof body.floorStyle === "string") cur.floorStyle = body.floorStyle;
