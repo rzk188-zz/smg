@@ -50,7 +50,7 @@
     container.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9fc6e8);
+    scene.background = new THREE.Color(0x20243a); // 店後方不放藍色牆/藍背景
     var camera = new THREE.PerspectiveCamera(38,
       Math.max(50, container.clientWidth) / Math.max(50, container.clientHeight), 0.1, 300);
 
@@ -1508,7 +1508,7 @@
         var lamp = a.lamp + (b.lamp - a.lamp) * f;
 
         mixColor(a.sky, b.sky, f, skyCol);
-        scene.background.copy(skyCol);
+        // 背景固定深色，不隨天空色變成藍牆；日夜只影響光影
         hemi.color.copy(skyCol).lerp(new THREE.Color(0xffffff), 0.35);
         hemi.intensity = hemiI;
 

@@ -644,7 +644,7 @@ background:
 .stLv b{font-size:19px;display:block}
 .stTitle{flex:1;min-width:0}
 .stTitle>b{display:block;font-size:15px;letter-spacing:1px;line-height:1.2}
-.stStoreLv{display:inline-block;margin:2px 0 1px;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.65);border-radius:99px;padding:0 7px;font-size:11px;font-weight:900;vertical-align:2px;white-space:nowrap}
+.stStoreLv{display:inline-block;margin:2px 0 4px;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.65);border-radius:99px;padding:0 7px;font-size:11px;font-weight:900;vertical-align:2px;white-space:nowrap}
 .stExp{height:14px;background:rgba(20,70,80,.55);border-radius:99px;overflow:hidden;position:relative;margin-top:2px}
 .stExp i{display:block;height:100%;background:#78e6a0}
 .stExp span{position:absolute;inset:0;font-size:10px;text-align:center;line-height:14px}
@@ -750,7 +750,7 @@ background:
 .stEditBar button{flex:1;min-width:64px;padding:9px 4px;border-radius:12px;border:2px solid #e8c9d4;background:var(--card,#fff);font-weight:900;cursor:pointer;color:#6b4632}
 .stEditBar button.main{background:#f0708d;color:#fff;border-color:#f0708d}
 .stEditBar button.danger{color:#d64560;border-color:#f0b4c0}
-.stScene2.st3d{aspect-ratio:auto;height:520px;background:#9fc6e8}
+.stScene2.st3d{aspect-ratio:auto;height:520px;background:#20243a}
 #st3dMount{position:absolute;inset:0;z-index:0}
 #st3dMount canvas{display:block}
 /* 獨立貨架面板：場景內不放標籤，每座貨架的剩餘量與補貨集中在「貨架」分頁 */
