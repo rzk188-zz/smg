@@ -109,7 +109,8 @@ const STORE_PROD = [["milk","🥛 鮮奶"],["bread","🍞 菠蘿麵包"],["onigi
 const STORE_FURN = {shelf:"零食貨架",fridge:"飲料冷藏櫃",bakery:"麵包玻璃櫃",ice:"冰品櫃",coffee:"咖啡機台",counter:"收銀台",plant:"盆栽",table:"休閒桌椅",rug:"貓掌地毯"};
 const STORE_DECO = [["sign","🪧 霓虹招牌"],["plant","🪴 門口盆栽"],["music","🎵 店內音樂"],["neon","🌈 彩虹燈條"]];
 const STORE_REG = [["r1","奶茶阿姨"],["r2","飯糰控阿橘"],["r3","布丁公主"],["r4","夜貓咖啡控"]];
-const STORE_STYLES = [["japanese","⛩️ 日式和風"],["nordic","🌿 北歐簡約"],["retro","🪩 復古美式"],["tech","🛸 科技未來"],["fairy","🍄 童話夢幻"],["cat","🐱 貓咪造型"],["industrial","🏭 工業風"],["island","🌴 海島度假"],["xmas","🎄 聖誕小屋"]];
+const STORE_STYLES = [["japanese","⛩️ 日式和風"],["nordic","🌿 北歐簡約"],["retro","🪩 復古美式"],["tech","🛸 科技未來"],["industrial","🏭 工業風"]];
+const STORE_STYLE_ALL = [["classic","🪵 原木經典"],...STORE_STYLES];
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
 async function api(action, extra = {}) {
   const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": KEY, "apikey": CFG.SUPABASE_ANON_KEY || "", "Authorization": "Bearer " + (CFG.SUPABASE_ANON_KEY || "") }, body: JSON.stringify({ action, ...extra }) });
@@ -376,6 +377,8 @@ function bindStore(box, target, reload) {
       reg: Object.fromEntries(STORE_REG.map(([id]) => [id, +g(`[data-st-reg="${id}"]`).value || 0])),
       regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, g(`[data-st-regdone="${id}"]`).checked])),
       layout,
+      floorStyle: g('[data-st="floorStyle"]') ? g('[data-st="floorStyle"]').value : "classic",
+      wallStyle: g('[data-st="wallStyle"]') ? g('[data-st="wallStyle"]').value : "classic",
       furnStyles: (() => { const o = {};
         STORE_STYLES.forEach(([id]) => { const c = g(`[data-st-style="${id}"]`); if (c && c.checked) o[id] = true; });
         const ta = g('[data-st="styleSingles"]');
@@ -417,7 +420,7 @@ function bindStore(box, target, reload) {
           deco: Object.fromEntries(STORE_DECO.map(([id]) => [id, false])),
           reg: Object.fromEntries(STORE_REG.map(([id]) => [id, 0])),
           regDone: Object.fromEntries(STORE_REG.map(([id]) => [id, false])),
-          layout: [], furnStyles: {},
+          layout: [], furnStyles: {}, floorStyle: "classic", wallStyle: "classic",
         });
         say("[data-st-msg]", '<span class="ok">商店已重置，回到空店面</span>');
         reload();
@@ -462,9 +465,14 @@ function storeHtml(s) {
     <div style="margin-top:8px"><b class="small">熟客任務</b><div class="qgrid">
       ${STORE_REG.map(([id, n]) => `<div class="small">${n}<div class="row"><label>進度 <input data-st-reg="${id}" type="number" min="0" value="${(v.reg || {})[id] || 0}" style="width:64px;padding:4px 6px"></label><label><input type="checkbox" data-st-regdone="${id}" ${(v.regDone || {})[id] ? "checked" : ""} style="width:auto"> 已完成</label></div></div>`).join("")}
     </div></div>
-    <div style="margin-top:8px"><b class="small">🎨 家具風格解鎖（整套勾選＝9 種家具全解鎖）</b>
+    <div style="margin-top:8px"><b class="small">🎨 風格解鎖（整套勾選＝9 種家具＋地板＋牆壁共 11 件全解鎖）</b>
       <div class="row" style="margin-top:4px">${STORE_STYLES.map(([id, n]) => `<label class="small"><input type="checkbox" data-st-style="${id}" ${(v.furnStyles || {})[id] ? "checked" : ""} style="width:auto"> ${n}</label>`).join("")}</div>
-      <p class="small" style="margin:4px 0">單件解鎖（每行一個，格式 風格:家具，例如 japanese:shelf、cat:counter；家具代號 shelf/fridge/bakery/ice/coffee/counter/plant/table/rug）。每件已布置家具目前用的風格在下面布置 JSON 的 style 欄位改。</p>
+      <div class="row" style="margin-top:4px">
+        <label class="small">🟫 目前地板風格 <select data-st="floorStyle" style="width:auto;padding:4px 6px">${STORE_STYLE_ALL.map(([id, n]) => `<option value="${id}" ${(v.floorStyle || "classic") === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="small">🧱 目前牆壁風格 <select data-st="wallStyle" style="width:auto;padding:4px 6px">${STORE_STYLE_ALL.map(([id, n]) => `<option value="${id}" ${(v.wallStyle || "classic") === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <span class="small">（沒解鎖的風格存檔時會退回原木經典，請先勾整套或在下面加單件）</span>
+      </div>
+      <p class="small" style="margin:4px 0">單件解鎖（每行一個，格式 風格:項目，例如 japanese:shelf、japanese:floor、retro:wall；項目代號 shelf/fridge/bakery/ice/coffee/counter/plant/table/rug/floor/wall）。每件已布置家具目前用的風格在下面布置 JSON 的 style 欄位改。</p>
       <textarea data-st="styleSingles" rows="2" style="font-size:12px">${esc(Object.keys(v.furnStyles || {}).filter(k => k.includes(":")).join("\n"))}</textarea>
     </div>
     <div style="margin-top:8px"><b class="small">布置（${(v.layout || []).length}/${[3,5,8,11,15][(v.lv || 1) - 1]} 件）</b>

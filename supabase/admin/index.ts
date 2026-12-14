@@ -152,14 +152,15 @@ const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "
 const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
-const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "fairy", "cat", "industrial", "island", "xmas"];
-const STORE_STYLE_COST: Record<string, number> = { japanese: 4000, nordic: 4000, retro: 5000, tech: 8000, fairy: 6000, cat: 10000, industrial: 5000, island: 5000, xmas: 5000 };
+const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "industrial"];
+const STORE_STYLE_ITEMS = [...STORE_FURN, "floor", "wall"]; // 主題包 11 件：9 種家具＋地板＋牆壁
+const STORE_STYLE_COST: Record<string, number> = { japanese: 4000, nordic: 4000, retro: 5000, tech: 8000, industrial: 5000 };
 function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
   if (!o || typeof o !== "object") return {};
   return Object.fromEntries(Object.entries(o).filter(([k, v]) => {
     if (!v) return false;
     const [sty, ty] = k.split(":");
-    return STORE_STYLES.includes(sty) && (ty === undefined || STORE_FURN.includes(ty));
+    return STORE_STYLES.includes(sty) && (ty === undefined || STORE_STYLE_ITEMS.includes(ty));
   }).map(([k]) => [k, true]));
 }
 // 與 games/store.js norm 一致的上限與異常合理化（2026-12-14 同步暴增事故）：
@@ -190,11 +191,14 @@ function storeSanitize(st: any) {
       + ((s.staffHire?.flower || (!s.staffHire && (+s.staff || 0) >= 2)) ? 18000 : 0)
       + STORE_DECO.reduce((a, id) => a + (s.deco?.[id] ? STORE_DECO_COST[id] : 0), 0)
       + STORE_STYLES.reduce((a, id) => a + (s.furnStyles?.[id] ? STORE_STYLE_COST[id]
-          : STORE_FURN.filter((t) => s.furnStyles?.[id + ":" + t]).length * Math.round(STORE_STYLE_COST[id] / 9 * 1.4 / 100) * 100), 0);
+          : STORE_STYLE_ITEMS.filter((t) => s.furnStyles?.[id + ":" + t]).length * Math.round(STORE_STYLE_COST[id] / 11 * 1.4 / 100) * 100), 0);
     s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney || 0) + s.total - invested));
     for (const id of STORE_PROD) s.storage[id] = Math.min(s.storage[id], 99);
   }
   s.furnStyles = storeStyleSanitize(s.furnStyles);
+  // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
+  s.floorStyle = (s.floorStyle === "classic" || s.furnStyles[s.floorStyle] || s.furnStyles[s.floorStyle + ":floor"]) ? s.floorStyle : "classic";
+  s.wallStyle = (s.wallStyle === "classic" || s.furnStyles[s.wallStyle] || s.furnStyles[s.wallStyle + ":wall"]) ? s.wallStyle : "classic";
   if (Array.isArray(s.layout)) s.layout = s.layout.map((i: any) => i && typeof i === "object"
     ? { ...i, style: (i.style === "classic" || s.furnStyles[i.style] || s.furnStyles[i.style + ":" + i.type]) ? i.style : "classic" } : i);
   return s;
@@ -217,6 +221,7 @@ function storeView(st0: any) {
     regDone: Object.fromEntries(STORE_REG.map((id) => [id, !!st.regDone?.[id]])),
     layout: Array.isArray(st.layout) ? st.layout.filter((i: any) => i && STORE_FURN.includes(i.type)).slice(0, 40) : [],
     furnStyles: storeStyleSanitize(st.furnStyles),
+    floorStyle: st.floorStyle || "classic", wallStyle: st.wallStyle || "classic",
     layoutRev: num(st.layoutRev), adminRev: num(st.adminRev),
     coinGot: num(st.coinGot), orders: Array.isArray(st.orders) ? st.orders.length : 0,
   };
@@ -479,7 +484,7 @@ Deno.serve(async (req) => {
         // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
         vseq: (+row?.state?.vseq || 0) + 1, writer: "admin", owner: "admin",
         ops: Array.isArray(row?.state?.ops) ? row.state.ops.slice(-300) : [],
-        coinGrant: null, adminMoney: 0, adminTotal: 0, petCat: null, furnStyles: {},
+        coinGrant: null, adminMoney: 0, adminTotal: 0, petCat: null, furnStyles: {}, floorStyle: "classic", wallStyle: "classic",
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
@@ -530,6 +535,11 @@ Deno.serve(async (req) => {
         for (const id of STORE_REG) if (typeof body.regDone[id] === "boolean") cur.regDone[id] = body.regDone[id];
       }
       if (body.furnStyles && typeof body.furnStyles === "object") cur.furnStyles = storeStyleSanitize(body.furnStyles);
+      if (typeof body.floorStyle === "string") cur.floorStyle = body.floorStyle;
+      if (typeof body.wallStyle === "string") cur.wallStyle = body.wallStyle;
+      // 地板／牆壁風格沒解鎖就退回原木經典（與遊戲 norm 一致）
+      cur.floorStyle = (cur.floorStyle === "classic" || cur.furnStyles?.[cur.floorStyle] || cur.furnStyles?.[cur.floorStyle + ":floor"]) ? cur.floorStyle : "classic";
+      cur.wallStyle = (cur.wallStyle === "classic" || cur.furnStyles?.[cur.wallStyle] || cur.furnStyles?.[cur.wallStyle + ":wall"]) ? cur.wallStyle : "classic";
       if (body.clearOrders) cur.orders = [];
       if (body.layout !== undefined) {
         if (!Array.isArray(body.layout)) return json({ error: "bad_layout" }, 400);

@@ -48,28 +48,26 @@ const FURN = [
 ];
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
-// ----------家具風格主題包（換造型不是只換色；單件購買解鎖，也可一次買整套較優惠；每件家具分開換）----------
-// cost = 整套主題包價（9 種家具全解鎖）；單件價 = 整套/9 再加四成取整百，單件買齊比整套貴，整套明顯優惠。
+// ----------風格主題包（換造型不是只換色；單件購買解鎖，也可一次買整套較優惠；每件家具、地板、牆壁分開換）----------
+// cost = 整套主題包價（9 種家具＋地板＋牆壁共 11 件全解鎖）；單件價 = 整套/11 再加四成取整百，單件買齊比整套貴，整套明顯優惠。
 // 已單件買過幾件再補整套，只收整套價扣掉已付單件的錢（總花費不超過整套價）。
 const FURN_STYLES = [
-  { id:"classic",    n:"原木經典", e:"🪵", cost:0,     desc:"現在的樣子" },
-  { id:"japanese",   n:"日式和風", e:"⛩️", cost:4000,  desc:"鳥居頂＋暖簾＋燈籠＋障子門" },
-  { id:"nordic",     n:"北歐簡約", e:"🌿", cost:4000,  desc:"拱門貨架＋細長木腳＋留白極簡" },
-  { id:"retro",      n:"復古美式", e:"🪩", cost:5000,  desc:"霓虹招牌＋棋盤格＋圓角冰箱" },
-  { id:"tech",       n:"科技未來", e:"🛸", cost:8000,  desc:"切角金屬＋LED 光條＋全息螢幕" },
-  { id:"fairy",      n:"童話夢幻", e:"🍄", cost:6000,  desc:"蘑菇屋頂＋波浪遮陽棚＋藤蔓星星" },
-  { id:"cat",        n:"貓咪造型", e:"🐱", cost:10000, desc:"貓耳貨架＋尾巴收銀台＋肉球＋貓臉" },
-  { id:"industrial", n:"工業風",   e:"🏭", cost:5000,  desc:"黑鐵框架 X 支撐＋紅磚＋愛迪生燈泡" },
-  { id:"island",     n:"海島度假", e:"🌴", cost:5000,  desc:"茅草屋頂＋竹柱＋藤編＋棕櫚葉" },
-  { id:"xmas",       n:"聖誕小屋", e:"🎄", cost:5000,  desc:"雪屋頂＋花圈＋拐杖糖柱" },
+  { id:"classic",    n:"原木經典", e:"🪵", cost:0,     desc:"原木地板＋奶油牆，現在的樣子" },
+  { id:"japanese",   n:"日式和風", e:"⛩️", cost:4000,  desc:"鳥居暖簾＋榻榻米地板＋障子牆" },
+  { id:"nordic",     n:"北歐簡約", e:"🌿", cost:4000,  desc:"拱門貨架＋淺木地板＋留白牆" },
+  { id:"retro",      n:"復古美式", e:"🪩", cost:5000,  desc:"霓虹招牌＋棋盤格地板＋粉紅牆" },
+  { id:"tech",       n:"科技未來", e:"🛸", cost:8000,  desc:"LED 金屬＋發光格地板＋深色光牆" },
+  { id:"industrial", n:"工業風",   e:"🏭", cost:5000,  desc:"黑鐵紅磚＋水泥地板＋紅磚牆" },
 ];
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
-const styleSingleCost = d => d.cost ? Math.round(d.cost/9*1.4/100)*100 : 0; // 單件價（買齊 9 件比整套貴約三成）
+const STYLE_ITEMS = [...FURN.map(f=>f.type), "floor", "wall"]; // 主題包 11 件：9 種家具＋地板＋牆壁
+const STYLE_ITEM_N = { ...Object.fromEntries(FURN.map(f=>[f.type,f.n])), floor:"地板", wall:"牆壁" };
+const styleSingleCost = d => d.cost ? Math.round(d.cost/STYLE_ITEMS.length*1.4/100)*100 : 0; // 單件價（買齊 11 件比整套貴約三成）
 const styleUnlocked = (st, style, type) => style==="classic" || !!(st && st.furnStyles && (st.furnStyles[style] || st.furnStyles[style+":"+type]));
-const styleOwnedCount = (st, style) => style==="classic" ? FURN.length
-  : (st && st.furnStyles && st.furnStyles[style]) ? FURN.length
-  : FURN.filter(f=>st && st.furnStyles && st.furnStyles[style+":"+f.type]).length;
-const styleSetPrice = (st, d) => Math.max(0, d.cost - FURN.filter(f=>st && st.furnStyles && st.furnStyles[d.id+":"+f.type]).length * styleSingleCost(d));
+const styleOwnedCount = (st, style) => style==="classic" ? STYLE_ITEMS.length
+  : (st && st.furnStyles && st.furnStyles[style]) ? STYLE_ITEMS.length
+  : STYLE_ITEMS.filter(t=>st && st.furnStyles && st.furnStyles[style+":"+t]).length;
+const styleSetPrice = (st, d) => Math.max(0, d.cost - STYLE_ITEMS.filter(t=>st && st.furnStyles && st.furnStyles[d.id+":"+t]).length * styleSingleCost(d));
   const ROOM_W = [13.4,15.9,18.4,20.9,23.4], ROOM_D = [9.4,11.2,13,14.8,16.6]; // Lv1..5 可布置範圍（對應 store3d ROOM_DIMS 減邊距）
 let furnSeq = 0;
 const furnId = () => "f"+Date.now().toString(36)+(furnSeq++);
@@ -129,13 +127,11 @@ function furnSvgBase(t){
   }
 }
 
-// 家具圖示換風格：主體配色換材質 + 每款專屬造型 overlay（鳥居/拱門/霓虹/LED/蘑菇/貓耳/X支撐/茅草/雪屋頂），不是只換色
+// 家具圖示換風格：主體配色換材質 + 每款專屬造型 overlay（鳥居/拱門/霓虹/LED/X支撐），不是只換色
 const STYLE_PAL = { // [主體, 深色, 強調, 淺色]
   japanese:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"], nordic:["#d9c3a5","#b59a78","#9db8a4","#f7f1e6"],
   retro:["#e85d75","#b83a4e","#2a9d8f","#fde8e0"],    tech:["#2b3442","#171d28","#22d3ee","#3d4a5f"],
-  fairy:["#c9a0dc","#9b72b8","#f78fb0","#fdeef7"],    cat:["#f2c9a4","#d99a6c","#f78fb0","#fff1e0"],
-  industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"], island:["#c9a86a","#9a7b45","#3fa97c","#f3e5c3"],
-  xmas:["#8a5a3a","#5f3d26","#c73e2e","#eaf5ec"],
+  industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"],
 };
 function styleOverlaySvg(style, t){
   const star = (x,y,r,c)=>`<polygon points="${x},${y-r} ${x+r*.3},${y-r*.3} ${x+r},${y} ${x+r*.3},${y+r*.3} ${x},${y+r} ${x-r*.3},${y+r*.3} ${x-r},${y} ${x-r*.3},${y-r*.3}" fill="${c}"/>`;
@@ -147,11 +143,7 @@ function styleOverlaySvg(style, t){
       case "nordic": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#b59a78" stroke-width="3"/>`;
       case "retro": return ring("#2a9d8f")+star(60,52,13,"#e85d75");
       case "tech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22d3ee" stroke-width="3"/>`+star(60,52,11,"#22d3ee");
-      case "fairy": return ring("#c9a0dc")+star(38,44,7,"#ffd166")+star(82,60,7,"#ffd166");
-      case "cat": return ring("#f78fb0")+paw(34,60,"#f78fb0")+paw(86,44,"#f78fb0");
       case "industrial": return ring("#3a3a3a");
-      case "island": return ring("#3fa97c")+`<path d="M44 62 q16-22 32 0" stroke="#3fa97c" stroke-width="4" fill="none"/>`;
-      case "xmas": return ring("#2e7d4f")+`<circle cx="34" cy="40" r="4" fill="#c73e2e"/><circle cx="86" cy="64" r="4" fill="#c73e2e"/>`+star(60,52,9,"#ffd166");
       default: return "";
     }
   }
@@ -171,26 +163,10 @@ function styleOverlaySvg(style, t){
       <path d="M10 70 H110M10 30 L34 14" stroke="#22d3ee" stroke-width="3" opacity=".8"/>
       <rect x="72" y="14" width="30" height="20" rx="3" fill="rgba(34,211,238,.28)" stroke="#22d3ee" stroke-width="2"/>
       <path d="M77 27 l7-7 6 5 8-8" stroke="#a5f3fc" stroke-width="2.5" fill="none"/><circle cx="18" cy="82" r="4" fill="#22d3ee"/>`;
-    case "fairy": return `<path d="M4 26 Q60 -14 116 26 Q88 34 60 30 Q32 34 4 26Z" fill="#f28bb4"/>
-      ${[[30,13],[55,6],[82,12],[44,20],[72,20]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#fff"/>`).join("")}
-      <path d="M12 34 q6 26 -2 52M108 34 q-6 26 2 52" stroke="#57a773" stroke-width="3.5" fill="none"/>`
-      +star(16,52,6,"#ffd166")+star(104,66,6,"#ffd166")+star(60,40,5,"#fff3b0");
-    case "cat": return `<polygon points="16,26 10,2 38,14" fill="#f2c9a4"/><polygon points="20,20 17,9 31,15" fill="#f9a8c0"/>
-      <polygon points="104,26 110,2 82,14" fill="#f2c9a4"/><polygon points="100,20 103,9 89,15" fill="#f9a8c0"/>
-      <path d="M108 84 q14-4 10-26" stroke="#d99a6c" stroke-width="7" fill="none" stroke-linecap="round"/>`
-      +paw(34,80,"#f78fb0")+paw(86,80,"#f78fb0");
     case "industrial": return `<path d="M8 18 L112 88M112 18 L8 88" stroke="#2f2f2f" stroke-width="5" opacity=".5"/>
       <rect x="4" y="4" width="112" height="8" fill="#2f2f2f"/>
       ${[26,60,94].map(x=>`<path d="M${x} 12 v8" stroke="#2f2f2f" stroke-width="2.5"/><circle cx="${x}" cy="26" r="6" fill="#ffcf87"/>`).join("")}
       ${Array.from({length:6},(_,i)=>`<rect x="${8+i*18}" y="84" width="16" height="9" fill="#b5533c" stroke="#8a3b28"/>`).join("")}`;
-    case "island": return `<polygon points="2,30 60,2 118,30" fill="#d9b96a"/><path d="M14 26 L60 6 L106 26M26 28 L60 12 L94 28" stroke="#b8944a" stroke-width="3" fill="none"/>
-      ${[12,102].map(x=>`<rect x="${x}" y="28" width="7" height="60" fill="#c9a86a"/><path d="M${x} 44h7M${x} 60h7M${x} 76h7" stroke="#9a7b45" stroke-width="2.5"/>`).join("")}
-      <path d="M96 20 q18-14 22 2 q-14 4-22-2M98 22 q4-18 16-16 q-4 14-16 16" fill="#3fa97c"/>`;
-    case "xmas": return `<path d="M6 24 Q30 4 60 10 Q90 4 114 24 Q88 32 60 28 Q32 32 6 24Z" fill="#fff"/>
-      <circle cx="98" cy="38" r="12" fill="none" stroke="#2e7d4f" stroke-width="7"/>`
-      +[[90,30],[106,30],[98,48]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.4" fill="#c73e2e"/>`).join("")
-      +[10,104].map(x=>`<rect x="${x}" y="30" width="7" height="58" fill="#fff"/><path d="M${x} 38 l7 6M${x} 52 l7 6M${x} 66 l7 6" stroke="#c73e2e" stroke-width="4"/>`).join("")
-      +star(60,8,7,"#ffd166");
     default: return "";
   }
 }
@@ -203,6 +179,27 @@ function furnSvg(t, style){
     "#fdeef2":light, "#d98a5a":main, "#b96f3f":dark, "#a8ccd8":dark, "#e8f4f8":light, "#fff3dd":light };
   for(const k in map) svg = svg.split(k).join(map[k]);
   return svg.replace("</svg>", styleOverlaySvg(style,t)+"</svg>");
+}
+
+// 地板／牆壁風格預覽圖（布置選單與主題包用，與 3D 紋理同設計：榻榻米/棋盤格/發光格/水泥、障子/留白/粉紅/光牆/紅磚）
+function roomSvg(kind, style){
+  const F = {
+    classic:`<rect width="120" height="96" fill="#c98d5a"/>${[0,1,2,3].map(i=>`<rect y="${i*24}" width="120" height="24" fill="${i%2?"#bd814f":"#d29a66"}"/><rect y="${i*24}" width="120" height="2.5" fill="#8a5a2e"/><rect x="${(i*47)%90+10}" y="${i*24}" width="2.5" height="24" fill="#8a5a2e"/>`).join("")}`,
+    japanese:`<rect width="120" height="96" fill="#5f7a4a"/>${[0,1].map(r=>[0,1].map(c=>`<rect x="${4+c*58}" y="${4+r*46}" width="54" height="42" fill="#d8cf9e"/><rect x="${4+c*58}" y="${4+r*46}" width="54" height="42" fill="none" stroke="#5f7a4a" stroke-width="5"/>${[0,1,2,3].map(i=>`<rect x="${8+c*58}" y="${11+r*46+i*9}" width="46" height="1.6" fill="#b8ad7c"/>`).join("")}`).join("")).join("")}`,
+    nordic:`<rect width="120" height="96" fill="#e8dcc4"/>${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="32" fill="${i%2?"#e2d2b2":"#efe3cb"}"/><rect y="${i*32}" width="120" height="2" fill="#c8ab84"/><rect x="${(i*53)%80+15}" y="${i*32}" width="2" height="32" fill="#c8ab84"/>`).join("")}`,
+    retro:`${Array.from({length:48},(_,i)=>{const x=i%8,y=Math.floor(i/8);return `<rect x="${x*15}" y="${y*16}" width="15" height="16" fill="${(x+y)%2?"#2a9d8f":"#fdf3e3"}"/>`;}).join("")}`,
+    tech:`<rect width="120" height="96" fill="#1b2432"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="2.5" height="96" fill="#22d3ee"/><rect y="${i*24}" width="120" height="2.5" fill="#22d3ee"/>`).join("")}${[[15,12],[75,36],[45,60],[105,84],[15,84]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#a5f3fc"/>`).join("")}`,
+    industrial:`<rect width="120" height="96" fill="#9a958c"/>${[0,1].map(r=>[0,1].map(c=>`<rect x="${3+c*59}" y="${3+r*46}" width="55" height="42" fill="${(r+c)%2?"#a39d93":"#8f8a81"}"/>`).join("")).join("")}<rect x="58" width="4" height="96" fill="#5c574f"/><rect y="46" width="120" height="4" fill="#5c574f"/>${[[14,14],[106,14],[14,82],[106,82]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#4a463f"/>`).join("")}`,
+  };
+  const W = {
+    classic:`<rect width="120" height="96" fill="#f2ecdf"/><rect y="70" width="120" height="26" fill="#e8b07d"/><rect y="67" width="120" height="4" fill="#c98d5a"/>`,
+    japanese:`<rect width="120" height="96" fill="#f7efdc"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="5" height="96" fill="#6e3b22"/>`).join("")}${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="5" fill="#6e3b22"/>`).join("")}<rect x="88" y="36" width="24" height="22" fill="#c73e2e"/><circle cx="100" cy="47" r="6" fill="#f6c453"/>`,
+    nordic:`<rect width="120" height="96" fill="#faf6ec"/><path d="M18 96 V44 Q18 12 46 12 Q74 12 74 44 V96Z" fill="#dfe8dc"/><path d="M82 96 V52 Q82 26 100 26 Q118 26 118 52 V96Z" fill="#efe3cb"/>${[0,1,2,3,4,5].map(i=>`<rect x="${6+i*20}" y="78" width="3" height="18" fill="#c8ab84"/>`).join("")}`,
+    retro:`<rect width="120" height="96" fill="#f9c6d4"/><rect y="58" width="120" height="7" fill="#2a9d8f"/>${Array.from({length:8},(_,i)=>`<rect x="${i*15}" y="81" width="15" height="15" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}<ellipse cx="60" cy="28" rx="34" ry="14" fill="none" stroke="#ff4d8d" stroke-width="4"/><text x="60" y="33" font-size="13" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>`,
+    tech:`<rect width="120" height="96" fill="#232e3f"/>${[0,1,2].map(i=>`<rect x="${8+i*38}" y="8" width="32" height="80" fill="#2b3442" stroke="#3d4a5f" stroke-width="2"/>`).join("")}<rect y="30" width="120" height="3" fill="#22d3ee"/><rect y="66" width="120" height="3" fill="#22d3ee" opacity=".65"/><circle cx="60" cy="48" r="5" fill="#22d3ee"/>`,
+    industrial:`<rect width="120" height="96" fill="#8a6a58"/>${Array.from({length:6},(_,r)=>Array.from({length:4},(_,c)=>`<rect x="${c*32+(r%2?-16:0)}" y="${r*16+2}" width="29" height="12" fill="${(r+c)%2?"#b5533c":"#a84a34"}"/>`).join("")).join("")}<rect width="120" height="9" fill="#2f2f2f"/>${[24,60,96].map(x=>`<circle cx="${x}" cy="22" r="5" fill="#ffcf87"/>`).join("")}`,
+  };
+  return `<svg viewBox="0 0 120 96">${(kind==="floor"?F:W)[style]||(kind==="floor"?F:W).classic}</svg>`;
 }
 
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（不明文存放）
@@ -228,7 +225,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, furnStyles:{}, layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, layout:null, furnStyles:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0 }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -255,7 +252,7 @@ function norm(st){
       + STAFF_DEFS.reduce((a,d)=>a+(((s.staffHire && s.staffHire[d.id]) || (!s.staffHire && d.id==="snow" && (s.staff||0)>=1) || (!s.staffHire && d.id==="flower" && (s.staff||0)>=2)) ? d.cost : 0),0)
       + DECO.reduce((a,d)=>a+((s.deco && s.deco[d.id]) ? d.cost : 0),0)
       + FURN_STYLES.reduce((a,d)=>a+((s.furnStyles && s.furnStyles[d.id]) ? d.cost
-          : FURN.filter(f=>s.furnStyles && s.furnStyles[d.id+":"+f.type]).length*styleSingleCost(d)),0);
+          : STYLE_ITEMS.filter(t=>s.furnStyles && s.furnStyles[d.id+":"+t]).length*styleSingleCost(d)),0);
     s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney||0) + s.total - invested));
     PROD.forEach(p=>{ s.storage[p.id] = Math.min(s.storage[p.id], 99); });
     REGULARS.forEach(r=>{ s.reg[r.id] = Math.min(s.reg[r.id], r.goal); });
@@ -281,8 +278,11 @@ function norm(st){
   // 家具風格解鎖：整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
   s.furnStyles = (s.furnStyles && typeof s.furnStyles==="object") ? Object.fromEntries(
     Object.entries(s.furnStyles).filter(([k,v])=>{ if(!v) return false;
-      const [sty,ty] = k.split(":"); return SBY[sty] && sty!=="classic" && (ty===undefined || FBY[ty]); })
+      const [sty,ty] = k.split(":"); return SBY[sty] && sty!=="classic" && (ty===undefined || STYLE_ITEMS.includes(ty)); })
     .map(([k])=>[k,true])) : {};
+  // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
+  s.floorStyle = styleUnlocked(s, s.floorStyle, "floor") ? s.floorStyle : "classic";
+  s.wallStyle = styleUnlocked(s, s.wallStyle, "wall") ? s.wallStyle : "classic";
   s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,40).map(i=>({
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
@@ -360,10 +360,14 @@ function applyStoreOp(st, op, local){
       if(op.scope==="set"){ if(st.furnStyles[d.id]) return false;
         const price = styleSetPrice(st, d); // 已單件買過的扣掉，補整套不重複付錢
         if(st.money<price) return false; st.money-=price; st.furnStyles[d.id]=true; return true; }
-      if(!FBY[op.type] || styleUnlocked(st, d.id, op.type)) return false;
+      if(!STYLE_ITEMS.includes(op.type) || styleUnlocked(st, d.id, op.type)) return false;
       const price = styleSingleCost(d);
       if(st.money<price) return false; st.money-=price; st.furnStyles[d.id+":"+op.type]=true; return true; }
-    case "styleSet": { const it = st.layout.find(i=>i.id===op.itemId);
+    case "styleSet": { const target = op.target || (op.itemId==="floor" || op.itemId==="wall" ? op.itemId : null);
+      if(target==="floor" || target==="wall"){ // 地板／牆壁換風格（單件解鎖 japanese:floor 或整套都算）
+        if(!SBY[op.style] || !styleUnlocked(st, op.style, target)) return false;
+        st[target+"Style"] = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+      const it = st.layout.find(i=>i.id===op.itemId);
       if(!it || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false;
       it.style = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnAdd": { const it = op.item; if(!it || !FBY[it.type] || st.layout.some(i=>i.id===it.id)) return false;
@@ -400,7 +404,7 @@ function applyStoreOp(st, op, local){
   }
   return false;
 }
-window.StoreSync = { norm, absurdStore, applyStoreOp, FURN_STYLES, styleSingleCost, styleSetPrice, styleUnlocked, furnSvg }; // 同步核心（壓力測試用）
+window.StoreSync = { norm, absurdStore, applyStoreOp, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -575,20 +579,25 @@ background:
 .stScene2.arranging .stFurn.sel{outline:3px solid #f0708d;filter:drop-shadow(0 10px 10px rgba(200,60,100,.45))}
 .stScene2.arranging .stFurn .tag{position:absolute;left:50%;top:-14px;transform:translateX(-50%);background:#f0708d;color:#fff;font-size:11px;font-weight:900;border-radius:99px;padding:1px 8px;white-space:nowrap;pointer-events:none}
 .stScene2.arranging #stGuests,.stScene2.arranging .stStaffCat,.stScene2.arranging #stShelves,.stScene2.arranging .stCounter2{display:none}
-.stStyleGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0}
+.stStyleGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
 .stStyleBtn{border:2px solid #f0d7c8;background:#fff8ee;border-radius:12px;padding:4px 2px 5px;cursor:pointer;font-weight:800;color:#6b4632;font-size:11px;line-height:1.35}
 .stStyleBtn svg{width:100%;height:40px;display:block}
 .stStyleBtn small{display:block;color:#b97a00;font-weight:800}
 .stStyleBtn.on{border-color:#f0708d;background:#ffeef3;box-shadow:inset 0 0 0 1.5px #f0708d}
 .stStyleBtn.lock{opacity:.88}
 .stPack{display:flex;gap:8px;align-items:center;border:2px solid #f0d7c8;background:#fff8ee;border-radius:14px;padding:6px 8px;margin-bottom:7px}
-.stPack .pv{display:flex;flex:none}
-.stPack .pv svg{width:44px;height:36px}
+.stPack .pv{display:grid;grid-template-columns:repeat(2,38px);flex:none;gap:2px}
+.stPack .pv svg{width:38px;height:31px;border-radius:5px}
 .stPack .grow{flex:1;min-width:0;color:#6b4632}
 .stPack .grow b{font-size:14px}
 .stPack .grow small{display:block;color:#9a7a84;line-height:1.4}
 .stPack button{flex:none;padding:8px 10px;border-radius:11px;border:none;background:#f0708d;color:#fff;font-weight:900;cursor:pointer}
 .stPack button:disabled{opacity:.4}
+.stPreviewBar{display:flex;gap:8px;align-items:center;border:2px solid #f0708d;background:#ffeef3;border-radius:14px;padding:8px 10px;margin-bottom:8px;color:#6b4632}
+.stPreviewBar .grow{flex:1;min-width:0}.stPreviewBar b{font-size:14px}.stPreviewBar small{display:block;color:#9a7a84;line-height:1.4}
+.stPreviewBar button{flex:none;padding:8px 10px;border-radius:11px;border:none;background:#f0708d;color:#fff;font-weight:900;cursor:pointer}
+.stPreviewBar button.sub{background:#fff;color:#c94f6d;border:2px solid #f0b8c8}
+.stPreviewBar button:disabled{opacity:.4}
 .stPal{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .stPal button{border:2px solid #f0d7c8;background:#fff8ee;border-radius:14px;padding:5px 2px 6px;cursor:pointer;font-weight:800;color:#6b4632;font-size:12px}
 .stPal button svg{width:100%;height:46px}
@@ -722,6 +731,7 @@ App.registerGame({
     }
 
     let mode = "open", selId = null;
+    let previewStyle = null; // 購買前預覽（本機顯示，不存檔不扣錢）：{kind:"item"|"floor"|"wall"|"pack", style, itemId?, type?}
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
     let myHat = null, myOutfit = null, petCat = null, petCats = [], offlineMsg = "";
     let allHats = {}, allOutfits = {};
@@ -833,8 +843,8 @@ App.registerGame({
     const hasShelf = () => s.layout.some(i=>SHELF_TYPES.includes(i.type));
     const readyOpen = () => hasCounter() && hasShelf();
     async function resetStore(){
-      if(!confirm("確定要重置商店嗎？\n\n布置、家具風格、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
-      selId = null; mode = "arrange"; tab = "arrange";
+      if(!confirm("確定要重置商店嗎？\n\n布置、家具／地板／牆壁風格、等級、金錢、庫存、店員、裝飾、熟客任務與營收進度都會清空，回到空店面初始狀態（開店基金 $3,000）。\n\n這個動作不能復原。")) return;
+      selId = null; previewStyle = null; mode = "arrange"; tab = "arrange";
       dispatch({ t:"reset" }, true); // 重置操作：重置前的舊操作之後都會被跳過，不會把進度加回來
       paintLayout(); paint();
       SFX.level && SFX.level();
@@ -842,7 +852,7 @@ App.registerGame({
     }
     function setMode(m){
       if(m==="open" && !readyOpen()){ ctx.toast(!hasCounter() ? "先布置收銀台才能開店 🧾" : "先布置至少一座貨架才能開店 🛒", 3600); SFX.tap && SFX.tap(); return; }
-      mode = m; selId = null;
+      mode = m; selId = null; previewStyle = null;
       if(m==="arrange"){ tab = "arrange"; ctx.toast("🛋️ 布置模式：從目錄放置收銀台、貨架，再拖曳到喜歡的位置", 3600); }
       else { tab = "shop"; dispatch({ t:"opened", on:true }, true); ctx.toast("🏪 布置完成，開店營業！"); }
       paintLayout(); paint();
@@ -899,7 +909,15 @@ App.registerGame({
       });
       return cats;
     }
-    function push3D(){ if(store3d && s) store3d.update({ mode, selId, lv:s.lv, layout:s.layout, cats:catsFor3D() }); }
+    // 預覽套用：只改送進 3D 的顯示資料，不動存檔 s（取消預覽就回到原樣）
+    const effLayout = () => !previewStyle ? s.layout
+      : previewStyle.kind==="pack" ? s.layout.map(i=>({ ...i, style:previewStyle.style }))
+      : previewStyle.kind==="item" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, style:previewStyle.style } : i)
+      : s.layout;
+    const effRoomStyle = kind => (previewStyle && (previewStyle.kind==="pack" || previewStyle.kind===kind))
+      ? previewStyle.style : s[kind+"Style"];
+    function push3D(){ if(store3d && s) store3d.update({ mode, selId, lv:s.lv, layout:effLayout(), cats:catsFor3D(),
+      floorStyle:effRoomStyle("floor"), wallStyle:effRoomStyle("wall") }); }
     function paintLayout(){
       const sc = $("#stScene"); if(!sc || !s) return;
       sc.classList.toggle("arranging", mode==="arrange");
@@ -1019,18 +1037,32 @@ App.registerGame({
       const box = $("#stTab"); if(!box) return;
       if(mode==="arrange"){
         const sel = s.layout.find(i=>i.id===selId);
+        const pv = previewStyle, pvD = pv ? SBY[pv.style] : null;
+        const pvPrice = pv ? (pv.kind==="pack" ? styleSetPrice(s,pvD) : styleSingleCost(pvD)) : 0;
+        const pvWhat = pv ? (pv.kind==="pack" ? "整套主題包（全部家具＋地板＋牆壁）"
+          : pv.kind==="item" ? `${FBY[pv.type].n}風格` : `${STYLE_ITEM_N[pv.kind]}風格`) : "";
+        const previewBar = pv ? `<div class="stPreviewBar"><div class="grow"><b>👁 預覽中：${pvD.e} ${pvD.n}・${pvWhat}</b>
+            <small>這是預覽效果，還沒購買、沒有扣錢。喜歡再買，不喜歡取消就回到原樣。</small></div>
+            <button data-preview-buy ${s.money<pvPrice?"disabled":""}>購買 $${pvPrice.toLocaleString()}</button>
+            <button class="sub" data-preview-cancel>取消預覽</button></div>` : "";
         const stylePicker = sel ? `<div class="stDexHd">🎨 ${FBY[sel.type].n}的風格（每件家具分開換）</div>
-            <div class="stHint" style="text-align:left">已解鎖的點了就換；未解鎖的可以單件購買這一件家具的風格，或在下面一次買整套主題包（整套較優惠）。</div>
-            <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,sel.type), cur = (sel.style||"classic")===d.id;
-              return `<button class="stStyleBtn${cur?" on":""}${un?"":" lock"}" data-style-pick="${d.id}">${furnSvg(sel.type,d.id)}${d.e} ${d.n}<small>${cur?"✅ 使用中":un?"點了換上":d.cost?`🔒 單件 $${styleSingleCost(d).toLocaleString()}`:"免費"}</small></button>`; }).join("")}</div>` : "";
-        const packShop = `<div class="stDexHd">🎁 家具風格主題包（整套購買較優惠）</div>
-            <div class="stHint" style="text-align:left">單件買齊 9 種家具比較貴；一次買整套 9 種全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
+            <div class="stHint" style="text-align:left">已解鎖的點了就換；未解鎖的點了先預覽效果，喜歡再單件購買，或在下面預覽／購買整套主題包（整套較優惠）。</div>
+            <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,sel.type), cur = (sel.style||"classic")===d.id,
+                pvOn = pv && pv.kind==="item" && pv.itemId===sel.id && pv.style===d.id;
+              return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-style-pick="${d.id}">${furnSvg(sel.type,d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":d.cost?`👁 預覽・單件 $${styleSingleCost(d).toLocaleString()}`:"免費"}</small></button>`; }).join("")}</div>` : "";
+        const roomPicker = [["floor","🟫 地板風格"],["wall","🧱 牆壁風格"]].map(([kind,label]) =>
+            `<div class="stDexHd">${label}（未解鎖點了先預覽，喜歡再買）</div>
+            <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,kind), cur = (s[kind+"Style"]||"classic")===d.id,
+                pvOn = pv && pv.kind===kind && pv.style===d.id;
+              return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-room-style="${kind}:${d.id}">${roomSvg(kind,d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":d.cost?`👁 預覽・單件 $${styleSingleCost(d).toLocaleString()}`:"免費"}</small></button>`; }).join("")}</div>`).join("");
+        const packShop = `<div class="stDexHd">🎁 風格主題包（整套購買較優惠）</div>
+            <div class="stHint" style="text-align:left">單件買齊 9 種家具＋地板＋牆壁共 11 件比較貴；一次買整套 11 件全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
           + FURN_STYLES.filter(d=>d.cost).map(d=>{ const owned = styleOwnedCount(s,d.id), whole = !!(s.furnStyles && s.furnStyles[d.id]);
-              const price = styleSetPrice(s,d), singleAll = styleSingleCost(d)*FURN.length;
-              return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${furnSvg("fridge",d.id)}</div>
-                <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（9/9）":owned?`已單件解鎖 ${owned}/9・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
-                ${whole?"":`<button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套<br>$${price.toLocaleString()}</button>`}</div>`; }).join("");
-        box.innerHTML = `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置，布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
+              const price = styleSetPrice(s,d), singleAll = styleSingleCost(d)*STYLE_ITEMS.length;
+              return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${roomSvg("floor",d.id)}${roomSvg("wall",d.id)}</div>
+                <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（11/11）":owned?`已單件解鎖 ${owned}/11・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
+                ${whole?"":`<button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套<br>$${price.toLocaleString()}</button>`}</div>`; }).join("");
+        box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置，布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
@@ -1038,28 +1070,76 @@ App.registerGame({
             : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（目前 ${s.layout.length}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
               `<button data-add="${f.type}" ${s.money<f.cost||s.layout.length>=furnCapOf(s)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type))}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
+          + roomPicker
           + packShop
           + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>
              <div class="stEditBar"><button data-ed="resetStore" class="danger">↺ 重置商店（清空布置與進度，回到空店面）</button></div>`;
         box.querySelectorAll("[data-style-pick]").forEach(b=>b.addEventListener("click", ()=>{
           const it = s.layout.find(i=>i.id===selId); if(!it) return;
           const d = SBY[b.dataset.stylePick]; if(!d || (it.style||"classic")===d.id) return;
-          if(!styleUnlocked(s,d.id,it.type)){ const price = styleSingleCost(d);
-            if(s.money<price){ ctx.toast(`錢不夠單件購買「${d.n}」的${FBY[it.type].n}風格 🥺（$${price.toLocaleString()}）`); SFX.tap && SFX.tap(); return; }
-            if(!confirm(`單件購買「${d.n}」的${FBY[it.type].n}風格 $${price.toLocaleString()}？\n\n買了永久解鎖、這件馬上換上。也可以在下面一次買整套主題包 $${styleSetPrice(s,d).toLocaleString()}（9 種家具全解鎖，較優惠）。`)) return;
-            dispatch({ t:"styleBuy", style:d.id, scope:"single", type:it.type }, true);
-            ctx.toast(`🎨 已解鎖「${d.n}」的${FBY[it.type].n}風格！`, 3600);
+          if(!styleUnlocked(s,d.id,it.type)){ // 未解鎖：先預覽套用看效果，喜歡再從預覽列購買（不扣錢不存檔）
+            previewStyle = { kind:"item", itemId:it.id, type:it.type, style:d.id };
+            ctx.toast(`👁 預覽「${d.n}」的${FBY[it.type].n}風格，喜歡再按購買`, 3600);
+            SFX.tap && SFX.tap(); paintLayout(); paint(); return;
           }
+          previewStyle = null;
           dispatch({ t:"styleSet", itemId:it.id, style:d.id }, true);
           SFX.level && SFX.level(); paintLayout(); paint();
         }));
+        box.querySelectorAll("[data-room-style]").forEach(b=>b.addEventListener("click", ()=>{
+          const [kind, styleId] = b.dataset.roomStyle.split(":");
+          const d = SBY[styleId]; if(!d || (s[kind+"Style"]||"classic")===d.id) return;
+          if(!styleUnlocked(s,d.id,kind)){ // 未解鎖：先預覽套用看效果
+            previewStyle = { kind, style:d.id };
+            ctx.toast(`👁 預覽「${d.n}」的${STYLE_ITEM_N[kind]}風格，喜歡再按購買`, 3600);
+            SFX.tap && SFX.tap(); paintLayout(); paint(); return;
+          }
+          previewStyle = null;
+          dispatch({ t:"styleSet", target:kind, style:d.id }, true);
+          SFX.level && SFX.level(); paintLayout(); paint();
+        }));
+        box.querySelectorAll("[data-pack-preview]").forEach(b=>b.addEventListener("click", ()=>{
+          const d = SBY[b.dataset.packPreview]; if(!d) return;
+          previewStyle = { kind:"pack", style:d.id }; // 整套預覽：全部家具＋地板＋牆壁一起換給玩家看
+          ctx.toast(`👁 預覽「${d.n}」整套主題包，喜歡再按購買`, 3600);
+          SFX.tap && SFX.tap(); paintLayout(); paint();
+        }));
+        const pvBuy = box.querySelector("[data-preview-buy]"), pvCancel = box.querySelector("[data-preview-cancel]");
+        if(pvCancel) pvCancel.addEventListener("click", ()=>{
+          previewStyle = null; ctx.toast("已取消預覽，回到原本的樣子");
+          SFX.tap && SFX.tap(); paintLayout(); paint();
+        });
+        if(pvBuy) pvBuy.addEventListener("click", ()=>{
+          const pv2 = previewStyle; if(!pv2) return;
+          const d = SBY[pv2.style]; if(!d) return;
+          if(pv2.kind==="pack"){
+            const price = styleSetPrice(s,d);
+            if(s.money<price){ ctx.toast("錢不夠買整套主題包 🥺"); return; }
+            dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
+            dispatch({ t:"styleSet", target:"floor", style:d.id }, true);
+            dispatch({ t:"styleSet", target:"wall", style:d.id }, true);
+            s.layout.slice().forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true));
+            ctx.toast(`🎁 「${d.n}」整套主題包解鎖並全部套用！`, 4200);
+          } else {
+            const type = pv2.kind==="item" ? pv2.type : pv2.kind;
+            const price = styleSingleCost(d);
+            if(s.money<price){ ctx.toast(`錢不夠單件購買「${d.n}」的${STYLE_ITEM_N[type]}風格 🥺（$${price.toLocaleString()}）`); return; }
+            dispatch({ t:"styleBuy", style:d.id, scope:"single", type }, true);
+            if(pv2.kind==="item") dispatch({ t:"styleSet", itemId:pv2.itemId, style:d.id }, true);
+            else dispatch({ t:"styleSet", target:pv2.kind, style:d.id }, true);
+            ctx.toast(`🎨 已解鎖「${d.n}」的${STYLE_ITEM_N[type]}風格！`, 3600);
+          }
+          previewStyle = null;
+          SFX.level && SFX.level(); ctx.burst && ctx.burst(); paintLayout(); paint();
+        });
         box.querySelectorAll("[data-pack-buy]").forEach(b=>b.addEventListener("click", ()=>{
           const d = SBY[b.dataset.packBuy]; if(!d) return;
           const price = styleSetPrice(s,d);
           if(s.money<price){ ctx.toast("錢不夠買整套主題包 🥺"); return; }
-          if(!confirm(`一次買整套「${d.n}」主題包 $${price.toLocaleString()}？\n\n9 種家具的${d.n}風格全部永久解鎖，每件家具可以分開換。`)) return;
+          if(!confirm(`一次買整套「${d.n}」主題包 $${price.toLocaleString()}？\n\n9 種家具＋地板＋牆壁的${d.n}風格全部永久解鎖，每件可以分開換。`)) return;
+          previewStyle = null;
           dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
-          ctx.toast(`🎁 「${d.n}」整套主題包解鎖！點家具就能換風格`, 4200);
+          ctx.toast(`🎁 「${d.n}」整套主題包解鎖！家具、地板、牆壁都能換風格`, 4200);
           SFX.level && SFX.level(); ctx.burst && ctx.burst(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click", ()=>{
@@ -1148,9 +1228,9 @@ App.registerGame({
           + `<div class="stDexHd">🛋️ 家具 ${furnGot}/${FURN.length}</div><div class="stDexGrid">`
           + FURN.map(f=>{ const n=s.layout.filter(i=>i.type===f.type).length;
               return card(furnSvg(f.type,furnStyleOfType(f.type)),f.n,n?`✅ 已布置 ×${n}`:`$${f.cost.toLocaleString()}`,!n); }).join("") + `</div>`
-          + `<div class="stDexHd">🎨 家具風格 ${styleGot}/${FURN_STYLES.length-1}</div><div class="stDexGrid">`
+          + `<div class="stDexHd">🎨 風格主題包 ${styleGot}/${FURN_STYLES.length-1}</div><div class="stDexGrid">`
           + FURN_STYLES.filter(d=>d.cost).map(d=>{ const n=styleOwnedCount(s,d.id), whole=!!(s.furnStyles&&s.furnStyles[d.id]);
-              return card(furnSvg("shelf",d.id),d.n,whole?"✅ 整套已擁有":n?`已解鎖 ${n}/9 件`:`整套 $${d.cost.toLocaleString()}`,!n); }).join("") + `</div>`
+              return card(furnSvg("shelf",d.id),d.n,whole?"✅ 整套已擁有（家具＋地板＋牆壁）":n?`已解鎖 ${n}/11 件`:`整套 $${d.cost.toLocaleString()}`,!n); }).join("") + `</div>`
           + `<div class="stDexHd">🔥 MEOW 字母 ${letterGot}/${LETTERS.length}</div><div class="stDexGrid">`
           + LETTERS.map(l=>card(l,"字母 "+l,s.letters.includes(l)?"✅ 已收集":"客人結帳時掉落",!s.letters.includes(l))).join("") + `</div>`
           + `<div class="stHint">點貨架標籤的補貨鍵把倉庫的貨上架・客人走到收銀檯前點櫃檯結帳・集滿 MEOW 開狂熱模式 🔥</div>`;

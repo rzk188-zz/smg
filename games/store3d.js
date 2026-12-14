@@ -318,13 +318,158 @@
         tex.anisotropy = 4;
         return tex;
       }
-      var floorTex = makeWoodTexture();
+      /* ═══════════ 地板／牆壁風格紋理（與家具主題包對應，單件或整套購買解鎖切換） ═══════════ */
+      function canvasTex(draw) {
+        var c = document.createElement('canvas'); c.width = 512; c.height = 512;
+        draw(c.getContext('2d'));
+        var t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        return t;
+      }
+      function makeFloorTexture(style) {
+        if (style === 'classic') return makeWoodTexture();
+        return canvasTex(function (g) {
+          var i, j;
+          if (style === 'japanese') { // 榻榻米：2×2 疊蓆＋深綠布邊＋蓆紋
+            g.fillStyle = '#5f7a4a'; g.fillRect(0, 0, 512, 512);
+            for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) {
+              var x = 10 + i * 256, y = 10 + j * 256;
+              g.fillStyle = (i + j) % 2 ? '#d3c794' : '#ddd2a2'; g.fillRect(x, y, 236, 236);
+              g.strokeStyle = 'rgba(150,138,88,.55)'; g.lineWidth = 1.5;
+              for (var k = 1; k < 12; k++) { g.beginPath(); g.moveTo(x + 8, y + k * 19); g.lineTo(x + 228, y + k * 19); g.stroke(); }
+              g.strokeStyle = '#49603a'; g.lineWidth = 7; g.strokeRect(x + 3, y + 3, 230, 230);
+            }
+          } else if (style === 'nordic') { // 淺色寬木板
+            for (i = 0; i < 6; i++) {
+              g.fillStyle = i % 2 ? '#e3d3b4' : '#ecdfc6'; g.fillRect(0, i * 86, 512, 86);
+              g.strokeStyle = 'rgba(170,140,100,.4)'; g.lineWidth = 1.4;
+              for (j = 0; j < 4; j++) { g.beginPath(); var yy = i * 86 + 14 + j * 18;
+                g.moveTo(0, yy); for (var x2 = 0; x2 <= 512; x2 += 64) g.lineTo(x2, yy + Math.sin(x2 * 0.015 + i) * 2); g.stroke(); }
+              g.fillStyle = '#c8ab84'; g.fillRect(0, i * 86, 512, 3);
+              g.fillRect(((i * 211) % 400) + 40, i * 86, 3, 86);
+            }
+          } else if (style === 'retro') { // 棋盤格
+            for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) {
+              g.fillStyle = (i + j) % 2 ? '#2a9d8f' : '#fdf3e3'; g.fillRect(i * 64, j * 64, 64, 64);
+              g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(i * 64, j * 64, 64, 10);
+            }
+          } else if (style === 'tech') { // 深色金屬格＋發光線
+            g.fillStyle = '#1b2432'; g.fillRect(0, 0, 512, 512);
+            for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) {
+              g.fillStyle = (i + j) % 2 ? '#202b3c' : '#1e2838'; g.fillRect(i * 128 + 3, j * 128 + 3, 122, 122);
+            }
+            g.strokeStyle = '#22d3ee'; g.lineWidth = 4; g.shadowColor = '#22d3ee'; g.shadowBlur = 12;
+            for (i = 0; i <= 4; i++) {
+              g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke();
+              g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke();
+            }
+            g.shadowBlur = 0; g.fillStyle = '#a5f3fc';
+            for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) { g.beginPath(); g.arc(i * 128 + 64, j * 128 + 64, 6, 0, 7); g.fill(); }
+          } else { // industrial 水泥大磚
+            g.fillStyle = '#5c574f'; g.fillRect(0, 0, 512, 512);
+            for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) {
+              g.fillStyle = (i + j) % 2 ? '#a39d93' : '#948f85'; g.fillRect(i * 256 + 5, j * 256 + 5, 246, 246);
+              for (var n = 0; n < 260; n++) {
+                g.fillStyle = 'rgba(' + (90 + Math.random() * 60) + ',' + (86 + Math.random() * 52) + ',' + (78 + Math.random() * 44) + ',.35)';
+                g.fillRect(i * 256 + 12 + Math.random() * 232, j * 256 + 12 + Math.random() * 232, 3, 3);
+              }
+            }
+            g.fillStyle = '#4a463f';
+            [[36, 36], [476, 36], [36, 476], [476, 476], [256, 36], [256, 476]].forEach(function (pt) {
+              g.beginPath(); g.arc(pt[0], pt[1], 8, 0, 7); g.fill();
+            });
+          }
+        });
+      }
+      function makeWallTexture(style) {
+        return canvasTex(function (g) {
+          var i, j;
+          if (style === 'japanese') { // 障子紙門格
+            g.fillStyle = '#f7efdc'; g.fillRect(0, 0, 512, 512);
+            g.fillStyle = '#6e3b22';
+            for (i = 0; i <= 4; i++) g.fillRect(i * 128 - 6, 0, 12, 512);
+            for (i = 0; i <= 4; i++) g.fillRect(0, i * 128 - 6, 512, 12);
+            g.fillStyle = 'rgba(199,62,46,.9)'; g.beginPath(); g.arc(384, 128, 34, 0, 7); g.fill();
+            g.fillStyle = '#f6c453'; g.beginPath(); g.arc(384, 128, 17, 0, 7); g.fill();
+          } else if (style === 'nordic') { // 留白＋鼠尾草拱門＋淺木格柵
+            g.fillStyle = '#faf6ec'; g.fillRect(0, 0, 512, 512);
+            g.fillStyle = '#dfe8dc';
+            g.beginPath(); g.moveTo(52, 512); g.lineTo(52, 190); g.quadraticCurveTo(52, 52, 168, 52);
+            g.quadraticCurveTo(284, 52, 284, 190); g.lineTo(284, 512); g.closePath(); g.fill();
+            g.fillStyle = '#efe3cb';
+            g.beginPath(); g.moveTo(340, 512); g.lineTo(340, 250); g.quadraticCurveTo(340, 140, 426, 140);
+            g.quadraticCurveTo(512, 140, 512, 250); g.lineTo(512, 512); g.closePath(); g.fill();
+            g.fillStyle = '#c8ab84';
+            for (i = 0; i < 10; i++) g.fillRect(28 + i * 50, 430, 7, 82);
+          } else if (style === 'retro') { // 粉紅牆＋青綠腰線＋棋盤踢腳＋霓虹圈
+            g.fillStyle = '#f9c6d4'; g.fillRect(0, 0, 512, 512);
+            g.fillStyle = 'rgba(255,255,255,.35)';
+            for (i = 0; i < 6; i++) for (j = 0; j < 4; j++) { g.beginPath(); g.arc(44 + i * 86, 52 + j * 82, 9, 0, 7); g.fill(); }
+            g.strokeStyle = '#ff4d8d'; g.lineWidth = 9; g.shadowColor = '#ff4d8d'; g.shadowBlur = 16;
+            g.beginPath(); g.ellipse(256, 150, 118, 52, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
+            g.fillStyle = '#ff4d8d'; g.font = '900 54px sans-serif'; g.textAlign = 'center'; g.fillText('OPEN', 256, 170);
+            g.fillStyle = '#2a9d8f'; g.fillRect(0, 356, 512, 26);
+            for (i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#2b2b2b' : '#ffffff'; g.fillRect(i * 64, 448, 64, 64); }
+          } else if (style === 'tech') { // 深色面板＋LED 線
+            g.fillStyle = '#232e3f'; g.fillRect(0, 0, 512, 512);
+            for (i = 0; i < 3; i++) {
+              g.fillStyle = '#2b3442'; g.fillRect(18 + i * 168, 22, 150, 468);
+              g.strokeStyle = '#3d4a5f'; g.lineWidth = 4; g.strokeRect(18 + i * 168, 22, 150, 468);
+            }
+            g.strokeStyle = '#22d3ee'; g.lineWidth = 5; g.shadowColor = '#22d3ee'; g.shadowBlur = 14;
+            [150, 330].forEach(function (y) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); });
+            g.shadowBlur = 0; g.fillStyle = '#22d3ee';
+            g.beginPath(); g.arc(256, 240, 13, 0, 7); g.fill();
+            g.fillStyle = 'rgba(165,243,252,.8)';
+            for (i = 0; i < 5; i++) g.fillRect(52, 392 + i * 18, 110 - i * 16, 7);
+          } else if (style === 'industrial') { // 紅磚牆＋黑鐵樑＋燈泡
+            g.fillStyle = '#8a6a58'; g.fillRect(0, 0, 512, 512);
+            for (j = 0; j < 12; j++) for (i = -1; i < 5; i++) {
+              g.fillStyle = (i + j) % 2 ? '#b5533c' : '#a84a34';
+              g.fillRect(i * 128 + (j % 2 ? 64 : 0) + 4, j * 43 + 4, 120, 35);
+              g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(i * 128 + (j % 2 ? 64 : 0) + 4, j * 43 + 4, 120, 7);
+            }
+            g.fillStyle = '#2f2f2f'; g.fillRect(0, 0, 512, 34);
+            [86, 256, 426].forEach(function (x) {
+              g.fillRect(x - 2, 34, 4, 42);
+              g.fillStyle = '#ffcf87'; g.beginPath(); g.arc(x, 92, 17, 0, 7); g.fill();
+              g.fillStyle = '#2f2f2f';
+            });
+          } else { // classic 奶油牆＋木色踢腳
+            g.fillStyle = '#f2ecdf'; g.fillRect(0, 0, 512, 512);
+            g.fillStyle = 'rgba(201,141,90,.14)';
+            for (i = 0; i < 8; i++) g.fillRect(i * 64, 0, 2, 512);
+            g.fillStyle = '#e8b07d'; g.fillRect(0, 432, 512, 80);
+            g.fillStyle = '#c98d5a'; g.fillRect(0, 424, 512, 10);
+          }
+        });
+      }
+      var ROOM_STYLES = ['classic', 'japanese', 'nordic', 'retro', 'tech', 'industrial'];
+      var floorTexCache = {}, wallTexCache = {};
+      var curFloorStyle = 'classic', curWallStyle = 'classic';
+      function floorTexture(style) {
+        if (!floorTexCache[style]) floorTexCache[style] = makeFloorTexture(style);
+        return floorTexCache[style];
+      }
+      function wallTexture(style) {
+        if (!wallTexCache[style]) wallTexCache[style] = makeWallTexture(style);
+        return wallTexCache[style];
+      }
+      // 各風格紋理一格代表的實際尺寸不同，依房間大小換算 repeat，擴店不拉伸
+      function floorRepeat(style) {
+        var unit = { classic: [6.8, 6.9], japanese: [7.6, 5.6], nordic: [7.5, 7.3], retro: [5.6, 5.6], tech: [6.4, 6.4], industrial: [7.6, 5.6] }[style] || [6.8, 6.9];
+        return [roomW / unit[0], roomD / unit[1]];
+      }
+      var floorTex = floorTexture('classic');
       var floorMat = new THREE.MeshStandardMaterial({
         map: floorTex, roughness: 0.75, metalness: 0
       });
+      var fr0 = floorRepeat('classic'); floorTex.repeat.set(fr0[0], fr0[1]);
       var floor = box(roomW, 0.3, roomD, floorMat, 0, -0.15, 0, scene, false);
       floor.receiveShadow = true;
-      var floorBase = box(roomW + 0.4, 0.5, roomD + 0.4, mat(0x9a6274, 0.9), 0, -0.42, 0, scene, false);
+      var floorBaseMat = mat(0x9a6274, 0.9);
+      var floorBase = box(roomW + 0.4, 0.5, roomD + 0.4, floorBaseMat, 0, -0.42, 0, scene, false);
       var groundPlane = new THREE.Mesh(
         new THREE.CircleGeometry(60, 40),
         new THREE.MeshStandardMaterial({ color: 0x2c3e55, roughness: 1 })
@@ -335,9 +480,19 @@
 
 
     /* ═══════════ 牆面（北牆整面＋西牆三窗，辦公室原碼） ═══════════ */
-      var wallMatIn = mat(0xf2ecdf, 0.95);
+      var wallMatIn = new THREE.MeshStandardMaterial({ map: wallTexture('classic'), roughness: 0.95, metalness: 0 });
+      var frameMat = mat(0x6b4f35, 0.7); // 窗框色跟牆壁風格走
+      // 牆面紋理依牆段長度換算 repeat（clone 紋理），磚/障子格子不被拉伸
+      function wallMaterial(len) {
+        var t = wallTexture(curWallStyle).clone();
+        t.needsUpdate = true;
+        t.repeat.set(Math.max(0.35, len / 7.2), 1);
+        var m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0 });
+        m.userData.own = true;
+        return m;
+      }
       var WALL_H = 4.4, WALL_T = 0.3;
-      var northWall = box(roomW, WALL_H, WALL_T, wallMatIn, 0, WALL_H / 2, -roomD / 2); // 北牆：菜單牆
+      var northWall = box(roomW, WALL_H, WALL_T, wallMaterial(roomW), 0, WALL_H / 2, -roomD / 2); // 北牆
 
       var westWindows = [];
       var skyMat = new THREE.MeshBasicMaterial({ color: 0xbfdcf5 });
@@ -362,7 +517,13 @@
         [westGroup, beamGroup].forEach(function (grp) {
           grp.children.slice().forEach(function (o) {
             grp.remove(o);
-            o.traverse(function (n) { if (n.geometry) n.geometry.dispose(); });
+            o.traverse(function (n) {
+              if (n.geometry) n.geometry.dispose();
+              if (n.material && n.material.userData && n.material.userData.own) {
+                if (n.material.map) n.material.map.dispose();
+                n.material.dispose();
+              }
+            });
           });
         });
         var x = -roomW / 2;
@@ -376,14 +537,14 @@
         segs.forEach(function (sg) {
           var len = sg[1] - sg[0];
           if (len <= 0.01) return;
-          box(WALL_T, WALL_H, len, wallMatIn, x, WALL_H / 2, (sg[0] + sg[1]) / 2, westGroup);
+          box(WALL_T, WALL_H, len, wallMaterial(len), x, WALL_H / 2, (sg[0] + sg[1]) / 2, westGroup);
         });
         wins.forEach(function (zc) {
-          box(WALL_T, 1.35, 2.1, wallMatIn, x, 0.675, zc, westGroup);
-          box(WALL_T, 0.75, 2.1, wallMatIn, x, 4.025, zc, westGroup);
-          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 1.33, zc, westGroup);
-          box(0.36, 0.1, 2.2, mat(0x6b4f35, 0.7), x, 3.67, zc, westGroup);
-          box(0.36, 2.4, 0.09, mat(0x6b4f35, 0.7), x, 2.5, zc, westGroup);
+          box(WALL_T, 1.35, 2.1, wallMaterial(2.1), x, 0.675, zc, westGroup);
+          box(WALL_T, 0.75, 2.1, wallMaterial(2.1), x, 4.025, zc, westGroup);
+          box(0.36, 0.1, 2.2, frameMat, x, 1.33, zc, westGroup);
+          box(0.36, 0.1, 2.2, frameMat, x, 3.67, zc, westGroup);
+          box(0.36, 2.4, 0.09, frameMat, x, 2.5, zc, westGroup);
           var gp = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.3), glassMat);
           gp.position.set(x, 2.5, zc);
           gp.rotation.y = Math.PI / 2;
@@ -772,15 +933,14 @@
       plant: 0.7, table: 1.3, rug: 1.5 };
 
 
-    /* ═══════════ 家具風格主題包：換造型不是只換色 ═══════════
-       每款在家具本體上加專屬幾何裝飾（鳥居/拱門/霓虹/LED/蘑菇/貓耳/X支撐/茅草/雪屋頂），
-       同時把木色/粉色材質換成該風格材質色。單件購買或整套購買、每件家具分開換（style 存 layout）。 */
+    /* ═══════════ 風格主題包：換造型不是只換色 ═══════════
+       每款在家具本體上加專屬幾何裝飾（鳥居/拱門/霓虹/LED/X支撐），地板與牆壁換專屬紋理
+       （榻榻米/淺木/棋盤格/發光格/水泥、障子/留白/粉紅/光牆/紅磚），同時把木色/粉色材質換成該風格材質色。
+       單件購買或整套購買、每件家具與地板牆壁分開換（style 存 layout、floorStyle/wallStyle 存存檔）。 */
     var STYLE_PAL3D = { // [主體, 深色, 強調, 淺色]
       japanese: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7], nordic: [0xd9c3a5, 0xb59a78, 0x9db8a4, 0xf7f1e6],
       retro: [0xe85d75, 0xb83a4e, 0x2a9d8f, 0xfde8e0],    tech: [0x2b3442, 0x171d28, 0x22d3ee, 0x3d4a5f],
-      fairy: [0xc9a0dc, 0x9b72b8, 0xf78fb0, 0xfdeef7],    cat: [0xf2c9a4, 0xd99a6c, 0xf78fb0, 0xfff1e0],
-      industrial: [0x6b4a35, 0x3a3a3a, 0xb5533c, 0x8a7a6a], island: [0xc9a86a, 0x9a7b45, 0x3fa97c, 0xf3e5c3],
-      xmas: [0x8a5a3a, 0x5f3d26, 0xc73e2e, 0xeaf5ec]
+      industrial: [0x6b4a35, 0x3a3a3a, 0xb5533c, 0x8a7a6a]
     };
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
       shelf: [2.36, 2.2, 0.66], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
@@ -819,17 +979,11 @@
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') { // 地毯：花紋圈＋主題圖案貼在毯面上，不加屋頂
-        var ringCols = { japanese: 0xc73e2e, nordic: 0xb59a78, retro: 0x2a9d8f, tech: 0x22d3ee, fairy: 0xc9a0dc,
-          cat: 0xf78fb0, industrial: 0x3a3a3a, island: 0x3fa97c, xmas: 0x2e7d4f };
+        var ringCols = { japanese: 0xc73e2e, nordic: 0xb59a78, retro: 0x2a9d8f, tech: 0x22d3ee, industrial: 0x3a3a3a };
         var ring = torus(1.18, 0.045, style === 'tech' ? glowMat(0x22d3ee) : M(ringCols[style], 0.9), 0, 0.055, 0, g);
         ring.rotation.x = Math.PI / 2; ring.castShadow = false;
-        if (style === 'cat') [[-0.62, 0.45], [0.62, -0.45]].forEach(function (pp) {
-          sph(0.17, M(0xf78fb0, 0.95), pp[0], 0.05, pp[1], g).scale.y = 0.25;
-          [-0.16, -0.05, 0.05, 0.16].forEach(function (dx) { sph(0.06, M(0xf78fb0, 0.95), pp[0] + dx, 0.05, pp[1] - 0.2, g).scale.y = 0.25; });
-        });
         if (style === 'japanese') sph(0.3, M(0xc73e2e, 0.9), 0, 0.05, 0, g).scale.y = 0.18;
-        if (style === 'xmas') [[-0.8, -0.6], [0.8, 0.6], [0, -0.95]].forEach(function (pp) { sph(0.09, M(0xc73e2e, 0.6), pp[0], 0.07, pp[1], g); });
-        if (style === 'fairy' || style === 'retro') [[-0.7, -0.5], [0.7, 0.5]].forEach(function (pp) {
+        if (style === 'retro') [[-0.7, -0.5], [0.7, 0.5]].forEach(function (pp) {
           cone(0.13, 0.1, glowMat(0xffd166), pp[0], 0.07, pp[1], g, 5); });
         return g;
       }
@@ -878,38 +1032,6 @@
           holo.rotation.x = -0.18; holo.renderOrder = 7;
           sph(0.055, led, -hw + 0.16, 0.3, hd + 0.05, g);
           break;
-        case 'fairy': // 蘑菇屋頂＋白點＋藤蔓星星
-          var cap = sph(Math.max(hw, 0.75) + 0.22, M(0xf28bb4, 0.8), 0, H + 0.08, 0, g);
-          cap.scale.set(1, 0.42, Math.max(0.55, D / W + 0.18));
-          [[-0.45, 0.28], [0, 0.42], [0.45, 0.28], [-0.22, 0.36], [0.24, 0.37]].forEach(function (pp) {
-            sph(0.085, M(0xffffff, 0.8), pp[0] * W * 0.62, H + pp[1], hd * 0.45, g).scale.y = 0.45;
-          });
-          [-hw - 0.02, hw + 0.02].forEach(function (x) {
-            cyl(0.03, 0.03, H * 0.72, M(0x57a773, 0.9), x, H * 0.55, hd - 0.04, g);
-            sph(0.09, M(0x7fc97f, 0.95), x, H * 0.78, hd - 0.02, g);
-          });
-          [[-hw + 0.2, H * 0.62], [hw - 0.2, H * 0.4], [0, H + 0.52]].forEach(function (pp) {
-            cone(0.09, 0.15, glowMat(0xffd166), pp[0], pp[1], hd + 0.05, g, 5);
-          });
-          break;
-        case 'cat': // 貓耳＋肉球＋尾巴
-          [-hw + 0.24, hw - 0.24].forEach(function (x) {
-            var ear = cone(0.24, 0.42, M(0xf2c9a4, 0.85), x, H + 0.2, 0, g, 4);
-            ear.rotation.y = Math.PI / 4; ear.scale.z = 0.55;
-            var inner = cone(0.13, 0.26, M(0xf9a8c0, 0.85), x, H + 0.17, hd * 0.32, g, 4);
-            inner.rotation.y = Math.PI / 4; inner.scale.z = 0.4;
-          });
-          [-W * 0.24, W * 0.24].forEach(function (x) {
-            sph(0.16, M(0xf78fb0, 0.9), x, 0.34, hd + 0.035, g).scale.set(1, 0.78, 0.3);
-            [-0.17, -0.06, 0.06, 0.17].forEach(function (dx) {
-              sph(0.055, M(0xf78fb0, 0.9), x + dx, 0.52, hd + 0.035, g).scale.z = 0.3;
-            });
-          });
-          for (var k = 0; k < 5; k++) {
-            var ta = k / 4;
-            sph(0.085 - ta * 0.02, M(0xd99a6c, 0.9), hw + 0.14 + Math.sin(ta * 2.2) * 0.13, 0.18 + ta * H * 0.55, hd * 0.4, g);
-          }
-          break;
         case 'industrial': // 黑鐵 X 支撐＋紅磚底座＋愛迪生燈泡
           var iron = M(0x2f2f2f, 0.45, 0.6);
           box(W + 0.16, 0.09, 0.09, iron, 0, H + 0.12, hd - 0.02, g);
@@ -925,41 +1047,6 @@
             cyl(0.014, 0.014, 0.2, iron, x, H + 0.02, hd - 0.02, g);
             sph(0.075, glowMat(0xffcf87), x, H - 0.13, hd - 0.02, g);
           });
-          break;
-        case 'island': // 茅草屋頂＋竹柱＋棕櫚葉
-          var roof = cone(Math.max(hw, 0.8) + 0.3, 0.62, M(0xd9b96a, 0.95), 0, H + 0.34, 0, g, 4);
-          roof.rotation.y = Math.PI / 4; roof.scale.z = Math.max(0.5, D / W + 0.22);
-          var roof2 = cone(Math.max(hw, 0.8) + 0.12, 0.42, M(0xc9a86a, 0.95), 0, H + 0.52, 0, g, 4);
-          roof2.rotation.y = Math.PI / 4; roof2.scale.z = Math.max(0.5, D / W + 0.22);
-          [-hw - 0.02, hw + 0.02].forEach(function (x) {
-            cyl(0.05, 0.05, H + 0.1, M(0xc9a86a, 0.85), x, (H + 0.1) / 2, hd - 0.04, g);
-            [0.3, 0.55, 0.8].forEach(function (f) {
-              torus(0.055, 0.016, M(0x9a7b45, 0.85), x, H * f, hd - 0.04, g).rotation.x = Math.PI / 2;
-            });
-          });
-          for (var lf = 0; lf < 4; lf++) {
-            var leaf = box(0.62, 0.035, 0.16, M(0x3fa97c, 0.9), hw + 0.18, H + 0.42, hd * 0.3, g, false);
-            leaf.rotation.z = 0.5 - lf * 0.32; leaf.rotation.y = lf * 0.5;
-          }
-          break;
-        case 'xmas': // 雪屋頂＋花圈＋拐杖糖柱＋星星
-          var snow = sph(Math.max(hw, 0.75) + 0.18, M(0xffffff, 0.95), 0, H + 0.06, 0, g);
-          snow.scale.set(1, 0.34, Math.max(0.55, D / W + 0.16));
-          [[-hw + 0.3, H + 0.18], [0, H + 0.26], [hw - 0.3, H + 0.18]].forEach(function (pp) {
-            sph(0.17, M(0xffffff, 0.95), pp[0], pp[1], hd * 0.42, g).scale.y = 0.6;
-          });
-          torus(0.21, 0.075, M(0x2e7d4f, 0.9), hw - 0.34, H - 0.34, hd + 0.05, g);
-          [[-0.16, 0.14], [0.16, 0.14], [0, -0.2]].forEach(function (pp) {
-            sph(0.045, M(0xc73e2e, 0.6), hw - 0.34 + pp[0], H - 0.34 + pp[1], hd + 0.12, g);
-          });
-          [-hw - 0.02, hw + 0.02].forEach(function (x) {
-            cyl(0.05, 0.05, H, M(0xffffff, 0.8), x, H / 2, hd - 0.03, g);
-            for (var seg = 0; seg < 5; seg++) {
-              var stripe = torus(0.055, 0.02, M(0xc73e2e, 0.7), x, H * (0.14 + seg * 0.18), hd - 0.03, g);
-              stripe.rotation.x = Math.PI / 2; stripe.rotation.z = 0.5;
-            }
-          });
-          cone(0.1, 0.17, glowMat(0xffd166), 0, H + 0.42, hd * 0.3, g, 5);
           break;
       }
       return g;
@@ -1409,6 +1496,25 @@
     // 擴充店面＝真的擴大空間：地板/牆面依等級重建為更大面積（木紋重複隨面積、
     // 窗戶加扇、招牌菜單入口維持原尺寸移位），家具與貓尺寸不變、layout % 對應新空間。
     var curLv = 1;
+    // 地板／牆壁換風格：換紋理（不重建房間），窗框與地板底座配色跟著換
+    function applyRoomStyle(floorStyle, wallStyle) {
+      var fs = ROOM_STYLES.indexOf(floorStyle) >= 0 ? floorStyle : 'classic';
+      var ws = ROOM_STYLES.indexOf(wallStyle) >= 0 ? wallStyle : 'classic';
+      if (fs !== curFloorStyle) {
+        curFloorStyle = fs;
+        floorTex = floorTexture(fs);
+        var fr = floorRepeat(fs); floorTex.repeat.set(fr[0], fr[1]);
+        floorMat.map = floorTex; floorMat.needsUpdate = true;
+        floorBaseMat.color.setHex({ classic: 0x9a6274, japanese: 0x49603a, nordic: 0xb59a78, retro: 0x2a9d8f, tech: 0x171d28, industrial: 0x4a463f }[fs]);
+      }
+      if (ws !== curWallStyle) {
+        curWallStyle = ws;
+        if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
+        northWall.material = wallMaterial(roomW);
+        frameMat.color.setHex({ classic: 0x6b4f35, japanese: 0x6e3b22, nordic: 0xc8ab84, retro: 0x2a9d8f, tech: 0x22d3ee, industrial: 0x2f2f2f }[ws]);
+        buildWestWall();
+      }
+    }
     function applyRoomLv(lv) {
       lv = Math.min(5, Math.max(1, Math.floor(+lv || 1)));
       if (lv === curLv && roomW === ROOM_DIMS[lv - 1][0]) return;
@@ -1419,12 +1525,14 @@
       roomScale = roomW / 15;
       floor.geometry.dispose();
       floor.geometry = new THREE.BoxGeometry(roomW, 0.3, roomD);
-      floorTex.repeat.set(2.2 * roomW / 15, 1.6 * roomD / 11); // 木板寬度不變，面積越大重複越多
+      var fr2 = floorRepeat(curFloorStyle); floorTex.repeat.set(fr2[0], fr2[1]); // 紋理格子尺寸不變，面積越大重複越多
       floorBase.geometry.dispose();
       floorBase.geometry = new THREE.BoxGeometry(roomW + 0.4, 0.5, roomD + 0.4);
       northWall.geometry.dispose();
       northWall.geometry = new THREE.BoxGeometry(roomW, WALL_H, WALL_T);
       northWall.position.z = -roomD / 2;
+      if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
+      northWall.material = wallMaterial(roomW); // 牆變長，紋理 repeat 跟著換算不拉伸
       brandBand.geometry.dispose();
       brandBand.geometry = new THREE.BoxGeometry(roomW, 0.78, 0.06);
       northGroup.position.z = -roomD / 2;
@@ -1449,6 +1557,7 @@
         if (!alive || !s) return;
         state = s;
         applyRoomLv(s.lv);
+        applyRoomStyle(s.floorStyle, s.wallStyle);
         syncLayout(s.layout || []);
         syncCats(s.cats || []);
       },
