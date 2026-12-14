@@ -238,7 +238,11 @@
       g.position.z = Math.max(-(roomD / 2 - 0.8), Math.min(roomD / 2 - 0.8, fp.z + dragFurn.dz));
       dragFurn.moved = true;
       var lp = toLayout(g.position.x, g.position.z);
-      if (opts.onDrag) opts.onDrag(dragFurn.id, lp.x, lp.y, 'move');
+      var res = opts.onDrag ? opts.onDrag(dragFurn.id, lp.x, lp.y, 'move') : null;
+      if (res && res.x != null) { // 碰撞擋下/沿軸滑動：3D 家具跟著實際接受的位置，不鑽進其他家具裡
+        var aw = toWorld(res.x, res.y); g.position.x = aw.x; g.position.z = aw.z;
+        if (typeof selRing !== 'undefined' && selRing) selRing.material.color.setHex(res.blocked ? 0xe63946 : 0xf0708d); // 撞到時選中圈變紅
+      }
       return true;
     }
     function furnPointerUp(e) {
@@ -246,7 +250,9 @@
         var g = furnById[dragFurn.id];
         if (g && opts.onDrag) {
           var lp = toLayout(g.position.x, g.position.z);
-          opts.onDrag(dragFurn.id, lp.x, lp.y, 'end');
+          var res2 = opts.onDrag(dragFurn.id, lp.x, lp.y, 'end');
+          if (res2 && res2.x != null) { var aw2 = toWorld(res2.x, res2.y); g.position.x = aw2.x; g.position.z = aw2.z; }
+          if (typeof selRing !== 'undefined' && selRing) selRing.material.color.setHex(0xf0708d);
         }
         dragFurn = null;
         return;

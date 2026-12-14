@@ -730,6 +730,58 @@ function stockAlerts(st){
   return out.sort((a,b)=>(a.level===b.level ? a.shelf-b.shelf : a.level==="crit"?-1:1));
 }
 const layoutReady = layout => layout.some(i=>i.type==="counter") && layout.some(i=>SHELF_TYPES.includes(i.type));
+// ----------布置碰撞：家具／裝飾不能重疊（地毯是平面的，家具可以壓在地毯上，不算碰撞）----------
+// 佔地 [寬, 深]（世界單位，對應 store3d FURN_DIM 的寬/深；扭蛋機/許願池建模有整體縮放，已乘進去）。
+// 用旋轉矩形（OBB）做 SAT 碰撞，旋轉 15° 的家具也算得準；佔地縮 2% 讓貨架可以貼齊排成一排。
+const FURN_FOOT = { shelf:[2.36,.66], fridge:[1.74,.79], bakery:[2.6,1.05], ice:[2.14,1.04], coffee:[2,.95],
+  counter:[2.8,1.05], plant:[.85,.85], table:[1.9,1.9], xmastree:[1.56,1.56], aquarium:[2.5,1.15],
+  gacha:[1.58,1.06], claw:[1.7,1.2], fireplace:[2.5,1.5], wishing:[2.67,2.67] };
+function furnObb(it, lv){
+  const f = FURN_FOOT[it.type]; if(!f) return null; // rug 等平面裝飾不佔地
+  const idx = Math.min(5,Math.max(1,lv||1))-1, rad = ((+it.r||0)%360)*Math.PI/180;
+  return { cx:((+it.x||50)/100-.5)*ROOM_W[idx], cz:((+it.y||50)/100-.5)*ROOM_D[idx],
+    hw:f[0]*.49, hd:f[1]*.49, ax:[Math.cos(rad),Math.sin(rad)], az:[-Math.sin(rad),Math.cos(rad)], idx };
+}
+function obbPen(a, b){ // 兩矩形穿透深度；沒碰到（或只貼齊）回 0
+  const dx = b.cx-a.cx, dz = b.cz-a.cz; let pen = Infinity;
+  for(const u of [a.ax,a.az,b.ax,b.az]){
+    const ra = a.hw*Math.abs(u[0]*a.ax[0]+u[1]*a.ax[1]) + a.hd*Math.abs(u[0]*a.az[0]+u[1]*a.az[1]);
+    const rb = b.hw*Math.abs(u[0]*b.ax[0]+u[1]*b.ax[1]) + b.hd*Math.abs(u[0]*b.az[0]+u[1]*b.az[1]);
+    const ov = ra+rb-Math.abs(dx*u[0]+dz*u[1]);
+    if(ov<=.02) return 0;
+    pen = Math.min(pen, ov-.02);
+  }
+  return pen;
+}
+// 候選位置的重疊總量（0 = 完全沒重疊也沒出牆）。舊存檔已重疊的家具靠「總量變小」判斷能不能往外拖，不會被卡死。
+function furnOverlapScore(layout, cand, lv, excludeId){
+  const a = furnObb(cand, lv); if(!a) return 0;
+  let score = 0;
+  for(const o of layout||[]){
+    if(o.id===excludeId || o.id===cand.id) continue;
+    const b = furnObb(o, lv); if(b) score += obbPen(a,b);
+  }
+  const maxX = (ROOM_W[a.idx]+1.6)/2-.08, maxZ = (ROOM_D[a.idx]+1.6)/2-.08; // 店面牆壁（比可布置範圍多 0.8 邊距）
+  for(const sx of [-1,1]) for(const sz of [-1,1]){
+    const px = a.cx+sx*a.hw*a.ax[0]+sz*a.hd*a.az[0], pz = a.cz+sx*a.hw*a.ax[1]+sz*a.hd*a.az[1];
+    score += Math.max(0,Math.abs(px)-maxX) + Math.max(0,Math.abs(pz)-maxZ);
+  }
+  return score;
+}
+const furnSpotFree = (layout, cand, lv, excludeId) => furnOverlapScore(layout, cand, lv, excludeId)<=.001;
+// 新增／複製時自動找空位：從偏好位置附近往外找最近的空格，找不到回 null（不扣錢）
+function findFurnSpot(st, type, r, prefX, prefY){
+  const idx = Math.min(5,Math.max(1,st.lv||1))-1, cands = [{x:prefX,y:prefY}];
+  for(let x=6;x<=94;x+=2) for(let y=8;y<=95;y+=2.5) cands.push({x,y});
+  cands.sort((a,b)=>(((a.x-prefX)*ROOM_W[idx]/100)**2+((a.y-prefY)*ROOM_D[idx]/100)**2)
+                   -(((b.x-prefX)*ROOM_W[idx]/100)**2+((b.y-prefY)*ROOM_D[idx]/100)**2));
+  for(const c of cands){
+    const cand = { id:"__new", type, x:Math.min(96,Math.max(4,c.x)), y:Math.min(97,Math.max(6,c.y)), r:r||0 };
+    if(furnSpotFree(st.layout, cand, st.lv)) return { x:cand.x, y:cand.y };
+  }
+  return null;
+}
+
 // ----------操作式同步核心（2026-12-14 全面改版，取代差異合併）----------
 // 每個改動都是一個操作（op），存檔時在 CAS 函式裡套用到「伺服器最新存檔」上：
 // CAS 衝突重跑函式也只是換一份最新存檔重新套用，只有成功存入的那次算數；
@@ -833,6 +885,9 @@ function applyStoreOp(st, op, local){
       if(isFixedDecor(it.type)){ it.style = "classic"; if(it.type==="plant" && !plantUnlocked(st, it.variant)) it.variant = "classic"; }
       else if(!styleUnlocked(st, it.style, it.type)) it.style = "classic";
       if(it.type==="counter" && st.layout.some(i=>i.type==="counter")) return false;
+      it.x = Math.min(96,Math.max(4,+it.x||50)); it.y = Math.min(97,Math.max(6,+it.y||50));
+      it.r = ((+it.r||0)%360+360)%360;
+      if(!furnSpotFree(st.layout, it, st.lv)) return false; // 放的位置跟其他家具重疊：整筆跳過、不扣錢（兩人同時放同一格也只成一筆）
       if(!canAddFurn(st,it.type) || st.money<FBY[it.type].cost) return false;
       st.money -= FBY[it.type].cost; st.layout.push(clone(it));
       if(SHELF_PROD[it.type]){ if(!st.shelfStock) st.shelfStock={}; st.shelfStock[it.id] = {}; SHELF_PROD[it.type].forEach(pid=>st.shelfStock[it.id][pid]=0); syncShelfTotals(st); }
@@ -844,8 +899,13 @@ function applyStoreOp(st, op, local){
       st.layout.splice(ix,1); syncShelfTotals(st); if(!layoutReady(st.layout)) st.opened = false;
       st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnMove": { const it = st.layout.find(i=>i.id===op.itemId); if(!it) return false;
-      it.x = Math.min(96,Math.max(4,+op.x||it.x)); it.y = Math.min(97,Math.max(6,+op.y||it.y));
-      it.r = ((+op.r||0)%360+360)%360; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+      const cand = { ...it, x:Math.min(96,Math.max(4,+op.x||it.x)), y:Math.min(97,Math.max(6,+op.y||it.y)),
+        r:((+op.r||0)%360+360)%360 };
+      const newScore = furnOverlapScore(st.layout, cand, st.lv, it.id);
+      // 新位置不能重疊；舊存檔本來就重疊的，只准往重疊變少的方向移（拖得出來、不會卡死，也不能拖去壓別人）
+      if(newScore>.001 && newScore>=furnOverlapScore(st.layout, it, st.lv, it.id)-.001) return false;
+      it.x = cand.x; it.y = cand.y; it.r = cand.r;
+      st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "furnClear": { const ids = new Set(op.ids||[]); let refund = 0;
       st.layout = st.layout.filter(i=>{ if(ids.has(i.id)){ refund += (FBY[i.type]||{}).cost||0;
         const bag = st.shelfStock && st.shelfStock[i.id];
@@ -1324,7 +1384,7 @@ App.registerGame({
           grantedCoinOps.add(merged.coinGrant.id); grantCoins(merged.coinGrant.n); }
         // 前提不成立被跳過的使用者操作（例如對方先雇用/先擴店/錢被先花掉）要讓玩家知道沒扣錢
         const recMap = new Map(merged.ops.map(x=>[x.i,x.o]));
-        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","styleBuy","plantBuy","staffUp","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone"].includes(o.t));
+        const failed = batch.filter(o=>recMap.get(o.id)===0 && ["order","expand","hire","deco","furnAdd","furnMove","styleBuy","plantBuy","staffUp","recipe","signBuy","dailyClaim","eventClaim","achClaim","regOrderDone"].includes(o.t));
         if(failed.length && alive) ctx.toast("🐾 有操作跟對方同時進行、沒有生效（沒有扣錢），畫面已同步最新狀態", 4200);
         if(alive && $("#stScene")){ paintLayout(); paint(); }
       } else if(alive){ // 同步失敗：操作保留在佇列，稍後原封不動重送（ops 紀錄保證不重複套用）
@@ -1334,7 +1394,7 @@ App.registerGame({
       if(opQueue.length && alive) scheduleFlush();
     }
 
-    let mode = "open", selId = null, locatedShelfId = null;
+    let mode = "open", selId = null, locatedShelfId = null, dragOrig = null; // dragOrig：拖曳起點（碰撞擋下/沒移動就不送操作）
     let deliveryLeaveAt = 0, prevOrderCount = 0, deliveryTimer = null; // 東側卸貨：貨車離場動畫與小雪收貨的即時更新 // 貨架面板點選標示：場景中該座貨架高亮
     let previewStyle = null; // 購買前預覽（本機顯示，不存檔不扣錢）：{kind:"item"|"floor"|"wall"|"pack", style, itemId?, type?} 或盆栽 {kind:"plant", variant, itemId}
     let store3d = null; // Store3D api（games/store3d.js，複製 AI 辦公室原碼）
@@ -1612,9 +1672,26 @@ App.registerGame({
       if(!window.Store3D){ fail(); return; }
       window.Store3D.mount(box, {
         onSelect(id){ selId = id; paintLayout(); paintTab(); },
-        onDrag(id, x, y, phase){ const item = s.layout.find(i=>i.id===id); if(!item) return;
-          item.x = x; item.y = y; selId = id;
-          if(phase==="end"){ dispatch({ t:"furnMove", itemId:id, x:item.x, y:item.y, r:item.r }, true); paintLayout(); paintTab(); } else push3D(); },
+        onDrag(id, x, y, phase){ const item = s.layout.find(i=>i.id===id); if(!item) return null;
+          selId = id;
+          if(!dragOrig || dragOrig.id!==id) dragOrig = { id, x:item.x, y:item.y, r:item.r };
+          // 碰撞：整步不行就沿單軸滑（貼著貨架滑過去），都不行就停在原地；已重疊的舊家具只准往外拖
+          const curScore = furnOverlapScore(s.layout, item, s.lv, id);
+          let blocked = false;
+          const tries = [[x,y],[x,item.y],[item.x,y]];
+          for(let ti=0; ti<tries.length; ti++){
+            const cand = { ...item, x:tries[ti][0], y:tries[ti][1] };
+            const sc = furnOverlapScore(s.layout, cand, s.lv, id);
+            if(sc<=.001 || sc<curScore-.0005){ item.x = cand.x; item.y = cand.y; blocked = ti>0; break; }
+            if(ti===tries.length-1) blocked = true;
+          }
+          if(phase==="end"){
+            if(blocked) ctx.toast("🐾 這裡有其他家具了，家具裝飾不能重疊，換個位置放", 3200);
+            if(item.x!==dragOrig.x || item.y!==dragOrig.y)
+              dispatch({ t:"furnMove", itemId:id, x:item.x, y:item.y, r:item.r }, true);
+            dragOrig = null; paintLayout(); paintTab();
+          } else push3D();
+          return { x:item.x, y:item.y, blocked }; },
         onTap(type, itemId){ if(mode!=="open") return;
           if(type==="counter"){ checkout(false); return; }
           const ids = (SHELF_PROD[type]||[]).filter(id=>PBY[id].lv<=s.lv);
@@ -1708,7 +1785,7 @@ App.registerGame({
               return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${roomSvg("floor",d.id)}${roomSvg("wall",d.id)}</div>
                 <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（10/10）":owned?`已單件解鎖 ${owned}/10・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
                 ${whole?"":`<div class="stPackBtns"><button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套 $${price.toLocaleString()}</button></div>`}</div>`; }).join("");
-        box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置，布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
+        box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置（家具裝飾不能重疊在一起），布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
@@ -1810,7 +1887,9 @@ App.registerGame({
           const f = FBY[b.dataset.add];
           if(!canAddFurn(s,f.type)){ ctx.toast("家具太多了，先移除一些"); return; }
           if(s.money<f.cost){ ctx.toast("錢不夠買這個 🥺"); return; }
-          const item = { id:furnId(), type:f.type, x:38+Math.random()*24, y:48+Math.random()*20, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1, style:furnStyleOfType(f.type), variant:f.type==="plant"?plantVariantOf():"classic" };
+          const spot = findFurnSpot(s, f.type, 0, 50, 58); // 自動放進最近的空位，不跟其他家具重疊
+          if(!spot){ ctx.toast(`🐾 店裡沒有空位放${f.n}了，先移開或移除一些家具`, 3600); sfx().tap && sfx().tap(); return; }
+          const item = { id:furnId(), type:f.type, x:spot.x, y:spot.y, r:0, sc:1, z:Math.max(0,...s.layout.map(i=>i.z))+1, style:furnStyleOfType(f.type), variant:f.type==="plant"?plantVariantOf():"classic" };
           dispatch({ t:"furnAdd", item }, true); selId = item.id;
           sfx().place ? sfx().place() : sfx().select(); paintLayout(); paint();
         }));
@@ -1818,12 +1897,17 @@ App.registerGame({
           const k = b.dataset.ed;
           if(k==="done"){ setMode("open"); return; }
           editSel(i=>{
-            if(k==="rotL") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+345)%360 }, true);
-            else if(k==="rotR") dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:(i.r+15)%360 }, true);
+            if(k==="rotL" || k==="rotR"){ const nr = (i.r+(k==="rotL"?345:15))%360;
+              const sc = furnOverlapScore(s.layout, { ...i, r:nr }, s.lv, i.id);
+              if(sc>.001 && sc>=furnOverlapScore(s.layout, i, s.lv, i.id)-.001){
+                ctx.toast("🐾 轉過去會撞到其他家具，先移開一點再轉", 3200); return; }
+              dispatch({ t:"furnMove", itemId:i.id, x:i.x, y:i.y, r:nr }, true); }
             else if(k==="dup"){ const f = FBY[i.type];
               if(i.type==="counter"){ ctx.toast("櫃檯只能有一座，可以拖曳搬位置"); return; }
               if(!canAddFurn(s,i.type) || s.money<f.cost){ ctx.toast(s.money<f.cost?"錢不夠複製 🥺":"家具太多了"); return; }
-              const c = { ...i, id:furnId(), x:Math.min(92,i.x+7), y:Math.min(94,i.y+5), z:Math.max(0,...s.layout.map(x=>x.z))+1 };
+              const spot = findFurnSpot(s, i.type, i.r, Math.min(92,i.x+7), Math.min(94,i.y+5)); // 複製放附近空位，不重疊
+              if(!spot){ ctx.toast("🐾 店裡沒有空位放複製的家具了，先移開一些", 3600); return; }
+              const c = { ...i, id:furnId(), x:spot.x, y:spot.y, z:Math.max(0,...s.layout.map(x=>x.z))+1 };
               dispatch({ t:"furnAdd", item:c }, true); selId = c.id; }
             else if(k==="del"){ dispatch({ t:"furnDel", itemId:i.id }, true); selId = null; }
           });
