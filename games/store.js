@@ -1422,6 +1422,92 @@ App.registerGame({
       try{ await ctx.update("pet", st => { const P = window.PetLogic; let w = P ? P.wallet(st?clone(st):null) : (st||{v:2,cats:[]});
         w.coins = (w.coins||0) + n; return w; }); ctx.toast(`🪙 便利商店獎勵 +${n} 貓幣！`); }catch(e){}
     }
+
+    // ----------客人尋路：先走到正確貨架前站好、拿貨，才走去收銀台排隊結帳----------
+    // 以前挑貨固定 1.6 秒、走去結帳固定 2.4 秒，不管距離：貨架遠時客人還在半路就被切去結帳，根本沒走到貨架。
+    // 現在用格子 A* 繞開家具（旋轉矩形佔地＋客人半徑），位置依路線長度/速度推進，到站停留一下才拿貨/排隊。
+    const GUEST_SPEED = 2.3; // 世界單位/秒，與 store3d 貓移動速度一致
+    const guestEntrance = () => ({ x:(34/100-.5)*ROOM_W[s.lv-1], z:(96/100-.5)*ROOM_D[s.lv-1] });
+    const pctToWorld = (x,y) => ({ x:(x/100-.5)*ROOM_W[s.lv-1], z:(y/100-.5)*ROOM_D[s.lv-1] });
+    const worldToPct = w => ({ x:50+w.x/ROOM_W[s.lv-1]*100, y:50+w.z/ROOM_D[s.lv-1]*100 });
+    function pointBlocked(w, inflate){
+      for(const it of s.layout){ const o = furnObb(it, s.lv); if(!o) continue;
+        const dx = w.x-o.cx, dz = w.z-o.cz;
+        if(Math.abs(dx*o.ax[0]+dz*o.ax[1]) < o.hw+inflate && Math.abs(dx*o.az[0]+dz*o.az[1]) < o.hd+inflate) return true; }
+      return false;
+    }
+    function guestRoute(from, to){
+      const W = ROOM_W[s.lv-1], D = ROOM_D[s.lv-1], cell = .5;
+      const nx = Math.ceil(W/cell), nz = Math.ceil(D/cell);
+      const cellOf = w => [Math.min(nx-1,Math.max(0,Math.floor((w.x+W/2)/cell))), Math.min(nz-1,Math.max(0,Math.floor((w.z+D/2)/cell)))];
+      const center = (i,j) => ({ x:-W/2+(i+.5)*cell, z:-D/2+(j+.5)*cell });
+      const [sx,sz] = cellOf(from), [tx,tz] = cellOf(to);
+      const blocked = new Uint8Array(nx*nz);
+      for(let j=0;j<nz;j++) for(let i=0;i<nx;i++) if(pointBlocked(center(i,j),.38)) blocked[j*nx+i]=1;
+      blocked[sz*nx+sx]=0; blocked[tz*nx+tx]=0;
+      const key=(i,j)=>j*nx+i, open=[key(sx,sz)], came=new Map(), gs=new Map([[key(sx,sz),0]]);
+      const h=(i,j)=>Math.hypot(i-tx,j-tz);
+      let found=false;
+      while(open.length){
+        let bi=0, bf=Infinity;
+        for(let n=0;n<open.length;n++){ const k=open[n], f=(gs.get(k)||0)+h(k%nx,Math.floor(k/nx)); if(f<bf){bf=f;bi=n;} }
+        const cur=open.splice(bi,1)[0], ci=cur%nx, cj=Math.floor(cur/nx);
+        if(cur===key(tx,tz)){ found=true; break; }
+        for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++){ if(!di&&!dj) continue;
+          const i=ci+di, j=cj+dj; if(i<0||j<0||i>=nx||j>=nz) continue;
+          if(di&&dj&&(blocked[key(ci+di,cj)]&&blocked[key(ci,cj+dj)])) continue; // 斜走不切家具角
+          // 家具格子加高成本而非完全封死：正常一定繞開；貨架被家具圍住/家具被移到客人身上時仍走得出來，不會卡死
+          const ng=(gs.get(cur)||0)+Math.hypot(di,dj)+(blocked[key(i,j)]?6:0), k=key(i,j);
+          if(ng<(gs.get(k)??Infinity)){ gs.set(k,ng); came.set(k,cur); if(!open.includes(k)) open.push(k); } }
+      }
+      if(!found) return null;
+      const cells=[]; let cur=key(tx,tz);
+      while(cur!==undefined){ cells.push(cur); if(cur===key(sx,sz)) break; cur=came.get(cur); }
+      cells.reverse();
+      let pts=[from, ...cells.slice(1,-1).map(k=>center(k%nx,Math.floor(k/nx))), to];
+      // 拉直路線：看得到就直走（沿途不進家具佔地），避免格子鋸齒
+      const clear=(a,b)=>{ const d=Math.hypot(b.x-a.x,b.z-a.z), n=Math.max(1,Math.ceil(d/.2));
+        for(let i=1;i<n;i++) if(pointBlocked({x:a.x+(b.x-a.x)*i/n, z:a.z+(b.z-a.z)*i/n},.32)) return false; return true; };
+      const smooth=[pts[0]]; let anchor=0;
+      for(let i=2;i<pts.length;i++) if(!clear(pts[anchor],pts[i])){ smooth.push(pts[i-1]); anchor=i-1; }
+      smooth.push(pts[pts.length-1]);
+      return smooth;
+    }
+    // 站位候選：家具正面（依旋轉方向）優先，其次兩側、背面；站位不能落在其他家具裡、不能出店
+    function standCandidates(item, lateral){
+      const o = furnObb(item, s.lv); if(!o) return [];
+      const W = ROOM_W[s.lv-1], D = ROOM_D[s.lv-1], out=[];
+      const add=(along,side)=>{ const w={ x:o.cx+o.ax[0]*along+o.az[0]*side, z:o.cz+o.ax[1]*along+o.az[1]*side };
+        if(Math.abs(w.x)<W/2-.3 && Math.abs(w.z)<D/2-.3 && !pointBlocked(w,.25)) out.push(w); };
+      [lateral,0,-.7,.7,-1.25,1.25].forEach(lat=>add(Math.max(-o.hw+.3,Math.min(o.hw-.3,lat)), o.hd+.62));
+      add(o.hw+.62,0); add(-o.hw-.62,0); add(0,-o.hd-.62);
+      return out;
+    }
+    function routeToItem(from, item, lateral){
+      for(const stand of standCandidates(item, lateral||0)){
+        const route = guestRoute(from, stand);
+        if(route) return { route, stand };
+      }
+      return null;
+    }
+    const routeLen = route => route.reduce((a,p,i)=>i?a+Math.hypot(p.x-route[i-1].x,p.z-route[i-1].z):0,0);
+    function setGuestRoute(g, route, now){
+      g.route = route; g.routeLen = routeLen(route); g.dur = g.routeLen/GUEST_SPEED*1000; g.at = now;
+    }
+    function guestPos(g, now){
+      if(!g.route || !g.route.length) return null;
+      let d = Math.min(g.routeLen||0, Math.max(0,(now-g.at)/1000*GUEST_SPEED));
+      for(let i=1;i<g.route.length;i++){ const a=g.route[i-1], b=g.route[i], seg=Math.hypot(b.x-a.x,b.z-a.z);
+        if(d<=seg || i===g.route.length-1){ const f=seg?Math.min(1,d/seg):0;
+          return { x:a.x+(b.x-a.x)*f, z:a.z+(b.z-a.z)*f, flip:(b.x-a.x)>.2?1:(b.x-a.x)<-.2?-1:(g.flip||1) }; }
+        d-=seg; }
+      const last=g.route[g.route.length-1]; return { ...last, flip:g.flip||1 };
+    }
+    function guestLeave(g, now){ // 依目前位置尋路走出店門，走到了才消失
+      const pos = guestPos(g, now) || guestEntrance();
+      g.stage="leave"; g.sad=true;
+      setGuestRoute(g, guestRoute(pos, guestEntrance()) || [pos, guestEntrance()], now);
+    }
     // ----------客人模擬 ----------
     function spawnGuest(){
       if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= 5) return;
@@ -1434,7 +1520,11 @@ App.registerGame({
       else { cat = GUEST_CATS[Math.floor(Math.random()*GUEST_CATS.length)]; want = pool.length?pool[Math.floor(Math.random()*pool.length)]:PROD[0]; }
       const stocked = shelfItems(s,want.id).filter(i=>stockOf(s,i.id,want.id)>0);
       const shelfId = stocked.length ? stocked[Math.floor(Math.random()*stocked.length)].id : null; // 客人去有貨的那座貨架拿
-      guests.push({ id:++gid, cat, name, want:want.id, shelfId, reg:reg?reg.id:null, stage:"pick", at:Date.now(), pat:patience() });
+      const g = { id:++gid, cat, name, want:want.id, shelfId, reg:reg?reg.id:null, stage:"pick", at:Date.now(), pat:patience() };
+      const shelfItem = s.layout.find(i=>i.id===shelfId) || shelfItems(s)[0];
+      const dest = shelfItem ? routeToItem(guestEntrance(), shelfItem, ((g.id%3)-1)*.65) : null;
+      if(dest) setGuestRoute(g, dest.route, g.at); else { g.route=[guestEntrance()]; g.routeLen=0; g.dur=0; }
+      guests.push(g);
       paintGuests();
     }
     function clearGuests(){ // 客人全移除；已拿商品放回貨架（return 操作只認已成功拿貨的 pick，不會憑空生貨）
@@ -1461,17 +1551,23 @@ App.registerGame({
         if(best) dispatch({ t:"restock", prod:best.prod, itemId:best.itemId, mv:Math.min(s.storage[best.prod], capOf(s)-best.n, 1+(s.staffLv?s.staffLv.snow:1)) }); } // 小雪等級越高一次補越多
       // 客人挑貨→排隊
       guests.forEach(g=>{
-        if(g.stage==="pick" && now-g.at>1600){
-          if(!(g.shelfId && stockOf(s,g.shelfId,g.want)>0)){ // 原本那座被拿空了就換一座有貨的
-            const alt = shelfItems(s,g.want).find(i=>stockOf(s,i.id,g.want)>0); g.shelfId = alt ? alt.id : null; }
-          if(g.shelfId){ g.pickOp = dispatch({ t:"pick", prod:g.want, itemId:g.shelfId }).id; g.stage="walk"; g.at=now; } // 從那座貨架拿，先走到收銀檯面前
-          else { g.stage="leave"; g.at=now; g.sad=true; }
+        if(g.stage==="pick" && now-g.at>(g.dur||0)+800){ // 走到正確貨架前站好、停留挑貨後才拿
+          if(!(g.shelfId && stockOf(s,g.shelfId,g.want)>0)){ // 原本那座被拿空/被移除了就換一座有貨的，重新走過去
+            const alt = shelfItems(s,g.want).find(i=>stockOf(s,i.id,g.want)>0 && i.id!==g.shelfId);
+            if(alt){ const dest = routeToItem(guestPos(g,now)||guestEntrance(), alt, ((g.id%3)-1)*.65);
+              if(dest){ g.shelfId = alt.id; setGuestRoute(g, dest.route, now); return; } }
+            g.shelfId = null; }
+          if(g.shelfId){ const counter = s.layout.find(i=>i.type==="counter");
+            const slot = guests.filter(z=>z!==g && (z.stage==="walk"||z.stage==="queue")).length;
+            const dest = counter ? routeToItem(guestPos(g,now)||guestEntrance(), counter, 0) : null;
+            g.pickOp = dispatch({ t:"pick", prod:g.want, itemId:g.shelfId }).id; g.stage="walk"; g.slot=slot;
+            if(dest) setGuestRoute(g, dest.route, now); else { g.route=[guestPos(g,now)||guestEntrance()]; g.routeLen=0; g.dur=0; g.at=now; } }
+          else guestLeave(g, now);
         }
-        if(g.stage==="walk" && now-g.at>2400){ g.stage="queue"; g.at=now; } // 走到了才能結帳
-        if((g.stage==="walk"||g.stage==="queue") && now-g.at>g.pat){ g.stage="leave"; g.at=now; g.sad=true;
-          if(g.pickOp) dispatch({ t:"return", prod:g.want, itemId:g.shelfId, pick:g.pickOp }); }
+        if(g.stage==="walk" && now-g.at>(g.dur||0)+350){ g.stage="queue"; g.at=now; } // 真的走到收銀台前才能結帳
+        if(g.stage==="queue" && now-g.at>g.pat){ if(g.pickOp) dispatch({ t:"return", prod:g.want, itemId:g.shelfId, pick:g.pickOp }); guestLeave(g, now); }
       });
-      guests = guests.filter(g=>!(g.stage==="leave" && now-g.at>900));
+      guests = guests.filter(g=>!(g.stage==="leave" && now-g.at>(g.dur||0)+250));
       // 花花自動結帳（客人走到收銀檯面前才結）；沒雇用花花就要自己點收銀台
       if(!s.paused && s.staffHire.flower && guests.some(g=>g.stage==="queue") && Math.random()<(.35+.15*(s.staffLv?s.staffLv.flower:1))) checkout(true); // 花花等級越高結帳越快
       broadcastGuests();
@@ -1481,7 +1577,7 @@ App.registerGame({
       if(s.paused){ if(!auto) ctx.toast("⏸ 暫停營業中，按「恢復營業」再結帳"); return; }
       const g = guestId ? guests.find(x=>x.id===guestId && x.stage==="queue")
                         : guests.find(x=>x.stage==="queue"); // 只有走到收銀檯面前的客人才能結帳
-      if(!g){ if(!auto){ if(guests.some(x=>x.stage==="walk")) ctx.toast("🐾 客人還沒走到收銀檯面前，等一下下"); sfx().tap && sfx().tap(); } return; }
+      if(!g){ if(!auto){ if(guests.some(x=>x.stage==="walk"||x.stage==="pick")) ctx.toast("🐾 客人還在挑貨/還沒走到收銀檯面前，等一下下"); sfx().tap && sfx().tap(); } return; }
       if(!isLeader()){ // 非模擬者點結帳：請模擬者結，客人與拿貨紀錄都在他那邊
         if(ctx.broadcast) ctx.broadcast({ g:"store", k:"checkout", sid:session, guestId:g.id });
         ctx.toast("🧾 結帳中…"); sfx().tap && sfx().tap(); return; }
@@ -1626,12 +1722,20 @@ App.registerGame({
         cats.push({ key:"pet", svg:sprite(sp.color,"loaf"), svgWalk:sprite(sp.color,"happy"), wander:true,
           x:rug?rug.x:46, y:rug?rug.y:84, size:1.25, name:sp.name }); }
       (s.paused ? [] : guests).forEach((g,i)=>{ // 暫停營業不顯示客人
-        const f = shelfF.find(x=>x.id===g.shelfId) || (shelfF.length ? shelfF[i%shelfF.length] : null); // 站在他拿貨的那座貨架前
-        let x = f ? Math.min(84,Math.max(6,f.x-8)) : 30, y = f ? Math.min(88,f.y+11) : 56;
-        if((g.stage==="queue"||g.stage==="walk") && counter){ const qi = guests.filter(z=>z.stage==="queue"||z.stage==="walk").indexOf(g);
-          x = Math.min(88,Math.max(6,counter.x-11-qi*7)); y = Math.min(90,counter.y+8); }
-        if(g.stage==="leave"){ x = 34; y = 96; }
-        cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x, y, size:1.7,
+        let pos = guestPos(g, Date.now());
+        if(g.stage==="queue" && counter){ // 排隊往前補位：站收銀台正面，依排隊順序往後排
+          const qi = guests.filter(z=>z.stage==="queue").indexOf(g);
+          const cands = standCandidates(counter, 0);
+          if(cands.length){ const o = furnObb(counter, s.lv);
+            const tries = [[0,qi*1.05],[qi*1.05,0],[-qi*1.05,0],[0,qi*1.05+.8]];
+            for(const [lat,dep] of tries){ const w = { x:cands[0].x+o.ax[0]*lat+o.az[0]*dep, z:cands[0].z+o.ax[1]*lat+o.az[1]*dep };
+              if(!pointBlocked(w,.2)){ pos = { ...w, flip:g.flip||1 }; break; } }
+            if(!pos || g.stage!=="queue") pos = pos || { ...cands[0], flip:g.flip||1 }; } }
+        if(!pos){ const f = shelfF.find(x=>x.id===g.shelfId) || shelfF[0]; // 舊版廣播的客人沒有路線時退回貨架前
+          pos = f ? pctToWorld(f.x, f.y+11) : guestEntrance(); }
+        const pct = worldToPct(pos);
+        cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x:pct.x, y:pct.y, size:1.7,
+          speed:2.6, flip:pos.flip,
           bubble:g.sad?"💢":PBY[g.want].e+(g.stage==="pick"?"？":g.stage==="walk"?"…":""), name:g.name||null,
           enter:true, leave:g.stage==="leave" });
       });
@@ -2290,7 +2394,7 @@ App.registerGame({
         });
       }
       timer = setInterval(tick, 900);
-      deliveryTimer = setInterval(()=>{ if(alive && s && ((s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 120); // 貨車/小雪收貨動畫即時更新
+      deliveryTimer = setInterval(()=>{ if(alive && s && (guests.length || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 120); // 客人尋路/貨車/小雪收貨動畫即時更新
       (function loop(){ if(!alive) return; spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })();
     }
     startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）
