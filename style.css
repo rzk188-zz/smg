@@ -5881,6 +5881,10 @@ body:has(.careModal){overflow:hidden}
 .spThank b{display:block}
 .spThank i{display:block;font-style:normal;font-size:13px;margin-top:2px}
 .spThank small{display:block;color:#7a5a52;margin-top:2px}
+.spThankTier{font-size:11.5px;font-weight:400;color:#a3542f;background:#fff3d6;border:1px solid #f2d38a;border-radius:99px;padding:1px 8px;vertical-align:2px;white-space:nowrap}
+.spQr{text-align:center;margin:10px 0}
+.spQrImg{width:min(260px,78vw);height:auto;display:block;margin:0 auto;border:2px solid #e8d8c8;border-radius:14px;background:#fff}
+.spQr small{display:block;margin-top:8px;color:#7a5a52;font-size:12.5px;line-height:1.6}
 .spFoot{margin-top:14px;text-align:center;font-size:12.5px;color:#7a5a52;line-height:1.6}
 .spLoad{padding:28px;text-align:center;color:#4a2c2a}
 
