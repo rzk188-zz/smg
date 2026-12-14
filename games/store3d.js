@@ -439,27 +439,32 @@
             g.beginPath(); g.arc(256, 240, 13, 0, 7); g.fill();
             g.fillStyle = 'rgba(165,243,252,.8)';
             for (i = 0; i < 5; i++) g.fillRect(52, 392 + i * 18, 110 - i * 16, 7);
-          } else if (style === 'xmas') { // 奶油牆＋花環燈串＋大花環＋綠腰線木踢腳
-            g.fillStyle = '#f7ead2'; g.fillRect(0, 0, 512, 512);
-            g.fillStyle = 'rgba(201,141,90,.13)';
-            for (i = 0; i < 8; i++) g.fillRect(i * 64, 0, 2, 512);
-            for (i = 0; i <= 24; i++) { // 頂部花環燈串（垂弧＋紅金燈泡）
-              var gx = i * 512 / 24, gy = 42 + Math.sin(i / 24 * Math.PI) * 52;
-              g.fillStyle = '#2e6b43'; g.beginPath(); g.arc(gx, gy, 15, 0, 7); g.fill();
-              if (i % 2) { g.fillStyle = i % 4 === 1 ? '#e85d75' : '#ffd166';
-                g.beginPath(); g.arc(gx, gy + 3, 6.5, 0, 7); g.fill(); }
+          } else if (style === 'xmas') { // 奶油牆＋細雪花紋＋深綠腰牆（花環燈串改 3D 實體，見 buildXmasWallDecor，不再畫進紋理被 repeat 拉成橢圓）
+            g.fillStyle = '#f8ecd4'; g.fillRect(0, 0, 512, 512);
+            for (i = 0; i < 8; i++) { // 直條壁紙（可無縫重複，西牆短牆段也不會出現碎花環）
+              g.fillStyle = i % 2 ? 'rgba(199,62,46,.055)' : 'rgba(46,107,67,.06)';
+              g.fillRect(i * 64, 0, 32, 512);
+              g.fillStyle = 'rgba(180,130,80,.20)'; g.fillRect(i * 64, 0, 2, 512);
             }
-            g.strokeStyle = '#2e6b43'; g.lineWidth = 34;
-            g.beginPath(); g.arc(256, 268, 78, 0, 7); g.stroke();
-            for (i = 0; i < 12; i++) { var a = i * Math.PI / 6;
-              g.fillStyle = i % 2 ? '#ffd166' : '#e85d75';
-              g.beginPath(); g.arc(256 + Math.cos(a) * 78, 268 + Math.sin(a) * 78, 10, 0, 7); g.fill(); }
-            g.fillStyle = '#c73e2e'; // 蝴蝶結
-            g.beginPath(); g.moveTo(256, 350); g.lineTo(216, 326); g.lineTo(216, 374); g.closePath(); g.fill();
-            g.beginPath(); g.moveTo(256, 350); g.lineTo(296, 326); g.lineTo(296, 374); g.closePath(); g.fill();
-            g.fillStyle = '#ffd166'; g.beginPath(); g.arc(256, 350, 13, 0, 7); g.fill();
-            g.fillStyle = '#2e6b43'; g.fillRect(0, 424, 512, 12);
-            g.fillStyle = '#8a4a32'; g.fillRect(0, 436, 512, 76);
+            g.strokeStyle = 'rgba(190,150,90,.34)'; g.lineWidth = 2.4; g.lineCap = 'round';
+            for (i = 0; i < 4; i++) for (j = 0; j < 3; j++) { // 小雪花點綴
+              var sx = 64 + i * 128 + (j % 2) * 34, sy = 58 + j * 92;
+              for (var k2 = 0; k2 < 3; k2++) { var sa = k2 * Math.PI / 3;
+                g.beginPath(); g.moveTo(sx - Math.cos(sa) * 11, sy - Math.sin(sa) * 11);
+                g.lineTo(sx + Math.cos(sa) * 11, sy + Math.sin(sa) * 11); g.stroke(); }
+              g.fillStyle = 'rgba(199,62,46,.30)'; g.beginPath(); g.arc(sx, sy, 3, 0, 7); g.fill();
+            }
+            g.fillStyle = '#a93226'; g.fillRect(0, 330, 512, 10); // 紅色腰線
+            g.fillStyle = '#ffd166'; g.fillRect(0, 340, 512, 5); // 金邊
+            g.fillStyle = '#245c39'; g.fillRect(0, 345, 512, 167); // 深綠腰牆
+            for (i = 0; i < 4; i++) { // 腰牆鑲板框
+              g.strokeStyle = 'rgba(255,209,102,.42)'; g.lineWidth = 4;
+              g.strokeRect(18 + i * 128, 368, 92, 104);
+              g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2;
+              g.strokeRect(27 + i * 128, 377, 74, 86);
+            }
+            g.fillStyle = '#6e3b22'; g.fillRect(0, 488, 512, 24); // 木踢腳
+            g.fillStyle = '#ffd166'; g.fillRect(0, 484, 512, 4);
           } else if (style === 'industrial') { // 紅磚牆＋黑鐵樑＋燈泡
             g.fillStyle = '#8a6a58'; g.fillRect(0, 0, 512, 512);
             for (j = 0; j < 12; j++) for (i = -1; i < 5; i++) {
@@ -719,6 +724,101 @@
     box(2.1, 0.16, 0.16, mat(PINK, 0.7), -2.2, 2.62, -0.15, entranceGroup);
     addSign('歡迎光臨', 'MEOW 24H', 1.7, -2.2, 2.28, -0.2, entranceGroup);
     entranceGroup.position.z = roomD / 2;
+
+    /* ═══════════ 經典聖誕牆面裝飾：3D 花環燈串＋花環（不畫進紋理，避免 repeat 拉伸/西牆碎片） ═══════════ */
+    var xmasWallGroup = new THREE.Group(); scene.add(xmasWallGroup);
+    function clearGroup(grp) {
+      grp.children.slice().forEach(function (o) {
+        grp.remove(o);
+        o.traverse(function (n) {
+          if (n.geometry) n.geometry.dispose();
+          /* 材質共用快取，不 dispose */
+        });
+      });
+    }
+    var xmasMatCache = {};
+    function xm(color, rough, glow) { // 裝飾共用材質＋低面數球，牆面裝飾多也不拖效能
+      var key = color + '|' + (rough || 0.85) + '|' + (glow ? 1 : 0);
+      if (!xmasMatCache[key]) xmasMatCache[key] = glow ? glowMat(color) : mat(color, rough);
+      return xmasMatCache[key];
+    }
+    function sphLow(r, material, x, y, z, parent) {
+      var m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), material);
+      m.position.set(x, y, z); m.receiveShadow = true; (parent || scene).add(m); return m;
+    }
+    function xmasBow(parent, x, y, z, scale) {
+      var red = xm(0xc73e2e, 0.65), redD = xm(0xa93226, 0.7);
+      [-1, 1].forEach(function (sgn) {
+        var wing = box(0.34 * scale, 0.17 * scale, 0.07 * scale, red, x + sgn * 0.17 * scale, y, z, parent, false);
+        wing.rotation.z = sgn * 0.38;
+        var tail = box(0.11 * scale, 0.34 * scale, 0.05 * scale, redD, x + sgn * 0.11 * scale, y - 0.22 * scale, z - 0.01, parent, false);
+        tail.rotation.z = -sgn * 0.28;
+      });
+      sphLow(0.075 * scale, xm(0xffd166, 0.4, true), x, y, z + 0.045 * scale, parent).castShadow = false;
+    }
+    function xmasWreath(parent, x, y, z, rotY, scale) {
+      var g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; g.scale.setScalar(scale || 1);
+      parent.add(g);
+      var greens = [0x245c39, 0x2e6b43, 0x35965e];
+      torus(0.46, 0.115, xm(0x245c39, 0.95), 0, 0, 0, g); // 花環本體（正圓，不被紋理拉成橢圓）
+      for (var i = 0; i < 22; i++) { // 葉簇讓花環蓬鬆立體
+        var a = i / 22 * Math.PI * 2, rr = 0.46 + (i % 2 ? 0.045 : -0.03);
+        var leaf = sphLow(0.105, xm(greens[i % 3], 0.95), Math.cos(a) * rr, Math.sin(a) * rr, 0.035 + (i % 3) * 0.018, g);
+        leaf.scale.z = 0.72; leaf.castShadow = false;
+      }
+      for (i = 0; i < 12; i++) { // 彩球＋小燈
+        a = i / 12 * Math.PI * 2 + 0.24;
+        var bulb = sphLow(i % 3 === 0 ? 0.052 : 0.043,
+          i % 2 ? xm(0xffd166, 0.4, true) : mat(i % 4 === 0 ? 0xe85d75 : 0xc73e2e, 0.35, 0.25),
+          Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.14, g);
+        bulb.castShadow = false;
+      }
+      box(0.075, 0.52, 0.035, xm(0xc73e2e, 0.7), 0, 0.72, -0.02, g, false); // 吊帶
+      xmasBow(g, 0, -0.5, 0.13, 1.05);
+      return g;
+    }
+    function xmasGarland(parent, len, x, y, z, rotY) {
+      var g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; parent.add(g);
+      var greens = [0x245c39, 0x2e6b43, 0x35965e];
+      var swags = Math.max(2, Math.round(len / 3.3)), sw = len / swags;
+      for (var sgi = 0; sgi < swags; sgi++) {
+        var x0 = -len / 2 + sgi * sw, pts = 15;
+        for (var pi = 0; pi <= pts; pi++) {
+          var t = pi / pts, px = x0 + t * sw, py = -Math.sin(t * Math.PI) * 0.34;
+          var puff = sphLow(0.098, xm(greens[(pi + sgi) % 3], 0.95), px, py, 0, g);
+          puff.scale.set(1.12, 0.92, 0.68); puff.castShadow = false;
+          if (pi % 2 === 1) { // 燈泡垂在花環下方一點，發光看得見
+            var bulb2 = sphLow(0.047, xm(pi % 4 === 1 ? 0xffd166 : 0xff7b72, 0.4, true), px, py - 0.105, 0.075, g);
+            bulb2.castShadow = false;
+            cyl(0.012, 0.012, 0.07, xm(0x2f2f2f, 0.7), px, py - 0.045, 0.06, g, 6).castShadow = false;
+          } else if (pi % 4 === 2) { // 紅漿果串
+            sphLow(0.038, xm(0xc73e2e, 0.45), px - 0.045, py - 0.055, 0.085, g).castShadow = false;
+            sphLow(0.034, xm(0xe85d75, 0.45), px + 0.045, py - 0.08, 0.085, g).castShadow = false;
+          }
+        }
+      }
+      for (var ji = 0; ji <= swags; ji++) { // 每個垂弧接點：蝴蝶結＋金鈴
+        var jx = -len / 2 + ji * sw;
+        xmasBow(g, jx, 0.015, 0.1, 0.82);
+        var bell = cone(0.075, 0.13, xm(0xffd166, 0.4, true), jx, -0.2, 0.1, g, 14);
+        bell.rotation.x = Math.PI; bell.castShadow = false;
+      }
+      return g;
+    }
+    function buildXmasWallDecor() {
+      clearGroup(xmasWallGroup);
+      if (curWallStyle !== 'xmas') return;
+      // 北牆：品牌帶下方一整排垂弧花環燈串＋三個正圓花環（依店寬等距，擴店跟著重排）
+      xmasGarland(xmasWallGroup, roomW - 0.7, 0, 3.42, -roomD / 2 + 0.27, 0);
+      [-0.33, 0, 0.33].forEach(function (fx) {
+        xmasWreath(xmasWallGroup, fx * roomW, 2.38, -roomD / 2 + 0.28, 0, 1);
+      });
+      // 西牆：窗上垂弧燈串＋每扇窗掛一個花環（不再被牆段切碎）
+      xmasGarland(xmasWallGroup, roomD - 0.7, -roomW / 2 + 0.27, 4.02, 0, Math.PI / 2);
+      westWindows.forEach(function (zc) {
+        xmasWreath(xmasWallGroup, -roomW / 2 + 0.28, 2.62, zc, Math.PI / 2, 0.86);
+      });
+    }
 
     /* ═══════════ 家具工廠：辦公室 register/storage/pastry/espresso/table/plant 原碼改 ═══════════ */
       function makeEspressoMachine(x, parent, y, z) {
@@ -1786,7 +1886,9 @@
         if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
         northWall.material = wallMaterial(roomW);
         frameMat.color.setHex({ classic: 0x6b4f35, japanese: 0x6e3b22, nordic: 0xc8ab84, retro: 0x2a9d8f, tech: 0x22d3ee, industrial: 0x2f2f2f, xmas: 0x2e6b43 }[ws]);
+        brandBand.material.color.setHex(ws === 'xmas' ? 0xa93226 : PINK); // 經典聖誕品牌帶改聖誕紅
         buildWestWall();
+        buildXmasWallDecor();
       }
     }
     function applyRoomLv(lv) {
@@ -1812,6 +1914,7 @@
       northGroup.position.z = -roomD / 2;
       entranceGroup.position.z = roomD / 2;
       buildWestWall();
+      buildXmasWallDecor(); // 擴店後花環燈串依新牆長重排
       sunPatch.geometry.dispose();
       sunPatch.geometry = new THREE.PlaneGeometry(10.5 * roomW / 15, 7.6 * roomD / 11);
       ceilLights.forEach(function (pl) {
