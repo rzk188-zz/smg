@@ -73,14 +73,16 @@ const SIGN_STYLES = [
 ];
 const SIGNBY = Object.fromEntries(SIGN_STYLES.map(x=>[x.id,x]));
 const dayKeyOf = ts => { const d=new Date(ts); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
+const REG_ORDER_DAILY_LIMIT = 3; // 熟客專屬訂單：整個小窩每天最多完成 3 張，防止反覆生成刷錢
 const weekKeyOf = ts => { const d=new Date(ts); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return dayKeyOf(d.getTime()); }; // 週一為一週開始
 function dailyOf(st, at){ // 每日狀態：跨日自動重置任務進度（簽到/連續天數保留）
   const today = dayKeyOf(at||Date.now());
   if(!st.daily || typeof st.daily!=="object") st.daily = {};
   const d = st.daily;
-  if(d.day !== today){ d.day = today; d.prog = { serve:0, earn:0, restock:0, order:0 }; d.claimed = {}; }
+  if(d.day !== today){ d.day = today; d.prog = { serve:0, earn:0, restock:0, order:0 }; d.claimed = {}; d.regOrders = 0; }
   if(!d.prog || typeof d.prog!=="object") d.prog = { serve:0, earn:0, restock:0, order:0 };
   if(!d.claimed || typeof d.claimed!=="object") d.claimed = {};
+  d.regOrders = Math.min(REG_ORDER_DAILY_LIMIT, Math.max(0, Math.floor(+d.regOrders||0))); // 今日已完成熟客專屬訂單（共用計數）
   d.streak = Math.max(0, Math.floor(+d.streak||0)); delete d.delivery; // 外送已移除，舊計數清掉
   d.signDay = typeof d.signDay==="string" ? d.signDay : "";
   return d;
@@ -878,11 +880,14 @@ function applyStoreOp(st, op, local){
     case "regOrderNew": { const r = REGULARS.find(x=>x.id===op.reg); if(!r) return false;
       const aff = (st.regAff && st.regAff[r.id]) || 0;
       if(aff < 5) return false; // 好感度滿 5 才有專屬訂單
-      if(st.regOrder && st.regOrder.day === dayKeyOf(op.at)) return false; // 一天一張、同時生成只算一張
+      if(st.regOrder) return false; // 同時只能有一張待交，兩人同時生成也只算一張
+      if(dailyOf(st, op.at).regOrders >= REG_ORDER_DAILY_LIMIT) return false; // 今日已完成 3 張，明天再來
       const n = 3 + Math.min(5, Math.floor(aff/20));
       st.regOrder = { reg:r.id, prod:r.want, n, reward:Math.round(PBY[r.want].price*n*1.8), day:dayKeyOf(op.at) };
       return true; }
     case "regOrderDone": { const o = st.regOrder; if(!o) return false;
+      const d = dailyOf(st, op.at);
+      if(d.regOrders >= REG_ORDER_DAILY_LIMIT) return false; // 舊存檔若同時留有待交訂單，也不能突破每日 3 張
       if((st.storage[o.prod]||0) < o.n) return false; // 倉庫貨不夠不能交單、不扣貨
       st.storage[o.prod] -= o.n;
       st.money = Math.min(STORE_CAP.money, st.money+o.reward);
@@ -890,6 +895,7 @@ function applyStoreOp(st, op, local){
       if(!st.regAff || typeof st.regAff!=="object") st.regAff = {};
       st.regAff[o.reg] = Math.min(999, (st.regAff[o.reg]||0)+3);
       recordSale(st, op.at, o.reward, o.prod, o.n);
+      d.regOrders++; // 以交單完成計數；操作式同步保證兩人同時交也只算一次
       st.regOrder = null; return true; }
     case "eventClaim": { const t = EVENT_TIERS.find(x=>x.id===op.tier); if(!t) return false;
       const ev = eventOf(st, op.at);
@@ -934,7 +940,7 @@ function applyStoreOp(st, op, local){
   }
   return false;
 }
-window.StoreSync = { norm, absurdStore, applyStoreOp, DAILY_TASKS, ACHS, RECIPES, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, mainLvReward, mainLvRewardSum, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg, recordSale, stockAlerts, salesOf }; // 同步核心（壓力測試用）
+window.StoreSync = { norm, absurdStore, applyStoreOp, REG_ORDER_DAILY_LIMIT, DAILY_TASKS, ACHS, RECIPES, SIGN_STYLES, EVENT_TIERS, achMetric, dailyOf, eventOf, prodAvailable, unlocked, PROD, PBY, mainLvOf, mainLvReward, mainLvRewardSum, shelfItems, stockOf, totalShelf, SHELF_PROD, FURN_STYLES, STYLE_ITEMS, styleSingleCost, styleSetPrice, styleUnlocked, styleOwnedCount, furnSvg, roomSvg, PLANT_VARIANTS, plantUnlocked, plantSvg, recordSale, stockAlerts, salesOf }; // 同步核心（壓力測試用）
 
 
 // 店面：空空間（地板/牆壁/招牌），設施由玩家自己布置
@@ -1924,14 +1930,17 @@ App.registerGame({
           sfx().level && sfx().level(); ctx.burst && ctx.burst(); paint(); })); // 擴店/雇用/裝飾/駐店操作立即同步
       } else if(tab==="reg"){
         const ro = s.regOrder, roReg = ro ? REGULARS.find(r=>r.id===ro.reg) : null;
-        box.innerHTML = `<div class="stHint">熟客會指定買喜歡的東西，服務滿次數拿獎勵 ⭐<br>每次服務熟客 +1 好感度，好感滿 5 會有專屬訂單（報酬 1.8 倍）</div>`
-          + (ro && roReg ? `<div class="stRow" style="border:2px solid #ffb703"><span class="e" style="width:38px">${sprite(roReg.cat,"love")}</span><div class="grow"><b>💌 ${roReg.n} 的專屬訂單</b><small>想要 ${PBY[ro.prod].e} ${PBY[ro.prod].n} ×${ro.n}・倉庫 ${s.storage[ro.prod]||0}・報酬 $${ro.reward.toLocaleString()}</small></div><button data-regorder-done ${(s.storage[ro.prod]||0)>=ro.n?"":"disabled"}>交單</button></div>`
-             : `<div class="stRow"><span class="e">💌</span><div class="grow"><b>熟客專屬訂單</b><small>${REGULARS.some(r=>((s.regAff&&s.regAff[r.id])||0)>=5)?"有熟客好感度夠了，生成今天的訂單":"先服務熟客累積好感度（滿 5 解鎖）"}</small></div><button data-regorder-new ${REGULARS.some(r=>((s.regAff&&s.regAff[r.id])||0)>=5)?"":"disabled"}>生成訂單</button></div>`)
+        const regDoneToday = dailyOf(clone(s), Date.now()).regOrders, regFull = regDoneToday >= REG_ORDER_DAILY_LIMIT;
+        const regReady = REGULARS.some(r=>((s.regAff&&s.regAff[r.id])||0)>=5);
+        box.innerHTML = `<div class="stHint">熟客會指定買喜歡的東西，服務滿次數拿獎勵 ⭐<br>每次服務熟客 +1 好感度，好感滿 5 會有專屬訂單（報酬 1.8 倍）<br>💌 今日專屬訂單 ${regDoneToday}／${REG_ORDER_DAILY_LIMIT}（整個小窩共用，午夜重置）</div>`
+          + (ro && roReg ? `<div class="stRow" style="border:2px solid #ffb703"><span class="e" style="width:38px">${sprite(roReg.cat,"love")}</span><div class="grow"><b>💌 ${roReg.n} 的專屬訂單</b><small>想要 ${PBY[ro.prod].e} ${PBY[ro.prod].n} ×${ro.n}・倉庫 ${s.storage[ro.prod]||0}・報酬 $${ro.reward.toLocaleString()}${regFull?"・今日已滿，明天再交":""}</small></div><button data-regorder-done ${!regFull && (s.storage[ro.prod]||0)>=ro.n?"":"disabled"}>${regFull?"今日已滿":"交單"}</button></div>`
+             : `<div class="stRow"><span class="e">💌</span><div class="grow"><b>熟客專屬訂單</b><small>${regFull?"今日 3 張都完成了，明天再來":regReady?"有熟客好感度夠了，生成今天的訂單":"先服務熟客累積好感度（滿 5 解鎖）"}</small></div><button data-regorder-new ${regReady && !regFull?"":"disabled"}>${regFull?"今日已滿":"生成訂單"}</button></div>`)
           + REGULARS.map(r=>{
           const done = s.regDone[r.id], n = Math.min(s.reg[r.id]||0, r.goal), locked = PBY[r.want].lv>s.lv, aff = (s.regAff&&s.regAff[r.id])||0;
           return `<div class="stRow"><span class="e" style="width:38px">${sprite(r.cat,"happy")}</span><div class="grow"><b>${r.n}</b><small>${locked?`店面 Lv${PBY[r.want].lv} 後才會來`:`想買 ${PBY[r.want].e} ${PBY[r.want].n}・${n}/${r.goal} 次・獎勵 $${r.reward}`}<br>❤️ 好感度 ${aff}（Lv${Math.floor(aff/10)+1}）</small></div>${done?"✅ 完成":locked?"🔒":""}</div>`;
         }).join("") + `<div class="stHint">累計營收 $${s.total.toLocaleString()}・每服務 20 位客人獎勵 10 貓幣（每日上限 100）</div>`;
         { const bn = box.querySelector("[data-regorder-new]"); if(bn) bn.addEventListener("click", ()=>{
+            if(dailyOf(clone(s), Date.now()).regOrders >= REG_ORDER_DAILY_LIMIT){ ctx.toast("💌 今日專屬訂單已完成 3 張，明天再來"); return; }
             const cands = REGULARS.filter(r=>((s.regAff&&s.regAff[r.id])||0)>=5);
             const r = cands[Math.floor(Math.random()*cands.length)]; if(!r) return;
             dispatch({ t:"regOrderNew", reg:r.id }, true);
