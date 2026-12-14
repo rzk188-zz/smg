@@ -490,9 +490,6 @@ function phoenixOverlay(svg, c, kind){
   let back = "";
   if(c === "spPh3" && !lie && !curl) back += `<circle cx="${A.cx}" cy="11" r="16.5" fill="none" stroke="${pal['9']}" stroke-width="2.2" opacity=".9"><animate attributeName="opacity" values=".55;.95;.55" dur="3.4s" repeatCount="indefinite"/></circle>`
     + `<circle cx="${A.cx}" cy="11" r="14.2" fill="none" stroke="${pal['4']}" stroke-width="1.1" opacity=".8"/>`;
-  if(c === "spPh2" && !lie && !curl){ for(let i=0;i<5;i++){ const bx = A.cx-11+i*5.5;
-      back += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.6;0 0" dur="${(0.9+i*.17).toFixed(2)}s" begin="${(-i*.31).toFixed(2)}s" repeatCount="indefinite"/>`
-        + phFeather(bx, 36, -90+(i-2)*10, 8+(i%3)*2, 2, i%2 ? pal['4'] : pal['3'], pal['1'], pal['5']) + "</g>"; } }
   back += phTail(A.cx, A.tailY, pal, A.ts, baby ? 3 : 5, an.tail);
   back += phWing(-1, A.cx-A.shX, A.shY, pal, A.ws, an.wing) + phWing(1, A.cx+A.shX, A.shY, pal, A.ws, an.wing);
   back += phCrest(A.head, A.crestY, pal, baby ? .5 : lie||curl ? .45 : .68, baby ? 3 : 5);

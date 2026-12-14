@@ -462,13 +462,6 @@ function phoenixOverlay(svg, c, kind){
   let back = "";
   if(c === "spPh3" && !lie && !curl) back += `<circle cx="${A.cx}" cy="11" r="16.5" fill="none" stroke="${pal['9']}" stroke-width="2.2" opacity=".9"><animate attributeName="opacity" values=".55;.95;.55" dur="3.4s" repeatCount="indefinite"/></circle>`
     + `<circle cx="${A.cx}" cy="11" r="14.2" fill="none" stroke="${pal['4']}" stroke-width="1.1" opacity=".8"/>`;
-  if(c === "spPh2" && !lie && !curl){
-      back += `<ellipse cx="${A.cx}" cy="34.6" rx="13.5" ry="2.6" fill="${pal['3']}" opacity=".5"><animate attributeName="opacity" values=".35;.6;.35" dur="1.8s" repeatCount="indefinite"/></ellipse>`
-        + `<ellipse cx="${A.cx}" cy="34.4" rx="9" ry="1.7" fill="${pal['4']}" opacity=".65"/>`;
-      const flame=(bx,h,w,col)=>`<path d="M${(bx-w).toFixed(2)} 35 Q${(bx-w*1.15).toFixed(2)} ${(35-h*.45).toFixed(2)} ${(bx-w*.25).toFixed(2)} ${(35-h*.72).toFixed(2)} Q${(bx+w*.1).toFixed(2)} ${(35-h).toFixed(2)} ${(bx+w*.55).toFixed(2)} ${(35-h*.62).toFixed(2)} Q${(bx+w*1.1).toFixed(2)} ${(35-h*.35).toFixed(2)} ${(bx+w).toFixed(2)} 35 Q${bx} 36.1 ${(bx-w).toFixed(2)} 35 Z" fill="${col}"/>`;
-      for(let i=0;i<5;i++){ const bx = A.cx-10+i*5, h = 11-Math.abs(i-2)*1.7;
-      back += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.2;0 0" dur="${(0.9+i*.17).toFixed(2)}s" begin="${(-i*.31).toFixed(2)}s" repeatCount="indefinite"/>`
-        + flame(bx,h,2.5,pal['3']) + flame(bx,h*.68,1.6,pal['4']) + flame(bx,h*.4,.95,pal['5']) + "</g>"; } }
   back += phTail(A.cx, A.tailY, pal, A.ts, baby ? 3 : 5, an.tail);
   back += phWing(-1, A.cx-A.shX, A.shY, pal, A.ws, an.wing) + phWing(1, A.cx+A.shX, A.shY, pal, A.ws, an.wing);
   back += phCrest(A.head, A.crestY, pal, baby ? .5 : lie||curl ? .45 : .68, baby ? 3 : 5);
