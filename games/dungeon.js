@@ -38,7 +38,100 @@ const AFFIX = [
 const AFF_BY = Object.fromEntries(AFFIX.map(a=>[a[0],a]));
 const ZONES = ["霧墓原野","枯骨小徑","幽暗礦坑","血月沼澤","沉沒神殿","熔火洞窟","霜凍墓穴","影蛛巢穴","雷霆峽谷","亡者王座",
   "深淵裂口","星隕荒原","夢魘迴廊","混沌祭壇","永夜王城","虛空邊境","諸神黃昏","世界之心","無盡深淵","命運終焉"];
-const MONSTERS = ["🦇","💀","🕷️","👻","🐺","🧟","🦂","🐍","👹","🐲"];
+const MONSTERS = ["惡魔","荒原狼","影蛛","骸骨王","毒龍","眼鏡蛇"];
+// 精細兇猛怪物（原創 SVG）：犄角、獠牙、發光眼、傷疤與鱗片紋理，霧面暗色不塑膠
+function monsterSvg(kind){
+  const o='stroke="#17110c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
+  const bodies=[
+  // 0 惡魔
+  `<path d="M30 36Q6 34 8 6Q24 14 36 24Z" fill="#33241a" ${o}/><path d="M70 36Q94 34 92 6Q76 14 64 24Z" fill="#33241a" ${o}/>
+   <path d="M24 42L6 34l8 20Z" fill="#7a2e26" ${o}/><path d="M76 42l18-8-8 20Z" fill="#7a2e26" ${o}/>
+   <path d="M50 18l10 6 14 4-3 24-8 22-13 10-13-10-8-22-3-24 14-4Z" fill="#8c352b" ${o}/>
+   <path d="M50 18l10 6 14 4-3 24-8 22-13 10Z" fill="#6e271f" opacity=".65"/>
+   <path d="M40 24l4 10M60 24l-4 10M50 22v12" stroke="#4d1a14" stroke-width="2" fill="none"/>
+   <path d="M28 44l16-5-2 8-13 2Z" fill="#2a130f"/><path d="M72 44L56 39l2 8 13 2Z" fill="#2a130f"/>
+   <path d="M31 47l11-2-3 6-8-1Z" fill="#ffcf3f"/><path d="M69 47l-11-2 3 6 8-1Z" fill="#ffcf3f"/>
+   <circle cx="37" cy="47" r="2.4" fill="#c40000"/><circle cx="63" cy="47" r="2.4" fill="#c40000"/>
+   <path d="M46 58l4-5 4 5M42 63q8 4 16 0" stroke="#3d1712" stroke-width="2.4" fill="none"/>
+   <path d="M34 66q16 12 32 0l-5 13q-11 6-22 0Z" fill="#300d0d" ${o}/>
+   <path d="M38 68l4 12 5-11M62 68l-4 12-5-11" fill="#efe3c2" ${o}/>
+   <path d="M45 79l3-7 4 7M55 79l-3-7-4 7" fill="#d9c9a3"/>
+   <path d="M28 56l8 7M72 56l-8 7" stroke="#e08a72" stroke-width="1.8"/>
+   <path d="M18 92l8-14 6 12M82 92l-8-14-6 12" fill="#5c231c" ${o}/>`,
+  // 1 荒原狼
+  `<path d="M26 34L18 6l24 16ZM74 34l8-28-24 16Z" fill="#4c443c" ${o}/>
+   <path d="M27 28l-4-14 13 9ZM73 28l4-14-13 9Z" fill="#7a2e2e"/>
+   <path d="M50 20l18 8 10 20-10 8 6 12-14-4-10 14-10-14-14 4 6-12-10-8 10-20Z" fill="#5d5348" ${o}/>
+   <path d="M50 20l18 8 10 20-10 8 6 12-14-4-10 14Z" fill="#463d34" opacity=".7"/>
+   <path d="M34 30l6 10M66 30l-6 10M42 24l3 9M58 24l-3 9" stroke="#332b24" stroke-width="2"/>
+   <path d="M27 45l16-6-1 8-14 3ZM73 45L57 39l1 8 14 3Z" fill="#241d17"/>
+   <path d="M31 48l10-3-2 6-8-1ZM69 48l-10-3 2 6 8-1Z" fill="#ffb020"/>
+   <circle cx="37" cy="48" r="2.2" fill="#140d06"/><circle cx="63" cy="48" r="2.2" fill="#140d06"/>
+   <path d="M36 62q14-8 28 0l-4 12q-10 5-20 0Z" fill="#8a7a68" ${o}/>
+   <path d="M43 60q7-5 14 0l-3 7h-8Z" fill="#1c1512"/>
+   <path d="M34 72q16 12 32 0l-6 14q-10 5-20 0Z" fill="#3a0f12" ${o}/>
+   <path d="M38 74l4 12 5-11M62 74l-4 12-5-11" fill="#f2ead2" ${o}/>
+   <path d="M46 84q4-6 8 0l-4 6Z" fill="#a83a44"/>
+   <path d="M24 54l10 8M28 50l8 10" stroke="#c9b8a0" stroke-width="1.8"/>`,
+  // 2 影蛛
+  `<g fill="none" stroke="#241a2e" stroke-width="6" stroke-linecap="round">
+    <path d="M36 46L14 30 4 44"/><path d="M34 58L10 56 2 72"/><path d="M36 70L16 84 8 96"/>
+    <path d="M64 46l22-16 10 14"/><path d="M66 58l24-2 8 16"/><path d="M64 70l20 14 8 12"/></g>
+   <g fill="none" stroke="#4a3560" stroke-width="2"><path d="M36 46L14 30M64 46l22-16M34 58H10M66 58h24"/></g>
+   <ellipse cx="50" cy="72" rx="25" ry="22" fill="#3a2948" ${o}/>
+   <path d="M50 54l7 12-7 16-7-16Z" fill="#a31621" opacity=".9"/>
+   <path d="M34 64q16 8 32 0M36 80q14 7 28 0" stroke="#1d1428" stroke-width="2.4" fill="none"/>
+   <ellipse cx="50" cy="44" rx="19" ry="17" fill="#2c1e3a" ${o}/>
+   <path d="M38 32l4 8M50 29v9M62 32l-4 8" stroke="#120c1a" stroke-width="2.4"/>
+   <circle cx="40" cy="43" r="4" fill="#ff2233"/><circle cx="60" cy="43" r="4" fill="#ff2233"/>
+   <circle cx="46" cy="37" r="2.4" fill="#ff5566"/><circle cx="54" cy="37" r="2.4" fill="#ff5566"/>
+   <circle cx="34" cy="50" r="2" fill="#ff2233"/><circle cx="66" cy="50" r="2" fill="#ff2233"/>
+   <path d="M40 56q-3 12 5 16l2-13M60 56q3 12-5 16l-2-13" fill="#d8cdb4" ${o}/>
+   <path d="M44 58q6 4 12 0" stroke="#0f0a16" stroke-width="3" fill="none"/>`,
+  // 3 骸骨王
+  `<path d="M28 34Q8 30 12 8q14 10 22 18ZM72 34q20-4 16-26-14 10-22 18Z" fill="#8a7a5c" ${o}/>
+   <path d="M50 14q24 0 26 24 1 16-10 24v14H34V62Q23 54 24 38q2-24 26-24Z" fill="#cfc2a4" ${o}/>
+   <path d="M50 14q24 0 26 24 1 16-10 24v14H50Z" fill="#a99a7c" opacity=".65"/>
+   <path d="M38 18l5 12-7 6M64 22l-6 9 8 5" stroke="#6e6046" stroke-width="2" fill="none"/>
+   <ellipse cx="37" cy="44" rx="9" ry="11" fill="#120e0a"/><ellipse cx="63" cy="44" rx="9" ry="11" fill="#120e0a"/>
+   <circle cx="37" cy="45" r="3.2" fill="#ff2d2d"/><circle cx="63" cy="45" r="3.2" fill="#ff2d2d"/>
+   <path d="M50 50l6 12H44Z" fill="#241b12"/>
+   <path d="M34 68h32M38 68v9M46 68v10M54 68v10M62 68v9" stroke="#5c4f38" stroke-width="2.6"/>
+   <path d="M28 84q22 10 44 0M32 93q18 8 36 0" stroke="#b7a888" stroke-width="5" fill="none" stroke-linecap="round"/>
+   <path d="M50 80v18" stroke="#8a7a5c" stroke-width="5"/>
+   <path d="M30 56l-8 8M70 56l8 8" stroke="#6e6046" stroke-width="2"/>`,
+  // 4 毒龍
+  `<path d="M34 30Q14 22 16 2q16 10 26 20ZM66 30q20-8 18-28-16 10-26 20Z" fill="#d8c9a3" ${o}/>
+   <path d="M24 44L4 34l6 24ZM76 44l20-10-6 24Z" fill="#274d3a" ${o}/>
+   <path d="M50 16l16 10 12 22-12 10 8 16-16-6-8 14-8-14-16 6 8-16-12-10 12-22Z" fill="#2f6b4c" ${o}/>
+   <path d="M50 16l16 10 12 22-12 10 8 16-16-6-8 14Z" fill="#214f38" opacity=".7"/>
+   <path d="M36 30q6 6 12 2M52 32q6 4 12-2M34 40q7 6 14 2M52 42q7 4 14-2" stroke="#173d29" stroke-width="2.2" fill="none"/>
+   <path d="M27 47l17-7-2 9-14 3ZM73 47L56 40l2 9 14 3Z" fill="#12291c"/>
+   <path d="M31 50l11-3-3 7-8-2ZM69 50l-11-3 3 7 8-2Z" fill="#ffe14d"/>
+   <path d="M37 48v6M63 48v6" stroke="#100c06" stroke-width="2.6"/>
+   <path d="M38 64q12-7 24 0l-3 9H41Z" fill="#3d8560" ${o}/>
+   <circle cx="45" cy="63" r="2.4" fill="#10241a"/><circle cx="55" cy="63" r="2.4" fill="#10241a"/>
+   <path d="M36 74q14 11 28 0l-5 13q-9 5-18 0Z" fill="#2c0d10" ${o}/>
+   <path d="M40 76l4 11 5-10M60 76l-4 11-5-10" fill="#f4ecd4" ${o}/>
+   <path d="M46 85q4-6 8 0l-4 7Z" fill="#b03a48"/>
+   <path d="M28 58q-10 2-14-6M72 58q10 2 14-6" stroke="#9fd8b8" stroke-width="2.4" fill="none" opacity=".8"/>`,
+  // 5 眼鏡蛇
+  `<path d="M50 8q30 8 32 38 1 26-16 38H34Q17 72 18 46 20 16 50 8Z" fill="#4c5a2e" ${o}/>
+   <path d="M50 8q30 8 32 38 1 26-16 38H50Z" fill="#39451f" opacity=".7"/>
+   <path d="M30 30q20-12 40 0M27 48q23-12 46 0M31 66q19-10 38 0" stroke="#2a3318" stroke-width="2.4" fill="none"/>
+   <ellipse cx="34" cy="42" rx="7" ry="12" fill="#202812" opacity=".8"/><ellipse cx="66" cy="42" rx="7" ry="12" fill="#202812" opacity=".8"/>
+   <path d="M50 24l13 10 5 20-8 16H40l-8-16 5-20Z" fill="#66753a" ${o}/>
+   <path d="M34 44l13-5-1 8-11 2ZM66 44L53 39l1 8 11 2Z" fill="#1c2410"/>
+   <path d="M37 47l9-2-2 6-7-2ZM63 47l-9-2 2 6 7-2Z" fill="#ffd23f"/>
+   <path d="M41 46v5M59 46v5" stroke="#0c0f06" stroke-width="2.4"/>
+   <path d="M40 62q10 8 20 0l-4 12q-6 4-12 0Z" fill="#2c0d10" ${o}/>
+   <path d="M43 64l3 10 4-9M57 64l-3 10-4-9" fill="#f4ecd4" ${o}/>
+   <path d="M50 74v10M50 84l-7 8M50 84l7 8" stroke="#c22e3e" stroke-width="3" fill="none" stroke-linecap="round"/>
+   <path d="M22 92q28-10 56 0" stroke="#39451f" stroke-width="7" fill="none" stroke-linecap="round"/>`
+  ];
+  const kk=((kind%6)+6)%6, sc=(kk===1||kk===5)?1.3:1;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" style="transform:scale(${sc})"><ellipse cx="50" cy="94" rx="30" ry="6" fill="#000" opacity=".28"/>${bodies[kk]}</svg>`;
+}
 const zoneName = z => ZONES[(z-1)%ZONES.length] + (z>ZONES.length ? "・"+(Math.floor((z-1)/ZONES.length)+1)+"週目" : "");
 const zoneLvReq = z => Math.min(LV_MAX, 1+(z-1)*3);          // 第 z 區建議等級
 const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,2.35)); // 放置節奏：前期幾分鐘一級、後期約 2 小時一級，滿級約 30~40 小時
@@ -302,7 +395,7 @@ App.registerGame({
             spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
             m.classList.add("die");
             later(()=>{ mobHp[i]=monHp(st.zone); const sp=m.querySelector("span");
-              if(sp)sp.textContent=MONSTERS[(st.zone+i+localKills)%MONSTERS.length];
+              if(sp)sp.innerHTML=monsterSvg(st.zone+i+localKills);
               const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
               m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn"); },560);
           }
@@ -332,19 +425,19 @@ App.registerGame({
       if(!alive) return;
       const s=statsOf(st), ks=killSeconds(st);
       const expPct = st.lv<LV_MAX ? Math.min(100, st.exp/expNeed(st.lv)*100) : Math.min(100, st.paragonExp/paragonNeed(st.paragon)*100);
-      const mon = MONSTERS[(st.zone+monIdx)%MONSTERS.length];
       let body="";
       if(tab==="battle"){
         seasonTouch(st);
         const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
         const tcur=Math.min(seasonProgress(st,task),task.goal);
         const mobs=MOB_POS.map(([x,y],i)=>{ const sc=.72+((i*37)%40)/100, z=3;
-          return `<div class="dgMob" data-i="${i}" data-x="${x}" data-y="${y}" style="left:${x}%;top:${y}%;z-index:${z};--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${MONSTERS[(st.zone+i)%MONSTERS.length]}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/monHp(st.zone)*100)}%"></i></div></div>`; }).join("");
+          return `<div class="dgMob" data-i="${i}" data-x="${x}" data-y="${y}" style="left:${x}%;top:${y}%;z-index:${z};--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.zone+i)}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/monHp(st.zone)*100)}%"></i></div></div>`; }).join("");
         body = `<div class="dgStage full" id="dgStage">${stageBg(st.zone)}
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
               <div><b>${esc(myName())}</b><small>Lv.${st.lv}${st.paragon?"・巔峰"+st.paragon:""}</small>
-              <div class="dgHudExp"><i style="width:${expPct}%"></i></div></div></div>
+              <div class="dgHudExp"><i style="width:${expPct}%"></i></div>
+              <div class="dgHudPower">⚔️ 戰力 <b>${fmt(s.power)}</b></div></div></div>
             <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
           </div>
           <div class="dgStagePillC">⚔️ ${st.zone}. ${esc(zoneName(st.zone))} ${st.zone*20}關卡</div>

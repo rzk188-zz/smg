@@ -6644,16 +6644,20 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgHudMe b{display:block;font-size:14px}.dgHudMe small{font-size:11.5px;color:#ffe9a8;font-weight:700}
 .dgHudExp{width:104px;height:7px;background:rgba(0,0,0,.55);border-radius:5px;overflow:hidden;margin-top:3px}
 .dgHudExp i{display:block;height:100%;background:linear-gradient(90deg,#57d977,#ffd24b)}
+.dgHudPower{display:inline-block;margin-top:4px;background:rgba(10,16,18,.78);border:1px solid rgba(255,210,75,.75);color:#ffe9a8;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:800;line-height:1.35}
+.dgHudPower b{display:inline;font-size:13.5px;color:#ffd24b}
 .dgHudCurr{display:flex;gap:6px}
 .dgHudCurr span{background:rgba(10,16,18,.72);border:1px solid rgba(255,210,75,.6);color:#ffd24b;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}
-.dgStagePillC{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(90,16,24,.85);border:1px solid #ff8a6b;color:#ffe9c4;border-radius:8px;padding:4px 14px;font-size:13px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none}
+.dgStagePillC{position:absolute;top:98px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(90,16,24,.85);border:1px solid #ff8a6b;color:#ffe9c4;border-radius:8px;padding:4px 14px;font-size:13px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none}
 .dgMob{position:absolute;transform:translate(-50%,-50%) scale(var(--ms,1));text-align:center;animation:dgMobBob 1.3s ease-in-out infinite alternate}
-.dgMob>span{font-size:52px;line-height:1;display:block;filter:drop-shadow(0 6px 5px rgba(0,0,0,.45))}
+.dgMob>span{line-height:1;display:block;filter:drop-shadow(0 7px 5px rgba(0,0,0,.5))}
+.dgMob>span svg{width:80px;height:80px;display:block}
 .dgMobHp{width:46px;height:6px;background:rgba(0,0,0,.55);border-radius:4px;overflow:hidden;margin:2px auto 0}
 .dgMobHp i{display:block;height:100%;background:linear-gradient(90deg,#ff4d6d,#ffb020);transition:width .2s}
 @keyframes dgMobBob{from{margin-top:0}to{margin-top:-8px}}
 .dgMob.hit>span{animation:dgHit .34s ease}
 .dgMob.die>span{animation:dgDie .5s ease forwards}
+.dgMob.die .dgMobHp{opacity:0}
 .dgMob.spawn>span{animation:dgSpawn .42s ease}
 .dgAura{position:absolute;left:50%;top:56%;width:190px;height:64px;margin:-32px 0 0 -95px;border-radius:50%;z-index:4;pointer-events:none;
   border:5px solid rgba(255,210,75,.9);box-shadow:0 0 26px #ffb020,inset 0 0 26px rgba(255,176,32,.8);animation:dgAuraSpin 5s linear infinite}
@@ -6693,7 +6697,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   background:linear-gradient(145deg,#c77dff,#5a2d9e);border:2px solid #e3c8ff;border-radius:8px;font-size:17px;box-shadow:0 0 18px #a05cff}
 .dgNavGem{line-height:1}
 .dgBattleHint{padding:10px 14px}
-@media (max-width:430px){.dgStage.full{min-height:540px}.dgMob>span{font-size:44px}.dgSkillBar.hex .dgSkillSlot{width:52px;height:58px}.dgCutin b{font-size:22px}}
+@media (max-width:430px){.dgStage.full{min-height:540px}.dgMob>span svg{width:68px;height:68px}.dgSkillBar.hex .dgSkillSlot{width:52px;height:58px}.dgCutin b{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.dgMob,.dgAura,.dgCutin,.dgXSlash{animation:none}}
 .dgStage.full .dgFx{z-index:10}
 .dgNavGemWrap{position:relative;width:52px;flex:0 0 52px}
