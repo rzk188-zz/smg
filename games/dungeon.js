@@ -145,7 +145,7 @@ function areaOf(stage){ let start=1;
   return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
 const effOf = stage => 1+(stage-1)/25;              // 怪物強度換算（舊5區≈100關）
 const isBossStage = stage => stage%10===0;
-const stageQuota = stage => isBossStage(stage)?10:15; // 過關要殺的怪數（BOSS關較少但獎勵大）
+const stageQuota = stage => 30; // 每一關都要擊殺 30 隻才進下一關（關卡牌最後顯示 0/30）
 const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/12));
 const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
 const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
@@ -218,15 +218,6 @@ const WEEKLY_TASKS = [
   {k:"train", n:"訓練 100 級", goal:100, gold:30000, tickets:3},
   {k:"stage", n:"推進 20 關", goal:20, gold:40000, tickets:5},
 ];
-// 重複任務：沒有重置時間，完成領取後自動進入下一輪，溢出的進度保留（例：殺 2,500 隻可領 2 次還剩 500）
-const REPEAT_TASKS = [
-  {k:"kills", n:"擊殺怪物 1,000 隻", goal:1000, gold:5000, tickets:2},
-  {k:"loot", n:"拾取裝備 20 件", goal:20, gold:3000, tickets:1},
-  {k:"salvage", n:"分解裝備 20 件", goal:20, gold:3000, tickets:1},
-  {k:"summon", n:"技能召喚 10 次", goal:10, gold:0, tickets:2},
-  {k:"train", n:"訓練 50 級", goal:50, gold:5000, tickets:2},
-  {k:"stage", n:"推進 10 關", goal:10, gold:8000, tickets:3},
-];
 function weekKey(){ const d=new Date(Date.now()+8*3600e3); const day=(d.getUTCDay()+6)%7;
   d.setUTCDate(d.getUTCDate()-day); return d.toISOString().slice(0,10); } // 本週一（台灣）
 const questMetrics = st => ({ kills:st.kills|0, loot:st.loot|0, salvage:st.salvage|0,
@@ -281,14 +272,21 @@ function norm(st){
       ? { key, base:old.base, claimed:(old.claimed&&typeof old.claimed==="object")?old.claimed:{} }
       : { key, base:{...qMetrics}, claimed:{} }; // 跨日/跨週自動重置，進度從現在開始算
   });
-  // 重複任務進度基準：第一次看到就從現在開始算，領取時基準往前推一個目標（溢出保留）
-  quest.repeat = (qRaw.repeat && qRaw.repeat.base && typeof qRaw.repeat.base==="object")
-    ? { base:qRaw.repeat.base, claimed:{} } : { base:{...qMetrics}, claimed:{} };
   const skills={};
   if(st.skills && typeof st.skills==="object") SKILL_POOL.forEach(sk=>{
     const v=Math.max(0,Math.min(10, st.skills[sk.k]|0)); if(v) skills[sk.k]=v; });
   if(!Object.keys(skills).length) skills.whirl=1;
-  return { v:6, train, skills,
+  // 圖鑑：怪物（6 種 x 3 變體，狩獵場上都會遇到）、技能（擁有就解鎖）、裝備（撿過就記錄最高稀有度，分解也不消失）
+  const dexRaw = st.dex && typeof st.dex==="object" ? st.dex : {};
+  const dex = { mon:{}, skill:{}, equip:{} };
+  MONSTERS.forEach((_,k)=>{ for(let v=0;v<3;v++) dex.mon[k+":"+v]=1; });
+  Object.keys(skills).forEach(k=>dex.skill[k]=skills[k]);
+  const seedDexItem = it=>{ if(!it)return; const key=dexItemKey(it);
+    dex.equip[key]=Math.max(dex.equip[key]==null?-1:dex.equip[key], it.rar); };
+  if(dexRaw.equip && typeof dexRaw.equip==="object") Object.entries(dexRaw.equip).forEach(([k,v])=>{
+    if(/^(weapon|helm|armor|boots|ring|amulet):[0-5]$/.test(k)) dex.equip[k]=Math.max(0,Math.min(4,v|0)); });
+  Object.values(equip).forEach(seedDexItem); inv.forEach(seedDexItem);
+  return { v:6, train, skills, dex,
     skillEq: skills[st.skillEq] ? st.skillEq : "whirl",
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
@@ -317,6 +315,7 @@ function itemName(it){
   const s = SLOT_BY[it.slot], tier = Math.min(s.names.length-1, Math.floor(it.ilvl/12));
   return (PREFIX[it.rar]?PREFIX[it.rar]+"・":"") + s.names[tier];
 }
+function dexItemKey(it){ return it.slot+":"+Math.min(5,Math.floor(it.ilvl/12)); }
 function statsOf(st){
   // 自己的貓：基礎攻擊/生命隨狩獵等級成長，再加身上裝備
   let atk=16+st.lv*8, hp=140+st.lv*55, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
@@ -424,6 +423,8 @@ function applySettle(st, out){
   if(st.lv>=LV_MAX) st.exp = 0;
   out.items.forEach(it=>{
     st.loot++;
+    st.dex=st.dex||{mon:{},skill:{},equip:{}}; st.dex.equip=st.dex.equip||{};
+    const dk=dexItemKey(it); st.dex.equip[dk]=Math.max(st.dex.equip[dk]==null?-1:st.dex.equip[dk], it.rar);
     if(st.autoSalvage>=0 && it.rar<=st.autoSalvage){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
     if(st.inv.length>=INV_MAX){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
     st.inv.push(it);
@@ -453,7 +454,7 @@ const dungeonGame = {
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
     let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
-    let stagePick=false, pickArea=0, pickStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
+    let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
     function killSfx(big){
@@ -615,7 +616,10 @@ const dungeonGame = {
       const g=el.querySelector("#dgHudGold"); if(g)g.textContent="🪙 "+Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
       const sp=el.querySelector("#dgStagePillTxt");
       if(sp){ const sim={...st}; advanceStages(sim,Math.floor(pendKills),{});
-        sp.textContent=`⚔️ 第${areaOf(sim.stage).idx}區 ${areaOf(sim.stage).name}・${sim.stage}關${isBossStage(sim.stage)?" 👹BOSS":""}・${Math.min(sim.stageKills||0,stageQuota(sim.stage))}/${stageQuota(sim.stage)} `; }
+        sp.textContent=`⚔️ 第${areaOf(sim.stage).idx}區 ${areaOf(sim.stage).name}・${sim.stage}關${isBossStage(sim.stage)?" 👹BOSS":""} `;
+        const sk2=el.querySelector("#dgStageKillTxt");
+        if(sk2) sk2.textContent=`👹 ${Math.min(sim.stageKills||0,stageQuota(sim.stage))}/${stageQuota(sim.stage)}`;
+        if(sim.stage>st.stage && sim.stage>lastAnimStage) showStageAnim(st.stage,sim.stage,false); }
       const t=el.querySelector("#dgHudExpTxt");
       if(t)t.textContent=d.lv<LV_MAX?`Lv.${d.lv}・⭐ ${fmt(d.exp)}/${fmt(expNeed(d.lv))}`:`Lv.${d.lv}・滿級`;
       const bar=el.querySelector("#dgHudExpBar");
@@ -843,6 +847,29 @@ const dungeonGame = {
       }, skill||ult?200:150);
     }
 
+    // 前往下一關／切換關卡動畫：全屏掃光＋貓衝刺＋關卡號跳轉（自動進關與手動移動都播）
+    function showStageAnim(from,to,manual){
+      if(!alive || from===to) return;
+      lastAnimStage=Math.max(lastAnimStage,to);
+      stageAnim={from,to,manual:!!manual};
+      if(tab==="battle") render();
+      later(()=>{ stageAnim=null; if(alive&&tab==="battle") render(); }, manual?2100:1900);
+      try{ SFX.boom&&SFX.boom(false); SFX.tone&&SFX.tone(520,.28,{to:1040,vol:.16,type:"triangle",lp:3200,delay:.12}); }catch(e){}
+    }
+    function stageAnimHtml(){
+      if(!stageAnim) return "";
+      const a=areaOf(stageAnim.to), boss=isBossStage(stageAnim.to);
+      return `<div class="dgStageAnim" aria-hidden="true">
+        <div class="dgStageAnimLines">${"<i></i>".repeat(9)}</div>
+        <div class="dgStageAnimCat">${myFace("happy")}</div>
+        <div class="dgStageAnimBanner">
+          <small>${stageAnim.manual?"🗼 關卡移動":"⚔️ 前往下一關"}</small>
+          <b><span class="from">${stageAnim.from}關</span><em>➜</em><span class="to">${stageAnim.to}關</span></b>
+          <p>第${a.idx}區 ${esc(a.name)}${boss?"・👹 BOSS關":""}・擊殺 0/${stageQuota(stageAnim.to)}</p>
+        </div>
+        <div class="dgStageAnimDots">${"<i></i>".repeat(5)}</div>
+      </div>`;
+    }
     // 塔樓選關介面：點狩獵頁關卡牌開啟；左右箭頭切區、點塔樓樓層選關、基礎/BOSS獎勵、關卡移動前往、最高關卡一鍵跳
     function stagePickHtml(){
       const maxSt=st.maxStage||st.stage;
@@ -869,7 +896,7 @@ const dungeonGame = {
               <b>${f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("")}
         </div></div>
         <div class="dgTowerInfo">
-          <div class="dgTowerReward"><small>基礎獎勵（每隻）</small>
+          <div class="dgTowerReward"><small>基礎獎勵（每隻）・過關擊殺 0/${stageQuota(sel)}</small>
             <span>🪙 ${fmt(monGold(eff))}</span><span>⭐ ${fmt(monExp(eff))}</span><span>🎒 裝備</span></div>
           <div class="dgTowerReward boss"><small>BOSS 通關獎勵${boss?"":"（每10關）"}</small>
             <span>🪙 ${fmt(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
@@ -914,9 +941,9 @@ const dungeonGame = {
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
-          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)} </span><span class="dgStageBtnHint">🗼 選關</span></button>
+          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 選關</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)}</span></button>
           <div class="dgFx" id="dgFx"></div>
-          ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}
+          ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
@@ -994,15 +1021,52 @@ const dungeonGame = {
           <p class="dgHint">${resetTxt}</p>
           ${tasks.map(t=>{ const cur=questProgress(st,scope,t), done=cur>=t.goal,
               claimed=!!(st.quest[scope]&&st.quest[scope].claimed&&st.quest[scope].claimed[t.k]);
-            const times = scope==="repeat" ? Math.floor(cur/t.goal) : 0;
-            return `<div class="dgTask"><div><b>${scope==="repeat"?"[重複] ":""}${esc(t.n)}</b>
-              <small>${fmt(scope==="repeat"?cur:Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
+            return `<div class="dgTask"><div><b>${esc(t.n)}</b>
+              <small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
               <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
-              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?(times>1?`領取（${times} 次）`:"領取"):"未完成"}</button></div>`; }).join("")}
+              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
           </div>`;
         body = questSection("📅 每日任務","day",DAILY_TASKS,"每天台灣時間 00:00 重置，獎勵金幣＋召喚券。")
-          + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。")
-          + questSection("🔁 重複任務","repeat",REPEAT_TASKS,"沒有重置時間：完成領取後自動進入下一輪，溢出的進度會保留。");
+          + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。");
+      } else if(tab==="dex"){
+        const monDesc=["彎角獠牙，臉上有傷疤","豎耳利齒，荒原獵手","八腳多眼，毒牙滴液","裂紋頭骨，發光眼窩","龍角鱗片，口吐毒煙","膨脹蛇頸，蛇信嘶嘶"];
+        const varName=["","・皇冠","・暗翼"];
+        const monCards=MONSTERS.map((n,k)=>[0,1,2].map(v=>({n:n+varName[v],k,v,desc:monDesc[k]}))).flat();
+        const skillOwned=SKILL_POOL.filter(sk=>skillLvOf(st,sk.k)>0).length;
+        const equipCards=SLOTS.map(sl=>sl.names.map((n,tier)=>({sl,n,tier,key:sl.k+":"+tier,
+          rar:st.dex&&st.dex.equip?st.dex.equip[sl.k+":"+tier]:undefined}))).flat();
+        const equipOwned=equipCards.filter(c=>c.rar!=null).length;
+        const areaCards=AREAS.map((a,i)=>({idx:i+1,name:a[0],start:i?AREAS[i-1][1]+1:1,end:a[1]}));
+        const areaOwned=areaCards.filter(a=>(st.maxStage||st.stage)>=a.start).length;
+        const total=monCards.length+SKILL_POOL.length+equipCards.length+areaCards.length;
+        const got=monCards.length+skillOwned+equipOwned+areaOwned;
+        const dexBtn=(k,n)=>`<button data-dexfilter="${k}" class="${dexFilter===k?"on":""}">${n}</button>`;
+        const gradeC={B:"#5aa9e6",A:"#c77dff",S:"#ffb020"};
+        body=`<div class="dgDex">
+          <div class="dgDexSign"><b>📖 喵喵圖鑑</b><small>收集 ${got}／${total}・${Math.round(got/total*100)}%</small>
+            <div class="dgDexBar"><i style="width:${got/total*100}%"></i></div></div>
+          <div class="dgDexFilter">${dexBtn("all","全部")}${dexBtn("mon",`👹 怪物 ${monCards.length}/${monCards.length}`)}${dexBtn("skill",`✨ 技能 ${skillOwned}/${SKILL_POOL.length}`)}${dexBtn("equip",`🎒 裝備 ${equipOwned}/${equipCards.length}`)}${dexBtn("area",`🗼 區域 ${areaOwned}/${areaCards.length}`)}</div>
+          ${dexFilter==="all"||dexFilter==="mon"?`<h4 class="dgH">👹 怪物圖鑑</h4><div class="dgDexGrid">
+            ${monCards.map(c=>`<div class="dgDexCard mon"><span class="dgDexMon">${monsterSvg(c.k,c.v)}</span><b>${c.n}</b><small>${c.desc}</small></div>`).join("")}</div>`:""}
+          ${dexFilter==="all"||dexFilter==="skill"?`<h4 class="dgH">✨ 技能圖鑑</h4><div class="dgDexGrid">
+            ${SKILL_POOL.map(sk=>{const lv=skillLvOf(st,sk.k);return `<div class="dgDexCard skill${lv?"":" locked"}" style="--skc:${sk.c}">
+              <i style="background:${gradeC[sk.g]}">${sk.g}</i><span class="dgDexIcon">${lv?sk.icon:"❔"}</span>
+              <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`:""}
+          ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑（撿過就記錄，分解也不消失）</h4>
+            <p class="dgHint">${RAR.map(r=>`<span style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}（框色＝撿過的最高稀有度）</p>
+            <div class="dgDexGrid">${equipCards.map(c=>{const on=c.rar!=null;
+              const fake={slot:c.sl.k,rar:on?c.rar:0,ilvl:Math.max(1,c.tier*12),base:1,aff:[],id:"dex"};
+              return `<div class="dgDexCard equip${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
+              ${c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${on?c.sl.icon:"❔"}</span>`}
+              <b>${on?c.n:"？？？"}</b><small>${c.sl.n}${on?`・最高 ${RAR[c.rar].n}`:"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
+          ${dexFilter==="all"||dexFilter==="area"?`<h4 class="dgH">🗼 區域圖鑑</h4><div class="dgDexAreas">
+            ${areaCards.map(a=>{const on=(st.maxStage||st.stage)>=a.start, cur=areaOf(st.stage).idx===a.idx;
+              return `<div class="dgDexArea${on?"":" locked"}${cur?" cur":""}">
+              <span class="dgDexMon">${monsterSvg(a.idx, a.idx%3)}</span>
+              <div><b>第${a.idx}區 ${on?a.name:"？？？"}${cur?"・目前":""}</b>
+              <small>${a.start}～${a.end} 關${on?"":"・打到 "+a.start+" 關解鎖"}</small></div>
+              <em>${on?"已抵達":"🔒"}</em></div>`;}).join("")}</div>`:""}
+        </div>`;
       } else if(tab==="more"){
         // 訓練階段：預設停在目前可練的最高階段，可用左右箭頭回看已解鎖階段
         let curStage=1; TRAIN_STAGES.forEach((sg,i)=>{ if(trainUnlocked(st,i+1)) curStage=i+1; });
@@ -1054,7 +1118,7 @@ const dungeonGame = {
           </div></div>
 `;
       }
-      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["summon","✨","召喚"],["task","📋","任務"],["more","👑","升級"]]
+      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
       el.innerHTML = tab==="battle"
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
@@ -1089,6 +1153,7 @@ const dungeonGame = {
     }
     async function settle(reason){
       if(settling || !loaded) return; settling=true;
+      const prevStage=st.stage;
       const op = "dg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let done=null;
@@ -1143,12 +1208,22 @@ const dungeonGame = {
             if(ns3) st=norm(ns3); }
           done.tickets=gain;
         }
+        if(done && done.items && done.items.length){ // 伺服器掉落也記進圖鑑（分解後不消失）
+          const fresh=done.items.map(normItem).filter(Boolean).filter(it=>{
+            const cur=st.dex&&st.dex.equip?st.dex.equip[dexItemKey(it)]:undefined;
+            return cur==null || it.rar>cur; });
+          if(fresh.length){ const ns4=await ctx.update("dungeon", s4=>{ const cur=norm(s4);
+            fresh.forEach(it=>{ const dk=dexItemKey(it);
+              cur.dex.equip[dk]=Math.max(cur.dex.equip[dk]==null?-1:cur.dex.equip[dk], it.rar); });
+            return cur; });
+            if(ns4) st=norm(ns4); } }
         if(done && done.kills>0){
           if(done.sec>=60) lastReport=done; // 不滿 1 分鐘不跳（不要「放置 0 分鐘」）
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; pendGold=0; pendExp=0; pendKills=0; render();
+      if(st.stage!==prevStage && st.stage>lastAnimStage) showStageAnim(prevStage,st.stage,false);
     }
     async function mutate(fn, msg){
       const ns = await ctx.update("dungeon", s=>{ const cur=norm(s);
@@ -1171,6 +1246,7 @@ const dungeonGame = {
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
       if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
         const sc=el.querySelector("#dgTowerScroll"), on=el.querySelector(".dgFloor.on")||el.querySelector(".dgFloor.cur");
@@ -1185,6 +1261,9 @@ const dungeonGame = {
         pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; SFX.tap&&SFX.tap(); render(); }));
       const goStage=async target=>{ stagePick=false; SFX.select&&SFX.select();
+        const dest=Math.max(1,Math.min(st.maxStage||st.stage,target));
+        if(dest!==st.stage){ showStageAnim(st.stage,dest,true);
+          await new Promise(r=>setTimeout(r,850)); if(!alive) return; }
         await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
           cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
           cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
@@ -1279,12 +1358,10 @@ const dungeonGame = {
         skillReadyAt=0; SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-quest]").forEach(b=>b.addEventListener("click",async()=>{
         const [scope,k]=b.dataset.quest.split(":");
-        const t=(scope==="day"?DAILY_TASKS:scope==="week"?WEEKLY_TASKS:REPEAT_TASKS).find(x=>x.k===k); if(!t)return;
+        const t=(scope==="day"?DAILY_TASKS:WEEKLY_TASKS).find(x=>x.k===k); if(!t)return;
         let ok=false;
         await mutate(cur=>{ if(questProgress(cur,scope,t)<t.goal) return false;
-          if(scope==="repeat"){ // 領取後基準往前推一個目標，自動下一輪、溢出保留
-            cur.quest.repeat.base[t.k]=(cur.quest.repeat.base[t.k]|0)+t.goal; }
-          else { if(cur.quest[scope].claimed[k]) return false; cur.quest[scope].claimed[k]=1; }
+          if(cur.quest[scope].claimed[k]) return false; cur.quest[scope].claimed[k]=1;
           cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
         if(ok){ ctx.toast(`任務獎勵：${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); SFX.coin&&SFX.coin(); } }));
     }

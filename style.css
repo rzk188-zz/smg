@@ -7052,3 +7052,76 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   100%{transform:translate(-50%,-50%) scaleX(1.2);opacity:0}}
 .dgDmg.heal{color:#7dff9a}
 @media (prefers-reduced-motion:reduce){.dgSkillCard,.dgTornadoFx,.dgFrostShard,.dgBoltFx,.dgMoonWave,.dgMeteorFx,.dgCloneFx{animation:none}}
+
+/* 喵喵地牢：關卡牌擊殺數 0/30、圖鑑、前往下一關動畫 */
+.dgStageBtn{display:flex;align-items:center;gap:7px;pointer-events:auto;cursor:pointer;font:inherit;max-width:96%}
+.dgStageBtnHint{flex:none;background:#ffd98a;color:#6b2d1a;border-radius:999px;padding:1px 8px;font-size:11.5px}
+.dgStageKill{flex:none;background:#fff3d6;color:#a31621;border:2px solid #ffb020;border-radius:999px;padding:1px 9px;font-size:13px;box-shadow:0 0 10px #ffb02088}
+.dgBottomNav button{padding:4px 5px}
+.dgDexSign{background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #4a2c14;border-radius:12px;color:#fff3d6;text-align:center;padding:12px;margin-bottom:10px;box-shadow:0 4px 0 #4a2c14}
+.dgDexSign b{font-size:22px;display:block}.dgDexSign small{font-weight:800;color:#ffd9a8}
+.dgDexBar{height:10px;background:#2b1c14;border-radius:999px;margin-top:8px;overflow:hidden}
+.dgDexBar i{display:block;height:100%;background:linear-gradient(90deg,#57d977,#ffd24b);border-radius:999px;transition:width .4s}
+.dgDexFilter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.dgDexFilter button{border:2px solid #d8c49a;background:#fff8ec;color:#5a4632;border-radius:999px;padding:7px 11px;font:inherit;font-weight:900;cursor:pointer}
+.dgDexFilter button.on{background:#f06a1a;border-color:#8a4a10;color:#fff}
+.dgDexGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.dgDexCard{position:relative;background:#fff8ec;border:2.5px solid var(--dgc,#d8c49a);border-radius:13px;padding:9px 5px 8px;text-align:center;min-width:0}
+.dgDexCard.skill{border-color:var(--skc)}
+.dgDexCard>i{position:absolute;left:-4px;top:-8px;font-style:normal;font-weight:900;font-size:13px;color:#fff;border-radius:6px;padding:0 6px;text-shadow:0 1px 2px #000}
+.dgDexCard b{display:block;color:#4a3421;font-size:13.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgDexCard small{display:block;color:#8a6f4d;font-weight:700;font-size:11px;line-height:1.35;margin-top:2px}
+.dgDexCard.locked{opacity:.55;filter:grayscale(.7)}
+.dgDexMon{display:block;width:62px;height:62px;margin:0 auto}
+.dgDexMon svg{width:100%;height:100%}
+.dgDexIcon{display:block;font-size:36px;line-height:1.25;filter:drop-shadow(0 3px 5px #0003)}
+.dgDexWeapon{display:block;width:52px;height:52px;margin:0 auto}
+.dgDexWeapon svg{width:100%;height:100%}
+.dgDexAreas{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.dgDexArea{display:flex;align-items:center;gap:11px;background:#fff8ec;border:2.5px solid #d8c49a;border-radius:13px;padding:7px 12px}
+.dgDexArea.cur{border-color:#ffb020;box-shadow:0 0 12px #ffb02066}
+.dgDexArea.locked{opacity:.55;filter:grayscale(.7)}
+.dgDexArea .dgDexMon{width:48px;height:48px;flex:none;margin:0}
+.dgDexArea>div{flex:1;min-width:0}.dgDexArea b{display:block;color:#4a3421}
+.dgDexArea small{color:#8a6f4d;font-weight:700}
+.dgDexArea em{flex:none;font-style:normal;font-weight:900;color:#2ea85c}
+.dgStageAnim{position:absolute;inset:0;z-index:70;pointer-events:none;overflow:hidden;
+  background:linear-gradient(100deg,transparent 0,#123b3a99 18%,#0b2a2acc 50%,#123b3a99 82%,transparent 100%);
+  animation:dgStageAnimBg 1.9s ease forwards}
+@keyframes dgStageAnimBg{0%{opacity:0;transform:translateX(-6%)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateX(5%)}}
+.dgStageAnimLines{position:absolute;inset:0}
+.dgStageAnimLines i{position:absolute;left:-30%;width:55%;height:3px;border-radius:99px;
+  background:linear-gradient(90deg,transparent,#7ae0ff,#fff);opacity:.75;animation:dgStageLine .62s linear infinite}
+.dgStageAnimLines i:nth-child(1){top:12%}.dgStageAnimLines i:nth-child(2){top:22%;animation-delay:.14s}
+.dgStageAnimLines i:nth-child(3){top:33%;animation-delay:.28s}.dgStageAnimLines i:nth-child(4){top:44%;animation-delay:.07s}
+.dgStageAnimLines i:nth-child(5){top:55%;animation-delay:.21s}.dgStageAnimLines i:nth-child(6){top:66%;animation-delay:.35s}
+.dgStageAnimLines i:nth-child(7){top:74%;animation-delay:.1s}.dgStageAnimLines i:nth-child(8){top:83%;animation-delay:.25s}
+.dgStageAnimLines i:nth-child(9){top:91%;animation-delay:.17s}
+@keyframes dgStageLine{from{transform:translateX(0)}to{transform:translateX(260%)}}
+.dgStageAnimCat{position:absolute;left:6%;top:43%;width:104px;height:104px;filter:drop-shadow(0 8px 14px #000a);
+  animation:dgStageCatDash 1.55s cubic-bezier(.2,.8,.3,1) forwards}
+.dgStageAnimCat svg{width:100%;height:100%}
+@keyframes dgStageCatDash{0%{transform:translateX(-90px) translateY(16px) rotate(-5deg)}
+  38%{transform:translateX(34vw) translateY(-16px) rotate(3deg) scale(1.08)}
+  68%{transform:translateX(58vw) translateY(8px) rotate(-2deg)}
+  100%{transform:translateX(96vw) translateY(-8px) rotate(2deg);opacity:.92}}
+.dgStageAnimBanner{position:absolute;left:50%;top:23%;transform:translateX(-50%);text-align:center;color:#fff3d6;
+  background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #ffd98a;border-radius:16px;
+  padding:13px 24px 11px;box-shadow:0 10px 30px #000a,inset 0 2px 0 #ffffff55;white-space:nowrap;
+  animation:dgStageBannerPop .55s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes dgStageBannerPop{0%{transform:translateX(-50%) translateY(-34px) scale(.7);opacity:0}
+  100%{transform:translateX(-50%) translateY(0) scale(1);opacity:1}}
+.dgStageAnimBanner small{display:block;font-weight:900;color:#ffd9a8;letter-spacing:2px}
+.dgStageAnimBanner b{display:flex;align-items:center;gap:12px;justify-content:center;font-size:34px;text-shadow:0 3px 0 #4a2c14}
+.dgStageAnimBanner b .from{opacity:.62;font-size:25px}
+.dgStageAnimBanner b em{font-style:normal;color:#ffd24b;animation:dgStageArrow .5s ease-in-out infinite alternate}
+@keyframes dgStageArrow{from{transform:translateX(-4px)}to{transform:translateX(6px)}}
+.dgStageAnimBanner b .to{color:#ffd24b}
+.dgStageAnimBanner p{margin:2px 0 0;font-weight:900;color:#ffe9c4}
+.dgStageAnimDots{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);display:flex;gap:9px}
+.dgStageAnimDots i{width:11px;height:11px;border-radius:50%;background:#ffd24b;box-shadow:0 0 12px #ffb020;
+  animation:dgStageDot .55s ease-in-out infinite alternate}
+.dgStageAnimDots i:nth-child(2){animation-delay:.1s}.dgStageAnimDots i:nth-child(3){animation-delay:.2s}
+.dgStageAnimDots i:nth-child(4){animation-delay:.3s}.dgStageAnimDots i:nth-child(5){animation-delay:.4s}
+@keyframes dgStageDot{from{transform:translateY(0);opacity:.45}to{transform:translateY(-11px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.dgStageAnim,.dgStageAnimCat,.dgStageAnimBanner,.dgStageAnimLines i,.dgStageAnimDots i{animation:none}}
