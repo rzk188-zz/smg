@@ -6225,11 +6225,70 @@ body[data-theme="night"] .cgLock p{color:#c9cffc!important}
 .cgViewer.isUR .cgViewerBtns button:disabled{opacity:.42}
 .cgViewer.isUR .cgTilt{filter:drop-shadow(0 28px 34px rgba(0,0,0,.68)) drop-shadow(0 0 34px rgba(255,190,40,.72))}
 .cgViewer.isUR.urShinyBg .cgTilt{filter:drop-shadow(0 28px 34px rgba(0,0,0,.68)) drop-shadow(0 0 30px rgba(255,95,158,.55)) drop-shadow(0 0 38px rgba(255,190,40,.72))}
-/* UR 卡牌流光：直接套閃卡全息膜（.holo 五層箔膜/掃光，見上方），只保留黑金底襯托；
-   未擁有的 UR 不亮（lock 不加 holo）。圖鑑/揭曉/檢視/聊天室共用同一卡面。 */
+/* UR 卡牌 I 黑珍珠幻彩：沉黑珍珠底，黑中透紫/青/粉的低調幻彩，跟著手指/傾斜流動；
+   不用彩虹全息膜（太繽紛拉廉價黑金）。未擁有的 UR 不亮。圖鑑/揭曉/檢視/聊天室共用同一卡面。 */
 .cgCard.rarUR:not(.lock){background:
-  radial-gradient(88% 62% at 50% 46%,rgba(255,190,40,.34),rgba(122,84,16,.16) 46%,transparent 72%),
-  linear-gradient(160deg,#33240f,#120e0a 52%,#45300f)}
-.cgCard.rarUR .cgCat{z-index:3;filter:drop-shadow(0 4px 7px rgba(0,0,0,.55)) drop-shadow(0 0 9px rgba(255,190,40,.38))}
+  radial-gradient(90% 62% at 18% 8%,rgba(109,64,200,.20),transparent 58%),
+  radial-gradient(90% 62% at 86% 16%,rgba(32,160,150,.16),transparent 58%),
+  radial-gradient(95% 70% at 50% 108%,rgba(212,160,23,.20),transparent 62%),
+  linear-gradient(160deg,#100d18,#050408 52%,#0d0a14)}
+.cgCard.rarUR .cgCat{z-index:3;filter:drop-shadow(0 4px 7px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(167,139,250,.35))}
 .cgCard.rarUR .cgTop{z-index:6}
+.cgCard.pearl{--px:.5;--py:.5;--hyp:0;border-color:#3b2f4a;
+  box-shadow:0 0 0 1px rgba(212,160,23,.55),0 0 20px rgba(139,92,246,.38),0 0 34px rgba(45,212,191,.18),0 6px 20px rgba(0,0,0,.55)}
+/* 珍珠邊框：紫→青→香檳金的細幻彩圈，色相隨光點緩慢移動 */
+.cgCard.pearl::before{content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;padding:3px;pointer-events:none;
+  background:conic-gradient(from calc(var(--px)*300deg) at var(--mx) var(--my),
+    #d4a017,#8b5cf6,#2dd4bf,#f0abfc,#d4a017);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+  opacity:.9}
+/* 珍珠母層：光點處泛紫青粉暈，越偏離中心幻彩越明顯（真黑珍珠的轉色感） */
+.cgCard.pearl .cgFoil{opacity:calc(.55 + var(--hyp)*.45);
+  background:
+    radial-gradient(115% 88% at var(--mx) var(--my),rgba(216,180,254,.20),rgba(109,64,200,.13) 36%,transparent 64%),
+    radial-gradient(80% 70% at calc(100% - var(--mx)) calc(100% - var(--my)),rgba(45,212,191,.17),transparent 60%),
+    conic-gradient(from calc(140deg + var(--px)*200deg) at var(--mx) var(--my),
+      rgba(66,20,110,.26),rgba(10,66,66,.24),rgba(96,42,12,.20),rgba(58,22,116,.26),rgba(66,20,110,.26));
+  filter:saturate(1.25)}
+/* 珍珠層紋：極細的母貝生長紋，低對比、隨光點反向滑 */
+.cgCard.pearl .cgHolo{mix-blend-mode:soft-light;opacity:calc(.5 + var(--hyp)*.4);
+  background:
+    repeating-linear-gradient(112deg,rgba(196,181,253,.34) 0 5px,rgba(153,246,228,.26) 9px,rgba(240,171,252,.24) 14px,rgba(212,160,23,.22) 20px,rgba(196,181,253,.34) 26px),
+    repeating-radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.13) 0 2px,transparent 2px 11px);
+  background-size:170% 170%,100% 100%;
+  background-position:calc(var(--px)*100%) calc(var(--py)*100%),0 0;
+  animation:cgPearlFlow 6.5s ease-in-out infinite alternate;filter:none}
+@keyframes cgPearlFlow{from{filter:hue-rotate(-10deg) brightness(.96)}to{filter:hue-rotate(16deg) brightness(1.1)}}
+/* 稀疏珍珠微光：比閃卡閃粉少、柔 */
+.cgCard.pearl .cgSparkle{opacity:calc(.45 + var(--hyp)*.4);
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.95) 0 1px,rgba(196,181,253,.6) 1.5px,transparent 2.4px),
+    radial-gradient(circle,rgba(153,246,228,.9) 0 .9px,transparent 2px),
+    radial-gradient(circle,rgba(255,233,184,.9) 0 1.3px,transparent 3px);
+  background-size:67px 73px,97px 89px,149px 131px;
+  background-position:calc(var(--px)*-12px) calc(var(--py)*-12px),17px calc(var(--py)*14px),calc(var(--px)*-20px) 23px;
+  animation:cgTwinkle 2.6s ease-in-out infinite alternate}
+/* 幻彩掃光：寬而柔的紫青光帶緩掃，不洗白貓臉 */
+.cgCard.pearl .cgSheen{mix-blend-mode:screen;opacity:.75;
+  background:linear-gradient(105deg,transparent 34%,rgba(139,92,246,.34) 44%,rgba(255,255,255,.42) 50%,rgba(45,212,191,.34) 56%,transparent 68%);
+  animation:cgSheenSweep 4.6s cubic-bezier(.4,0,.2,1) infinite}
+.cgTilt .cgCard.pearl .cgSheen{animation-duration:3.4s}
+/* 主光暈：跟手指/傾斜走的珍珠柔光 */
+.cgCard.pearl .cgGlare{mix-blend-mode:screen;
+  background:
+    radial-gradient(circle at var(--mx) var(--my),rgba(237,233,255,.55),rgba(196,181,253,.20) 30%,transparent 58%),
+    linear-gradient(calc(115deg + var(--px)*60deg),transparent 32%,rgba(153,246,228,.16) 50%,transparent 68%)}
+.cgCard.pearl .cgCat svg{filter:saturate(1.08) contrast(1.04) drop-shadow(0 3px 6px rgba(0,0,0,.5))}
+/* UR 閃卡版：幻彩加濃＋微光更密，標籤保留 */
+.cgCard.pearlShiny .cgFoil{opacity:calc(.75 + var(--hyp)*.25);filter:saturate(1.55)}
+.cgCard.pearlShiny .cgSparkle{opacity:calc(.7 + var(--hyp)*.3);background-size:43px 47px,67px 61px,101px 89px}
+.cgCard.pearlShiny .cgSheen{opacity:1}
+/* UR 檢視背景同步黑珍珠：紫青暈角＋沉黑，金字保留 */
+.cgViewer.isUR{background-image:
+  radial-gradient(72% 50% at 16% 8%,rgba(109,64,200,.26),transparent 62%),
+  radial-gradient(72% 50% at 86% 14%,rgba(32,160,150,.20),transparent 62%),
+  radial-gradient(75% 52% at 50% 38%,rgba(212,160,23,.30),rgba(60,44,90,.34) 46%,transparent 74%),
+  linear-gradient(180deg,#100c1a 0%,#07060a 48%,#030308 100%)}
+@media (prefers-reduced-motion:reduce){.cgCard.pearl .cgHolo,.cgCard.pearl .cgSparkle,.cgCard.pearl .cgSheen{animation:none}}
 @media (prefers-reduced-motion:reduce){.cgViewer.isUR::before,.cgUrBg::before,.cgUrBg::after{animation:none}}

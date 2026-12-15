@@ -93,7 +93,7 @@ function cardFace(c, o){
         <span class="cgCat">${o.got?o.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
         ${o.isNew?`<span class="cgNewBadge">NEW!</span>`:""}`;
 }
-const cardCls = (c, shiny, got) => `cgCard rar${c.rar}${shiny||(c.rar==="UR"&&got)?" holo":""}${got?"":" lock"}`;
+const cardCls = (c, shiny, got) => `cgCard rar${c.rar}${c.rar==="UR"&&got?" pearl"+(shiny?" pearlShiny":""):shiny?" holo":""}${got?"":" lock"}`;
 const cardStyle = c => `--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}`;
 // 聊天室裡的卡牌訊息：完整卡面（含閃卡全息膜）＋卡片下方名稱說明；找不到卡回空字串，聊天退回文字 body
 window.CardGachaChatHtml = (id, shiny, spriteFn, escFn) => {
@@ -244,7 +244,7 @@ App.registerGame({
         } });
       bindViewer();
       // 全息膜跟著手指/滑鼠跑
-      el.querySelectorAll(".cgCard.holo").forEach(card=>{
+      el.querySelectorAll(".cgCard.holo,.cgCard.pearl").forEach(card=>{
         let raf=0, lastE=null;
         const paint=()=>{ raf=0; if(!lastE) return; const e=lastE, r=card.getBoundingClientRect();
           const px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)), py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
