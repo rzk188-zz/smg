@@ -1,7 +1,8 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
-// 收藏每個人自己一份（game_state「cardgacha:<uid>」），不共用；貓幣仍用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw_personal（update_144，扣幣/機率/保底/防重送都在伺服器）；
-// SQL 還沒部署時退回個人存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
+// 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
+// 抽卡優先走伺服器 RPC card_gacha_draw（update_145，扣幣/機率/保底/防重送都在伺服器）；
+// SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
+// 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
 (function(){
 const RAR = { N:{n:"普通",c:"#9aa3ad",bg:"linear-gradient(160deg,#fdfbf7,#eef0f2)"},
@@ -73,7 +74,7 @@ App.registerGame({
   mount(el, ctx){
     const { esc, SFX } = ctx;
     let alive=true, busy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, viewer=null, serverMode=null;
-    const MYKEY = "cardgacha:" + ctx.me.uid; // 每個人自己的收藏，不共用
+    const MYKEY = "cardgacha"; // 小窩共用收藏
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ownedN = id => { const o=st.owned[id]; return o?Math.max(0,o.n|0):0; };
     const shinyN = id => { const o=st.owned[id]; return o?Math.max(0,o.shiny|0):0; };
@@ -109,7 +110,7 @@ App.registerGame({
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
-        <p class="cgNote">收藏每個人自己一份、不共用，單人／雙人都能抽。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。${serverMode===false?"<br>（伺服器抽卡尚未部署，先用個人存檔）":""}</p>
+        <p class="cgNote">收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。${serverMode===false?"<br>（伺服器抽卡尚未部署，先用共用存檔）":""}</p>
         ${reveal?`<div class="cgReveal ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
@@ -227,10 +228,10 @@ App.registerGame({
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let result=null;
-        // 1) 伺服器抽卡（部署 update_143 後）
+        // 1) 伺服器抽卡（部署 update_145 後）
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("card_gacha_draw_personal",{p_count:count,p_free:free,p_op:op});
+            const r = await ctx.rpc("card_gacha_draw",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
             else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; render(); return; }
@@ -238,7 +239,7 @@ App.registerGame({
             else if(j && j.err) throw new Error(j.err);
           }catch(e){
             const m=String(e&&e.message||e);
-            if(/card_gacha_draw_personal|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; // SQL 未部署 → 備援
+            if(/card_gacha_draw|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; // SQL 未部署 → 備援
             else throw e;
           }
         }
@@ -247,7 +248,7 @@ App.registerGame({
           st=norm(result.state); if(typeof result.coins==="number"){coins=result.coins; petLoaded=true;}
           reveal=(result.cards||[]).map(x=>({id:x.id,rar:x.rar,shiny:!!x.shiny,isNew:x.isNew!=null?!!x.isNew:!(before[x.id]>0)}));
         } else {
-          // 2) 個人存檔備援：先扣幣（log 記 op 防重扣），再發卡（ops 防重送）；發卡失敗退幣
+          // 2) 共用存檔備援：先扣幣（log 記 op 防重扣），再發卡（ops 防重送）；發卡失敗退幣
           if(!free){
             let paid=false, already=false;
             const nsPet = await ctx.update("pet", s=>{ s=s&&typeof s==="object"?s:{v:2,cats:[]};
@@ -285,7 +286,25 @@ App.registerGame({
       }catch(e){ busy=false; ctx.toast("抽卡失敗，請再試一次（沒有扣貓幣）"); render(); }
     }
     let off1=null, off2=null;
+    async function mergePersonal(){
+      // 個人收藏期間抽到的卡併回共用：shared ops 記 merge:<uid>，只併一次、不重複
+      try{
+        const r=await ctx.getState("cardgacha:"+ctx.me.uid);
+        const ps=r&&r.state?norm(r.state):null;
+        if(!ps||(!ps.total&&!Object.keys(ps.owned).length)) return;
+        const mop="merge:"+ctx.me.uid;
+        await ctx.update(MYKEY,s=>{ const cur=norm(s);
+          if(cur.ops.includes(mop)) return undefined;
+          Object.entries(ps.owned).forEach(([id,o])=>{ const c=cur.owned[id]||{n:0,shiny:0};
+            c.n=(c.n|0)+(o.n|0); c.shiny=(c.shiny|0)+(o.shiny|0); cur.owned[id]=c; });
+          cur.total+=ps.total; cur.pity=Math.max(cur.pity,ps.pity);
+          if(ps.lastFree>cur.lastFree)cur.lastFree=ps.lastFree;
+          cur.last=ps.last.concat(cur.last).slice(0,10);
+          cur.ops=cur.ops.concat(mop).slice(-24); return cur; });
+      }catch(e){}
+    }
     function startGame(){
+      mergePersonal();
       off1=ctx.onState(MYKEY,s=>{ if(s){st=norm(s); if(!busy)render();} });
       off2=ctx.onState("pet",s=>{ if(s&&typeof s.coins==="number"){coins=s.coins; petLoaded=true; if(!busy)render();} });
       ctx.getState(MYKEY).then(r=>{ if(r&&r.state)st=norm(r.state); render(); }).catch(()=>render());
