@@ -287,10 +287,15 @@ App.registerGame({
         if(!alive) return;
         spawnFx(skill?sk.icon:"", "dgSlash"+(skill?" big":crit?" crit":""), 66, 38);
         if(skill){
+          stage.style.setProperty("--skc",sk.c);
           spawnFx("","dgBurstFx",66,42); spawnFx("","dgFlash",50,50);
-          for(let i=0;i<5;i++) spawnFx("","dgPillar p"+i,54+i*6,42);
-          for(let i=0;i<16;i++) spawnFx(["✨","🔥","⚡","💥"][i%4],"dgSpark p"+(i%10),66,42);
-          for(let i=0;i<4;i++) later(()=>spawnFx("-"+fmt(Math.round(dmg*(.35+Math.random()*.5))),"dgDmg skill small",52+Math.random()*30,18+Math.random()*28),i*90);
+          spawnFx("","dgRing",66,42); spawnFx("","dgRing delay",66,42);
+          spawnFx("","dgGroundBlast",66,72);
+          for(let i=0;i<3;i++) spawnFx("","dgBeam b"+i,66,42);
+          for(let i=0;i<7;i++) spawnFx("","dgPillar p"+(i%5),48+i*6,42);
+          for(let i=0;i<28;i++) spawnFx(["✨","🔥","⚡","💥","⭐"][i%5],"dgSpark p"+(i%10),66,42);
+          later(()=>{ spawnFx("","dgBurstFx second",66,42); spawnFx("","dgRing",66,42); },180);
+          for(let i=0;i<7;i++) later(()=>spawnFx("-"+fmt(Math.round(dmg*(.3+Math.random()*.65))),"dgDmg skill small",46+Math.random()*42,14+Math.random()*34),i*75);
           const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach((b,i)=>b.classList.toggle("firing",i===(skillIdx-1+SKILLS.length)%SKILLS.length));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),650);
         }
@@ -336,10 +341,6 @@ App.registerGame({
               <div class="dgSkillBar">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><small>${sk.n}</small><i></i></button>`).join("")}
                 <div class="dgSkillGem">💎<small>自動技能</small></div></div>
             </div>
-            <div class="dgZoneBtns">
-              <button data-zone="-1" ${st.zone<=1?"disabled":""}>◀ 回上一關</button>
-              <button data-zone="1" ${st.zone>=st.maxZone?"disabled":""}>去下一關 ▶</button>
-            </div>
             <p class="dgHint">你的貓會自己狩獵，關掉遊戲也累積（最多 8 小時）。<b>狩獵等級越高，掉的裝備武器等級越高</b>（現在約 ${Math.max(1,st.lv-2)}～${st.lv+2+Math.floor(st.zone/10)} 級）。打太快自動推進下一關。</p>
             ${lastReport?`<div class="dgReport">🎁 ${esc(lastReport)}</div>`:""}
             <div class="dgLog">${st.log.map(l=>`<div>${esc(l)}</div>`).join("")||"<div>還沒有掉落紀錄，狩獵一下就會有傳奇光柱 ✨</div>"}</div>
@@ -360,7 +361,13 @@ App.registerGame({
         const pts = st.paragon - st.alloc.atk - st.alloc.hp - st.alloc.spd;
         const row=(k,n,desc)=>`<div class="dgAlloc"><div><b>${n}</b><small>${desc}・已投入 ${st.alloc[k]}</small></div>
           <button data-alloc="${k}" ${pts<=0?"disabled":""}>＋1</button></div>`;
-        body = `<div class="dgPanel"><h4 class="dgH">👑 巔峰等級 ${st.paragon}</h4>
+        body = `<div class="dgPanel"><h4 class="dgH">⚔️ 攻擊數值</h4>
+          <div class="dgStats dgStatsPage">
+            <span>⚔️ 攻擊 ${fmt(s.atk)}</span><span>❤️ 生命 ${fmt(s.hp)}</span><span>💥 DPS ${fmt(s.dps)}</span>
+            <span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
+            <span>✨ 戰力 ${fmt(s.power)}</span>
+          </div></div>
+          <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">👑 巔峰等級 ${st.paragon}</h4>
           <p class="dgHint">${st.lv<LV_MAX?`角色 ${LV_MAX} 級滿級後，經驗改累積巔峰等級（現在 ${st.lv} 級）。`:"已滿級，經驗正在累積巔峰等級。"}每升 1 級巔峰得 1 點，自由分配：</p>
           <div class="dgPts">可用點數 <b>${Math.max(0,pts)}</b></div>
           ${row("atk","⚔️ 攻擊","每點攻擊 +3")}${row("hp","❤️ 生命","每點生命 +25")}${row("spd","💨 速度","每點攻擊速度 +1.5%")}
@@ -378,14 +385,10 @@ App.registerGame({
       }
       el.innerHTML = `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
-          <p>狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}${st.paragon?`・巔峰 ${st.paragon}`:""}・戰力 ${fmt(s.power)}・擊殺 ${fmt(st.kills)}</p></div>
+          <p>狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}${st.paragon?`・巔峰 ${st.paragon}`:""}</p></div>
           <div class="dgGold">🪙 <b>${fmt(st.gold)}</b><small>金幣</small></div></div>
         <div class="dgExp"><i style="width:${expPct}%"></i><span>${st.lv<LV_MAX?`經驗 ${fmt(st.exp)}／${fmt(expNeed(st.lv))}`:`巔峰經驗 ${fmt(st.paragonExp)}／${fmt(paragonNeed(st.paragon))}`}</span></div>
-        <div class="dgStats">
-          <span>⚔️ 攻擊 ${fmt(s.atk)}</span><span>❤️ 生命 ${fmt(s.hp)}</span><span>💥 DPS ${fmt(s.dps)}</span>
-          <span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
-        </div>
-        <div class="dgTabs">${[["battle","⚔️ 狩獵"],["equip","🎒 裝備"],["more","👑 更多"]]
+        <div class="dgTabs">${[["battle","⚔️ 狩獵"],["equip","🎒 裝備"],["more","👑 升級"]]
           .map(([k,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${n}</button>`).join("")}</div>
         ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}
       </div>`;
@@ -453,9 +456,6 @@ App.registerGame({
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-zone]").forEach(b=>b.addEventListener("click",async()=>{
-        const z=st.zone+(+b.dataset.zone); if(z<1||z>st.maxZone)return;
-        await mutate(cur=>{ cur.zone=z; cur.lastSettle=Date.now(); }, `前往第 ${z} 區・${zoneName(z)} 🕯️`); }));
       el.querySelectorAll("[data-equip]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.equip); if(i<0)return false;
           const it=cur.inv.splice(i,1)[0], old=cur.equip[it.slot]; cur.equip[it.slot]=it;

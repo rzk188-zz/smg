@@ -6607,3 +6607,29 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillBar::after{content:"自動技能・點技能立刻放";position:absolute;left:50%;bottom:1px;transform:translateX(-50%);font-size:10.5px;color:#ffd9a8;text-shadow:0 1px 2px #000;white-space:nowrap}
 @media (max-width:430px){.dgStage.hell{height:348px}.dgSkillSlot{width:50px;height:50px}.dgStage.hell .dgCatEl svg{width:104px;height:104px}.dgStage.hell .dgMonEl>span{font-size:82px}}
 @media (prefers-reduced-motion:reduce){.dgEmber,.dgBurstFx,.dgPillar,.dgSpark,.dgSkillSlot i{animation:none}}
+
+/* 喵喵地牢：技能特效加強（衝擊波＋光束＋地面爆裂＋二次爆發） */
+.dgStatsPage{margin-top:0}
+.dgStage.hell.shake{animation:dgShakeBig .5s ease}
+@keyframes dgShakeBig{0%,100%{transform:translate(0)}18%{transform:translate(-8px,4px) rotate(-.5deg)}38%{transform:translate(8px,-5px) rotate(.5deg)}58%{transform:translate(-6px,-3px)}78%{transform:translate(5px,3px)}}
+.dgStage.hell .dgSlash.big{width:270px;height:270px;margin:-135px 0 0 -135px;font-size:82px;border-width:15px;filter:drop-shadow(0 0 22px var(--skc,#ffb020)) drop-shadow(0 0 46px #ff6a1a)}
+.dgBurstFx{width:340px;height:340px;margin:-170px 0 0 -170px;filter:drop-shadow(0 0 34px #ffb020)}
+.dgBurstFx.second{width:250px;height:250px;margin:-125px 0 0 -125px;opacity:.9}
+@keyframes dgBurstFx{0%{transform:scale(.14);opacity:0}14%{opacity:1}55%{opacity:.95}100%{transform:scale(1.45);opacity:0}}
+.dgFlash{background:radial-gradient(circle at 66% 42%,rgba(255,255,255,.95),rgba(255,220,120,.72) 32%,transparent 68%);animation-duration:.6s}
+.dgRing{position:absolute;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;pointer-events:none;border:7px solid var(--skc,#ffd24b);box-shadow:0 0 28px var(--skc,#ffb020),inset 0 0 28px var(--skc,#ffb020);mix-blend-mode:screen;animation:dgRing .72s ease-out forwards}
+.dgRing.delay{animation-delay:.16s;border-width:4px}
+@keyframes dgRing{0%{transform:scale(.35);opacity:1}100%{transform:scale(4.4);opacity:0}}
+.dgGroundBlast{position:absolute;width:300px;height:86px;margin:-43px 0 0 -150px;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,#fff 0,#ffe95a 24%,#ff7a1a 52%,rgba(255,60,0,.38) 72%,transparent 78%);mix-blend-mode:screen;filter:drop-shadow(0 0 26px #ff6a1a);animation:dgGroundBlast .72s ease-out forwards}
+@keyframes dgGroundBlast{0%{transform:scale(.25,.4);opacity:0}18%{opacity:1}100%{transform:scale(1.35,1.15);opacity:0}}
+.dgBeam{position:absolute;width:14px;height:330px;margin:-300px 0 0 -7px;border-radius:999px;pointer-events:none;background:linear-gradient(180deg,transparent,#fff 18%,var(--skc,#ffe95a) 52%,#ff6a1a 86%,transparent);filter:drop-shadow(0 0 18px var(--skc,#ffb020));mix-blend-mode:screen;animation:dgBeam .62s ease-out forwards}
+.dgBeam.b0{transform:rotate(-24deg)}.dgBeam.b1{transform:rotate(0deg);width:22px;margin-left:-11px}.dgBeam.b2{transform:rotate(24deg)}
+@keyframes dgBeam{0%{opacity:0;scale:1 .2}20%{opacity:1}100%{opacity:0;scale:1.5 1.08}}
+.dgPillar{width:22px;filter:drop-shadow(0 0 20px #ffb020)}
+.dgSpark{font-size:30px;filter:drop-shadow(0 0 10px #ffb020)}
+.dgSkillTxt{font-size:30px;color:#fff;text-shadow:0 3px 0 #7a2438,0 0 18px var(--skc,#ffb020),0 0 38px #ff6a1a;z-index:8}
+.dgDmg.skill{font-size:36px;text-shadow:0 3px 0 #7a2438,0 0 18px #ffb020}
+.dgDmg.small{font-size:23px}
+.dgSkillSlot.firing{animation:dgSkillFireBig .7s ease}
+@keyframes dgSkillFireBig{0%{transform:rotate(45deg) scale(1)}35%{transform:rotate(45deg) scale(1.38);box-shadow:0 0 44px 8px var(--skc)}100%{transform:rotate(45deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.dgRing,.dgBeam,.dgGroundBlast,.dgStage.hell.shake{animation:none}}
