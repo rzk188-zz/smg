@@ -24,8 +24,8 @@
     // 用備份憑證明確刷新救回同一個帳號。每一輪都重讀 meow-auth／備份：
     // 另一支分頁或 PWA 可能剛刷新成功、存了新憑證，舊的那組會被判定已用過而失敗，換新組就好。
     const recoverSession = async (tries) => {
-      const tried = new Set();
       for (let i = 0; i < tries; i++) {
+        const tried = new Set();   // 只在同一輪去重：上一輪因伺服器忙失敗的憑證，下一輪要能再試（以前標記後永遠不再試，忙一下就進不去）
         if (i) await new Promise(r => setTimeout(r, [800, 1600, 3000, 5000][Math.min(i - 1, 3)]));
         try { const s = (await sb.auth.getSession()).data.session; if (s) { saveRt(s); return s; } } catch (e) {}
         const cands = [rtOf(LS.get("meow-auth")), LS.get("mw_rt_bak"), snapRt].filter(Boolean);

@@ -9,6 +9,49 @@ const App = (function(){
 
   let B = null;
   const me = { uid:null, name: store.get("mw_name")||"", cat: store.get("mw_cat")||"" };
+  // 自動找回（2026-12-15 使用者：找回太麻煩，不要邀請碼）：
+  // 每次成功進小窩就把「哪個小窩＋暱稱＋貓」記在這支手機三個地方（localStorage／cookie／IndexedDB，
+  // 任一處被清掉都還有備份）。登入憑證真的救不回時，程式自己用記住的資料重新加入同一個小窩，
+  // 使用者不用打邀請碼、不用填暱稱，開 App 就自動回來。離開／刪除小窩時三處一起清掉。
+  const idbNest = (mode, val) => new Promise(res => {
+    try {
+      const rq = indexedDB.open("meow-nest-rec", 1);
+      rq.onupgradeneeded = () => { try { rq.result.createObjectStore("kv"); } catch (e) {} };
+      rq.onerror = () => res(null);
+      rq.onsuccess = () => {
+        try {
+          const db = rq.result, tx = db.transaction("kv", mode === "get" ? "readonly" : "readwrite"), st = tx.objectStore("kv");
+          const r = mode === "get" ? st.get("nest") : (mode === "del" ? st.delete("nest") : st.put(val, "nest"));
+          r.onsuccess = () => res(mode === "get" ? (r.result || null) : true);
+          r.onerror = () => res(null);
+        } catch (e) { res(null); }
+      };
+    } catch (e) { res(null); }
+  });
+  const rememberNest = (code, name, cat) => {
+    code = String(code || "").trim().toUpperCase(); name = String(name || "").trim().slice(0, 10);
+    if (!/^[A-Z0-9]{6}$/.test(code) || !name) return;
+    const rec = { code, name, cat: cat || me.cat || "orange", at: Date.now() };
+    store.set("mw_code", code); store.set("mw_name", name); if (rec.cat) store.set("mw_cat", rec.cat);
+    store.set("mw_recover", JSON.stringify(rec));
+    try { document.cookie = "mw_recover=" + encodeURIComponent(JSON.stringify(rec)) + "; Max-Age=34560000; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) {}
+    idbNest("put", rec);
+  };
+  const forgetNest = () => {
+    try { document.cookie = "mw_recover=; Max-Age=0; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) {}
+    idbNest("del");
+  };
+  const validRec = r => (r && /^[A-Z0-9]{6}$/.test(String(r.code || "").toUpperCase()) && String(r.name || "").trim())
+    ? { code: String(r.code).toUpperCase(), name: String(r.name).trim().slice(0, 10), cat: r.cat || me.cat || "orange" } : null;
+  const recallNestSync = () => {
+    try { const r = validRec(JSON.parse(store.get("mw_recover") || "null")); if (r) return r; } catch (e) {}
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)mw_recover=([^;]*)/);
+      if (m) { const r = validRec(JSON.parse(decodeURIComponent(m[1]))); if (r) return r; }
+    } catch (e) {}
+    return validRec({ code: store.get("mw_code") || "", name: me.name, cat: me.cat });
+  };
+  const recallNest = async () => recallNestSync() || validRec(await idbNest("get").catch(() => null));
   let members = [], online = new Set(), messages = [], route = "home", connected = false;
   const games = [];
   const stateCache = {}, stateSubs = {};
@@ -2666,6 +2709,7 @@ const App = (function(){
   function wipeLocal(){   // keep only look-and-feel preferences on this phone
     const keep = /^mw_(theme|font|kb|kbsize|sysKb|tsFeel|sfx|anim|caret|wall)$/;
     try{ Object.keys(localStorage).filter(k=>k.startsWith("mw_") && !keep.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+    forgetNest();   // 自動找回的備份也清掉，離開／刪除後不會自己跑回來
   }
   let stillChk = 0;
   function checkStillIn(){   // 負責人把人移出或刪掉小窩後，打開 App 時發現
@@ -6127,6 +6171,7 @@ const App = (function(){
 
   // ---------- enter the nest ----------
   async function enterNest(justCreated){
+    rememberNest(B && B.code, me.name, me.cat);   // 記住這個小窩，之後登入出問題自動回來、不用邀請碼
     $("top").classList.remove("hidden"); $("nav").classList.remove("hidden");
     B.on("msg", addMessage);
     B.on("bc", p=>{ if(p && p.from !== me.uid && (!p.to || p.to === me.uid)) bcSubs.slice().forEach(h=>{ try{ h(p); }catch(e){} }); });
@@ -6162,6 +6207,7 @@ const App = (function(){
     window.addEventListener("online", ()=>{ if(B && B.coupleId) B.reconnect(); });
     members = await B.members();
     const mine = members.find(m=>m.user_id===me.uid); if(mine){ if(!me.name) me.name=mine.name; if(!me.cat) me.cat=mine.cat; }
+    rememberNest(B && B.code, me.name, me.cat);
     olderDone = false; olderLoaded = false;
     try{ messages = await B.messages(); }catch(e){ messages=[]; }
     if(messages.length < 80) olderDone = true;
@@ -6265,20 +6311,62 @@ const App = (function(){
       w.innerHTML = (i ? "還在排隊…是喵喵小窩的伺服器太忙，<b>不是你的網路有問題</b>。資料都還在，不用擔心。<br>可以先等一下，或關掉 App 過幾分鐘再打開。" : "喵喵小窩的伺服器有點慢（不是你的網路問題），正在排隊中，請稍等一下喵～")
         + (i ? `<div style="margin-top:10px"><button class="btn" data-reload="1">重新整理</button></div>${miniCard()}` : "");
       const rb = w.querySelector("[data-reload]"); if(rb) rb.addEventListener("click", () => location.reload()); }, ms));
-    // 以前進過小窩、這次卻讀不到登入狀態：資料都還在，不要丟回選貓畫面讓人誤建新小窩
-    const showRecover = ()=>{
+    // 以前進過小窩、這次卻讀不到登入狀態：先自動找回（重試救憑證＋用手機記住的小窩自動重新加入），
+    // 使用者不用打邀請碼、不用填暱稱；真的不行才顯示一個按鈕的簡化畫面，不要丟回選貓誤建新小窩。
+    let autoRecTried = false;
+    const autoRecover = async () => {
+      const rec0 = await recallNest();
+      // 1) 先多給登入憑證幾次機會（伺服器忙時刷新會暫時失敗，隔幾秒再試常常就回來了）。
+      //    手機有記住小窩時只再試一次就走自動重新加入，不要讓人等太久；沒記住才多等幾輪救憑證。
+      const initTries = rec0 ? 1 : 4;
+      for (let i = 0; i < initTries; i++) {
+        try {
+          me.uid = await B.init();
+          const mem = await B.membership().catch(() => null);
+          if (mem) { me.name = me.name || mem.name; me.cat = me.cat || mem.cat; await enterNest(false); return true; }
+        } catch (e) { if (!/session_lost/.test(String(e && e.message || e))) throw e; }
+        if (i < initTries - 1) await new Promise(r => setTimeout(r, 4000 * (i + 1)));
+      }
+      // 2) 憑證真的沒了：用這支手機記住的小窩自動重新加入（同暱稱接回原本的位置／創立人／贊助）
+      const rec = rec0;
+      if (!rec) return false;
+      me.name = rec.name; me.cat = rec.cat || me.cat;
+      for (let i = 0; i < 4; i++) {
+        try {
+          if (B.ensureAnon) me.uid = await B.ensureAnon();
+          await B.joinCouple(rec.code, rec.name, rec.cat);
+          await enterNest(false);
+          return true;
+        } catch (e) {
+          const m = String(e && e.message || e);
+          if (/code_not_found|full|solo_nest|too_many_tries/.test(m)) return false;   // 小窩不存在／滿了就不要一直試
+          if (i < 3) await new Promise(r => setTimeout(r, 3000 * (i + 1)));
+        }
+      }
+      return false;
+    };
+    const showRecover = async () => {
       $("nav").classList.add("hidden"); $("top").classList.add("hidden");
       $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
+        <div class="box form"><div class="preview bootCat">${sprite(me.cat||"orange","happy")}</div>
+        <h2>正在自動找回你的小窩…</h2>
+        <div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="help">不用打邀請碼，稍等一下就好喵～</div></div>`;
+      if (!autoRecTried) {
+        autoRecTried = true;
+        try { if (await autoRecover()) return; } catch (e) { console.error(e); }
+      }
+      $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
         <div class="box form"><div class="preview">${sprite(me.cat||"orange","surprised")}</div>
-        <h2>登入狀態暫時讀不到</h2>
-        <div class="help">你的小窩和紀錄都還在，只是這支手機的登入狀態一時沒讀到（伺服器忙的時候偶爾會這樣）。<br>先按重新整理，通常就回來了；還是不行的話，用邀請碼或裝置連結找回原本的小窩。</div>
-        <button class="btn" id="rcRetry" style="width:100%">重新整理再試</button>
-        <button class="btn sub" id="rcBack" style="width:100%">用邀請碼／裝置連結找回</button>
-        <button class="btn sub" id="rcNew" style="width:100%">我是新玩家，建立小窩</button></div>`;
-      $("rcRetry").addEventListener("click", ()=>location.reload());
-      const goOnb = async recover => { try{ if(B.ensureAnon) me.uid = await B.ensureAnon(); }catch(e){} onboarding("", "", recover); };
-      $("rcBack").addEventListener("click", ()=>goOnb(true));
-      $("rcNew").addEventListener("click", ()=>goOnb(false));
+        <h2>還沒找回來</h2>
+        <div class="help">你的小窩和紀錄都還在，只是伺服器現在有點忙。按下面按鈕會自動再試，不用打邀請碼。</div>
+        <button class="btn" id="rcAuto" style="width:100%">自動找回我的小窩</button>
+        <button class="btn sub" id="rcOther" style="width:100%">其他方法（裝置連結／新玩家）</button></div>`;
+      $("rcAuto").addEventListener("click", () => { autoRecTried = false; showRecover(); });
+      $("rcOther").addEventListener("click", async () => {
+        try { if (B.ensureAnon) me.uid = await B.ensureAnon(); } catch (e) {}
+        onboarding("", "", true);
+      });
     };
     try{
       B = makeBackend(cfg);
@@ -6293,7 +6381,7 @@ const App = (function(){
           mem = await B.membership().catch(()=>null); }
         if(!mem){ showRecover(); return; }
       }
-      if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = me.name||mem.name; me.cat = me.cat||mem.cat; await enterNest(false); }
+      if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = me.name||mem.name; me.cat = me.cat||mem.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
       else onboarding(code||"");
     }catch(e){
       console.error(e);
