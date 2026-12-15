@@ -143,10 +143,10 @@ function areaOf(stage){ let start=1;
   for(let i=0;i<AREAS.length;i++){ if(stage<=AREAS[i][1]) return {idx:i+1,name:AREAS[i][0],start,end:AREAS[i][1]}; start=AREAS[i][1]+1; }
   const extra=Math.floor((stage-721)/150), st0=721+extra*150;
   return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
-const effOf = stage => 1+(stage-1)/25;              // 怪物強度換算（舊5區≈100關）
+const effOf = stage => 1+(stage-1)/18;              // 怪物強度換算（關卡難度調高：強度隨關卡長得更快）
 const isBossStage = stage => stage%10===0;
 const stageQuota = stage => 30; // 每一關都要擊殺 30 隻才進下一關（關卡牌最後顯示 0/30）
-const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/12));
+const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/9)); // 進下一關等級門檻提高
 const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
 const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
 // 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
@@ -334,23 +334,23 @@ function statsOf(st){
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6) };
 }
 // 怪物強度隨區數成長；擊殺時間 = 怪血量 / DPS（放置自動打，不用操作）
-const monHp = z => Math.round(26*Math.pow(1.23,z-1) + z*14); // 怪血成長放緩：舊 1.34 指數成長在 14 區後形成數值牆、關卡推不動
+const monHp = z => Math.round(30*Math.pow(1.27,z-1) + z*16); // 怪血調高：後期關卡要靠訓練/裝備才推得動
 const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z);
-function killSeconds(st){ const s=statsOf(st); return Math.max(.7, Math.min(14, monHp(st.zone)/Math.max(1,s.dps))); }
+function killSeconds(st){ const s=statsOf(st); return Math.max(1.05, Math.min(16, monHp(st.zone)/Math.max(1,s.dps))); }
 // 玩家血條：怪物會打玩家（每秒傷害隨區數成長），玩家每秒回 1.2% 最大生命；
 // 淨傷害太高會死亡，死亡復活要 10 秒、且打不過就不能進下一關（要先變強）
-const monDps = z => 2.5*Math.pow(1.20,z-1) + z; // 怪傷成長同步放緩，死亡門檻不再把玩家永久擋在同一關
+const monDps = z => 3.2*Math.pow(1.23,z-1) + z*1.2; // 怪傷調高：圍攻扣血更有感
 const REGEN = .012, REVIVE_SEC = 10;
 function killsBeforeDeath(st, z){
   const s=statsOf(st), net=monDps(z)-s.hp*REGEN;
   if(net<=0) return Infinity;
-  const ks=Math.max(.7, Math.min(14, monHp(z)/Math.max(1,s.dps)));
+  const ks=Math.max(1.05, Math.min(16, monHp(z)/Math.max(1,s.dps)));
   return s.hp/(net*ks);
 }
 function canAdvanceStage(st, next){
   const s=statsOf(st), eff=effOf(next);
-  const ksNext=Math.max(.7, Math.min(14, monHp(eff)/Math.max(1,s.dps)));
-  return ksNext<2.2 && st.lv>=stageLvReq(next) && killsBeforeDeath(st,eff)>=12;
+  const ksNext=Math.max(1.05, Math.min(16, monHp(eff)/Math.max(1,s.dps)));
+  return ksNext<1.55 && st.lv>=stageLvReq(next) && killsBeforeDeath(st,eff)>=30; // 要能活著殺滿30隻才進下一關
 }
 // 擊殺推進關卡：殺滿 quota 進下一關（打不過下一關就停在這關刷）；BOSS關給額外金幣/經驗
 function advanceStages(st, kills, out){
@@ -1011,6 +1011,7 @@ const dungeonGame = {
             <span>🪙 ${fmt(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
         </div>
+        <div class="dgTowerDiff">👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(monDps(eff)))}/秒・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span></div>
         <div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage?"disabled":""}>${sel===st.stage?"目前在這一關":"關卡移動 → "+sel+"關"}</button>
