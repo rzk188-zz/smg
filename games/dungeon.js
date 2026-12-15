@@ -679,6 +679,46 @@ const dungeonGame = {
         ${trees}${shrine}${speck}${tufts}
       </svg>`;
     }
+
+    // 上方傳送門（原創）：石拱神龕＋旋渦光門；平時微光，進下一關時開啟
+    function portalSvg(open){
+      const gid="dgPortalGrad"+(open?"Open":"");
+      return `<svg viewBox="0 0 160 190" aria-hidden="true">
+        <defs><radialGradient id="${gid}" cx=".5" cy=".45" r=".65">
+          <stop offset="0" stop-color="${open?"#ffffff":"#bfeaff"}"/>
+          <stop offset=".38" stop-color="${open?"#7ae0ff":"#57b8d9"}"/>
+          <stop offset=".72" stop-color="${open?"#2e7de0":"#2e6b8c"}"/>
+          <stop offset="1" stop-color="#123a5e"/></radialGradient></defs>
+        <ellipse cx="80" cy="176" rx="58" ry="10" fill="#00000033"/>
+        <path d="M22 178 L30 62 Q34 18 80 10 Q126 18 130 62 L138 178 L112 178 L106 70 Q102 38 80 34 Q58 38 54 70 L48 178Z" fill="#3d4a56"/>
+        <path d="M30 62 Q34 18 80 10 L80 34 Q58 38 54 70 L48 178 L22 178Z" fill="#54687a"/>
+        <path d="M80 4 l10 16 -10 10 -10-10Z" fill="#ffb020"/>
+        <ellipse cx="80" cy="104" rx="27" ry="58" fill="url(#${gid})" opacity="${open?1:.82}"/>
+        <path d="M80 52 q20 24 4 44 q-14 18 2 44" stroke="#ffffff" stroke-width="5" fill="none" opacity="${open?.9:.45}" stroke-linecap="round"/>
+        <path d="M64 66 q16 18 6 38 q-8 16 4 34" stroke="#aee9ff" stroke-width="4" fill="none" opacity="${open?.85:.4}" stroke-linecap="round"/>
+        <circle cx="80" cy="104" r="7" fill="#ff7a1a"/><circle cx="80" cy="104" r="13" fill="#ff7a1a" opacity=".3"/>
+        <path d="M40 178 h80 M48 166 h64" stroke="#2b353f" stroke-width="7" stroke-linecap="round"/>
+      </svg>`;
+    }
+    // 照影片的上方場景：藍灰岩柱遠景、紅色菇台、青綠地面縱向通道，傳送門在正上方中央
+    function sceneTopHtml(){
+      const open=!!stageAnim;
+      return `<div class="dgSceneTop" aria-hidden="true">
+        <svg class="dgSceneBg" viewBox="0 0 400 320" preserveAspectRatio="xMidYMin slice">
+          <path d="M-16 190 L6 66 Q44 40 84 62 L98 190Z M78 190 L108 40 Q150 16 192 44 L202 190Z M196 190 L226 52 Q268 28 308 56 L320 190Z M304 190 L330 76 Q366 54 402 80 L410 190Z" fill="#5b7d8c" opacity=".92"/>
+          <path d="M6 66 Q44 40 84 62 L80 92 Q42 72 12 90Z M108 40 Q150 16 192 44 L186 76 Q148 52 116 72Z M226 52 Q268 28 308 56 L302 84 Q266 62 234 80Z" fill="#8fb2c4" opacity=".8"/>
+          <path d="M-10 320 L60 196 Q200 172 340 196 L410 320Z" fill="#63c8b8"/>
+          <path d="M168 320 L188 208 Q200 200 212 208 L232 320Z" fill="#a8e6d8" opacity=".75"/>
+          <g><path d="M58 238 q4-34-6-52 M58 238 q-2-30 12-46" stroke="#2e6b62" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <ellipse cx="34" cy="196" rx="42" ry="14" fill="#c45a4a"/><ellipse cx="84" cy="202" rx="36" ry="12" fill="#d8765a"/></g>
+          <g><path d="M344 238 q-4-34 6-52 M344 238 q2-30-12-46" stroke="#2e6b62" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <ellipse cx="368" cy="196" rx="42" ry="14" fill="#c45a4a"/><ellipse cx="318" cy="202" rx="36" ry="12" fill="#d8765a"/></g>
+          <ellipse cx="96" cy="272" rx="16" ry="7" fill="#e88a4d88"/><ellipse cx="312" cy="286" rx="13" ry="6" fill="#e88a4d88"/>
+          <ellipse cx="130" cy="300" rx="10" ry="5" fill="#00000022"/><ellipse cx="278" cy="262" rx="11" ry="5" fill="#00000022"/>
+        </svg>
+        <div class="dgPortalTop${open?" open":""}">${portalSvg(open)}</div>
+      </div>`;
+    }
     const curSkill=()=>SKILL_BY[st.skillEq]||SKILL_POOL[0]; // 裝備中的技能（技能召喚抽到後可換）
     let skillReadyAt=0, mobSlowUntil=0; // 真冷卻：依技能 cd（自動/手動共用，連點不能繞過）；霜凍/地裂讓怪變慢
     const skillCdLeft=()=>Math.max(0,skillReadyAt-Date.now());
@@ -736,21 +776,19 @@ const dungeonGame = {
       d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
       later(()=>d.remove(), 1300); return d;
     }
-    // 有邊界的競技場場景：1800×1400（約 4 個畫面寬），玩家在裡面移動狩獵、鏡頭跟隨，
-    // 看得到場景邊界、不是無限大的世界；怪物一波波分散進場，清完一波才出下一波
-    const WORLD_W=1800, WORLD_H=1400, MOB_N=8;
-    const player={x:WORLD_W/2,y:WORLD_H/2,face:1,moving:false,heading:-.4};
+    // 縱向場景（照影片方式）：場景限制大小、不超出畫面太多——820×1240 有邊界直向場地，
+    // 上方岩柱遠景＋紅色菇台＋中央傳送門，玩家從下方往上方推進、鏡頭只在場地內小幅跟隨
+    const WORLD_W=820, WORLD_H=1240, MOB_N=8;
+    const player={x:WORLD_W/2,y:WORLD_H-360,face:1,moving:false,heading:-Math.PI/2};
     let camX=player.x, camY=player.y; // 鏡頭跟隨玩家（加移動方向前視）
     let waypoint=null, waypointAt=0; // 遠方路標：玩家持續朝遠處前進，不只待在一個畫面
     function pickWaypoint(){
       // 靠近世界邊緣就轉向回中心方向，避免撞牆卡住
-      const edge=Math.min(player.x,player.y,WORLD_W-player.x,WORLD_H-player.y);
-      let a;
-      if(edge<300) a=Math.atan2(WORLD_H/2-player.y,WORLD_W/2-player.x)+(Math.random()-.5)*.7;
-      else a=player.heading+(Math.random()-.5)*1.5;
-      const d=420+Math.random()*520;
-      waypoint={x:Math.max(160,Math.min(WORLD_W-160,player.x+Math.cos(a)*d)),
-                y:Math.max(160,Math.min(WORLD_H-160,player.y+Math.sin(a)*d))};
+      // 縱向推進：路標大多在上方（朝傳送門），快到頂就繞回下方重新往上打
+      if(player.y<380){ waypoint={x:WORLD_W/2+(Math.random()-.5)*360, y:WORLD_H-360}; waypointAt=Date.now(); return; }
+      const d=380+Math.random()*360;
+      waypoint={x:Math.max(200,Math.min(WORLD_W-200, WORLD_W/2+(Math.random()-.5)*560)),
+                y:Math.max(280, player.y-d)};
       waypointAt=Date.now();
     }
     let waveNo=0, waveSpawning=false, wavePending=false, waveEpoch=0;
@@ -1038,27 +1076,25 @@ const dungeonGame = {
       }, skill||ult?200:150);
     }
 
-    // 前往下一關／切換關卡動畫：全屏掃光＋貓衝刺＋關卡號跳轉（自動進關與手動移動都播）
+    // 前往下一關／切換關卡動畫：不要橫幅——上方傳送門開啟，貓往上跑進門、閃光後落回新關卡
     function showStageAnim(from,to,manual){
       if(!alive || from===to) return;
       lastAnimStage=Math.max(lastAnimStage,to);
       stageAnim={from,to,manual:!!manual};
       if(tab==="battle") render();
       later(()=>{ stageAnim=null; if(alive&&tab==="battle") render(); }, manual?2100:1900);
-      try{ SFX.boom&&SFX.boom(false); SFX.tone&&SFX.tone(520,.28,{to:1040,vol:.16,type:"triangle",lp:3200,delay:.12}); }catch(e){}
+      try{ SFX.tone&&SFX.tone(420,.55,{to:1560,vol:.16,type:"sine",lp:5200});
+        SFX.tone&&SFX.tone(1047,.4,{vol:.12,type:"triangle",delay:.55});
+        SFX.tone&&SFX.tone(1568,.45,{vol:.10,type:"sine",delay:.72}); }catch(e){}
     }
     function stageAnimHtml(){
       if(!stageAnim) return "";
-      const a=areaOf(stageAnim.to), boss=isBossStage(stageAnim.to);
-      return `<div class="dgStageAnim" aria-hidden="true">
-        <div class="dgStageAnimLines">${"<i></i>".repeat(9)}</div>
-        <div class="dgStageAnimCat">${myFace("happy")}</div>
-        <div class="dgStageAnimBanner">
-          <small>${stageAnim.manual?"🗼 關卡移動":"⚔️ 前往下一關"}</small>
-          <b><span class="from">${stageAnim.from}關</span><em>➜</em><span class="to">${stageAnim.to}關</span></b>
-          <p>第${a.idx}區 ${esc(a.name)}${boss?"・👑 BOSS單挑（只有BOSS）":""}・擊殺 0/${stageQuota(stageAnim.to)}</p>
-        </div>
-        <div class="dgStageAnimDots">${"<i></i>".repeat(5)}</div>
+      return `<div class="dgPortalAnim" aria-hidden="true">
+        <div class="dgPortalGate">${portalSvg(true)}<i class="dgPortalRing r1"></i><i class="dgPortalRing r2"></i><i class="dgPortalRing r3"></i></div>
+        <div class="dgPortalBeam"></div>
+        <div class="dgPortalCat">${myFace("happy")}</div>
+        <div class="dgPortalSparks">${"<i></i>".repeat(10)}</div>
+        <div class="dgPortalFlash"></div>
       </div>`;
     }
     // 塔樓選關介面：點狩獵頁關卡牌開啟；左右箭頭切區、點塔樓樓層選關、基礎/BOSS獎勵、關卡移動前往、最高關卡一鍵跳
@@ -1113,7 +1149,7 @@ const dungeonGame = {
         const bossStage=isBossStage(st.stage);
         const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?1.9:.78+((i*37)%36)/100;
           return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)}%"></i></div></div>`; }).join("");
-        const decor=Array.from({length:150},(_,i)=>{ // 地標散布整個競技場，移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
+        const decor=Array.from({length:90},(_,i)=>{ // 地標散布整個競技場，移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
           const hx=Math.sin(i*127.1+st.area*311.7)*43758.5453, hy=Math.sin(i*269.5+st.area*183.3)*28001.8384;
           const x=140+(hx-Math.floor(hx))*(WORLD_W-280);
           const y=140+(hy-Math.floor(hy))*(WORLD_H-280);
@@ -1125,10 +1161,11 @@ const dungeonGame = {
             :`<svg viewBox="0 0 56 36"><ellipse cx="28" cy="24" rx="24" ry="10" fill="#00000026"/><ellipse cx="18" cy="18" rx="9" ry="6" fill="#e88a4d99"/><ellipse cx="38" cy="20" rx="7" ry="5" fill="#ffffff33"/></svg>`;
           const near=Math.abs(x-camX)<620&&Math.abs(y-camY)<760;
           return `<div class="dgDecor" data-x="${Math.round(x)}" data-y="${Math.round(y)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${sz}px;z-index:${Math.max(1,Math.min(17,5+Math.round((y-camY)/40)))}${near?"":";display:none"}">${art}</div>`; }).join("");
-        body = `<div class="dgStage full" id="dgStage">
+        body = `<div class="dgStage full${stageAnim?" portalGo":""}" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
             <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
+          ${sceneTopHtml()}
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
               <div><b>${esc(myName())}</b><small id="dgHudExpTxt">Lv.${dispLvExp().lv}${dispLvExp().lv<LV_MAX?`・⭐ ${fmt(dispLvExp().exp)}/${fmt(expNeed(dispLvExp().lv))}`:"・滿級"}</small>
