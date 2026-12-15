@@ -1,6 +1,6 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
 // 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw_v4（update_151，扣幣/機率/80抽SSR保底/防重送都在伺服器；十連不保證 SR）；
+// 抽卡優先走伺服器 RPC card_gacha_draw_v5（update_153，扣幣/機率/80抽SSR保底/防重送都在伺服器；十連不保證 SR）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
@@ -57,7 +57,7 @@ const CARDS = [
 const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
 const CARD_IDX = Object.fromEntries(CARDS.map((c,i)=>[c.id,i])); // 圖鑑同稀有度內的固定順序
 const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR"), UR:CARDS.filter(c=>c.rar==="UR") };
-const COST1 = 10, COST10 = 90, PITY_MAX = 80; // SSR 保底：第 80 抽必出 SSR（連續 79 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算；舊進度不歸零）
+const COST1 = 1, COST10 = 10, PITY_MAX = 80; // SSR 保底：第 80 抽必出 SSR（連續 79 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算；舊進度不歸零）
 const SHINY_RATE = r => r==="UR" ? .10 : r==="SSR" ? .05 : .01; // 閃卡很稀有：N/R/SR 1%・SSR 5%・UR 10%（整體約 1.1%/抽，十連至少一張約 11%）
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
@@ -361,10 +361,10 @@ App.registerGame({
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let result=null;
-        // 1) 伺服器抽卡（部署 update_151 後走 v4；未部署退回備援，80 抽保底一樣生效，不會用舊 v3 的 120 抽保底）
+        // 1) 伺服器抽卡（部署 update_153 後走 v5；未部署退回備援，新價格與 80 抽保底一樣生效，不會用舊 v4 的舊價格結算）
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("card_gacha_draw_v4",{p_count:count,p_free:free,p_op:op});
+            const r = await ctx.rpc("card_gacha_draw_v5",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
             else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; summon=null; render(); return; }
