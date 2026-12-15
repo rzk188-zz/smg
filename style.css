@@ -6028,19 +6028,22 @@ body:has(.careModal){overflow:hidden}
 .cgLast{margin-top:18px}.cgLast h4{margin:0 0 8px}
 .cgChip{display:inline-block;margin:0 6px 7px 0;padding:4px 10px;border:2px solid var(--cgc);border-radius:999px;background:var(--card,#fff);font-size:12.5px}
 .cgEmpty{grid-column:1/-1;text-align:center;color:var(--muted,#7a5a52);padding:26px 8px}
-.cgViewer{position:fixed;inset:0;z-index:90;background:radial-gradient(circle at 50% 28%,rgba(255,214,232,.95),rgba(255,248,238,.98) 48%,rgba(237,244,255,.98));display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overflow:auto;color:#4a3428}
-.cgViewerTop{width:min(620px,100%);display:flex;align-items:center;gap:10px}
-.cgViewerTop b{font-size:19px}.cgViewerTop span{color:#8a6a58;font-weight:700}
-.cgViewerX{margin-left:auto;width:42px;height:42px;border:2px solid #e8d8c8;border-radius:50%;background:#fff;font-size:20px;cursor:pointer;color:#4a3428}
-.cgStage{flex:1;width:100%;min-height:360px;display:flex;align-items:center;justify-content:center;perspective:900px;touch-action:none;cursor:grab;overflow:hidden}
+.cgViewer{position:fixed;inset:0;height:100dvh;z-index:90;background-color:#fff8ee;background-image:radial-gradient(circle at 50% 28%,rgba(255,214,232,.95),rgba(255,248,238,.98) 48%,rgba(237,244,255,.98));display:flex;flex-direction:column;align-items:center;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));overflow:hidden;overscroll-behavior:contain;color:#4a3428}
+.cgViewerTop{width:min(620px,100%);display:flex;align-items:center;gap:10px;position:relative;z-index:3;flex:0 0 auto}
+.cgViewerTop b{font-size:18px}.cgViewerTop span{color:#8a6a58;font-weight:700}
+.cgViewerX{margin-left:auto;width:40px;height:40px;border:2px solid #e8d8c8;border-radius:50%;background:#fff;font-size:19px;cursor:pointer;color:#4a3428;flex:0 0 auto}
+/* 舞台吃掉剩餘高度、min-height:0；舊版 min-height:360px＋overflow:hidden，手機上卡片上下被切、按鈕被擠出畫面 */
+.cgStage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;perspective:900px;touch-action:none;cursor:grab;position:relative;z-index:1}
+.cgStage,.cgStage *{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .cgStage:active{cursor:grabbing}
-.cgTilt{width:min(285px,72vw);transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 22px 24px rgba(90,59,46,.28))}
+/* 卡寬同時受螢幕寬與高限制（高≈寬×1.383，預留標題/資訊/按鈕約285px），scale=1 時整張完整入鏡 */
+.cgTilt{width:min(320px,78vw,calc((100dvh - 275px)*.723));min-width:150px;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 22px 24px rgba(90,59,46,.28))}
 .cgTilt .cgCard{cursor:grab;font-size:1.25em}
-.cgViewerInfo{text-align:center;line-height:1.55}.cgViewerInfo b{font-size:20px}.cgViewerInfo span{display:block;color:#7a5a52;font-size:13.5px}
-.cgViewerBtns{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:12px;max-width:640px}
-.cgViewerBtns button{padding:9px 12px;border:2px solid #e8d8c8;border-radius:999px;background:#fff;font:inherit;font-weight:800;cursor:pointer;color:#4a3428}
+.cgViewerInfo{text-align:center;line-height:1.45;position:relative;z-index:3;flex:0 0 auto;margin-top:2px}.cgViewerInfo b{font-size:19px}.cgViewerInfo span{display:block;color:#7a5a52;font-size:13px}
+.cgViewerBtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;width:min(460px,100%);position:relative;z-index:3;flex:0 0 auto}
+.cgViewerBtns button{padding:8px 2px;border:2px solid #e8d8c8;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;color:#4a3428;white-space:nowrap}
 .cgViewerBtns button:disabled{opacity:.38}
-.cgZoomRow{display:flex;align-items:center;gap:10px;margin-top:11px;font-weight:800;color:#7a5a52}
+.cgZoomRow{display:flex;align-items:center;gap:10px;margin-top:8px;font-weight:800;color:#7a5a52;position:relative;z-index:3;flex:0 0 auto}
 .cgZoomRow input{width:min(260px,58vw);accent-color:#f0708d}
-.cgViewerHint{margin:8px 0 0;color:#8a6a58;font-size:12.5px;text-align:center}
+.cgViewerHint{margin:5px 0 0;color:#8a6a58;font-size:12px;text-align:center;position:relative;z-index:3;flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){.cgHolo,.cgSparkle,.cgSheen,.cgPack.shaking,.cgFlip,.cgReveal.hasHolo::before,.cgViewer.hasHolo::before{animation:none}}

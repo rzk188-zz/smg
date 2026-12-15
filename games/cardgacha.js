@@ -84,7 +84,7 @@ App.registerGame({
 
     function cardHtml(c, o){
       o=o||{}; const n=ownedN(c.id), sh=shinyN(c.id), got=o.force||n>0, shiny=!!o.shiny;
-      return `<button type="button" class="cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}" data-card="${c.id}" ${o.shinyFlag?`data-shiny="1"`:""} style="--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}" aria-label="${esc(c.name)}">
+      return `<button type="button" class="cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}" data-card="${c.id}" data-shiny="${shiny?1:0}" style="--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}" aria-label="${esc(c.name)}">
         ${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
         <span class="cgTop"><b>${c.rar}</b><i>${esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:(sh>0&&!o.reveal?`<em>✨×${sh}</em>`:"")}</span>
         <span class="cgCat">${got?ctx.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
@@ -142,7 +142,7 @@ App.registerGame({
           <button type="button" data-view-reset>重置</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
         </div>
-        <label class="cgZoomRow">放大 <input type="range" min="70" max="220" step="5" value="100" data-zoom-range aria-label="放大倍率"></label>
+        <label class="cgZoomRow">放大 <input type="range" min="70" max="260" step="5" value="100" data-zoom-range aria-label="放大倍率"></label>
         <p class="cgViewerHint">拖曳卡片轉動・雙指捏合放大・雙擊放大／還原</p>
       </div>`;
     }
@@ -183,35 +183,70 @@ App.registerGame({
     }
     function bindViewer(){
       const root=el.querySelector(".cgViewer"); if(!root||!viewer) return;
-      const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), range=root.querySelector("[data-zoom-range]");
-      let scale=1, rx=0, ry=0, rz=0;
-      const apply=()=>{ tilt.style.transform=`scale(${scale}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
-        const card=tilt.querySelector(".cgCard"); if(card){ const px=Math.max(0,Math.min(1,.5+ry/70)), py=Math.max(0,Math.min(1,.5-rx/60));
+      const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), range=root.querySelector("[data-zoom-range]"), hint=root.querySelector(".cgViewerHint");
+      // 檢視狀態存在 viewer 上：上一張/下一張重繪後不跳回 100%（舊版每次 render 都重置，放大後換卡就縮回去）
+      const V=viewer.view||(viewer.view={scale:1,rx:0,ry:0,rz:0,tx:0,ty:0});
+      const clampPan=()=>{
+        const sw=stage.clientWidth||320, sh=stage.clientHeight||360;
+        const cw=(tilt.offsetWidth||260)*V.scale, ch=(tilt.offsetHeight||360)*V.scale;
+        const mx=Math.max(0,(cw-sw)/2+36), my=Math.max(0,(ch-sh)/2+36);
+        V.tx=Math.max(-mx,Math.min(mx,V.tx)); V.ty=Math.max(-my,Math.min(my,V.ty));
+        if(V.scale<=1.05){V.tx=0;V.ty=0;}
+      };
+      const apply=()=>{ clampPan();
+        tilt.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.scale}) rotateX(${V.rx}deg) rotateY(${V.ry}deg) rotateZ(${V.rz}deg)`;
+        const card=tilt.querySelector(".cgCard"); if(card){ const px=Math.max(0,Math.min(1,.5+V.ry/70)), py=Math.max(0,Math.min(1,.5-V.rx/60));
           card.style.setProperty("--mx",(px*100)+"%");card.style.setProperty("--my",(py*100)+"%");
           card.style.setProperty("--px",px.toFixed(3));card.style.setProperty("--py",py.toFixed(3));
           card.style.setProperty("--hyp",Math.min(1,Math.hypot(px-.5,py-.5)*2).toFixed(3)); }
-        if(range) range.value=String(Math.round(scale*100)); };
-      const setScale=v=>{scale=Math.max(.7,Math.min(2.2,v));apply();};
-      const reset=()=>{scale=1;rx=0;ry=0;rz=0;apply();};
+        if(range) range.value=String(Math.round(V.scale*100));
+        if(hint) hint.textContent=V.scale>1.3?"拖曳移動卡片・雙指捏合放大／扭轉・雙擊還原":"拖曳卡片轉動・雙指捏合放大／扭轉・雙擊放大"; };
+      const setScale=v=>{V.scale=Math.max(.7,Math.min(2.6,v));apply();};
+      const reset=()=>{V.scale=1;V.rx=0;V.ry=0;V.rz=0;V.tx=0;V.ty=0;apply();};
       root.querySelector("[data-view-close]").onclick=()=>{viewer=null;render();};
       const prev=root.querySelector("[data-view-prev]"), next=root.querySelector("[data-view-next]");
       if(prev)prev.onclick=()=>{viewer.i=(viewer.i-1+viewer.list.length)%viewer.list.length;render();};
       if(next)next.onclick=()=>{viewer.i=(viewer.i+1)%viewer.list.length;render();};
-      root.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>setScale(scale+(b.dataset.zoom==="+"?.2:-.2)));
-      root.querySelectorAll("[data-rot]").forEach(b=>b.onclick=()=>{rz+=(b.dataset.rot==="+"?15:-15);apply();});
+      root.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>setScale(V.scale+(b.dataset.zoom==="+"?.25:-.25)));
+      root.querySelectorAll("[data-rot]").forEach(b=>b.onclick=()=>{V.rz=((V.rz+(b.dataset.rot==="+"?15:-15)+540)%360)-180;apply();});
       root.querySelector("[data-view-reset]").onclick=reset;
       if(range)range.oninput=()=>setScale((+range.value)/100);
-      const pts=new Map(); let last=null,lastDist=0,lastTap=0;
-      stage.addEventListener("pointerdown",e=>{stage.setPointerCapture&&stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last={x:e.clientX,y:e.clientY};
-        const now=Date.now(); if(now-lastTap<320){setScale(scale>1.25?1:1.7);lastTap=0;}else lastTap=now;});
-      stage.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId))return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-        if(pts.size>=2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
-          if(lastDist)setScale(scale*d/lastDist); lastDist=d; last=null; return;}
-        if(last){ry=Math.max(-55,Math.min(55,ry+(e.clientX-last.x)*.45));rx=Math.max(-42,Math.min(42,rx-(e.clientY-last.y)*.38));apply();}
+      // 手勢：單指拖曳轉動（放大後改拖曳移動）、雙指捏合放大＋扭轉、雙擊放大/還原。
+      // 舊版在第二指落下時也算雙擊，捏合一開始就跳倍率；也沒處理放開一指後剩下一指的位置跳動。
+      const pts=new Map(); let last=null,lastTap=0,downAt=0,downPos=null,pinch=null;
+      const two=()=>{const a=[...pts.values()];return{d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),
+        ang:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)*180/Math.PI,
+        mx:(a[0].x+a[1].x)/2,my:(a[0].y+a[1].y)/2};};
+      stage.addEventListener("pointerdown",e=>{ e.preventDefault();
+        try{stage.setPointerCapture(e.pointerId);}catch(err){}
+        pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if(pts.size===1){last={x:e.clientX,y:e.clientY};downAt=Date.now();downPos={x:e.clientX,y:e.clientY};}
+        else if(pts.size===2){const t=two();pinch={d:t.d,ang:t.ang,scale:V.scale,rz:V.rz};last=null;downPos=null;lastTap=0;}
+      });
+      stage.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId))return; e.preventDefault();
+        pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if(pts.size>=2&&pinch){const t=two();
+          if(pinch.d>0)V.scale=Math.max(.7,Math.min(2.6,pinch.scale*t.d/pinch.d));
+          let da=t.ang-pinch.ang; if(da>180)da-=360; if(da<-180)da+=360;
+          V.rz=((pinch.rz+da+540)%360)-180; apply(); return;}
+        if(last){const dx=e.clientX-last.x,dy=e.clientY-last.y;
+          if(V.scale>1.3){V.tx+=dx;V.ty+=dy;}
+          else{V.ry=Math.max(-55,Math.min(55,V.ry+dx*.45));V.rx=Math.max(-42,Math.min(42,V.rx-dy*.38));}
+          apply();}
         last={x:e.clientX,y:e.clientY};});
-      const up=e=>{pts.delete(e.pointerId);lastDist=0;last=null;};
+      const up=e=>{ const wasSingle=pts.size===1&&pts.has(e.pointerId);
+        pts.delete(e.pointerId); pinch=null;
+        if(pts.size===1){const r=[...pts.values()][0];last={x:r.x,y:r.y};} // 剩下一指接著拖，不跳動
+        else last=null;
+        if(wasSingle&&downPos&&Date.now()-downAt<300&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<12){
+          const now=Date.now();
+          if(now-lastTap<350){ if(V.scale>1.25){V.scale=1;V.tx=0;V.ty=0;}else V.scale=1.8; apply(); lastTap=0; }
+          else lastTap=now;
+        }
+        downPos=null; };
       stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
-      stage.addEventListener("wheel",e=>{e.preventDefault();setScale(scale+(e.deltaY<0?.12:-.12));},{passive:false});
+      stage.addEventListener("wheel",e=>{e.preventDefault();setScale(V.scale+(e.deltaY<0?.15:-.15));},{passive:false});
+      stage.addEventListener("contextmenu",e=>e.preventDefault());
       apply();
     }
     function applyCards(ns, cards){
