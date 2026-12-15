@@ -1,6 +1,6 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
 // 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw（update_149，扣幣/機率/120抽SSR保底/防重送都在伺服器；十連不保證 SR）；
+// 抽卡優先走伺服器 RPC card_gacha_draw_v3（update_150，扣幣/機率/120抽SSR保底/防重送都在伺服器；十連不保證 SR）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
@@ -60,7 +60,7 @@ const COST1 = 10, COST10 = 90, PITY_MAX = 120; // SSR 保底：第 120 抽必出
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店密碼，不明文存放）
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
-const SHINY_RATE = r => (r==="SSR"||r==="UR") ? .30 : .04;
+const SHINY_RATE = r => r==="UR" ? .10 : r==="SSR" ? .05 : .01; // 閃卡很稀有：N/R/SR 1%・SSR 5%・UR 10%（整體約 1.1%/抽，十連至少一張約 11%）
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
   return { v:1, owned:(st.owned&&typeof st.owned==="object")?st.owned:{}, total:Math.max(0,st.total|0),
@@ -338,10 +338,10 @@ App.registerGame({
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let result=null;
-        // 1) 伺服器抽卡（部署 update_149 後走 v2；未部署退回備援，保底一樣生效）
+        // 1) 伺服器抽卡（部署 update_150 後走 v3；未部署退回備援，新閃卡機率與保底一樣生效，不會用舊 v2 的高閃卡率）
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("card_gacha_draw_v2",{p_count:count,p_free:free,p_op:op});
+            const r = await ctx.rpc("card_gacha_draw_v3",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
             else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; summon=null; render(); return; }
