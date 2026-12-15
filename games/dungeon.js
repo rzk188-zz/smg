@@ -1086,7 +1086,7 @@ const dungeonGame = {
             <span>🪙 ${fmt(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
         </div>
-        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}（${bossHpMult(sel)}倍）・傷害 ${fmt(Math.round(stageMonDps(sel)))}/秒（${bossDpsMult(sel)}倍）`:`👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(monDps(eff)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
+        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(stageMonDps(sel)))}/秒`:`👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(monDps(eff)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
         <div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage||sel>maxSt?"disabled":""}>${sel===st.stage?"目前在這一關":sel>maxSt?"🔒 還沒解鎖到 "+sel+" 關":"關卡移動 → "+sel+"關"}</button>
@@ -1105,7 +1105,7 @@ const dungeonGame = {
         ensureWorld();
         const bossStage=isBossStage(st.stage);
         const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?1.9:.78+((i*37)%36)/100;
-          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS・血量${bossHpMult(st.stage)}倍・傷害${bossDpsMult(st.stage)}倍</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)}%"></i></div></div>`; }).join("");
+          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)}%"></i></div></div>`; }).join("");
         const decor=Array.from({length:150},(_,i)=>{ // 地標散布整個競技場，移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
           const hx=Math.sin(i*127.1+st.area*311.7)*43758.5453, hy=Math.sin(i*269.5+st.area*183.3)*28001.8384;
           const x=140+(hx-Math.floor(hx))*(WORLD_W-280);
