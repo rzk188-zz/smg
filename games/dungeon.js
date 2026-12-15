@@ -383,6 +383,8 @@ function advanceStages(st, kills, out){
     const quota=stageQuota(st.stage), need=Math.max(0,quota-(st.stageKills||0));
     const deathCycle=Math.floor(killsBeforeDeathStage(st,st.stage)); // 一命能殺幾隻，死掉本關進度歸零重來
     if(!canClearStage(st,st.stage)){
+      if(isBossStage(st.stage) && st.stage>1){ // BOSS打不過退回上一關刷，變強後打完上一關再挑戰BOSS
+        st.stage--; st.stageKills=remain%stageQuota(st.stage); break; }
       const total=(st.stageKills||0)+remain;
       st.stageKills = deathCycle>0 ? total%deathCycle : 0; // 死亡重挑戰：只留最後一次嘗試的進度，BOSS打不贏就0/1
       if(st.stageKills>=quota) st.stageKills=0;
@@ -1444,11 +1446,17 @@ const dungeonGame = {
           if(nearN>0) playerHp-=stageMonDps(st.stage)*dt*(isBossStage(st.stage)?1:Math.min(1.6,.55+nearN*.16)); // BOSS單挑傷害高
           playerHp=Math.min(maxHp, playerHp+maxHp*REGEN*dt);
           if(playerHp<=0){ playerHp=0; deadUntil=nowMs+3000;
-            // 死亡：從失敗的這一關重新挑戰，本關擊殺進度歸零、怪物/BOSS滿血重生
+            // 死亡：普通關從失敗的這一關重新挑戰；BOSS 打不過退回上一關刷裝備變強再挑戰（最高關卡保留）
+            const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
+            if(retreat){ st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
+              manualStageAt=Date.now(); }
             st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
             resetMobField(); render();
-            spawnFx(`💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
-            mutate(cur=>{ if(cur.stage===st.stage) cur.stageKills=0; });
+            spawnFx(retreat?`💀 BOSS太強・退回 ${st.stage}關刷裝備變強再挑戰`
+              :`💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
+            mutate(cur=>{ if(cur.stage===diedStage){ cur.stage=st.stage; cur.stageKills=0;
+              cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }
+              else if(cur.stage===st.stage) cur.stageKills=0; });
           }
         }
         const pct=Math.max(0,playerHp/maxHp*100);
