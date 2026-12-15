@@ -133,7 +133,7 @@ App.registerGame({
         </div>
         ${tab==="draw"?`
         <div class="cgPack${busy?" shaking":""}"><div class="cgPackCard">${ctx.sprite("orange","happy",{hat:"santa"})}</div>
-          <div class="cgPackTxt"><b>第一彈・貓咪收藏卡</b><span>N 60%・R 28%・SR 10%・SSR 2%<br>閃卡全息膜：一般 4%・SSR 30%<br>每一張都獨立抽，沒有保底</span></div></div>
+          <div class="cgPackTxt"><b>第一彈・貓咪收藏卡</b><span>閃卡全息膜，閃閃發亮 ✨<br>每一張都獨立抽，沒有保底</span></div></div>
         <div class="cgBtns">
           <button class="btn cgDraw" data-draw="free" ${busy||!freeLeft()?"disabled":""}>${freeLeft()?"🎁 每日免費一抽":"今日免費已抽"}</button>
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
