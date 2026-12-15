@@ -680,43 +680,191 @@ const dungeonGame = {
       </svg>`;
     }
 
-    // 上方傳送門（原創）：石拱神龕＋旋渦光門；平時微光，進下一關時開啟
-    function portalSvg(open){
-      const gid="dgPortalGrad"+(open?"Open":"");
-      return `<svg viewBox="0 0 160 190" aria-hidden="true">
-        <defs><radialGradient id="${gid}" cx=".5" cy=".45" r=".65">
-          <stop offset="0" stop-color="${open?"#ffffff":"#bfeaff"}"/>
-          <stop offset=".38" stop-color="${open?"#7ae0ff":"#57b8d9"}"/>
-          <stop offset=".72" stop-color="${open?"#2e7de0":"#2e6b8c"}"/>
-          <stop offset="1" stop-color="#123a5e"/></radialGradient></defs>
-        <ellipse cx="80" cy="176" rx="58" ry="10" fill="#00000033"/>
-        <path d="M22 178 L30 62 Q34 18 80 10 Q126 18 130 62 L138 178 L112 178 L106 70 Q102 38 80 34 Q58 38 54 70 L48 178Z" fill="#3d4a56"/>
-        <path d="M30 62 Q34 18 80 10 L80 34 Q58 38 54 70 L48 178 L22 178Z" fill="#54687a"/>
-        <path d="M80 4 l10 16 -10 10 -10-10Z" fill="#ffb020"/>
-        <ellipse cx="80" cy="104" rx="27" ry="58" fill="url(#${gid})" opacity="${open?1:.82}"/>
-        <path d="M80 52 q20 24 4 44 q-14 18 2 44" stroke="#ffffff" stroke-width="5" fill="none" opacity="${open?.9:.45}" stroke-linecap="round"/>
-        <path d="M64 66 q16 18 6 38 q-8 16 4 34" stroke="#aee9ff" stroke-width="4" fill="none" opacity="${open?.85:.4}" stroke-linecap="round"/>
-        <circle cx="80" cy="104" r="7" fill="#ff7a1a"/><circle cx="80" cy="104" r="13" fill="#ff7a1a" opacity=".3"/>
-        <path d="M40 178 h80 M48 166 h64" stroke="#2b353f" stroke-width="7" stroke-linecap="round"/>
-      </svg>`;
-    }
-    // 照影片的上方場景：藍灰岩柱遠景、紅色菇台、青綠地面縱向通道，傳送門在正上方中央
+    // 傳送門融入場景（照影片觀察、原創繪製）：不是另外浮一座拱門——
+    // 上方是層疊的藍灰岩台（平頂懸挑、受光面與陰影面）、中央淺色岩壁前坐著石像神龕，
+    // 胸口橘紅核心就是傳送門；左右紅粉珊瑚台＋青色珊瑚枝框住神龕，淺色水道從神龕腳下
+    // 一路連到畫面下方，核心的橘光倒映在水道上。清關時核心在神龕胸口開啟、貓沿水道跑進去。
     function sceneTopHtml(){
       const open=!!stageAnim;
-      return `<div class="dgSceneTop" aria-hidden="true">
-        <svg class="dgSceneBg" viewBox="0 0 400 320" preserveAspectRatio="xMidYMin slice">
-          <path d="M-16 190 L6 66 Q44 40 84 62 L98 190Z M78 190 L108 40 Q150 16 192 44 L202 190Z M196 190 L226 52 Q268 28 308 56 L320 190Z M304 190 L330 76 Q366 54 402 80 L410 190Z" fill="#5b7d8c" opacity=".92"/>
-          <path d="M6 66 Q44 40 84 62 L80 92 Q42 72 12 90Z M108 40 Q150 16 192 44 L186 76 Q148 52 116 72Z M226 52 Q268 28 308 56 L302 84 Q266 62 234 80Z" fill="#8fb2c4" opacity=".8"/>
-          <path d="M-10 320 L60 196 Q200 172 340 196 L410 320Z" fill="#63c8b8"/>
-          <path d="M168 320 L188 208 Q200 200 212 208 L232 320Z" fill="#a8e6d8" opacity=".75"/>
-          <g><path d="M58 238 q4-34-6-52 M58 238 q-2-30 12-46" stroke="#2e6b62" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <ellipse cx="34" cy="196" rx="42" ry="14" fill="#c45a4a"/><ellipse cx="84" cy="202" rx="36" ry="12" fill="#d8765a"/></g>
-          <g><path d="M344 238 q-4-34 6-52 M344 238 q2-30-12-46" stroke="#2e6b62" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <ellipse cx="368" cy="196" rx="42" ry="14" fill="#c45a4a"/><ellipse cx="318" cy="202" rx="36" ry="12" fill="#d8765a"/></g>
-          <ellipse cx="96" cy="272" rx="16" ry="7" fill="#e88a4d88"/><ellipse cx="312" cy="286" rx="13" ry="6" fill="#e88a4d88"/>
-          <ellipse cx="130" cy="300" rx="10" ry="5" fill="#00000022"/><ellipse cx="278" cy="262" rx="11" ry="5" fill="#00000022"/>
+      return `<div class="dgSceneTop${open?" open":""}" aria-hidden="true">
+        <svg class="dgSceneBg" viewBox="0 0 400 360" preserveAspectRatio="xMidYMin slice">
+          <defs>
+            <linearGradient id="dgScSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#6faeac"/><stop offset=".55" stop-color="#93c8bd"/><stop offset="1" stop-color="#a9d8c6"/></linearGradient>
+            <linearGradient id="dgScMesaFar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#8fb2c0"/><stop offset="1" stop-color="#6d93a6"/></linearGradient>
+            <linearGradient id="dgScMesa" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#55768c"/><stop offset=".45" stop-color="#42637a"/><stop offset="1" stop-color="#33536a"/></linearGradient>
+            <linearGradient id="dgScWater" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7fd4c3"/><stop offset=".5" stop-color="#57bda9"/><stop offset="1" stop-color="#43a894"/></linearGradient>
+            <linearGradient id="dgScPath" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#c9efe0"/><stop offset="1" stop-color="#8fdcc9"/></linearGradient>
+            <linearGradient id="dgScCoral" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#d97a6b"/><stop offset=".55" stop-color="#c05a5e"/><stop offset="1" stop-color="#8f3d4c"/></linearGradient>
+            <linearGradient id="dgScStone" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5a6d7d"/><stop offset=".5" stop-color="#3d4f61"/><stop offset="1" stop-color="#2b3a4a"/></linearGradient>
+            <radialGradient id="dgScCore" cx=".5" cy=".42" r=".68">
+              <stop offset="0" stop-color="#fff6d8"/><stop offset=".3" stop-color="#ffc44d"/>
+              <stop offset=".62" stop-color="#ff7a26"/><stop offset=".88" stop-color="#e83e1e"/><stop offset="1" stop-color="#a81f14"/></radialGradient>
+            <radialGradient id="dgScGlow" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#ffb35c" stop-opacity=".85"/><stop offset=".55" stop-color="#ff7a26" stop-opacity=".38"/>
+              <stop offset="1" stop-color="#ff7a26" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="400" height="262" fill="url(#dgScSky)"/>
+          <!-- 遠層岩台：平頂、懸挑、淺藍灰，頂緣受光 -->
+          <g fill="url(#dgScMesaFar)">
+            <path d="M-24 214 L-8 104 Q22 82 66 88 Q104 92 116 116 L122 214Z"/>
+            <path d="M104 214 L124 84 Q162 62 204 70 Q240 76 252 100 L258 214Z"/>
+            <path d="M246 214 L262 98 Q300 76 344 84 Q382 90 394 114 L402 214Z"/>
+          </g>
+          <g fill="#c3d9dd" opacity=".75">
+            <path d="M-8 104 Q22 82 66 88 Q104 92 116 116 L108 130 Q64 112 4 122Z"/>
+            <path d="M124 84 Q162 62 204 70 Q240 76 252 100 L244 114 Q196 94 132 102Z"/>
+            <path d="M262 98 Q300 76 344 84 Q382 90 394 114 L386 128 Q332 108 270 116Z"/>
+          </g>
+          <g fill="#d8e29a" opacity=".4">
+            <ellipse cx="150" cy="118" rx="17" ry="5" transform="rotate(-14 150 118)"/>
+            <ellipse cx="182" cy="104" rx="13" ry="4" transform="rotate(-10 182 104)"/>
+            <ellipse cx="216" cy="122" rx="15" ry="5" transform="rotate(-16 216 122)"/>
+            <ellipse cx="58" cy="128" rx="14" ry="4" transform="rotate(-12 58 128)"/>
+            <ellipse cx="330" cy="124" rx="15" ry="4" transform="rotate(-12 330 124)"/>
+          </g>
+          <!-- 中央淺色岩壁：襯出神龕剪影 -->
+          <path d="M126 262 L142 176 Q168 152 200 150 Q234 152 258 178 L274 262Z" fill="#dcd3a4"/>
+          <path d="M142 176 Q168 152 200 150 L200 262 L126 262Z" fill="#e7dfba"/>
+          <path d="M200 150 Q234 152 258 178 L274 262 L200 262Z" fill="#cbb98f"/>
+          <path d="M150 210 Q176 196 200 198 Q228 196 252 212 L256 232 Q226 218 200 219 Q172 218 146 230Z" fill="#d9b8a0" opacity=".65"/>
+          <!-- 近層岩台：左右框景，深藍灰、懸挑底影、岩層紋與裂縫 -->
+          <path d="M-30 262 L-16 128 Q10 104 58 108 Q104 112 122 140 L106 282Z" fill="url(#dgScMesa)"/>
+          <path d="M430 262 L416 128 Q390 104 342 108 Q296 112 278 140 L294 282Z" fill="url(#dgScMesa)"/>
+          <path d="M-16 128 Q10 104 58 108 Q104 112 122 140 L114 158 Q58 136 -6 148Z" fill="#7d9dab"/>
+          <path d="M416 128 Q390 104 342 108 Q296 112 278 140 L286 158 Q342 136 406 148Z" fill="#7d9dab"/>
+          <path d="M-6 148 Q58 136 114 158 L110 176 Q52 156 0 166Z" fill="#2b4356" opacity=".8"/>
+          <path d="M406 148 Q342 136 286 158 L290 176 Q348 156 400 166Z" fill="#2b4356" opacity=".8"/>
+          <path d="M-16 128 Q10 104 58 108 L52 282 L-30 282Z" fill="#63879c" opacity=".55"/>
+          <path d="M416 128 Q390 104 342 108 L348 282 L430 282Z" fill="#63879c" opacity=".55"/>
+          <path d="M58 108 Q104 112 122 140 L106 282 L52 282Z" fill="#2e4a5e" opacity=".45"/>
+          <path d="M342 108 Q296 112 278 140 L294 282 L348 282Z" fill="#2e4a5e" opacity=".45"/>
+          <g stroke="#2b4356" stroke-width="2.4" fill="none" opacity=".5" stroke-linecap="round">
+            <path d="M4 196 Q48 184 104 196"/><path d="M0 226 Q52 214 112 226"/>
+            <path d="M396 196 Q352 184 296 196"/><path d="M400 226 Q348 214 288 226"/>
+            <path d="M62 162 l-6 26 l8 18"/><path d="M338 162 l6 26 l-8 18"/>
+          </g>
+          <g fill="#d8e29a" opacity=".32">
+            <ellipse cx="44" cy="140" rx="15" ry="4.5" transform="rotate(-12 44 140)"/>
+            <ellipse cx="356" cy="140" rx="15" ry="4.5" transform="rotate(-12 356 140)"/>
+          </g>
+          <!-- 水面與通往神龕的淺色水道 -->
+          <rect y="268" width="400" height="92" fill="url(#dgScWater)"/>
+          <path d="M176 272 L224 272 L260 360 L140 360Z" fill="url(#dgScPath)" opacity=".58"/>
+          <path d="M176 272 L188 272 L170 360 L140 360Z" fill="#e6f7ec" opacity=".35"/>
+          <g class="dgPathGlow" fill="#ff9a3d">
+            <ellipse cx="200" cy="282" rx="15" ry="2.8" opacity=".55"/>
+            <ellipse cx="198" cy="294" rx="20" ry="3.2" opacity=".42"/>
+            <ellipse cx="202" cy="310" rx="26" ry="3.8" opacity=".3"/>
+            <ellipse cx="197" cy="330" rx="33" ry="4.2" opacity=".2"/>
+            <ellipse cx="203" cy="350" rx="40" ry="4.4" opacity=".13"/>
+          </g>
+          <g stroke="#eafff6" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round">
+            <path d="M158 286 q14-5 28 0"/><path d="M216 306 q16-5 30 0"/><path d="M166 330 q18-6 34 0"/>
+            <path d="M52 300 q16-5 30 0"/><path d="M322 288 q16-5 30 0"/><path d="M292 330 q18-6 34 0"/>
+          </g>
+          <g transform="translate(0,20)">
+          <!-- 神龕石像：坐在水道盡頭，胸口核心即傳送門 -->
+          <ellipse cx="200" cy="258" rx="58" ry="10" fill="#1d5a4e" opacity=".45"/>
+          <g stroke="#eafff6" fill="none" opacity=".55">
+            <ellipse cx="200" cy="258" rx="66" ry="11" stroke-width="2"/>
+            <ellipse cx="200" cy="258" rx="84" ry="14" stroke-width="1.6" opacity=".6"/>
+          </g>
+          <path d="M152 258 L162 242 L238 242 L248 258Z" fill="#46586a"/>
+          <path d="M162 242 L238 242 L234 250 L166 250Z" fill="#5d7184"/>
+          <path d="M158 244 Q160 214 178 202 L222 202 Q240 214 242 244Z" fill="url(#dgScStone)"/>
+          <path d="M158 244 Q160 214 178 202 L190 202 Q176 220 174 244Z" fill="#677c8f" opacity=".8"/>
+          <path d="M222 202 Q240 214 242 244 L226 244 Q224 220 214 202Z" fill="#22303f" opacity=".85"/>
+          <ellipse cx="160" cy="238" rx="13" ry="10" fill="#33465a"/>
+          <ellipse cx="240" cy="238" rx="13" ry="10" fill="#2b3d4f"/>
+          <g stroke="#16222e" stroke-width="2.2" stroke-linecap="round">
+            <path d="M152 244 l-3 6 M160 246 l-1 6 M168 244 l2 6"/>
+            <path d="M232 244 l-2 6 M240 246 l1 6 M248 244 l3 6"/>
+          </g>
+          <path d="M172 206 L166 164 L180 146 L186 130 L195 144 Q200 139 205 144 L214 129 L220 146 L234 163 L228 206 Q200 216 172 206Z" fill="url(#dgScStone)"/>
+          <path d="M172 206 L166 164 L180 146 L188 152 L182 208Z" fill="#677c8f" opacity=".85"/>
+          <path d="M220 146 L234 163 L228 206 L216 209 L218 158Z" fill="#22303f" opacity=".9"/>
+          <path d="M195 144 Q200 128 206 118 Q210 132 205 144Z" fill="#22303f"/>
+          <path d="M176 170 Q188 160 200 162 Q212 160 224 170 L220 180 Q208 172 200 173 Q192 172 180 180Z" fill="#22303f"/>
+          <g class="dgShrineEyes" fill="#ffcf5c">
+            <path d="M182 178 l11-3 -3 6 -9 1Z"/><path d="M218 178 l-11-3 3 6 9 1Z"/>
+          </g>
+          <path d="M194 192 q6 5 12 0 l-3 8 q-3 3-6 0Z" fill="#22303f"/>
+          <g stroke="#16222e" stroke-width="1.8" fill="none" opacity=".55" stroke-linecap="round">
+            <path d="M176 196 l6 12 l-4 10"/><path d="M226 192 l-5 14 l6 12"/><path d="M186 150 l4 10"/>
+          </g>
+          <g fill="#3f9c8e">
+            <circle cx="174" cy="158" r="3.4"/><circle cx="228" cy="170" r="2.8"/><circle cx="166" cy="226" r="3.6"/>
+            <circle cx="236" cy="218" r="3"/><circle cx="184" cy="140" r="2.4"/>
+          </g>
+          <g class="dgShrineRays" stroke="#ffd98a" stroke-width="3" stroke-linecap="round" opacity="0">
+            <path d="M200 176 v-22"/><path d="M168 190 l-18-14"/><path d="M232 190 l18-14"/>
+            <path d="M160 222 h-24"/><path d="M240 222 h24"/><path d="M176 248 l-14 16"/><path d="M224 248 l14 16"/>
+          </g>
+          <g class="dgShrineCore">
+            <ellipse class="dgShrineGlow" cx="200" cy="222" rx="42" ry="46" fill="url(#dgScGlow)"/>
+            <ellipse cx="200" cy="222" rx="22" ry="28" fill="#571f16"/>
+            <ellipse cx="200" cy="222" rx="22" ry="28" fill="none" stroke="#ffb35c" stroke-width="2.6"/>
+            <ellipse cx="200" cy="222" rx="17" ry="23" fill="url(#dgScCore)"/>
+            <g class="dgShrineSwirl" fill="none" stroke-linecap="round">
+              <path d="M200 204 q13 10 6 22 q-6 11 3 20" stroke="#fff3c4" stroke-width="3.6" opacity=".95"/>
+              <path d="M188 212 q10 8 5 18 q-4 8 2 15" stroke="#ffe08a" stroke-width="2.8" opacity=".8"/>
+              <path d="M212 210 q-9 9-4 19" stroke="#ffffff" stroke-width="2.4" opacity=".75"/>
+            </g>
+            <ellipse cx="200" cy="222" rx="5.5" ry="8" fill="#fffbe8"/>
+          </g>
+          <!-- 左右珊瑚台＋青珊瑚枝：前景框景，台緣壓住神龕基座兩側 -->
+          <g fill="#a8c69a">
+            <path d="M-8 252 Q6 216 44 210 Q86 204 104 228 Q112 244 96 252Z"/>
+            <path d="M408 252 Q394 216 356 210 Q314 204 296 228 Q288 244 304 252Z"/>
+          </g>
+          <g fill="#bcd3a4" opacity=".8">
+            <ellipse cx="40" cy="224" rx="26" ry="11"/><ellipse cx="360" cy="224" rx="26" ry="11"/>
+          </g>
+          <path d="M-16 262 Q30 238 92 240 Q142 242 158 254 Q148 282 92 286 Q24 288 -16 262Z" fill="url(#dgScCoral)"/>
+          <path d="M416 262 Q370 238 308 240 Q258 242 242 254 Q252 282 308 286 Q376 288 416 262Z" fill="url(#dgScCoral)"/>
+          <path d="M-16 262 Q30 238 92 240 Q142 242 158 254 Q120 250 70 250 Q16 250 -16 262Z" fill="#e58a76"/>
+          <path d="M416 262 Q370 238 308 240 Q258 242 242 254 Q280 250 330 250 Q384 250 416 262Z" fill="#e58a76"/>
+          <path d="M2 270 Q62 290 134 272 Q96 294 38 288Z" fill="#7c3244" opacity=".85"/>
+          <path d="M398 270 Q338 290 266 272 Q304 294 362 288Z" fill="#7c3244" opacity=".85"/>
+          <g fill="#f2b39a" opacity=".75">
+            <circle cx="42" cy="252" r="3"/><circle cx="84" cy="248" r="2.4"/><circle cx="118" cy="254" r="2.8"/>
+            <circle cx="358" cy="252" r="3"/><circle cx="316" cy="248" r="2.4"/><circle cx="282" cy="254" r="2.8"/>
+          </g>
+          <g stroke="#1f7a76" fill="none" stroke-linecap="round">
+            <path d="M64 268 Q60 238 44 220 M60 246 Q40 240 30 226 M62 240 Q76 228 78 212 M58 254 Q44 254 34 246" stroke-width="5"/>
+            <path d="M44 220 q-8-4-12-12 M78 212 q2-10 10-16 M30 226 q-9-1-15-7" stroke-width="3.4"/>
+            <path d="M336 268 Q340 238 356 220 M340 246 Q360 240 370 226 M338 240 Q324 228 322 212 M342 254 Q356 254 366 246" stroke-width="5"/>
+            <path d="M356 220 q8-4 12-12 M322 212 q-2-10-10-16 M370 226 q9-1 15-7" stroke-width="3.4"/>
+          </g>
+          <g fill="#2b9a92">
+            <circle cx="32" cy="208" r="3.4"/><circle cx="88" cy="196" r="3.4"/><circle cx="15" cy="219" r="3"/>
+            <circle cx="368" cy="208" r="3.4"/><circle cx="312" cy="196" r="3.4"/><circle cx="385" cy="219" r="3"/>
+          </g>
+          </g>
+          <!-- 前景水面細節：貝殼、卵石、氣泡、落葉 -->
+          <g>
+            <path d="M28 300 q12-12 24-2 q-2 12-14 13 q-12 0-10-11Z" fill="#e88a4d"/>
+            <path d="M34 300 q7-6 14-1 q-2 7-8 7" stroke="#b85a2e" stroke-width="2" fill="none"/>
+            <path d="M348 314 q12-12 24-2 q-2 12-14 13 q-12 0-10-11Z" fill="#e88a4d"/>
+            <path d="M354 314 q7-6 14-1 q-2 7-8 7" stroke="#b85a2e" stroke-width="2" fill="none"/>
+            <ellipse cx="104" cy="322" rx="13" ry="6" fill="#d97a6b" opacity=".8"/>
+            <ellipse cx="300" cy="300" rx="11" ry="5" fill="#c05a5e" opacity=".7"/>
+            <ellipse cx="70" cy="340" rx="16" ry="6" fill="#1d5a4e" opacity=".35"/>
+            <ellipse cx="336" cy="344" rx="18" ry="6" fill="#1d5a4e" opacity=".35"/>
+          </g>
+          <g fill="none" stroke="#eafff6" opacity=".65">
+            <circle cx="118" cy="286" r="4"/><circle cx="126" cy="274" r="2.6"/>
+            <circle cx="284" cy="282" r="3.6"/><circle cx="276" cy="270" r="2.4"/>
+            <circle cx="52" cy="322" r="3"/><circle cx="352" cy="292" r="2.8"/>
+          </g>
         </svg>
-        <div class="dgPortalTop${open?" open":""}">${portalSvg(open)}</div>
       </div>`;
     }
     const curSkill=()=>SKILL_BY[st.skillEq]||SKILL_POOL[0]; // 裝備中的技能（技能召喚抽到後可換）
@@ -1076,7 +1224,7 @@ const dungeonGame = {
       }, skill||ult?200:150);
     }
 
-    // 前往下一關／切換關卡動畫：不要橫幅——上方傳送門開啟，貓往上跑進門、閃光後落回新關卡
+    // 前往下一關／切換關卡動畫：不要橫幅——神龕胸口核心開啟，貓沿水道往上跑進核心、閃光後落回新關卡
     function showStageAnim(from,to,manual){
       if(!alive || from===to) return;
       lastAnimStage=Math.max(lastAnimStage,to);
@@ -1090,7 +1238,7 @@ const dungeonGame = {
     function stageAnimHtml(){
       if(!stageAnim) return "";
       return `<div class="dgPortalAnim" aria-hidden="true">
-        <div class="dgPortalGate">${portalSvg(true)}<i class="dgPortalRing r1"></i><i class="dgPortalRing r2"></i><i class="dgPortalRing r3"></i></div>
+        <i class="dgPortalRing r1"></i><i class="dgPortalRing r2"></i><i class="dgPortalRing r3"></i>
         <div class="dgPortalBeam"></div>
         <div class="dgPortalCat">${myFace("happy")}</div>
         <div class="dgPortalSparks">${"<i></i>".repeat(10)}</div>
@@ -1149,16 +1297,16 @@ const dungeonGame = {
         const bossStage=isBossStage(st.stage);
         const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?1.9:.78+((i*37)%36)/100;
           return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)}%"></i></div></div>`; }).join("");
-        const decor=Array.from({length:90},(_,i)=>{ // 地標散布整個競技場，移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
+        const decor=Array.from({length:62},(_,i)=>{ // 地標散布整個競技場，移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
           const hx=Math.sin(i*127.1+st.area*311.7)*43758.5453, hy=Math.sin(i*269.5+st.area*183.3)*28001.8384;
           const x=140+(hx-Math.floor(hx))*(WORLD_W-280);
           const y=140+(hy-Math.floor(hy))*(WORLD_H-280);
-          const kind=i%5, sz=44+((i*29)%64);
-          const art=kind===0?`<svg viewBox="0 0 60 70"><path d="M30 68 q2-24-4-38 M30 52 q-12-8-18-20 M30 48 q12-10 16-22" stroke="#4a3428" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="16" cy="24" rx="17" ry="10" fill="#b84a52"/><ellipse cx="42" cy="20" rx="16" ry="9" fill="#d8765a"/><ellipse cx="30" cy="12" rx="15" ry="9" fill="#c45a4a"/></svg>`
-            :kind===1?`<svg viewBox="0 0 60 44"><path d="M6 40 L16 14 L34 6 L52 18 L56 40Z" fill="#5b7d8c"/><path d="M16 14 L34 6 L40 20 L24 26Z" fill="#7d9dab"/></svg>`
-            :kind===2?`<svg viewBox="0 0 50 34"><path d="M8 32 q2-16 8-24 M18 32 q0-18-5-26 M28 32 q3-15 10-22 M38 32 q1-12 7-18" stroke="#2e7d6b" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>`
-            :kind===3?`<svg viewBox="0 0 44 58"><path d="M8 56 L13 12 Q22 2 31 12 L36 56Z" fill="#3d4a56"/><circle cx="22" cy="30" r="6" fill="#ff7a1a"/><circle cx="22" cy="30" r="12" fill="#ff7a1a" opacity=".25"/></svg>`
-            :`<svg viewBox="0 0 56 36"><ellipse cx="28" cy="24" rx="24" ry="10" fill="#00000026"/><ellipse cx="18" cy="18" rx="9" ry="6" fill="#e88a4d99"/><ellipse cx="38" cy="20" rx="7" ry="5" fill="#ffffff33"/></svg>`;
+          const kind=i%5, sz=30+((i*29)%42);
+          const art=kind===0?`<svg viewBox="0 0 70 56"><ellipse cx="35" cy="50" rx="30" ry="6" fill="#1d5a4e" opacity=".35"/><path d="M4 42 Q22 28 44 30 Q62 32 66 40 Q54 50 32 50 Q10 50 4 42Z" fill="#c05a5e"/><path d="M4 42 Q22 28 44 30 Q62 32 66 40 Q44 36 22 37 Q8 38 4 42Z" fill="#e58a76"/><path d="M34 44 Q32 28 22 18 M33 34 Q22 32 16 24 M35 32 Q44 24 45 14" stroke="#1f7a76" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="22" cy="18" r="3" fill="#2b9a92"/><circle cx="45" cy="14" r="3" fill="#2b9a92"/></svg>`
+            :kind===1?`<svg viewBox="0 0 64 48"><ellipse cx="32" cy="43" rx="27" ry="5" fill="#1d5a4e" opacity=".35"/><path d="M6 42 L14 16 Q30 6 46 12 L58 28 L56 42Z" fill="#55768c"/><path d="M14 16 Q30 6 46 12 L40 22 Q26 16 16 24Z" fill="#8fb2c0"/><path d="M40 22 L58 28 L56 42 L38 42Z" fill="#33536a"/><path d="M20 30 q12-4 24 0" stroke="#2b4356" stroke-width="2.2" fill="none" opacity=".6"/></svg>`
+            :kind===2?`<svg viewBox="0 0 56 52"><ellipse cx="28" cy="48" rx="22" ry="4.5" fill="#1d5a4e" opacity=".3"/><path d="M28 48 Q26 30 14 20 M28 38 Q16 36 10 28 M29 34 Q40 26 42 14 M27 44 Q18 46 12 40" stroke="#1f7a76" stroke-width="4.2" fill="none" stroke-linecap="round"/><circle cx="14" cy="20" r="3.2" fill="#d97a6b"/><circle cx="42" cy="14" r="3.2" fill="#d97a6b"/><circle cx="10" cy="28" r="2.6" fill="#2b9a92"/></svg>`
+            :kind===3?`<svg viewBox="0 0 60 44"><ellipse cx="30" cy="40" rx="26" ry="5" fill="#1d5a4e" opacity=".35"/><path d="M8 38 L16 20 L30 14 L44 22 L52 38Z" fill="#46586a"/><path d="M16 20 L30 14 L34 26 L20 30Z" fill="#677c8f"/><path d="M34 26 L44 22 L52 38 L32 38Z" fill="#2b3d4f"/><circle cx="24" cy="20" r="2.6" fill="#3f9c8e"/><circle cx="42" cy="30" r="2.2" fill="#3f9c8e"/></svg>`
+            :`<svg viewBox="0 0 60 40"><ellipse cx="30" cy="34" rx="25" ry="5" fill="#1d5a4e" opacity=".3"/><path d="M14 30 q10-16 26-12 q12 4 8 14 q-6 10-20 8 q-14-2-14-10Z" fill="#e88a4d"/><path d="M22 28 q8-9 18-6 q6 3 3 9 q-5 6-13 4" stroke="#b85a2e" stroke-width="2.4" fill="none"/><ellipse cx="46" cy="34" rx="8" ry="4" fill="#d97a6b" opacity=".85"/></svg>`;
           const near=Math.abs(x-camX)<620&&Math.abs(y-camY)<760;
           return `<div class="dgDecor" data-x="${Math.round(x)}" data-y="${Math.round(y)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${sz}px;z-index:${Math.max(1,Math.min(17,5+Math.round((y-camY)/40)))}${near?"":";display:none"}">${art}</div>`; }).join("");
         body = `<div class="dgStage full${stageAnim?" portalGo":""}" id="dgStage">
