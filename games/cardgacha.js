@@ -84,7 +84,7 @@ App.registerGame({
     function cardHtml(c, o){
       o=o||{}; const n=ownedN(c.id), sh=shinyN(c.id), got=o.force||n>0, shiny=!!o.shiny;
       return `<button type="button" class="cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}" data-card="${c.id}" ${o.shinyFlag?`data-shiny="1"`:""} style="--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}" aria-label="${esc(c.name)}">
-        ${shiny?`<span class="cgHolo"></span><span class="cgGlare"></span>`:""}
+        ${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
         <span class="cgTop"><b>${c.rar}</b><i>${esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:(sh>0&&!o.reveal?`<em>✨×${sh}</em>`:"")}</span>
         <span class="cgCat">${got?ctx.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
         <span class="cgName">${got?esc(c.name):"？？？"}</span>
@@ -125,7 +125,7 @@ App.registerGame({
       const item=viewer.list[viewer.i]; if(!item) return "";
       const c=BYID[item.id]; if(!c) return "";
       const got=ownedN(c.id)>0;
-      return `<div class="cgViewer" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+      return `<div class="cgViewer${item.shiny?" hasHolo":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
         <div class="cgViewerTop"><b>${viewer.title||"卡片檢視"}</b><span>${viewer.i+1} / ${viewer.list.length}</span>
           <button type="button" class="cgViewerX" data-view-close aria-label="關閉">✕</button></div>
         <div class="cgStage" data-stage>
@@ -168,9 +168,16 @@ App.registerGame({
       bindViewer();
       // 全息膜跟著手指/滑鼠跑
       el.querySelectorAll(".cgCard.holo").forEach(card=>{
-        const move=e=>{ const r=card.getBoundingClientRect(), x=((e.clientX-r.left)/r.width*100).toFixed(1), y=((e.clientY-r.top)/r.height*100).toFixed(1);
-          card.style.setProperty("--mx",x+"%"); card.style.setProperty("--my",y+"%"); };
+        let raf=0, lastE=null;
+        const paint=()=>{ raf=0; if(!lastE) return; const e=lastE, r=card.getBoundingClientRect();
+          const px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)), py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+          card.style.setProperty("--mx",(px*100).toFixed(1)+"%"); card.style.setProperty("--my",(py*100).toFixed(1)+"%");
+          card.style.setProperty("--px",px.toFixed(3)); card.style.setProperty("--py",py.toFixed(3));
+          card.style.setProperty("--hyp",Math.min(1,Math.hypot(px-.5,py-.5)*2).toFixed(3)); };
+        const move=e=>{ lastE=e; if(!raf) raf=requestAnimationFrame(paint); };
         card.addEventListener("pointermove",move); card.addEventListener("pointerdown",move);
+        card.addEventListener("pointerleave",()=>{ lastE=null; card.style.setProperty("--mx","50%"); card.style.setProperty("--my","50%");
+          card.style.setProperty("--px",".5"); card.style.setProperty("--py",".5"); card.style.setProperty("--hyp","0"); });
       });
     }
     function bindViewer(){
@@ -178,7 +185,10 @@ App.registerGame({
       const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), range=root.querySelector("[data-zoom-range]");
       let scale=1, rx=0, ry=0, rz=0;
       const apply=()=>{ tilt.style.transform=`scale(${scale}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
-        const card=tilt.querySelector(".cgCard"); if(card){card.style.setProperty("--mx",(50+ry*1.4)+"%");card.style.setProperty("--my",(50-rx*1.4)+"%");}
+        const card=tilt.querySelector(".cgCard"); if(card){ const px=Math.max(0,Math.min(1,.5+ry/70)), py=Math.max(0,Math.min(1,.5-rx/60));
+          card.style.setProperty("--mx",(px*100)+"%");card.style.setProperty("--my",(py*100)+"%");
+          card.style.setProperty("--px",px.toFixed(3));card.style.setProperty("--py",py.toFixed(3));
+          card.style.setProperty("--hyp",Math.min(1,Math.hypot(px-.5,py-.5)*2).toFixed(3)); }
         if(range) range.value=String(Math.round(scale*100)); };
       const setScale=v=>{scale=Math.max(.7,Math.min(2.2,v));apply();};
       const reset=()=>{scale=1;rx=0;ry=0;rz=0;apply();};

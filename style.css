@@ -5944,14 +5944,82 @@ body:has(.careModal){overflow:hidden}
 .cgName{font-weight:800;font-size:13.5px;line-height:1.25;text-align:center;position:relative;z-index:3}
 .cgFoot{font-size:11px;color:#8a6a58;position:relative;z-index:3}
 .cgNew{color:#e5486a}
-/* 全息膜：流動彩虹＋跟手指跑的光 */
-.cgCard.holo{border-color:#ffb020}
-.cgHolo{position:absolute;inset:-40%;z-index:1;pointer-events:none;mix-blend-mode:color-dodge;opacity:.85;
-  background:repeating-linear-gradient(115deg,rgba(255,0,128,.34) 0 9%,rgba(255,180,0,.34) 14%,rgba(255,255,0,.30) 23%,rgba(0,255,170,.32) 34%,rgba(0,170,255,.36) 46%,rgba(150,0,255,.34) 58%,rgba(255,0,128,.34) 70%);
-  background-size:220% 220%;animation:cgHoloFlow 3.2s linear infinite}
+/* 全息膜・高畫質閃卡：多層箔膜（彩虹衍射＋棱鏡細紋＋閃粉＋掃光＋跟手指/傾斜跑的光）
+   --mx/--my 光點位置、--px/--py 0~1、--hyp 離中心距離（越偏越閃），由 cardgacha.js 即時更新 */
+.cgCard.holo{border-color:#ffb020;--px:.5;--py:.5;--hyp:0;
+  box-shadow:0 0 0 1px rgba(255,255,255,.85) inset,0 0 18px rgba(255,190,60,.55),0 6px 18px rgba(255,120,180,.28),0 3px 0 rgba(90,59,46,.22)}
+.cgCard.holo .cgCat svg{filter:saturate(1.18) contrast(1.06) drop-shadow(0 3px 5px rgba(255,170,40,.45))}
+.cgCard.holo .cgName,.cgCard.holo .cgFoot{text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 9px rgba(255,255,255,.95),0 0 3px rgba(255,255,255,.9)}
+.cgCard.holo .cgFoot{color:#5a4030;font-weight:700}
+.cgCard.holo .cgTop i{color:#5a4030;font-weight:700;text-shadow:0 1px 0 rgba(255,255,255,.9),0 0 7px rgba(255,255,255,.9)}
+.cgCard.holo .cgTop em{background:linear-gradient(100deg,#fff3c4,#ffd9ec 55%,#d8f4ff);box-shadow:0 0 8px rgba(255,200,80,.8)}
+/* 彩虹箔邊框：conic 漸層只留邊框一圈，色相隨光點移動 */
+.cgCard.holo::before{content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;padding:3px;pointer-events:none;
+  background:conic-gradient(from calc(var(--px)*360deg) at var(--mx) var(--my),
+    #ff5f9e,#ffb020,#f7e733,#4be38a,#35c4ff,#8a6bff,#ff5f9e);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+  opacity:.95}
+/* 底層金屬箔：跟著光點移位的彩虹衍射 */
+.cgFoil{position:absolute;inset:0;z-index:1;pointer-events:none;
+  opacity:calc(.62 + var(--hyp)*.38);
+  background:
+    radial-gradient(120% 90% at var(--mx) var(--my),rgba(255,255,255,.9),rgba(255,220,150,.35) 34%,transparent 62%),
+    conic-gradient(from calc(120deg + var(--px)*240deg) at var(--mx) var(--my),
+      rgba(255,0,128,.55),rgba(255,170,0,.55),rgba(255,240,0,.5),rgba(0,255,170,.52),
+      rgba(0,170,255,.58),rgba(150,0,255,.55),rgba(255,0,128,.55));
+  filter:saturate(1.5) contrast(1.12)}
+/* 棱鏡細紋：兩組交叉細線，位置隨光點反向滑動，製造真箔膜的衍射感 */
+.cgHolo{position:absolute;inset:-45%;z-index:1;pointer-events:none;mix-blend-mode:overlay;
+  opacity:calc(.75 + var(--hyp)*.25);
+  background:
+    repeating-linear-gradient(115deg,rgba(255,0,128,.30) 0 6px,rgba(255,180,0,.30) 9px,rgba(255,255,0,.26) 13px,rgba(0,255,170,.28) 18px,rgba(0,170,255,.32) 24px,rgba(150,0,255,.30) 30px,rgba(255,0,128,.30) 36px),
+    repeating-linear-gradient(-32deg,rgba(255,255,255,.16) 0 2px,transparent 2px 7px);
+  background-size:180% 180%,46px 46px;
+  background-position:calc(var(--px)*100%) calc(var(--py)*100%),calc(var(--py)*60px) calc(var(--px)*60px);
+  animation:cgHoloFlow 5.5s ease-in-out infinite alternate;filter:saturate(1.45)}
+@keyframes cgHoloFlow{from{filter:saturate(1.45) hue-rotate(-14deg)}to{filter:saturate(1.6) hue-rotate(22deg)}}
+/* 閃粉：三層不同大小的亮點，交錯閃爍、隨光點微移 */
+.cgSparkle{position:absolute;inset:0;z-index:2;pointer-events:none;
+  opacity:calc(.65 + var(--hyp)*.35);
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,1) 0 1.1px,rgba(255,240,190,.75) 1.6px,transparent 2.6px),
+    radial-gradient(circle,rgba(255,214,240,.95) 0 1px,transparent 2.2px),
+    radial-gradient(circle,rgba(190,235,255,.95) 0 .9px,transparent 2px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.8px,transparent 3.6px);
+  background-size:37px 41px,53px 47px,71px 67px,113px 97px;
+  background-position:calc(var(--px)*-14px) calc(var(--py)*-14px),calc(var(--px)*18px) 9px,13px calc(var(--py)*16px),calc(var(--px)*-26px) calc(var(--py)*20px);
+  animation:cgTwinkle 1.9s ease-in-out infinite alternate}
+@keyframes cgTwinkle{from{filter:brightness(.82)}to{filter:brightness(1.5)}}
+/* 掃光：斜向亮帶定期掃過卡面，傾斜時更亮 */
+.cgSheen{position:absolute;inset:-30% -70%;z-index:3;pointer-events:none;mix-blend-mode:soft-light;
+  background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.95) 47%,rgba(255,230,250,.85) 50%,rgba(200,240,255,.9) 53%,transparent 62%);
+  transform:translateX(-55%);animation:cgSheenSweep 3.6s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes cgSheenSweep{0%,55%{transform:translateX(-58%)}85%,100%{transform:translateX(58%)}}
+/* 主光暈：跟手指/傾斜走的柔光＋中心高光 */
 .cgGlare{position:absolute;inset:0;z-index:4;pointer-events:none;mix-blend-mode:overlay;
-  background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.95),rgba(255,255,255,.25) 32%,transparent 58%)}
-@keyframes cgHoloFlow{0%{background-position:0% 0%}100%{background-position:220% 220%}}
+  background:
+    radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,1),rgba(255,255,255,.38) 26%,transparent 55%),
+    linear-gradient(calc(115deg + var(--px)*60deg),transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%)}
+/* 檢視器大圖：特效全開＋背景極光與星塵 */
+.cgViewer.hasHolo{background:
+  radial-gradient(90% 60% at 18% 8%,rgba(255,190,225,.95),transparent 60%),
+  radial-gradient(90% 60% at 85% 18%,rgba(170,225,255,.95),transparent 60%),
+  radial-gradient(100% 70% at 50% 95%,rgba(255,232,170,.95),transparent 62%),
+  linear-gradient(180deg,#fff7fb,#fffdf4 55%,#f2f8ff)}
+.cgViewer.hasHolo::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.8;
+  background-image:radial-gradient(circle,rgba(255,255,255,1) 0 1.4px,transparent 2.8px),radial-gradient(circle,rgba(255,205,235,.9) 0 1.1px,transparent 2.4px);
+  background-size:83px 79px,131px 117px;animation:cgTwinkle 2.4s ease-in-out infinite alternate}
+.cgViewer.hasHolo .cgTilt{filter:drop-shadow(0 26px 30px rgba(200,110,180,.38)) drop-shadow(0 0 26px rgba(255,190,80,.5))}
+.cgTilt .cgCard.holo .cgSparkle{background-size:29px 31px,43px 39px,59px 53px,97px 83px}
+.cgTilt .cgCard.holo .cgSheen{animation-duration:2.7s}
+/* 抽到閃卡：放射光芒背景 */
+.cgReveal.hasHolo{position:relative}
+.cgReveal.hasHolo::before{content:"";position:absolute;inset:-14px -6px;z-index:-1;border-radius:22px;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg at 50% 42%,rgba(255,214,120,.34) 0 9deg,rgba(255,190,225,.20) 9deg 18deg);
+  -webkit-mask:radial-gradient(closest-side,#fff 30%,transparent 100%);mask:radial-gradient(closest-side,#fff 30%,transparent 100%);
+  animation:cgRays 14s linear infinite}
+@keyframes cgRays{to{transform:rotate(360deg)}}
 .cgReveal{margin-top:16px;text-align:center}
 .cgReveal h4{margin:8px 0 12px}
 .cgReveal.hasHolo h4{color:#c2570a}
@@ -5975,4 +6043,4 @@ body:has(.careModal){overflow:hidden}
 .cgZoomRow{display:flex;align-items:center;gap:10px;margin-top:11px;font-weight:800;color:#7a5a52}
 .cgZoomRow input{width:min(260px,58vw);accent-color:#f0708d}
 .cgViewerHint{margin:8px 0 0;color:#8a6a58;font-size:12.5px;text-align:center}
-@media (prefers-reduced-motion:reduce){.cgHolo,.cgPack.shaking,.cgFlip{animation:none}}
+@media (prefers-reduced-motion:reduce){.cgHolo,.cgSparkle,.cgSheen,.cgPack.shaking,.cgFlip,.cgReveal.hasHolo::before,.cgViewer.hasHolo::before{animation:none}}
