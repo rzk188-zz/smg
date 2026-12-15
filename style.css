@@ -6410,3 +6410,79 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .cgTilt .cgCard.pearlShiny .cgGlare{opacity:1;
   background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.75),rgba(255,190,235,.30) 32%,transparent 62%)}
 @media (prefers-reduced-motion:reduce){.cgCard.pearlShiny .cgHolo,.cgCard.pearlShiny .cgSparkle,.cgCard.pearlShiny .cgSheen{animation:none}}
+
+/* 喵喵地牢（暗黑風放置刷寶） */
+.dgWrap{padding:12px 12px 28px;max-width:640px;margin:0 auto;color:#e8dcc8}
+.dgWrap *{box-sizing:border-box}
+.dgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:linear-gradient(160deg,#241a2e,#171020);border:1px solid #5a3b2e;border-radius:16px;padding:12px 14px}
+.dgHead h3{margin:0;font-size:21px;color:#ffb86b}
+.dgHead p{margin:4px 0 0;font-size:13px;color:#cbb99a}
+.dgGold{text-align:right;font-size:17px;color:#ffd24b;white-space:nowrap}
+.dgGold small{display:block;font-size:11px;color:#cbb99a}
+.dgExp{position:relative;height:20px;background:#241a2e;border:1px solid #5a3b2e;border-radius:10px;margin-top:10px;overflow:hidden}
+.dgExp i{position:absolute;inset:0;width:0;background:linear-gradient(90deg,#8a4dff,#ff8a2a);transition:width .5s}
+.dgExp span{position:relative;display:block;text-align:center;font-size:12px;line-height:20px;color:#fff;text-shadow:0 1px 2px #000}
+.dgStats{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dgStats span{background:#241a2e;border:1px solid #453355;border-radius:999px;padding:4px 10px;font-size:12.5px}
+.dgTabs{display:flex;gap:6px;margin:12px 0}
+.dgTabs button{flex:1;padding:10px 2px;white-space:nowrap;border-radius:12px;border:1px solid #5a3b2e;background:#241a2e;color:#cbb99a;font-size:13.5px;font-weight:700}
+.dgTabs button.on{background:linear-gradient(160deg,#6b2d1a,#4a1e10);color:#ffd9a8;border-color:#ff8a2a}
+.dgScene,.dgPanel{background:radial-gradient(120% 90% at 50% 0%,#33224a,#171020 70%);border:1px solid #5a3b2e;border-radius:16px;padding:14px}
+.dgZone{font-size:17px;font-weight:800;color:#ffb86b;text-align:center}
+.dgZone small{display:block;font-size:12px;color:#cbb99a;font-weight:400;margin-top:2px}
+.dgFight{display:flex;align-items:center;justify-content:space-around;margin:16px 0 6px}
+.dgCat,.dgMon{text-align:center}
+.dgCat svg{width:92px;height:92px;image-rendering:pixelated}
+.dgCat small,.dgMon small{display:block;font-size:12px;color:#cbb99a;margin-top:4px}
+.dgMon>span{font-size:72px;line-height:1;display:block;animation:dgBob 1.1s ease-in-out infinite alternate}
+@keyframes dgBob{from{transform:translateY(0)}to{transform:translateY(-7px)}}
+.dgMonHp{width:92px;height:9px;background:#3a1220;border:1px solid #7a2438;border-radius:6px;overflow:hidden;margin:6px auto 0}
+.dgMonHp i{display:block;height:100%;background:linear-gradient(90deg,#ff4d6d,#ff8a2a);transform-origin:left;animation:dgHp 2s linear infinite}
+@keyframes dgHp{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.dgVs{font-size:26px;text-align:center}
+.dgVs small{display:block;font-size:11px;color:#cbb99a}
+.dgZoneBtns{display:flex;gap:8px;margin-top:10px}
+.dgZoneBtns button,.dgBar button,.dgSub{flex:1;padding:10px;border-radius:12px;border:1px solid #5a3b2e;background:#2e1f3d;color:#ffd9a8;font-weight:700}
+.dgZoneBtns button:disabled{opacity:.35}
+.dgHint{font-size:13px;line-height:1.65;color:#cbb99a}
+.dgReport{background:#2e1f10;border:1px solid #ff8a2a;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.dgLog{margin-top:10px;font-size:13px;color:#b7a888;display:grid;gap:4px}
+.dgEquipGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dgSlot>small{color:#cbb99a;font-size:12px}
+.dgEmpty{border:1px dashed #453355;border-radius:12px;padding:16px;text-align:center;color:#8d7c66;font-size:13px}
+.dgItem{background:#1d1428;border:1px solid var(--dgc,#555);border-radius:12px;padding:9px 11px;margin-top:8px;box-shadow:0 0 10px -4px var(--dgc,#555)}
+.dgSlot .dgItem{margin-top:4px}
+.dgItemHd{display:flex;gap:8px;align-items:center}
+.dgItemIcon{font-size:24px}
+.dgItemHd b{font-size:15px}
+.dgItemHd small{display:block;color:#b7a888;font-size:11.5px;margin-top:1px}
+.dgItemHd em.up{color:#57d977;font-style:normal;font-weight:800}
+.dgItemHd em.down{color:#ff6b7a;font-style:normal;font-weight:800}
+.dgItemBase{font-size:13px;margin-top:5px;color:#ffe9c4}
+.dgAff{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.dgAff span{background:#2e1f3d;border-radius:999px;padding:2px 8px;font-size:11.5px;color:#bfe3ff}
+.dgAff.none{color:#8d7c66;font-size:12px}
+.dgItemBtns{display:flex;gap:6px;margin-top:8px}
+.dgItemBtns button{flex:1;padding:8px;border-radius:10px;border:1px solid #5a3b2e;background:#3a2418;color:#ffd9a8;font-weight:700}
+.dgBar{display:flex;gap:8px;align-items:center;margin-top:12px}
+.dgBar label{font-size:13px;color:#cbb99a;white-space:nowrap}
+.dgBar select{padding:8px;border-radius:10px;background:#241a2e;color:#ffd9a8;border:1px solid #5a3b2e}
+.dgH{color:#ffb86b;margin:14px 0 4px;font-size:16px}
+.dgPanel .dgH{margin-top:0}
+.dgPts{font-size:16px;margin:8px 0}
+.dgPts b{color:#ffd24b;font-size:20px}
+.dgAlloc,.dgTask{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1d1428;border:1px solid #453355;border-radius:12px;padding:10px 12px;margin-top:8px}
+.dgAlloc small,.dgTask small{display:block;color:#b7a888;font-size:12px;margin-top:2px}
+.dgAlloc button,.dgTask button{padding:9px 16px;border-radius:10px;border:1px solid #ff8a2a;background:#4a1e10;color:#ffd9a8;font-weight:800;white-space:nowrap}
+.dgAlloc button:disabled,.dgTask button:disabled{opacity:.35;border-color:#453355}
+.dgSub{width:100%;margin-top:12px}
+.dgBar2{height:8px;background:#241a2e;border-radius:6px;overflow:hidden;margin-top:6px;width:200px;max-width:55vw}
+.dgBar2 i{display:block;height:100%;background:linear-gradient(90deg,#57d977,#ffd24b)}
+.dgLock{text-align:center;background:radial-gradient(120% 90% at 50% 0%,#33224a,#171020 70%);border:1px solid #5a3b2e;border-radius:18px;padding:34px 20px;margin-top:26px}
+.dgLockIcon{font-size:52px}
+.dgLock h3{color:#ffb86b;margin:8px 0 4px}
+.dgLock p{color:#cbb99a;font-size:14px}
+.dgLock input{width:100%;max-width:280px;padding:12px;border-radius:12px;border:1px solid #5a3b2e;background:#120c1a;color:#ffe9c4;font-size:16px;text-align:center;margin-top:10px}
+.dgLock .err{color:#ff6b7a;min-height:20px;font-size:13px;margin-top:6px}
+.dgLock button{padding:12px 26px;border-radius:12px;border:1px solid #ff8a2a;background:linear-gradient(160deg,#6b2d1a,#4a1e10);color:#ffd9a8;font-size:16px;font-weight:800}
+@media (prefers-reduced-motion:reduce){.dgMon>span,.dgMonHp i{animation:none}}
