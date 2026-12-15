@@ -6040,11 +6040,9 @@ body:has(.careModal){overflow:hidden}
 .cgTilt{width:min(320px,78vw,calc((100dvh - 275px)*.723));min-width:150px;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 22px 24px rgba(90,59,46,.28))}
 .cgTilt .cgCard{cursor:grab;font-size:1.25em}
 .cgViewerInfo{text-align:center;line-height:1.45;position:relative;z-index:3;flex:0 0 auto;margin-top:2px}.cgViewerInfo b{font-size:19px}.cgViewerInfo span{display:block;color:#7a5a52;font-size:13px}
-.cgViewerBtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;width:min(460px,100%);position:relative;z-index:3;flex:0 0 auto}
+.cgViewerBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;width:min(460px,100%);position:relative;z-index:3;flex:0 0 auto}
 .cgViewerBtns button{padding:8px 2px;border:2px solid #e8d8c8;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;color:#4a3428;white-space:nowrap}
 .cgViewerBtns button:disabled{opacity:.38}
-.cgZoomRow{display:flex;align-items:center;gap:10px;margin-top:8px;font-weight:800;color:#7a5a52;position:relative;z-index:3;flex:0 0 auto}
-.cgZoomRow input{width:min(260px,58vw);accent-color:#f0708d}
 .cgViewerHint{margin:5px 0 0;color:#8a6a58;font-size:12px;text-align:center;position:relative;z-index:3;flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){.cgHolo,.cgSparkle,.cgSheen,.cgPack.shaking,.cgFlip,.cgReveal.hasHolo::before,.cgViewer.hasHolo::before{animation:none}}
 /* 強烈抽卡特效：全屏蓄力→依稀有度爆發（放射光/擴散圈/粒子/閃光/震屏感） */

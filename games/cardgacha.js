@@ -122,7 +122,7 @@ App.registerGame({
         `:`
         <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
         <div class="cgGrid">${list.length?list.map(c=>cardHtml(c,{shiny:filter==="shiny"||shinyN(c.id)>0})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
-        <p class="cgNote">點卡片獨立檢視：拖曳轉動、雙指或按鈕放大；閃卡全息膜光會跟著跑。</p>`}
+        <p class="cgNote">點卡片獨立檢視：拖曳轉動、雙指放大；閃卡全息膜光會跟著跑。</p>`}
       </div>
       ${viewer?viewerHtml():""}${summonHtml()}`;
       bind();
@@ -140,14 +140,8 @@ App.registerGame({
         <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":""}<br>擁有 ×${ownedN(c.id)}${shinyN(c.id)?`・閃卡 ×${shinyN(c.id)}`:""}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
-          <button type="button" data-zoom="-">－ 縮小</button>
-          <button type="button" data-zoom="+">＋ 放大</button>
-          <button type="button" data-rot="-">↺ 轉動</button>
-          <button type="button" data-rot="+">↻ 轉動</button>
-          <button type="button" data-view-reset>重置</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
         </div>
-        <label class="cgZoomRow">放大 <input type="range" min="70" max="260" step="5" value="100" data-zoom-range aria-label="放大倍率"></label>
         <p class="cgViewerHint">拖曳卡片轉動・雙指捏合放大・雙擊放大／還原</p>
       </div>`;
     }
@@ -188,7 +182,7 @@ App.registerGame({
     }
     function bindViewer(){
       const root=el.querySelector(".cgViewer"); if(!root||!viewer) return;
-      const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), range=root.querySelector("[data-zoom-range]"), hint=root.querySelector(".cgViewerHint");
+      const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), hint=root.querySelector(".cgViewerHint");
       // 檢視狀態存在 viewer 上：上一張/下一張重繪後不跳回 100%（舊版每次 render 都重置，放大後換卡就縮回去）
       const V=viewer.view||(viewer.view={scale:1,rx:0,ry:0,rz:0,tx:0,ty:0});
       const clampPan=()=>{
@@ -204,18 +198,12 @@ App.registerGame({
           card.style.setProperty("--mx",(px*100)+"%");card.style.setProperty("--my",(py*100)+"%");
           card.style.setProperty("--px",px.toFixed(3));card.style.setProperty("--py",py.toFixed(3));
           card.style.setProperty("--hyp",Math.min(1,Math.hypot(px-.5,py-.5)*2).toFixed(3)); }
-        if(range) range.value=String(Math.round(V.scale*100));
         if(hint) hint.textContent=V.scale>1.3?"拖曳移動卡片・雙指捏合放大／扭轉・雙擊還原":"拖曳卡片轉動・雙指捏合放大／扭轉・雙擊放大"; };
       const setScale=v=>{V.scale=Math.max(.7,Math.min(2.6,v));apply();};
-      const reset=()=>{V.scale=1;V.rx=0;V.ry=0;V.rz=0;V.tx=0;V.ty=0;apply();};
       root.querySelector("[data-view-close]").onclick=()=>{viewer=null;render();};
       const prev=root.querySelector("[data-view-prev]"), next=root.querySelector("[data-view-next]");
       if(prev)prev.onclick=()=>{viewer.i=(viewer.i-1+viewer.list.length)%viewer.list.length;render();};
       if(next)next.onclick=()=>{viewer.i=(viewer.i+1)%viewer.list.length;render();};
-      root.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>setScale(V.scale+(b.dataset.zoom==="+"?.25:-.25)));
-      root.querySelectorAll("[data-rot]").forEach(b=>b.onclick=()=>{V.rz=((V.rz+(b.dataset.rot==="+"?15:-15)+540)%360)-180;apply();});
-      root.querySelector("[data-view-reset]").onclick=reset;
-      if(range)range.oninput=()=>setScale((+range.value)/100);
       // 手勢：單指拖曳轉動（放大後改拖曳移動）、雙指捏合放大＋扭轉、雙擊放大/還原。
       // 舊版在第二指落下時也算雙擊，捏合一開始就跳倍率；也沒處理放開一指後剩下一指的位置跳動。
       const pts=new Map(); let last=null,lastTap=0,downAt=0,downPos=null,pinch=null;
