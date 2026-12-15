@@ -394,6 +394,7 @@ const dungeonGame = {
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
     let trainMult=1, trainStageView=0; // 0=自動停在目前可練的最高階段
+    let stagePick=false, pickArea=0, pickStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
     function killSfx(big){
@@ -530,7 +531,16 @@ const dungeonGame = {
     }
     const SKILL={icon:"🌀",n:"肉球旋風",c:"#c77dff"}; // 技能只有一個
     const SKILLS=[SKILL];
-    let monHpNow=0, hitCount=0, lastTapAt=0, monDead=false;
+    const SKILL_CD=3400; let skillReadyAt=0; // 真冷卻：施放後 3.4 秒才能再放（自動/手動共用，連點不能繞過）
+    const skillCdLeft=()=>Math.max(0,skillReadyAt-Date.now());
+    function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
+      const left=skillCdLeft(), pct=left?Math.round((1-left/SKILL_CD)*100):100;
+      el.querySelectorAll(".dgSkillSlot i").forEach(i=>i.style.setProperty("--cd",pct+"%"));
+      el.querySelectorAll(".dgCdTxt").forEach(t=>t.textContent=left?(left/1000).toFixed(1):"");
+      el.querySelectorAll(".dgSkillBtn").forEach(b=>{ b.classList.toggle("cd",!!left);
+        b.textContent=left?`🌀 肉球旋風・CD ${(left/1000).toFixed(1)}s`:"🌀 肉球旋風"; });
+    }
+    let monHpNow=0, hitCount=0, lastTapAt=0, lastSkillTapAt=0, monDead=false;
     function fxEl(){ return el.querySelector("#dgFx"); }
     function spawnFx(html, cls, x, y){
       const fx=fxEl(); if(!fx) return null;
@@ -647,7 +657,8 @@ const dungeonGame = {
       const mobs=[...el.querySelectorAll(".dgMob")];
       if(!stage||!cat||!mobs.length) return;
       const s2=statsOf(st); hitCount++;
-      const ult=false, skill = hitCount%4===0;
+      const ult=false, skill = skillCdLeft()<=0; // 冷卻好了下一擊自動施放；手動點也受同一冷卻限制
+      if(skill){ skillReadyAt=Date.now()+SKILL_CD; paintSkillCd(); }
       const sk=SKILL;
       const crit = Math.random()*100 < s2.crit;
       const base = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(manual?.7:1)));
@@ -711,6 +722,46 @@ const dungeonGame = {
         } else if(skill) spawnFx(sk.icon+" "+sk.n+"！","dgSkillTxt",50,10);
       }, skill||ult?200:150);
     }
+
+    // 塔樓選關介面：點狩獵頁關卡牌開啟；左右箭頭切區、點塔樓樓層選關、基礎/BOSS獎勵、關卡移動前往、最高關卡一鍵跳
+    function stagePickHtml(){
+      const maxSt=st.maxStage||st.stage;
+      const areaIdx = pickArea || areaOf(st.stage).idx;
+      const a = areaOf(areaIdx<=AREAS.length ? AREAS[areaIdx-1][1] : 721+(areaIdx-11)*150);
+      const sel = pickStage || st.stage;
+      const inArea = sel>=a.start && sel<=a.end;
+      const eff=effOf(sel), boss=isBossStage(sel), areaEnd=sel===a.end;
+      const floors=[]; for(let f=a.end; f>=a.start; f--) floors.push(f);
+      const diff = sel<=maxSt-40 ? ["簡單","#57d977"] : sel<=maxSt ? ["普通","#ffd166"] : ["困難","#ff6b6b"];
+      return `<div class="dgTowerMask" id="dgTowerMask"><div class="dgTower">
+        <div class="dgTowerSign">
+          <button class="dgTowerArrow" data-pickarea="-1" ${areaIdx<=1?"disabled":""} aria-label="上一區">‹</button>
+          <div><b>${a.idx}.${esc(a.name)}</b><small>${a.start}~${a.end}</small><em style="color:${diff[1]}">${diff[0]}</em></div>
+          <button class="dgTowerArrow" data-pickarea="1" ${a.start>maxSt?"disabled":""} aria-label="下一區">›</button>
+          <button class="dgTowerClose" data-closestage aria-label="關閉">✕</button>
+        </div>
+        <div class="dgTowerScroll" id="dgTowerScroll"><div class="dgTowerCol">
+          ${floors.map(f=>{ const locked=f>maxSt, cur=f===st.stage, on=f===sel;
+            return `<button class="dgFloor${on?" on":""}${cur?" cur":""}${locked?" locked":""}" data-pickstage="${f}" ${locked?"disabled":""}>
+              <span class="dgFloorMon">${monsterSvg(a.idx+f)}</span>
+              ${isBossStage(f)?'<i class="dgFloorBoss">BOSS</i>':""}
+              ${cur?'<i class="dgFloorHere">▼ 目前</i>':""}
+              <b>${f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("")}
+        </div></div>
+        <div class="dgTowerInfo">
+          <div class="dgTowerReward"><small>基礎獎勵（每隻）</small>
+            <span>🪙 ${fmt(monGold(eff))}</span><span>⭐ ${fmt(monExp(eff))}</span><span>🎒 裝備</span></div>
+          <div class="dgTowerReward boss"><small>BOSS 通關獎勵${boss?"":"（每10關）"}</small>
+            <span>🪙 ${fmt(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
+            <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
+        </div>
+        <div class="dgTowerMons"><small>出現怪物</small>${[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i*2)}</span>`).join("")}<span class="boss">${monsterSvg(a.idx+3)}<i>BOSS</i></span></div>
+        <div class="dgTowerFoot">
+          <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage?"disabled":""}>${sel===st.stage?"目前在這一關":"關卡移動 → "+sel+"關"}</button>
+          <button class="dgTowerMax" data-gomax ${st.stage>=maxSt?"disabled":""}>📍<small>最高關卡 ${maxSt}</small></button>
+        </div>
+      </div></div>`;
+    }
     function render(){
       if(!alive) return;
       const s=statsOf(st), ks=killSeconds(st);
@@ -745,15 +796,11 @@ const dungeonGame = {
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
           </div>
-          <div class="dgStagePillC">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關（${areaOf(st.stage).start}-${areaOf(st.stage).end}）${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)}</div>
-          <div style="position:absolute;top:122px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px">
-            ${[[-10,"-10"],[-1,"◀"],[1,"▶"],[10,"+10"]].map(([d,t])=>`<button data-stagemove="${d}" ${st.stage+d<1||st.stage+d>(st.maxStage||st.stage)?"disabled":""} style="padding:4px 10px;height:auto;width:auto;min-height:0;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:999px;border:1px solid #ffffff55;background:#1c1430cc;color:#fff;font-weight:700">${t}</button>`).join("")}
-            <button data-stagemove="max" ${st.stage>=(st.maxStage||st.stage)?"disabled":""} style="padding:4px 10px;height:auto;width:auto;min-height:0;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:999px;border:1px solid #ffd16688;background:#3a2a10cc;color:#ffd166;font-weight:700">最高 ${st.maxStage||st.stage}關</button>
-          </div>
+          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)} <span class="dgStageBtnHint">🗼 選關</span></button>
           <div class="dgFx" id="dgFx"></div>
-          ${lastReport?reportHtml(lastReport):""}
+          ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
-          <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
+          <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i><em class="dgCdTxt"></em></button>`).join("")}</div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放肉球旋風">🌀 肉球旋風</button></div>
         </div>
 `;
@@ -948,19 +995,36 @@ const dungeonGame = {
       const closeReport=el.querySelector("[data-close-report]");
       if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; SFX.coin&&SFX.coin(); render(); });
       const stageEl=el.querySelector("#dgStage");
+      paintSkillCd();
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
-        e.stopPropagation(); hitCount=3; SFX.tap&&SFX.tap(); doHit(true); }));
+        e.stopPropagation(); const now=Date.now(); if(now-lastSkillTapAt<260) return; lastSkillTapAt=now;
+        SFX.tap&&SFX.tap(); doHit(true); })); // 冷卻中點了只是普攻，技能不會被連點刷出來
       const mask=el.querySelector(".dgReportMask");
       if(mask)mask.addEventListener("pointerdown",e=>e.stopPropagation());
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-stagemove]").forEach(b=>b.addEventListener("click",async()=>{
-        SFX.tap&&SFX.tap();
+      const towerMask=el.querySelector("#dgTowerMask");
+      if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
+        const sc=el.querySelector("#dgTowerScroll"), on=el.querySelector(".dgFloor.on")||el.querySelector(".dgFloor.cur");
+        if(sc&&on) sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40); }
+      const openStage=el.querySelector("[data-openstage]");
+      if(openStage)openStage.addEventListener("pointerdown",e=>e.stopPropagation());
+      if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; SFX.tap&&SFX.tap(); render(); });
+      el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
+        const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
+        pickArea=nx; const a=areaOf(nx<=AREAS.length?AREAS[nx-1][1]:721+(nx-11)*150);
+        pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; SFX.tap&&SFX.tap(); render(); }));
+      const goStage=async target=>{ stagePick=false; SFX.select&&SFX.select();
         await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
-          cur.stage = b.dataset.stagemove==="max" ? mx : Math.max(1,Math.min(mx,cur.stage+(+b.dataset.stagemove)));
-          cur.stageKills=0; cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }); }));
+          cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
+          cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
+          "移動到 "+Math.max(1,Math.min(st.maxStage||st.stage,target))+" 關 🗼"); };
+      el.querySelectorAll("[data-gostage]").forEach(b=>b.addEventListener("click",()=>goStage(pickStage||st.stage)));
+      el.querySelectorAll("[data-gomax]").forEach(b=>b.addEventListener("click",()=>goStage(st.maxStage||st.stage)));
       el.querySelectorAll("[data-slotfilter]").forEach(b=>b.addEventListener("click",()=>{
         equipFilter=b.dataset.slotfilter; SFX.tap&&SFX.tap(); render();
         const h=el.querySelector(".dgFilterRow"); if(h) h.scrollIntoView({block:"nearest"}); }));
@@ -1030,7 +1094,8 @@ const dungeonGame = {
         loaded=true; render();
         await settle("enter");               // 進遊戲先結算離線收益（L）
       }).catch(()=>{ loaded=true; render(); });
-      every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850); // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
+      every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850);
+      every(()=>{ if(tab==="battle") paintSkillCd(); }, 100); // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
       const vis=()=>{ if(document.hidden) settle("hide"); else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
