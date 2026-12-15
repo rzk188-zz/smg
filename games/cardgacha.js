@@ -87,13 +87,13 @@ const ICON = `<svg viewBox="0 0 32 32"><g stroke="#5a3b2e" stroke-width="2" stro
 window.CardGachaArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
 // 卡面本體（圖鑑/檢視/聊天室共用）：卡牌內不放名稱與擁有數量，只留稀有度標籤＋貓圖
 function cardFace(c, o){
-  const shiny=!!o.shiny;
-  return `${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}${c.rar==="UR"&&o.got?`<span class="cgUrGlow"></span><span class="cgUrFlow"></span><span class="cgUrSheen"></span><span class="cgUrSpark"></span><span class="cgUrEdge"></span>`:""}
+  const shiny=!!o.shiny, flow=shiny||(c.rar==="UR"&&o.got); // UR 流光直接套閃卡全息膜（一般版也閃），不自創金帶
+  return `${flow?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
         <span class="cgTop"><b>${c.rar}</b><i>${o.esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:""}</span>
         <span class="cgCat">${o.got?o.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
         ${o.isNew?`<span class="cgNewBadge">NEW!</span>`:""}`;
 }
-const cardCls = (c, shiny, got) => `cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}`;
+const cardCls = (c, shiny, got) => `cgCard rar${c.rar}${shiny||(c.rar==="UR"&&got)?" holo":""}${got?"":" lock"}`;
 const cardStyle = c => `--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}`;
 // 聊天室裡的卡牌訊息：完整卡面（含閃卡全息膜）＋卡片下方名稱說明；找不到卡回空字串，聊天退回文字 body
 window.CardGachaChatHtml = (id, shiny, spriteFn, escFn) => {

@@ -6225,59 +6225,11 @@ body[data-theme="night"] .cgLock p{color:#c9cffc!important}
 .cgViewer.isUR .cgViewerBtns button:disabled{opacity:.42}
 .cgViewer.isUR .cgTilt{filter:drop-shadow(0 28px 34px rgba(0,0,0,.68)) drop-shadow(0 0 34px rgba(255,190,40,.72))}
 .cgViewer.isUR.urShinyBg .cgTilt{filter:drop-shadow(0 28px 34px rgba(0,0,0,.68)) drop-shadow(0 0 30px rgba(255,95,158,.55)) drop-shadow(0 0 38px rgba(255,190,40,.72))}
-/* UR 卡牌流光（重做）：舊版白光柱會把貓洗成灰白色；新版主光帶在貓圖後方掃過黑金底，
-   貓圖上方只留一道窄金線，飽和金色不洗白。圖鑑/揭曉/檢視/聊天室共用，未擁有不亮。 */
+/* UR 卡牌流光：直接套閃卡全息膜（.holo 五層箔膜/掃光，見上方），只保留黑金底襯托；
+   未擁有的 UR 不亮（lock 不加 holo）。圖鑑/揭曉/檢視/聊天室共用同一卡面。 */
 .cgCard.rarUR:not(.lock){background:
   radial-gradient(88% 62% at 50% 46%,rgba(255,190,40,.34),rgba(122,84,16,.16) 46%,transparent 72%),
-  linear-gradient(160deg,#33240f,#120e0a 52%,#45300f);
-  animation:cgUrCardPulse 2.6s ease-in-out infinite}
+  linear-gradient(160deg,#33240f,#120e0a 52%,#45300f)}
 .cgCard.rarUR .cgCat{z-index:3;filter:drop-shadow(0 4px 7px rgba(0,0,0,.55)) drop-shadow(0 0 9px rgba(255,190,40,.38))}
 .cgCard.rarUR .cgTop{z-index:6}
-@keyframes cgUrCardPulse{0%,100%{box-shadow:0 0 0 2px #171008,inset 0 0 0 2px rgba(255,217,74,.55),inset 0 0 26px rgba(255,176,32,.28),0 0 16px rgba(212,160,23,.72),0 6px 20px rgba(0,0,0,.5)}
-  50%{box-shadow:0 0 0 2px #2b1d05,inset 0 0 0 2px rgba(255,243,196,.9),inset 0 0 38px rgba(255,190,40,.46),0 0 34px rgba(255,201,64,1),0 8px 24px rgba(0,0,0,.55)}}
-/* 底光：金色光暈在卡內呼吸，襯托貓圖 */
-.cgUrGlow{position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:radial-gradient(72% 54% at 50% 48%,rgba(255,217,74,.5),rgba(255,150,20,.18) 52%,transparent 76%);
-  animation:cgUrGlowPulse 2.6s ease-in-out infinite}
-@keyframes cgUrGlowPulse{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}
-/* 主流光：兩道飽和金色斜帶在貓圖後方連續掃過（background 平移，任一時刻都看得到一道） */
-.cgUrFlow{position:absolute;inset:0;z-index:2;pointer-events:none;
-  background-image:linear-gradient(112deg,transparent 30%,rgba(255,150,20,.08) 39%,rgba(255,190,40,.62) 45%,rgba(255,217,74,.96) 49%,rgba(255,243,196,.98) 50.5%,rgba(255,190,40,.78) 53%,rgba(255,150,20,.16) 59%,transparent 68%);
-  background-size:150% 100%;background-repeat:repeat-x;background-position:75% 0;
-  animation:cgUrFlowSweep 2.6s linear infinite}
-@keyframes cgUrFlowSweep{from{background-position:75% 0}to{background-position:-75% 0}}
-/* 貓圖上方只留窄金線掠過：明顯但不洗白貓臉 */
-.cgUrSheen{position:absolute;inset:0;z-index:4;pointer-events:none;mix-blend-mode:screen;
-  background-image:linear-gradient(112deg,transparent 43%,rgba(255,176,32,.14) 48.2%,rgba(255,217,74,.72) 50%,rgba(255,243,196,.82) 50.8%,rgba(255,176,32,.2) 53%,transparent 58%);
-  background-size:150% 100%;background-repeat:repeat-x;background-position:75% 0;
-  animation:cgUrFlowSweep 2.6s linear infinite}
-/* 金粉星點閃爍 */
-.cgUrSpark{position:absolute;inset:0;z-index:4;pointer-events:none;
-  background-image:
-    radial-gradient(circle,rgba(255,243,196,1) 0 1.5px,rgba(255,190,40,.75) 2.2px,transparent 3.6px),
-    radial-gradient(circle,rgba(255,217,74,.95) 0 1.1px,transparent 2.8px),
-    radial-gradient(circle,rgba(255,255,255,.9) 0 .9px,transparent 2.4px);
-  background-size:47px 53px,71px 67px,101px 89px;background-position:6px 10px,23px 31px,41px 17px;
-  animation:cgUrSparkTwinkle 1.5s ease-in-out infinite alternate}
-@keyframes cgUrSparkTwinkle{from{opacity:.42;filter:brightness(.85)}to{opacity:1;filter:brightness(1.55)}}
-/* 邊框流動：亮金彗星繞圈跑（旋轉 conic 子層＋邊框遮罩，不依賴 @property，舊 iOS 也會動） */
-.cgUrEdge{position:absolute;inset:0;z-index:5;border-radius:inherit;padding:3px;pointer-events:none;overflow:hidden;
-  background:linear-gradient(160deg,#8a6200,#d4a017 38%,#57400f 62%,#b8860b);
-  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
-  filter:drop-shadow(0 0 8px rgba(255,190,40,.95))}
-.cgUrEdge::before{content:"";position:absolute;left:50%;top:50%;width:190%;aspect-ratio:1;margin:-95% 0 0 -95%;
-  background:conic-gradient(from 0deg,transparent 0deg,rgba(255,190,40,.25) 34deg,#ffd94a 58deg,#fff8d6 72deg,#ffb020 88deg,transparent 126deg,transparent 190deg,rgba(255,217,74,.75) 238deg,#fff3c4 252deg,transparent 282deg);
-  animation:cgUrEdgeFlow 2.6s linear infinite}
-@keyframes cgUrEdgeFlow{to{transform:rotate(360deg)}}
-/* UR 閃卡：金流光疊在全息膜上，兩側帶一點粉/藍，不蓋掉黑金主調 */
-.cgCard.rarUR.holo .cgUrFlow{background-image:linear-gradient(112deg,transparent 30%,rgba(255,95,158,.2) 40%,rgba(255,190,40,.66) 46%,rgba(255,243,196,.98) 50.5%,rgba(53,199,255,.3) 55%,transparent 67%)}
-/* 圖鑑/揭曉多張 UR 不要同步掃光 */
-.cgGrid>.cgCard.rarUR:nth-child(3n+2) .cgUrFlow,.cgGrid>.cgCard.rarUR:nth-child(3n+2) .cgUrSheen,
-.cgGrid>.cgFlip:nth-child(3n+2) .cgUrFlow,.cgGrid>.cgFlip:nth-child(3n+2) .cgUrSheen{animation-delay:-.87s}
-.cgGrid>.cgCard.rarUR:nth-child(3n) .cgUrFlow,.cgGrid>.cgCard.rarUR:nth-child(3n) .cgUrSheen,
-.cgGrid>.cgFlip:nth-child(3n) .cgUrFlow,.cgGrid>.cgFlip:nth-child(3n) .cgUrSheen{animation-delay:-1.73s}
-.cgGrid>.cgCard.rarUR:nth-child(3n+2) .cgUrEdge::before,.cgGrid>.cgFlip:nth-child(3n+2) .cgUrEdge::before{animation-delay:-.87s}
-.cgGrid>.cgCard.rarUR:nth-child(3n) .cgUrEdge::before,.cgGrid>.cgFlip:nth-child(3n) .cgUrEdge::before{animation-delay:-1.73s}
-@media (prefers-reduced-motion:reduce){.cgViewer.isUR::before,.cgUrBg::before,.cgUrBg::after,.cgCard.rarUR:not(.lock),.cgUrGlow,.cgUrFlow,.cgUrSheen,.cgUrSpark,.cgUrEdge::before{animation:none}
-  .cgUrFlow,.cgUrSheen{background-position:62% 0}.cgUrGlow{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.cgViewer.isUR::before,.cgUrBg::before,.cgUrBg::after{animation:none}}
