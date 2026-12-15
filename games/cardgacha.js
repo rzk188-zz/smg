@@ -1,6 +1,6 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
 // 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw（update_147，扣幣/機率/防重送都在伺服器；無保底、十連不保證 SR）；
+// 抽卡優先走伺服器 RPC card_gacha_draw（update_149，扣幣/機率/120抽SSR保底/防重送都在伺服器；十連不保證 SR）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
@@ -56,7 +56,7 @@ const CARDS = [
 ].map(a=>({id:a[0],name:a[1],rar:a[2],cat:a[3],face:a[4],hat:a[5],series:a[6]}));
 const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
 const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR"), UR:CARDS.filter(c=>c.rar==="UR") };
-const COST1 = 10, COST10 = 90;
+const COST1 = 10, COST10 = 90, PITY_MAX = 120; // SSR 保底：第 120 抽必出 SSR（連續 119 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算）
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店密碼，不明文存放）
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
@@ -64,19 +64,23 @@ const SHINY_RATE = r => (r==="SSR"||r==="UR") ? .30 : .04;
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
   return { v:1, owned:(st.owned&&typeof st.owned==="object")?st.owned:{}, total:Math.max(0,st.total|0),
-    pity:0, lastFree:typeof st.lastFree==="string"?st.lastFree:"",
+    pity:Math.max(0,Math.min(PITY_MAX-1,st.pity|0)), lastFree:typeof st.lastFree==="string"?st.lastFree:"",
     ops:Array.isArray(st.ops)?st.ops.slice(-24):[], last:Array.isArray(st.last)?st.last.slice(0,10):[],
     lastOp:(st.lastOp&&typeof st.lastOp==="object")?st.lastOp:null }; };
-// 每一張都獨立照機率抽：沒有保底，十連也不保證 SR 以上
-function rollOne(){
-  let rar; const r = Math.random();
-  if(r < .005) rar = "UR"; else if(r < .025) rar = "SSR"; else if(r < .125) rar = "SR"; else if(r < .405) rar = "R"; else rar = "N"; // UR .5%／SSR 2%／SR 10%／R 28%／N 59.5%
+// 每一張照機率抽（UR .5%／SSR 2%／SR 10%／R 28%／N 59.5%），十連不保證 SR 以上；
+// SSR 保底：pity 是連續沒出 SSR/UR 的抽數，累積到 119 時下一抽（第 120 抽）必出 SSR，抽到 SSR 或 UR 就歸零重算（十連逐張計算）
+function rollOne(pity){
+  let rar, pityHit=false; const r = Math.random();
+  if(pity >= PITY_MAX-1){ rar = "SSR"; pityHit = true; }
+  else if(r < .005) rar = "UR"; else if(r < .025) rar = "SSR"; else if(r < .125) rar = "SR"; else if(r < .405) rar = "R"; else rar = "N";
   const pool = POOL[rar], card = pool[(Math.random()*pool.length)|0];
-  return { id:card.id, rar, shiny: Math.random() < SHINY_RATE(rar) };
+  return { id:card.id, rar, shiny: Math.random() < SHINY_RATE(rar), pityHit };
 }
-function rollBatch(count){
-  const out=[]; for(let i=0;i<count;i++) out.push(rollOne());
-  return { cards:out };
+function rollBatch(count, pityStart){
+  const out=[]; let pity=Math.max(0,Math.min(PITY_MAX-1,pityStart|0));
+  for(let i=0;i<count;i++){ const x=rollOne(pity); out.push(x);
+    pity = (x.rar==="SSR"||x.rar==="UR") ? 0 : pity+1; }
+  return { cards:out, pity };
 }
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#5a3b2e" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="15" height="21" rx="2" fill="#b8e3ff" transform="rotate(-14 10 17)"/><rect x="13" y="4" width="15" height="21" rx="2" fill="#ffe9b8" transform="rotate(9 20 14)"/></g><path d="M20.5 9l1.6 3.4 3.7.4-2.7 2.5.7 3.6-3.3-1.8-3.2 1.8.7-3.6-2.7-2.5 3.7-.4z" fill="#ffb020" stroke="#5a3b2e" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
 window.CardGachaArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
@@ -154,13 +158,13 @@ App.registerGame({
         </div>
         ${tab==="draw"?`
         <div class="cgPack${busy?" shaking":""}"><div class="cgPackCard">${ctx.sprite("orange","happy",{hat:"santa"})}</div>
-          <div class="cgPackTxt"><b>貓咪收藏卡・新卡追加</b><span>抽卡全憑手氣，越稀有越難抽</span></div></div>
+          <div class="cgPackTxt"><b>貓咪收藏卡・新卡追加</b><span>抽卡全憑手氣，越稀有越難抽</span><span>👑 SSR 保底 ${st.pity}／${PITY_MAX}・還差 ${PITY_MAX-st.pity} 抽必出 SSR</span></div></div>
         <div class="cgBtns">
           <button class="btn cgDraw" data-draw="free" ${busy||!freeLeft()?"disabled":""}>${freeLeft()?"🎁 每日免費一抽":"今日免費已抽"}</button>
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
-        <p class="cgNote">收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
+        <p class="cgNote">👑 保底說明：連續 119 抽沒出 SSR 或 UR，第 120 抽必出 SSR；抽到 SSR 或 UR 後重新計算，十連也逐張計算、免費抽也算。<br>收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
         ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":bestOf(reveal).rar==="UR"?"🖤 UR 隱藏卡出現！！！":bestOf(reveal).rar==="SSR"?"👑 SSR 出現！！":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.isNew?"🆕 NEW ":""}${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
@@ -189,7 +193,7 @@ App.registerGame({
         <div class="cgStage" data-stage>
           <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
         </div>
-        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}${viewer.fromDraw&&item.isNew?`<br><b class="cgNewTxt">🆕 NEW！第一次抽到這一版</b>`:""}</span></div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}${viewer.fromDraw&&item.pityHit?`<br><b class="cgNewTxt">👑 保底 SSR！第 120 抽必出</b>`:""}${viewer.fromDraw&&item.isNew?`<br><b class="cgNewTxt">🆕 NEW！第一次抽到這一版</b>`:""}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
@@ -205,7 +209,7 @@ App.registerGame({
     }
     function openViewer(list, i, opts){
       opts=opts||{}; if(!list||!list.length) return;
-      viewer={list:list.map(x=>({id:x.id,shiny:!!x.shiny,isNew:!!x.isNew})),i:Math.max(0,Math.min(list.length-1,i|0)),title:opts.title||"卡片檢視",fromDraw:!!opts.fromDraw};
+      viewer={list:list.map(x=>({id:x.id,shiny:!!x.shiny,isNew:!!x.isNew,pityHit:!!x.pityHit})),i:Math.max(0,Math.min(list.length-1,i|0)),title:opts.title||"卡片檢視",fromDraw:!!opts.fromDraw};
       viewer.fx=viewerFxFor(viewer.list[viewer.i]); // 第一張就是閃卡/SSR 也觸發
       render();
     }
@@ -322,7 +326,7 @@ App.registerGame({
     function applyCards(ns, cards){
       return cards.map(x=>{ const o=ns.owned[x.id]||{n:0,shiny:0}; const isNew=x.shiny?!((o.shiny|0)>0):!(((o.n|0)-(o.shiny|0))>0); // NEW 以這一版（一般/閃卡分開）未擁有為準
         o.n=(o.n|0)+1; if(x.shiny)o.shiny=(o.shiny|0)+1; ns.owned[x.id]=o;
-        return {id:x.id,rar:x.rar||BYID[x.id].rar,shiny:!!x.shiny,isNew}; });
+        return {id:x.id,rar:x.rar||BYID[x.id].rar,shiny:!!x.shiny,isNew,pityHit:!!x.pityHit}; });
     }
     async function draw(kind){
       if(busy) return;
@@ -334,10 +338,10 @@ App.registerGame({
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let result=null;
-        // 1) 伺服器抽卡（部署 update_145 後）
+        // 1) 伺服器抽卡（部署 update_149 後走 v2；未部署退回備援，保底一樣生效）
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("card_gacha_draw",{p_count:count,p_free:free,p_op:op});
+            const r = await ctx.rpc("card_gacha_draw_v2",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
             else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; summon=null; render(); return; }
@@ -356,7 +360,7 @@ App.registerGame({
           reveal=(result.cards||[]).map(x=>{ const b=before[x.id]||(before[x.id]={n:0,shiny:0});
             const isNew=x.shiny?!(b.shiny>0):!((b.n-b.shiny)>0);
             b.n++; if(x.shiny)b.shiny++;
-            return {id:x.id,rar:x.rar,shiny:!!x.shiny,isNew}; });
+            return {id:x.id,rar:x.rar,shiny:!!x.shiny,isNew,pityHit:!!(x.pityHit||x.pity)}; });
         } else {
           // 2) 共用存檔備援：先扣幣（log 記 op 防重扣），再發卡（ops 防重送）；發卡失敗退幣
           if(!free){
@@ -370,13 +374,13 @@ App.registerGame({
             if(!paid && !already){ ctx.toast("🪙 貓幣不夠或同步中，請再試一次"); busy=false; summon=null; render(); return; }
             if(nsPet && typeof nsPet.coins==="number"){coins=nsPet.coins; petLoaded=true;}
           }
-          const batch=rollBatch(count);
           let applied=null;
           const ns = await ctx.update(MYKEY, s=>{ const cur=norm(s);
             if(cur.ops.includes(op)){ applied=cur.lastOp&&cur.lastOp.id===op?cur.lastOp.cards:null; return undefined; }
             if(free && cur.lastFree===dayKey()) return undefined;
+            const batch=rollBatch(count,cur.pity); // 保底以伺服器最新存檔的 pity 為準（CAS 重試會重抽，不會用舊進度）
             const got=applyCards(cur,batch.cards);
-            cur.total+=count; cur.pity=0; if(free)cur.lastFree=dayKey();
+            cur.total+=count; cur.pity=batch.pity; if(free)cur.lastFree=dayKey();
             cur.ops=cur.ops.concat(op).slice(-24);
             cur.last=got.map(x=>({id:x.id,shiny:x.shiny,isNew:!!x.isNew,at:Date.now(),by:ctx.me.uid})).concat(cur.last).slice(0,10);
             cur.lastOp={id:op,cards:got}; applied=got; return cur; });
@@ -416,7 +420,7 @@ App.registerGame({
           if(cur.ops.includes(mop)) return undefined;
           Object.entries(ps.owned).forEach(([id,o])=>{ const c=cur.owned[id]||{n:0,shiny:0};
             c.n=(c.n|0)+(o.n|0); c.shiny=(c.shiny|0)+(o.shiny|0); cur.owned[id]=c; });
-          cur.total+=ps.total; cur.pity=0;
+          cur.total+=ps.total; cur.pity=Math.max(cur.pity,ps.pity);
           if(ps.lastFree>cur.lastFree)cur.lastFree=ps.lastFree;
           cur.last=ps.last.concat(cur.last).slice(0,10);
           cur.ops=cur.ops.concat(mop).slice(-24); return cur; });
