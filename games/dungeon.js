@@ -312,6 +312,69 @@ App.registerGame({
         SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },70);
       }catch(e){}
     }
+    // 揮劍音效（合成破風聲：高頻滑音下掃＋金屬泛音，技能/大招更厚）；節流避免連打太吵
+    let lastSwingSfx=0;
+    function swingSfx(big, crit){
+      const now=Date.now(); if(now-lastSwingSfx<130) return; lastSwingSfx=now;
+      try{
+        const f=big?1500:1900+Math.random()*500;
+        SFX.tone&&SFX.tone(f,big?.30:.18,{to:big?260:420,vol:big?.30:.20,type:"sawtooth",lp:5200});
+        SFX.tone&&SFX.tone(f*1.7,.10,{to:f*.55,vol:.10,type:"triangle",lp:6800,delay:.015});
+        if(crit||big) SFX.tone&&SFX.tone(3200,.16,{to:1500,vol:.12,type:"square",lp:7600,delay:.05});
+        if(big) SFX.tone&&SFX.tone(520,.34,{to:130,vol:.22,type:"sawtooth",lp:1400,delay:.03});
+      }catch(e){}
+    }
+    // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
+    // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
+    function weaponSvg(it){
+      const tier = it ? Math.min(5, Math.floor(it.ilvl/12)) : 0;
+      const glow = it ? RAR[it.rar].c : "#b7a888";
+      const o='stroke="#241a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+      const blade=`fill="#e8f1f8" ${o}`, grip=`fill="#6b4423" ${o}`, gold=`fill="#ffb020" ${o}`;
+      const arts=[
+        // 短爪刃
+        `<path d="M24 76 L78 16 Q88 6 90 4 Q88 26 76 44 L40 84Z" ${blade}/>
+         <path d="M34 70 L76 24" stroke="#9fb6c9" stroke-width="3" fill="none"/>
+         <path d="M20 66 L42 88" stroke="${glow}" stroke-width="7" stroke-linecap="round"/>
+         <path d="M16 78 L30 92" stroke="#6b4423" stroke-width="9" stroke-linecap="round"/><circle cx="14" cy="94" r="6" ${gold}/>`,
+        // 獵手弓
+        `<path d="M34 6 Q86 34 78 88" fill="none" stroke="#7a4a26" stroke-width="8" stroke-linecap="round"/>
+         <path d="M34 6 Q86 34 78 88" fill="none" stroke="${glow}" stroke-width="2.6" stroke-linecap="round"/>
+         <path d="M34 6 L78 88" stroke="#f3e8d2" stroke-width="2"/>
+         <path d="M22 82 L84 22" stroke="#c9a86a" stroke-width="4" stroke-linecap="round"/>
+         <path d="M84 22 l-14 1 7 10Z" ${blade}/><path d="M22 82 l-8 10 12-3Z" fill="${glow}" ${o}/>`,
+        // 星塵法杖
+        `<path d="M18 94 L66 34" stroke="#5a3a6e" stroke-width="8" stroke-linecap="round"/>
+         <path d="M18 94 L66 34" stroke="${glow}" stroke-width="2.4" stroke-linecap="round"/>
+         <circle cx="74" cy="24" r="15" fill="${glow}" opacity=".35"/>
+         <path d="M74 4 l4.5 12 12 1-9.5 8 3 12.5L74 30l-10 7.5 3-12.5L57.5 17l12-1Z" ${gold}/>
+         <circle cx="74" cy="21" r="4.5" fill="#fff3c4"/>`,
+        // 月牙鐮
+        `<path d="M16 96 L58 30" stroke="#4a3428" stroke-width="8" stroke-linecap="round"/>
+        <path d="M58 30 Q96 22 94 58 Q80 34 52 40 Q44 34 58 30Z" ${blade}/>
+         <path d="M60 36 Q84 32 88 50" stroke="${glow}" stroke-width="3" fill="none"/>
+         <circle cx="54" cy="36" r="6" ${gold}/>`,
+        // 雷霆錘
+        `<path d="M16 96 L56 48" stroke="#6b4423" stroke-width="9" stroke-linecap="round"/>
+         <path d="M38 22 L82 8 L92 34 L50 52 Q36 40 38 22Z" fill="#5b6b7d" ${o}/>
+         <path d="M46 26 L80 15" stroke="#aebfd2" stroke-width="5" stroke-linecap="round"/>
+         <path d="M66 14 L56 34 h9 L54 52 L76 28 h-10 L74 12Z" fill="#ffe95a" ${o}/>
+         <path d="M40 44 L88 28" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>`,
+        // 影爪匕首
+        `<path d="M22 78 Q60 74 88 22 Q92 12 90 4 Q70 44 34 62 Q24 68 22 78Z" fill="#cdbcf5" ${o}/>
+         <path d="M36 64 Q66 54 84 24" stroke="${glow}" stroke-width="3.4" fill="none"/>
+         <path d="M16 66 L38 88" stroke="${glow}" stroke-width="7" stroke-linecap="round"/>
+         <path d="M14 80 L28 94" stroke="#33241a" stroke-width="9" stroke-linecap="round"/><circle cx="12" cy="96" r="5.5" fill="${glow}" ${o}/>`,
+      ];
+      const spark = it&&it.rar>=3 ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
+      return `<svg viewBox="0 0 100 100" aria-hidden="true">${arts[tier]}${spark}</svg>`;
+    }
+    function weaponHtml(){
+      const it=st.equip.weapon;
+      const sc=it? (0.94+Math.min(.26,it.ilvl/260)).toFixed(2) : "0.9";
+      const label=it? `${itemName(it)} Lv.${it.ilvl}` : "新手木劍";
+      return `<span class="dgWeapon${it&&it.rar>=3?" shiny":""}" style="--wgc:${it?RAR[it.rar].c:"#b7a888"};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
+    }
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ivs=new Set(); const every=(f,ms)=>{const t=setInterval(()=>{if(alive)f();},ms); ivs.add(t);};
 
@@ -443,7 +506,7 @@ App.registerGame({
       if(cat){ cat.style.left=player.x+"px"; cat.style.top=player.y+"px";
         cat.style.zIndex=10+Math.round(player.y/40);
         cat.classList.toggle("walking",player.moving);
-        const svg=cat.querySelector("svg"); if(svg) svg.style.transform=player.face<0?"scaleX(-1)":""; }
+        cat.style.setProperty("--dgface",player.face); }
       if(aura){ aura.style.left=player.x+"px"; aura.style.top=(player.y+34)+"px"; }
       el.querySelectorAll(".dgMob").forEach(node=>{
         const m=mobsW[+node.dataset.i]; if(!m)return;
@@ -464,8 +527,14 @@ App.registerGame({
       const sk=SKILLS[skillIdx%SKILLS.length]; if(skill||ult)skillIdx++;
       const crit = Math.random()*100 < s2.crit;
       const base = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(manual?.7:1)));
-      cat.classList.remove("lunge","skill"); void cat.offsetWidth;
-      cat.classList.add(skill||ult?"skill":"lunge");
+      cat.classList.remove("lunge","skill","swinging"); void cat.offsetWidth;
+      cat.classList.add(skill||ult?"skill":"lunge","swinging");
+      later(()=>cat.classList.remove("swinging"),460);
+      swingSfx(skill||ult, crit);
+      const wIt=st.equip.weapon;
+      const arc=spawnFx("","dgSwingArc"+(skill||ult?" big":crit?" crit":""),50+player.face*7,42);
+      if(arc){ arc.style.setProperty("--dgface",player.face);
+        arc.style.setProperty("--wgc", ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
       const ring=el.querySelector(".dgAura"); if(ring){ring.classList.remove("pulse");void ring.offsetWidth;ring.classList.add("pulse");}
       later(()=>{
         if(!alive) return;
@@ -541,7 +610,7 @@ App.registerGame({
         body = `<div class="dgStage full" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
             <div class="dgAura" style="left:${player.x}px;top:${player.y+34}px"></div>
-            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
+            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
