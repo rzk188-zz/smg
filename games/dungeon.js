@@ -1,4 +1,4 @@
-// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋賽季＋L 放置），不用切換英雄、沒有英雄收集。經驗與金幣分開：打怪經驗升等級，金幣只拿來訓練/強化（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
+// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋L 放置），不用切換英雄、沒有英雄收集。經驗與金幣分開：打怪經驗升等級，金幣只拿來訓練/強化（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
 // 英雄就是玩家自己的貓（ctx.me.cat，各人看到自己的貓）；進度小窩共用一份（game_state「dungeon」）。
 // 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
@@ -184,18 +184,7 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
 }
 const fmt = n => { n=Math.floor(n||0); if(n>=1e8)return (n/1e8).toFixed(2)+"億"; if(n>=1e4)return (n/1e4).toFixed(1)+"萬"; return n.toLocaleString("zh-TW"); };
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-const seasonKey = () => dayKey().slice(0,7);                  // 賽季以台灣月份為一季（H）
-// 賽季任務（H）：每月重置，完成領賽季點數與金幣，點數換賽季稱號
-const SEASON_TASKS = [
-  {k:"kills", n:"擊殺怪物", goal:3000, pts:10, gold:2000},
-  {k:"loot",  n:"拾取裝備", goal:60,   pts:10, gold:2000},
-  {k:"legend",n:"拾取傳奇/套裝", goal:3, pts:20, gold:8000},
-  {k:"zone",  n:"抵達地圖區數", goal:8, pts:15, gold:5000},
-  {k:"lv",    n:"角色等級", goal:30,   pts:15, gold:5000},
-  {k:"salvage",n:"分解裝備", goal:40,  pts:10, gold:3000},
-];
-const SEASON_TITLES = [[0,"地牢新貓"],[20,"霧墓獵手"],[40,"深淵行者"],[60,"傳奇刷寶貓"],[80,"命運征服者"]];
-// 技能召喚：12 招各有招式/效果/特效，B55% A35% S10%，30 抽保底 S；重複抽到升技能等級（每級傷害 +12%，上限 10 級）
+// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；重複抽到升技能等級（每級傷害 +12%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
   {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:2.4, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
@@ -229,6 +218,15 @@ const WEEKLY_TASKS = [
   {k:"train", n:"訓練 100 級", goal:100, gold:30000, tickets:3},
   {k:"stage", n:"推進 20 關", goal:20, gold:40000, tickets:5},
 ];
+// 重複任務：沒有重置時間，完成領取後自動進入下一輪，溢出的進度保留（例：殺 2,500 隻可領 2 次還剩 500）
+const REPEAT_TASKS = [
+  {k:"kills", n:"擊殺怪物 1,000 隻", goal:1000, gold:5000, tickets:2},
+  {k:"loot", n:"拾取裝備 20 件", goal:20, gold:3000, tickets:1},
+  {k:"salvage", n:"分解裝備 20 件", goal:20, gold:3000, tickets:1},
+  {k:"summon", n:"技能召喚 10 次", goal:10, gold:0, tickets:2},
+  {k:"train", n:"訓練 50 級", goal:50, gold:5000, tickets:2},
+  {k:"stage", n:"推進 10 關", goal:10, gold:8000, tickets:3},
+];
 function weekKey(){ const d=new Date(Date.now()+8*3600e3); const day=(d.getUTCDay()+6)%7;
   d.setUTCDate(d.getUTCDate()-day); return d.toISOString().slice(0,10); } // 本週一（台灣）
 const questMetrics = st => ({ kills:st.kills|0, loot:st.loot|0, salvage:st.salvage|0,
@@ -240,7 +238,7 @@ function questProgress(st, scope, t){
 function rollSkill(st){ // 回傳技能物件；保底計數寫回 st.summonPity
   st.summonPity = Math.max(0, st.summonPity|0);
   let g; const r=Math.random()*100;
-  if(st.summonPity>=29) g="S"; else g = r<10?"S" : r<45?"A" : "B";
+  if(st.summonPity>=29) g="S"; else g = r<3?"S" : r<20?"A" : "B";
   st.summonPity = g==="S" ? 0 : st.summonPity+1;
   const pool=SKILL_POOL.filter(x=>x.g===g);
   return pool[(Math.random()*pool.length)|0];
@@ -267,7 +265,6 @@ function norm(st){
     if(!equip[it.slot]) equip[it.slot]=it; else extra.push(it); });
   const inv = extra.concat((Array.isArray(st.inv)?st.inv:[]).map(normItem).filter(Boolean))
     .filter(it=>{ if(seen.has(it.id) && !extra.includes(it)) return false; seen.add(it.id); return true; });
-  const season = st.season && typeof st.season==="object" ? st.season : {};
   // v4：巔峰移除、升級改用金幣。舊巔峰等級一次折算金幣退還（每級 1 萬），之後不再有巔峰/分配
   const paragonRefund = (st.v|0)<4 ? Math.max(0,st.paragon|0)*10000 : 0;
   const train={};
@@ -284,6 +281,9 @@ function norm(st){
       ? { key, base:old.base, claimed:(old.claimed&&typeof old.claimed==="object")?old.claimed:{} }
       : { key, base:{...qMetrics}, claimed:{} }; // 跨日/跨週自動重置，進度從現在開始算
   });
+  // 重複任務進度基準：第一次看到就從現在開始算，領取時基準往前推一個目標（溢出保留）
+  quest.repeat = (qRaw.repeat && qRaw.repeat.base && typeof qRaw.repeat.base==="object")
+    ? { base:qRaw.repeat.base, claimed:{} } : { base:{...qMetrics}, claimed:{} };
   const skills={};
   if(st.skills && typeof st.skills==="object") SKILL_POOL.forEach(sk=>{
     const v=Math.max(0,Math.min(10, st.skills[sk.k]|0)); if(v) skills[sk.k]=v; });
@@ -301,11 +301,9 @@ function norm(st){
     zone:effOf(Math.max(1, st.stage|0 || (Math.max(1,st.zone|0||1)*20))),
     area:areaOf(Math.max(1, st.stage|0 || (Math.max(1,st.zone|0||1)*20))).idx,
     maxZone:areaOf(Math.max(1, st.maxStage|0 || st.stage|0 || (Math.max(1,st.maxZone|0||st.zone|0||1)*20))).idx,
-    kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0), seasonLegend:Math.max(0,st.seasonLegend|0),
+    kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0),
     equip, inv:inv.slice(0,INV_MAX),
     autoSalvage:Math.max(-1,Math.min(3, st.autoSalvage==null?-1:st.autoSalvage|0)), // -1 不自動分解，0..3 分解該稀有度以下
-    season:{ key:typeof season.key==="string"?season.key:"", pts:Math.max(0,season.pts|0),
-      base:(season.base&&typeof season.base==="object")?season.base:{}, claimed:(season.claimed&&typeof season.claimed==="object")?season.claimed:{} },
     lastSettle:Math.max(0,+st.lastSettle||0), ops:Array.isArray(st.ops)?st.ops.slice(-24):[],
     log:Array.isArray(st.log)?st.log.slice(0,12):[] };
 }
@@ -438,23 +436,9 @@ function applySettle(st, out){
   st.exp = (st.exp||0) + (out.bossExp||0);
   while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
   if(st.lv>=LV_MAX) st.exp=0;
-  seasonTouch(st);
 }
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 const upgradeCost = it => Math.round(it.ilvl*it.ilvl*8) * (it.rar+1); // 金幣強化：裝備等級 +1（上限角色等級+10）
-function seasonTouch(st){
-  const k = seasonKey();
-  if(st.season.key!==k){ st.season = { key:k, pts:0, claimed:{},
-    base:{ kills:st.kills, loot:st.loot, legend:0, zone:st.maxZone, lv:st.lv, salvage:st.salvage } }; st.seasonLegend=0; }
-}
-function seasonProgress(st, t){
-  seasonTouch(st); const b=st.season.base||{};
-  const cur = t.k==="kills"?st.kills-(b.kills||0) : t.k==="loot"?st.loot-(b.loot||0)
-    : t.k==="legend"?(st.seasonLegend||0) : t.k==="zone"?areaOf(st.maxStage||st.stage).idx : t.k==="lv"?st.lv
-    : st.salvage-(b.salvage||0);
-  return Math.max(0,cur);
-}
-const seasonTitle = pts => { let t=SEASON_TITLES[0][1]; SEASON_TITLES.forEach(([p,n])=>{ if(pts>=p)t=n; }); return t; };
 
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" stroke-linejoin="round"><path d="M6 27V13l10-8 10 8v14h-7v-8a3 3 0 0 0-6 0v8z" fill="#4a3a5e"/><path d="M23 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffb020"/></g><circle cx="16" cy="14" r="2.4" fill="#ff8a2a"/></svg>`;
 window.DungeonArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
@@ -628,12 +612,6 @@ const dungeonGame = {
         d.lv<LV_MAX?`⭐ 經驗 ${fmt(d.exp)}／${fmt(expNeed(d.lv))}（打怪升級）`:"已滿級");
       el.querySelectorAll('[data-rt="expbar"]').forEach(n=>n.style.width=
         (d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%");
-      const qb=el.querySelector("#dgQuestBarTxt");
-      if(qb){ const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
-        const add=task.k==="kills"?Math.floor(pendKills):task.k==="loot"?Math.floor(pendKills*.06):0;
-        const cur=Math.min(seasonProgress(st,task)+add,task.goal);
-        qb.textContent=`🏆 賽季任務・${task.n} ${fmt(cur)}/${fmt(task.goal)}`;
-        const qi=el.querySelector("#dgQuestBar i"); if(qi)qi.style.width=(cur/task.goal*100)+"%"; }
       const g=el.querySelector("#dgHudGold"); if(g)g.textContent="🪙 "+Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
       const sp=el.querySelector("#dgStagePillTxt");
       if(sp){ const sim={...st}; advanceStages(sim,Math.floor(pendKills),{});
@@ -910,9 +888,7 @@ const dungeonGame = {
       const expPct = st.lv<LV_MAX ? Math.min(100,(st.exp||0)/expNeed(st.lv)*100) : 100;
       let body="";
       if(tab==="battle"){
-        seasonTouch(st); ensureWorld();
-        const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
-        const tcur=Math.min(seasonProgress(st,task),task.goal);
+        ensureWorld();
         const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
           return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
         const decor=Array.from({length:120},(_,i)=>{
@@ -941,7 +917,6 @@ const dungeonGame = {
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)} </span><span class="dgStageBtnHint">🗼 選關</span></button>
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}
-          <div class="dgQuestBar" id="dgQuestBar"><span id="dgQuestBarTxt">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}</span><i style="width:${tcur/task.goal*100}%"></i></div>
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
@@ -994,7 +969,7 @@ const dungeonGame = {
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
             <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
-          <p class="dgHint">機率：S 10%・A 35%・B 55%。重複抽到升技能等級（每級傷害 +12%，上限 10 級）。<br>
+          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到升技能等級（每級傷害 +12%，上限 10 級）。<br>
             召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
           <div class="dgSummonBtns">
             <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
@@ -1018,15 +993,16 @@ const dungeonGame = {
           <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">${title}</h4>
           <p class="dgHint">${resetTxt}</p>
           ${tasks.map(t=>{ const cur=questProgress(st,scope,t), done=cur>=t.goal,
-              claimed=!!(st.quest[scope]&&st.quest[scope].claimed[t.k]);
-            return `<div class="dgTask"><div><b>${esc(t.n)}</b>
-              <small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
+              claimed=!!(st.quest[scope]&&st.quest[scope].claimed&&st.quest[scope].claimed[t.k]);
+            const times = scope==="repeat" ? Math.floor(cur/t.goal) : 0;
+            return `<div class="dgTask"><div><b>${scope==="repeat"?"[重複] ":""}${esc(t.n)}</b>
+              <small>${fmt(scope==="repeat"?cur:Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
               <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
-              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
+              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?(times>1?`領取（可領 ${times} 次）`:"領取"):"未完成"}</button></div>`; }).join("")}
           </div>`;
         body = questSection("📅 每日任務","day",DAILY_TASKS,"每天台灣時間 00:00 重置，獎勵金幣＋召喚券。")
           + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。")
-          + seasonHtml();
+          + questSection("🔁 重複任務","repeat",REPEAT_TASKS,"沒有重置時間：完成領取後自動進入下一輪，溢出的進度會保留。");
       } else if(tab==="more"){
         // 訓練階段：預設停在目前可練的最高階段，可用左右箭頭回看已解鎖階段
         let curStage=1; TRAIN_STAGES.forEach((sg,i)=>{ if(trainUnlocked(st,i+1)) curStage=i+1; });
@@ -1077,16 +1053,6 @@ const dungeonGame = {
             <span>⭐ 經驗加成 +${s.exp}%</span><span>✨ 戰力 ${fmt(s.power)}</span>
           </div></div>
 `;
-      }
-      function seasonHtml(){
-        seasonTouch(st);
-        return `<div class="dgPanel" style="margin-top:10px"><h4 class="dgH">🏆 ${esc(st.season.key)} 賽季・${esc(seasonTitle(st.season.pts))}</h4>
-          <p class="dgHint">賽季點數 <b>${st.season.pts}</b>，每月 1 日重置任務與點數，角色和裝備都保留。</p>
-          ${SEASON_TASKS.map(t=>{ const cur=seasonProgress(st,t), done=cur>=t.goal, claimed=!!st.season.claimed[t.k];
-            return `<div class="dgTask"><div><b>${esc(t.n)}</b><small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.pts} 點＋${fmt(t.gold)} 金</small>
-              <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
-              <button data-claim="${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
-</div>`;
       }
       const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["summon","✨","召喚"],["task","📋","任務"],["more","👑","升級"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
@@ -1145,8 +1111,7 @@ const dungeonGame = {
             out=settleLocal(cur,sec);
             cur.lastSettle = sec>OFFLINE_CAP ? now : cur.lastSettle + Math.floor(Math.min(sec,OFFLINE_CAP))*1000;
             if(out.items.length){ const best=out.items.slice().sort((a,b)=>b.rar-a.rar)[0];
-              cur.log=[`${best.rar>=3?"✨":"🗡️"} 掉落 ${RAR[best.rar].n}「${itemName(best)}」（裝備等級 ${best.ilvl}）`].concat(cur.log).slice(0,12);
-              cur.seasonLegend=(cur.seasonLegend||0)+out.items.filter(i=>i.rar>=3).length; }
+              cur.log=[`${best.rar>=3?"✨":"🗡️"} 掉落 ${RAR[best.rar].n}「${itemName(best)}」（裝備等級 ${best.ilvl}）`].concat(cur.log).slice(0,12); }
             cur.ops=cur.ops.concat(op).slice(-24);
             return cur;
           });
@@ -1186,7 +1151,7 @@ const dungeonGame = {
       settling=false; pendGold=0; pendExp=0; pendKills=0; render();
     }
     async function mutate(fn, msg){
-      const ns = await ctx.update("dungeon", s=>{ const cur=norm(s); seasonTouch(cur);
+      const ns = await ctx.update("dungeon", s=>{ const cur=norm(s);
         const r=fn(cur); if(r===false) return undefined;
         return cur; });
       if(ns){ st=norm(ns); if(msg)ctx.toast(msg); }
@@ -1314,17 +1279,14 @@ const dungeonGame = {
         skillReadyAt=0; SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-quest]").forEach(b=>b.addEventListener("click",async()=>{
         const [scope,k]=b.dataset.quest.split(":");
-        const t=(scope==="day"?DAILY_TASKS:WEEKLY_TASKS).find(x=>x.k===k); if(!t)return;
+        const t=(scope==="day"?DAILY_TASKS:scope==="week"?WEEKLY_TASKS:REPEAT_TASKS).find(x=>x.k===k); if(!t)return;
         let ok=false;
-        await mutate(cur=>{ if(cur.quest[scope].claimed[k]||questProgress(cur,scope,t)<t.goal) return false;
-          cur.quest[scope].claimed[k]=1; cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
+        await mutate(cur=>{ if(questProgress(cur,scope,t)<t.goal) return false;
+          if(scope==="repeat"){ // 領取後基準往前推一個目標，自動下一輪、溢出保留
+            cur.quest.repeat.base[t.k]=(cur.quest.repeat.base[t.k]|0)+t.goal; }
+          else { if(cur.quest[scope].claimed[k]) return false; cur.quest[scope].claimed[k]=1; }
+          cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
         if(ok){ ctx.toast(`任務獎勵：${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); SFX.coin&&SFX.coin(); } }));
-      el.querySelectorAll("[data-claim]").forEach(b=>b.addEventListener("click",async()=>{
-        const t=SEASON_TASKS.find(x=>x.k===b.dataset.claim); if(!t)return;
-        await mutate(cur=>{ seasonTouch(cur);
-          if(cur.season.claimed[t.k]||seasonProgress(cur,t)<t.goal)return false;
-          cur.season.claimed[t.k]=1; cur.season.pts+=t.pts; cur.gold+=t.gold; },
-          `賽季獎勵領取：${t.pts} 點＋${fmt(t.gold)} 金 🏆`); SFX.coin&&SFX.coin(); }));
     }
     let off=null;
     function startGame(){

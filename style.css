@@ -6668,8 +6668,6 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgStage.full .dgCatEl.center{left:50%;top:40%;bottom:auto;transform:translateX(-50%);z-index:6}
 .dgStage.full .dgCatEl.center svg{width:104px;height:104px}
 .dgReportFloat{position:absolute;left:10px;right:10px;top:100px;z-index:9;background:rgba(20,12,28,.88);border:1px solid #ffb020;color:#ffe9c4;border-radius:12px;padding:8px 12px;font-size:13px}
-.dgQuestBar{position:absolute;left:50%;transform:translateX(-50%);bottom:118px;z-index:8;background:rgba(24,16,12,.88);border:1px solid rgba(255,210,75,.55);color:#ffe9c4;border-radius:9px;padding:6px 14px 9px;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden}
-.dgQuestBar i{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,#57d977,#ffd24b)}
 .dgSkillBar.hex{bottom:34px;padding:14px 8px 6px;background:linear-gradient(180deg,transparent,rgba(8,12,12,.82) 45%)}
 .dgSkillBar.hex::after{content:none}
 .dgSkillBar.hex .dgSkillSlot{width:58px;height:64px;transform:none;border:0;border-radius:0;overflow:visible;
