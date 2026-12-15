@@ -6796,3 +6796,11 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSwingArc.big{width:270px;height:270px;margin:-135px 0 0 -135px;border-width:17px}
 @keyframes dgSwingArc{0%{transform:scaleX(var(--dgface,1)) rotate(-105deg) scale(.55);opacity:0}30%{opacity:1}100%{transform:scaleX(var(--dgface,1)) rotate(62deg) scale(1.22);opacity:0}}
 @media (prefers-reduced-motion:reduce){.dgCatRig,.dgWeapon,.dgCatEl.swinging .dgWeapon,.dgSwingArc{animation:none}}
+
+/* 喵喵地牢：裝備頁武器圖示與貓手上同一張 SVG（weaponSvg），尺寸放大看得清、一模一樣 */
+.dgItemIcon.weapon,.dgWornIcon.weapon{display:inline-block;flex:none;line-height:0;
+  filter:drop-shadow(0 0 6px var(--wgc,#ffd24b)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.dgItemIcon.weapon{width:46px;height:46px}
+.dgWornIcon.weapon{width:52px;height:52px}
+.dgItemIcon.weapon.shiny,.dgWornIcon.weapon.shiny{filter:drop-shadow(0 0 10px var(--wgc)) drop-shadow(0 0 18px var(--wgc)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.dgItemIcon.weapon svg,.dgWornIcon.weapon svg{width:100%;height:100%;display:block}

@@ -375,6 +375,13 @@ App.registerGame({
       const label=it? `${itemName(it)} Lv.${it.ilvl}` : "新手木劍";
       return `<span class="dgWeapon${it&&it.rar>=3?" shiny":""}" style="--wgc:${it?RAR[it.rar].c:"#b7a888"};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
     }
+    // 裝備圖示與貓手上武器同一渲染：武器一律用 weaponSvg(it)（同種類/稀有度光暈/星芒），
+    // 裝備頁看到的那把跟貓手上拿的一模一樣；其他部位維持 emoji 圖示
+    function itemIconHtml(it, cls){
+      if(it && it.slot==="weapon")
+        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it)}</span>`;
+      return `<span class="${cls}">${SLOT_BY[it?it.slot:"weapon"].icon}</span>`;
+    }
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ivs=new Set(); const every=(f,ms)=>{const t=setInterval(()=>{if(alive)f();},ms); ivs.add(t);};
 
@@ -386,7 +393,7 @@ App.registerGame({
       const cur = st.equip[it.slot], diff = cur&&cur.id!==it.id ? itemPower(it)-itemPower(cur) : 0;
       const worn = cur&&cur.id===it.id;
       return `<div class="dgItem rar${it.rar}${worn?" worn":""}" style="--dgc:${r.c}">
-        <div class="dgItemHd"><span class="dgItemIcon">${s.icon}</span>
+        <div class="dgItemHd">${itemIconHtml(it,"dgItemIcon")}
           <div class="dgItemMain"><b style="color:${r.c}">${esc(itemName(it))}</b>
           <small>${r.n}・${s.n}・Lv.${it.ilvl}</small></div>
           <div class="dgItemPower"><small>戰力</small><b>${fmt(itemPower(it))}</b>${diff?`<em class="${diff>0?"up":"down"}">${diff>0?"▲":"▼"}${fmt(Math.abs(diff))}</em>`:worn?`<em class="wornTag">穿著中</em>`:""}</div></div>
@@ -648,7 +655,7 @@ App.registerGame({
           <h4 class="dgH">🐾 ${esc(myName())} 身上穿的（點部位看背包同部位）</h4>
           <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
             return `<button class="dgWorn ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
-              <span class="dgWornIcon">${sl.icon}</span><small>${sl.n}</small>
+              ${it?itemIconHtml(it,"dgWornIcon"):`<span class="dgWornIcon">${sl.icon}</span>`}<small>${sl.n}</small>
               ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}・戰力 ${fmt(itemPower(it))}</em>`
                   :`<b class="dgWornEmpty">還沒裝備</b><em>去背包挑一件</em>`}</button>`; }).join("")}</div>
           ${equipFilter!=="all"&&st.equip[equipFilter]?`<p class="dgHint">目前穿著（可強化）：</p>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
