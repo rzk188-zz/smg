@@ -6047,3 +6047,35 @@ body:has(.careModal){overflow:hidden}
 .cgZoomRow input{width:min(260px,58vw);accent-color:#f0708d}
 .cgViewerHint{margin:5px 0 0;color:#8a6a58;font-size:12px;text-align:center;position:relative;z-index:3;flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){.cgHolo,.cgSparkle,.cgSheen,.cgPack.shaking,.cgFlip,.cgReveal.hasHolo::before,.cgViewer.hasHolo::before{animation:none}}
+/* 強烈抽卡特效：全屏蓄力→依稀有度爆發（放射光/擴散圈/粒子/閃光/震屏感） */
+.cgSummon{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;background:radial-gradient(circle at 50% 46%,rgba(80,50,140,.88),rgba(12,8,36,.97) 68%);--sum:#4a9fd8;--sum2:#bfe6ff}
+.cgSummon.rarN{--sum:#aeb8c2;--sum2:#eef2f5}.cgSummon.rarR{--sum:#35a7ff;--sum2:#bfe6ff}.cgSummon.rarSR{--sum:#b26bff;--sum2:#e6ccff}.cgSummon.rarSSR{--sum:#ffb020;--sum2:#fff0b8}
+.cgSummon.shiny{--sum:#ff5f9e;--sum2:#ffe66b}
+.cgSummonRays{position:absolute;width:170vmax;height:170vmax;border-radius:50%;background:repeating-conic-gradient(from 0deg at 50% 50%,color-mix(in srgb,var(--sum) 55%,transparent) 0 7deg,transparent 7deg 16deg);-webkit-mask:radial-gradient(closest-side,#fff 8%,transparent 72%);mask:radial-gradient(closest-side,#fff 8%,transparent 72%);animation:cgRays 7s linear infinite;opacity:.85}
+.cgSummon.burst .cgSummonRays{animation-duration:2.2s;opacity:1}
+.cgSummonRing{position:absolute;left:50%;top:46%;width:150px;height:150px;margin:-75px;border:5px solid var(--sum);border-radius:50%;box-shadow:0 0 28px var(--sum),inset 0 0 28px var(--sum);opacity:0;animation:cgRing 1.15s ease-out infinite}
+.cgSummonRing.r2{animation-delay:.38s}.cgSummonRing.r3{animation-delay:.76s}
+.cgSummon.burst .cgSummonRing{animation-duration:.72s;border-width:7px}
+@keyframes cgRing{0%{transform:scale(.45);opacity:.95}100%{transform:scale(3.4);opacity:0}}
+.cgSummonCard{position:relative;z-index:3;width:min(190px,52vw);aspect-ratio:3/4.15;background:linear-gradient(160deg,#fff,#ffeef6);border:6px solid var(--sum);border-radius:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 45px var(--sum),0 24px 45px rgba(0,0,0,.45);animation:cgSummonShake .16s ease-in-out infinite alternate}
+.cgSummonCard svg{width:82%;height:auto;filter:saturate(1.2) drop-shadow(0 5px 8px rgba(0,0,0,.25))}
+.cgSummonCard span{position:absolute;right:10px;top:2px;font-size:44px;font-weight:900;color:var(--sum);text-shadow:0 2px 0 #fff,0 0 16px var(--sum2)}
+.cgSummon.burst .cgSummonCard{animation:cgSummonBurst .62s cubic-bezier(.16,1.6,.3,1) both}
+@keyframes cgSummonShake{from{transform:translate(-4px,2px) rotate(-2.4deg) scale(.98)}to{transform:translate(4px,-4px) rotate(2.4deg) scale(1.04)}}
+@keyframes cgSummonBurst{0%{transform:scale(.55) rotateY(88deg);filter:brightness(3)}55%{transform:scale(1.22) rotateY(-10deg);filter:brightness(1.7)}100%{transform:scale(1.05) rotateY(0);filter:brightness(1.15)}}
+.cgSummonTxt{position:relative;z-index:4;margin-top:30px;font-size:clamp(28px,8vw,44px);font-weight:900;letter-spacing:.06em;white-space:nowrap;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 22px var(--sum),0 0 46px var(--sum);animation:cgSummonTxt .5s ease-in-out infinite alternate}
+@keyframes cgSummonTxt{from{transform:scale(.96)}to{transform:scale(1.06)}}
+.cgSummonParts{position:absolute;left:50%;top:46%;z-index:2}
+.cgSummonParts i{position:absolute;left:calc(var(--sz)/-2);top:calc(var(--sz)/-2);width:var(--sz);height:var(--sz);border-radius:50%;background:var(--sum2);box-shadow:0 0 12px var(--sum),0 0 4px #fff;opacity:0;animation:cgParticle 1.05s ease-out infinite;animation-delay:var(--dl)}
+.cgSummon.burst .cgSummonParts i{animation-duration:.78s;background:#fff}
+@keyframes cgParticle{0%{transform:rotate(var(--a)) translateX(48px) scale(.4);opacity:0}18%{opacity:1}100%{transform:rotate(var(--a)) translateX(var(--d)) scale(1.25);opacity:0}}
+.cgSummonFlash{position:absolute;inset:0;z-index:5;pointer-events:none;background:#fff;opacity:0}
+.cgSummon.burst .cgSummonFlash{animation:cgFlash .55s ease-out both}
+.cgSummon.burst.rarSSR .cgSummonFlash,.cgSummon.burst.shiny .cgSummonFlash{animation-duration:.85s}
+@keyframes cgFlash{0%{opacity:.96}100%{opacity:0}}
+.cgSummon.shiny{background:radial-gradient(circle at 50% 46%,rgba(255,95,158,.72),rgba(64,20,110,.96) 55%,rgba(8,5,30,.98) 78%)}
+.cgReveal.rarSR h4{color:#8b4fd8;text-shadow:0 0 14px rgba(178,107,255,.55)}
+.cgReveal.rarSSR h4{color:#d98a00;font-size:20px;text-shadow:0 0 18px rgba(255,176,32,.8)}
+.cgFlip{animation-duration:.72s}
+@keyframes cgFlipIn{0%{transform:rotateY(92deg) scale(.55);opacity:0;filter:brightness(2.6)}55%{transform:rotateY(-14deg) scale(1.13);opacity:1;filter:brightness(1.45)}78%{transform:rotateY(7deg) scale(.97)}100%{transform:rotateY(0) scale(1);opacity:1;filter:brightness(1)}}
+@media (prefers-reduced-motion:reduce){.cgSummonRays,.cgSummonRing,.cgSummonCard,.cgSummonTxt,.cgSummonParts i,.cgSummonFlash{animation:none}.cgSummonFlash{display:none}}

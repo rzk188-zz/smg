@@ -1,6 +1,6 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
 // 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw（update_145，扣幣/機率/保底/防重送都在伺服器）；
+// 抽卡優先走伺服器 RPC card_gacha_draw（update_146，扣幣/機率/防重送都在伺服器；無保底、十連不保證 SR）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
@@ -35,7 +35,7 @@ const CARDS = [
 ].map(a=>({id:a[0],name:a[1],rar:a[2],cat:a[3],face:a[4],hat:a[5],series:a[6]}));
 const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
 const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR") };
-const COST1 = 10, COST10 = 90, PITY = 40;
+const COST1 = 10, COST10 = 90;
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店密碼，不明文存放）
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
@@ -43,27 +43,19 @@ const SHINY_RATE = r => r==="SSR" ? .30 : .04;
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
   return { v:1, owned:(st.owned&&typeof st.owned==="object")?st.owned:{}, total:Math.max(0,st.total|0),
-    pity:Math.max(0,Math.min(PITY-1,st.pity|0)), lastFree:typeof st.lastFree==="string"?st.lastFree:"",
+    pity:0, lastFree:typeof st.lastFree==="string"?st.lastFree:"",
     ops:Array.isArray(st.ops)?st.ops.slice(-24):[], last:Array.isArray(st.last)?st.last.slice(0,10):[],
     lastOp:(st.lastOp&&typeof st.lastOp==="object")?st.lastOp:null }; };
-function rollOne(pity, forceSSR, forceSR){
+// 每一張都獨立照機率抽：沒有保底，十連也不保證 SR 以上
+function rollOne(){
   let rar; const r = Math.random();
-  if(forceSSR || pity >= PITY-1) rar = "SSR";
-  else if(r < .02) rar = "SSR"; else if(r < .12) rar = "SR"; else if(r < .40) rar = "R"; else rar = "N";
-  if(forceSR && (rar==="N"||rar==="R")) rar = "SR";
+  if(r < .02) rar = "SSR"; else if(r < .12) rar = "SR"; else if(r < .40) rar = "R"; else rar = "N";
   const pool = POOL[rar], card = pool[(Math.random()*pool.length)|0];
   return { id:card.id, rar, shiny: Math.random() < SHINY_RATE(rar) };
 }
-function rollBatch(count, pity){
-  const out=[]; let p=pity;
-  for(let i=0;i<count;i++){
-    const last = i===count-1;
-    const forceSSR = p >= PITY-1;
-    const forceSR = count===10 && last && !out.some(x=>x.rar==="SR"||x.rar==="SSR");
-    const c = rollOne(p, forceSSR, forceSR); out.push(c);
-    p = c.rar==="SSR" ? 0 : p+1;
-  }
-  return { cards:out, pity:p };
+function rollBatch(count){
+  const out=[]; for(let i=0;i<count;i++) out.push(rollOne());
+  return { cards:out };
 }
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#5a3b2e" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="15" height="21" rx="2" fill="#b8e3ff" transform="rotate(-14 10 17)"/><rect x="13" y="4" width="15" height="21" rx="2" fill="#ffe9b8" transform="rotate(9 20 14)"/></g><path d="M20.5 9l1.6 3.4 3.7.4-2.7 2.5.7 3.6-3.3-1.8-3.2 1.8.7-3.6-2.7-2.5 3.7-.4z" fill="#ffb020" stroke="#5a3b2e" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
 window.CardGachaArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
@@ -73,7 +65,7 @@ App.registerGame({
   icon:()=>ICON,
   mount(el, ctx){
     const { esc, SFX } = ctx;
-    let alive=true, busy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, viewer=null, serverMode=null;
+    let alive=true, busy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, viewer=null, serverMode=null, summon=null;
     const MYKEY = "cardgacha"; // 小窩共用收藏
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ownedN = id => { const o=st.owned[id]; return o?Math.max(0,o.n|0):0; };
@@ -92,6 +84,19 @@ App.registerGame({
         <span class="cgFoot">${o.reveal?(o.isNew?`<b class="cgNew">NEW!</b>`:`已擁有 ×${n}`):(got?`擁有 ×${n}${sh?`・閃 ×${sh}`:""}`:"尚未抽到")}</span>
       </button>`;
     }
+    const RAR_ORDER={N:0,R:1,SR:2,SSR:3};
+    const bestOf = cards => cards.reduce((b,x)=>!b||RAR_ORDER[x.rar]>RAR_ORDER[b.rar]||(x.shiny&&!b.shiny)?x:b,null);
+    function summonHtml(){
+      if(!summon) return "";
+      const burst=summon.phase==="burst", rar=burst?summon.rar:"R", shiny=burst&&summon.shiny;
+      const label=!burst?"✨ 抽卡中… ✨":shiny?"🌈 閃卡出現！！":rar==="SSR"?"👑 SSR 出現！！":rar==="SR"?"💜 SR 出現！":rar==="R"?"💙 R 出現":"抽到了！";
+      const parts=Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${120+(i%7)*34}px;--dl:${(i%9)*45}ms;--sz:${5+(i%4)*3}px"></i>`).join("");
+      return `<div class="cgSummon ${burst?"burst":"charging"} rar${rar}${shiny?" shiny":""}" aria-live="polite">
+        <div class="cgSummonRays"></div><div class="cgSummonRing r1"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>
+        <div class="cgSummonParts">${parts}</div>
+        <div class="cgSummonCard">${ctx.sprite("orange","happy",{hat:"santa"})}<span>？</span></div>
+        <div class="cgSummonTxt">${label}</div><div class="cgSummonFlash"></div></div>`;
+    }
     function render(){
       if(!alive) return;
       const list = CARDS.filter(c=>filter==="all"||c.rar===filter||(filter==="shiny"&&shinyN(c.id)>0));
@@ -104,14 +109,14 @@ App.registerGame({
         </div>
         ${tab==="draw"?`
         <div class="cgPack${busy?" shaking":""}"><div class="cgPackCard">${ctx.sprite("orange","happy",{hat:"santa"})}</div>
-          <div class="cgPackTxt"><b>第一彈・貓咪收藏卡</b><span>N 60%・R 28%・SR 10%・SSR 2%<br>閃卡全息膜：一般 4%・SSR 30%<br>十連必出 SR 以上・${PITY} 抽保底 SSR（目前 ${st.pity}/${PITY}）</span></div></div>
+          <div class="cgPackTxt"><b>第一彈・貓咪收藏卡</b><span>N 60%・R 28%・SR 10%・SSR 2%<br>閃卡全息膜：一般 4%・SSR 30%<br>每一張都獨立抽，沒有保底</span></div></div>
         <div class="cgBtns">
           <button class="btn cgDraw" data-draw="free" ${busy||!freeLeft()?"disabled":""}>${freeLeft()?"🎁 每日免費一抽":"今日免費已抽"}</button>
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
         <p class="cgNote">收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。${serverMode===false?"<br>（伺服器抽卡尚未部署，先用共用存檔）":""}</p>
-        ${reveal?`<div class="cgReveal ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":"抽到了！"}</h4>
+        ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
@@ -119,7 +124,7 @@ App.registerGame({
         <div class="cgGrid">${list.length?list.map(c=>cardHtml(c,{shiny:filter==="shiny"||shinyN(c.id)>0})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
         <p class="cgNote">點卡片獨立檢視：拖曳轉動、雙指或按鈕放大；閃卡全息膜光會跟著跑。</p>`}
       </div>
-      ${viewer?viewerHtml():""}`;
+      ${viewer?viewerHtml():""}${summonHtml()}`;
       bind();
     }
     function viewerHtml(){
@@ -259,7 +264,8 @@ App.registerGame({
       const count = kind==="10"?10:1, free = kind==="free", cost = free?0:(count===10?COST10:COST1);
       if(free && !freeLeft()){ ctx.toast("今天的免費一抽已經抽過了，明天再來 🎁"); return; }
       if(!free && petLoaded && coins<cost){ ctx.toast(`🪙 貓幣不夠，還差 ${cost-coins} 個～去玩遊戲賺貓幣吧`); SFX.tap&&SFX.tap(); return; }
-      busy=true; reveal=null; render(); SFX.select&&SFX.select();
+      busy=true; reveal=null; summon={phase:"charging"}; render(); SFX.select&&SFX.select();
+      const summonStart=Date.now();
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let result=null;
@@ -269,8 +275,8 @@ App.registerGame({
             const r = await ctx.rpc("card_gacha_draw",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
-            else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; render(); return; }
-            else if(j && j.err==="free_used"){ ctx.toast("今天的免費一抽已經抽過了，明天再來 🎁"); busy=false; render(); return; }
+            else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; summon=null; render(); return; }
+            else if(j && j.err==="free_used"){ ctx.toast("今天的免費一抽已經抽過了，明天再來 🎁"); busy=false; summon=null; render(); return; }
             else if(j && j.err) throw new Error(j.err);
           }catch(e){
             const m=String(e&&e.message||e);
@@ -292,16 +298,16 @@ App.registerGame({
               if((s.coins|0)<cost) return undefined;
               s.coins=(s.coins|0)-cost; s.log=s.log.concat([{by:ctx.me.uid,a:"cardgacha",t:"喵喵抽卡",cgOp:op,at:Date.now()}]).slice(-24);
               paid=true; return s; });
-            if(!paid && !already){ ctx.toast("🪙 貓幣不夠或同步中，請再試一次"); busy=false; render(); return; }
+            if(!paid && !already){ ctx.toast("🪙 貓幣不夠或同步中，請再試一次"); busy=false; summon=null; render(); return; }
             if(nsPet && typeof nsPet.coins==="number"){coins=nsPet.coins; petLoaded=true;}
           }
-          const batch=rollBatch(count, st.pity);
+          const batch=rollBatch(count);
           let applied=null;
           const ns = await ctx.update(MYKEY, s=>{ const cur=norm(s);
             if(cur.ops.includes(op)){ applied=cur.lastOp&&cur.lastOp.id===op?cur.lastOp.cards:null; return undefined; }
             if(free && cur.lastFree===dayKey()) return undefined;
             const got=applyCards(cur,batch.cards);
-            cur.total+=count; cur.pity=batch.pity; if(free)cur.lastFree=dayKey();
+            cur.total+=count; cur.pity=0; if(free)cur.lastFree=dayKey();
             cur.ops=cur.ops.concat(op).slice(-24);
             cur.last=got.map(x=>({id:x.id,shiny:x.shiny,at:Date.now(),by:ctx.me.uid})).concat(cur.last).slice(0,10);
             cur.lastOp={id:op,cards:got}; applied=got; return cur; });
@@ -309,16 +315,25 @@ App.registerGame({
             if(!free){ try{ await ctx.update("pet", s=>{ if(!s||!Array.isArray(s.log)||!s.log.some(l=>l&&l.cgOp===op)||s.log.some(l=>l&&l.cgRefund===op)) return undefined;
               s.coins=(s.coins|0)+cost; s.log=s.log.concat([{by:ctx.me.uid,a:"cardgacha_refund",cgRefund:op,at:Date.now()}]).slice(-24); return s; }); }catch(e){} }
             ctx.toast(free?"今天的免費一抽已經抽過了，明天再來 🎁":"同步失敗，貓幣已退回，請再試一次");
-            busy=false; render(); return;
+            busy=false; summon=null; render(); return;
           }
           if(ns) st=norm(ns);
           reveal=applied;
         }
-        busy=false; tab="draw"; render(); openViewer(reveal,0,{title:reveal.length>1?"抽到這些卡":"抽到這張卡",fromDraw:true});
+        // 強烈抽卡特效：蓄力至少跑滿，再依最高稀有度爆發閃光，最後才進檢視
+        const chargeMs=count===10?1350:950, waitMs=Math.max(0,chargeMs-(Date.now()-summonStart));
+        if(waitMs) await new Promise(r=>setTimeout(r,waitMs));
+        if(!alive) return;
+        const best=bestOf(reveal);
+        summon={phase:"burst",rar:best?best.rar:"N",shiny:reveal.some(x=>x.shiny)}; render();
+        if(navigator.vibrate)try{navigator.vibrate(summon.shiny||summon.rar==="SSR"?[50,50,50,50,140]:summon.rar==="SR"?[45,45,90]:35);}catch(e){}
+        await new Promise(r=>setTimeout(r,summon.shiny||summon.rar==="SSR"?1050:summon.rar==="SR"?850:620));
+        if(!alive) return;
+        summon=null; busy=false; tab="draw"; render(); openViewer(reveal,0,{title:reveal.length>1?"抽到這些卡":"抽到這張卡",fromDraw:true});
         if(reveal.some(x=>x.shiny)){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); if(navigator.vibrate)try{navigator.vibrate([40,60,40,60,90]);}catch(e){} }
         else if(reveal.some(x=>x.rar==="SSR"||x.rar==="SR")){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); }
         else SFX.select&&SFX.select();
-      }catch(e){ busy=false; ctx.toast("抽卡失敗，請再試一次（沒有扣貓幣）"); render(); }
+      }catch(e){ busy=false; summon=null; ctx.toast("抽卡失敗，請再試一次（沒有扣貓幣）"); render(); }
     }
     let off1=null, off2=null;
     async function mergePersonal(){
@@ -332,7 +347,7 @@ App.registerGame({
           if(cur.ops.includes(mop)) return undefined;
           Object.entries(ps.owned).forEach(([id,o])=>{ const c=cur.owned[id]||{n:0,shiny:0};
             c.n=(c.n|0)+(o.n|0); c.shiny=(c.shiny|0)+(o.shiny|0); cur.owned[id]=c; });
-          cur.total+=ps.total; cur.pity=Math.max(cur.pity,ps.pity);
+          cur.total+=ps.total; cur.pity=0;
           if(ps.lastFree>cur.lastFree)cur.lastFree=ps.lastFree;
           cur.last=ps.last.concat(cur.last).slice(0,10);
           cur.ops=cur.ops.concat(mop).slice(-24); return cur; });
