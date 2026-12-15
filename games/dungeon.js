@@ -245,6 +245,7 @@ function normItem(it){
   const rar = Math.max(0,Math.min(4,it.rar|0)), ilvl = Math.max(1,Math.min(999,it.ilvl|0||1));
   const aff = Array.isArray(it.aff) ? it.aff.filter(a=>Array.isArray(a)&&AFF_BY[a[0]]).slice(0,6).map(a=>[a[0],+a[1]||0]) : [];
   return { id:String(it.id||Math.random().toString(36).slice(2,10)), slot:it.slot, rar, ilvl,
+    kind: it.kind==null ? Math.min(5,Math.floor(ilvl/12)) : Math.max(0,Math.min(5,it.kind|0)), // 武器種類獨立隨機、無等級限制（舊裝備依 ilvl 推定）
     enh:Math.max(0,Math.min(999,it.enh|0)), // 強化次數：只加傷害/屬性，不改裝備等級
     base:Math.max(1,Math.round(+it.base||1)), aff, seed:it.seed|0 };
 }
@@ -326,11 +327,12 @@ function itemPower(it){
   it.aff.forEach(([k,v])=>{ p += k==="atk"?v*6 : k==="hp"?v*.5 : k==="crit"?v*90 : k==="critd"?v*22 : k==="spd"?v*70 : v*14; });
   return Math.round(p);
 }
+const itemKind = it => it.kind==null ? Math.min(5,Math.floor(it.ilvl/12)) : Math.max(0,Math.min(5,it.kind|0));
 function itemName(it){
-  const s = SLOT_BY[it.slot], tier = Math.min(s.names.length-1, Math.floor(it.ilvl/12));
-  return (PREFIX[it.rar]?PREFIX[it.rar]+"・":"") + s.names[tier];
+  const s = SLOT_BY[it.slot];
+  return (PREFIX[it.rar]?PREFIX[it.rar]+"・":"") + s.names[itemKind(it)]; // 六種武器任何等級都有機會拿到
 }
-function dexItemKey(it){ return it.slot+":"+Math.min(5,Math.floor(it.ilvl/12)); }
+function dexItemKey(it){ return it.slot+":"+itemKind(it); }
 function statsOf(st){
   // 自己的貓：基礎攻擊/生命隨狩獵等級成長，再加身上裝備
   let atk=16+st.lv*8, hp=140+st.lv*55, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
@@ -422,7 +424,8 @@ function rollItem(st, rng){
     const v = a[2]*ilvl*(.7+rng()*.6)*(a[3]==="%"?1:1);
     aff.push([a[0], a[3]==="%" ? +v.toFixed(1) : Math.max(1,Math.round(v))]);
   }
-  return { id:"i"+Date.now().toString(36)+Math.floor(rng()*1e6).toString(36), slot, rar, ilvl, base, aff, seed:(rng()*1e9)|0 };
+  const kind = slot==="weapon" ? Math.floor(rng()*6) : Math.min(5,Math.floor(ilvl/12)); // 武器種類全隨機，不受等級限制
+  return { id:"i"+Date.now().toString(36)+Math.floor(rng()*1e6).toString(36), slot, rar, ilvl, kind, base, aff, seed:(rng()*1e9)|0 };
 }
 // 放置結算（前端備援版；伺服器版同規則）：依經過秒數算擊殺、經驗、金幣、掉落，經驗滿自動升級
 function settleLocal(st, seconds){
@@ -594,7 +597,7 @@ const dungeonGame = {
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
     function weaponSvg(it){
-      const tier = it ? Math.min(5, Math.floor(it.ilvl/12)) : 0;
+      const tier = it ? itemKind(it) : 0; // 圖示跟實際武器種類走（貓手上與裝備頁同一把）
       const glow = it ? RAR[it.rar].c : "#b7a888";
       const o='stroke="#241a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
       const blade=`fill="#e8f1f8" ${o}`, grip=`fill="#6b4423" ${o}`, gold=`fill="#ffb020" ${o}`;
@@ -1875,7 +1878,7 @@ const dungeonGame = {
           ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑（稀有度分開收集，撿過就記錄、分解也不消失）</h4>
             <p class="dgHint">${RAR.map(r=>`<span style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}（每種裝備五種稀有度各自一格）</p>
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
-              const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),base:1,aff:[],id:"dex"};
+              const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
               return `<div class="dgDexCard equip${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
               ${c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${on?c.sl.icon:"❔"}</span>`}
               <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span style="color:${RAR[c.rar].c};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
