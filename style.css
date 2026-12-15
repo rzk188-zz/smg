@@ -7133,15 +7133,6 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   35%{transform:translate(-50%,-56%) scale(1.25) rotate(5deg);opacity:1}
   100%{transform:translate(-50%,-78%) scale(1.55) rotate(0);opacity:0}}
 .dgMob.gone{display:none}
-.dgQuotaDone{position:absolute;left:50%;top:34%;transform:translateX(-50%);z-index:65;width:min(320px,88%);
-  text-align:center;color:#fff3d6;background:linear-gradient(180deg,#8a5a34,#65401f);
-  border:3px solid #ffd98a;border-radius:16px;padding:16px 18px;box-shadow:0 12px 32px #000b}
-.dgQuotaDone b{font-size:20px;display:block;text-shadow:0 2px 0 #4a2c14}
-.dgQuotaDone p{font-weight:800;color:#ffe9c4;line-height:1.5;margin:8px 0 12px}
-.dgQuotaDone button{border:3px solid #8a4a10;border-radius:12px;padding:12px 20px;cursor:pointer;font:inherit;
-  font-size:17px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ff9a3c,#f06a1a);
-  box-shadow:0 5px 0 #8a4a10;text-shadow:0 1px 2px #8a4a10}
-.dgQuotaDone button:active{transform:translateY(3px);box-shadow:0 2px 0 #8a4a10}
 @media (prefers-reduced-motion:reduce){.dgElementBurst{animation:none}}
 
 /* 喵喵地牢：廣大場景小地圖（玩家＋怪物位置，鏡頭跟隨漫遊） */

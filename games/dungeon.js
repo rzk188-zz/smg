@@ -203,7 +203,7 @@ const SKILL_POOL = [
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
 const skillFragOf = (st,k) => Math.max(0, (st.skillFrag&&st.skillFrag[k])|0);
-const skillSynthCost = lv => lv>=10 ? 0 : 2+Math.floor((Math.max(1,lv)-1)/3); // 合成升一級需要的同技能碎片：Lv1-3 要2、Lv4-6 要3、Lv7-9 要4
+const skillSynthCost = lv => lv>=10 ? 0 : lv<=3 ? 3 : lv<=6 ? 5 : 8; // 合成升一級需要的同技能碎片：Lv1-3 要3、Lv4-6 要5、Lv7-9 要8（滿級共48片）
 // 任務：每日（台灣日期）/每週（週一）重複，進度用累計數差值算，重置時拍快照；獎勵金幣＋召喚券
 const DAILY_TASKS = [
   {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:3000, tickets:1},
@@ -680,6 +680,7 @@ const dungeonGame = {
       if(bar)bar.style.width=(d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%";
     }
     function tickHudGain(){ if(!alive||!loaded||document.hidden||deadUntil) return; // 所有分頁都即時跳
+      if(quotaBlocked && tab==="battle" && canAdvanceStage(st,st.stage+1)){ quotaBlocked=false; quotaDone(); return; } // 達標卡關不跳介面，變強自動進下一關
       const s2=statsOf(st), ks=killSeconds(st), kbd=killsBeforeDeath(st,st.zone);
       const effKs=ks+(isFinite(kbd)?REVIVE_SEC/Math.max(.2,kbd):0);
       pendGold+=monGold(st.zone)*(1+s2.gold/100)/effKs;
@@ -728,10 +729,10 @@ const dungeonGame = {
     function ensureWorld(){
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
     }
-    // 本關需求隻數殺完：不再出現怪物；打得過就前往下一關，打不過停在這關（變強後點挑戰下一關）
+    // 本關需求隻數殺完：不再出現怪物；打得過就前往下一關，打不過停在這關（不跳達標介面，變強後自動前往）
     async function quotaDone(){
       if(quotaAdvancing || tab!=="battle") return;
-      if(!canAdvanceStage(st,st.stage+1)){ quotaBlocked=true; render(); return; }
+      if(!canAdvanceStage(st,st.stage+1)){ quotaBlocked=true; return; } // 達標不跳介面：停在這關，變強後自動前往下一關
       quotaAdvancing=true;
       const from=st.stage;
       showStageAnim(from,from+1,false);
@@ -1064,9 +1065,6 @@ const dungeonGame = {
             <b id="dgMiniPlayer">🐾</b></div>
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
-          ${quotaBlocked?`<div class="dgQuotaDone"><b>👹 本關 ${stageQuota(st.stage)} 隻已達標</b>
-            <p>怪物不會再出現了。下一關還打不過，先去訓練／換裝備變強，再來挑戰。</p>
-            <button type="button" data-challengenext>⚔️ 挑戰下一關</button></div>`:""}
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
@@ -1119,7 +1117,7 @@ const dungeonGame = {
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
             <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
-          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到不會直接升級，改給同技能碎片，集滿在下方按「合成」升一級（每級傷害 +12%，上限 10 級）。<br>
+          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到不會直接升級，改給同技能碎片，集滿在下方按「合成」升一級（每級傷害 +12%，上限 10 級；合成需要碎片：Lv.1–3 要 3 片、Lv.4–6 要 5 片、Lv.7–9 要 8 片）。<br>
             召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
           <div class="dgSummonBtns">
             <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
@@ -1373,8 +1371,6 @@ const dungeonGame = {
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-challengenext]").forEach(b=>b.addEventListener("click",e=>{
-        e.stopPropagation(); quotaBlocked=false; quotaDone(); }));
       el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
       if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
