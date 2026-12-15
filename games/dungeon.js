@@ -695,9 +695,10 @@ const dungeonGame = {
       d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
       later(()=>d.remove(), 1300); return d;
     }
-    // 大場景世界座標：玩家向怪前進、怪向玩家靠近，鏡頭永遠以玩家為中心（世界移動、玩家置中）
-    const WORLD_W=2600, WORLD_H=2000, MOB_N=16;
-    const player={x:WORLD_W/2,y:WORLD_H/2,face:1,moving:false};
+    // 廣大場景世界座標：16000x12000 大地圖，玩家持續漫遊狩獵、怪從遠處追來，鏡頭平滑跟隨（含前視）
+    const WORLD_W=16000, WORLD_H=12000, MOB_N=16;
+    const player={x:WORLD_W/2,y:WORLD_H/2,face:1,moving:false,heading:-.4,wayX:WORLD_W/2+1800,wayY:WORLD_H/2-700,wayAt:0};
+    let camX=player.x, camY=player.y; // 鏡頭位置（平滑跟隨玩家＋移動方向前視）
     let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
     // 每關怪物數量依需求（30 隻）達標就不再出現：本關最多只會出現剩餘需求隻，殺完不刷新
@@ -710,12 +711,12 @@ const dungeonGame = {
       stageSpawned=Math.min(MOB_N,stageSpawnCap); mobHp=[];
       mobsW=Array.from({length:MOB_N},(_,i)=>{ const p=spawnMobPos(i,false);
         return {x:p.x,y:p.y,face:p.x<player.x?1:-1,dead:i>=stageSpawned,gone:i>=stageSpawned,
-          speed:58+((i*29)%42),orbit:78+((i*37)%58)}; });
+          speed:118+((i*29)%58),orbit:82+((i*37)%58)}; });
     }
     function spawnMobPos(i, far){
       // 在玩家周圍一圈外圍生成，怪會自己走過來圍攻
       const a=(i/MOB_N)*Math.PI*2 + Math.random()*.5;
-      const d=far? 350+Math.random()*190 : 185+Math.random()*210;
+      const d=far? 480+Math.random()*280 : 350+Math.random()*270; // 從遠處出現，玩家要移動過去、怪也追過來
       return { x:Math.max(70,Math.min(WORLD_W-70, player.x+Math.cos(a)*d)),
                y:Math.max(90,Math.min(WORLD_H-90, player.y+Math.sin(a)*d*.78)) };
     }
@@ -738,7 +739,7 @@ const dungeonGame = {
     function screenPos(wx,wy){
       const stage=el.querySelector("#dgStage");
       const w=stage?stage.clientWidth:400, h=stage?stage.clientHeight:640;
-      return { x:50+(wx-player.x)/w*100, y:47+(wy-player.y)/h*100 };
+      return { x:50+(wx-camX)/w*100, y:47+(wy-camY)/h*100 };
     }
     function worldLoop(ts){
       rafId=0;
@@ -776,13 +777,31 @@ const dungeonGame = {
         // 玩家：走向最近的活怪，進攻擊距離就停下打
         let nearest=null, nd=1e9;
         mobsW.forEach(m=>{ if(m.dead)return; const d=Math.hypot(m.x-player.x,m.y-player.y); if(d<nd){nd=d;nearest=m;} });
-        player.moving=false;
-        if(nearest && nd>118){
-          const sp=138*dt, dx=(nearest.x-player.x)/nd, dy=(nearest.y-player.y)/nd;
-          player.x=Math.max(60,Math.min(WORLD_W-60,player.x+dx*sp));
-          player.y=Math.max(80,Math.min(WORLD_H-80,player.y+dy*sp));
-          player.face=dx<0?-1:1; player.moving=true;
-        } else if(nearest) player.face=nearest.x<player.x?-1:1;
+        // 玩家持續在大地圖漫遊：往遠方路標前進、靠近怪就邊打邊繞行，鏡頭跟著捲動
+        if(!deadUntil){
+          const nowMs2=Date.now();
+          if(nowMs2>player.wayAt || Math.hypot(player.wayX-player.x,player.wayY-player.y)<160){
+            player.heading+=(Math.random()*1.7-.85);
+            if(player.x<1400)player.heading=0; if(player.x>WORLD_W-1400)player.heading=Math.PI;
+            if(player.y<1200)player.heading=Math.PI/2; if(player.y>WORLD_H-1200)player.heading=-Math.PI/2;
+            player.wayX=Math.max(500,Math.min(WORLD_W-500,player.x+Math.cos(player.heading)*2200));
+            player.wayY=Math.max(500,Math.min(WORLD_H-500,player.y+Math.sin(player.heading)*1600));
+            player.wayAt=nowMs2+9000+Math.random()*5000;
+          }
+          let vx=Math.cos(player.heading), vy=Math.sin(player.heading), speed=168;
+          if(nearest && nd>150){ // 怪在遠處：朝怪群方向前進（混一點漫遊方向，不走直線）
+            vx=vx*.35+(nearest.x-player.x)/nd*.85; vy=vy*.35+(nearest.y-player.y)/nd*.85;
+          } else if(nearest){ // 戰鬥中：繞著怪群邊打邊移動，不站原地
+            const tx=-(nearest.y-player.y)/Math.max(1,nd), ty=(nearest.x-player.x)/Math.max(1,nd);
+            vx=vx*.55+tx*.75; vy=vy*.55+ty*.75; speed=112;
+          }
+          const vl=Math.hypot(vx,vy)||1; vx/=vl; vy/=vl;
+          player.heading=Math.atan2(vy,vx);
+          player.x=Math.max(120,Math.min(WORLD_W-120,player.x+vx*speed*dt));
+          player.y=Math.max(140,Math.min(WORLD_H-140,player.y+vy*speed*dt));
+          player.face=nearest&&nd<260 ? (nearest.x<player.x?-1:1) : (vx<0?-1:1);
+          player.moving=true;
+        } else player.moving=false;
         // 怪物：向玩家靠近，進圍攻圈後繞著玩家慢慢挪動，不站原地
         mobsW.forEach((m,i)=>{
           if(m.dead) return;
@@ -803,9 +822,20 @@ const dungeonGame = {
           if(d>0&&d<64){ const push=(64-d)/2; dx/=d; dy/=d; a.x-=dx*push; a.y-=dy*push; b.x+=dx*push; b.y+=dy*push; }
         }
       }
-      // 鏡頭：世界反向移動，玩家固定在畫面中心偏上（47%）
+      // 鏡頭平滑跟隨：朝玩家＋移動方向前視點靠攏，世界反向捲動
+      const lookX=player.x+Math.cos(player.heading)*90, lookY=player.y+Math.sin(player.heading)*64;
+      const camK=Math.min(1,dt*3.4); camX+=(lookX-camX)*camK; camY+=(lookY-camY)*camK;
       const sw=stage.clientWidth, sh=stage.clientHeight;
-      world.style.transform=`translate3d(${Math.round(sw/2-player.x)}px,${Math.round(sh*.47-player.y)}px,0)`;
+      world.style.transform=`translate3d(${Math.round(sw/2-camX)}px,${Math.round(sh*.47-camY)}px,0)`;
+      const mmP=el.querySelector("#dgMiniPlayer");
+      if(mmP){ mmP.style.left=(player.x/WORLD_W*100)+"%"; mmP.style.top=(player.y/WORLD_H*100)+"%"; }
+      el.querySelectorAll(".dgMiniMob").forEach((n,i)=>{ const m=mobsW[i];
+        if(!m||m.dead){ n.style.display="none"; return; }
+        n.style.display=""; n.style.left=(m.x/WORLD_W*100)+"%"; n.style.top=(m.y/WORLD_H*100)+"%"; });
+      el.querySelectorAll(".dgDecor").forEach(n=>{ // 遠處裝飾先隱藏，靠近才顯示（大地圖不卡）
+        const dx=+n.dataset.x-player.x, dy=+n.dataset.y-player.y;
+        const show=dx*dx+dy*dy<1500*1500;
+        if(show!==(n.style.display!=="none")) n.style.display=show?"":"none"; });
       const cat=el.querySelector("#dgCatEl"), aura=el.querySelector(".dgAura");
       if(cat){ cat.style.left=player.x+"px"; cat.style.top=player.y+"px";
         cat.style.zIndex=10+Math.round(player.y/40);
@@ -997,15 +1027,17 @@ const dungeonGame = {
         ensureWorld();
         const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
           return `<div class="dgMob${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
-        const decor=Array.from({length:120},(_,i)=>{
-          const x=90+((i*397+st.area*131)%(WORLD_W-180)), y=110+((i*263+st.area*97)%(WORLD_H-220));
-          const kind=i%5, sz=34+((i*29)%44);
+        const decor=Array.from({length:720},(_,i)=>{
+          const col=i%30, row=Math.floor(i/30);
+          const x=Math.round((col+.5)*(WORLD_W/30)+(((i*397+st.area*131)%321)-160));
+          const y=Math.round((row+.5)*(WORLD_H/24)+(((i*263+st.area*97)%261)-130));
+          const kind=i%5, sz=52+((i*29)%58);
           const art=kind===0?`<svg viewBox="0 0 60 70"><path d="M30 68 q2-24-4-38 M30 52 q-12-8-18-20 M30 48 q12-10 16-22" stroke="#4a3428" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="16" cy="24" rx="17" ry="10" fill="#b84a52"/><ellipse cx="42" cy="20" rx="16" ry="9" fill="#d8765a"/><ellipse cx="30" cy="12" rx="15" ry="9" fill="#c45a4a"/></svg>`
             :kind===1?`<svg viewBox="0 0 60 44"><path d="M6 40 L16 14 L34 6 L52 18 L56 40Z" fill="#5b7d8c"/><path d="M16 14 L34 6 L40 20 L24 26Z" fill="#7d9dab"/></svg>`
             :kind===2?`<svg viewBox="0 0 50 34"><path d="M8 32 q2-16 8-24 M18 32 q0-18-5-26 M28 32 q3-15 10-22 M38 32 q1-12 7-18" stroke="#2e7d6b" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>`
             :kind===3?`<svg viewBox="0 0 44 58"><path d="M8 56 L13 12 Q22 2 31 12 L36 56Z" fill="#3d4a56"/><circle cx="22" cy="30" r="6" fill="#ff7a1a"/><circle cx="22" cy="30" r="12" fill="#ff7a1a" opacity=".25"/></svg>`
             :`<svg viewBox="0 0 56 36"><ellipse cx="28" cy="24" rx="24" ry="10" fill="#00000026"/><ellipse cx="18" cy="18" rx="9" ry="6" fill="#e88a4d99"/><ellipse cx="38" cy="20" rx="7" ry="5" fill="#ffffff33"/></svg>`;
-          return `<div class="dgDecor" style="left:${x}px;top:${y}px;width:${sz}px;z-index:${5+Math.round(y/40)}">${art}</div>`; }).join("");
+          return `<div class="dgDecor" data-x="${x}" data-y="${y}" style="left:${x}px;top:${y}px;width:${sz}px;z-index:${5+Math.round(y/40)}">${art}</div>`; }).join("");
         body = `<div class="dgStage full" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
             <div class="dgAura" style="left:${player.x}px;top:${player.y+34}px"></div>
@@ -1021,6 +1053,9 @@ const dungeonGame = {
             <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 選關</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)}</span></button>
+          <div class="dgMinimap" aria-hidden="true"><small>🗺️ 大地圖</small>
+            ${mobsW.map(()=>`<i class="dgMiniMob"></i>`).join("")}
+            <b id="dgMiniPlayer">🐾</b></div>
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
           ${quotaBlocked?`<div class="dgQuotaDone"><b>👹 本關 ${stageQuota(st.stage)} 隻已達標</b>

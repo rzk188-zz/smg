@@ -7143,3 +7143,16 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   box-shadow:0 5px 0 #8a4a10;text-shadow:0 1px 2px #8a4a10}
 .dgQuotaDone button:active{transform:translateY(3px);box-shadow:0 2px 0 #8a4a10}
 @media (prefers-reduced-motion:reduce){.dgElementBurst{animation:none}}
+
+/* 喵喵地牢：廣大場景小地圖（玩家＋怪物位置，鏡頭跟隨漫遊） */
+.dgMinimap{position:absolute;right:10px;top:176px;z-index:9;width:92px;height:72px;border-radius:12px;
+  background:linear-gradient(160deg,rgba(20,60,56,.82),rgba(12,38,36,.82));border:2px solid rgba(255,233,168,.65);
+  box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none;overflow:hidden}
+.dgMinimap::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 24% 30%,rgba(255,255,255,.20) 0 12px,transparent 20px),
+  radial-gradient(circle at 74% 66%,rgba(255,176,32,.22) 0 10px,transparent 18px),
+  linear-gradient(90deg,transparent 49%,rgba(255,255,255,.14) 50%,transparent 51%),
+  linear-gradient(0deg,transparent 49%,rgba(255,255,255,.14) 50%,transparent 51%)}
+.dgMinimap small{position:absolute;left:6px;top:3px;font-size:10px;font-weight:900;color:#ffe9c4;text-shadow:0 1px 2px #000;z-index:2}
+.dgMiniMob{position:absolute;width:5px;height:5px;border-radius:50%;background:#ff5a6b;box-shadow:0 0 5px #ff5a6b;transform:translate(-50%,-50%)}
+#dgMiniPlayer{position:absolute;transform:translate(-50%,-50%);font-size:13px;filter:drop-shadow(0 0 5px #ffd24b);z-index:2}
