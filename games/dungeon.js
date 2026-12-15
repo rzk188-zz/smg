@@ -311,9 +311,10 @@ const seasonTitle = pts => { let t=SEASON_TITLES[0][1]; SEASON_TITLES.forEach(([
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" stroke-linejoin="round"><path d="M6 27V13l10-8 10 8v14h-7v-8a3 3 0 0 0-6 0v8z" fill="#4a3a5e"/><path d="M23 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffb020"/></g><circle cx="16" cy="14" r="2.4" fill="#ff8a2a"/></svg>`;
 window.DungeonArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
 
-App.registerGame({
+const dungeonGame = {
   id:"dungeon", added:"2026-12-16", name:"喵喵地牢", desc:"自己的貓自動狩獵刷裝備，等級越高裝備越好", solo:true,
   icon:()=>ICON,
+  unmount(){ if(this._stop){ const f=this._stop; this._stop=null; f(); } },
   mount(el, ctx){
     const { esc, SFX } = ctx;
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
@@ -322,6 +323,7 @@ App.registerGame({
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
     function killSfx(big){
+      if(!alive) return;
       const now=Date.now(); if(now-lastKillSfx<110) return; lastKillSfx=now;
       try{
         SFX.boom&&SFX.boom(!!big);
@@ -333,6 +335,7 @@ App.registerGame({
     // 揮劍音效（合成破風聲：高頻滑音下掃＋金屬泛音，技能/大招更厚）；節流避免連打太吵
     let lastSwingSfx=0;
     function swingSfx(big, crit){
+      if(!alive) return;
       const now=Date.now(); if(now-lastSwingSfx<130) return; lastSwingSfx=now;
       try{
         const f=big?1500:1900+Math.random()*500;
@@ -451,11 +454,8 @@ App.registerGame({
         ${trees}${shrine}${speck}${tufts}
       </svg>`;
     }
-    const SKILLS=[
-      {icon:"⚡",n:"雷霆爪",c:"#ffe95a"},{icon:"🔥",n:"烈焰爆",c:"#ff7a1a"},
-      {icon:"🌀",n:"肉球旋風",c:"#c77dff"},{icon:"❄️",n:"霜凍爪",c:"#7ae0ff"},
-      {icon:"☄️",n:"星隕擊",c:"#ff4d9d"}];
-    let skillIdx=0;
+    const SKILL={icon:"🌀",n:"肉球旋風",c:"#c77dff"}; // 技能只有一個
+    const SKILLS=[SKILL];
     let monHpNow=0, hitCount=0, lastTapAt=0, monDead=false;
     function fxEl(){ return el.querySelector("#dgFx"); }
     function spawnFx(html, cls, x, y){
@@ -573,8 +573,8 @@ App.registerGame({
       const mobs=[...el.querySelectorAll(".dgMob")];
       if(!stage||!cat||!mobs.length) return;
       const s2=statsOf(st); hitCount++;
-      const ult = hitCount%16===0, skill = !ult && hitCount%4===0;
-      const sk=SKILLS[skillIdx%SKILLS.length]; if(skill||ult)skillIdx++;
+      const ult=false, skill = hitCount%4===0;
+      const sk=SKILL;
       const crit = Math.random()*100 < s2.crit;
       const base = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(manual?.7:1)));
       cat.classList.remove("lunge","skill","swinging"); void cat.offsetWidth;
@@ -624,10 +624,10 @@ App.registerGame({
           for(let i=0;i<28;i++) spawnFx(["✨","🔥","⚡","💥","⭐"][i%5],"dgSpark p"+(i%10),50,46);
           later(()=>{ spawnFx("","dgBurstFx second",50,46); spawnFx("","dgRing",50,52); },180);
           for(let i=0;i<8;i++) later(()=>spawnFx("-"+fmt(Math.round(base*(.4+Math.random()))),"dgDmg skill small",18+Math.random()*64,16+Math.random()*44),i*70);
-          const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach((b,i)=>b.classList.toggle("firing",i===(skillIdx-1+SKILLS.length)%SKILLS.length));
+          const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          SFX.boom&&SFX.boom(ult);
+          if(alive) SFX.boom&&SFX.boom(ult);
         }
         if(killedAny) killSfx(ult||skill);
         if(ult){
@@ -676,7 +676,7 @@ App.registerGame({
           ${lastReport?`<div class="dgReportFloat">🎁 ${esc(lastReport)}</div>`:""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
           <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
-          <div class="dgAutoRow"><span>🔄 自動技能</span><span>🐾 自動狩獵中</span></div>
+          <div class="dgAutoRow"><span>🌀 肉球旋風・自動施放</span><span>🐾 自動狩獵中</span></div>
         </div>
 `;
       } else if(tab==="equip"){
@@ -693,7 +693,7 @@ App.registerGame({
             <div><small>背包</small><b>🎒 ${st.inv.length}/${INV_MAX}</b></div>
           </div>
           <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN} 件可換）`:""}</button>
-            <label class="dgAutoLab">自動分解<select id="dgAuto">
+            <label class="dgAutoLab">自動分解（背包＋新掉落）<select id="dgAuto">
               <option value="-1" ${st.autoSalvage<0?"selected":""}>關閉</option>
               ${[0,1,2,3].map(i=>`<option value="${i}" ${st.autoSalvage===i?"selected":""}>${RAR[i].n}以下</option>`).join("")}
             </select></label></div>
@@ -802,8 +802,8 @@ App.registerGame({
         }
         if(done && done.kills>0){
           const rt=reportText(done, done.sec>600); if(rt) lastReport=rt;
-          if(done.levels||done.paragon){ ctx.burst&&ctx.burst(); } // 升等不要音效，只放視覺慶祝
-          else if(done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
+          if(alive && (done.levels||done.paragon)){ ctx.burst&&ctx.burst(); } // 升等不要音效，只放視覺慶祝
+          else if(alive && done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; render();
@@ -818,7 +818,7 @@ App.registerGame({
     function bind(){
       const stageEl=el.querySelector("#dgStage");
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
-        e.stopPropagation(); skillIdx=+b.dataset.skill; hitCount=3; SFX.tap&&SFX.tap(); doHit(true); }));
+        e.stopPropagation(); hitCount=3; SFX.tap&&SFX.tap(); doHit(true); }));
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
@@ -853,8 +853,15 @@ App.registerGame({
           if(bi>=0){ const it=cur.inv.splice(bi,1)[0], old=cur.equip[sl.k]; cur.equip[sl.k]=it; if(old)cur.inv.push(old); } });
       },"已穿上最強裝備 ✨"); SFX.select&&SFX.select(); });
       const auto=el.querySelector("#dgAuto");
-      if(auto)auto.addEventListener("change",async()=>{ await mutate(cur=>{ cur.autoSalvage=+auto.value; },
-        +auto.value<0?"自動分解已關閉":`之後${RAR[+auto.value].n}以下自動分解`); });
+      if(auto)auto.addEventListener("change",async()=>{
+        const v=+auto.value; let n=0, gold=0;
+        await mutate(cur=>{ cur.autoSalvage=v;
+          if(v>=0){ const keep=[];
+            cur.inv.forEach(it=>{ if(it.rar<=v){ n++; gold+=salvageGold(it); } else keep.push(it); });
+            cur.inv=keep; cur.gold+=gold; cur.salvage+=n; } });
+        ctx.toast(v<0?"自動分解已關閉":n?`已自動分解 ${n} 件${RAR[v].n}以下裝備，+${fmt(gold)} 金 🪙`
+          :`自動分解開啟：${RAR[v].n}以下新掉落會自動分解（背包目前沒有）`);
+        if(n) SFX.coin&&SFX.coin(); });
       el.querySelectorAll("[data-alloc]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const pts=cur.paragon-cur.alloc.atk-cur.alloc.hp-cur.alloc.spd;
           if(pts<=0)return false; cur.alloc[b.dataset.alloc]++; }, "巔峰點數已分配 👑"); }));
@@ -895,8 +902,14 @@ App.registerGame({
       else { el.querySelector("#dgPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
     el.querySelector("#dgPwGo").addEventListener("click", tryPw);
     el.querySelector("#dgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
-    return ()=>{ alive=false; if(rafId)cancelAnimationFrame(rafId); rafId=0; timers.forEach(clearTimeout); ivs.forEach(clearInterval);
+    const stop=()=>{ if(!alive) return; alive=false;
+      if(rafId)cancelAnimationFrame(rafId); rafId=0;
+      timers.forEach(clearTimeout); timers.clear();
+      ivs.forEach(clearInterval); ivs.clear();
       off&&off(); cleanup&&cleanup(); settle("leave"); };
+    dungeonGame._stop=stop;
+    return stop;
   }
-});
+};
+App.registerGame(dungeonGame);
 })();
