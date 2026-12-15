@@ -1,4 +1,4 @@
-// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋賽季＋L 放置），不用切換英雄、沒有英雄收集。升級用金幣（沒有巔峰）。
+// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋賽季＋L 放置），不用切換英雄、沒有英雄收集。升級用金幣（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
 // 英雄就是玩家自己的貓（ctx.me.cat，各人看到自己的貓）；進度小窩共用一份（game_state「dungeon」）。
 // 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
@@ -136,6 +136,39 @@ const zoneName = z => ZONES[(z-1)%ZONES.length] + (z>ZONES.length ? "・"+(Math.
 const zoneLvReq = z => Math.min(LV_MAX, 1+(z-1)*3);          // 第 z 區建議等級
 const levelCost = lv => lv>=LV_MAX ? Infinity : Math.round(90*Math.pow(lv,1.85)); // 升級用金幣：Lv10 約 6.4k、Lv30 約 4.9 萬、Lv50 約 12.5 萬（約放置 10 分鐘一級）
 const affordLevels = st => { let n=0,g=st.gold,lv=st.lv; while(lv<LV_MAX && g>=levelCost(lv)){ g-=levelCost(lv); lv++; n++; } return n; };
+// 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣升級（x1/x10/x100/MAX）
+const TRAIN_STATS = {
+  atk:{n:"攻擊力提升", icon:"🗡️", pct:true}, hp:{n:"體力提升", icon:"❤️", pct:true},
+  hit:{n:"命中", icon:"🎯", pct:false}, spd:{n:"攻擊速度", icon:"💨", pct:true},
+  crit:{n:"暴擊率", icon:"💥", pct:true}, critd:{n:"暴擊傷害", icon:"🔥", pct:true},
+  gold:{n:"金幣加成", icon:"🪙", pct:true}, luck:{n:"掉寶幸運", icon:"🍀", pct:true},
+};
+// cap=該階段每項上限；stats 值=練滿時總加成（atk/hp/spd/crit/critd/gold/luck 為 %，hit 為點數）
+const TRAIN_STAGES = [
+  {cap:150,  stats:{atk:18, hp:18, hit:45}},
+  {cap:300,  stats:{atk:18, hp:18, hit:45, spd:9}},
+  {cap:500,  stats:{atk:24, hp:24, hit:60, crit:4.8}},
+  {cap:1000, stats:{atk:36, hp:36, hit:90, critd:24}},
+  {cap:1500, stats:{atk:45, hp:45, spd:12, crit:6, critd:30}},
+  {cap:2500, stats:{atk:60, hp:60, hit:120, gold:30, luck:20}},
+];
+const trainKey = (stage,k) => stage+":"+k;
+const trainLv = (st,stage,k) => Math.max(0, Math.min(TRAIN_STAGES[stage-1].cap, (st.train&&st.train[trainKey(stage,k)])|0));
+const trainStageDone = (st,stage) => Object.keys(TRAIN_STAGES[stage-1].stats).every(k=>trainLv(st,stage,k)>=TRAIN_STAGES[stage-1].cap);
+const trainUnlocked = (st,stage) => stage<=1 || trainStageDone(st,stage-1);
+function trainBonus(st){
+  const b={atk:0,hp:0,hit:0,spd:0,crit:0,critd:0,gold:0,luck:0};
+  TRAIN_STAGES.forEach((sg,i)=>{ Object.entries(sg.stats).forEach(([k,total])=>{
+    b[k]+= total * trainLv(st,i+1,k) / sg.cap; }); });
+  return b;
+}
+const trainCost1 = (stage,lv) => Math.round(25*Math.pow(2.2,stage-1)*(1+lv/25)*(1+lv/300)); // 每級金幣，越練越貴、後段更貴
+function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買多少買多少）
+  const cap=TRAIN_STAGES[stage-1].cap, cur=trainLv(st,stage,k);
+  let n=0,cost=0; const limit = want===0? cap-cur : Math.min(want,cap-cur);
+  while(n<limit){ const c=trainCost1(stage,cur+n); if(cost+c>st.gold) break; cost+=c; n++; }
+  return {n,cost,cur,cap};
+}
 const fmt = n => { n=Math.floor(n||0); if(n>=1e8)return (n/1e8).toFixed(2)+"億"; if(n>=1e4)return (n/1e4).toFixed(1)+"萬"; return n.toLocaleString("zh-TW"); };
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
 const seasonKey = () => dayKey().slice(0,7);                  // 賽季以台灣月份為一季（H）
@@ -174,7 +207,11 @@ function norm(st){
   const season = st.season && typeof st.season==="object" ? st.season : {};
   // v4：巔峰移除、升級改用金幣。舊巔峰等級一次折算金幣退還（每級 1 萬），之後不再有巔峰/分配
   const paragonRefund = (st.v|0)<4 ? Math.max(0,st.paragon|0)*10000 : 0;
-  return { v:4, lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
+  const train={};
+  if(st.train && typeof st.train==="object") TRAIN_STAGES.forEach((sg,i)=>{
+    Object.keys(sg.stats).forEach(k=>{ const v=Math.max(0,Math.min(sg.cap, st.train[trainKey(i+1,k)]|0));
+      if(v) train[trainKey(i+1,k)]=v; }); });
+  return { v:5, train, lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
     gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund, zone:Math.max(1,st.zone|0||1), maxZone:Math.max(1,st.maxZone|0||1),
     kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0), seasonLegend:Math.max(0,st.seasonLegend|0),
     equip, inv:inv.slice(0,INV_MAX),
@@ -202,10 +239,13 @@ function statsOf(st){
     it.aff.forEach(([k,v])=>{ if(k==="atk")atk+=v; else if(k==="hp")hp+=v; else if(k==="crit")crit+=v;
       else if(k==="critd")critd+=v; else if(k==="spd")spd+=v; else if(k==="gold")gold+=v;
       else if(k==="exp")gold+=v; else if(k==="luck")luck+=v; }); }); // 舊經驗詞綴改算金幣加成
+  const tb=trainBonus(st); // 訓練加成：攻擊/體力 %、命中轉攻擊、攻速/暴擊/暴傷/金幣/幸運直接加
+  atk*=1+tb.atk/100+tb.hit*.0005; hp*=1+tb.hp/100;
+  crit+=tb.crit; critd+=tb.critd; spd+=tb.spd; gold+=tb.gold; luck+=tb.luck;
   crit = Math.min(75,crit);
   const dps = atk*(1+spd/100)*(1+crit/100*critd/100);
   return { atk:Math.round(atk), hp:Math.round(hp), crit:+crit.toFixed(1), critd:Math.round(critd),
-    spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck),
+    spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck), hit:Math.round(tb.hit),
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6) };
 }
 // 怪物強度隨區數成長；擊殺時間 = 怪血量 / DPS（放置自動打，不用操作）
@@ -310,6 +350,7 @@ const dungeonGame = {
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
+    let trainMult=1, trainStageView=0; // 0=自動停在目前可練的最高階段
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
     function killSfx(big){
@@ -712,14 +753,44 @@ const dungeonGame = {
             :`<p class="dgHint">${st.inv.length?"這個篩選下沒有裝備，換個部位看看 🐾":"背包空空的，回去放置打怪就會掉裝備 🗡️"}</p>`}`;
       } else if(tab==="more"){
         const cost = levelCost(st.lv), afford = affordLevels(st);
-        body = `<div class="dgPanel"><h4 class="dgH">⚔️ 攻擊數值</h4>
+        // 訓練階段：預設停在目前可練的最高階段，可用左右箭頭回看已解鎖階段
+        let curStage=1; TRAIN_STAGES.forEach((sg,i)=>{ if(trainUnlocked(st,i+1)) curStage=i+1; });
+        if(!trainStageView || !trainUnlocked(st,trainStageView)) trainStageView=curStage;
+        const tStage=trainStageView, sg=TRAIN_STAGES[tStage-1], tb=trainBonus(st);
+        const trainRows=Object.entries(sg.stats).map(([k,total])=>{
+          const meta=TRAIN_STATS[k], cur=trainLv(st,tStage,k), plan=trainBuyPlan(st,tStage,k,trainMult);
+          const bonus=total*cur/sg.cap, bonusTxt=meta.pct? (Math.round(bonus*10)/10)+"%" : fmt(Math.round(bonus));
+          const maxed=cur>=sg.cap;
+          return `<div class="dgTrainRow">
+            <span class="dgTrainIcon">${meta.icon}</span>
+            <div class="dgTrainMain"><div class="dgTrainTop"><b>${meta.n}</b><em>${bonusTxt}</em></div>
+              <small>${fmt(cur)}/${fmt(sg.cap)}</small>
+              <div class="dgTrainBar"><i style="width:${cur/sg.cap*100}%"></i></div></div>
+            <button class="dgTrainBtn" data-train="${k}" ${maxed||!plan.n?"disabled":""}>${maxed?"MAX":`🪙 ${fmt(plan.cost)}<small>+${plan.n} 級</small>`}</button>
+          </div>`; }).join("");
+        const nextLocked = tStage<TRAIN_STAGES.length && !trainUnlocked(st,tStage+1);
+        body = `<div class="dgTrain">
+            <div class="dgTrainSign">
+              <button class="dgTrainArrow" data-trainstage="-1" ${tStage<=1?"disabled":""} aria-label="上一階段">‹</button>
+              <div><small>訓練</small><b>訓練第${tStage}階段</b></div>
+              <button class="dgTrainArrow" data-trainstage="1" ${tStage>=TRAIN_STAGES.length||nextLocked?"disabled":""} aria-label="下一階段">›</button>
+            </div>
+            <div class="dgTrainGold">🪙 ${fmt(st.gold)}</div>
+            <div class="dgTrainMult">${[1,10,100,0].map(m=>`<button data-trainmult="${m}" class="${trainMult===m?"on":""}">${m===0?"MAX":"x "+m}</button>`).join("")}</div>
+            ${trainRows}
+            <p class="dgTrainHint">${tStage>=TRAIN_STAGES.length && trainStageDone(st,tStage)
+              ? "全部階段都練滿了，太強了 👑"
+              : nextLocked ? `把第${tStage}階段全部練滿（每項 ${fmt(sg.cap)}），就解鎖第${tStage+1}階段。`
+              : "花金幣訓練，攻擊、體力、命中、攻速、暴擊都會變強。"}</p>
+          </div>
+          <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">⚔️ 攻擊數值</h4>
           <div class="dgStats dgStatsPage">
             <span>⚔️ 攻擊 ${fmt(s.atk)}</span><span>❤️ 生命 ${fmt(s.hp)}</span><span>💥 DPS ${fmt(s.dps)}</span>
-            <span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
+            <span>🎯 命中 +${fmt(s.hit)}</span><span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
             <span>✨ 戰力 ${fmt(s.power)}</span>
           </div></div>
           <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">🪙 金幣升級 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</h4>
-          <p class="dgHint">${st.lv>=LV_MAX?`已滿級 ${LV_MAX}，金幣可以拿去強化裝備。`:`打怪賺金幣，花金幣升級。下一級需要 <b>${fmt(cost)} 金</b>，你有 ${fmt(st.gold)} 金${afford?`，現在可以連升 ${afford} 級`:"，還差 "+fmt(cost-st.gold)+" 金"}。升級後裝備掉落等級也會跟著變高。`}</p>
+          <p class="dgHint">${st.lv>=LV_MAX?`已滿級 ${LV_MAX}，金幣可以拿去訓練和強化裝備。`:`打怪賺金幣，花金幣升級。下一級需要 <b>${fmt(cost)} 金</b>，你有 ${fmt(st.gold)} 金${afford?`，現在可以連升 ${afford} 級`:"，還差 "+fmt(cost-st.gold)+" 金"}。升級後裝備掉落等級也會跟著變高。`}</p>
           <div class="dgLevelBtns">
             <button id="dgLevelUp" class="primary" ${afford?"":"disabled"}>⬆️ 升級 Lv.${st.lv} → ${Math.min(LV_MAX,st.lv+1)}・${st.lv>=LV_MAX?"滿級":fmt(cost)+" 金"}</button>
             <button id="dgLevelUpAll" ${afford>1?"":"disabled"}>✨ 一鍵連升${afford>1?" "+afford+" 級":""}</button>
@@ -875,6 +946,21 @@ const dungeonGame = {
           while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); } });
         if(gained){ ctx.burst&&ctx.burst(); ctx.toast(`升級了！Lv.${st.lv} 🎉`); } // 升等不要音效，只放視覺慶祝
         else ctx.toast(st.lv>=LV_MAX?"已滿級 👑":`金幣不夠，還差 ${fmt(levelCost(st.lv)-st.gold)} 金 🪙`); };
+      el.querySelectorAll("[data-trainmult]").forEach(b=>b.addEventListener("click",()=>{
+        trainMult=+b.dataset.trainmult; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-trainstage]").forEach(b=>b.addEventListener("click",()=>{
+        const ns=trainStageView + (+b.dataset.trainstage);
+        if(ns>=1 && ns<=TRAIN_STAGES.length && trainUnlocked(st,ns)){ trainStageView=ns; SFX.tap&&SFX.tap(); render(); } }));
+      el.querySelectorAll("[data-train]").forEach(b=>b.addEventListener("click",async()=>{
+        const k=b.dataset.train, stage=trainStageView; let bought=0, spent=0;
+        await mutate(cur=>{ if(!trainUnlocked(cur,stage)) return false;
+          const plan=trainBuyPlan(cur,stage,k,trainMult);
+          if(!plan.n) return false;
+          cur.gold-=plan.cost; cur.train=cur.train||{};
+          cur.train[trainKey(stage,k)]=plan.cur+plan.n; bought=plan.n; spent=plan.cost;
+          while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); } });
+        if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmt(spent)} 金 🪙`); SFX.coin&&SFX.coin(); }
+        else ctx.toast("金幣不夠訓練 🪙"); }));
       const lvBtn=el.querySelector("#dgLevelUp");
       if(lvBtn)lvBtn.addEventListener("click",()=>doLevelUp(false));
       const lvAllBtn=el.querySelector("#dgLevelUpAll");

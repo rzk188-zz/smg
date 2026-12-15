@@ -6868,3 +6868,44 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   box-shadow:0 4px 0 #8a5a10,0 8px 18px rgba(0,0,0,.35)}
 .dgLevelBtns button:active:not(:disabled){transform:translateY(2px);filter:brightness(1.15)}
 .dgLevelBtns button:disabled{opacity:.38;cursor:default}
+
+/* 喵喵地牢：訓練階段升級頁（木牌＋奶油卡＋x1/x10/x100/MAX，原創） */
+.dgTrain{position:relative;margin-top:26px;background:linear-gradient(180deg,#f6ecd8,#efe0c4);border:4px solid #6b4a2e;border-radius:14px;
+  padding:44px 12px 12px;color:#4a3421;box-shadow:inset 0 2px 0 #fff8,0 10px 24px rgba(0,0,0,.35)}
+.dgTrainSign{position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:min(300px,86%);
+  display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;text-align:center;color:#fff3d6;
+  background:repeating-linear-gradient(93deg,rgba(255,214,150,.08) 0 7px,transparent 7px 15px),linear-gradient(180deg,#9a6236,#7c4a26 60%,#65401f);
+  border:3px solid #4a2c14;border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,225,170,.55),0 8px 18px rgba(0,0,0,.4)}
+.dgTrainSign small{display:block;font-size:12px;font-weight:800;color:#ffdfae;letter-spacing:3px}
+.dgTrainSign b{display:block;font-size:20px;letter-spacing:1px;text-shadow:0 2px 0 #4a2c14}
+.dgTrainArrow{flex:none;width:36px;height:44px;border:0;background:transparent;color:#ffd98a;font-size:38px;font-weight:900;
+  line-height:1;cursor:pointer;text-shadow:0 2px 0 #4a2c14;-webkit-tap-highlight-color:transparent}
+.dgTrainArrow:disabled{opacity:.25;cursor:default}
+.dgTrainArrow:active:not(:disabled){transform:scale(1.18);color:#ffe9a8}
+.dgTrainGold{margin:2px 0 8px auto;width:fit-content;background:#fff8ea;border:2px solid #d8c49a;border-radius:999px;
+  padding:3px 14px;font-weight:900;color:#7a4a10;box-shadow:inset 0 1px 0 #fff}
+.dgTrainMult{display:flex;background:#e7d7b8;border:2px solid #cbb489;border-radius:10px;overflow:hidden;margin-bottom:10px}
+.dgTrainMult button{flex:1;padding:10px 0;border:0;background:transparent;font:inherit;font-size:16px;font-weight:900;
+  color:#a68d63;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.dgTrainMult button.on{background:linear-gradient(180deg,#c49a68,#a87c4c);color:#fff8ea;text-shadow:0 1px 2px #6b4a2e;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.45)}
+.dgTrainRow{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#fffaf0,#f8efdb);
+  border:2px solid #d8c49a;border-radius:12px;padding:9px 10px;margin-top:8px;box-shadow:inset 0 1px 0 #fff}
+.dgTrainIcon{flex:none;width:52px;height:52px;display:grid;place-items:center;font-size:30px;border-radius:9px;
+  background:linear-gradient(160deg,#8a5a34,#65401f);border:2px solid #4a2c14;box-shadow:inset 0 2px 0 rgba(255,225,170,.5)}
+.dgTrainMain{flex:1;min-width:0}
+.dgTrainTop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dgTrainTop b{font-size:17px;color:#4a3421;white-space:nowrap}
+.dgTrainTop em{font-style:normal;font-weight:900;font-size:16px;color:#7a4a10}
+.dgTrainMain small{display:block;font-size:13px;font-weight:800;color:#8a6f4d;margin-top:1px}
+.dgTrainBar{height:9px;background:#e2d2ae;border-radius:5px;overflow:hidden;margin-top:3px}
+.dgTrainBar i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3c,#f06a1a);border-radius:5px;transition:width .35s}
+.dgTrainBtn{flex:none;min-width:104px;padding:11px 8px;border:3px solid #4a2c14;border-radius:10px;cursor:pointer;
+  font:inherit;font-size:16px;font-weight:900;color:#fff3d6;text-shadow:0 1px 2px #4a2c14;
+  background:linear-gradient(180deg,#8a5a34,#65401f 70%);box-shadow:0 4px 0 #4a2c14,inset 0 2px 0 rgba(255,225,170,.5);
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.dgTrainBtn small{display:block;font-size:11px;font-weight:800;color:#ffdfae;margin-top:1px}
+.dgTrainBtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #4a2c14;filter:brightness(1.18)}
+.dgTrainBtn:disabled{opacity:.45;cursor:default}
+.dgTrainHint{margin:10px 2px 0;font-size:13px;font-weight:700;color:#8a6f4d;text-align:center;line-height:1.6}
+@media (max-width:430px){.dgTrainBtn{min-width:92px;font-size:15px}.dgTrainIcon{width:46px;height:46px;font-size:26px}.dgTrainTop b{font-size:15.5px}}
