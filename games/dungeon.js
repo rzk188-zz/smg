@@ -134,7 +134,7 @@ function monsterSvg(kind){
 }
 const zoneName = z => ZONES[(z-1)%ZONES.length] + (z>ZONES.length ? "・"+(Math.floor((z-1)/ZONES.length)+1)+"週目" : "");
 const zoneLvReq = z => Math.min(LV_MAX, 1+(z-1)*3);          // 第 z 區建議等級
-const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,2.35)); // 放置節奏：前期幾分鐘一級、後期約 2 小時一級，滿級約 30~40 小時
+const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(50*Math.pow(lv,2.25)); // 經驗曲線放緩（舊曲線後期一級近 1 小時、看起來像卡住）
 const paragonNeed = p => Math.round(120000*Math.pow(1.22,p));  // 巔峰每級經驗
 const fmt = n => { n=Math.floor(n||0); if(n>=1e8)return (n/1e8).toFixed(2)+"億"; if(n>=1e4)return (n/1e4).toFixed(1)+"萬"; return n.toLocaleString("zh-TW"); };
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
@@ -210,13 +210,13 @@ function statsOf(st){
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6) };
 }
 // 怪物強度隨區數成長；擊殺時間 = 怪血量 / DPS（放置自動打，不用操作）
-const monHp = z => Math.round(26*Math.pow(1.34,z-1) + z*14);
-const monExp = z => Math.round(7*Math.pow(1.30,z-1) + z*2);
+const monHp = z => Math.round(26*Math.pow(1.23,z-1) + z*14); // 怪血成長放緩：舊 1.34 指數成長在 14 區後形成數值牆、關卡推不動
+const monExp = z => Math.round(7*Math.pow(1.31,z-1) + z*2);
 const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z);
 function killSeconds(st){ const s=statsOf(st); return Math.max(.7, Math.min(14, monHp(st.zone)/Math.max(1,s.dps))); }
 // 玩家血條：怪物會打玩家（每秒傷害隨區數成長），玩家每秒回 1.2% 最大生命；
 // 淨傷害太高會死亡，死亡復活要 10 秒、且打不過就不能進下一關（要先變強）
-const monDps = z => 2.5*Math.pow(1.31,z-1) + z;
+const monDps = z => 2.5*Math.pow(1.20,z-1) + z; // 怪傷成長同步放緩，死亡門檻不再把玩家永久擋在同一關
 const REGEN = .012, REVIVE_SEC = 10;
 function killsBeforeDeath(st, z){
   const s=statsOf(st), net=monDps(z)-s.hp*REGEN;
@@ -901,7 +901,7 @@ const dungeonGame = {
         await settle("enter");               // 進遊戲先結算離線收益（L）
       }).catch(()=>{ loaded=true; render(); });
       every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850); // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
-      every(()=>{ if(!document.hidden) settle("tick"); }, 45000);  // 放置中每 45 秒結算一次
+      every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
       const vis=()=>{ if(document.hidden) settle("hide"); else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
       later(()=>{},0);
