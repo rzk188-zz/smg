@@ -1,7 +1,7 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
-// 收藏小窩共用（game_state「cardgacha」）；貓幣用 pet.coins（共用錢包）。
-// 抽卡優先走伺服器 RPC card_gacha_draw（update_143，扣幣/機率/保底/防重送都在伺服器）；
-// SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
+// 收藏每個人自己一份（game_state「cardgacha:<uid>」），不共用；貓幣仍用小窩共用錢包 pet.coins。
+// 抽卡優先走伺服器 RPC card_gacha_draw_personal（update_144，扣幣/機率/保底/防重送都在伺服器）；
+// SQL 還沒部署時退回個人存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
 (function(){
 const RAR = { N:{n:"普通",c:"#9aa3ad",bg:"linear-gradient(160deg,#fdfbf7,#eef0f2)"},
@@ -72,7 +72,8 @@ App.registerGame({
   icon:()=>ICON,
   mount(el, ctx){
     const { esc, SFX } = ctx;
-    let alive=true, busy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, detail=null, serverMode=null;
+    let alive=true, busy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, viewer=null, serverMode=null;
+    const MYKEY = "cardgacha:" + ctx.me.uid; // 每個人自己的收藏，不共用
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ownedN = id => { const o=st.owned[id]; return o?Math.max(0,o.n|0):0; };
     const shinyN = id => { const o=st.owned[id]; return o?Math.max(0,o.shiny|0):0; };
@@ -108,41 +109,99 @@ App.registerGame({
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
-        <p class="cgNote">收藏小窩共用，單人／雙人都能抽。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。${serverMode===false?"<br>（伺服器抽卡尚未部署，先用共用存檔）":""}</p>
+        <p class="cgNote">收藏每個人自己一份、不共用，單人／雙人都能抽。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。${serverMode===false?"<br>（伺服器抽卡尚未部署，先用個人存檔）":""}</p>
         ${reveal?`<div class="cgReveal ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
         <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
         <div class="cgGrid">${list.length?list.map(c=>cardHtml(c,{shiny:filter==="shiny"||shinyN(c.id)>0})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
-        <p class="cgNote">點卡片看大圖；閃卡有流動彩虹全息膜，滑動／傾斜手機光會跟著跑。</p>`}
+        <p class="cgNote">點卡片獨立檢視：拖曳轉動、雙指或按鈕放大；閃卡全息膜光會跟著跑。</p>`}
       </div>
-      ${detail?detailHtml():""}`;
+      ${viewer?viewerHtml():""}`;
       bind();
     }
-    function detailHtml(){
-      const c=BYID[detail.id]; if(!c) return "";
-      const sh=detail.shiny||shinyN(c.id)>0;
-      return `<div class="cgModal" data-close><div class="cgModalCard" role="dialog" aria-label="${esc(c.name)}">
-        ${cardHtml(c,{force:ownedN(c.id)>0,shiny:sh})}
-        <p>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列<br>擁有 ×${ownedN(c.id)}${shinyN(c.id)?`・閃卡 ×${shinyN(c.id)}`:""}</p>
-        <button class="btn" data-close>關閉</button></div></div>`;
+    function viewerHtml(){
+      const item=viewer.list[viewer.i]; if(!item) return "";
+      const c=BYID[item.id]; if(!c) return "";
+      const got=ownedN(c.id)>0;
+      return `<div class="cgViewer" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+        <div class="cgViewerTop"><b>${viewer.title||"卡片檢視"}</b><span>${viewer.i+1} / ${viewer.list.length}</span>
+          <button type="button" class="cgViewerX" data-view-close aria-label="關閉">✕</button></div>
+        <div class="cgStage" data-stage>
+          <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
+        </div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":""}<br>擁有 ×${ownedN(c.id)}${shinyN(c.id)?`・閃卡 ×${shinyN(c.id)}`:""}</span></div>
+        <div class="cgViewerBtns">
+          <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
+          <button type="button" data-zoom="-">－ 縮小</button>
+          <button type="button" data-zoom="+">＋ 放大</button>
+          <button type="button" data-rot="-">↺ 轉動</button>
+          <button type="button" data-rot="+">↻ 轉動</button>
+          <button type="button" data-view-reset>重置</button>
+          <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
+        </div>
+        <label class="cgZoomRow">放大 <input type="range" min="70" max="220" step="5" value="100" data-zoom-range aria-label="放大倍率"></label>
+        <p class="cgViewerHint">拖曳卡片轉動・雙指捏合放大・雙擊放大／還原</p>
+      </div>`;
+    }
+    function openViewer(list, i, opts){
+      opts=opts||{}; if(!list||!list.length) return;
+      viewer={list:list.map(x=>({id:x.id,shiny:!!x.shiny,isNew:!!x.isNew})),i:Math.max(0,Math.min(list.length-1,i|0)),title:opts.title||"卡片檢視",fromDraw:!!opts.fromDraw};
+      render();
     }
     function bind(){
       el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab; SFX.tap&&SFX.tap(); render();});
       el.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter; SFX.tap&&SFX.tap(); render();});
       el.querySelectorAll("[data-draw]").forEach(b=>b.onclick=()=>draw(b.dataset.draw));
       el.querySelectorAll("[data-card]").forEach(b=>b.onclick=e=>{ e.stopPropagation();
-        if(reveal && tab==="draw" && b.closest(".cgReveal")){ detail={id:b.dataset.card, shiny:b.closest(".cgCard").classList.contains("holo")}; }
-        else detail={id:b.dataset.card, shiny:b.dataset.shiny==="1"};
-        SFX.select&&SFX.select(); render(); });
-      el.querySelectorAll("[data-close]").forEach(b=>b.onclick=e=>{ if(e.target===b||b.tagName==="BUTTON"){detail=null; render();} });
+        if(b.closest(".cgViewer")) return;
+        SFX.select&&SFX.select();
+        if(reveal && tab==="draw" && b.closest(".cgReveal")){
+          const cards=[...el.querySelectorAll(".cgReveal [data-card]")];
+          openViewer(reveal,cards.indexOf(b),{title:reveal.length>1?"抽到這些卡":"抽到這張卡",fromDraw:true});
+        } else {
+          const cards=[...el.querySelectorAll(".cgGrid:not(.reveal) [data-card]")];
+          const list=cards.map(x=>({id:x.dataset.card,shiny:x.dataset.shiny==="1"}));
+          openViewer(list.length?list:[{id:b.dataset.card,shiny:b.dataset.shiny==="1"}],Math.max(0,cards.indexOf(b)),{title:"卡片檢視"});
+        } });
+      bindViewer();
       // 全息膜跟著手指/滑鼠跑
       el.querySelectorAll(".cgCard.holo").forEach(card=>{
         const move=e=>{ const r=card.getBoundingClientRect(), x=((e.clientX-r.left)/r.width*100).toFixed(1), y=((e.clientY-r.top)/r.height*100).toFixed(1);
           card.style.setProperty("--mx",x+"%"); card.style.setProperty("--my",y+"%"); };
         card.addEventListener("pointermove",move); card.addEventListener("pointerdown",move);
       });
+    }
+    function bindViewer(){
+      const root=el.querySelector(".cgViewer"); if(!root||!viewer) return;
+      const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), range=root.querySelector("[data-zoom-range]");
+      let scale=1, rx=0, ry=0, rz=0;
+      const apply=()=>{ tilt.style.transform=`scale(${scale}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
+        const card=tilt.querySelector(".cgCard"); if(card){card.style.setProperty("--mx",(50+ry*1.4)+"%");card.style.setProperty("--my",(50-rx*1.4)+"%");}
+        if(range) range.value=String(Math.round(scale*100)); };
+      const setScale=v=>{scale=Math.max(.7,Math.min(2.2,v));apply();};
+      const reset=()=>{scale=1;rx=0;ry=0;rz=0;apply();};
+      root.querySelector("[data-view-close]").onclick=()=>{viewer=null;render();};
+      const prev=root.querySelector("[data-view-prev]"), next=root.querySelector("[data-view-next]");
+      if(prev)prev.onclick=()=>{viewer.i=(viewer.i-1+viewer.list.length)%viewer.list.length;render();};
+      if(next)next.onclick=()=>{viewer.i=(viewer.i+1)%viewer.list.length;render();};
+      root.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>setScale(scale+(b.dataset.zoom==="+"?.2:-.2)));
+      root.querySelectorAll("[data-rot]").forEach(b=>b.onclick=()=>{rz+=(b.dataset.rot==="+"?15:-15);apply();});
+      root.querySelector("[data-view-reset]").onclick=reset;
+      if(range)range.oninput=()=>setScale((+range.value)/100);
+      const pts=new Map(); let last=null,lastDist=0,lastTap=0;
+      stage.addEventListener("pointerdown",e=>{stage.setPointerCapture&&stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last={x:e.clientX,y:e.clientY};
+        const now=Date.now(); if(now-lastTap<320){setScale(scale>1.25?1:1.7);lastTap=0;}else lastTap=now;});
+      stage.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId))return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if(pts.size>=2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+          if(lastDist)setScale(scale*d/lastDist); lastDist=d; last=null; return;}
+        if(last){ry=Math.max(-55,Math.min(55,ry+(e.clientX-last.x)*.45));rx=Math.max(-42,Math.min(42,rx-(e.clientY-last.y)*.38));apply();}
+        last={x:e.clientX,y:e.clientY};});
+      const up=e=>{pts.delete(e.pointerId);lastDist=0;last=null;};
+      stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
+      stage.addEventListener("wheel",e=>{e.preventDefault();setScale(scale+(e.deltaY<0?.12:-.12));},{passive:false});
+      apply();
     }
     function applyCards(ns, cards){
       return cards.map(x=>{ const o=ns.owned[x.id]||{n:0,shiny:0}; const isNew=!(o.n>0);
@@ -161,7 +220,7 @@ App.registerGame({
         // 1) 伺服器抽卡（部署 update_143 後）
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("card_gacha_draw",{p_count:count,p_free:free,p_op:op});
+            const r = await ctx.rpc("card_gacha_draw_personal",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
             else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; render(); return; }
@@ -169,7 +228,7 @@ App.registerGame({
             else if(j && j.err) throw new Error(j.err);
           }catch(e){
             const m=String(e&&e.message||e);
-            if(/card_gacha_draw|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; // SQL 未部署 → 備援
+            if(/card_gacha_draw_personal|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; // SQL 未部署 → 備援
             else throw e;
           }
         }
@@ -178,7 +237,7 @@ App.registerGame({
           st=norm(result.state); if(typeof result.coins==="number"){coins=result.coins; petLoaded=true;}
           reveal=(result.cards||[]).map(x=>({id:x.id,rar:x.rar,shiny:!!x.shiny,isNew:x.isNew!=null?!!x.isNew:!(before[x.id]>0)}));
         } else {
-          // 2) 共用存檔備援：先扣幣（log 記 op 防重扣），再發卡（ops 防重送）；發卡失敗退幣
+          // 2) 個人存檔備援：先扣幣（log 記 op 防重扣），再發卡（ops 防重送）；發卡失敗退幣
           if(!free){
             let paid=false, already=false;
             const nsPet = await ctx.update("pet", s=>{ s=s&&typeof s==="object"?s:{v:2,cats:[]};
@@ -192,7 +251,7 @@ App.registerGame({
           }
           const batch=rollBatch(count, st.pity);
           let applied=null;
-          const ns = await ctx.update("cardgacha", s=>{ const cur=norm(s);
+          const ns = await ctx.update(MYKEY, s=>{ const cur=norm(s);
             if(cur.ops.includes(op)){ applied=cur.lastOp&&cur.lastOp.id===op?cur.lastOp.cards:null; return undefined; }
             if(free && cur.lastFree===dayKey()) return undefined;
             const got=applyCards(cur,batch.cards);
@@ -209,7 +268,7 @@ App.registerGame({
           if(ns) st=norm(ns);
           reveal=applied;
         }
-        busy=false; tab="draw"; render();
+        busy=false; tab="draw"; render(); openViewer(reveal,0,{title:reveal.length>1?"抽到這些卡":"抽到這張卡",fromDraw:true});
         if(reveal.some(x=>x.shiny)){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); if(navigator.vibrate)try{navigator.vibrate([40,60,40,60,90]);}catch(e){} }
         else if(reveal.some(x=>x.rar==="SSR"||x.rar==="SR")){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); }
         else SFX.select&&SFX.select();
@@ -217,9 +276,9 @@ App.registerGame({
     }
     let off1=null, off2=null;
     function startGame(){
-      off1=ctx.onState("cardgacha",s=>{ if(s){st=norm(s); if(!busy)render();} });
+      off1=ctx.onState(MYKEY,s=>{ if(s){st=norm(s); if(!busy)render();} });
       off2=ctx.onState("pet",s=>{ if(s&&typeof s.coins==="number"){coins=s.coins; petLoaded=true; if(!busy)render();} });
-      ctx.getState("cardgacha").then(r=>{ if(r&&r.state)st=norm(r.state); render(); }).catch(()=>render());
+      ctx.getState(MYKEY).then(r=>{ if(r&&r.state)st=norm(r.state); render(); }).catch(()=>render());
       ctx.getState("pet").then(r=>{ if(r&&r.state&&typeof r.state.coins==="number"){coins=r.state.coins; petLoaded=true;} render(); }).catch(()=>{});
       render();
     }
