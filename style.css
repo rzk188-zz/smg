@@ -6970,3 +6970,86 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgCdTxt{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:19px;font-weight:900;color:#fff;
   text-shadow:0 2px 6px #000;pointer-events:none}
 .dgSkillBtn.cd{filter:grayscale(.45) brightness(.8)}
+
+/* 喵喵地牢技能召喚＋任務 */
+.dgBottomNav button{padding:4px 8px}
+.dgSummonSign{background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #4a2c14;border-radius:12px;
+  color:#fff3d6;text-align:center;padding:12px;margin-bottom:10px;box-shadow:0 4px 0 #4a2c14}
+.dgSummonSign b{font-size:22px;display:block}.dgSummonSign small{font-weight:800;color:#ffd9a8}
+.dgSummonTop{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.dgSummonTop span{background:#fff8ec;border:2px solid #d8c49a;border-radius:999px;padding:5px 12px;font-weight:900;color:#5a4632}
+.dgSummonBtns{display:flex;gap:8px;margin:12px 0}
+.dgSummonBtn{flex:1;padding:14px 4px;border:3px solid #8a4a10;border-radius:13px;cursor:pointer;font:inherit;
+  font-size:18px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ff9a3c,#f06a1a 70%);
+  box-shadow:0 5px 0 #8a4a10;text-shadow:0 1px 2px #8a4a10;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.dgSummonBtn small{display:block;font-size:12.5px;margin-top:2px}
+.dgSummonBtn.free{background:linear-gradient(180deg,#57d977,#2ea85c 70%);border-color:#1c6b3a;box-shadow:0 5px 0 #1c6b3a}
+.dgSummonBtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #8a4a10}
+.dgSummonBtn:disabled{opacity:.45;cursor:default}
+.dgSummonResult{display:block;background:linear-gradient(180deg,#2b1c3a,#1c1228);border:3px solid #6b4a8e;border-radius:15px;
+  padding:13px;margin:12px 0;text-align:center}
+.dgSummonResult h4{margin:0 0 10px;color:#ffd24b;font-size:18px}
+.dgSummonGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.dgSkillCard{min-width:0;position:relative;border-radius:11px;padding:10px 2px 7px;color:#fff;border:2.5px solid var(--skc);
+  background:linear-gradient(160deg,#3a2a52,#241836);box-shadow:0 0 12px var(--skc);animation:dgSummonPop .45s ease both}
+.dgSkillCard:nth-child(2){animation-delay:.06s}.dgSkillCard:nth-child(3){animation-delay:.12s}
+.dgSkillCard:nth-child(4){animation-delay:.18s}.dgSkillCard:nth-child(5){animation-delay:.24s}
+.dgSkillCard:nth-child(n+6){animation-delay:.3s}
+@keyframes dgSummonPop{0%{transform:scale(.4) rotate(-8deg);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.dgSkillCard i{position:absolute;left:-4px;top:-8px;font-style:normal;font-weight:900;font-size:16px;color:#fff;
+  text-shadow:0 2px 4px #000}
+.dgSkillCard.gS i{color:#ffb020}.dgSkillCard.gA i{color:#e08aff}.dgSkillCard.gB i{color:#5ac8fa}
+.dgSkillCard span{font-size:30px;display:block;filter:drop-shadow(0 0 8px var(--skc))}
+.dgSkillCard b{font-size:12.5px;display:block}.dgSkillCard small{color:#ffd24b;font-weight:900}
+.dgSkillRow{display:flex;align-items:center;gap:11px;background:#fff8ec;border:2px solid #e2d2ae;
+  border-radius:13px;padding:9px 11px;margin:7px 0}
+.dgSkillRow.locked{opacity:.55}
+.dgSkillRow>div{flex:1;min-width:0}.dgSkillRow b{display:block;color:#4a3421}
+.dgSkillRow small{color:#8a6f4d;font-weight:700}
+.dgSkillRow button{flex:none;border:2.5px solid #8a4a10;border-radius:10px;padding:9px 14px;cursor:pointer;
+  font:inherit;font-weight:900;color:#fff;background:linear-gradient(180deg,#ff9a3c,#f06a1a)}
+.dgSkillRow button:disabled{opacity:.55;cursor:default}
+.dgSkillRow em{flex:none;color:#a08a6a;font-weight:900;font-style:normal}
+.dgSkillHex{position:relative;flex:none;width:52px;height:58px;display:grid;place-items:center;font-size:27px;
+  background:linear-gradient(160deg,#3a2a52,#241836);border:2.5px solid var(--skc);border-radius:12px;
+  box-shadow:0 0 10px var(--skc)}
+.dgSkillHex i{position:absolute;right:-5px;top:-7px;font-style:normal;font-weight:900;font-size:12px;color:#fff;
+  border-radius:6px;padding:0 5px}
+/* 各技能特效形狀 */
+.dgTornadoFx{position:absolute;width:120px;height:150px;transform:translate(-50%,-60%);pointer-events:none;z-index:7;
+  background:conic-gradient(from 0deg,transparent,#3fd8c899,transparent,#ffffff88,transparent);
+  clip-path:polygon(12% 0,88% 0,60% 100%,40% 100%);animation:dgTornadoSpin .7s linear forwards;filter:blur(1px)}
+@keyframes dgTornadoSpin{0%{transform:translate(-50%,-60%) rotate(0) scale(.5);opacity:0}
+  30%{opacity:1}100%{transform:translate(-50%,-66%) rotate(720deg) scale(1.25);opacity:0}}
+.dgFrostShard{position:absolute;width:14px;height:44px;transform:translate(-50%,-50%);pointer-events:none;z-index:7;
+  background:linear-gradient(180deg,#e8fbff,#5ac8fa);clip-path:polygon(50% 0,100% 78%,50% 100%,0 78%);
+  filter:drop-shadow(0 0 8px #5ac8fa);animation:dgShardFall .65s ease-in forwards}
+@keyframes dgShardFall{0%{transform:translate(-50%,-160%) rotate(14deg);opacity:0}35%{opacity:1}
+  100%{transform:translate(-50%,30%) rotate(-6deg);opacity:0}}
+.dgBoltFx{position:absolute;width:26px;height:170px;transform:translate(-50%,-70%);pointer-events:none;z-index:8;
+  background:linear-gradient(180deg,#fffbe0,#ffe14d);clip-path:polygon(58% 0,18% 46%,44% 46%,24% 100%,84% 40%,54% 40%,86% 0);
+  filter:drop-shadow(0 0 12px #ffe14d);animation:dgBoltFlash .5s steps(3) forwards}
+@keyframes dgBoltFlash{0%{opacity:0}25%{opacity:1}55%{opacity:.25}80%{opacity:1}100%{opacity:0}}
+.dgMoonWave{position:absolute;width:170px;height:170px;transform:translate(-50%,-50%);pointer-events:none;z-index:7;
+  border-radius:50%;border:16px solid transparent;border-right-color:#7ae0ff;
+  filter:drop-shadow(0 0 16px #7ae0ff);animation:dgMoonSweep .6s ease-out forwards}
+.dgMoonWave.delay{animation-delay:.14s}
+@keyframes dgMoonSweep{0%{transform:translate(-90%,-50%) rotate(-50deg) scale(.6);opacity:0}
+  35%{opacity:1}100%{transform:translate(30%,-50%) rotate(70deg) scale(1.25);opacity:0}}
+.dgMeteorFx{position:absolute;font-size:34px;transform:translate(-50%,-50%);pointer-events:none;z-index:8;
+  filter:drop-shadow(0 0 12px #ff8a2a);animation:dgMeteorFall .55s ease-in forwards}
+@keyframes dgMeteorFall{0%{transform:translate(120%,-320%) rotate(-30deg);opacity:0}30%{opacity:1}
+  100%{transform:translate(-50%,180%) rotate(-30deg) scale(1.3);opacity:0}}
+.dgCloneFx{position:absolute;width:74px;height:74px;transform:translate(-50%,-50%);pointer-events:none;z-index:7;
+  opacity:.75;filter:hue-rotate(70deg) saturate(1.6) drop-shadow(0 0 12px #9d6bff);animation:dgCloneSlash .6s ease-out forwards}
+.dgCloneFx svg{width:100%;height:100%}
+@keyframes dgCloneSlash{0%{transform:translate(-140%,-50%) scaleX(1);opacity:0}35%{opacity:.85}
+  100%{transform:translate(60%,-50%) scaleX(1.1);opacity:0}}
+.dgCrackFx{position:absolute;width:280px;height:60px;transform:translate(-50%,-50%);pointer-events:none;z-index:6;
+  background:radial-gradient(ellipse at 50% 50%,#ffb020cc,#ff5a1a88 42%,transparent 72%);
+  clip-path:polygon(0 55%,18% 38%,34% 58%,50% 34%,66% 56%,84% 40%,100% 55%,84% 68%,64% 60%,48% 76%,32% 62%,14% 70%);
+  animation:dgCrackGlow .8s ease-out forwards}
+@keyframes dgCrackGlow{0%{transform:translate(-50%,-50%) scaleX(.3);opacity:0}35%{opacity:1}
+  100%{transform:translate(-50%,-50%) scaleX(1.2);opacity:0}}
+.dgDmg.heal{color:#7dff9a}
+@media (prefers-reduced-motion:reduce){.dgSkillCard,.dgTornadoFx,.dgFrostShard,.dgBoltFx,.dgMoonWave,.dgMeteorFx,.dgCloneFx{animation:none}}
