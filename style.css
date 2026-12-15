@@ -5901,3 +5901,62 @@ body:has(.careModal){overflow:hidden}
 .badgePick .bdgIco{font-size:30px;line-height:1.2}
 .badgePick b{font-size:14px}
 .badgePick i{font-style:normal;font-size:11.5px;color:var(--muted,#7a5a52);line-height:1.45}
+
+/* 喵喵抽卡・閃卡全息膜（E） */
+.cgWrap{padding:12px 12px 28px;max-width:640px;margin:0 auto}
+.cgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.cgHead h3{margin:2px 0 4px;font-size:22px}
+.cgHead p{margin:0;color:var(--muted,#7a5a52);font-size:13px;line-height:1.5}
+.cgCoins{background:var(--card,#fff);border:2px solid #ecd9ae;border-radius:14px;padding:8px 12px;text-align:center;min-width:78px}
+.cgCoins b{font-size:18px}.cgCoins small{display:block;color:var(--muted,#7a5a52);font-size:11px}
+.cgTabs,.cgFilters{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.cgTabs button,.cgFilters button{flex:1;padding:10px 8px;border-radius:12px;border:2px solid #e8d8c8;background:var(--card,#fff);font:inherit;font-weight:700;cursor:pointer;color:inherit}
+.cgFilters button{flex:0 1 auto;padding:7px 13px}
+.cgTabs button.on,.cgFilters button.on{border-color:#f2b84b;background:#fff6df}
+.cgPack{display:flex;gap:14px;align-items:center;background:linear-gradient(150deg,#fff3f8,#fff8e6 55%,#eaf6ff);border:3px solid #5a3b2e;border-radius:20px;padding:16px;box-shadow:0 4px 0 rgba(90,59,46,.25)}
+.cgPack.shaking{animation:cgShake .45s ease-in-out infinite}
+@keyframes cgShake{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.2deg) translateY(-2px)}}
+.cgPackCard{width:104px;flex:0 0 104px;background:#fff;border:3px solid #f2b84b;border-radius:14px;padding:8px}
+.cgPackCard svg{width:100%;height:auto;display:block}
+.cgPackTxt b{font-size:17px}.cgPackTxt span{display:block;margin-top:6px;font-size:13px;line-height:1.65;color:#6b4a3a}
+.cgBtns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0 6px}
+.cgBtns .gold{grid-column:1/-1;background:linear-gradient(180deg,#ffd36b,#ffb020);color:#5a3b2e}
+.cgDraw{padding:13px 8px;font-size:15px}
+.cgDraw:disabled{opacity:.45}
+.cgNote{font-size:12.5px;color:var(--muted,#7a5a52);line-height:1.65;text-align:center}
+.cgGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (min-width:560px){.cgGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cgCard{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;aspect-ratio:3/4.15;padding:8px 6px;border:3px solid var(--cgc);border-radius:15px;background:var(--cgbg);font:inherit;color:#4a3428;cursor:pointer;box-shadow:0 3px 0 rgba(90,59,46,.22);--mx:50%;--my:50%}
+.cgCard.rarSSR{border-color:#ffb020;box-shadow:0 0 0 2px #ffe9b8,0 4px 14px rgba(255,176,32,.45)}
+.cgCard.lock{filter:grayscale(.75);opacity:.72}
+.cgTop{display:flex;gap:5px;align-items:center;font-size:11px;width:100%;justify-content:center;flex-wrap:wrap;position:relative;z-index:3}
+.cgTop b{color:#fff;background:var(--cgc);border-radius:999px;padding:1px 7px;letter-spacing:.04em}
+.cgTop i{font-style:normal;color:#8a6a58}
+.cgTop em{font-style:normal;font-weight:800;color:#c2570a;background:#fff0c2;border-radius:999px;padding:1px 6px}
+.cgCat{flex:1;display:flex;align-items:center;justify-content:center;width:88%;position:relative;z-index:2}
+.cgCat svg{width:100%;height:auto;max-height:100%;display:block}
+.cgQ{font-size:52px;font-weight:900;color:#b8a89c}
+.cgName{font-weight:800;font-size:13.5px;line-height:1.25;text-align:center;position:relative;z-index:3}
+.cgFoot{font-size:11px;color:#8a6a58;position:relative;z-index:3}
+.cgNew{color:#e5486a}
+/* 全息膜：流動彩虹＋跟手指跑的光 */
+.cgCard.holo{border-color:#ffb020}
+.cgHolo{position:absolute;inset:-40%;z-index:1;pointer-events:none;mix-blend-mode:color-dodge;opacity:.85;
+  background:repeating-linear-gradient(115deg,rgba(255,0,128,.34) 0 9%,rgba(255,180,0,.34) 14%,rgba(255,255,0,.30) 23%,rgba(0,255,170,.32) 34%,rgba(0,170,255,.36) 46%,rgba(150,0,255,.34) 58%,rgba(255,0,128,.34) 70%);
+  background-size:220% 220%;animation:cgHoloFlow 3.2s linear infinite}
+.cgGlare{position:absolute;inset:0;z-index:4;pointer-events:none;mix-blend-mode:overlay;
+  background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.95),rgba(255,255,255,.25) 32%,transparent 58%)}
+@keyframes cgHoloFlow{0%{background-position:0% 0%}100%{background-position:220% 220%}}
+.cgReveal{margin-top:16px;text-align:center}
+.cgReveal h4{margin:8px 0 12px}
+.cgReveal.hasHolo h4{color:#c2570a}
+.cgFlip{display:block;animation:cgFlipIn .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes cgFlipIn{from{transform:rotateY(90deg) scale(.7);opacity:0}to{transform:rotateY(0) scale(1);opacity:1}}
+.cgLast{margin-top:18px}.cgLast h4{margin:0 0 8px}
+.cgChip{display:inline-block;margin:0 6px 7px 0;padding:4px 10px;border:2px solid var(--cgc);border-radius:999px;background:var(--card,#fff);font-size:12.5px}
+.cgEmpty{grid-column:1/-1;text-align:center;color:var(--muted,#7a5a52);padding:26px 8px}
+.cgModal{position:fixed;inset:0;z-index:80;background:rgba(40,24,20,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.cgModalCard{background:var(--bg,#fffaf2);border-radius:20px;padding:18px;text-align:center;width:min(300px,88vw)}
+.cgModalCard .cgCard{width:210px;margin:0 auto;cursor:default}
+.cgModalCard p{line-height:1.7;color:#6b4a3a}
+@media (prefers-reduced-motion:reduce){.cgHolo,.cgPack.shaking,.cgFlip{animation:none}}
