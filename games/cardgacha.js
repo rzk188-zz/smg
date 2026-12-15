@@ -1,6 +1,6 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
 // 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw（update_146，扣幣/機率/防重送都在伺服器；無保底、十連不保證 SR）；
+// 抽卡優先走伺服器 RPC card_gacha_draw（update_147，扣幣/機率/防重送都在伺服器；無保底、十連不保證 SR）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
@@ -8,7 +8,8 @@
 const RAR = { N:{n:"普通",c:"#9aa3ad",bg:"linear-gradient(160deg,#fdfbf7,#eef0f2)"},
               R:{n:"稀有",c:"#4a9fd8",bg:"linear-gradient(160deg,#f2faff,#d8efff)"},
               SR:{n:"超稀有",c:"#9b6dd6",bg:"linear-gradient(160deg,#faf4ff,#eadcff)"},
-              SSR:{n:"傳說",c:"#e8a020",bg:"linear-gradient(160deg,#fffaf0,#ffe9b8)"} };
+              SSR:{n:"傳說",c:"#e8a020",bg:"linear-gradient(160deg,#fffaf0,#ffe9b8)"},
+              UR:{n:"隱藏",c:"#d4a017",bg:"linear-gradient(160deg,#2b2118,#120e0a 55%,#3a2a12)"} };
 // [id, 名稱, 稀有度, 貓, 姿勢/表情, 帽子, 系列]
 const CARDS = [
   ["n01","橘貓日常","N","orange","normal",null,"日常"],["n02","白灰斑日常","N","white","normal",null,"日常"],
@@ -32,14 +33,34 @@ const CARDS = [
   ["s07","蝴蝶結白貓","SR","white","love","bow","裝扮"],
   ["x01","雪之女王・冰雪銀","SSR","qn1","happy",null,"傳說"],["x02","雪之女王・夜空紫","SSR","qn3","love",null,"傳說"],
   ["x03","皇冠博士貓","SSR","star","happy","crown","傳說"],
+  // A 日常第二彈 +18（N12＋R6）：新表情新姿勢
+  ["n19","橘貓驚訝","N","orange","surprised",null,"日常"],["n20","三花生氣","N","calico","angry",null,"日常"],
+  ["n21","白貓哭哭","N","white","cry",null,"日常"],["n22","粉紅抱抱","N","pink","hug",null,"日常"],
+  ["n23","黑貓趴趴","N","black","loaf",null,"日常"],["n24","灰貓捲捲睡","N","gray","curl",null,"日常"],
+  ["n25","奶牛揮揮手","N","cow","wave",null,"日常"],["n26","暹羅愛心眼","N","siamese","love",null,"日常"],
+  ["n27","虎斑笑咪咪","N","tabby","happy",null,"日常"],["n28","奶茶呼嚕睡","N","milktea","sleep",null,"日常"],
+  ["n29","藍貓驚訝","N","blue","surprised",null,"日常"],["n30","橘貓抱抱","N","orange","hug",null,"日常"],
+  ["r13","三花哭哭","R","calico","cry",null,"日常"],["r14","黑貓生氣","R","black","angry",null,"日常"],
+  ["r15","粉紅驚訝","R","pink","surprised",null,"日常"],["r16","白貓抱抱","R","white","hug",null,"日常"],
+  ["r17","藍貓趴趴","R","blue","loaf",null,"日常"],["r18","奶茶捲捲睡","R","milktea","curl",null,"日常"],
+  // F 乞丐貓系列 +12（N6＋R6）：十二種顏色，只收藏卡面、不解鎖貓咪本體
+  ["p01","乞丐貓・奶油","N","pc1","normal",null,"乞丐貓"],["p02","乞丐貓・橘子","N","pc2","happy",null,"乞丐貓"],
+  ["p03","乞丐貓・灰灰","N","pc3","normal",null,"乞丐貓"],["p04","乞丐貓・雪白","N","pc4","happy",null,"乞丐貓"],
+  ["p05","乞丐貓・可可","N","pc5","normal",null,"乞丐貓"],["p06","乞丐貓・黑糖","N","pc6","happy",null,"乞丐貓"],
+  ["p07","乞丐貓・虎斑","R","pc7","normal",null,"乞丐貓"],["p08","乞丐貓・蜜桃","R","pc8","love",null,"乞丐貓"],
+  ["p09","乞丐貓・檸檬","R","pc9","happy",null,"乞丐貓"],["p10","乞丐貓・薄荷","R","pc10","normal",null,"乞丐貓"],
+  ["p11","乞丐貓・天空","R","pc11","happy",null,"乞丐貓"],["p12","乞丐貓・薰衣草","R","pc12","love",null,"乞丐貓"],
+  // L UR 隱藏卡 +3：黑金卡框，機率 0.5%（黑曜石女王放 UR，不放 SSR）
+  ["u01","雪之女王・黑曜石","UR","qn5","normal",null,"隱藏"],["u02","雪之女王・玫瑰金","UR","qn2","love",null,"隱藏"],
+  ["u03","雪之女王・蜜糖金","UR","qn6","happy",null,"隱藏"],
 ].map(a=>({id:a[0],name:a[1],rar:a[2],cat:a[3],face:a[4],hat:a[5],series:a[6]}));
 const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
-const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR") };
+const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR"), UR:CARDS.filter(c=>c.rar==="UR") };
 const COST1 = 10, COST10 = 90;
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店密碼，不明文存放）
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
-const SHINY_RATE = r => r==="SSR" ? .30 : .04;
+const SHINY_RATE = r => (r==="SSR"||r==="UR") ? .30 : .04;
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
   return { v:1, owned:(st.owned&&typeof st.owned==="object")?st.owned:{}, total:Math.max(0,st.total|0),
@@ -49,7 +70,7 @@ const norm = st => { st = st && typeof st==="object" ? st : {};
 // 每一張都獨立照機率抽：沒有保底，十連也不保證 SR 以上
 function rollOne(){
   let rar; const r = Math.random();
-  if(r < .02) rar = "SSR"; else if(r < .12) rar = "SR"; else if(r < .40) rar = "R"; else rar = "N";
+  if(r < .005) rar = "UR"; else if(r < .025) rar = "SSR"; else if(r < .125) rar = "SR"; else if(r < .405) rar = "R"; else rar = "N"; // UR .5%／SSR 2%／SR 10%／R 28%／N 59.5%
   const pool = POOL[rar], card = pool[(Math.random()*pool.length)|0];
   return { id:card.id, rar, shiny: Math.random() < SHINY_RATE(rar) };
 }
@@ -88,7 +109,7 @@ App.registerGame({
     const normalN = id => Math.max(0,ownedN(id)-shinyN(id)); // 一般卡與閃卡分開算數量（owned.n 是總數，扣掉閃卡才是一般卡）
     const normalKinds = () => CARDS.filter(c=>normalN(c.id)>0).length;
     const shinyKinds = () => CARDS.filter(c=>shinyN(c.id)>0).length;
-    // 圖鑑數量含閃卡：一般卡與閃卡是分開的兩版，總數＝40 種×2 版（例：一般集滿 40＋閃卡 9＝49/80）
+    // 圖鑑數量含閃卡：一般卡與閃卡是分開的兩版，總數＝73 種×2 版＝146 格
     const bookGot = () => normalKinds()+shinyKinds(), bookTotal = CARDS.length*2;
     const freeLeft = () => st.lastFree !== dayKey();
 
@@ -100,12 +121,12 @@ App.registerGame({
         ${cardFace(c,{shiny,got,sprite:ctx.sprite,esc,isNew:o.reveal&&o.isNew})}
       </button>`;
     }
-    const RAR_ORDER={N:0,R:1,SR:2,SSR:3};
+    const RAR_ORDER={N:0,R:1,SR:2,SSR:3,UR:4};
     const bestOf = cards => cards.reduce((b,x)=>!b||RAR_ORDER[x.rar]>RAR_ORDER[b.rar]||(x.shiny&&!b.shiny)?x:b,null);
     function summonHtml(){
       if(!summon) return "";
       const burst=summon.phase==="burst", rar=burst?summon.rar:"R", shiny=burst&&summon.shiny;
-      const label=!burst?"✨ 抽卡中… ✨":shiny?"🌈 閃卡出現！！":rar==="SSR"?"👑 SSR 出現！！":rar==="SR"?"💜 SR 出現！":rar==="R"?"💙 R 出現":"抽到了！";
+      const label=!burst?"✨ 抽卡中… ✨":shiny?"🌈 閃卡出現！！":rar==="UR"?"🖤 UR 隱藏卡出現！！！":rar==="SSR"?"👑 SSR 出現！！":rar==="SR"?"💜 SR 出現！":rar==="R"?"💙 R 出現":"抽到了！";
       const parts=Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${120+(i%7)*34}px;--dl:${(i%9)*45}ms;--sz:${5+(i%4)*3}px"></i>`).join("");
       return `<div class="cgSummon ${burst?"burst":"charging"} rar${rar}${shiny?" shiny":""}" aria-live="polite">
         <div class="cgSummonRays"></div><div class="cgSummonRing r1"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>
@@ -133,7 +154,7 @@ App.registerGame({
         </div>
         ${tab==="draw"?`
         <div class="cgPack${busy?" shaking":""}"><div class="cgPackCard">${ctx.sprite("orange","happy",{hat:"santa"})}</div>
-          <div class="cgPackTxt"><b>第一彈・貓咪收藏卡</b><span>抽卡全憑手氣，越稀有越難抽</span></div></div>
+          <div class="cgPackTxt"><b>貓咪收藏卡・新卡追加</b><span>抽卡全憑手氣，越稀有越難抽</span></div></div>
         <div class="cgBtns">
           <button class="btn cgDraw" data-draw="free" ${busy||!freeLeft()?"disabled":""}>${freeLeft()?"🎁 每日免費一抽":"今日免費已抽"}</button>
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
@@ -144,7 +165,7 @@ App.registerGame({
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
-        <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
+        <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["UR","UR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
         <div class="cgGrid">${list.length?list.map(x=>cardHtml(x.c,{shiny:x.shiny})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
         <p class="cgNote">一般卡與閃卡分開顯示，同一種卡兩版都有會並排兩張。點卡片獨立檢視：拖曳轉動、雙指放大，也可發送至聊天室；閃卡全息膜光會跟著跑。</p>`}
       </div>
@@ -364,12 +385,12 @@ App.registerGame({
         if(!alive) return;
         const best=bestOf(reveal);
         summon={phase:"burst",rar:best?best.rar:"N",shiny:reveal.some(x=>x.shiny)}; render();
-        if(navigator.vibrate)try{navigator.vibrate(summon.shiny||summon.rar==="SSR"?[50,50,50,50,140]:summon.rar==="SR"?[45,45,90]:35);}catch(e){}
-        await new Promise(r=>setTimeout(r,summon.shiny||summon.rar==="SSR"?1050:summon.rar==="SR"?850:620));
+        if(navigator.vibrate)try{navigator.vibrate(summon.shiny||summon.rar==="SSR"||summon.rar==="UR"?[50,50,50,50,140]:summon.rar==="SR"?[45,45,90]:35);}catch(e){}
+        await new Promise(r=>setTimeout(r,summon.shiny||summon.rar==="SSR"||summon.rar==="UR"?1150:summon.rar==="SR"?850:620));
         if(!alive) return;
         summon=null; busy=false; tab="draw"; render(); openViewer(reveal,0,{title:reveal.length>1?"抽到這些卡":"抽到這張卡",fromDraw:true});
         if(reveal.some(x=>x.shiny)){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); if(navigator.vibrate)try{navigator.vibrate([40,60,40,60,90]);}catch(e){} }
-        else if(reveal.some(x=>x.rar==="SSR"||x.rar==="SR")){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); }
+        else if(reveal.some(x=>x.rar==="UR"||x.rar==="SSR"||x.rar==="SR")){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); }
         else SFX.select&&SFX.select();
       }catch(e){ busy=false; summon=null; ctx.toast("抽卡失敗，請再試一次（沒有扣貓幣）"); render(); }
     }
