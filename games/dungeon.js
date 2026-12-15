@@ -1,5 +1,5 @@
 // 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋L 放置），不用切換英雄、沒有英雄收集。經驗與金幣分開：打怪經驗升等級，金幣只拿來訓練/強化（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
-// 英雄就是玩家自己的貓（ctx.me.cat，各人看到自己的貓）；進度小窩共用一份（game_state「dungeon」）。
+// 英雄就是玩家自己的貓；雙人進度分開（各自 game_state「dungeon:uid」），可選一起同關（party 同步關卡、未解鎖不能去高關），雙貓位置即時同步顯示。
 // 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
 // 裝備等級跟角色等級走：掉落 ilvl ≈ 角色等級（±2，深入地圖再加成），等級越高武器裝備等級越高。
@@ -478,6 +478,51 @@ const dungeonGame = {
     let equipFilter="all", equipSort="power", equipStronger=false;
     let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
     let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
+    // 雙人：各自進度（個人存檔），可選一起同關；未解鎖（超過自己/對方最高關卡）不能去高關
+    const DG_KEY="dungeon:"+(ctx.me&&ctx.me.uid||"me"), PARTY_KEY="dungeon:party";
+    let party=null, partnerSt=null, partnerPos=null, partnerXY=null, applyingParty=false;
+    const partner=()=>{ try{ return ctx.partner&&ctx.partner(); }catch(e){ return null; } };
+    const partnerMax=()=>partnerSt?Math.max(1,partnerSt.maxStage||partnerSt.stage||1):(st.maxStage||st.stage);
+    const togetherCap=()=>party&&party.on?Math.min(st.maxStage||st.stage,partnerMax()):(st.maxStage||st.stage); // 一起同關上限＝兩人解鎖較低者
+    async function syncPartyStage(stage){
+      if(!party||!party.on) return;
+      const dest=Math.max(1,Math.min(stage,togetherCap()));
+      if(party.stage===dest) return;
+      const ns=await ctx.update(PARTY_KEY,cur=>{ if(!cur||!cur.on) return undefined;
+        return {...cur,stage:dest,by:ctx.me.uid,at:Date.now()}; });
+      if(ns) party=ns;
+    }
+    async function applyParty(){ // 對方開啟一起同關/移動關卡：我跟到同關（超過我解鎖就不去）
+      if(!loaded||applyingParty||!party||!party.on||!party.stage) return;
+      if(party.stage===st.stage||party.stage>(st.maxStage||st.stage)) return;
+      applyingParty=true;
+      await mutate(cur=>{ if(party.stage>(cur.maxStage||cur.stage)) return false;
+        cur.stage=party.stage; cur.stageKills=0; cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
+        `👥 一起同關：前往 ${party.stage} 關`);
+      resetMobField(); applyingParty=false;
+    }
+    async function toggleTogether(){
+      const p=partner();
+      if(!p){ ctx.toast("小窩還沒有另一位玩家，先各自進度 🐾"); return; }
+      if(party&&party.on){
+        const ns=await ctx.update(PARTY_KEY,cur=>({...(cur||{}),on:false,stage:st.stage,by:ctx.me.uid,at:Date.now()}));
+        if(ns)party=ns; ctx.toast("🐾 已改回各自進度"); render(); return;
+      }
+      const pStage=partnerSt?partnerSt.stage:st.stage;
+      const dest=Math.max(1,Math.min(st.stage,pStage,st.maxStage||st.stage,partnerMax())); // 同關取兩人都能去的關，未解鎖不去高關
+      const ns=await ctx.update(PARTY_KEY,cur=>({on:true,stage:dest,by:ctx.me.uid,at:Date.now()}));
+      if(ns)party=ns;
+      if(dest!==st.stage) await mutate(cur=>{ cur.stage=Math.min(dest,cur.maxStage||cur.stage); cur.stageKills=0;
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; });
+      resetMobField(); ctx.toast(`👥 一起同關 ${dest} 關，雙貓一起打！`); render();
+    }
+    function broadcastPos(){ // 雙貓同步顯示：位置/血量/關卡即時廣播給對方
+      if(!loaded||!ctx.broadcast) return;
+      const sHp=statsOf(st);
+      ctx.broadcast({g:"dungeon",k:"pos",x:Math.round(player.x),y:Math.round(player.y),face:player.face,
+        hp:playerHp==null?100:Math.max(0,Math.round(playerHp/sHp.hp*100)),stage:st.stage,lv:st.lv,
+        together:!!(party&&party.on),at:Date.now()});
+    }
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
     function killSfx(big){
@@ -766,6 +811,7 @@ const dungeonGame = {
       if(alive) await mutate(cur=>{ if(cur.stage!==from) return false;
         cur.stage=from+1; cur.stageKills=0; cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
         cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; });
+      await syncPartyStage(st.stage); // 一起同關：我進下一關，對方跟上（未解鎖就停在對方上限）
       quotaAdvancing=false;
     }
     function screenPos(wx,wy){
@@ -848,6 +894,14 @@ const dungeonGame = {
       const wt=el.querySelector("#dgWaveTxt");
       if(wt && !isBossStage(st.stage)){ const aliveN=mobsW.filter(m=>!m.dead).length;
         wt.textContent=`🌊 第${Math.max(1,waveNo)}波・剩 ${aliveN} 隻`; }
+      const pEl=el.querySelector("#dgPartnerEl");
+      if(pEl&&partnerPos){ if(!partnerXY)partnerXY={x:partnerPos.x,y:partnerPos.y};
+        partnerXY.x+=(partnerPos.x-partnerXY.x)*Math.min(1,dt*7);
+        partnerXY.y+=(partnerPos.y-partnerXY.y)*Math.min(1,dt*7);
+        pEl.style.left=partnerXY.x+"px"; pEl.style.top=partnerXY.y+"px";
+        pEl.style.zIndex=10+Math.round(partnerXY.y/40);
+        pEl.style.setProperty("--dgface",partnerPos.face||1);
+        const ph=el.querySelector("#dgPartnerHp"); if(ph)ph.style.width=(partnerPos.hp==null?100:partnerPos.hp)+"%"; }
       const cat=el.querySelector("#dgCatEl"), aura=el.querySelector(".dgAura");
       if(cat){ cat.style.left=player.x+"px"; cat.style.top=player.y+"px";
         cat.style.zIndex=10+Math.round(player.y/40);
@@ -991,7 +1045,7 @@ const dungeonGame = {
     }
     // 塔樓選關介面：點狩獵頁關卡牌開啟；左右箭頭切區、點塔樓樓層選關、基礎/BOSS獎勵、關卡移動前往、最高關卡一鍵跳
     function stagePickHtml(){
-      const maxSt=st.maxStage||st.stage;
+      const maxSt=togetherCap(); // 未解鎖不能去高關；一起同關取兩人解鎖較低者
       const areaIdx = pickArea || areaOf(st.stage).idx;
       const a = areaOf(areaIdx<=AREAS.length ? AREAS[areaIdx-1][1] : 721+(areaIdx-11)*150);
       const sel = pickStage || st.stage;
@@ -1052,6 +1106,7 @@ const dungeonGame = {
         body = `<div class="dgStage full" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
             <div class="dgAura" style="left:${player.x}px;top:${player.y+34}px"></div>
+            ${partnerPos&&party&&party.on&&partnerPos.stage===st.stage&&Date.now()-partnerPos.at<6000?`<div class="dgFighter dgCatEl partner" id="dgPartnerEl" style="left:${partnerXY?partnerXY.x:partnerPos.x}px;top:${partnerXY?partnerXY.y:partnerPos.y}px;--dgface:${partnerPos.face||1}"><div class="dgCatRig"><span class="dgCatSprite">${ctx.sprite(partner()?partner().cat:"white","happy")}</span></div><div class="dgPlayerHp"><i id="dgPartnerHp" style="width:${partnerPos.hp==null?100:partnerPos.hp}%"></i></div><small>${esc(partner()?partner().name:"隊友")}・Lv.${partnerPos.lv||1}</small></div>`:""}
             <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">
@@ -1064,6 +1119,7 @@ const dungeonGame = {
             <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 選關</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)}</span></button>
+          <div class="dgDuoBar"><button type="button" class="dgDuoBtn${party&&party.on?" on":""}" data-together>${party&&party.on?"👥 一起同關中（點改各自）":"🐾 各自進度（點一起同關）"}</button>${partner()?`<span class="dgDuoChip">${ctx.isOnline&&ctx.isOnline(partner().user_id)?"🟢":"⚪"} ${esc(partner().name)}・${partnerSt?partnerSt.stage+"關・最高"+partnerMax()+"關":"進度讀取中"}</span>`:""}</div>
           <div class="dgWaveTxt" id="dgWaveTxt">${isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${Math.max(1,waveNo)}波・剩 ${mobsW.filter(m=>!m.dead).length} 隻`}</div>
           ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
@@ -1287,7 +1343,7 @@ const dungeonGame = {
         let done=null;
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("dungeon_owncat_settle",{p_op:op});
+            const r = await ctx.rpc("dungeon_owncat_settle_v2",{p_op:op}); // v2=各自進度結算（SQL168，未部署自動前端結算）
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; st=norm(j.state); done=j.report||{}; }
             else if(j && j.err) throw new Error(j.err);
@@ -1296,7 +1352,7 @@ const dungeonGame = {
         }
         if(!done){
           let out=null;
-          const ns = await ctx.update("dungeon", s=>{
+          const ns = await ctx.update(DG_KEY, s=>{
             const cur=norm(s); const now=Date.now();
             if(cur.ops.includes(op)) return undefined;
             if(!cur.lastSettle){ cur.lastSettle=now; cur.ops=cur.ops.concat(op).slice(-24); out={sec:0,kills:0,gold:0,exp:0,levels:0,items:[],autoGold:0}; return cur; }
@@ -1315,7 +1371,7 @@ const dungeonGame = {
         if(done && done.kills>0 && done.exp==null){
           const gainExp = Math.round(done.kills * monExp(st.zone) * (1+statsOf(st).exp/100));
           let gainedLv = 0;
-          const ns2 = await ctx.update("dungeon", s2=>{ const cur=norm(s2);
+          const ns2 = await ctx.update(DG_KEY, s2=>{ const cur=norm(s2);
             cur.exp=(cur.exp||0)+gainExp;
             while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
             if(cur.lv>=LV_MAX) cur.exp=0;
@@ -1331,7 +1387,7 @@ const dungeonGame = {
         if(done && done.kills>0 && done.tickets==null){
           // 舊版伺服器結算不給召喚券：前端依擊殺/BOSS 補（update_162 部署後改伺服器給）
           const gain=Math.floor(done.kills/150)+(done.bosses||0)*2;
-          if(gain>0){ const ns3=await ctx.update("dungeon", s3=>{ const cur=norm(s3);
+          if(gain>0){ const ns3=await ctx.update(DG_KEY, s3=>{ const cur=norm(s3);
             cur.tickets=(cur.tickets|0)+gain; return cur; });
             if(ns3) st=norm(ns3); }
           done.tickets=gain;
@@ -1340,7 +1396,7 @@ const dungeonGame = {
           const fresh=done.items.map(normItem).filter(Boolean).filter(it=>{
             const cur=st.dex&&st.dex.equip?st.dex.equip[dexItemKey(it)]:undefined;
             return cur==null || it.rar>cur; });
-          if(fresh.length){ const ns4=await ctx.update("dungeon", s4=>{ const cur=norm(s4);
+          if(fresh.length){ const ns4=await ctx.update(DG_KEY, s4=>{ const cur=norm(s4);
             fresh.forEach(it=>{ const dk=dexItemKey(it);
               cur.dex.equip[dk]=Math.max(cur.dex.equip[dk]==null?-1:cur.dex.equip[dk], it.rar); });
             return cur; });
@@ -1351,10 +1407,11 @@ const dungeonGame = {
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; pendGold=0; pendExp=0; pendKills=0; render();
-      if(st.stage!==prevStage && st.stage>lastAnimStage) showStageAnim(prevStage,st.stage,false);
+      if(st.stage!==prevStage){ syncPartyStage(st.stage);
+        if(st.stage>lastAnimStage) showStageAnim(prevStage,st.stage,false); }
     }
     async function mutate(fn, msg){
-      const ns = await ctx.update("dungeon", s=>{ const cur=norm(s);
+      const ns = await ctx.update(DG_KEY, s=>{ const cur=norm(s);
         const r=fn(cur); if(r===false) return undefined;
         return cur; });
       if(ns){ st=norm(ns); if(msg)ctx.toast(msg); }
@@ -1382,6 +1439,8 @@ const dungeonGame = {
       const openStage=el.querySelector("[data-openstage]");
       if(openStage)openStage.addEventListener("pointerdown",e=>e.stopPropagation());
       if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; SFX.tap&&SFX.tap(); render(); });
+      const tg=el.querySelector("[data-together]");
+      if(tg)tg.addEventListener("click",e=>{ e.stopPropagation(); SFX.tap&&SFX.tap(); toggleTogether(); });
       el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
         const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
@@ -1389,15 +1448,17 @@ const dungeonGame = {
         pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; SFX.tap&&SFX.tap(); render(); }));
       const goStage=async target=>{ stagePick=false; SFX.select&&SFX.select();
-        const dest=Math.max(1,Math.min(st.maxStage||st.stage,target));
+        const dest=Math.max(1,Math.min(togetherCap(),target)); // 未解鎖不能去高關
+        if(target>dest) ctx.toast(`🔒 ${target} 關還沒解鎖，只能到 ${dest} 關`);
         if(dest!==st.stage){ showStageAnim(st.stage,dest,true);
           await new Promise(r=>setTimeout(r,850)); if(!alive) return; }
         await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
           cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
           cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
-          "移動到 "+Math.max(1,Math.min(st.maxStage||st.stage,target))+" 關 🗼"); };
+          "移動到 "+dest+" 關 🗼");
+        await syncPartyStage(dest); };
       el.querySelectorAll("[data-gostage]").forEach(b=>b.addEventListener("click",()=>goStage(pickStage||st.stage)));
-      el.querySelectorAll("[data-gomax]").forEach(b=>b.addEventListener("click",()=>goStage(st.maxStage||st.stage)));
+      el.querySelectorAll("[data-gomax]").forEach(b=>b.addEventListener("click",()=>goStage(togetherCap())));
       el.querySelectorAll("[data-slotfilter]").forEach(b=>b.addEventListener("click",()=>{
         equipFilter=b.dataset.slotfilter; SFX.tap&&SFX.tap(); render();
         const h=el.querySelector(".dgFilterRow"); if(h) h.scrollIntoView({block:"nearest"}); }));
@@ -1460,7 +1521,7 @@ const dungeonGame = {
         if(summoning) return; summoning=true;
         const mode=b.dataset.summon, n=mode==="10"?10:1;
         let results=null, failMsg="";
-        const ns=await ctx.update("dungeon", s2=>{ const cur=norm(s2);
+        const ns=await ctx.update(DG_KEY, s2=>{ const cur=norm(s2);
           if(mode==="free"){ if(cur.summonDay===dayKey()){ failMsg="今天免費抽用過了，明天再來 🌙"; return undefined; }
             cur.summonDay=dayKey(); }
           else { if(cur.tickets<n){ failMsg=`召喚券不夠，還差 ${n-cur.tickets} 張 🎟️`; return undefined; }
@@ -1504,14 +1565,34 @@ const dungeonGame = {
           cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
         if(ok){ ctx.toast(`任務獎勵：${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); SFX.coin&&SFX.coin(); } }));
     }
-    let off=null;
+    let off=null, offParty=null, offPartner=null, offBc=null;
     function startGame(){
-      off=ctx.onState("dungeon",s=>{ if(s&&!settling){ st=norm(s); loaded=true; render(); } });
-      ctx.getState("dungeon").then(async r=>{
-        if(r&&r.state) st=norm(r.state);
+      off=ctx.onState(DG_KEY,s=>{ if(s&&!settling){ st=norm(s); loaded=true; render(); } });
+      offParty=ctx.onState(PARTY_KEY,s=>{ party=s||null; if(loaded){ applyParty(); render(); } });
+      const p0=partner();
+      if(p0) offPartner=ctx.onState("dungeon:"+p0.user_id,s=>{ if(s){ partnerSt=norm(s); if(loaded)render(); } });
+      if(ctx.onBroadcast) offBc=ctx.onBroadcast(p=>{ if(p&&p.g==="dungeon"&&p.k==="pos"){
+        const first=!partnerPos; partnerPos=p;
+        if(first&&loaded&&tab==="battle") render(); } }); // 雙貓同步顯示
+      (async()=>{
+        try{
+          const r=await ctx.getState(DG_KEY);
+          if(r&&r.state) st=norm(r.state);
+          else { // 遷移：舊版共用進度複製成我的個人進度，之後雙人分開
+            const old=await ctx.getState("dungeon").catch(()=>null);
+            if(old&&old.state){ const ns=await ctx.update(DG_KEY,cur=>cur||old.state);
+              if(ns) st=norm(ns); }
+          }
+          const pr=await ctx.getState(PARTY_KEY).catch(()=>null); if(pr&&pr.state)party=pr.state;
+          if(p0){ const ps=await ctx.getState("dungeon:"+p0.user_id).catch(()=>null);
+            if(ps&&ps.state)partnerSt=norm(ps.state); }
+        }catch(e){}
         loaded=true; render();
-        await settle("enter");               // 進遊戲先結算離線收益（L）
-      }).catch(()=>{ loaded=true; render(); });
+        await applyParty();
+        await settle("enter");               // 進遊戲先結算離線收益（各自進度）
+        broadcastPos();
+      })();
+      every(broadcastPos, 900); // 雙貓位置同步（約每秒）
       every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850);
       every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
       every(tickHudGain, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
@@ -1537,7 +1618,8 @@ const dungeonGame = {
       if(rafId)cancelAnimationFrame(rafId); rafId=0;
       timers.forEach(clearTimeout); timers.clear();
       ivs.forEach(clearInterval); ivs.clear();
-      off&&off(); cleanup&&cleanup(); settle("leave"); };
+      off&&off(); offParty&&offParty(); offPartner&&offPartner(); offBc&&offBc();
+      cleanup&&cleanup(); settle("leave"); };
     dungeonGame._stop=stop;
     return stop;
   }
