@@ -86,8 +86,10 @@ App.registerGame({
     const ownedN = id => { const o=st.owned[id]; return o?Math.max(0,o.n|0):0; };
     const shinyN = id => { const o=st.owned[id]; return o?Math.max(0,o.shiny|0):0; };
     const normalN = id => Math.max(0,ownedN(id)-shinyN(id)); // 一般卡與閃卡分開算數量（owned.n 是總數，扣掉閃卡才是一般卡）
-    const gotKinds = () => CARDS.filter(c=>ownedN(c.id)>0).length;
+    const normalKinds = () => CARDS.filter(c=>normalN(c.id)>0).length;
     const shinyKinds = () => CARDS.filter(c=>shinyN(c.id)>0).length;
+    // 圖鑑數量含閃卡：一般卡與閃卡是分開的兩版，總數＝40 種×2 版（例：一般集滿 40＋閃卡 9＝49/80）
+    const bookGot = () => normalKinds()+shinyKinds(), bookTotal = CARDS.length*2;
     const freeLeft = () => st.lastFree !== dayKey();
 
     function cardHtml(c, o){
@@ -123,11 +125,11 @@ App.registerGame({
         if(shinyN(c.id)>0) list.push({c,shiny:true});
       });
       el.innerHTML = `<div class="cgWrap">
-        <div class="cgHead"><div><h3>🃏 喵喵抽卡</h3><p>收藏 ${gotKinds()}／${CARDS.length} 種・閃卡 ${shinyKinds()} 種・共抽 ${st.total} 張</p></div>
+        <div class="cgHead"><div><h3>🃏 喵喵抽卡</h3><p>收藏 ${bookGot()}／${bookTotal}（一般 ${normalKinds()}／${CARDS.length}・閃卡 ${shinyKinds()}／${CARDS.length}）・共抽 ${st.total} 張</p></div>
           <div class="cgCoins">🪙 <b>${petLoaded?coins:"…"}</b><small>貓幣</small></div></div>
         <div class="cgTabs">
           <button class="${tab==="draw"?"on":""}" data-tab="draw">抽卡</button>
-          <button class="${tab==="book"?"on":""}" data-tab="book">圖鑑 ${gotKinds()}/${CARDS.length}</button>
+          <button class="${tab==="book"?"on":""}" data-tab="book">圖鑑 ${bookGot()}/${bookTotal}</button>
         </div>
         ${tab==="draw"?`
         <div class="cgPack${busy?" shaking":""}"><div class="cgPackCard">${ctx.sprite("orange","happy",{hat:"santa"})}</div>

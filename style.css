@@ -5911,24 +5911,24 @@ body:has(.careModal){overflow:hidden}
 .cgWrap{padding:12px 12px 28px;max-width:640px;margin:0 auto}
 .cgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .cgHead h3{margin:2px 0 4px;font-size:22px}
-.cgHead p{margin:0;color:var(--muted,#7a5a52);font-size:13px;line-height:1.5}
+.cgHead p{margin:0;color:var(--muted,#7a5a52);font-size:13px;line-height:1.5;font-weight:700}
 .cgCoins{background:var(--card,#fff);border:2px solid #ecd9ae;border-radius:14px;padding:8px 12px;text-align:center;min-width:78px}
 .cgCoins b{font-size:18px}.cgCoins small{display:block;color:var(--muted,#7a5a52);font-size:11px}
 .cgTabs,.cgFilters{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
 .cgTabs button,.cgFilters button{flex:1;padding:10px 8px;border-radius:12px;border:2px solid #e8d8c8;background:var(--card,#fff);font:inherit;font-weight:700;cursor:pointer;color:inherit}
 .cgFilters button{flex:0 1 auto;padding:7px 13px}
-.cgTabs button.on,.cgFilters button.on{border-color:#f2b84b;background:#fff6df}
-.cgPack{display:flex;gap:14px;align-items:center;background:linear-gradient(150deg,#fff3f8,#fff8e6 55%,#eaf6ff);border:3px solid #5a3b2e;border-radius:20px;padding:16px;box-shadow:0 4px 0 rgba(90,59,46,.25)}
+.cgTabs button.on,.cgFilters button.on{border-color:#f2b84b;background:#fff6df;color:#5a3b2e}
+.cgPack{color:#5a3b2e;display:flex;gap:14px;align-items:center;background:linear-gradient(150deg,#fff3f8,#fff8e6 55%,#eaf6ff);border:3px solid #5a3b2e;border-radius:20px;padding:16px;box-shadow:0 4px 0 rgba(90,59,46,.25)}
 .cgPack.shaking{animation:cgShake .45s ease-in-out infinite}
 @keyframes cgShake{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.2deg) translateY(-2px)}}
 .cgPackCard{width:104px;flex:0 0 104px;background:#fff;border:3px solid #f2b84b;border-radius:14px;padding:8px}
 .cgPackCard svg{width:100%;height:auto;display:block}
-.cgPackTxt b{font-size:17px}.cgPackTxt span{display:block;margin-top:6px;font-size:13px;line-height:1.65;color:#6b4a3a}
+.cgPackTxt b{font-size:17px;color:#5a3b2e}.cgPackTxt span{display:block;margin-top:6px;font-size:13px;line-height:1.65;color:#6b4a3a}
 .cgBtns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0 6px}
 .cgBtns .gold{grid-column:1/-1;background:linear-gradient(180deg,#ffd36b,#ffb020);color:#5a3b2e}
 .cgDraw{padding:13px 8px;font-size:15px}
 .cgDraw:disabled{opacity:.45}
-.cgNote{font-size:12.5px;color:var(--muted,#7a5a52);line-height:1.65;text-align:center}
+.cgNote{font-size:12.5px;color:var(--muted,#7a5a52);line-height:1.65;text-align:center;font-weight:700}
 .cgGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (min-width:560px){.cgGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .cgCard{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;aspect-ratio:3/4.15;padding:8px 6px;border:3px solid var(--cgc);border-radius:15px;background:var(--cgbg);font:inherit;color:#4a3428;cursor:pointer;box-shadow:0 3px 0 rgba(90,59,46,.22);--mx:50%;--my:50%}
@@ -6050,6 +6050,12 @@ body:has(.careModal){overflow:hidden}
 .cgChatCap{text-align:center;line-height:1.35;color:var(--ink,#4a3428)}
 .cgChatCap b{display:block;font-size:13.5px}
 .cgChatCap small{display:block;font-size:11.5px;color:var(--muted,#8a6a58)}
+/* 夜間主題字色：深底說明字提亮、固定淺底（卡包/選中分頁）用深字，避免白字貼淺底看不清 */
+body[data-theme="night"] :is(.cgHead p,.cgNote,.cgEmpty,.cgCoins small){color:#c9cffc}
+body[data-theme="night"] :is(.cgPack,.cgPackTxt b,.cgTabs button.on,.cgFilters button.on){color:#5a3b2e}
+body[data-theme="night"] .cgPackTxt span{color:#6b4a3a}
+body[data-theme="night"] .cgReveal.hasHolo h4{color:#ffb36b}
+body[data-theme="night"] .cgLock p{color:#c9cffc!important}
 @media (prefers-reduced-motion:reduce){.cgHolo,.cgSparkle,.cgSheen,.cgPack.shaking,.cgFlip,.cgReveal.hasHolo::before,.cgViewer.hasHolo::before{animation:none}}
 /* 強烈抽卡特效：全屏蓄力→依稀有度爆發（放射光/擴散圈/粒子/閃光/震屏感） */
 .cgSummon{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;background:radial-gradient(circle at 50% 46%,rgba(80,50,140,.88),rgba(12,8,36,.97) 68%);--sum:#4a9fd8;--sum2:#bfe6ff}
