@@ -1,4 +1,4 @@
-// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋賽季＋L 放置），不用切換英雄、沒有英雄收集。升級用金幣（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
+// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋賽季＋L 放置），不用切換英雄、沒有英雄收集。經驗與金幣分開：打怪經驗升等級，金幣只拿來訓練/強化（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
 // 英雄就是玩家自己的貓（ctx.me.cat，各人看到自己的貓）；進度小窩共用一份（game_state「dungeon」）。
 // 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
@@ -9,7 +9,7 @@ const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0b
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 
-const LV_MAX = 60;                 // 滿級 60，升級花金幣（沒有巔峰等級）
+const LV_MAX = 60;                 // 滿級 60，打怪經驗升級（金幣只訓練/強化，沒有巔峰等級）
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
 const INV_MAX = 60;
 // C 裝備詞綴：白／藍／黃／傳奇橘／套裝綠
@@ -33,7 +33,7 @@ const PREFIX = ["","魔力","黃金","傳奇","套裝"];
 // 詞綴表：[key, 名稱, 每 ilvl 基礎值, 顯示格式]；數值隨裝備等級放大
 const AFFIX = [
   ["atk","攻擊",.55,"+"],["hp","生命",3.2,"+"],["crit","暴擊率",.045,"%"],["critd","暴擊傷害",.16,"%"],
-  ["spd","攻擊速度",.05,"%"],["gold","金幣加成",.09,"%"],["exp","金幣加成",.07,"%"],["luck","掉寶幸運",.08,"%"], // exp 是舊詞綴 key，改算金幣加成（升級用金幣）
+  ["spd","攻擊速度",.05,"%"],["gold","金幣加成",.09,"%"],["exp","經驗加成",.07,"%"],["luck","掉寶幸運",.08,"%"], // exp 是舊詞綴 key，改算金幣加成（升級用金幣）
 ];
 const AFF_BY = Object.fromEntries(AFFIX.map(a=>[a[0],a]));
 const ZONES = ["霧墓原野","枯骨小徑","幽暗礦坑","血月沼澤","沉沒神殿","熔火洞窟","霜凍墓穴","影蛛巢穴","雷霆峽谷","亡者王座",
@@ -133,10 +133,10 @@ function monsterSvg(kind){
   return `<svg viewBox="0 0 100 100" aria-hidden="true" style="transform:scale(${sc})"><ellipse cx="50" cy="94" rx="30" ry="6" fill="#000" opacity=".28"/>${bodies[kk]}</svg>`;
 }
 const zoneName = z => ZONES[(z-1)%ZONES.length] + (z>ZONES.length ? "・"+(Math.floor((z-1)/ZONES.length)+1)+"週目" : "");
-const zoneLvReq = z => Math.min(LV_MAX, 1+(z-1)*3);          // 第 z 區建議等級
-const levelCost = lv => lv>=LV_MAX ? Infinity : Math.round(90*Math.pow(lv,1.85)); // 升級用金幣：Lv10 約 6.4k、Lv30 約 4.9 萬、Lv50 約 12.5 萬（約放置 10 分鐘一級）
-const affordLevels = st => { let n=0,g=st.gold,lv=st.lv; while(lv<LV_MAX && g>=levelCost(lv)){ g-=levelCost(lv); lv++; n++; } return n; };
-// 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣升級（x1/x10/x100/MAX）
+const zoneLvReq = z => Math.min(LV_MAX, 1+(z-1)*2);          // 第 z 區建議等級（舊 *3 在 5 區要 Lv16 才進 6 區、卡太久，改 *2）
+const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
+const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
+// 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
 const TRAIN_STATS = {
   atk:{n:"攻擊力提升", icon:"🗡️", pct:true}, hp:{n:"體力提升", icon:"❤️", pct:true},
   hit:{n:"命中", icon:"🎯", pct:false}, spd:{n:"攻擊速度", icon:"💨", pct:true},
@@ -211,7 +211,7 @@ function norm(st){
   if(st.train && typeof st.train==="object") TRAIN_STAGES.forEach((sg,i)=>{
     Object.keys(sg.stats).forEach(k=>{ const v=Math.max(0,Math.min(sg.cap, st.train[trainKey(i+1,k)]|0));
       if(v) train[trainKey(i+1,k)]=v; }); });
-  return { v:5, train, lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
+  return { v:6, train, exp:Math.max(0,Math.floor(+st.exp||0)), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
     gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund, zone:Math.max(1,st.zone|0||1), maxZone:Math.max(1,st.maxZone|0||1),
     kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0), seasonLegend:Math.max(0,st.seasonLegend|0),
     equip, inv:inv.slice(0,INV_MAX),
@@ -233,19 +233,19 @@ function itemName(it){
 }
 function statsOf(st){
   // 自己的貓：基礎攻擊/生命隨狩獵等級成長，再加身上裝備
-  let atk=16+st.lv*8, hp=140+st.lv*55, crit=5, critd=50, spd=0, gold=0, luck=0;
+  let atk=16+st.lv*8, hp=140+st.lv*55, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
   SLOTS.forEach(sl=>{ const it=st.equip[sl.k]; if(!it)return;
     if(sl.k==="weapon")atk+=it.base; else hp+=it.base;
     it.aff.forEach(([k,v])=>{ if(k==="atk")atk+=v; else if(k==="hp")hp+=v; else if(k==="crit")crit+=v;
       else if(k==="critd")critd+=v; else if(k==="spd")spd+=v; else if(k==="gold")gold+=v;
-      else if(k==="exp")gold+=v; else if(k==="luck")luck+=v; }); }); // 舊經驗詞綴改算金幣加成
+      else if(k==="exp")exp+=v; else if(k==="luck")luck+=v; }); }); // 經驗詞綴只加經驗，不加金幣
   const tb=trainBonus(st); // 訓練加成：攻擊/體力 %、命中轉攻擊、攻速/暴擊/暴傷/金幣/幸運直接加
   atk*=1+tb.atk/100+tb.hit*.0005; hp*=1+tb.hp/100;
   crit+=tb.crit; critd+=tb.critd; spd+=tb.spd; gold+=tb.gold; luck+=tb.luck;
   crit = Math.min(75,crit);
   const dps = atk*(1+spd/100)*(1+crit/100*critd/100);
   return { atk:Math.round(atk), hp:Math.round(hp), crit:+crit.toFixed(1), critd:Math.round(critd),
-    spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck), hit:Math.round(tb.hit),
+    spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck), exp:Math.round(exp), hit:Math.round(tb.hit),
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6) };
 }
 // 怪物強度隨區數成長；擊殺時間 = 怪血量 / DPS（放置自動打，不用操作）
@@ -285,10 +285,10 @@ function rollItem(st, rng){
   }
   return { id:"i"+Date.now().toString(36)+Math.floor(rng()*1e6).toString(36), slot, rar, ilvl, base, aff, seed:(rng()*1e9)|0 };
 }
-// 放置結算（前端備援版；伺服器版同規則）：依經過秒數算擊殺、金幣、掉落，全部套進 st（升級另外花金幣）
+// 放置結算（前端備援版；伺服器版同規則）：依經過秒數算擊殺、經驗、金幣、掉落，經驗滿自動升級
 function settleLocal(st, seconds){
   const sec = Math.max(0, Math.min(OFFLINE_CAP, Math.floor(seconds)));
-  const out = { sec, kills:0, gold:0, items:[], autoGold:0 };
+  const out = { sec, kills:0, gold:0, exp:0, levels:0, items:[], autoGold:0 };
   if(sec<3) return out;
   const ks = killSeconds(st);
   const kbd = killsBeforeDeath(st, st.zone);
@@ -298,6 +298,7 @@ function settleLocal(st, seconds){
   if(out.kills<=0) return out;
   const s = statsOf(st);
   out.gold = Math.round(out.kills * monGold(st.zone) * (1+s.gold/100));
+  out.exp = Math.round(out.kills * monExp(st.zone) * (1+s.exp/100));
   // 掉落：每隻怪約 6% 掉裝備，離線一次最多帶回 12 件（挑稀有度高的留）
   const drops = [];
   const expect = out.kills*.06;
@@ -311,6 +312,9 @@ function settleLocal(st, seconds){
 }
 function applySettle(st, out){
   st.kills += out.kills; st.gold += out.gold;
+  st.exp = (st.exp||0) + (out.exp||0); out.levels = 0;
+  while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels++; }
+  if(st.lv>=LV_MAX) st.exp = 0;
   out.items.forEach(it=>{
     st.loot++;
     if(st.autoSalvage>=0 && it.rar<=st.autoSalvage){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
@@ -671,7 +675,7 @@ const dungeonGame = {
     function render(){
       if(!alive) return;
       const s=statsOf(st), ks=killSeconds(st);
-      const expPct = st.lv<LV_MAX ? Math.min(100, st.gold/levelCost(st.lv)*100) : 100; // 金幣進度條：滿了就能升級
+      const expPct = st.lv<LV_MAX ? Math.min(100,(st.exp||0)/expNeed(st.lv)*100) : 100;
       let body="";
       if(tab==="battle"){
         seasonTouch(st); ensureWorld();
@@ -695,7 +699,7 @@ const dungeonGame = {
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
-              <div><b>${esc(myName())}</b><small>Lv.${st.lv}</small>
+              <div><b>${esc(myName())}</b><small>Lv.${st.lv}${st.lv<LV_MAX?`・⭐ ${fmt(st.exp||0)}/${fmt(expNeed(st.lv))}`:"・滿級"}</small>
               <div class="dgHudExp"><i style="width:${expPct}%"></i></div>
               <div class="dgHudPower">⚔️ 戰力 <b>${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div>
@@ -752,7 +756,6 @@ const dungeonGame = {
           ${inv.length?inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true})).join("")
             :`<p class="dgHint">${st.inv.length?"這個篩選下沒有裝備，換個部位看看 🐾":"背包空空的，回去放置打怪就會掉裝備 🗡️"}</p>`}`;
       } else if(tab==="more"){
-        const cost = levelCost(st.lv), afford = affordLevels(st);
         // 訓練階段：預設停在目前可練的最高階段，可用左右箭頭回看已解鎖階段
         let curStage=1; TRAIN_STAGES.forEach((sg,i)=>{ if(trainUnlocked(st,i+1)) curStage=i+1; });
         if(!trainStageView || !trainUnlocked(st,trainStageView)) trainStageView=curStage;
@@ -781,20 +784,15 @@ const dungeonGame = {
             <p class="dgTrainHint">${tStage>=TRAIN_STAGES.length && trainStageDone(st,tStage)
               ? "全部階段都練滿了，太強了 👑"
               : nextLocked ? `把第${tStage}階段全部練滿（每項 ${fmt(sg.cap)}），就解鎖第${tStage+1}階段。`
-              : "花金幣訓練，攻擊、體力、命中、攻速、暴擊都會變強。"}</p>
+              : "金幣只拿來訓練，攻擊、體力、命中、攻速、暴擊都會變強；等級靠打怪經驗升。"}</p>
           </div>
           <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">⚔️ 攻擊數值</h4>
           <div class="dgStats dgStatsPage">
             <span>⚔️ 攻擊 ${fmt(s.atk)}</span><span>❤️ 生命 ${fmt(s.hp)}</span><span>💥 DPS ${fmt(s.dps)}</span>
             <span>🎯 命中 +${fmt(s.hit)}</span><span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
-            <span>✨ 戰力 ${fmt(s.power)}</span>
+            <span>⭐ 經驗加成 +${s.exp}%</span><span>✨ 戰力 ${fmt(s.power)}</span>
           </div></div>
-          <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">🪙 金幣升級 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</h4>
-          <p class="dgHint">${st.lv>=LV_MAX?`已滿級 ${LV_MAX}，金幣可以拿去訓練和強化裝備。`:`打怪賺金幣，花金幣升級。下一級需要 <b>${fmt(cost)} 金</b>，你有 ${fmt(st.gold)} 金${afford?`，現在可以連升 ${afford} 級`:"，還差 "+fmt(cost-st.gold)+" 金"}。升級後裝備掉落等級也會跟著變高。`}</p>
-          <div class="dgLevelBtns">
-            <button id="dgLevelUp" class="primary" ${afford?"":"disabled"}>⬆️ 升級 Lv.${st.lv} → ${Math.min(LV_MAX,st.lv+1)}・${st.lv>=LV_MAX?"滿級":fmt(cost)+" 金"}</button>
-            <button id="dgLevelUpAll" ${afford>1?"":"disabled"}>✨ 一鍵連升${afford>1?" "+afford+" 級":""}</button>
-          </div></div>` + seasonHtml();
+` + seasonHtml();
       }
       function seasonHtml(){
         seasonTouch(st);
@@ -804,7 +802,7 @@ const dungeonGame = {
             return `<div class="dgTask"><div><b>${esc(t.n)}</b><small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.pts} 點＋${fmt(t.gold)} 金</small>
               <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
               <button data-claim="${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
-          <p class="dgHint">稱號：${SEASON_TITLES.map(([p,n])=>`${p}點「${n}」`).join("・")}</p></div>`;
+</div>`;
       }
       const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}
@@ -814,8 +812,8 @@ const dungeonGame = {
         : `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
           <p>狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p></div>
-          <div class="dgGold">🪙 <b>${fmt(st.gold)}</b><small>金幣</small></div></div>
-        <div class="dgExp"><i style="width:${expPct}%"></i><span>${st.lv<LV_MAX?`🪙 金幣 ${fmt(st.gold)}／升級需要 ${fmt(levelCost(st.lv))}`:"已滿級"}</span></div>
+          <div class="dgGold">🪙 <b>${fmt(st.gold)}</b><small>金幣（訓練用）</small></div></div>
+        <div class="dgExp"><i style="width:${expPct}%"></i><span>${st.lv<LV_MAX?`⭐ 經驗 ${fmt(st.exp||0)}／${fmt(expNeed(st.lv))}（打怪升級）`:"已滿級"}</span></div>
         ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
       </div>`;
       bind();
@@ -833,7 +831,7 @@ const dungeonGame = {
           <p class="dgWoodSub">${esc(myName())} 狩獵了 ${dur}</p>
           <div class="dgRewardGrid">
             ${tile("🪙","金幣","+"+fmt((out.gold||0)+(out.autoGold||0)), out.autoGold?`含自動分解 +${fmt(out.autoGold)}`:"")}
-            ${tile("⬆️","等級","Lv."+st.lv, affordLevels(st)?`金幣夠升 ${affordLevels(st)} 級`:"去升級頁花金幣升級")}
+            ${tile("⬆️","等級","Lv."+st.lv, (out.levels?`升了 ${out.levels} 級・`:"")+"⭐ 經驗 +"+fmt(out.exp||0))}
             ${tile("⚔️","擊殺",fmt(out.kills||0),"隻怪物")}
             ${tile("🎒","裝備",items.length+" 件", best?`${RAR[best.rar].n}「${esc(itemName(best))}」`:"")}
           </div>
@@ -859,7 +857,7 @@ const dungeonGame = {
           const ns = await ctx.update("dungeon", s=>{
             const cur=norm(s); const now=Date.now();
             if(cur.ops.includes(op)) return undefined;
-            if(!cur.lastSettle){ cur.lastSettle=now; cur.ops=cur.ops.concat(op).slice(-24); out={sec:0,kills:0,gold:0,items:[],autoGold:0}; return cur; }
+            if(!cur.lastSettle){ cur.lastSettle=now; cur.ops=cur.ops.concat(op).slice(-24); out={sec:0,kills:0,gold:0,exp:0,levels:0,items:[],autoGold:0}; return cur; }
             const sec=(now-cur.lastSettle)/1000;
             out=settleLocal(cur,sec);
             cur.lastSettle = sec>OFFLINE_CAP ? now : cur.lastSettle + Math.floor(Math.min(sec,OFFLINE_CAP))*1000;
@@ -871,6 +869,19 @@ const dungeonGame = {
           });
           if(ns) st=norm(ns);
           done=out;
+        }
+        // SQL 160 還沒部署時，舊伺服器結算不給經驗：前端依擊殺數補經驗/升級/進關，不用等部署
+        if(done && done.kills>0 && done.exp==null){
+          const gainExp = Math.round(done.kills * monExp(st.zone) * (1+statsOf(st).exp/100));
+          let gainedLv = 0;
+          const ns2 = await ctx.update("dungeon", s2=>{ const cur=norm(s2);
+            cur.exp=(cur.exp||0)+gainExp;
+            while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
+            if(cur.lv>=LV_MAX) cur.exp=0;
+            while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); }
+            return cur; });
+          if(ns2) st=norm(ns2);
+          done.exp=gainExp; done.levels=gainedLv;
         }
         if(done && done.kills>0){
           if(done.sec>=60) lastReport=done; // 不滿 1 分鐘不跳（不要「放置 0 分鐘」）
@@ -937,14 +948,6 @@ const dungeonGame = {
         ctx.toast(v<0?"自動分解已關閉":n?`已自動分解 ${n} 件${RAR[v].n}以下裝備，+${fmt(gold)} 金 🪙`
           :`自動分解開啟：${RAR[v].n}以下新掉落會自動分解（背包目前沒有）`);
         if(n) SFX.coin&&SFX.coin(); });
-      const doLevelUp=async(all)=>{
-        let gained=0;
-        await mutate(cur=>{ while(cur.lv<LV_MAX && cur.gold>=levelCost(cur.lv)){
-            cur.gold-=levelCost(cur.lv); cur.lv++; gained++; if(!all)break; }
-          if(!gained)return false;
-          while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); } });
-        if(gained){ ctx.burst&&ctx.burst(); ctx.toast(`升級了！Lv.${st.lv} 🎉`); } // 升等不要音效，只放視覺慶祝
-        else ctx.toast(st.lv>=LV_MAX?"已滿級 👑":`金幣不夠，還差 ${fmt(levelCost(st.lv)-st.gold)} 金 🪙`); };
       el.querySelectorAll("[data-trainmult]").forEach(b=>b.addEventListener("click",()=>{
         trainMult=+b.dataset.trainmult; SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-trainstage]").forEach(b=>b.addEventListener("click",()=>{
@@ -960,11 +963,6 @@ const dungeonGame = {
           while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); } });
         if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmt(spent)} 金 🪙`); SFX.coin&&SFX.coin(); }
         else ctx.toast("金幣不夠訓練 🪙"); }));
-      const lvBtn=el.querySelector("#dgLevelUp");
-      if(lvBtn)lvBtn.addEventListener("click",()=>doLevelUp(false));
-      const lvAllBtn=el.querySelector("#dgLevelUpAll");
-      if(lvAllBtn)lvAllBtn.addEventListener("click",()=>doLevelUp(true));
-
       el.querySelectorAll("[data-claim]").forEach(b=>b.addEventListener("click",async()=>{
         const t=SEASON_TASKS.find(x=>x.k===b.dataset.claim); if(!t)return;
         await mutate(cur=>{ seasonTouch(cur);
