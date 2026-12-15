@@ -55,6 +55,7 @@ const CARDS = [
   ["u03","雪之女王・蜜糖金","UR","qn6","happy",null,"隱藏"],
 ].map(a=>({id:a[0],name:a[1],rar:a[2],cat:a[3],face:a[4],hat:a[5],series:a[6]}));
 const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
+const CARD_IDX = Object.fromEntries(CARDS.map((c,i)=>[c.id,i])); // 圖鑑同稀有度內的固定順序
 const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR"), UR:CARDS.filter(c=>c.rar==="UR") };
 const COST1 = 10, COST10 = 90, PITY_MAX = 120; // SSR 保底：第 120 抽必出 SSR（連續 119 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算）
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店密碼，不明文存放）
@@ -126,15 +127,19 @@ App.registerGame({
       </button>`;
     }
     const RAR_ORDER={N:0,R:1,SR:2,SSR:3,UR:4};
-    const bestOf = cards => cards.reduce((b,x)=>!b||RAR_ORDER[x.rar]>RAR_ORDER[b.rar]||(x.shiny&&!b.shiny)?x:b,null);
+    const bestOf = cards => cards.reduce((b,x)=>!b||RAR_ORDER[x.rar]>RAR_ORDER[b.rar]||(RAR_ORDER[x.rar]===RAR_ORDER[b.rar]&&x.shiny&&!b.shiny)?x:b,null); // 稀有度優先，閃卡只分同級（UR 永遠最優先）
     function summonHtml(){
       if(!summon) return "";
-      const burst=summon.phase==="burst", rar=burst?summon.rar:"R", shiny=burst&&summon.shiny;
-      const label=!burst?"✨ 抽卡中… ✨":shiny?"🌈 閃卡出現！！":rar==="UR"?"🖤 UR 隱藏卡出現！！！":rar==="SSR"?"👑 SSR 出現！！":rar==="SR"?"💜 SR 出現！":rar==="R"?"💙 R 出現":"抽到了！";
-      const parts=Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${120+(i%7)*34}px;--dl:${(i%9)*45}ms;--sz:${5+(i%4)*3}px"></i>`).join("");
-      return `<div class="cgSummon ${burst?"burst":"charging"} rar${rar}${shiny?" shiny":""}" aria-live="polite">
-        <div class="cgSummonRays"></div><div class="cgSummonRing r1"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>
+      const burst=summon.phase==="burst", rar=burst?summon.rar:"R", shiny=burst&&summon.shiny, ur=burst&&rar==="UR";
+      // UR 最炫、優先級最高：UR 閃卡也不被一般閃卡特效蓋掉，黑金＋彩虹一起爆
+      const label=!burst?"✨ 抽卡中… ✨":ur?(shiny?"🖤 UR 閃卡降臨！！！":"👑 UR 隱藏卡降臨！！！"):shiny?"🌈 閃卡出現！！":rar==="SSR"?"👑 SSR 出現！！":rar==="SR"?"💜 SR 出現！":rar==="R"?"💙 R 出現":"抽到了！";
+      const pn=ur?96:42;
+      const parts=Array.from({length:pn},(_,i)=>`<i style="--a:${(i*360/pn).toFixed(1)}deg;--d:${ur?150+(i%9)*42:120+(i%7)*34}px;--dl:${(i%12)*(ur?55:45)}ms;--sz:${ur?6+(i%5)*3:5+(i%4)*3}px"></i>`).join("");
+      return `<div class="cgSummon ${burst?"burst":"charging"} rar${rar}${shiny?" shiny":""}${ur?" urFx":""}" aria-live="polite">
+        <div class="cgSummonRays"></div>${ur?`<div class="cgSummonRays cgUrRays2"></div><div class="cgUrEclipse"></div><div class="cgUrBig" aria-hidden="true">UR</div>`:""}
+        <div class="cgSummonRing r1"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>${ur?`<div class="cgSummonRing r4"></div><div class="cgSummonRing r5"></div>`:""}
         <div class="cgSummonParts">${parts}</div>
+        ${ur?`<div class="cgUrCrowns" aria-hidden="true"><span>👑</span><span>🖤</span><span>✨</span><span>👑</span><span>⭐</span><span>🖤</span></div>`:""}
         <div class="cgSummonCard">${ctx.sprite("orange","happy",{hat:"santa"})}<span>？</span></div>
         <div class="cgSummonTxt">${label}</div><div class="cgSummonFlash"></div></div>`;
     }
@@ -149,6 +154,9 @@ App.registerGame({
         if(normalN(c.id)>0||ownedN(c.id)===0) list.push({c,shiny:false});
         if(shinyN(c.id)>0) list.push({c,shiny:true});
       });
+      // 圖鑑排序排好：UR→SSR→SR→R→N 由稀有到普通，同稀有度照卡表固定順序，
+      // 同一種卡一般卡在前、閃卡緊跟在後並排（篩選閃卡/單一稀有度時也照這個順序）
+      list.sort((a,b)=>RAR_ORDER[b.c.rar]-RAR_ORDER[a.c.rar]||CARD_IDX[a.c.id]-CARD_IDX[b.c.id]||(a.shiny?1:0)-(b.shiny?1:0));
       el.innerHTML = `<div class="cgWrap">
         <div class="cgHead"><div><h3>🃏 喵喵抽卡</h3><p>收藏 ${bookGot()}／${bookTotal}（一般 ${normalKinds()}／${CARDS.length}・閃卡 ${shinyKinds()}／${CARDS.length}）・共抽 ${st.total} 張</p></div>
           <div class="cgCoins">🪙 <b>${petLoaded?coins:"…"}</b><small>貓幣</small></div></div>
@@ -165,13 +173,13 @@ App.registerGame({
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
         <p class="cgNote">👑 保底說明：連續 119 抽沒出 SSR 或 UR，第 120 抽必出 SSR；抽到 SSR 或 UR 後重新計算，十連也逐張計算、免費抽也算。<br>收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
-        ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":bestOf(reveal).rar==="UR"?"🖤 UR 隱藏卡出現！！！":bestOf(reveal).rar==="SSR"?"👑 SSR 出現！！":"抽到了！"}</h4>
+        ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${bestOf(reveal).rar==="UR"?(reveal.some(x=>x.rar==="UR"&&x.shiny)?"🖤🌈 UR 閃卡降臨！！！！":"🖤👑 UR 隱藏卡降臨！！！！"):reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":bestOf(reveal).rar==="SSR"?"👑 SSR 出現！！":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.isNew?"🆕 NEW ":""}${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
         <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["UR","UR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
         <div class="cgGrid">${list.length?list.map(x=>cardHtml(x.c,{shiny:x.shiny})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
-        <p class="cgNote">一般卡與閃卡分開顯示，同一種卡兩版都有會並排兩張。點卡片獨立檢視：拖曳轉動、雙指放大，也可發送至聊天室；閃卡全息膜光會跟著跑。</p>`}
+        <p class="cgNote">圖鑑依 UR→SSR→SR→R→N 排序，一般卡與閃卡分開顯示，同一種卡兩版都有會並排兩張。點卡片獨立檢視：拖曳轉動、雙指放大，也可發送至聊天室；閃卡全息膜光會跟著跑。</p>`}
       </div>
       ${viewer?viewerHtml():""}${summonHtml()}`;
       bind();
@@ -181,12 +189,14 @@ App.registerGame({
       const c=BYID[item.id]; if(!c) return "";
       const got=!!viewer.fromDraw||(item.shiny?shinyN(c.id)>0:normalN(c.id)>0); // 只認這一版（一般/閃卡分開）
       const canSend=got&&(!ctx.mode||ctx.mode()!=="solo"); // 單人模式沒有聊天室，不顯示發送
-      const fx=viewer.fx||null; // "shiny" 閃卡彩虹／"ssr" SSR 金光（十連輪到時觸發）
-      return `<div class="cgViewer${item.shiny?" hasHolo":""}${fx==="shiny"?" shinyFx":fx==="ssr"?" ssrFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
-        ${fx?`<div class="cgShinyFx${fx==="ssr"?" cgSsrFx":""}" aria-hidden="true"><div class="cgSummonRays"></div>
-          <div class="cgSummonRing"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>
-          <div class="cgSummonParts">${Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${130+(i%7)*36}px;--dl:${(i%9)*40}ms;--sz:${5+(i%4)*3}px"></i>`).join("")}</div>
-          <div class="cgShinyBanner">${fx==="ssr"?"👑 SSR 出現！！":"🌈 閃卡出現！！"}</div><div class="cgSummonFlash"></div></div>`:""}
+      const fx=viewer.fx||null; // "ur" UR 黑金最炫（單抽/十連輪到都觸發）／"shiny" 閃卡彩虹／"ssr" SSR 金光（十連輪到時觸發）
+      const urFx=fx==="ur";
+      return `<div class="cgViewer${item.shiny?" hasHolo":""}${urFx?" urFx":fx==="shiny"?" shinyFx":fx==="ssr"?" ssrFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+        ${fx?`<div class="cgShinyFx${fx==="ssr"?" cgSsrFx":urFx?" cgUrFx"+(item.shiny?" urShiny":""):""}" aria-hidden="true"><div class="cgSummonRays"></div>${urFx?`<div class="cgSummonRays cgUrRays2"></div><div class="cgUrEclipse"></div><div class="cgUrBig" aria-hidden="true">UR</div>`:""}
+          <div class="cgSummonRing"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>${urFx?`<div class="cgSummonRing r4"></div><div class="cgSummonRing r5"></div>`:""}
+          <div class="cgSummonParts">${Array.from({length:urFx?96:42},(_,i)=>`<i style="--a:${(i*360/(urFx?96:42)).toFixed(1)}deg;--d:${urFx?160+(i%9)*44:130+(i%7)*36}px;--dl:${(i%12)*(urFx?55:40)}ms;--sz:${urFx?6+(i%5)*3:5+(i%4)*3}px"></i>`).join("")}</div>
+          ${urFx?`<div class="cgUrCrowns" aria-hidden="true"><span>👑</span><span>🖤</span><span>✨</span><span>👑</span><span>⭐</span><span>🖤</span></div>`:""}
+          <div class="cgShinyBanner">${urFx?(item.shiny?"🖤 UR 閃卡降臨！！！":"👑 UR 隱藏卡降臨！！！"):fx==="ssr"?"👑 SSR 出現！！":"🌈 閃卡出現！！"}</div><div class="cgSummonFlash"></div></div>`:""}
         <div class="cgViewerTop"><b>${viewer.title||"卡片檢視"}</b><span>${viewer.i+1} / ${viewer.list.length}</span>
           ${canSend?`<button type="button" class="cgSendChat" data-view-send aria-label="發送至聊天室">💬 傳到聊天室</button>`:""}
           <button type="button" class="cgViewerX" data-view-close aria-label="關閉">✕</button></div>
@@ -201,16 +211,19 @@ App.registerGame({
         <p class="cgViewerHint">拖曳卡片轉動・雙指捏合放大・雙擊放大／還原</p>
       </div>`;
     }
-    // 十連檢視輪到特殊卡的特效種類：閃卡彩虹優先，其次 SSR 金光；單抽/圖鑑不觸發（抽卡爆發已播過）
+    // 檢視輪到特殊卡的特效種類：UR 黑金最炫、優先級最高（UR 閃卡也是 UR 特效＋彩虹），
+    // 單抽抽到 UR 進檢視也再爆一次；閃卡彩虹/SSR 金光維持十連輪到才觸發；圖鑑不觸發
     function viewerFxFor(item){
-      if(!viewer||!viewer.fromDraw||viewer.list.length!==10||!item) return null;
+      if(!viewer||!viewer.fromDraw||!item) return null;
+      const c=BYID[item.id]; if(c&&c.rar==="UR") return "ur";
+      if(viewer.list.length!==10) return null;
       if(item.shiny) return "shiny";
-      const c=BYID[item.id]; return c&&c.rar==="SSR" ? "ssr" : null;
+      return c&&c.rar==="SSR" ? "ssr" : null;
     }
     function openViewer(list, i, opts){
       opts=opts||{}; if(!list||!list.length) return;
       viewer={list:list.map(x=>({id:x.id,shiny:!!x.shiny,isNew:!!x.isNew,pityHit:!!x.pityHit})),i:Math.max(0,Math.min(list.length-1,i|0)),title:opts.title||"卡片檢視",fromDraw:!!opts.fromDraw};
-      viewer.fx=viewerFxFor(viewer.list[viewer.i]); // 第一張就是閃卡/SSR 也觸發
+      viewer.fx=viewerFxFor(viewer.list[viewer.i]); // 第一張就是 UR/閃卡/SSR 也觸發
       render();
     }
     function bind(){
@@ -279,7 +292,8 @@ App.registerGame({
       const go=d=>{ viewer.i=(viewer.i+d+viewer.list.length)%viewer.list.length;
         viewer.fx=viewerFxFor(viewer.list[viewer.i]);
         if(viewer.fx){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level();
-          if(navigator.vibrate)try{navigator.vibrate([40,50,40,50,110]);}catch(e){} }
+          if(viewer.fx==="ur"){ later(()=>ctx.burst&&ctx.burst(),420); later(()=>{ctx.burst&&ctx.burst(); SFX.level&&SFX.level();},900); }
+          if(navigator.vibrate)try{navigator.vibrate(viewer.fx==="ur"?[70,50,70,50,70,50,220]:[40,50,40,50,110]);}catch(e){} }
         render(); };
       if(prev)prev.onclick=()=>go(-1);
       if(next)next.onclick=()=>go(1);
@@ -320,7 +334,7 @@ App.registerGame({
       stage.addEventListener("wheel",e=>{e.preventDefault();setScale(V.scale+(e.deltaY<0?.15:-.15));},{passive:false});
       stage.addEventListener("contextmenu",e=>e.preventDefault());
       const fxEl=root.querySelector(".cgShinyFx");
-      if(fxEl)later(()=>{ if(viewer)viewer.fx=null; fxEl.remove(); root.classList.remove("shinyFx","ssrFx"); },1550);
+      if(fxEl)later(()=>{ if(viewer)viewer.fx=null; fxEl.remove(); root.classList.remove("shinyFx","ssrFx","urFx"); },viewer.fx==="ur"?2650:1550); // UR 特效播最久
       apply();
     }
     function applyCards(ns, cards){
@@ -399,11 +413,16 @@ App.registerGame({
         if(!alive) return;
         const best=bestOf(reveal);
         summon={phase:"burst",rar:best?best.rar:"N",shiny:reveal.some(x=>x.shiny)}; render();
-        if(navigator.vibrate)try{navigator.vibrate(summon.shiny||summon.rar==="SSR"||summon.rar==="UR"?[50,50,50,50,140]:summon.rar==="SR"?[45,45,90]:35);}catch(e){}
-        await new Promise(r=>setTimeout(r,summon.shiny||summon.rar==="SSR"||summon.rar==="UR"?1150:summon.rar==="SR"?850:620));
+        const urHit=summon.rar==="UR"; // UR 爆發播最久、震最強，規格高於閃卡/SSR
+        if(navigator.vibrate)try{navigator.vibrate(urHit?[80,60,80,60,80,60,260]:summon.shiny||summon.rar==="SSR"?[50,50,50,50,140]:summon.rar==="SR"?[45,45,90]:35);}catch(e){}
+        if(urHit){ SFX.level&&SFX.level(); later(()=>SFX.level&&SFX.level(),650); }
+        await new Promise(r=>setTimeout(r,urHit?2050:summon.shiny||summon.rar==="SSR"?1150:summon.rar==="SR"?850:620));
         if(!alive) return;
         summon=null; busy=false; tab="draw"; render(); openViewer(reveal,0,{title:reveal.length>1?"抽到這些卡":"抽到這張卡",fromDraw:true});
-        if(reveal.some(x=>x.shiny)){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); if(navigator.vibrate)try{navigator.vibrate([40,60,40,60,90]);}catch(e){} }
+        if(urHit){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level();
+          later(()=>ctx.burst&&ctx.burst(),420); later(()=>{ctx.burst&&ctx.burst(); SFX.level&&SFX.level();},900);
+          if(navigator.vibrate)try{navigator.vibrate([70,50,70,50,220]);}catch(e){} }
+        else if(reveal.some(x=>x.shiny)){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); if(navigator.vibrate)try{navigator.vibrate([40,60,40,60,90]);}catch(e){} }
         else if(reveal.some(x=>x.rar==="UR"||x.rar==="SSR"||x.rar==="SR")){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level(); }
         else SFX.select&&SFX.select();
       }catch(e){ busy=false; summon=null; ctx.toast("抽卡失敗，請再試一次（沒有扣貓幣）"); render(); }

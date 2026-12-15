@@ -6119,3 +6119,61 @@ body[data-theme="night"] .cgLock p{color:#c9cffc!important}
 .cgViewer.ssrFx .cgTilt{animation:cgSsrCardGlow .9s ease-out both}
 @keyframes cgSsrCardGlow{0%{filter:brightness(2.3) drop-shadow(0 0 38px rgba(255,176,32,.98))}100%{filter:brightness(1) drop-shadow(0 22px 24px rgba(90,59,46,.28)) drop-shadow(0 0 22px rgba(255,190,80,.55))}}
 @media (prefers-reduced-motion:reduce){.cgViewer.ssrFx .cgTilt{animation:none}}
+
+/* UR 隱藏卡最炫特效：黑金日蝕＋雙層反向放射光＋巨型 UR 字＋96 顆星粒＋皇冠浮起＋震屏＋多段閃光，
+   規格全面高於閃卡彩虹/SSR 金光；UR 閃卡再疊彩虹粒子。抽卡爆發（.cgSummon.urFx）與檢視（.cgUrFx）共用 */
+.cgSummon.burst.rarUR{--sum:#ffd94a;--sum2:#fff3c4;background:radial-gradient(circle at 50% 46%,rgba(255,217,74,.5),rgba(120,82,10,.92) 34%,rgba(10,7,3,.99) 72%);animation:cgUrShake .5s ease-in-out 3}
+.cgSummon.burst.rarUR.shiny{background:radial-gradient(circle at 50% 46%,rgba(255,217,74,.55),rgba(150,60,140,.75) 40%,rgba(10,7,3,.99) 74%)}
+@keyframes cgUrShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-7px,3px) rotate(-.5deg)}40%{transform:translate(7px,-4px) rotate(.5deg)}60%{transform:translate(-5px,-3px)}80%{transform:translate(5px,3px)}}
+.cgUrRays2{animation:cgUrRaysRev 1.4s linear infinite;opacity:.95;background:repeating-conic-gradient(from 12deg at 50% 50%,rgba(255,255,255,.75) 0 3deg,transparent 3deg 11deg,rgba(255,217,74,.8) 11deg 15deg,transparent 15deg 24deg)}
+@keyframes cgUrRaysRev{to{transform:rotate(-360deg)}}
+.cgSummon.burst.rarUR .cgSummonRays{animation-duration:1.15s}
+.cgUrEclipse{position:absolute;left:50%;top:46%;width:min(340px,86vw);aspect-ratio:1;margin:calc(min(340px,86vw)/-2) 0 0 calc(min(340px,86vw)/-2);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#050403 0 46%,rgba(255,217,74,.95) 52%,rgba(255,150,20,.55) 62%,transparent 72%);
+  box-shadow:0 0 90px 34px rgba(255,190,40,.65),inset 0 0 60px rgba(255,217,74,.8);animation:cgUrEclipse 1.05s ease-in-out infinite alternate}
+@keyframes cgUrEclipse{from{transform:scale(.92) rotate(0);filter:brightness(1)}to{transform:scale(1.1) rotate(24deg);filter:brightness(1.55)}}
+.cgUrBig{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:1;font-size:clamp(150px,52vw,340px);font-weight:900;letter-spacing:.02em;line-height:1;color:transparent;
+  -webkit-text-stroke:3px rgba(255,217,74,.85);text-shadow:0 0 46px rgba(255,190,40,.9),0 0 110px rgba(255,150,20,.65);opacity:.9;pointer-events:none;animation:cgUrBig 1.9s cubic-bezier(.16,1.6,.3,1) both}
+@keyframes cgUrBig{0%{transform:translate(-50%,-50%) scale(.35) rotate(-8deg);opacity:0}28%{transform:translate(-50%,-50%) scale(1.14) rotate(2deg);opacity:1}46%{transform:translate(-50%,-50%) scale(1) rotate(0)}82%{opacity:.92}100%{transform:translate(-50%,-50%) scale(1.05);opacity:.55}}
+.cgSummonRing.r4{animation-delay:.18s}.cgSummonRing.r5{animation-delay:.54s}
+.cgSummon.burst.rarUR .cgSummonRing{animation-duration:.58s;border-width:9px;border-color:#ffd94a;box-shadow:0 0 42px #ffb020,inset 0 0 42px #ffb020}
+.cgSummon.burst.rarUR .cgSummonParts i{animation-duration:1.05s;background:#ffe9b8;box-shadow:0 0 16px #ffd94a,0 0 5px #fff}
+.cgSummon.burst.rarUR .cgSummonParts i:nth-child(3n){border-radius:0;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);background:#fff}
+.cgSummon.burst.rarUR.shiny .cgSummonParts i:nth-child(4n){background:#ff8fc0;box-shadow:0 0 16px #ff5f9e,0 0 5px #fff}
+.cgSummon.burst.rarUR.shiny .cgSummonParts i:nth-child(4n+2){background:#8fe6ff;box-shadow:0 0 16px #35c7ff,0 0 5px #fff}
+.cgUrCrowns{position:absolute;inset:0;z-index:4;pointer-events:none}
+.cgUrCrowns span{position:absolute;bottom:16%;font-size:clamp(30px,9vw,52px);filter:drop-shadow(0 0 14px rgba(255,217,74,.95));opacity:0;animation:cgUrCrown 2s ease-out both}
+.cgUrCrowns span:nth-child(1){left:8%;animation-delay:.05s}.cgUrCrowns span:nth-child(2){left:24%;animation-delay:.3s}
+.cgUrCrowns span:nth-child(3){left:42%;animation-delay:.55s}.cgUrCrowns span:nth-child(4){left:60%;animation-delay:.2s}
+.cgUrCrowns span:nth-child(5){left:76%;animation-delay:.45s}.cgUrCrowns span:nth-child(6){left:88%;animation-delay:.7s}
+@keyframes cgUrCrown{0%{transform:translateY(46px) scale(.5) rotate(-14deg);opacity:0}24%{opacity:1}100%{transform:translateY(-46dvh) scale(1.25) rotate(14deg);opacity:0}}
+.cgSummon.burst.rarUR .cgSummonCard{width:min(228px,60vw);background:linear-gradient(160deg,#3a2a12,#120e0a 55%,#57400f);border-color:#ffd94a;box-shadow:0 0 0 4px #171008,0 0 70px #ffb020,0 0 130px rgba(255,150,20,.75),0 26px 50px rgba(0,0,0,.65);animation:cgUrBurst 1.15s cubic-bezier(.16,1.6,.3,1) both}
+.cgSummon.burst.rarUR .cgSummonCard span{color:#ffd94a;text-shadow:0 2px 0 #171008,0 0 22px #ffb020}
+@keyframes cgUrBurst{0%{transform:scale(.4) rotateY(720deg) rotate(-10deg);filter:brightness(4)}45%{transform:scale(1.34) rotateY(360deg) rotate(4deg);filter:brightness(2.1)}72%{transform:scale(.98) rotateY(0) rotate(-2deg);filter:brightness(1.5)}100%{transform:scale(1.12) rotateY(0);filter:brightness(1.25)}}
+.cgSummon.burst.rarUR .cgSummonTxt{margin-top:46px;font-size:clamp(24px,7vw,42px);background:linear-gradient(180deg,#fff8d6,#ffd94a 55%,#ff9d00);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(23,16,8,.85)) drop-shadow(0 0 26px rgba(255,190,40,.95));animation:cgUrTxt .42s ease-in-out infinite alternate}
+@keyframes cgUrTxt{from{transform:scale(.94) rotate(-1.2deg)}to{transform:scale(1.09) rotate(1.2deg)}}
+.cgSummon.burst.rarUR .cgSummonFlash{animation:cgUrFlash 1.5s ease-out both}
+@keyframes cgUrFlash{0%{opacity:1}14%{opacity:.12}30%{opacity:.92}46%{opacity:.08}62%{opacity:.75}100%{opacity:0}}
+.cgReveal.rarUR h4{font-size:23px;color:#8a6200;text-shadow:0 0 22px rgba(255,190,40,1),0 0 44px rgba(255,150,20,.7)}
+/* 檢視輪到 UR：整屏轉黑金，橫幅/粒子/日蝕/巨字全上，播約 2.6 秒 */
+.cgViewer.urFx{background-color:#120e0a;background-image:radial-gradient(circle at 50% 30%,rgba(255,217,74,.5),rgba(58,42,18,.97) 46%,rgba(10,7,3,.99));color:#ffe9b8}
+.cgViewer.urFx .cgViewerTop b{color:#ffe9b8}.cgViewer.urFx .cgViewerTop span{color:#ffd94a}
+.cgViewer.urFx .cgViewerInfo b{color:#fff3c4}.cgViewer.urFx .cgViewerInfo span{color:#ffe9b8}
+.cgViewer.urFx .cgViewerHint{color:#e8c97a}
+.cgViewer.urFx .cgTilt{animation:cgUrCardGlow 1.5s ease-out both}
+@keyframes cgUrCardGlow{0%{filter:brightness(3) drop-shadow(0 0 56px rgba(255,217,74,1))}55%{filter:brightness(1.5) drop-shadow(0 0 44px rgba(255,176,32,.95))}100%{filter:brightness(1) drop-shadow(0 26px 32px rgba(0,0,0,.6)) drop-shadow(0 0 34px rgba(255,190,40,.8))}}
+.cgUrFx{--sum:#ffd94a;--sum2:#fff3c4}
+.cgUrFx .cgSummonRays{animation-duration:1.25s}
+.cgUrFx .cgUrEclipse{top:42%;margin-top:calc(min(340px,86vw)/-2)}
+.cgUrFx .cgUrBig{top:40%;animation-duration:2.55s}
+.cgUrFx .cgSummonRing{border-color:#ffd94a;box-shadow:0 0 42px #ffb020,inset 0 0 42px #ffb020}
+.cgUrFx .cgSummonParts i{background:#ffe9b8;box-shadow:0 0 16px #ffd94a,0 0 5px #fff;animation-duration:1.25s}
+.cgUrFx .cgSummonParts i:nth-child(3n){border-radius:0;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);background:#fff}
+.cgUrFx.urShiny .cgSummonParts i:nth-child(4n){background:#ff8fc0;box-shadow:0 0 16px #ff5f9e,0 0 5px #fff}
+.cgUrFx.urShiny .cgSummonParts i:nth-child(4n+2){background:#8fe6ff;box-shadow:0 0 16px #35c7ff,0 0 5px #fff}
+.cgUrFx .cgShinyBanner{font-size:clamp(24px,7vw,42px);background:linear-gradient(180deg,#fff8d6,#ffd94a 55%,#ff9d00);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(23,16,8,.85)) drop-shadow(0 0 28px rgba(255,190,40,.95));animation:cgUrBanner 2.55s cubic-bezier(.16,1.6,.3,1) both}
+@keyframes cgUrBanner{0%{transform:scale(.35) rotate(-6deg);opacity:0}18%{transform:scale(1.22) rotate(2deg);opacity:1}32%{transform:scale(1) rotate(0)}84%{opacity:1}100%{transform:scale(1.06);opacity:0}}
+.cgUrFx .cgSummonFlash{animation:cgUrFlash 1.5s ease-out both}
+@media (prefers-reduced-motion:reduce){.cgSummon.burst.rarUR,.cgUrRays2,.cgUrEclipse,.cgUrBig,.cgUrCrowns span,.cgSummon.burst.rarUR .cgSummonCard,.cgSummon.burst.rarUR .cgSummonTxt,.cgViewer.urFx .cgTilt,.cgUrFx .cgShinyBanner{animation:none}.cgSummon.burst.rarUR .cgSummonFlash,.cgUrFx .cgSummonFlash{display:none}}
