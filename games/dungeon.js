@@ -468,7 +468,7 @@ const dungeonGame = {
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
-    let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
+    let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
     let stagePick=false, pickArea=0, pickStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
@@ -1036,6 +1036,18 @@ const dungeonGame = {
               : nextLocked ? `把第${tStage}階段全部練滿（每項 ${fmt(sg.cap)}），就解鎖第${tStage+1}階段。`
               : "金幣只拿來訓練，攻擊、體力、命中、攻速、暴擊都會變強；等級靠打怪經驗升。"}</p>
           </div>
+          ${trainUpPopup?`<div class="dgReportMask" role="dialog" aria-label="訓練階段完成">
+            <div class="dgWoodSign"><div class="dgWoodRope"></div>
+              <h3>🎉 訓練第${trainUpPopup-1}階段完成！</h3>
+              <p class="dgWoodSub">${trainUpPopup<=TRAIN_STAGES.length
+                ? `已自動切換到訓練第${trainUpPopup}階段，新的屬性可以練了 💪`
+                : "全部訓練階段都練滿了，太強了 👑"}</p>
+              <div class="dgRewardGrid">
+                ${Object.keys(TRAIN_STAGES[Math.min(trainUpPopup,TRAIN_STAGES.length)-1].stats).slice(0,4).map(k=>
+                  `<div class="dgRewardTile"><span>${TRAIN_STATS[k].icon}</span><small>${TRAIN_STATS[k].n}</small><b>可訓練</b></div>`).join("")}
+              </div>
+              <button class="dgWoodBtn" data-closetrainup>繼續訓練 💪</button>
+            </div></div>`:""}
           <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">⚔️ 攻擊數值</h4>
           <div class="dgStats dgStatsPage">
             <span>⚔️ 攻擊 ${fmt(s.atk)}</span><span>❤️ 生命 ${fmt(s.hp)}</span><span>💥 DPS ${fmt(s.dps)}</span>
@@ -1244,7 +1256,11 @@ const dungeonGame = {
           cur.gold-=plan.cost; cur.train=cur.train||{};
           cur.train[trainKey(stage,k)]=plan.cur+plan.n; cur.trainCount=(cur.trainCount|0)+plan.n; bought=plan.n; spent=plan.cost;
           advanceStages(cur,0,{}); });
-        if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmt(spent)} 金 🪙`); SFX.coin&&SFX.coin(); }
+        if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmt(spent)} 金 🪙`); SFX.coin&&SFX.coin();
+          if(trainStageDone(st,stage)){ // 練滿這一階：跳介面＋自動切下一階
+            trainUpPopup=stage+1;
+            if(stage<TRAIN_STAGES.length) trainStageView=stage+1;
+            SFX.boom&&SFX.boom(true); ctx.burst&&ctx.burst(); render(); } }
         else ctx.toast("金幣不夠訓練 🪙"); }));
       el.querySelectorAll("[data-summon]").forEach(b=>b.addEventListener("click",async()=>{
         if(summoning) return; summoning=true;
@@ -1266,6 +1282,8 @@ const dungeonGame = {
           else SFX.coin&&SFX.coin(); }
         else if(failMsg) ctx.toast(failMsg);
         render(); }));
+      el.querySelectorAll("[data-closetrainup]").forEach(b=>b.addEventListener("click",()=>{
+        trainUpPopup=0; SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-closesummon]").forEach(b=>b.addEventListener("click",()=>{
         summonResult=null; SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-equipskill]").forEach(b=>b.addEventListener("click",async()=>{
