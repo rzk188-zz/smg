@@ -610,8 +610,30 @@ const dungeonGame = {
     function dispLvExp(){ let lv=st.lv, exp=(st.exp||0)+pendExp;
       while(lv<LV_MAX && exp>=expNeed(lv)){ exp-=expNeed(lv); lv++; }
       return {lv, exp:lv>=LV_MAX?0:exp}; }
-    function paintHudGain(){ // 經驗/金幣即時更新：獲得就跳，不等 15 秒結算
-      const d=dispLvExp();
+    function paintHudGain(){ // 所有數值即時更新：獲得就跳，不等 15 秒結算
+      const d=dispLvExp(), s2=statsOf({...st,lv:d.lv});
+      const goldTxt=Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
+      el.querySelectorAll('[data-rt="gold"]').forEach(n=>n.textContent="🪙 "+goldTxt);
+      el.querySelectorAll('[data-rt="power"]').forEach(n=>n.textContent="⚔️ "+fmt(s2.power));
+      el.querySelectorAll('[data-rt="powernum"]').forEach(n=>n.textContent=fmt(s2.power));
+      el.querySelectorAll('[data-rt="inv"]').forEach(n=>n.textContent=
+        `🎒 ${Math.min(INV_MAX,st.inv.length+Math.floor(pendKills*.06))}/${INV_MAX}`);
+      el.querySelectorAll('[data-rt="tickets"]').forEach(n=>n.textContent=
+        "🎟️ "+fmt(st.tickets+Math.floor(pendKills/150)));
+      el.querySelectorAll('[data-rt="ticketsfull"]').forEach(n=>n.innerHTML=
+        "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/150))+"</b>");
+      el.querySelectorAll('[data-rt="lv"]').forEach(n=>n.textContent=
+        `狩獵 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`);
+      el.querySelectorAll('[data-rt="exphead"]').forEach(n=>n.textContent=
+        d.lv<LV_MAX?`⭐ 經驗 ${fmt(d.exp)}／${fmt(expNeed(d.lv))}（打怪升級）`:"已滿級");
+      el.querySelectorAll('[data-rt="expbar"]').forEach(n=>n.style.width=
+        (d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%");
+      const qb=el.querySelector("#dgQuestBarTxt");
+      if(qb){ const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
+        const add=task.k==="kills"?Math.floor(pendKills):task.k==="loot"?Math.floor(pendKills*.06):0;
+        const cur=Math.min(seasonProgress(st,task)+add,task.goal);
+        qb.textContent=`🏆 賽季任務・${task.n} ${fmt(cur)}/${fmt(task.goal)}`;
+        const qi=el.querySelector("#dgQuestBar i"); if(qi)qi.style.width=(cur/task.goal*100)+"%"; }
       const g=el.querySelector("#dgHudGold"); if(g)g.textContent="🪙 "+Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
       const sp=el.querySelector("#dgStagePillTxt");
       if(sp){ const sim={...st}; advanceStages(sim,Math.floor(pendKills),{});
@@ -621,7 +643,7 @@ const dungeonGame = {
       const bar=el.querySelector("#dgHudExpBar");
       if(bar)bar.style.width=(d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%";
     }
-    function tickHudGain(){ if(!alive||tab!=="battle"||!loaded||document.hidden||deadUntil) return;
+    function tickHudGain(){ if(!alive||!loaded||document.hidden||deadUntil) return; // 所有分頁都即時跳
       const s2=statsOf(st), ks=killSeconds(st), kbd=killsBeforeDeath(st,st.zone);
       const effKs=ks+(isFinite(kbd)?REVIVE_SEC/Math.max(.2,kbd):0);
       pendGold+=monGold(st.zone)*(1+s2.gold/100)/effKs;
@@ -911,15 +933,15 @@ const dungeonGame = {
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
               <div><b>${esc(myName())}</b><small id="dgHudExpTxt">Lv.${dispLvExp().lv}${dispLvExp().lv<LV_MAX?`・⭐ ${fmt(dispLvExp().exp)}/${fmt(expNeed(dispLvExp().lv))}`:"・滿級"}</small>
               <div class="dgHudExp"><i id="dgHudExpBar" style="width:${dispLvExp().lv<LV_MAX?Math.min(100,dispLvExp().exp/expNeed(dispLvExp().lv)*100):100}%"></i></div>
-              <div class="dgHudPower">⚔️ 戰力 <b>${fmt(s.power)}</b></div>
+              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
-            <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
+            <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)} </span><span class="dgStageBtnHint">🗼 選關</span></button>
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}
-          <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
+          <div class="dgQuestBar" id="dgQuestBar"><span id="dgQuestBarTxt">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}</span><i style="width:${tcur/task.goal*100}%"></i></div>
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
@@ -933,9 +955,9 @@ const dungeonGame = {
           : itemPower(b)-itemPower(a));
         const strongerN=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return !cur||itemPower(it)>itemPower(cur); }).length;
         body = `<div class="dgEquipTop">
-            <div><small>總戰力</small><b>⚔️ ${fmt(s.power)}</b></div>
-            <div><small>金幣</small><b>🪙 ${fmt(st.gold)}</b></div>
-            <div><small>背包</small><b>🎒 ${st.inv.length}/${INV_MAX}</b></div>
+            <div><small>總戰力</small><b data-rt="power">⚔️ ${fmt(s.power)}</b></div>
+            <div><small>金幣</small><b data-rt="gold">🪙 ${fmt(st.gold)}</b></div>
+            <div><small>背包</small><b data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</b></div>
           </div>
           <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN} 件可換）`:""}</button>
             <label class="dgAutoLab">自動分解（背包＋新掉落）<select id="dgAuto">
@@ -970,7 +992,7 @@ const dungeonGame = {
         const gradeC={B:"#5aa9e6",A:"#c77dff",S:"#ffb020"};
         body = `<div class="dgSummon">
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
-          <div class="dgSummonTop"><span>🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
+          <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
             <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
           <p class="dgHint">機率：S 10%・A 35%・B 55%。重複抽到升技能等級（每級傷害 +12%，上限 10 級）。<br>
             召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
@@ -1028,7 +1050,7 @@ const dungeonGame = {
               <div><small>訓練</small><b>訓練第${tStage}階段</b></div>
               <button class="dgTrainArrow" data-trainstage="1" ${tStage>=TRAIN_STAGES.length||nextLocked?"disabled":""} aria-label="下一階段">›</button>
             </div>
-            <div class="dgTrainGold">🪙 ${fmt(st.gold)}</div>
+            <div class="dgTrainGold" data-rt="gold">🪙 ${fmt(st.gold)}</div>
             <div class="dgTrainMult">${[1,10,100,0].map(m=>`<button data-trainmult="${m}" class="${trainMult===m?"on":""}">${m===0?"MAX":"x "+m}</button>`).join("")}</div>
             ${trainRows}
             <p class="dgTrainHint">${tStage>=TRAIN_STAGES.length && trainStageDone(st,tStage)
@@ -1072,9 +1094,9 @@ const dungeonGame = {
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
         : `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
-          <p>狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p></div>
-          <div class="dgGold">🪙 <b>${fmt(st.gold)}</b><small>金幣（訓練用）</small></div></div>
-        <div class="dgExp"><i style="width:${expPct}%"></i><span>${st.lv<LV_MAX?`⭐ 經驗 ${fmt(st.exp||0)}／${fmt(expNeed(st.lv))}（打怪升級）`:"已滿級"}</span></div>
+          <p data-rt="lv">狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p></div>
+          <div class="dgGold"><span data-rt="gold">🪙 ${fmt(st.gold)}</span><small>金幣（訓練用）</small></div></div>
+        <div class="dgExp"><i data-rt="expbar" style="width:${expPct}%"></i><span data-rt="exphead">${st.lv<LV_MAX?`⭐ 經驗 ${fmt(st.exp||0)}／${fmt(expNeed(st.lv))}（打怪升級）`:"已滿級"}</span></div>
         ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
       </div>`;
       bind();
