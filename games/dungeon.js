@@ -132,8 +132,17 @@ function monsterSvg(kind){
   const kk=((kind%6)+6)%6, sc=(kk===1||kk===5)?1.3:1;
   return `<svg viewBox="0 0 100 100" aria-hidden="true" style="transform:scale(${sc})"><ellipse cx="50" cy="94" rx="30" ry="6" fill="#000" opacity=".28"/>${bodies[kk]}</svg>`;
 }
-const zoneName = z => ZONES[(z-1)%ZONES.length] + (z>ZONES.length ? "・"+(Math.floor((z-1)/ZONES.length)+1)+"週目" : "");
-const zoneLvReq = z => Math.min(LV_MAX, 1+(z-1)*2);          // 第 z 區建議等級（舊 *3 在 5 區要 Lv16 才進 6 區、卡太久，改 *2）
+// 塔樓分區：1區塔樓起點1-20、2區沙漠21-50，之後每區關卡數遞增；每10關BOSS關、區尾大BOSS
+const AREAS = [["塔樓起點",20],["沙漠",50],["霧墓原野",90],["血月沼澤",140],["熔火洞窟",210],
+  ["霜凍墓穴",290],["影蛛巢穴",380],["雷霆峽谷",480],["深淵裂口",590],["命運終焉",720]];
+function areaOf(stage){ let start=1;
+  for(let i=0;i<AREAS.length;i++){ if(stage<=AREAS[i][1]) return {idx:i+1,name:AREAS[i][0],start,end:AREAS[i][1]}; start=AREAS[i][1]+1; }
+  const extra=Math.floor((stage-721)/150), st0=721+extra*150;
+  return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
+const effOf = stage => 1+(stage-1)/25;              // 怪物強度換算（舊5區≈100關）
+const isBossStage = stage => stage%10===0;
+const stageQuota = stage => isBossStage(stage)?10:15; // 過關要殺的怪數（BOSS關較少但獎勵大）
+const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/12));
 const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
 const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
 // 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
@@ -212,7 +221,13 @@ function norm(st){
     Object.keys(sg.stats).forEach(k=>{ const v=Math.max(0,Math.min(sg.cap, st.train[trainKey(i+1,k)]|0));
       if(v) train[trainKey(i+1,k)]=v; }); });
   return { v:6, train, exp:Math.max(0,Math.floor(+st.exp||0)), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
-    gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund, zone:Math.max(1,st.zone|0||1), maxZone:Math.max(1,st.maxZone|0||1),
+    gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund,
+    stage:Math.max(1, st.stage|0 || (Math.max(1,st.zone|0||1)*20)), // 舊存檔：5區→100關
+    maxStage:Math.max(1, st.maxStage|0 || st.stage|0 || (Math.max(1,st.maxZone|0||st.zone|0||1)*20)),
+    stageKills:Math.max(0,st.stageKills|0),
+    zone:effOf(Math.max(1, st.stage|0 || (Math.max(1,st.zone|0||1)*20))),
+    area:areaOf(Math.max(1, st.stage|0 || (Math.max(1,st.zone|0||1)*20))).idx,
+    maxZone:areaOf(Math.max(1, st.maxStage|0 || st.stage|0 || (Math.max(1,st.maxZone|0||st.zone|0||1)*20))).idx,
     kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0), seasonLegend:Math.max(0,st.seasonLegend|0),
     equip, inv:inv.slice(0,INV_MAX),
     autoSalvage:Math.max(-1,Math.min(3, st.autoSalvage==null?-1:st.autoSalvage|0)), // -1 不自動分解，0..3 分解該稀有度以下
@@ -262,10 +277,31 @@ function killsBeforeDeath(st, z){
   const ks=Math.max(.7, Math.min(14, monHp(z)/Math.max(1,s.dps)));
   return s.hp/(net*ks);
 }
-function canAdvance(st){
-  const nz=st.zone+1, s=statsOf(st);
-  const ksNext=Math.max(.7, Math.min(14, monHp(nz)/Math.max(1,s.dps)));
-  return st.zone<60 && ksNext<2.2 && st.lv>=zoneLvReq(nz) && killsBeforeDeath(st,nz)>=12;
+function canAdvanceStage(st, next){
+  const s=statsOf(st), eff=effOf(next);
+  const ksNext=Math.max(.7, Math.min(14, monHp(eff)/Math.max(1,s.dps)));
+  return ksNext<2.2 && st.lv>=stageLvReq(next) && killsBeforeDeath(st,eff)>=12;
+}
+// 擊殺推進關卡：殺滿 quota 進下一關（打不過下一關就停在這關刷）；BOSS關給額外金幣/經驗
+function advanceStages(st, kills, out){
+  let remain=kills; out=out||{}; out.bossGold=out.bossGold||0; out.bossExp=out.bossExp||0; out.bosses=out.bosses||0;
+  for(let guard=0; guard<500; guard++){
+    const need=stageQuota(st.stage)-(st.stageKills||0);
+    if(remain<need){ st.stageKills=(st.stageKills||0)+remain; break; }
+    if(!canAdvanceStage(st, st.stage+1)){ st.stageKills=stageQuota(st.stage); break; }
+    remain-=need;
+    if(isBossStage(st.stage)){
+      const areaEnd = st.stage===areaOf(st.stage).end;
+      out.bossGold += Math.round(monGold(st.zone)*(areaEnd?300:120));
+      out.bossExp  += Math.round(monExp(st.zone)*(areaEnd?300:120));
+      out.bosses++;
+    }
+    st.stage++; st.stageKills=0;
+    st.maxStage=Math.max(st.maxStage||1, st.stage);
+  }
+  st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
+  st.maxZone=areaOf(st.maxStage||st.stage).idx;
+  return out;
 }
 // 掉落：稀有度機率受幸運加成；ilvl 跟角色等級走（核心：等級越高裝備武器等級越高）
 function rollItem(st, rng){
@@ -274,7 +310,7 @@ function rollItem(st, rng){
   const r = rng()*100, legendP = .8 + luck*.02, setP = .35 + luck*.01;
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0;
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
-  const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.zone/10));
+  const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100));
   const baseRaw = slot==="weapon" ? 4+Math.pow(ilvl,1.32)*1.9 : 8+Math.pow(ilvl,1.30)*3.4;
   const base = Math.max(1, Math.round(baseRaw * RAR[rar].mult * (.85+rng()*.3)));
   const pool = AFFIX.slice(), aff = [];
@@ -321,9 +357,12 @@ function applySettle(st, out){
     if(st.inv.length>=INV_MAX){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
     st.inv.push(it);
   });
-  // 打得夠快、且在下一關活得下來才深入（打不過會死亡，就停在這一關先變強）
-  while(canAdvance(st)){ st.zone++; st.maxZone=Math.max(st.maxZone,st.zone); }
-  st.maxZone = Math.max(st.maxZone, st.zone);
+  // 殺滿進下一關（打不過下一關就停在這關刷）；BOSS獎勵直接入帳
+  advanceStages(st, out.kills, out);
+  st.gold += out.bossGold||0;
+  st.exp = (st.exp||0) + (out.bossExp||0);
+  while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
+  if(st.lv>=LV_MAX) st.exp=0;
   seasonTouch(st);
 }
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
@@ -336,7 +375,7 @@ function seasonTouch(st){
 function seasonProgress(st, t){
   seasonTouch(st); const b=st.season.base||{};
   const cur = t.k==="kills"?st.kills-(b.kills||0) : t.k==="loot"?st.loot-(b.loot||0)
-    : t.k==="legend"?(st.seasonLegend||0) : t.k==="zone"?st.maxZone : t.k==="lv"?st.lv
+    : t.k==="legend"?(st.seasonLegend||0) : t.k==="zone"?areaOf(st.maxStage||st.stage).idx : t.k==="lv"?st.lv
     : st.salvage-(b.salvage||0);
   return Math.max(0,cur);
 }
@@ -644,7 +683,7 @@ const dungeonGame = {
             spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
             m.classList.add("die");
             later(()=>{ mobHp[i]=monHp(st.zone)*4; const sp=m.querySelector("span");
-              if(sp)sp.innerHTML=monsterSvg(st.zone+i+localKills);
+              if(sp)sp.innerHTML=monsterSvg(st.area+i+localKills);
               const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
               const p=spawnMobPos(i,true); mw.x=p.x; mw.y=p.y; mw.dead=false;
               m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn"); },560);
@@ -682,9 +721,9 @@ const dungeonGame = {
         const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
         const tcur=Math.min(seasonProgress(st,task),task.goal);
         const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
-          return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.zone+i+localKills)}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
+          return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i+localKills)}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
         const decor=Array.from({length:120},(_,i)=>{
-          const x=90+((i*397+st.zone*131)%(WORLD_W-180)), y=110+((i*263+st.zone*97)%(WORLD_H-220));
+          const x=90+((i*397+st.area*131)%(WORLD_W-180)), y=110+((i*263+st.area*97)%(WORLD_H-220));
           const kind=i%5, sz=34+((i*29)%44);
           const art=kind===0?`<svg viewBox="0 0 60 70"><path d="M30 68 q2-24-4-38 M30 52 q-12-8-18-20 M30 48 q12-10 16-22" stroke="#4a3428" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="16" cy="24" rx="17" ry="10" fill="#b84a52"/><ellipse cx="42" cy="20" rx="16" ry="9" fill="#d8765a"/><ellipse cx="30" cy="12" rx="15" ry="9" fill="#c45a4a"/></svg>`
             :kind===1?`<svg viewBox="0 0 60 44"><path d="M6 40 L16 14 L34 6 L52 18 L56 40Z" fill="#5b7d8c"/><path d="M16 14 L34 6 L40 20 L24 26Z" fill="#7d9dab"/></svg>`
@@ -706,7 +745,11 @@ const dungeonGame = {
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
           </div>
-          <div class="dgStagePillC">⚔️ ${st.zone}. ${esc(zoneName(st.zone))} ${st.zone*20}關卡</div>
+          <div class="dgStagePillC">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關（${areaOf(st.stage).start}-${areaOf(st.stage).end}）${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)}</div>
+          <div style="position:absolute;top:122px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px">
+            ${[[-10,"-10"],[-1,"◀"],[1,"▶"],[10,"+10"]].map(([d,t])=>`<button data-stagemove="${d}" ${st.stage+d<1||st.stage+d>(st.maxStage||st.stage)?"disabled":""} style="padding:4px 10px;height:auto;width:auto;min-height:0;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:999px;border:1px solid #ffffff55;background:#1c1430cc;color:#fff;font-weight:700">${t}</button>`).join("")}
+            <button data-stagemove="max" ${st.stage>=(st.maxStage||st.stage)?"disabled":""} style="padding:4px 10px;height:auto;width:auto;min-height:0;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:999px;border:1px solid #ffd16688;background:#3a2a10cc;color:#ffd166;font-weight:700">最高 ${st.maxStage||st.stage}關</button>
+          </div>
           <div class="dgFx" id="dgFx"></div>
           ${lastReport?reportHtml(lastReport):""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
@@ -831,7 +874,7 @@ const dungeonGame = {
           <p class="dgWoodSub">${esc(myName())} 狩獵了 ${dur}</p>
           <div class="dgRewardGrid">
             ${tile("🪙","金幣","+"+fmt((out.gold||0)+(out.autoGold||0)), out.autoGold?`含自動分解 +${fmt(out.autoGold)}`:"")}
-            ${tile("⬆️","等級","Lv."+st.lv, (out.levels?`升了 ${out.levels} 級・`:"")+"⭐ 經驗 +"+fmt(out.exp||0))}
+            ${tile("⬆️","等級","Lv."+st.lv, (out.levels?`升了 ${out.levels} 級・`:"")+"⭐ 經驗 +"+fmt((out.exp||0)+(out.bossExp||0))+(out.bosses?`・👹BOSS x${out.bosses}`:""))}
             ${tile("⚔️","擊殺",fmt(out.kills||0),"隻怪物")}
             ${tile("🎒","裝備",items.length+" 件", best?`${RAR[best.rar].n}「${esc(itemName(best))}」`:"")}
           </div>
@@ -878,7 +921,11 @@ const dungeonGame = {
             cur.exp=(cur.exp||0)+gainExp;
             while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
             if(cur.lv>=LV_MAX) cur.exp=0;
-            while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); }
+            const tmp={}; advanceStages(cur, done.kills, tmp);
+            cur.gold+=(tmp.bossGold||0); cur.exp=(cur.exp||0)+(tmp.bossExp||0);
+            while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
+            if(cur.lv>=LV_MAX) cur.exp=0;
+            done.bossGold=tmp.bossGold; done.bossExp=tmp.bossExp; done.bosses=tmp.bosses;
             return cur; });
           if(ns2) st=norm(ns2);
           done.exp=gainExp; done.levels=gainedLv;
@@ -909,6 +956,11 @@ const dungeonGame = {
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-stagemove]").forEach(b=>b.addEventListener("click",async()=>{
+        SFX.tap&&SFX.tap();
+        await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
+          cur.stage = b.dataset.stagemove==="max" ? mx : Math.max(1,Math.min(mx,cur.stage+(+b.dataset.stagemove)));
+          cur.stageKills=0; cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }); }));
       el.querySelectorAll("[data-slotfilter]").forEach(b=>b.addEventListener("click",()=>{
         equipFilter=b.dataset.slotfilter; SFX.tap&&SFX.tap(); render();
         const h=el.querySelector(".dgFilterRow"); if(h) h.scrollIntoView({block:"nearest"}); }));
@@ -960,7 +1012,7 @@ const dungeonGame = {
           if(!plan.n) return false;
           cur.gold-=plan.cost; cur.train=cur.train||{};
           cur.train[trainKey(stage,k)]=plan.cur+plan.n; bought=plan.n; spent=plan.cost;
-          while(canAdvance(cur)){ cur.zone++; cur.maxZone=Math.max(cur.maxZone,cur.zone); } });
+          advanceStages(cur,0,{}); });
         if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmt(spent)} 金 🪙`); SFX.coin&&SFX.coin(); }
         else ctx.toast("金幣不夠訓練 🪙"); }));
       el.querySelectorAll("[data-claim]").forEach(b=>b.addEventListener("click",async()=>{
