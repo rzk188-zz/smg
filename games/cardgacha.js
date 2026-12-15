@@ -88,7 +88,7 @@ window.CardGachaArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%"
 // 卡面本體（圖鑑/檢視/聊天室共用）：卡牌內不放名稱與擁有數量，只留稀有度標籤＋貓圖
 function cardFace(c, o){
   const shiny=!!o.shiny;
-  return `${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
+  return `${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}${c.rar==="UR"&&o.got?`<span class="cgUrFlow"></span><span class="cgUrEdge"></span>`:""}
         <span class="cgTop"><b>${c.rar}</b><i>${o.esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:""}</span>
         <span class="cgCat">${o.got?o.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
         ${o.isNew?`<span class="cgNewBadge">NEW!</span>`:""}`;
@@ -190,8 +190,9 @@ App.registerGame({
       const got=!!viewer.fromDraw||(item.shiny?shinyN(c.id)>0:normalN(c.id)>0); // 只認這一版（一般/閃卡分開）
       const canSend=got&&(!ctx.mode||ctx.mode()!=="solo"); // 單人模式沒有聊天室，不顯示發送
       const fx=viewer.fx||null; // "ur" UR 黑金最炫（單抽/十連輪到都觸發）／"shiny" 閃卡彩虹／"ssr" SSR 金光（十連輪到時觸發）
-      const urFx=fx==="ur";
-      return `<div class="cgViewer${item.shiny?" hasHolo":""}${urFx?" urFx":fx==="shiny"?" shinyFx":fx==="ssr"?" ssrFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+      const urFx=fx==="ur", isUR=c.rar==="UR"; // isUR：只要檢視 UR（圖鑑/抽到都一樣）就常駐黑金背景，特效播完也不退回淺色
+      return `<div class="cgViewer${item.shiny?" hasHolo":""}${isUR?" isUR"+(item.shiny?" urShinyBg":""):""}${urFx?" urFx":fx==="shiny"?" shinyFx":fx==="ssr"?" ssrFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+        ${isUR?`<div class="cgUrBg" aria-hidden="true"><span>UR</span></div>`:""}
         ${fx?`<div class="cgShinyFx${fx==="ssr"?" cgSsrFx":urFx?" cgUrFx"+(item.shiny?" urShiny":""):""}" aria-hidden="true"><div class="cgSummonRays"></div>${urFx?`<div class="cgSummonRays cgUrRays2"></div><div class="cgUrEclipse"></div><div class="cgUrBig" aria-hidden="true">UR</div>`:""}
           <div class="cgSummonRing"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>${urFx?`<div class="cgSummonRing r4"></div><div class="cgSummonRing r5"></div>`:""}
           <div class="cgSummonParts">${Array.from({length:urFx?96:42},(_,i)=>`<i style="--a:${(i*360/(urFx?96:42)).toFixed(1)}deg;--d:${urFx?160+(i%9)*44:130+(i%7)*36}px;--dl:${(i%12)*(urFx?55:40)}ms;--sz:${urFx?6+(i%5)*3:5+(i%4)*3}px"></i>`).join("")}</div>
