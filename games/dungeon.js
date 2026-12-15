@@ -753,7 +753,7 @@ const dungeonGame = {
                 y:Math.max(160,Math.min(WORLD_H-160,player.y+Math.sin(a)*d))};
       waypointAt=Date.now();
     }
-    let waveNo=0, waveSpawning=false;
+    let waveNo=0, waveSpawning=false, wavePending=false, waveEpoch=0;
     let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
     // 每關怪物數量依本關需求（普通關12~40隻、BOSS關只有BOSS一隻）達標就不再出現，殺完不刷新
@@ -763,14 +763,14 @@ const dungeonGame = {
     function resetMobField(){
       capStage=st.stage; baseStageKills=Math.min(stageQuota(st.stage),st.stageKills||0);
       stageSpawnCap=stageRemaining(); stageVisualKills=0; stageSpawned=0;
-      quotaBlocked=false; waveNo=0; waveSpawning=false;
+      quotaBlocked=false; waveNo=0; waveSpawning=false; wavePending=false; waveEpoch++; // 換關/重打後，舊波次排程全部失效
       if(!waypoint) pickWaypoint(); // 換關/死亡重挑戰保留目前世界位置，繼續大範圍移動
       mobHp=[]; mobsW=[];
       if(stageSpawnCap===0) later(()=>quotaDone(),0); // 本關已打完：直接前往下一關挑戰（打不贏會死亡重挑戰那一關）
       else spawnWave();
     }
     function spawnWave(){ // 一波波出：本波清完才出下一波，每波4~6隻分散站位（BOSS關只有BOSS一波一隻）
-      if(stageSpawned>=stageSpawnCap || waveSpawning) return;
+      if(stageSpawned>=stageSpawnCap || waveSpawning || mobsW.some(m=>!m.dead)) return; // 還有活怪絕不重複出波，避免波次被吃掉
       waveSpawning=true; waveNo++;
       const remain=stageSpawnCap-stageSpawned;
       const n=isBossStage(st.stage)?1:Math.min(remain,4+(waveNo%3)); // 第1波5隻、第2波6隻、第3波4隻輪替
@@ -787,6 +787,16 @@ const dungeonGame = {
       waveSpawning=false;
       const wt=el.querySelector("#dgWaveTxt");
       if(wt) wt.textContent=isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${waveNo}波・本波 ${n} 隻`;
+    }
+    function scheduleNextWave(delay){ // 下一波只排一次：同波多隻同時死亡也不能重複排程吃掉後面的波
+      if(wavePending || quotaAdvancing || deadUntil) return;
+      if(stageVisualKills>=stageSpawnCap || mobsW.some(m=>!m.dead)) return;
+      if(stageVisualKills<stageSpawned) stageSpawned=stageVisualKills; // 畫面已無活怪但計數對不上時自我修復，補出剩下的怪
+      wavePending=true;
+      const epoch=waveEpoch;
+      spawnFx(`🌊 第${waveNo+1}波來了！`,"dgSkillTxt",50,16);
+      later(()=>{ if(epoch!==waveEpoch) return; wavePending=false;
+        if(alive && tab==="battle" && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave(); render(); } }, delay==null?650:delay);
     }
     function ensureWorld(){
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
@@ -822,6 +832,8 @@ const dungeonGame = {
       if(!stage||!world){ lastFrame=0; return; }
       const dt=Math.min(.05, lastFrame? (ts-lastFrame)/1000 : .016); lastFrame=ts;
       ensureWorld();
+      // 波次看門狗：本波清完但排程遺失（切頁/同時死亡競態）時自動補下一波，不會剩0隻卡住
+      if(!deadUntil && stageSpawnCap>0 && stageVisualKills<stageSpawnCap && !mobsW.some(m=>!m.dead)) scheduleNextWave(700);
       // 玩家血條：怪圍上來就扣血、平時慢慢回血；血空死亡，3 秒後滿血復活停在這一關
       { const sHp=statsOf(st), maxHp=sHp.hp;
         if(playerHp==null || playerHp>maxHp) playerHp=maxHp;
@@ -911,12 +923,11 @@ const dungeonGame = {
       const wt=el.querySelector("#dgWaveTxt");
       if(wt && !isBossStage(st.stage)){ const aliveN=mobsW.filter(m=>!m.dead).length;
         wt.textContent=`🌊 第${Math.max(1,waveNo)}波・剩 ${aliveN} 隻`; }
-      const cat=el.querySelector("#dgCatEl"), aura=el.querySelector(".dgAura");
+      const cat=el.querySelector("#dgCatEl");
       if(cat){ cat.style.left=player.x+"px"; cat.style.top=player.y+"px";
         cat.style.zIndex=Math.max(2,Math.min(18,10+Math.round((player.y-camY)/40)));
         cat.classList.toggle("walking",player.moving);
         cat.style.setProperty("--dgface",player.face); }
-      if(aura){ aura.style.left=player.x+"px"; aura.style.top=(player.y+34)+"px"; }
       el.querySelectorAll(".dgMob").forEach(node=>{
         const m=mobsW[+node.dataset.i]; if(!m)return;
         node.style.left=m.x+"px"; node.style.top=m.y+"px";
@@ -945,7 +956,6 @@ const dungeonGame = {
       const arc=spawnFx("","dgSwingArc"+(skill||ult?" big":crit?" crit":""),50+player.face*7,42);
       if(arc){ arc.style.setProperty("--dgface",player.face);
         arc.style.setProperty("--wgc", ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
-      const ring=el.querySelector(".dgAura"); if(ring){ring.classList.remove("pulse");void ring.offsetWidth;ring.classList.add("pulse");}
       later(()=>{
         if(!alive) return;
         stage.style.setProperty("--skc", ult?"#ff2d55":sk.c);
@@ -973,10 +983,7 @@ const dungeonGame = {
             m.classList.add("die");
             later(()=>{ // 一波波出：死掉不立刻補怪，本波全清才出下一波；達標就進下一關
               mw.gone=true; m.classList.add("gone");
-              if(stageVisualKills>=stageSpawned && stageSpawned<stageSpawnCap){
-                spawnFx(`🌊 第${waveNo+1}波來了！`,"dgSkillTxt",50,16);
-                later(()=>{ if(alive && tab==="battle"){ spawnWave(); render(); } },650);
-              }
+              if(mobsW.includes(mw)) scheduleNextWave(650); // 多隻同時死也只排一次
             },560);
           }
         });
@@ -1120,7 +1127,6 @@ const dungeonGame = {
           return `<div class="dgDecor" data-x="${Math.round(x)}" data-y="${Math.round(y)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${sz}px;z-index:${Math.max(1,Math.min(17,5+Math.round((y-camY)/40)))}${near?"":";display:none"}">${art}</div>`; }).join("");
         body = `<div class="dgStage full" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
-            <div class="dgAura" style="left:${player.x}px;top:${player.y+34}px"></div>
             <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">

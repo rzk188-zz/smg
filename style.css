@@ -6660,12 +6660,6 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgMob.die>span{animation:dgDie .5s ease forwards}
 .dgMob.die .dgMobHp{opacity:0}
 .dgMob.spawn>span{animation:dgSpawn .42s ease}
-.dgAura{position:absolute;left:50%;top:56%;width:190px;height:64px;margin:-32px 0 0 -95px;border-radius:50%;z-index:4;pointer-events:none;
-  border:5px solid rgba(255,210,75,.9);box-shadow:0 0 26px #ffb020,inset 0 0 26px rgba(255,176,32,.8);animation:dgAuraSpin 5s linear infinite}
-.dgAura::after{content:"";position:absolute;inset:9px;border-radius:50%;border:3px dashed rgba(255,240,180,.95)}
-.dgAura.pulse{animation:dgAuraPulse .5s ease}
-@keyframes dgAuraSpin{to{transform:rotate(360deg)}}
-@keyframes dgAuraPulse{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
 .dgStage.full .dgCatEl.center{left:50%;top:40%;bottom:auto;transform:translateX(-50%);z-index:6}
 .dgStage.full .dgCatEl.center svg{width:104px;height:104px}
 .dgReportFloat{position:absolute;left:10px;right:10px;top:100px;z-index:9;background:rgba(20,12,28,.88);border:1px solid #ffb020;color:#ffe9c4;border-radius:12px;padding:8px 12px;font-size:13px}
@@ -6694,7 +6688,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgBottomNav button.on{color:#ffd24b}.dgBottomNav button.on span{filter:none;transform:scale(1.18)}
 .dgBattleHint{padding:10px 14px}
 @media (max-width:430px){.dgStage.full{min-height:540px}.dgMob>span svg{width:68px;height:68px}.dgSkillBar.hex .dgSkillSlot{width:52px;height:58px}.dgCutin b{font-size:22px}}
-@media (prefers-reduced-motion:reduce){.dgMob,.dgAura,.dgCutin,.dgXSlash{animation:none}}
+@media (prefers-reduced-motion:reduce){.dgMob,.dgCutin,.dgXSlash{animation:none}}
 .dgStage.full .dgFx{z-index:10}
 .dgStage.full{height:min(86dvh,780px)}
 .dgWrap.full{width:100%;margin:0;align-self:stretch}
@@ -6717,7 +6711,6 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgDecor svg{width:100%;height:auto;display:block}
 .dgWorld .dgMob{transform:translate(-50%,-78%) scale(var(--ms,1))}
 .dgWorld .dgCatEl.center{left:auto;top:auto;bottom:auto;transform:translate(-50%,-78%)}
-.dgWorld .dgAura{left:auto;top:auto;margin:-32px 0 0 -95px}
 .dgCatEl.walking svg{animation:dgWalk .34s ease-in-out infinite alternate}
 @keyframes dgWalk{from{margin-top:0}to{margin-top:-9px}}
 .dgEquipTop{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px}
@@ -7163,7 +7156,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgCatEl.partner small{display:block;color:#ffd7ea;font-weight:900;font-size:11.5px;text-shadow:0 1px 3px #000}
 
 /* 喵喵地牢點擊修復：世界/怪/貓/地標永遠不擋按鈕，HUD容器不吃點擊、只有按鈕本身可點，底部導覽在最上層 */
-.dgWorld,.dgWorld .dgMob,.dgWorld .dgCatEl,.dgWorld .dgDecor,.dgWorld .dgAura{pointer-events:none!important}
+.dgWorld,.dgWorld .dgMob,.dgWorld .dgCatEl,.dgWorld .dgDecor{pointer-events:none!important}
 .dgSkillBar{pointer-events:none}.dgSkillBar .dgSkillSlot{pointer-events:auto}
 .dgDuoBar{pointer-events:none}.dgDuoBtn{pointer-events:auto}
 .dgBottomNav{z-index:90}
