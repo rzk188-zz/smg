@@ -1376,7 +1376,10 @@ const dungeonGame = {
       capStage=st.stage; baseStageKills=Math.min(stageQuota(st.stage),st.stageKills||0);
       stageSpawnCap=stageRemaining(); stageVisualKills=0; stageSpawned=0;
       quotaBlocked=false; waveNo=0; waveSpawning=false; wavePending=false; waveEpoch++; // 換關/重打後，舊波次排程全部失效
-      if(!waypoint) pickWaypoint(); // 換關/死亡重挑戰保留目前世界位置，繼續大範圍移動
+      if(isBossStage(st.stage)){ // BOSS 放場景中間：貓回到中間下方正面迎戰，鏡頭一起對準
+        player.x=WORLD_W/2; player.y=1090; player.heading=-Math.PI/2; player.face=1;
+        camX=player.x; camY=player.y-90; waypoint={x:WORLD_W/2,y:860}; waypointAt=Date.now();
+      } else if(!waypoint) pickWaypoint(); // 換關/死亡重挑戰保留目前世界位置，繼續大範圍移動
       mobHp=[]; mobsW=[];
       if(stageSpawnCap===0) later(()=>quotaDone(),0); // 本關已打完：直接前往下一關挑戰（打不贏會死亡重挑戰那一關）
       else spawnWave();
@@ -1392,8 +1395,9 @@ const dungeonGame = {
       mobsW=Array.from({length:MOB_N},(_,i)=>{
         const a=baseA+(n<=1?0:(i/(n-1)-.5)*spread)+(Math.random()-.5)*.35;
         const r=isBossStage(st.stage)?360:300+((i*67)%170);
-        const px=Math.max(80,Math.min(WORLD_W-80,player.x+Math.cos(a)*r));
-        const py=Math.max(550,Math.min(WORLD_H-80,player.y+Math.sin(a)*r*.82));
+        // BOSS 固定站在場景中間（競技場中央、神龕下方），不隨玩家位置亂跑
+        const px=isBossStage(st.stage)?WORLD_W/2:Math.max(80,Math.min(WORLD_W-80,player.x+Math.cos(a)*r));
+        const py=isBossStage(st.stage)?860:Math.max(550,Math.min(WORLD_H-80,player.y+Math.sin(a)*r*.82));
         return {x:px,y:py,face:px<player.x?1:-1,dead:i>=n,gone:i>=n,slot:i,boss:isBossStage(st.stage),
           speed:78+((i*23)%38),orbit:118+(i%3)*24}; }); // 各自圍攻站位拉開，不黏一坨；BOSS 站在原地不移動
       waveSpawning=false;
@@ -1524,7 +1528,7 @@ const dungeonGame = {
         });
         // 怪與怪互相推開，避免疊成一坨
         for(let i=0;i<mobsW.length;i++) for(let j=i+1;j<mobsW.length;j++){
-          const a=mobsW[i],b=mobsW[j]; if(a.dead||b.dead)continue;
+          const a=mobsW[i],b=mobsW[j]; if(a.dead||b.dead||a.boss||b.boss)continue; // BOSS 站中間不被推開
           let dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
           if(d>0&&d<98){ const push=(98-d)/2; dx/=d; dy/=d; a.x-=dx*push; a.y-=dy*push; b.x+=dx*push; b.y+=dy*push; }
         }
