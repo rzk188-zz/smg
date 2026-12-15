@@ -245,6 +245,7 @@ function normItem(it){
   const rar = Math.max(0,Math.min(4,it.rar|0)), ilvl = Math.max(1,Math.min(999,it.ilvl|0||1));
   const aff = Array.isArray(it.aff) ? it.aff.filter(a=>Array.isArray(a)&&AFF_BY[a[0]]).slice(0,6).map(a=>[a[0],+a[1]||0]) : [];
   return { id:String(it.id||Math.random().toString(36).slice(2,10)), slot:it.slot, rar, ilvl,
+    enh:Math.max(0,Math.min(999,it.enh|0)), // 強化次數：只加傷害/屬性，不改裝備等級
     base:Math.max(1,Math.round(+it.base||1)), aff, seed:it.seed|0 };
 }
 function norm(st){
@@ -472,9 +473,16 @@ function applySettle(st, out, advanceStage){
   if(st.lv>=LV_MAX) st.exp=0;
 }
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
-const upgradeCost = it => Math.round(it.ilvl*it.ilvl*8) * (it.rar+1); // 金幣升等：裝備等級 +1
-const upgradeCap = (it,lv) => it.slot==="weapon" ? lv : lv+10; // 武器各可升等、上限不超過玩家等級，不用因等級不同一直換武器
-const upgradeCostTo = (it,target) => { let c=0; for(let l=it.ilvl;l<target;l++) c+=Math.round(l*l*8)*(it.rar+1); return c; };
+// 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
+// 強化次數上限＝玩家等級－裝備等級（裝備等級＋強化次數不超過玩家等級），費用隨已強化次數成長。
+const enhOf = it => Math.max(0,it.enh|0);
+const upgradeCost = it => { const l=it.ilvl+enhOf(it); return Math.round(l*l*8) * (it.rar+1); };
+const upgradeCap = (it,lv) => lv; // 裝備等級＋強化次數的上限＝玩家等級（所有部位同理）
+const canUpgrade = (it,lv) => it.ilvl+enhOf(it) < upgradeCap(it,lv);
+const upgradeCostTo = (it,target) => { let c=0; for(let l=it.ilvl+enhOf(it);l<target;l++) c+=Math.round(l*l*8)*(it.rar+1); return c; };
+const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
+  it.base=Math.max(1,Math.round(it.base*1.09));
+  it.aff=it.aff.map(([k,v])=>[k, AFF_BY[k][3]==="%"?+(v*1.05).toFixed(1):Math.max(1,Math.round(v*1.05))]); };
 
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" stroke-linejoin="round"><path d="M6 27V13l10-8 10 8v14h-7v-8a3 3 0 0 0-6 0v8z" fill="#4a3a5e"/><path d="M23 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffb020"/></g><circle cx="16" cy="14" r="2.4" fill="#ff8a2a"/></svg>`;
 window.DungeonArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
@@ -652,18 +660,16 @@ const dungeonGame = {
       return `<div class="dgItem rar${it.rar}${worn?" worn":""}" style="--dgc:${r.c}">
         <div class="dgItemHd">${itemIconHtml(it,"dgItemIcon")}
           <div class="dgItemMain"><b style="color:${r.c}">${esc(itemName(it))}</b>
-          <small>${r.n}・${s.n}・Lv.${it.ilvl}</small></div>
+          <small>${r.n}・${s.n}・Lv.${it.ilvl}${enhOf(it)?`・強化 +${enhOf(it)}`:""}</small></div>
           <div class="dgItemPower"><small>戰力</small><b>${fmt(itemPower(it))}</b>${diff?`<em class="${diff>0?"up":"down"}">${diff>0?"▲":"▼"}${fmt(Math.abs(diff))}</em>`:worn?`<em class="wornTag">穿著中</em>`:""}</div></div>
         <div class="dgItemBase">${it.slot==="weapon"?"⚔️ 攻擊":"❤️ 生命"} +${fmt(it.base)}${it.aff.length?` <span class="dgAffCount">詞綴 ${it.aff.length} 條</span>`:""}</div>
         ${it.aff.length?`<details class="dgAffFold"><summary>看詞綴</summary><div class="dgAff">${affHtml(it)}</div></details>`:""}
         ${opts.actions?`<div class="dgItemBtns">
           ${opts.equip?`<button class="primary" data-equip="${it.id}">穿上</button>`:""}
-          ${it.slot==="weapon"
-            ? (it.ilvl>=st.lv
-              ? `<button disabled>🗡️ 已達玩家等級 Lv.${st.lv} 上限</button>`
-              : `<button data-upgrade="${it.id}">🗡️ 武器升等 Lv.${it.ilvl}→${it.ilvl+1}・${fmt(upgradeCost(it))}金</button>
-                 <button data-upgrade-max="${it.id}">升滿至 Lv.${st.lv}・${fmt(upgradeCostTo(it,st.lv))}金</button>`)
-            : `<button data-upgrade="${it.id}" ${it.ilvl>=st.lv+10?"disabled":""}>強化 Lv+1・${fmt(upgradeCost(it))}金</button>`}
+          ${!canUpgrade(it,st.lv)
+            ? `<button disabled>${s.icon} 已達強化上限（玩家 Lv.${st.lv}）</button>`
+            : `<button data-upgrade="${it.id}">${s.icon} 強化${it.slot==="weapon"?"傷害":"屬性"} +${enhOf(it)}→+${enhOf(it)+1}・${fmt(upgradeCost(it))}金</button>
+               <button data-upgrade-max="${it.id}">強化滿（至 +${st.lv-it.ilvl}）・${fmt(upgradeCostTo(it,st.lv))}金</button>`}
           ${opts.salvage?`<button class="danger" data-salvage="${it.id}">分解 +${fmt(salvageGold(it))}</button>`:""}
         </div>`:""}
       </div>`;
@@ -1766,10 +1772,10 @@ const dungeonGame = {
           <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
             return `<button class="dgWorn ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
               ${it?itemIconHtml(it,"dgWornIcon"):`<span class="dgWornIcon">${sl.icon}</span>`}<small>${sl.n}</small>
-              ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}・戰力 ${fmt(itemPower(it))}</em>`
+              ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}${enhOf(it)?` +${enhOf(it)}`:""}・戰力 ${fmt(itemPower(it))}</em>`
                   :`<b class="dgWornEmpty">還沒裝備</b><em>去背包挑一件</em>`}</button>`; }).join("")}</div>
-          ${equipFilter!=="all"&&st.equip[equipFilter]?`<p class="dgHint">目前穿著（可強化）：</p>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
-          ${equipFilter!=="weapon"&&st.equip.weapon?`<p class="dgHint">🗡️ 目前武器可升等（上限＝玩家等級 Lv.${st.lv}，不用因等級不同一直換武器）：</p>${itemHtml(st.equip.weapon,{actions:true})}`:""}
+          ${equipFilter!=="all"&&st.equip[equipFilter]?`<p class="dgHint">目前穿著（可強化傷害/屬性、不改等級，強化上限依玩家等級 Lv.${st.lv}）：</p>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
+          ${equipFilter!=="weapon"&&st.equip.weapon?`<p class="dgHint">🗡️ 所有裝備都可強化（只加傷害/屬性、不改裝備等級；強化次數上限＝玩家等級 Lv.${st.lv}－裝備等級）；目前武器：</p>${itemHtml(st.equip.weapon,{actions:true})}`:""}
           <h4 class="dgH">🎒 背包</h4>
           <div class="dgFilterRow">
             <button data-slotfilter="all" class="${equipFilter==="all"?"on":""}">全部 ${st.inv.length}</button>
@@ -2109,23 +2115,21 @@ const dungeonGame = {
       el.querySelectorAll("[data-upgrade]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const it=cur.inv.find(x=>x.id===b.dataset.upgrade)
             || SLOTS.map(sl=>cur.equip[sl.k]).find(x=>x&&x.id===b.dataset.upgrade);
-          if(!it||it.ilvl>=upgradeCap(it,cur.lv))return false; const cost=upgradeCost(it);
+          if(!it||!canUpgrade(it,cur.lv))return false; const cost=upgradeCost(it);
           if(cur.gold<cost){ ctx.toast(`金幣不夠，還差 ${fmt(cost-cur.gold)} 金 🪙`); return false; }
-          cur.gold-=cost; it.ilvl++; it.base=Math.max(1,Math.round(it.base*1.09));
-          it.aff=it.aff.map(([k,v])=>[k, AFF_BY[k][3]==="%"?+(v*1.05).toFixed(1):Math.max(1,Math.round(v*1.05))]); },
-          "升等成功，裝備等級 +1 ✨"); SFX.select&&SFX.select(); }));
+          cur.gold-=cost; applyUpgrade(it); }, // 只加傷害/屬性，裝備等級不變
+          "強化成功，傷害/屬性提升（等級不變）✨"); SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-upgrade-max]").forEach(b=>b.addEventListener("click",async()=>{
-        let doneLv=0, spent=0;
+        let doneEnh=0, spent=0;
         await mutate(cur=>{ const it=cur.inv.find(x=>x.id===b.dataset.upgradeMax)
-            || (cur.equip.weapon&&cur.equip.weapon.id===b.dataset.upgradeMax?cur.equip.weapon:null);
-          if(!it||it.slot!=="weapon"||it.ilvl>=cur.lv)return false;
+            || SLOTS.map(sl=>cur.equip[sl.k]).find(x=>x&&x.id===b.dataset.upgradeMax);
+          if(!it||!canUpgrade(it,cur.lv))return false;
           const cost=upgradeCostTo(it,cur.lv);
-          if(cur.gold<cost){ ctx.toast(`金幣不夠升滿，還差 ${fmt(cost-cur.gold)} 金 🪙`); return false; }
+          if(cur.gold<cost){ ctx.toast(`金幣不夠強化滿，還差 ${fmt(cost-cur.gold)} 金 🪙`); return false; }
           cur.gold-=cost; spent=cost;
-          while(it.ilvl<cur.lv){ it.ilvl++; it.base=Math.max(1,Math.round(it.base*1.09));
-            it.aff=it.aff.map(([k,v])=>[k, AFF_BY[k][3]==="%"?+(v*1.05).toFixed(1):Math.max(1,Math.round(v*1.05))]); }
-          doneLv=it.ilvl; });
-        if(doneLv){ ctx.toast(`🗡️ 武器升滿至 Lv.${doneLv}（用了 ${fmt(spent)} 金）`); SFX.select&&SFX.select(); } }));
+          while(canUpgrade(it,cur.lv)) applyUpgrade(it); // 強化滿：只加傷害/屬性，裝備等級不變
+          doneEnh=enhOf(it); });
+        if(doneEnh){ ctx.toast(`✨ 強化滿 +${doneEnh}（用了 ${fmt(spent)} 金，等級不變）`); SFX.select&&SFX.select(); } }));
       const best=el.querySelector("#dgBest");
       if(best)best.addEventListener("click",async()=>{ await mutate(cur=>{
         SLOTS.forEach(sl=>{ let bi=-1,bp=cur.equip[sl.k]?itemPower(cur.equip[sl.k]):-1;
