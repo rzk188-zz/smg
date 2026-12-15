@@ -40,7 +40,7 @@ const ZONES = ["霧墓原野","枯骨小徑","幽暗礦坑","血月沼澤","沉�
   "深淵裂口","星隕荒原","夢魘迴廊","混沌祭壇","永夜王城","虛空邊境","諸神黃昏","世界之心","無盡深淵","命運終焉"];
 const MONSTERS = ["惡魔","荒原狼","影蛛","骸骨王","毒龍","眼鏡蛇"];
 // 精細兇猛怪物（原創 SVG）：犄角、獠牙、發光眼、傷疤與鱗片紋理，霧面暗色不塑膠
-function monsterSvg(kind){
+function monsterSvg(kind, variant){
   const o='stroke="#17110c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
   const bodies=[
   // 0 惡魔
@@ -130,7 +130,11 @@ function monsterSvg(kind){
    <path d="M22 92q28-10 56 0" stroke="#39451f" stroke-width="7" fill="none" stroke-linecap="round"/>`
   ];
   const kk=((kind%6)+6)%6, sc=(kk===1||kk===5)?1.3:1;
-  return `<svg viewBox="0 0 100 100" aria-hidden="true" style="transform:scale(${sc})"><ellipse cx="50" cy="94" rx="30" ry="6" fill="#000" opacity=".28"/>${bodies[kk]}</svg>`;
+  const vv=((variant|0)%3+3)%3; // 變體：同種怪加不同配件＋色調，場上 16 隻（6 種 x 3 變體）不會重複長一樣
+  const acc = vv===1 ? `<path d="M34 16 L40 4 L48 13 L55 2 L61 13 L68 5 L66 18Z" fill="#ffb020" stroke="#241a12" stroke-width="2.4" stroke-linejoin="round"/>`
+    : vv===2 ? `<path d="M16 52 Q-2 40 4 22 Q16 34 24 40Z M84 52 Q102 40 96 22 Q84 34 76 40Z" fill="#3a2a4e" stroke="#17110c" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 88 L38 78 L46 88 L54 78 L62 88 L70 78 L74 90 L26 90Z" fill="#c22e3e" stroke="#241a12" stroke-width="2"/>` : "";
+  const hue = vv===1 ? "hue-rotate(36deg) saturate(1.15)" : vv===2 ? "hue-rotate(-42deg) saturate(1.2)" : "none";
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" style="transform:scale(${sc});filter:${hue}"><ellipse cx="50" cy="94" rx="30" ry="6" fill="#000" opacity=".28"/>${bodies[kk]}${acc}</svg>`;
 }
 // 塔樓分區：1區塔樓起點1-20、2區沙漠21-50，之後每區關卡數遞增；每10關BOSS關、區尾大BOSS
 const AREAS = [["塔樓起點",20],["沙漠",50],["霧墓原野",90],["血月沼澤",140],["熔火洞窟",210],
@@ -191,6 +195,56 @@ const SEASON_TASKS = [
   {k:"salvage",n:"分解裝備", goal:40,  pts:10, gold:3000},
 ];
 const SEASON_TITLES = [[0,"地牢新貓"],[20,"霧墓獵手"],[40,"深淵行者"],[60,"傳奇刷寶貓"],[80,"命運征服者"]];
+// 技能召喚：12 招各有招式/效果/特效，B55% A35% S10%，30 抽保底 S；重複抽到升技能等級（每級傷害 +12%，上限 10 級）
+// 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
+const SKILL_POOL = [
+  {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:2.4, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
+  {k:"flame", n:"烈焰爪",   icon:"🔥", g:"B", c:"#ff7a1a", cd:3000, mult:2.2, targets:6,  fx:"fire",    desc:"火焰爪痕，附帶燃燒持續傷害"},
+  {k:"frost", n:"霜凍爪",   icon:"❄️", g:"B", c:"#5ac8fa", cd:3600, mult:2.0, targets:8,  fx:"frost",   desc:"冰晶爆裂，怪群移動變慢"},
+  {k:"poison",n:"毒霧爆",   icon:"☠️", g:"B", c:"#57d977", cd:3200, mult:2.1, targets:8,  fx:"poison",  desc:"毒霧擴散，附帶中毒持續傷害"},
+  {k:"thunder",n:"雷霆爪",  icon:"⚡", g:"A", c:"#ffe14d", cd:3800, mult:3.0, targets:10, fx:"bolt",    desc:"閃電連鎖，跳打 10 隻怪"},
+  {k:"moon",  n:"月牙斬",   icon:"🌙", g:"A", c:"#7ae0ff", cd:3400, mult:3.2, targets:6,  fx:"moon",    desc:"月牙劍氣橫掃前方"},
+  {k:"meteor",n:"星隕擊",   icon:"☄️", g:"A", c:"#ff8ac2", cd:4200, mult:3.6, targets:8,  fx:"meteor",  desc:"流星雨砸落怪群"},
+  {k:"holy",  n:"聖光治癒", icon:"✨", g:"A", c:"#fff3c4", cd:5000, mult:2.4, targets:8,  fx:"holy",    desc:"聖光打怪，同時回復 18% 生命"},
+  {k:"shadow",n:"影分身斬", icon:"🥷", g:"S", c:"#9d6bff", cd:4500, mult:4.4, targets:12, fx:"shadow",  desc:"三個分身同時斬擊 12 隻怪"},
+  {k:"quake", n:"地裂震",   icon:"🌋", g:"S", c:"#ff9a3c", cd:4800, mult:4.6, targets:12, fx:"quake",   desc:"地面裂開震波，怪群被震暈變慢"},
+  {k:"tornado",n:"龍捲風暴",icon:"🌪️", g:"S", c:"#3fd8c8", cd:4600, mult:4.2, targets:14, fx:"tornado", desc:"龍捲風把怪群吸過來絞殺"},
+  {k:"judge", n:"終焉審判", icon:"👑", g:"S", c:"#ff2d55", cd:5500, mult:6.0, targets:16, fx:"judge",   desc:"紅色 X 斬全場，最高傷害"},
+];
+const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
+const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
+// 任務：每日（台灣日期）/每週（週一）重複，進度用累計數差值算，重置時拍快照；獎勵金幣＋召喚券
+const DAILY_TASKS = [
+  {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:3000, tickets:1},
+  {k:"loot", n:"拾取裝備 10 件", goal:10, gold:2000, tickets:0},
+  {k:"salvage", n:"分解裝備 5 件", goal:5, gold:2000, tickets:0},
+  {k:"summon", n:"技能召喚 1 次", goal:1, gold:0, tickets:1},
+  {k:"train", n:"訓練 10 級", goal:10, gold:3000, tickets:0},
+];
+const WEEKLY_TASKS = [
+  {k:"kills", n:"擊殺怪物 5,000 隻", goal:5000, gold:30000, tickets:5},
+  {k:"loot", n:"拾取裝備 80 件", goal:80, gold:20000, tickets:3},
+  {k:"salvage", n:"分解裝備 40 件", goal:40, gold:20000, tickets:3},
+  {k:"summon", n:"技能召喚 10 次", goal:10, gold:0, tickets:5},
+  {k:"train", n:"訓練 100 級", goal:100, gold:30000, tickets:3},
+  {k:"stage", n:"推進 20 關", goal:20, gold:40000, tickets:5},
+];
+function weekKey(){ const d=new Date(Date.now()+8*3600e3); const day=(d.getUTCDay()+6)%7;
+  d.setUTCDate(d.getUTCDate()-day); return d.toISOString().slice(0,10); } // 本週一（台灣）
+const questMetrics = st => ({ kills:st.kills|0, loot:st.loot|0, salvage:st.salvage|0,
+  summon:st.summons|0, train:st.trainCount|0, stage:st.maxStage|0 });
+function questProgress(st, scope, t){
+  const base=(st.quest&&st.quest[scope]&&st.quest[scope].base)||{};
+  return Math.max(0, questMetrics(st)[t.k]-(base[t.k]|0));
+}
+function rollSkill(st){ // 回傳技能物件；保底計數寫回 st.summonPity
+  st.summonPity = Math.max(0, st.summonPity|0);
+  let g; const r=Math.random()*100;
+  if(st.summonPity>=29) g="S"; else g = r<10?"S" : r<45?"A" : "B";
+  st.summonPity = g==="S" ? 0 : st.summonPity+1;
+  const pool=SKILL_POOL.filter(x=>x.g===g);
+  return pool[(Math.random()*pool.length)|0];
+}
 
 
 function normItem(it){
@@ -220,7 +274,26 @@ function norm(st){
   if(st.train && typeof st.train==="object") TRAIN_STAGES.forEach((sg,i)=>{
     Object.keys(sg.stats).forEach(k=>{ const v=Math.max(0,Math.min(sg.cap, st.train[trainKey(i+1,k)]|0));
       if(v) train[trainKey(i+1,k)]=v; }); });
-  return { v:6, train, exp:Math.max(0,Math.floor(+st.exp||0)), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
+  const qRaw = st.quest && typeof st.quest==="object" ? st.quest : {};
+  const qMetrics = { kills:st.kills|0, loot:st.loot|0, salvage:st.salvage|0, summon:st.summons|0,
+    train:st.trainCount|0, stage:Math.max(1, st.maxStage|0 || st.stage|0 || (Math.max(1,st.maxZone|0||st.zone|0||1)*20)) };
+  const quest={};
+  [["day",dayKey()],["week",weekKey()]].forEach(([scope,key])=>{
+    const old=qRaw[scope];
+    quest[scope] = (old && old.key===key && old.base)
+      ? { key, base:old.base, claimed:(old.claimed&&typeof old.claimed==="object")?old.claimed:{} }
+      : { key, base:{...qMetrics}, claimed:{} }; // 跨日/跨週自動重置，進度從現在開始算
+  });
+  const skills={};
+  if(st.skills && typeof st.skills==="object") SKILL_POOL.forEach(sk=>{
+    const v=Math.max(0,Math.min(10, st.skills[sk.k]|0)); if(v) skills[sk.k]=v; });
+  if(!Object.keys(skills).length) skills.whirl=1;
+  return { v:6, train, skills,
+    skillEq: skills[st.skillEq] ? st.skillEq : "whirl",
+    tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
+    summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
+    summonDay: typeof st.summonDay==="string" ? st.summonDay : "",
+    summons: Math.max(0, st.summons|0), trainCount: Math.max(0, st.trainCount|0), quest, exp:Math.max(0,Math.floor(+st.exp||0)), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
     gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund,
     stage:Math.max(1, st.stage|0 || (Math.max(1,st.zone|0||1)*20)), // 舊存檔：5區→100關
     maxStage:Math.max(1, st.maxStage|0 || st.stage|0 || (Math.max(1,st.maxZone|0||st.zone|0||1)*20)),
@@ -359,6 +432,8 @@ function applySettle(st, out){
   });
   // 殺滿進下一關（打不過下一關就停在這關刷）；BOSS獎勵直接入帳
   advanceStages(st, out.kills, out);
+  out.tickets = Math.floor(out.kills/150) + (out.bosses||0)*2; // 召喚券：每 150 擊殺 1 張、BOSS 每隻 2 張
+  st.tickets = Math.max(0, st.tickets|0) + out.tickets;
   st.gold += out.bossGold||0;
   st.exp = (st.exp||0) + (out.bossExp||0);
   while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
@@ -393,7 +468,7 @@ const dungeonGame = {
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
-    let trainMult=1, trainStageView=0; // 0=自動停在目前可練的最高階段
+    let trainMult=1, trainStageView=0, summonResult=null, summoning=false; // 0=自動停在目前可練的最高階段
     let stagePick=false, pickArea=0, pickStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
@@ -529,16 +604,15 @@ const dungeonGame = {
         ${trees}${shrine}${speck}${tufts}
       </svg>`;
     }
-    const SKILL={icon:"🌀",n:"肉球旋風",c:"#c77dff"}; // 技能只有一個
-    const SKILLS=[SKILL];
-    const SKILL_CD=3400; let skillReadyAt=0; // 真冷卻：施放後 3.4 秒才能再放（自動/手動共用，連點不能繞過）
+    const curSkill=()=>SKILL_BY[st.skillEq]||SKILL_POOL[0]; // 裝備中的技能（技能召喚抽到後可換）
+    let skillReadyAt=0, mobSlowUntil=0; // 真冷卻：依技能 cd（自動/手動共用，連點不能繞過）；霜凍/地裂讓怪變慢
     const skillCdLeft=()=>Math.max(0,skillReadyAt-Date.now());
     function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
-      const left=skillCdLeft(), pct=left?Math.round((1-left/SKILL_CD)*100):100;
+      const sk=curSkill(), left=skillCdLeft(), pct=left?Math.round((1-left/sk.cd)*100):100;
       el.querySelectorAll(".dgSkillSlot i").forEach(i=>i.style.setProperty("--cd",pct+"%"));
       el.querySelectorAll(".dgCdTxt").forEach(t=>t.textContent=left?(left/1000).toFixed(1):"");
       el.querySelectorAll(".dgSkillBtn").forEach(b=>{ b.classList.toggle("cd",!!left);
-        b.textContent=left?`🌀 肉球旋風・CD ${(left/1000).toFixed(1)}s`:"🌀 肉球旋風"; });
+        b.textContent=left?`${sk.icon} ${sk.n}・CD ${(left/1000).toFixed(1)}s`:`${sk.icon} ${sk.n}`; });
     }
     let monHpNow=0, hitCount=0, lastTapAt=0, lastSkillTapAt=0, monDead=false;
     function fxEl(){ return el.querySelector("#dgFx"); }
@@ -618,7 +692,7 @@ const dungeonGame = {
           if(m.dead) return;
           const dx=player.x-m.x, dy=player.y-m.y, d=Math.hypot(dx,dy)||1;
           if(d>m.orbit){
-            const sp=m.speed*dt;
+            const sp=m.speed*dt*(Date.now()<mobSlowUntil?.35:1); // 霜凍爪/地裂震：怪被凍住/震暈移動變慢
             m.x+=dx/d*sp; m.y+=dy/d*sp;
           } else {
             const a=ts/2400+i*1.7, tx=player.x+Math.cos(a)*m.orbit, ty=player.y+Math.sin(a)*m.orbit*.72;
@@ -657,9 +731,9 @@ const dungeonGame = {
       const mobs=[...el.querySelectorAll(".dgMob")];
       if(!stage||!cat||!mobs.length) return;
       const s2=statsOf(st); hitCount++;
+      const sk=curSkill(), skLv=skillLvOf(st,sk.k)||1;
       const ult=false, skill = skillCdLeft()<=0; // 冷卻好了下一擊自動施放；手動點也受同一冷卻限制
-      if(skill){ skillReadyAt=Date.now()+SKILL_CD; paintSkillCd(); }
-      const sk=SKILL;
+      if(skill){ skillReadyAt=Date.now()+sk.cd; paintSkillCd(); }
       const crit = Math.random()*100 < s2.crit;
       const base = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(manual?.7:1)));
       cat.classList.remove("lunge","skill","swinging"); void cat.offsetWidth;
@@ -679,11 +753,11 @@ const dungeonGame = {
           const ma=mobsW[+a.dataset.i], mb=mobsW[+b.dataset.i];
           return Math.hypot(ma.x-player.x,ma.y-player.y)-Math.hypot(mb.x-player.x,mb.y-player.y); });
         const near=byDist.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<(ult?560:380);});
-        const targets = ult? near : skill? near.slice(0,8) : near.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<210;}).slice(0,2);
+        const targets = ult? near : skill? near.slice(0,sk.targets) : near.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<210;}).slice(0,2);
         let killedAny=false;
         targets.forEach((m,ti)=>{
           const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
-          const dmg=Math.round(base*(ult?3.2:skill?2.4:1)*(.7+Math.random()*.7));
+          const dmg=Math.round(base*(ult?3.2:skill?sk.mult*(1+(skLv-1)*.12):1)*(.7+Math.random()*.7)); // 技能等級每級 +12%
           spawnFx(skill||ult?sk.icon:"", "dgSlash"+(ult?" big":skill?" big":crit?" crit":""), x, y);
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
@@ -694,25 +768,51 @@ const dungeonGame = {
             spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
             m.classList.add("die");
             later(()=>{ mobHp[i]=monHp(st.zone)*4; const sp=m.querySelector("span");
-              if(sp)sp.innerHTML=monsterSvg(st.area+i+localKills);
+              if(sp)sp.innerHTML=monsterSvg(st.area+i, Math.floor(i/6)); // 每隻怪固定不同造型，不重複
               const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
               const p=spawnMobPos(i,true); mw.x=p.x; mw.y=p.y; mw.dead=false;
               m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn"); },560);
           }
         });
         if(skill||ult){
+          // 每招特效不同：依 sk.fx 分派形狀/粒子/效果（燃燒中毒持續傷害、霜凍地裂變慢、聖光回血、龍捲吸怪）
           spawnFx("","dgFlash",50,50);
-          spawnFx("","dgBurstFx",50,46); spawnFx("","dgRing",50,52); spawnFx("","dgRing delay",50,52);
-          spawnFx("","dgGroundBlast",50,60);
-          for(let i=0;i<3;i++) spawnFx("","dgBeam b"+i,50,46);
-          for(let i=0;i<7;i++) spawnFx("","dgPillar p"+(i%5),26+i*8,46);
-          for(let i=0;i<28;i++) spawnFx(["✨","🔥","⚡","💥","⭐"][i%5],"dgSpark p"+(i%10),50,46);
-          later(()=>{ spawnFx("","dgBurstFx second",50,46); spawnFx("","dgRing",50,52); },180);
-          for(let i=0;i<8;i++) later(()=>spawnFx("-"+fmt(Math.round(base*(.4+Math.random()))),"dgDmg skill small",18+Math.random()*64,16+Math.random()*44),i*70);
+          const P={spin:["🌀","✨","💨"],fire:["🔥","🔥","✨"],frost:["❄️","🧊","✨"],poison:["☠️","🫧","💚"],
+            bolt:["⚡","⚡","✨"],moon:["🌙","✨","💫"],meteor:["☄️","🔥","⭐"],holy:["✨","💛","🕊️"],
+            shadow:["🥷","💜","✨"],quake:["🌋","💥","🪨"],tornado:["🌪️","💨","🍃"],judge:["👑","💥","✨"]}[sk.fx]||["✨"];
+          if(sk.fx==="spin"||sk.fx==="tornado"){ spawnFx("","dgRing",50,52); spawnFx("","dgRing delay",50,52);
+            spawnFx("","dgTornadoFx",50,44); }
+          else if(sk.fx==="fire"||sk.fx==="poison"){ spawnFx("","dgGroundBlast",50,60);
+            for(let i=0;i<10;i++) spawnFx(P[i%3],"dgSpark p"+(i%10),30+Math.random()*40,58); }
+          else if(sk.fx==="frost"){ for(let i=0;i<12;i++) spawnFx("","dgFrostShard s"+(i%6),20+Math.random()*60,20+Math.random()*40); }
+          else if(sk.fx==="bolt"){ for(let i=0;i<5;i++) spawnFx("","dgBoltFx b"+i,24+i*13,30);
+            targets.slice(0,6).forEach(m=>{const mw=mobsW[+m.dataset.i],pp=screenPos(mw.x,mw.y);spawnFx("⚡","dgSlash big",pp.x,pp.y-8);}); }
+          else if(sk.fx==="moon"){ spawnFx("","dgMoonWave",50+player.face*10,44); spawnFx("","dgMoonWave delay",50+player.face*16,44); }
+          else if(sk.fx==="meteor"){ for(let i=0;i<9;i++) later(()=>spawnFx("☄️","dgMeteorFx",16+Math.random()*68,8),i*65);
+            for(let i=0;i<5;i++) spawnFx("","dgPillar p"+i,26+i*12,46); }
+          else if(sk.fx==="holy"){ for(let i=0;i<7;i++) spawnFx("","dgBeam b"+(i%3),26+i*8,40);
+            const maxHp=statsOf(st).hp; playerHp=Math.min(maxHp,(playerHp==null?maxHp:playerHp)+maxHp*.18);
+            spawnFx("💚 +"+fmt(Math.round(maxHp*.18)),"dgDmg heal",50,26); }
+          else if(sk.fx==="shadow"){ [-16,0,16].forEach((dx,i)=>later(()=>spawnFx(myFace("happy"),"dgCloneFx",50+dx,44),i*90)); }
+          else if(sk.fx==="quake"){ spawnFx("","dgGroundBlast",50,62); spawnFx("","dgCrackFx",50,64);
+            spawnFx("","dgRing",50,58); }
+          else if(sk.fx==="judge"){ spawnFx("","dgXSlash x1",50,46); spawnFx("","dgXSlash x2",50,46);
+            for(let i=0;i<7;i++) spawnFx("","dgPillar p"+(i%5),20+i*10,46); }
+          spawnFx("","dgBurstFx",50,46);
+          for(let i=0;i<22;i++) spawnFx(P[i%3],"dgSpark p"+(i%10),50,46);
+          later(()=>{ spawnFx("","dgBurstFx second",50,46); },180);
+          for(let i=0;i<6;i++) later(()=>spawnFx("-"+fmt(Math.round(base*(.4+Math.random()))),"dgDmg skill small",18+Math.random()*64,16+Math.random()*44),i*70);
+          if(sk.fx==="frost"||sk.fx==="quake") mobSlowUntil=Date.now()+(sk.fx==="frost"?2600:2000);
+          if(sk.fx==="tornado") mobsW.forEach(m=>{ if(m.dead)return;
+            m.x+=(player.x-m.x)*.45; m.y+=(player.y-m.y)*.45; }); // 吸過來絞殺
+          if(sk.fx==="fire"||sk.fx==="poison") targets.forEach(m=>{ // 燃燒/中毒：兩段持續傷害字
+            const mw=mobsW[+m.dataset.i];
+            [420,900].forEach((ms,ti)=>later(()=>{ if(mw.dead)return; const pp=screenPos(mw.x,mw.y);
+              spawnFx((sk.fx==="fire"?"🔥":"☠️")+"-"+fmt(Math.round(base*.5)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
           const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          if(alive) SFX.boom&&SFX.boom(ult);
+          if(alive) SFX.boom&&SFX.boom(sk.g==="S");
         }
         if(killedAny) killSfx(ult||skill);
         if(ult){
@@ -743,7 +843,7 @@ const dungeonGame = {
         <div class="dgTowerScroll" id="dgTowerScroll"><div class="dgTowerCol">
           ${floors.map(f=>{ const locked=f>maxSt, cur=f===st.stage, on=f===sel;
             return `<button class="dgFloor${on?" on":""}${cur?" cur":""}${locked?" locked":""}" data-pickstage="${f}" ${locked?"disabled":""}>
-              <span class="dgFloorMon">${monsterSvg(a.idx+f)}</span>
+              <span class="dgFloorMon">${monsterSvg(a.idx+f, f)}</span>
               ${isBossStage(f)?'<i class="dgFloorBoss">BOSS</i>':""}
               ${cur?'<i class="dgFloorHere">▼ 目前</i>':""}
               <b>${f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("")}
@@ -755,7 +855,7 @@ const dungeonGame = {
             <span>🪙 ${fmt(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
         </div>
-        <div class="dgTowerMons"><small>出現怪物</small>${[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i*2)}</span>`).join("")}<span class="boss">${monsterSvg(a.idx+3)}<i>BOSS</i></span></div>
+        <div class="dgTowerMons"><small>出現怪物</small>${[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span></div>
         <div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage?"disabled":""}>${sel===st.stage?"目前在這一關":"關卡移動 → "+sel+"關"}</button>
           <button class="dgTowerMax" data-gomax ${st.stage>=maxSt?"disabled":""}>📍<small>最高關卡 ${maxSt}</small></button>
@@ -772,7 +872,7 @@ const dungeonGame = {
         const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
         const tcur=Math.min(seasonProgress(st,task),task.goal);
         const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
-          return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i+localKills)}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
+          return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
         const decor=Array.from({length:120},(_,i)=>{
           const x=90+((i*397+st.area*131)%(WORLD_W-180)), y=110+((i*263+st.area*97)%(WORLD_H-220));
           const kind=i%5, sz=34+((i*29)%44);
@@ -800,8 +900,8 @@ const dungeonGame = {
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
-          <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i><em class="dgCdTxt"></em></button>`).join("")}</div>
-          <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放肉球旋風">🌀 肉球旋風</button></div>
+          <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
+          <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
 `;
       } else if(tab==="equip"){
@@ -845,6 +945,46 @@ const dungeonGame = {
           <p class="dgHint dgEquipCount">顯示 ${inv.length} 件${equipFilter!=="all"?"（"+SLOT_BY[equipFilter].n+"）":""}，▲▼ 是和身上同部位比戰力。</p>
           ${inv.length?inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true})).join("")
             :`<p class="dgHint">${st.inv.length?"這個篩選下沒有裝備，換個部位看看 🐾":"背包空空的，回去放置打怪就會掉裝備 🗡️"}</p>`}`;
+      } else if(tab==="summon"){
+        const freeToday = st.summonDay!==dayKey();
+        const gradeC={B:"#5aa9e6",A:"#c77dff",S:"#ffb020"};
+        body = `<div class="dgSummon">
+          <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
+          <div class="dgSummonTop"><span>🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
+            <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
+          <p class="dgHint">機率：S 10%・A 35%・B 55%。重複抽到升技能等級（每級傷害 +12%，上限 10 級）。<br>
+            召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
+          <div class="dgSummonBtns">
+            <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
+            <button class="dgSummonBtn ten" data-summon="10" ${st.tickets<10?"disabled":""}>10 抽<small>🎟️ 10 張</small></button>
+            <button class="dgSummonBtn free" data-summon="free" ${freeToday?"":"disabled"}>每日免費<small>${freeToday?"今天可抽":"明天再來"}</small></button>
+          </div>
+          ${summonResult?`<div class="dgSummonResult"><h4>🎉 召喚結果</h4><div class="dgSummonGrid">
+            ${summonResult.map(r=>{const sk=SKILL_BY[r.k];return `<div class="dgSkillCard g${sk.g}" style="--skc:${sk.c}">
+              <i>${sk.g}</i><span>${sk.icon}</span><b>${sk.n}</b><small>${r.isNew?"NEW!":"Lv."+r.lv}</small></div>`;}).join("")}
+            </div><button class="dgWoodBtn" data-closesummon>確認</button></div>`:""}
+          <h4 class="dgH">🎒 我的技能（點裝備換上場技能）</h4>
+          ${SKILL_POOL.map(sk=>{ const lv=skillLvOf(st,sk.k), eq=st.skillEq===sk.k;
+            return `<div class="dgSkillRow${lv?"":" locked"}" style="--skc:${sk.c}">
+              <span class="dgSkillHex">${sk.icon}<i style="background:${gradeC[sk.g]}">${sk.g}</i></span>
+              <div><b>${sk.n}${lv?` Lv.${lv}`:""}</b><small>${sk.desc}・CD ${(sk.cd/1000).toFixed(1)} 秒・傷害 x${(sk.mult*(1+Math.max(0,lv-1)*.12)).toFixed(1)}</small></div>
+              ${lv?`<button data-equipskill="${sk.k}" ${eq?"disabled":""}>${eq?"使用中":"裝備"}</button>`:`<em>未擁有</em>`}
+            </div>`; }).join("")}
+        </div>`;
+      } else if(tab==="task"){
+        const questSection=(title,scope,tasks,resetTxt)=>`
+          <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">${title}</h4>
+          <p class="dgHint">${resetTxt}</p>
+          ${tasks.map(t=>{ const cur=questProgress(st,scope,t), done=cur>=t.goal,
+              claimed=!!(st.quest[scope]&&st.quest[scope].claimed[t.k]);
+            return `<div class="dgTask"><div><b>${esc(t.n)}</b>
+              <small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
+              <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
+              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
+          </div>`;
+        body = questSection("📅 每日任務","day",DAILY_TASKS,"每天台灣時間 00:00 重置，獎勵金幣＋召喚券。")
+          + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。")
+          + seasonHtml();
       } else if(tab==="more"){
         // 訓練階段：預設停在目前可練的最高階段，可用左右箭頭回看已解鎖階段
         let curStage=1; TRAIN_STAGES.forEach((sg,i)=>{ if(trainUnlocked(st,i+1)) curStage=i+1; });
@@ -882,7 +1022,7 @@ const dungeonGame = {
             <span>🎯 命中 +${fmt(s.hit)}</span><span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
             <span>⭐ 經驗加成 +${s.exp}%</span><span>✨ 戰力 ${fmt(s.power)}</span>
           </div></div>
-` + seasonHtml();
+`;
       }
       function seasonHtml(){
         seasonTouch(st);
@@ -894,9 +1034,8 @@ const dungeonGame = {
               <button data-claim="${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
 </div>`;
       }
-      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"]]
-        .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}
-        <button data-tab="more" class="${tab==="more"?"on":""}"><span>👑</span>升級</button></nav>`;
+      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["summon","✨","召喚"],["task","📋","任務"],["more","👑","升級"]]
+        .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
       el.innerHTML = tab==="battle"
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
         : `<div class="dgWrap">
@@ -922,7 +1061,7 @@ const dungeonGame = {
           <div class="dgRewardGrid">
             ${tile("🪙","金幣","+"+fmt((out.gold||0)+(out.autoGold||0)), out.autoGold?`含自動分解 +${fmt(out.autoGold)}`:"")}
             ${tile("⬆️","等級","Lv."+st.lv, (out.levels?`升了 ${out.levels} 級・`:"")+"⭐ 經驗 +"+fmt((out.exp||0)+(out.bossExp||0))+(out.bosses?`・👹BOSS x${out.bosses}`:""))}
-            ${tile("⚔️","擊殺",fmt(out.kills||0),"隻怪物")}
+            ${tile("⚔️","擊殺",fmt(out.kills||0),"隻怪物"+(out.tickets?`・🎟️ +${out.tickets} 召喚券`:""))}
             ${tile("🎒","裝備",items.length+" 件", best?`${RAR[best.rar].n}「${esc(itemName(best))}」`:"")}
           </div>
           <button class="dgWoodBtn" data-close-report="1">領取獎勵</button>
@@ -976,6 +1115,14 @@ const dungeonGame = {
             return cur; });
           if(ns2) st=norm(ns2);
           done.exp=gainExp; done.levels=gainedLv;
+        }
+        if(done && done.kills>0 && done.tickets==null){
+          // 舊版伺服器結算不給召喚券：前端依擊殺/BOSS 補（update_162 部署後改伺服器給）
+          const gain=Math.floor(done.kills/150)+(done.bosses||0)*2;
+          if(gain>0){ const ns3=await ctx.update("dungeon", s3=>{ const cur=norm(s3);
+            cur.tickets=(cur.tickets|0)+gain; return cur; });
+            if(ns3) st=norm(ns3); }
+          done.tickets=gain;
         }
         if(done && done.kills>0){
           if(done.sec>=60) lastReport=done; // 不滿 1 分鐘不跳（不要「放置 0 分鐘」）
@@ -1075,10 +1222,43 @@ const dungeonGame = {
           const plan=trainBuyPlan(cur,stage,k,trainMult);
           if(!plan.n) return false;
           cur.gold-=plan.cost; cur.train=cur.train||{};
-          cur.train[trainKey(stage,k)]=plan.cur+plan.n; bought=plan.n; spent=plan.cost;
+          cur.train[trainKey(stage,k)]=plan.cur+plan.n; cur.trainCount=(cur.trainCount|0)+plan.n; bought=plan.n; spent=plan.cost;
           advanceStages(cur,0,{}); });
         if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmt(spent)} 金 🪙`); SFX.coin&&SFX.coin(); }
         else ctx.toast("金幣不夠訓練 🪙"); }));
+      el.querySelectorAll("[data-summon]").forEach(b=>b.addEventListener("click",async()=>{
+        if(summoning) return; summoning=true;
+        const mode=b.dataset.summon, n=mode==="10"?10:1;
+        let results=null, failMsg="";
+        const ns=await ctx.update("dungeon", s2=>{ const cur=norm(s2);
+          if(mode==="free"){ if(cur.summonDay===dayKey()){ failMsg="今天免費抽用過了，明天再來 🌙"; return undefined; }
+            cur.summonDay=dayKey(); }
+          else { if(cur.tickets<n){ failMsg=`召喚券不夠，還差 ${n-cur.tickets} 張 🎟️`; return undefined; }
+            cur.tickets-=n; }
+          results=[];
+          for(let i=0;i<n;i++){ const sk=rollSkill(cur); const isNew=!cur.skills[sk.k];
+            cur.skills[sk.k]=Math.min(10,(cur.skills[sk.k]|0)+1); cur.summons=(cur.summons|0)+1;
+            results.push({k:sk.k,lv:cur.skills[sk.k],isNew}); }
+          return cur; });
+        summoning=false;
+        if(ns){ st=norm(ns); summonResult=results;
+          if(results&&results.some(r=>SKILL_BY[r.k].g==="S")){ SFX.boom&&SFX.boom(true); ctx.burst&&ctx.burst(); }
+          else SFX.coin&&SFX.coin(); }
+        else if(failMsg) ctx.toast(failMsg);
+        render(); }));
+      el.querySelectorAll("[data-closesummon]").forEach(b=>b.addEventListener("click",()=>{
+        summonResult=null; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-equipskill]").forEach(b=>b.addEventListener("click",async()=>{
+        await mutate(cur=>{ if(!cur.skills[b.dataset.equipskill]) return false;
+          cur.skillEq=b.dataset.equipskill; }, "已裝備技能 "+SKILL_BY[b.dataset.equipskill].icon+" "+SKILL_BY[b.dataset.equipskill].n);
+        skillReadyAt=0; SFX.select&&SFX.select(); }));
+      el.querySelectorAll("[data-quest]").forEach(b=>b.addEventListener("click",async()=>{
+        const [scope,k]=b.dataset.quest.split(":");
+        const t=(scope==="day"?DAILY_TASKS:WEEKLY_TASKS).find(x=>x.k===k); if(!t)return;
+        let ok=false;
+        await mutate(cur=>{ if(cur.quest[scope].claimed[k]||questProgress(cur,scope,t)<t.goal) return false;
+          cur.quest[scope].claimed[k]=1; cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
+        if(ok){ ctx.toast(`任務獎勵：${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); SFX.coin&&SFX.coin(); } }));
       el.querySelectorAll("[data-claim]").forEach(b=>b.addEventListener("click",async()=>{
         const t=SEASON_TASKS.find(x=>x.k===b.dataset.claim); if(!t)return;
         await mutate(cur=>{ seasonTouch(cur);
