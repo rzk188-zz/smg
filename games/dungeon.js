@@ -673,7 +673,7 @@ const dungeonGame = {
           </div>
           <div class="dgStagePillC">⚔️ ${st.zone}. ${esc(zoneName(st.zone))} ${st.zone*20}關卡</div>
           <div class="dgFx" id="dgFx"></div>
-          ${lastReport?`<div class="dgReportFloat">🎁 ${esc(lastReport)}</div>`:""}
+          ${lastReport?reportHtml(lastReport):""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
           <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
           <div class="dgAutoRow"><span>🌀 肉球旋風・自動施放</span><span>🐾 自動狩獵中</span></div>
@@ -761,12 +761,25 @@ const dungeonGame = {
       </div>`;
       bind();
     }
-    function reportText(out, offline){
-      if(!out || out.kills<=0 || out.sec<60) return ""; // 不滿 1 分鐘不跳橫幅（不要「放置 0 分鐘」）
-      const best = out.items.slice().sort((a,b)=>b.rar-a.rar)[0];
-      return `${offline?"離線":"放置"} ${Math.floor(out.sec/60)} 分鐘：擊殺 ${fmt(out.kills)}・經驗 +${fmt(out.exp)}・金幣 +${fmt(out.gold+out.autoGold)}`
-        + (out.items.length?`・裝備 ${out.items.length} 件${best&&best.rar>=3?`（${RAR[best.rar].n}「${itemName(best)}」✨）`:""}`:"")
-        + (out.levels?`・升了 ${out.levels} 級🎉`:"") + (out.paragon?`・巔峰 +${out.paragon}👑`:"");
+    // 離線收益：木牌獎勵版（獎勵已入帳，只有一顆領取按鈕、沒有額外/加倍獎勵按鈕）
+    function reportHtml(out){
+      const items=(out.items||[]).map(normItem).filter(Boolean);
+      const best=items.slice().sort((a,b)=>b.rar-a.rar||itemPower(b)-itemPower(a))[0];
+      const mins=Math.floor(out.sec/60), dur=mins>=60?`${Math.floor(mins/60)} 小時 ${mins%60} 分`:`${mins} 分鐘`;
+      const tile=(icon,n,v,sub)=>`<div class="dgRewardTile"><span>${icon}</span><small>${n}</small><b>${v}</b>${sub?`<em>${sub}</em>`:""}</div>`;
+      return `<div class="dgReportMask" role="dialog" aria-label="離線收益">
+        <div class="dgWoodSign">
+          <div class="dgWoodRope"></div>
+          <h3>🪧 離線收益</h3>
+          <p class="dgWoodSub">${esc(myName())} 狩獵了 ${dur}</p>
+          <div class="dgRewardGrid">
+            ${tile("🪙","金幣","+"+fmt((out.gold||0)+(out.autoGold||0)), out.autoGold?`含自動分解 +${fmt(out.autoGold)}`:"")}
+            ${tile("⭐","經驗","+"+fmt(out.exp||0), out.levels?`升了 ${out.levels} 級🎉`:out.paragon?`巔峰 +${out.paragon}👑`:"")}
+            ${tile("⚔️","擊殺",fmt(out.kills||0),"隻怪物")}
+            ${tile("🎒","裝備",items.length+" 件", best?`${RAR[best.rar].n}「${esc(itemName(best))}」`:"")}
+          </div>
+          <button class="dgWoodBtn" data-close-report="1">領取獎勵</button>
+        </div></div>`;
     }
     async function settle(reason){
       if(settling || !loaded) return; settling=true;
@@ -801,7 +814,7 @@ const dungeonGame = {
           done=out;
         }
         if(done && done.kills>0){
-          const rt=reportText(done, done.sec>600); if(rt) lastReport=rt;
+          if(done.sec>=60) lastReport=done; // 不滿 1 分鐘不跳（不要「放置 0 分鐘」）
           if(alive && (done.levels||done.paragon)){ ctx.burst&&ctx.burst(); } // 升等不要音效，只放視覺慶祝
           else if(alive && done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
@@ -816,9 +829,13 @@ const dungeonGame = {
       render();
     }
     function bind(){
+      const closeReport=el.querySelector("[data-close-report]");
+      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; SFX.coin&&SFX.coin(); render(); });
       const stageEl=el.querySelector("#dgStage");
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
         e.stopPropagation(); hitCount=3; SFX.tap&&SFX.tap(); doHit(true); }));
+      const mask=el.querySelector(".dgReportMask");
+      if(mask)mask.addEventListener("pointerdown",e=>e.stopPropagation());
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });

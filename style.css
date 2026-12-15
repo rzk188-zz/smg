@@ -6819,3 +6819,34 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillBar.hex .dgSkillSlot{width:72px;height:80px}
 .dgSkillBar.hex .dgSkillSlot span{font-size:36px}
 @media (max-width:430px){.dgSkillBar.hex .dgSkillSlot{width:66px;height:74px}}
+
+/* 喵喵地牢：離線收益木牌獎勵版（只有領取按鈕） */
+.dgReportMask{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:rgba(8,10,14,.58);backdrop-filter:blur(2px)}
+.dgWoodSign{position:relative;width:min(340px,92%);text-align:center;color:#fff3d6;padding:30px 18px 18px;border-radius:16px;
+  background:
+    repeating-linear-gradient(0deg,transparent 0 54px,rgba(43,22,8,.55) 54px 57px),
+    repeating-linear-gradient(93deg,rgba(255,214,150,.07) 0 7px,transparent 7px 15px),
+    linear-gradient(180deg,#9a6236,#7c4a26 55%,#65401f);
+  border:4px solid #4a2c14;box-shadow:inset 0 2px 0 rgba(255,225,170,.55),inset 0 -8px 18px rgba(0,0,0,.35),0 18px 44px rgba(0,0,0,.55);
+  animation:dgWoodIn .38s cubic-bezier(.2,1.4,.4,1)}
+.dgWoodSign::before,.dgWoodSign::after{content:"";position:absolute;top:10px;width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#8a6a2a 70%);box-shadow:inset 0 -2px 3px rgba(0,0,0,.5)}
+.dgWoodSign::before{left:12px}.dgWoodSign::after{right:12px}
+@keyframes dgWoodIn{from{transform:translateY(-26px) rotate(-2deg);opacity:0}to{transform:none;opacity:1}}
+.dgWoodRope{position:absolute;left:50%;top:-34px;width:150px;height:38px;transform:translateX(-50%);
+  border:5px solid #c9a86a;border-bottom:0;border-radius:90px 90px 0 0;opacity:.9}
+.dgWoodSign h3{margin:0;font-size:27px;letter-spacing:2px;color:#ffe9a8;text-shadow:0 2px 0 #4a2c14,0 4px 10px rgba(0,0,0,.5)}
+.dgWoodSub{margin:6px 0 14px;font-size:13.5px;font-weight:800;color:#ffdfae;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.dgRewardGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dgRewardTile{background:linear-gradient(180deg,rgba(58,34,14,.82),rgba(43,24,10,.9));border:2px solid rgba(255,210,120,.55);
+  border-radius:13px;padding:10px 6px 8px;box-shadow:inset 0 1px 0 rgba(255,235,190,.35)}
+.dgRewardTile span{display:block;font-size:30px;line-height:1.15;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.dgRewardTile small{display:block;font-size:12px;font-weight:800;color:#ffd9a0;margin-top:2px}
+.dgRewardTile b{display:block;font-size:19px;color:#fff3d6;text-shadow:0 2px 3px rgba(0,0,0,.55)}
+.dgRewardTile em{display:block;font-style:normal;font-size:11px;color:#ffcf87;min-height:14px}
+.dgWoodBtn{margin-top:16px;width:78%;padding:13px 0;border:3px solid #4a2c14;border-radius:999px;cursor:pointer;
+  font-size:18px;font-weight:900;letter-spacing:2px;color:#5a3410;
+  background:linear-gradient(180deg,#ffe27a,#ffb020 60%,#f08c00);
+  box-shadow:0 5px 0 #8a5a10,0 10px 20px rgba(0,0,0,.4)}
+.dgWoodBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #8a5a10}
+@media (prefers-reduced-motion:reduce){.dgWoodSign{animation:none}}
