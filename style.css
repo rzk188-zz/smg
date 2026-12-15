@@ -6558,3 +6558,52 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgParticle.p0{--px:-58px}.dgParticle.p1{--px:-38px}.dgParticle.p2{--px:-18px}.dgParticle.p3{--px:8px}.dgParticle.p4{--px:30px}
 .dgParticle.p5{--px:54px}.dgParticle.p6{--px:-48px}.dgParticle.p7{--px:44px}.dgParticle.p8{--px:-6px}.dgParticle.p9{--px:64px}
 @media (prefers-reduced-motion:reduce){.dgCatEl svg,.dgMonEl>span,.dgTorch,.dgDust,.dgStage.shake{animation:none}}
+
+/* 喵喵地牢：橫向地獄場景＋技能大爆發＋底部技能欄（原創） */
+.dgStage.hell{height:372px;border-color:#7a3a1e;box-shadow:inset 0 0 60px rgba(255,90,0,.18),0 8px 24px rgba(0,0,0,.35)}
+.dgStageTop{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;z-index:6;pointer-events:none}
+.dgStagePill{background:rgba(20,8,6,.72);border:1px solid rgba(255,138,42,.55);color:#ffd9a8;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;text-shadow:0 1px 2px #000}
+.dgStagePill.gold{color:#ffd24b}
+.dgEmber{position:absolute;bottom:74px;width:5px;height:5px;border-radius:50%;background:#ffb36b;box-shadow:0 0 9px #ff7a1a;opacity:0;animation:dgEmber 4.6s linear infinite;z-index:2}
+@keyframes dgEmber{0%{transform:translateY(0);opacity:0}15%{opacity:.95}100%{transform:translateY(-230px) translateX(22px);opacity:0}}
+.dgStage.hell .dgFighter{bottom:92px}
+.dgStage.hell .dgCatEl{left:9%}
+.dgStage.hell .dgCatEl svg{width:118px;height:118px}
+.dgStage.hell .dgMonEl{right:9%}
+.dgStage.hell .dgMonEl>span{font-size:92px}
+.dgStage.hell .dgSlash.big{width:210px;height:210px;margin:-105px 0 0 -105px;font-size:64px}
+.dgBurstFx{position:absolute;width:250px;height:250px;margin:-125px 0 0 -125px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0,#ffe95a 14%,#ffb020 30%,#ff6a1a 52%,rgba(255,60,0,.35) 68%,transparent 74%);
+  mix-blend-mode:screen;animation:dgBurstFx .62s ease-out forwards}
+@keyframes dgBurstFx{0%{transform:scale(.18);opacity:0}18%{opacity:1}100%{transform:scale(1.25);opacity:0}}
+.dgFlash{position:absolute;inset:0;margin:0;background:radial-gradient(circle at 66% 42%,rgba(255,240,190,.75),transparent 55%);animation:dgFlash .45s ease-out forwards;pointer-events:none}
+@keyframes dgFlash{from{opacity:1}to{opacity:0}}
+.dgPillar{position:absolute;width:16px;height:240px;margin:-210px 0 0 -8px;border-radius:999px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,#fff 22%,#ffe95a 55%,#ff8a2a 88%,transparent);
+  filter:drop-shadow(0 0 14px #ffb020);mix-blend-mode:screen;animation:dgPillar .58s ease-out forwards}
+.dgPillar.p0{transform:rotate(-13deg)}.dgPillar.p1{transform:rotate(-6deg);height:285px;margin-top:-250px}
+.dgPillar.p2{height:315px;margin-top:-278px}.dgPillar.p3{transform:rotate(6deg);height:285px;margin-top:-250px}.dgPillar.p4{transform:rotate(13deg)}
+@keyframes dgPillar{0%{opacity:0;scale:1 .25}22%{opacity:1}100%{opacity:0;scale:1 1.06}}
+.dgSpark{position:absolute;font-size:22px;pointer-events:none;animation:dgSpark .85s ease-out forwards}
+@keyframes dgSpark{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--px,40px),-110px) scale(1.35) rotate(160deg);opacity:0}}
+.dgSpark.p0{--px:-120px}.dgSpark.p1{--px:-88px}.dgSpark.p2{--px:-56px}.dgSpark.p3{--px:-28px}.dgSpark.p4{--px:0px}
+.dgSpark.p5{--px:30px}.dgSpark.p6{--px:58px}.dgSpark.p7{--px:88px}.dgSpark.p8{--px:118px}.dgSpark.p9{--px:-70px}
+.dgDmg.small{font-size:19px;color:#ffe9a8}
+.dgSkillBar{position:absolute;left:0;right:0;bottom:0;z-index:7;display:flex;align-items:flex-end;justify-content:center;gap:7px;
+  padding:20px 8px 20px;background:linear-gradient(180deg,transparent,rgba(12,5,4,.9) 38%)}
+.dgSkillSlot{position:relative;width:56px;height:56px;flex:0 0 auto;transform:rotate(45deg);border-radius:13px;cursor:pointer;
+  border:2px solid var(--skc,#ffb020);background:linear-gradient(145deg,rgba(58,30,20,.95),rgba(18,8,8,.96));
+  box-shadow:0 0 13px -2px var(--skc,#ffb020),inset 0 0 14px rgba(0,0,0,.65);color:#fff;padding:0;overflow:hidden}
+.dgSkillSlot span{position:absolute;inset:0;display:grid;place-items:center;font-size:25px;transform:rotate(-45deg);filter:drop-shadow(0 0 7px var(--skc))}
+.dgSkillSlot small{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%) rotate(-45deg);font-size:0}
+.dgSkillSlot i{position:absolute;inset:0;background:conic-gradient(transparent var(--cd,0%),rgba(0,0,0,.55) 0);animation:dgCd 3.4s linear infinite}
+.dgSkillSlot:nth-child(2) i{animation-delay:-.7s}.dgSkillSlot:nth-child(3) i{animation-delay:-1.4s}
+.dgSkillSlot:nth-child(4) i{animation-delay:-2.1s}.dgSkillSlot:nth-child(5) i{animation-delay:-2.8s}
+@property --cd{syntax:"<percentage>";inherits:false;initial-value:0%}
+@keyframes dgCd{from{--cd:0%}to{--cd:100%}}
+.dgSkillSlot.firing{animation:dgSkillFire .6s ease;border-color:#fff}
+@keyframes dgSkillFire{0%{transform:rotate(45deg) scale(1)}35%{transform:rotate(45deg) scale(1.22);box-shadow:0 0 30px 4px var(--skc)}100%{transform:rotate(45deg) scale(1)}}
+.dgSkillGem{position:absolute;left:50%;bottom:2px;transform:translateX(-50%) translateY(16px);text-align:center;font-size:0;pointer-events:none}
+.dgSkillBar::after{content:"自動技能・點技能立刻放";position:absolute;left:50%;bottom:1px;transform:translateX(-50%);font-size:10.5px;color:#ffd9a8;text-shadow:0 1px 2px #000;white-space:nowrap}
+@media (max-width:430px){.dgStage.hell{height:348px}.dgSkillSlot{width:50px;height:50px}.dgStage.hell .dgCatEl svg{width:104px;height:104px}.dgStage.hell .dgMonEl>span{font-size:82px}}
+@media (prefers-reduced-motion:reduce){.dgEmber,.dgBurstFx,.dgPillar,.dgSpark,.dgSkillSlot i{animation:none}}

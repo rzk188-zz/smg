@@ -233,30 +233,43 @@ App.registerGame({
     const myCat = () => (ctx.me && ctx.me.cat) || "orange";
     const myName = () => (ctx.me && ctx.me.name) || "我的貓";
     const myFace = face => ctx.sprite(myCat(), face||"happy");
-    // 關卡場景背景：每關換色調（夜空/月亮/遠山城堡剪影/枯樹/地面），純 SVG 原創
+    // 橫向地獄場景：煙灰天空、熔岩遠山、裂地岩漿、餘燼（原創 SVG，不複製任何遊戲素材）
     function stageBg(zone){
-      const h=(zone*47)%360, h2=(h+40)%360;
-      return `<svg class="dgBg" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="dgSky${zone}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="hsl(${h},45%,13%)"/><stop offset=".65" stop-color="hsl(${h2},40%,20%)"/>
-          <stop offset="1" stop-color="hsl(${h},35%,10%)"/></linearGradient></defs>
-        <rect width="400" height="220" fill="url(#dgSky${zone})"/>
-        <circle cx="332" cy="38" r="17" fill="#f5e6b8" opacity=".92"/><circle cx="325" cy="33" r="15" fill="hsl(${h},45%,13%)" opacity=".55"/>
-        ${[30,80,150,210,270].map((x,i)=>`<circle cx="${x}" cy="${18+i*9}" r="1.6" fill="#ffe9c4" opacity=".8"/>`).join("")}
-        <path d="M0 150 L55 92 L105 138 L160 82 L220 140 L275 96 L330 142 L400 100 L400 220 L0 220Z" fill="hsl(${h},30%,16%)"/>
-        <path d="M292 142 v-38 h10 v-10 h8 v10 h12 v-14 h8 v14 h10 v38Z" fill="hsl(${h},32%,11%)"/>
-        <rect x="312" y="112" width="6" height="9" fill="#ffb020" opacity=".9"/>
-        <path d="M0 176 Q110 160 210 172 T400 168 L400 220 L0 220Z" fill="hsl(${h},28%,9%)"/>
-        <path d="M38 178 q3-34-8-48 M34 150 q-14-6-20-18 M35 142 q12-10 14-24" stroke="hsl(${h},25%,7%)" stroke-width="5" fill="none" stroke-linecap="round"/>
-        <ellipse cx="200" cy="196" rx="180" ry="13" fill="#000" opacity=".35"/></svg>`;
+      const hue=[18,8,28,350,42,14][(zone-1)%6];
+      const embers=Array.from({length:26},(_,i)=>`<circle cx="${(i*67+zone*31)%400}" cy="${30+(i*53)%150}" r="${1+(i%3)*.7}" fill="#ffb36b" opacity="${.35+(i%4)*.15}"/>`).join("");
+      const rocks=Array.from({length:14},(_,i)=>`<path d="M${i*31-8} 220 l${10+(i%4)*5} ${-12-(i%5)*5} l${14+(i%3)*6} ${12+(i%5)*5}Z" fill="hsl(${hue},18%,${9+(i%3)*3}%)"/>`).join("");
+      return `<svg class="dgBg" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dgSky${zone}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="hsl(${hue},18%,42%)"/><stop offset=".42" stop-color="hsl(${hue},42%,30%)"/>
+            <stop offset=".72" stop-color="hsl(${hue},55%,18%)"/><stop offset="1" stop-color="#160b08"/></linearGradient>
+          <radialGradient id="dgGlow${zone}" cx=".5" cy=".72" r=".55">
+            <stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="400" height="260" fill="url(#dgSky${zone})"/>
+        <ellipse cx="200" cy="190" rx="230" ry="105" fill="url(#dgGlow${zone})"/>
+        <path d="M0 132 L34 72 L62 118 L96 48 L128 116 L166 66 L198 124 L238 42 L272 112 L308 62 L340 120 L372 76 L400 118 L400 260 L0 260Z" fill="hsl(${hue},32%,13%)" opacity=".92"/>
+        <path d="M96 48 L112 92 L104 96 L122 126 M238 42 L252 88 L242 94 L260 128 M34 72 L46 104 L38 110 L54 134" stroke="#ff6a1a" stroke-width="2.4" fill="none" opacity=".75" stroke-linecap="round"/>
+        <path d="M0 158 L48 112 L88 150 L140 104 L190 154 L246 108 L296 152 L348 116 L400 150 L400 260 L0 260Z" fill="hsl(${hue},28%,8%)"/>
+        <path d="M0 196 Q90 178 190 190 T400 184 L400 260 L0 260Z" fill="#1b100c"/>
+        <path d="M18 226 L92 214 L138 230 L214 216 L286 232 L368 218 M92 214 L118 238 M214 216 L238 242 M286 232 L312 250" stroke="#ff7a1a" stroke-width="3" fill="none" opacity=".85" stroke-linecap="round"/>
+        <path d="M18 226 L92 214 L138 230 L214 216 L286 232 L368 218" stroke="#ffd24b" stroke-width="1.1" fill="none" opacity=".9"/>
+        ${rocks}${embers}
+        <path d="M28 190 l7-34 6 34Z M356 188 l8-42 7 42Z" fill="#0d0705"/>
+      </svg>`;
     }
+    const SKILLS=[
+      {icon:"⚡",n:"雷霆爪",c:"#ffe95a"},{icon:"🔥",n:"烈焰爆",c:"#ff7a1a"},
+      {icon:"🌀",n:"肉球旋風",c:"#c77dff"},{icon:"❄️",n:"霜凍爪",c:"#7ae0ff"},
+      {icon:"☄️",n:"星隕擊",c:"#ff4d9d"}];
+    let skillIdx=0;
     let monHpNow=0, hitCount=0, lastTapAt=0, monDead=false;
     function fxEl(){ return el.querySelector("#dgFx"); }
     function spawnFx(html, cls, x, y){
       const fx=fxEl(); if(!fx) return null;
       const d=document.createElement("div"); d.className=cls; d.innerHTML=html;
       d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
-      later(()=>d.remove(), 1100); return d;
+      later(()=>d.remove(), 1300); return d;
     }
     // 攻擊特效：貓撲擊→刀光→傷害數字→怪抖動閃白；打死爆粒子＋金幣字，下一隻跳進來
     function doHit(manual){
@@ -265,18 +278,26 @@ App.registerGame({
             mon=el.querySelector("#dgMonEl"), fill=el.querySelector("#dgHpFill");
       if(!stage||!cat||!mon) return;
       const s2=statsOf(st); hitCount++;
-      const skill = hitCount%9===0;
+      const skill = hitCount%4===0; const sk=SKILLS[skillIdx%SKILLS.length]; if(skill)skillIdx++;
       const crit = Math.random()*100 < s2.crit;
       let dmg = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(skill?2.6:1)*(manual?.7:1)));
       cat.classList.remove("lunge","skill"); void cat.offsetWidth;
       cat.classList.add(skill?"skill":"lunge");
       later(()=>{
         if(!alive) return;
-        spawnFx(skill?"🌀":"", "dgSlash"+(skill?" big":crit?" crit":""), 63, 30);
-        spawnFx((crit?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit?" crit":skill?" skill":""), 66+Math.random()*8, 16+Math.random()*10);
+        spawnFx(skill?sk.icon:"", "dgSlash"+(skill?" big":crit?" crit":""), 66, 38);
+        if(skill){
+          spawnFx("","dgBurstFx",66,42); spawnFx("","dgFlash",50,50);
+          for(let i=0;i<5;i++) spawnFx("","dgPillar p"+i,54+i*6,42);
+          for(let i=0;i<16;i++) spawnFx(["✨","🔥","⚡","💥"][i%4],"dgSpark p"+(i%10),66,42);
+          for(let i=0;i<4;i++) later(()=>spawnFx("-"+fmt(Math.round(dmg*(.35+Math.random()*.5))),"dgDmg skill small",52+Math.random()*30,18+Math.random()*28),i*90);
+          const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach((b,i)=>b.classList.toggle("firing",i===(skillIdx-1+SKILLS.length)%SKILLS.length));
+          later(()=>bar.forEach(b=>b.classList.remove("firing")),650);
+        }
+        spawnFx((crit?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit?" crit":skill?" skill":""), 68+Math.random()*8, 14+Math.random()*10);
         mon.classList.remove("hit"); void mon.offsetWidth; mon.classList.add("hit");
         if(skill){ stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          spawnFx("🐾 肉球旋風！","dgSkillTxt",38,8); SFX.level&&SFX.level(); }
+          spawnFx(sk.icon+" "+sk.n+"！","dgSkillTxt",50,9); SFX.level&&SFX.level(); }
         monHpNow -= dmg;
         if(fill) fill.style.width = Math.max(0, monHpNow/monHp(st.zone)*100)+"%";
         if(monHpNow<=0){
@@ -303,14 +324,17 @@ App.registerGame({
         if(monHpNow<=0) monHpNow=monHp(st.zone);
         body = `<div class="dgScene">
             <div class="dgZone">🗺️ 第 ${st.zone} 關・${esc(zoneName(st.zone))}<small>建議狩獵等級 ${zoneLvReq(st.zone)}・24 小時自動狩獵中・點怪也能一起打 👆</small></div>
-            <div class="dgStage" id="dgStage">${stageBg(st.zone)}
-              <span class="dgTorch t1">🔥</span><span class="dgTorch t2">🔥</span>
-              ${[12,30,52,74,90].map((x,i)=>`<span class="dgDust" style="left:${x}%;animation-delay:${i*1.3}s"></span>`).join("")}
+            <div class="dgStage hell" id="dgStage">${stageBg(st.zone)}
+              <div class="dgStageTop"><span class="dgStagePill">🔥 ${st.zone}. ${esc(zoneName(st.zone))}</span>
+                <span class="dgStagePill gold">🪙 ${fmt(st.gold)}</span></div>
+              ${[8,24,44,68,88].map((x,i)=>`<span class="dgEmber" style="left:${x}%;animation-delay:${i*1.1}s"></span>`).join("")}
               <div class="dgFighter dgCatEl" id="dgCatEl">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
               <div class="dgFighter dgMonEl" id="dgMonEl"><span>${mon}</span>
                 <div class="dgMonHp"><i id="dgHpFill" style="width:${Math.max(0,monHpNow/monHp(st.zone)*100)}%"></i></div>
                 <small>約 ${ks.toFixed(1)} 秒一隻</small></div>
               <div class="dgFx" id="dgFx"></div>
+              <div class="dgSkillBar">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><small>${sk.n}</small><i></i></button>`).join("")}
+                <div class="dgSkillGem">💎<small>自動技能</small></div></div>
             </div>
             <div class="dgZoneBtns">
               <button data-zone="-1" ${st.zone<=1?"disabled":""}>◀ 回上一關</button>
@@ -423,6 +447,8 @@ App.registerGame({
     }
     function bind(){
       const stageEl=el.querySelector("#dgStage");
+      el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
+        e.stopPropagation(); skillIdx=+b.dataset.skill; hitCount=3; SFX.tap&&SFX.tap(); doHit(true); }));
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
