@@ -6819,6 +6819,15 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillBar.hex .dgSkillSlot{width:72px;height:80px}
 .dgSkillBar.hex .dgSkillSlot span{font-size:36px}
 @media (max-width:430px){.dgSkillBar.hex .dgSkillSlot{width:66px;height:74px}}
+/* 喵喵地牢：底部肉球旋風是可點擊按鈕（點了立刻施放） */
+.dgAutoRow{pointer-events:none}
+.dgSkillBtn{pointer-events:auto;cursor:pointer;border:1.5px solid rgba(255,233,168,.85);border-radius:999px;
+  padding:7px 20px;font:inherit;font-size:13.5px;font-weight:900;letter-spacing:1px;color:#fff3d6;
+  background:linear-gradient(180deg,rgba(122,63,180,.92),rgba(74,36,120,.94));
+  box-shadow:0 3px 0 rgba(43,18,74,.9),0 6px 16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);
+  text-shadow:0 1px 2px rgba(0,0,0,.6);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.dgSkillBtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(43,18,74,.9),0 3px 10px rgba(0,0,0,.45);filter:brightness(1.25)}
+.dgSkillBtn:focus-visible{outline:2px solid #ffe9a8;outline-offset:2px}
 
 /* 喵喵地牢：離線收益木牌獎勵版（只有領取按鈕） */
 .dgReportMask{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:rgba(8,10,14,.58);backdrop-filter:blur(2px)}

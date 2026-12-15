@@ -676,7 +676,7 @@ const dungeonGame = {
           ${lastReport?reportHtml(lastReport):""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
           <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
-          <div class="dgAutoRow"><span>🌀 肉球旋風・自動施放</span><span>🐾 自動狩獵中</span></div>
+          <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放肉球旋風">🌀 肉球旋風</button></div>
         </div>
 `;
       } else if(tab==="equip"){
