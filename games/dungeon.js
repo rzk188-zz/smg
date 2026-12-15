@@ -476,10 +476,11 @@ const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
 // 強化次數上限＝玩家等級－裝備等級（裝備等級＋強化次數不超過玩家等級），費用隨已強化次數成長。
 const enhOf = it => Math.max(0,it.enh|0);
-const upgradeCost = it => { const l=it.ilvl+enhOf(it); return Math.round(l*l*8) * (it.rar+1); };
+const upgradeCostAt = (l,rar) => Math.max(10, Math.round(l*l*0.5) * (rar+1)); // 強化調便宜：約舊價 1/16（例 Lv.19 稀有武器 8,664→543 金）
+const upgradeCost = it => upgradeCostAt(it.ilvl+enhOf(it), it.rar);
 const upgradeCap = (it,lv) => lv; // 裝備等級＋強化次數的上限＝玩家等級（所有部位同理）
 const canUpgrade = (it,lv) => it.ilvl+enhOf(it) < upgradeCap(it,lv);
-const upgradeCostTo = (it,target) => { let c=0; for(let l=it.ilvl+enhOf(it);l<target;l++) c+=Math.round(l*l*8)*(it.rar+1); return c; };
+const upgradeCostTo = (it,target) => { let c=0; for(let l=it.ilvl+enhOf(it);l<target;l++) c+=upgradeCostAt(l,it.rar); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
   it.base=Math.max(1,Math.round(it.base*1.09));
   it.aff=it.aff.map(([k,v])=>[k, AFF_BY[k][3]==="%"?+(v*1.05).toFixed(1):Math.max(1,Math.round(v*1.05))]); };
@@ -508,6 +509,7 @@ const dungeonGame = {
     let equipFilter="all", equipSort="power", equipStronger=false;
     let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
     let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
+    let towerScrollTop=null, towerCenterNext=false, pendingStageAnim=null, quotaDeferred=false; // 選關期間：保留塔樓捲動、進關/傳送延後到關閉選關才播，畫面不跳
     // 單人遊玩：進度分開不共用（每人自己的 dungeon:uid），不要雙人/多人一起同關
     // 存檔 key 必須 <=40 字（cas_state 限制）：舊版 "dungeon:"+完整uid=44字，每次寫入都被資料庫拒絕（bad_game），
     // 換裝/抽獎/選關/任務全失敗。改短 key dg:+uid前16碼（19字）；舊長 key 進度載入時搬過來。
@@ -1011,7 +1013,8 @@ const dungeonGame = {
       paintHudGain(); } // 金幣/經驗/擊殺只在真實打死怪時增加（doHit），不用估算亂數
     // 背景結算/同步不要整頁重繪洗掉玩家正在看的裝備/任務/召喚頁（捲動位置和點擊都會被打斷）：
     // 狩獵頁照常重繪；其他頁玩家 4 秒內有操作就只更新數字，閒置才整頁更新（任務進度照樣會跳）
-    function renderSoft(){ if(tab==="battle"||lastReport||Date.now()-lastInteract>4000) render(); else paintHudGain(); }
+    function renderSoft(){ if(stagePick){ paintHudGain(); return; } // 選關中背景結算/同步不整頁重繪，塔樓不跳
+      if(tab==="battle"||lastReport||Date.now()-lastInteract>4000) render(); else paintHudGain(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
     function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
@@ -1412,6 +1415,7 @@ const dungeonGame = {
       const epoch=waveEpoch;
       spawnFx(`🌊 第${waveNo+1}波來了！`,"dgSkillTxt",50,16);
       later(()=>{ if(epoch!==waveEpoch) return; wavePending=false;
+        if(stagePick) return; // 選關中不出新波、不重繪（關閉後看門狗會補）
         if(alive && tab==="battle" && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave(); render(); } }, delay==null?650:delay);
     }
     function ensureWorld(){
@@ -1419,6 +1423,7 @@ const dungeonGame = {
     }
     // 本關需求殺完：前往下一關挑戰；下一關打不贏會死亡、從那一關重新挑戰
     async function quotaDone(){
+      if(stagePick){ quotaDeferred=true; return; } // 選關期間打完先不進下一關，關閉選關才前往（不跳畫面）
       if(quotaAdvancing || tab!=="battle") return;
       quotaAdvancing=true; manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
       const from=st.stage;
@@ -1446,6 +1451,7 @@ const dungeonGame = {
       if(!alive || tab!=="battle" || document.hidden) { lastFrame=0; return; }
       const stage=el.querySelector("#dgStage"), world=el.querySelector("#dgWorld");
       if(!stage||!world){ lastFrame=0; return; }
+      if(stagePick){ lastFrame=0; rafId=requestAnimationFrame(worldLoop); return; } // 選關中凍結戰鬥：怪不打、貓不走、不會在選關時進下一階段
       const dt=Math.min(.05, lastFrame? (ts-lastFrame)/1000 : .016); lastFrame=ts;
       ensureWorld();
       // 波次看門狗：本波清完但排程遺失（切頁/同時死亡競態）時自動補下一波，不會剩0隻卡住
@@ -1572,7 +1578,7 @@ const dungeonGame = {
     }
     function startWorldLoop(){ if(!rafId && alive && tab==="battle") rafId=requestAnimationFrame(worldLoop); }
     function doHit(manual){
-      if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim) return;
+      if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim || stagePick) return; // 選關中不自動攻擊
       const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl");
       const mobs=[...el.querySelectorAll(".dgMob")];
       if(!stage||!cat||!mobs.length) return;
@@ -1653,6 +1659,7 @@ const dungeonGame = {
     // 前往下一關／切換關卡動畫：不要橫幅——神龕胸口核心開啟，貓沿水道往上跑進核心、閃光後落回新關卡
     function showStageAnim(from,to,manual){
       if(!alive || from===to) return;
+      if(stagePick){ pendingStageAnim={from,to,manual:!!manual}; return; } // 傳送動畫延後到關閉選關才播，不蓋住選關畫面
       lastAnimStage=Math.max(lastAnimStage,to);
       stageAnim={from,to,manual:!!manual,at:Date.now()};
       if(tab==="battle") render();
@@ -1710,6 +1717,8 @@ const dungeonGame = {
     }
     function render(){
       if(!alive) return;
+      if(stagePick && !towerCenterNext){ const oldSc=el.querySelector("#dgTowerScroll");
+        if(oldSc) towerScrollTop=oldSc.scrollTop; } // 重繪前記住塔樓捲動，選樓層/背景更新都不跳
       const keepScroll = tab!=="battle" && tab===lastRenderTab ? window.scrollY : 0;
       lastRenderTab=tab;
       const s=statsOf(st), ks=killSeconds(st);
@@ -1963,7 +1972,8 @@ const dungeonGame = {
           <button class="dgWoodBtn" data-close-report="1">領取獎勵</button>
         </div></div>`;
     }
-    function settle(reason){ return enqueue(()=>settleRaw(reason)); }
+    function settle(reason){ if(stagePick && reason==="tick") return Promise.resolve(); // 選關中不跑定期結算（關閉後補結算），不進關不跳畫面
+      return enqueue(()=>settleRaw(reason)); }
     async function settleRaw(reason){
       if(settling || !loaded) return; settling=true;
       const prevStage=st.stage;
@@ -2074,22 +2084,32 @@ const dungeonGame = {
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
-      el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; SFX.tap&&SFX.tap(); render();
+        if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
+          else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
+          settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
       el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
       if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
         const sc=el.querySelector("#dgTowerScroll"), on=el.querySelector(".dgFloor.on")||el.querySelector(".dgFloor.cur");
-        if(sc&&on) sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40); }
+        if(sc){ if(towerCenterNext && on){ sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40); towerCenterNext=false; }
+          else if(towerScrollTop!=null) sc.scrollTop=towerScrollTop; // 保留玩家捲到的位置，不跳回選中樓層
+          else if(on) sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40);
+          towerScrollTop=sc.scrollTop; } }
       const openStage=el.querySelector("[data-openstage]");
       if(openStage)openStage.addEventListener("pointerdown",e=>e.stopPropagation());
-      if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; SFX.tap&&SFX.tap(); render(); });
-      el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; SFX.tap&&SFX.tap(); render(); }));
+      if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; SFX.tap&&SFX.tap(); render(); });
+      el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; SFX.tap&&SFX.tap(); render();
+        // 關閉選關才處理選關期間延後的進關/傳送/結算，戰鬥恢復
+        if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
+        else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
+        settle("tick"); }));
       el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
         const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
         pickArea=nx; const a=areaOf(nx<=AREAS.length?AREAS[nx-1][1]:721+(nx-11)*150);
-        pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); SFX.tap&&SFX.tap(); render(); }));
+        pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; SFX.tap&&SFX.tap(); render(); }));
-      const goStage=async target=>{ stagePick=false; SFX.select&&SFX.select();
+      const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; SFX.select&&SFX.select();
         const dest=Math.max(1,Math.min(ownCap(),target)); // 未解鎖不能去高關
         if(target>dest) ctx.toast(`🔒 ${target} 關還沒解鎖，只能到 ${dest} 關`);
         manualStageAt=Date.now();
