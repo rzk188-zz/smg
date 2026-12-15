@@ -88,7 +88,7 @@ window.CardGachaArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%"
 // 卡面本體（圖鑑/檢視/聊天室共用）：卡牌內不放名稱與擁有數量，只留稀有度標籤＋貓圖
 function cardFace(c, o){
   const shiny=!!o.shiny;
-  return `${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}${c.rar==="UR"&&o.got?`<span class="cgUrFlow"></span><span class="cgUrEdge"></span>`:""}
+  return `${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}${c.rar==="UR"&&o.got?`<span class="cgUrGlow"></span><span class="cgUrFlow"></span><span class="cgUrSheen"></span><span class="cgUrSpark"></span><span class="cgUrEdge"></span>`:""}
         <span class="cgTop"><b>${c.rar}</b><i>${o.esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:""}</span>
         <span class="cgCat">${o.got?o.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
         ${o.isNew?`<span class="cgNewBadge">NEW!</span>`:""}`;
