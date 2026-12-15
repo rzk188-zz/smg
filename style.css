@@ -6633,3 +6633,71 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillSlot.firing{animation:dgSkillFireBig .7s ease}
 @keyframes dgSkillFireBig{0%{transform:rotate(45deg) scale(1)}35%{transform:rotate(45deg) scale(1.38);box-shadow:0 0 44px 8px var(--skc)}100%{transform:rotate(45deg) scale(1)}}
 @media (prefers-reduced-motion:reduce){.dgRing,.dgBeam,.dgGroundBlast,.dgStage.hell.shake{animation:none}}
+
+/* 喵喵地牢：全屏怪群圍攻（照影片版式，原創） */
+.dgWrap.full{padding:0;max-width:none}
+.dgStage.full{height:min(80dvh,760px);min-height:560px;margin:0;border:0;border-radius:0}
+.dgHudTop{position:absolute;top:0;left:0;right:0;z-index:9;display:flex;justify-content:space-between;align-items:flex-start;padding:8px 10px;background:linear-gradient(180deg,rgba(10,16,18,.72),transparent);pointer-events:none}
+.dgHudMe{display:flex;gap:8px;align-items:center;color:#fff;text-shadow:0 1px 3px #000}
+.dgHudFace{width:46px;height:46px;border:2px solid #ffd24b;border-radius:10px;background:rgba(0,0,0,.45);display:grid;place-items:center;overflow:hidden}
+.dgHudFace svg{width:42px;height:42px;image-rendering:pixelated}
+.dgHudMe b{display:block;font-size:14px}.dgHudMe small{font-size:11.5px;color:#ffe9a8;font-weight:700}
+.dgHudExp{width:104px;height:7px;background:rgba(0,0,0,.55);border-radius:5px;overflow:hidden;margin-top:3px}
+.dgHudExp i{display:block;height:100%;background:linear-gradient(90deg,#57d977,#ffd24b)}
+.dgHudCurr{display:flex;gap:6px}
+.dgHudCurr span{background:rgba(10,16,18,.72);border:1px solid rgba(255,210,75,.6);color:#ffd24b;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}
+.dgStagePillC{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(90,16,24,.85);border:1px solid #ff8a6b;color:#ffe9c4;border-radius:8px;padding:4px 14px;font-size:13px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none}
+.dgMob{position:absolute;transform:translate(-50%,-50%) scale(var(--ms,1));text-align:center;animation:dgMobBob 1.3s ease-in-out infinite alternate}
+.dgMob>span{font-size:52px;line-height:1;display:block;filter:drop-shadow(0 6px 5px rgba(0,0,0,.45))}
+.dgMobHp{width:46px;height:6px;background:rgba(0,0,0,.55);border-radius:4px;overflow:hidden;margin:2px auto 0}
+.dgMobHp i{display:block;height:100%;background:linear-gradient(90deg,#ff4d6d,#ffb020);transition:width .2s}
+@keyframes dgMobBob{from{margin-top:0}to{margin-top:-8px}}
+.dgMob.hit>span{animation:dgHit .34s ease}
+.dgMob.die>span{animation:dgDie .5s ease forwards}
+.dgMob.spawn>span{animation:dgSpawn .42s ease}
+.dgAura{position:absolute;left:50%;top:56%;width:190px;height:64px;margin:-32px 0 0 -95px;border-radius:50%;z-index:4;pointer-events:none;
+  border:5px solid rgba(255,210,75,.9);box-shadow:0 0 26px #ffb020,inset 0 0 26px rgba(255,176,32,.8);animation:dgAuraSpin 5s linear infinite}
+.dgAura::after{content:"";position:absolute;inset:9px;border-radius:50%;border:3px dashed rgba(255,240,180,.95)}
+.dgAura.pulse{animation:dgAuraPulse .5s ease}
+@keyframes dgAuraSpin{to{transform:rotate(360deg)}}
+@keyframes dgAuraPulse{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
+.dgStage.full .dgCatEl.center{left:50%;top:40%;bottom:auto;transform:translateX(-50%);z-index:6}
+.dgStage.full .dgCatEl.center svg{width:104px;height:104px}
+.dgReportFloat{position:absolute;left:10px;right:10px;top:100px;z-index:9;background:rgba(20,12,28,.88);border:1px solid #ffb020;color:#ffe9c4;border-radius:12px;padding:8px 12px;font-size:13px}
+.dgQuestBar{position:absolute;left:50%;transform:translateX(-50%);bottom:118px;z-index:8;background:rgba(24,16,12,.88);border:1px solid rgba(255,210,75,.55);color:#ffe9c4;border-radius:9px;padding:6px 14px 9px;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden}
+.dgQuestBar i{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,#57d977,#ffd24b)}
+.dgSkillBar.hex{bottom:34px;padding:14px 8px 6px;background:linear-gradient(180deg,transparent,rgba(8,12,12,.82) 45%)}
+.dgSkillBar.hex::after{content:none}
+.dgSkillBar.hex .dgSkillSlot{width:58px;height:64px;transform:none;border:0;border-radius:0;overflow:visible;
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  background:linear-gradient(160deg,var(--skc),#241a2e 72%)}
+.dgSkillBar.hex .dgSkillSlot span{transform:none;font-size:27px}
+.dgSkillBar.hex .dgSkillSlot.firing{animation:dgHexFire .7s ease}
+@keyframes dgHexFire{0%{transform:scale(1)}35%{transform:scale(1.3);filter:brightness(1.9)}100%{transform:scale(1)}}
+.dgAutoRow{position:absolute;left:0;right:0;bottom:8px;z-index:8;display:flex;justify-content:center;gap:26px;color:#ffe9a8;font-size:11.5px;font-weight:800;text-shadow:0 1px 2px #000;pointer-events:none}
+.dgCutin{position:absolute;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:12px;width:112%;justify-content:center;
+  background:linear-gradient(90deg,transparent,#c40f2e 18%,#ff2d55 50%,#c40f2e 82%,transparent);padding:10px 0;animation:dgCutin 1.15s ease forwards;pointer-events:none}
+.dgCutin b{color:#fff;font-size:27px;font-weight:900;text-shadow:0 3px 0 #5e0a1a,0 0 18px #ff2d55;white-space:nowrap}
+.dgCutFace svg{width:58px;height:58px;image-rendering:pixelated;filter:drop-shadow(0 0 10px #fff)}
+@keyframes dgCutin{0%{transform:translateX(-130%) skewX(-12deg);opacity:0}16%{transform:translateX(-50%) skewX(-8deg);opacity:1}78%{opacity:1}100%{transform:translateX(30%) skewX(-8deg);opacity:0}}
+.dgXSlash{position:absolute;width:520px;height:26px;margin:-13px 0 0 -260px;border-radius:999px;z-index:11;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff 30%,#ff8fa8 55%,#ff2d55 78%,transparent);
+  filter:drop-shadow(0 0 22px #ff2d55) drop-shadow(0 0 44px #ff6a8a);mix-blend-mode:screen;animation:dgXSlash .62s ease-out forwards}
+.dgXSlash.x1{transform:rotate(38deg)}.dgXSlash.x2{transform:rotate(-38deg)}
+@keyframes dgXSlash{0%{opacity:0;scale:.3 1}18%{opacity:1}100%{opacity:0;scale:1.18 1.6}}
+.dgBottomNav{position:sticky;bottom:0;z-index:20;display:flex;justify-content:space-around;align-items:center;background:linear-gradient(180deg,#2b1c14,#17100b);border-top:2px solid #5a3b2e;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.dgBottomNav button{background:none;border:0;color:#cbb99a;font-size:12px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 16px;cursor:pointer}
+.dgBottomNav button span{font-size:21px;filter:grayscale(.5)}
+.dgBottomNav button.on{color:#ffd24b}.dgBottomNav button.on span{filter:none;transform:scale(1.18)}
+.dgNavGem{position:absolute;left:50%;top:-17px;transform:translateX(-50%) rotate(45deg);width:34px;height:34px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#c77dff,#5a2d9e);border:2px solid #e3c8ff;border-radius:8px;font-size:17px;box-shadow:0 0 18px #a05cff}
+.dgNavGem{line-height:1}
+.dgBattleHint{padding:10px 14px}
+@media (max-width:430px){.dgStage.full{min-height:540px}.dgMob>span{font-size:44px}.dgSkillBar.hex .dgSkillSlot{width:52px;height:58px}.dgCutin b{font-size:22px}}
+@media (prefers-reduced-motion:reduce){.dgMob,.dgAura,.dgCutin,.dgXSlash{animation:none}}
+.dgStage.full .dgFx{z-index:10}
+.dgNavGemWrap{position:relative;width:52px;flex:0 0 52px}
+.dgNavGem{top:-24px}
+.dgStage.full{height:min(86dvh,780px)}
+.dgWrap.full{width:100%;margin:0;align-self:stretch}
+.dgWrap.full{width:calc(100% + 28px);margin:0 -14px}

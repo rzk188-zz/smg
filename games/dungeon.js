@@ -233,29 +233,27 @@ App.registerGame({
     const myCat = () => (ctx.me && ctx.me.cat) || "orange";
     const myName = () => (ctx.me && ctx.me.name) || "我的貓";
     const myFace = face => ctx.sprite(myCat(), face||"happy");
-    // 橫向地獄場景：煙灰天空、熔岩遠山、裂地岩漿、餘燼（原創 SVG，不複製任何遊戲素材）
+    // 全屏原野場景（原創 SVG）：青綠草原、岩柱遠景、紅葉樹、地面碎石，色調隨關卡微變
     function stageBg(zone){
-      const hue=[18,8,28,350,42,14][(zone-1)%6];
-      const embers=Array.from({length:26},(_,i)=>`<circle cx="${(i*67+zone*31)%400}" cy="${30+(i*53)%150}" r="${1+(i%3)*.7}" fill="#ffb36b" opacity="${.35+(i%4)*.15}"/>`).join("");
-      const rocks=Array.from({length:14},(_,i)=>`<path d="M${i*31-8} 220 l${10+(i%4)*5} ${-12-(i%5)*5} l${14+(i%3)*6} ${12+(i%5)*5}Z" fill="hsl(${hue},18%,${9+(i%3)*3}%)"/>`).join("");
-      return `<svg class="dgBg" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="dgSky${zone}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="hsl(${hue},18%,42%)"/><stop offset=".42" stop-color="hsl(${hue},42%,30%)"/>
-            <stop offset=".72" stop-color="hsl(${hue},55%,18%)"/><stop offset="1" stop-color="#160b08"/></linearGradient>
-          <radialGradient id="dgGlow${zone}" cx=".5" cy=".72" r=".55">
-            <stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
-        </defs>
-        <rect width="400" height="260" fill="url(#dgSky${zone})"/>
-        <ellipse cx="200" cy="190" rx="230" ry="105" fill="url(#dgGlow${zone})"/>
-        <path d="M0 132 L34 72 L62 118 L96 48 L128 116 L166 66 L198 124 L238 42 L272 112 L308 62 L340 120 L372 76 L400 118 L400 260 L0 260Z" fill="hsl(${hue},32%,13%)" opacity=".92"/>
-        <path d="M96 48 L112 92 L104 96 L122 126 M238 42 L252 88 L242 94 L260 128 M34 72 L46 104 L38 110 L54 134" stroke="#ff6a1a" stroke-width="2.4" fill="none" opacity=".75" stroke-linecap="round"/>
-        <path d="M0 158 L48 112 L88 150 L140 104 L190 154 L246 108 L296 152 L348 116 L400 150 L400 260 L0 260Z" fill="hsl(${hue},28%,8%)"/>
-        <path d="M0 196 Q90 178 190 190 T400 184 L400 260 L0 260Z" fill="#1b100c"/>
-        <path d="M18 226 L92 214 L138 230 L214 216 L286 232 L368 218 M92 214 L118 238 M214 216 L238 242 M286 232 L312 250" stroke="#ff7a1a" stroke-width="3" fill="none" opacity=".85" stroke-linecap="round"/>
-        <path d="M18 226 L92 214 L138 230 L214 216 L286 232 L368 218" stroke="#ffd24b" stroke-width="1.1" fill="none" opacity=".9"/>
-        ${rocks}${embers}
-        <path d="M28 190 l7-34 6 34Z M356 188 l8-42 7 42Z" fill="#0d0705"/>
+      const pals=[["#9fd8cf","#6fc4b8","#4ea89b","#5b7d8c"],["#8fd0c9","#5fb8ad","#439a90","#527a86"],
+        ["#a8dcc0","#74c49a","#54a87e","#5d7d74"],["#93c8d8","#63a8c4","#4a8fae","#546e8c"],
+        ["#9fd8b8","#6cc48f","#4ea873","#5b7d6e"],["#8fd4cf","#5cc0b8","#3fa098","#4e7486"]];
+      const [sky,mid,ground,rock]=pals[(zone-1)%pals.length];
+      const speck=Array.from({length:70},(_,i)=>`<ellipse cx="${(i*53+zone*17)%400}" cy="${150+(i*37)%300}" rx="${3+(i%4)*2}" ry="${1.6+(i%3)}" fill="${i%5?"#00000022":"#e88a4d88"}"/>`).join("");
+      const tufts=Array.from({length:36},(_,i)=>{const x=(i*61+zone*23)%400,y=170+(i*43)%270;return `<path d="M${x} ${y} q2-9 5-12 M${x+4} ${y} q0-10-3-14 M${x+8} ${y} q3-8 7-10" stroke="#2e7d6b" stroke-width="1.8" fill="none" opacity=".55"/>`;}).join("");
+      const trees=[[36,150],[118,138],[292,142],[362,156],[196,132]].map(([x,y],i)=>
+        `<g><path d="M${x} ${y} q3-22-4-34 M${x} ${y} q-2-20 8-30" stroke="#4a3428" stroke-width="4" fill="none" stroke-linecap="round"/>
+         <ellipse cx="${x-14}" cy="${y-38}" rx="30" ry="11" fill="#c45a4a" opacity=".9"/><ellipse cx="${x+16}" cy="${y-34}" rx="26" ry="10" fill="#d8765a" opacity=".9"/>
+         <ellipse cx="${x}" cy="${y-48}" rx="24" ry="10" fill="#b84a52" opacity=".92"/></g>`).join("");
+      const shrine=`<g transform="translate(200,118)"><path d="M-16 26 L-10-16 Q0-26 10-16 L16 26Z" fill="#3d4a56"/><path d="M-7 26 L-4-8 Q0-14 4-8 L7 26Z" fill="#2b353f"/><circle cx="0" cy="2" r="6" fill="#ff7a1a"/><circle cx="0" cy="2" r="11" fill="#ff7a1a" opacity=".25"/></g>`;
+      return `<svg class="dgBg" viewBox="0 0 400 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="dgSky${zone}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="${sky}"/><stop offset=".3" stop-color="${mid}"/><stop offset=".34" stop-color="${ground}"/><stop offset="1" stop-color="${ground}"/></linearGradient></defs>
+        <rect width="400" height="460" fill="url(#dgSky${zone})"/>
+        <path d="M-10 150 L20 60 Q60 40 96 62 L110 150Z M96 150 L130 44 Q176 26 214 50 L226 150Z M214 150 L252 58 Q296 38 332 62 L344 150Z M330 150 L362 70 Q396 54 420 76 L420 150Z" fill="${rock}" opacity=".85"/>
+        <path d="M20 60 Q60 40 96 62 L92 84 Q58 66 26 82Z M130 44 Q176 26 214 50 L208 74 Q172 54 138 70Z M252 58 Q296 38 332 62 L326 84 Q294 66 260 80Z" fill="#ffffff33"/>
+        <ellipse cx="200" cy="300" rx="240" ry="150" fill="#ffffff14"/>
+        ${trees}${shrine}${speck}${tufts}
       </svg>`;
     }
     const SKILLS=[
@@ -271,53 +269,64 @@ App.registerGame({
       d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
       later(()=>d.remove(), 1300); return d;
     }
-    // 攻擊特效：貓撲擊→刀光→傷害數字→怪抖動閃白；打死爆粒子＋金幣字，下一隻跳進來
+    // 攻擊特效：怪群圍攻，貓在金環中自動打，技能全屏大爆發＋大招切入橫幅
+    const MOB_POS=[[12,32],[27,26],[71,25],[87,33],[9,48],[91,50],[19,60],[81,62],[36,22],[63,20],[15,72],[85,73],[30,68],[70,69],[46,27],[55,72]];
+    let mobHp=[];
     function doHit(manual){
-      if(!alive || tab!=="battle" || monDead || document.hidden) return;
-      const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl"),
-            mon=el.querySelector("#dgMonEl"), fill=el.querySelector("#dgHpFill");
-      if(!stage||!cat||!mon) return;
+      if(!alive || tab!=="battle" || document.hidden) return;
+      const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl");
+      const mobs=[...el.querySelectorAll(".dgMob")];
+      if(!stage||!cat||!mobs.length) return;
       const s2=statsOf(st); hitCount++;
-      const skill = hitCount%4===0; const sk=SKILLS[skillIdx%SKILLS.length]; if(skill)skillIdx++;
+      const ult = hitCount%16===0, skill = !ult && hitCount%4===0;
+      const sk=SKILLS[skillIdx%SKILLS.length]; if(skill||ult)skillIdx++;
       const crit = Math.random()*100 < s2.crit;
-      let dmg = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(skill?2.6:1)*(manual?.7:1)));
+      const base = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(manual?.7:1)));
       cat.classList.remove("lunge","skill"); void cat.offsetWidth;
-      cat.classList.add(skill?"skill":"lunge");
+      cat.classList.add(skill||ult?"skill":"lunge");
+      const ring=el.querySelector(".dgAura"); if(ring){ring.classList.remove("pulse");void ring.offsetWidth;ring.classList.add("pulse");}
       later(()=>{
         if(!alive) return;
-        spawnFx(skill?sk.icon:"", "dgSlash"+(skill?" big":crit?" crit":""), 66, 38);
-        if(skill){
-          stage.style.setProperty("--skc",sk.c);
-          spawnFx("","dgBurstFx",66,42); spawnFx("","dgFlash",50,50);
-          spawnFx("","dgRing",66,42); spawnFx("","dgRing delay",66,42);
-          spawnFx("","dgGroundBlast",66,72);
-          for(let i=0;i<3;i++) spawnFx("","dgBeam b"+i,66,42);
-          for(let i=0;i<7;i++) spawnFx("","dgPillar p"+(i%5),48+i*6,42);
-          for(let i=0;i<28;i++) spawnFx(["✨","🔥","⚡","💥","⭐"][i%5],"dgSpark p"+(i%10),66,42);
-          later(()=>{ spawnFx("","dgBurstFx second",66,42); spawnFx("","dgRing",66,42); },180);
-          for(let i=0;i<7;i++) later(()=>spawnFx("-"+fmt(Math.round(dmg*(.3+Math.random()*.65))),"dgDmg skill small",46+Math.random()*42,14+Math.random()*34),i*75);
+        stage.style.setProperty("--skc", ult?"#ff2d55":sk.c);
+        const targets = ult? mobs : skill? mobs.filter((_,i)=>i%2===hitCount%2) : [mobs[hitCount%mobs.length], mobs[(hitCount+5)%mobs.length]];
+        targets.forEach((m,ti)=>{
+          const x=+m.dataset.x, y=+m.dataset.y, i=+m.dataset.i;
+          const dmg=Math.round(base*(ult?3.2:skill?2.4:1)*(.7+Math.random()*.7));
+          spawnFx(skill||ult?sk.icon:"", "dgSlash"+(ult?" big":skill?" big":crit?" crit":""), x, y);
+          spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
+          m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
+          mobHp[i]=(mobHp[i]==null?monHp(st.zone):mobHp[i])-dmg*(ult?2:1);
+          const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/monHp(st.zone)*100)+"%";
+          if(mobHp[i]<=0){ localKills++;
+            for(let k=0;k<6;k++) spawnFx(["✨","💀","⭐","🪙"][k%4],"dgParticle p"+k,x,y);
+            spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
+            m.classList.add("die");
+            later(()=>{ mobHp[i]=monHp(st.zone); const sp=m.querySelector("span");
+              if(sp)sp.textContent=MONSTERS[(st.zone+i+localKills)%MONSTERS.length];
+              const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
+              m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn"); },560);
+          }
+        });
+        if(skill||ult){
+          spawnFx("","dgFlash",50,50);
+          spawnFx("","dgBurstFx",50,46); spawnFx("","dgRing",50,52); spawnFx("","dgRing delay",50,52);
+          spawnFx("","dgGroundBlast",50,60);
+          for(let i=0;i<3;i++) spawnFx("","dgBeam b"+i,50,46);
+          for(let i=0;i<7;i++) spawnFx("","dgPillar p"+(i%5),26+i*8,46);
+          for(let i=0;i<28;i++) spawnFx(["✨","🔥","⚡","💥","⭐"][i%5],"dgSpark p"+(i%10),50,46);
+          later(()=>{ spawnFx("","dgBurstFx second",50,46); spawnFx("","dgRing",50,52); },180);
+          for(let i=0;i<8;i++) later(()=>spawnFx("-"+fmt(Math.round(base*(.4+Math.random()))),"dgDmg skill small",18+Math.random()*64,16+Math.random()*44),i*70);
           const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach((b,i)=>b.classList.toggle("firing",i===(skillIdx-1+SKILLS.length)%SKILLS.length));
-          later(()=>bar.forEach(b=>b.classList.remove("firing")),650);
+          later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
+          stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+          SFX.level&&SFX.level();
         }
-        spawnFx((crit?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit?" crit":skill?" skill":""), 68+Math.random()*8, 14+Math.random()*10);
-        mon.classList.remove("hit"); void mon.offsetWidth; mon.classList.add("hit");
-        if(skill){ stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          spawnFx(sk.icon+" "+sk.n+"！","dgSkillTxt",50,9); SFX.level&&SFX.level(); }
-        monHpNow -= dmg;
-        if(fill) fill.style.width = Math.max(0, monHpNow/monHp(st.zone)*100)+"%";
-        if(monHpNow<=0){
-          monDead=true; localKills++;
-          for(let i=0;i<10;i++) spawnFx(["✨","💀","⭐","🪙"][i%4],"dgParticle p"+i,64+Math.random()*14,34+Math.random()*22);
-          spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",66,24);
-          mon.classList.add("die");
-          later(()=>{ monDead=false; monIdx++; monHpNow=monHp(st.zone);
-            const m2=el.querySelector("#dgMonEl span"), f2=el.querySelector("#dgHpFill");
-            if(m2) m2.textContent=MONSTERS[(st.zone+monIdx)%MONSTERS.length];
-            if(f2) f2.style.width="100%";
-            mon.classList.remove("die","hit"); void mon.offsetWidth; mon.classList.add("spawn");
-          }, 520);
-        }
-      }, skill?220:170);
+        if(ult){
+          const cut=spawnFx(`<span class="dgCutFace">${myFace("happy")}</span><b>${sk.icon} ${sk.n}・肉球奧義！</b>`,"dgCutin",50,13);
+          spawnFx("","dgXSlash x1",50,46); spawnFx("","dgXSlash x2",50,46);
+          later(()=>{ spawnFx("","dgXSlash x1",50,46); spawnFx("","dgXSlash x2",50,46); },220);
+        } else if(skill) spawnFx(sk.icon+" "+sk.n+"！","dgSkillTxt",50,10);
+      }, skill||ult?200:150);
     }
     function render(){
       if(!alive) return;
@@ -326,25 +335,29 @@ App.registerGame({
       const mon = MONSTERS[(st.zone+monIdx)%MONSTERS.length];
       let body="";
       if(tab==="battle"){
-        if(monHpNow<=0) monHpNow=monHp(st.zone);
-        body = `<div class="dgScene">
-            <div class="dgZone">🗺️ 第 ${st.zone} 關・${esc(zoneName(st.zone))}<small>建議狩獵等級 ${zoneLvReq(st.zone)}・24 小時自動狩獵中・點怪也能一起打 👆</small></div>
-            <div class="dgStage hell" id="dgStage">${stageBg(st.zone)}
-              <div class="dgStageTop"><span class="dgStagePill">🔥 ${st.zone}. ${esc(zoneName(st.zone))}</span>
-                <span class="dgStagePill gold">🪙 ${fmt(st.gold)}</span></div>
-              ${[8,24,44,68,88].map((x,i)=>`<span class="dgEmber" style="left:${x}%;animation-delay:${i*1.1}s"></span>`).join("")}
-              <div class="dgFighter dgCatEl" id="dgCatEl">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
-              <div class="dgFighter dgMonEl" id="dgMonEl"><span>${mon}</span>
-                <div class="dgMonHp"><i id="dgHpFill" style="width:${Math.max(0,monHpNow/monHp(st.zone)*100)}%"></i></div>
-                <small>約 ${ks.toFixed(1)} 秒一隻</small></div>
-              <div class="dgFx" id="dgFx"></div>
-              <div class="dgSkillBar">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><small>${sk.n}</small><i></i></button>`).join("")}
-                <div class="dgSkillGem">💎<small>自動技能</small></div></div>
-            </div>
-            <p class="dgHint">你的貓會自己狩獵，關掉遊戲也累積（最多 8 小時）。<b>狩獵等級越高，掉的裝備武器等級越高</b>（現在約 ${Math.max(1,st.lv-2)}～${st.lv+2+Math.floor(st.zone/10)} 級）。打太快自動推進下一關。</p>
-            ${lastReport?`<div class="dgReport">🎁 ${esc(lastReport)}</div>`:""}
-            <div class="dgLog">${st.log.map(l=>`<div>${esc(l)}</div>`).join("")||"<div>還沒有掉落紀錄，狩獵一下就會有傳奇光柱 ✨</div>"}</div>
-          </div>`;
+        seasonTouch(st);
+        const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
+        const tcur=Math.min(seasonProgress(st,task),task.goal);
+        const mobs=MOB_POS.map(([x,y],i)=>{ const sc=.72+((i*37)%40)/100, z=3;
+          return `<div class="dgMob" data-i="${i}" data-x="${x}" data-y="${y}" style="left:${x}%;top:${y}%;z-index:${z};--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${MONSTERS[(st.zone+i)%MONSTERS.length]}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/monHp(st.zone)*100)}%"></i></div></div>`; }).join("");
+        body = `<div class="dgStage full" id="dgStage">${stageBg(st.zone)}
+          <div class="dgHudTop">
+            <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
+              <div><b>${esc(myName())}</b><small>Lv.${st.lv}${st.paragon?"・巔峰"+st.paragon:""}</small>
+              <div class="dgHudExp"><i style="width:${expPct}%"></i></div></div></div>
+            <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
+          </div>
+          <div class="dgStagePillC">⚔️ ${st.zone}. ${esc(zoneName(st.zone))} ${st.zone*20}關卡</div>
+          ${mobs}
+          <div class="dgAura"></div>
+          <div class="dgFighter dgCatEl center" id="dgCatEl">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
+          <div class="dgFx" id="dgFx"></div>
+          ${lastReport?`<div class="dgReportFloat">🎁 ${esc(lastReport)}</div>`:""}
+          <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
+          <div class="dgSkillBar hex">${SKILLS.map((sk,i)=>`<button class="dgSkillSlot" data-skill="${i}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
+          <div class="dgAutoRow"><span>🔄 自動技能</span><span>🐾 自動狩獵中</span></div>
+        </div>
+`;
       } else if(tab==="equip"){
         const inv = st.inv.slice().sort((a,b)=>itemPower(b)-itemPower(a));
         body = `<p class="dgHint">幫 <b>${esc(myName())}</b> 穿裝備，狩獵等級越高掉的裝備等級越高。</p>
@@ -383,14 +396,18 @@ App.registerGame({
               <button data-claim="${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
           <p class="dgHint">稱號：${SEASON_TITLES.map(([p,n])=>`${p}點「${n}」`).join("・")}</p></div>`;
       }
-      el.innerHTML = `<div class="dgWrap">
+      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"]]
+        .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}
+        <span class="dgNavGemWrap"><span class="dgNavGem">💎</span></span>
+        <button data-tab="more" class="${tab==="more"?"on":""}"><span>👑</span>升級</button></nav>`;
+      el.innerHTML = tab==="battle"
+        ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
+        : `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
           <p>狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}${st.paragon?`・巔峰 ${st.paragon}`:""}</p></div>
           <div class="dgGold">🪙 <b>${fmt(st.gold)}</b><small>金幣</small></div></div>
         <div class="dgExp"><i style="width:${expPct}%"></i><span>${st.lv<LV_MAX?`經驗 ${fmt(st.exp)}／${fmt(expNeed(st.lv))}`:`巔峰經驗 ${fmt(st.paragonExp)}／${fmt(paragonNeed(st.paragon))}`}</span></div>
-        <div class="dgTabs">${[["battle","⚔️ 狩獵"],["equip","🎒 裝備"],["more","👑 升級"]]
-          .map(([k,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${n}</button>`).join("")}</div>
-        ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}
+        ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
       </div>`;
       bind();
     }
