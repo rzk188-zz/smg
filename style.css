@@ -6859,3 +6859,12 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   box-shadow:0 5px 0 #8a5a10,0 10px 20px rgba(0,0,0,.4)}
 .dgWoodBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #8a5a10}
 @media (prefers-reduced-motion:reduce){.dgWoodSign{animation:none}}
+
+/* 喵喵地牢：金幣升級按鈕（巔峰已移除） */
+.dgLevelBtns{display:flex;gap:10px;margin-top:12px}
+.dgLevelBtns button{flex:1;padding:14px 8px;border-radius:13px;border:1.5px solid #ff8a2a;background:#4a1e10;
+  color:#ffd9a8;font-size:15px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.dgLevelBtns button.primary{background:linear-gradient(180deg,#ffb020,#f08c00);color:#5a3410;border-color:#ffe27a;
+  box-shadow:0 4px 0 #8a5a10,0 8px 18px rgba(0,0,0,.35)}
+.dgLevelBtns button:active:not(:disabled){transform:translateY(2px);filter:brightness(1.15)}
+.dgLevelBtns button:disabled{opacity:.38;cursor:default}
