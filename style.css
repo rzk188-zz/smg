@@ -6514,3 +6514,47 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgHeroPick button.on{border-color:#ffb020}
 .dgHeroPick svg{width:44px;height:44px}.dgHeroPick span{font-size:11.5px;font-weight:700}
 .dgTabs button{font-size:12.5px;padding:10px 1px}
+
+/* 喵喵地牢：關卡場景＋攻擊特效（自己的貓打怪） */
+.dgStage{position:relative;height:248px;border-radius:14px;overflow:hidden;border:1px solid #5a3b2e;margin-top:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.dgBg{position:absolute;inset:0;width:100%;height:100%}
+.dgStage.shake{animation:dgShake .32s ease}
+@keyframes dgShake{0%,100%{transform:translate(0)}25%{transform:translate(-4px,2px)}55%{transform:translate(4px,-2px)}80%{transform:translate(-2px,-1px)}}
+.dgTorch{position:absolute;bottom:52px;font-size:22px;filter:drop-shadow(0 0 10px #ff8a2a);animation:dgFlicker .5s ease-in-out infinite alternate;z-index:2}
+.dgTorch.t1{left:8px}.dgTorch.t2{right:8px;animation-delay:.25s}
+@keyframes dgFlicker{from{transform:scale(1) rotate(-3deg);opacity:.85}to{transform:scale(1.18) rotate(3deg);opacity:1}}
+.dgDust{position:absolute;bottom:26px;width:5px;height:5px;border-radius:50%;background:#ffe9c4;opacity:0;animation:dgDust 6.5s linear infinite;z-index:2}
+@keyframes dgDust{0%{transform:translateY(0);opacity:0}18%{opacity:.75}100%{transform:translateY(-150px) translateX(14px);opacity:0}}
+.dgFighter{position:absolute;bottom:30px;text-align:center;z-index:3}
+.dgFighter small{display:block;font-size:12px;color:#ffe9c4;text-shadow:0 1px 3px #000;margin-top:2px;font-weight:700}
+.dgCatEl{left:12%}.dgCatEl svg{width:104px;height:104px;image-rendering:pixelated;filter:drop-shadow(0 8px 6px rgba(0,0,0,.55));animation:dgBob 1s ease-in-out infinite alternate}
+.dgCatEl.lunge svg{animation:dgLunge .42s ease}
+.dgCatEl.skill svg{animation:dgSkillLunge .55s ease;filter:drop-shadow(0 0 16px #ffb020)}
+@keyframes dgLunge{0%{transform:translateX(0)}38%{transform:translateX(74px) rotate(7deg) scale(1.06)}100%{transform:translateX(0)}}
+@keyframes dgSkillLunge{0%{transform:translateX(0) rotate(0)}45%{transform:translateX(92px) rotate(360deg) scale(1.14)}100%{transform:translateX(0) rotate(360deg)}}
+.dgMonEl{right:11%}
+.dgMonEl>span{font-size:78px;line-height:1;display:block;filter:drop-shadow(0 8px 6px rgba(0,0,0,.55));animation:dgBob 1.15s ease-in-out infinite alternate}
+.dgMonEl.hit>span{animation:dgHit .34s ease}
+.dgMonEl.die>span{animation:dgDie .5s ease forwards}
+.dgMonEl.spawn>span{animation:dgSpawn .42s ease}
+@keyframes dgHit{0%{transform:translateX(0)}30%{transform:translateX(16px) rotate(6deg);filter:brightness(2.4) drop-shadow(0 0 14px #ff4d6d)}100%{transform:translateX(0)}}
+@keyframes dgDie{to{transform:translateY(26px) rotate(24deg) scale(.55);opacity:0}}
+@keyframes dgSpawn{0%{transform:translateX(70px);opacity:0}100%{transform:translateX(0);opacity:1}}
+.dgMonEl .dgMonHp{width:104px;margin:4px auto 0}
+.dgMonEl .dgMonHp i{animation:none;transition:width .22s ease}
+.dgFx{position:absolute;inset:0;pointer-events:none;z-index:5}
+.dgSlash{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:7px solid transparent;border-top-color:#fff;border-right-color:#ffd24b;transform:rotate(-38deg);filter:drop-shadow(0 0 9px #ffb020);animation:dgSlash .34s ease-out forwards}
+.dgSlash.crit{border-top-color:#ff8a2a;border-right-color:#ff4d6d;width:118px;height:118px;margin:-59px 0 0 -59px}
+.dgSlash.big{width:168px;height:168px;margin:-84px 0 0 -84px;font-size:54px;display:grid;place-items:center;border-width:10px}
+@keyframes dgSlash{0%{transform:rotate(-95deg) scale(.55);opacity:0}35%{opacity:1}100%{transform:rotate(48deg) scale(1.18);opacity:0}}
+.dgDmg{position:absolute;transform:translate(-50%,0);font-weight:900;font-size:21px;color:#fff;text-shadow:0 2px 0 #7a2438,0 0 9px rgba(255,77,109,.8);animation:dgDmg .95s ease-out forwards;white-space:nowrap}
+.dgDmg.crit{font-size:31px;color:#ffd24b;text-shadow:0 2px 0 #8a4b00,0 0 14px #ffb020}
+.dgDmg.skill{font-size:28px;color:#ffb86b}
+.dgDmg.gold{color:#ffd24b;font-size:18px;text-shadow:0 2px 0 #6b4b00}
+@keyframes dgDmg{0%{transform:translate(-50%,8px) scale(.7);opacity:0}22%{transform:translate(-50%,0) scale(1.14);opacity:1}100%{transform:translate(-50%,-56px) scale(1);opacity:0}}
+.dgSkillTxt{position:absolute;transform:translateX(-50%);font-weight:900;font-size:20px;color:#ffd24b;text-shadow:0 2px 0 #6b2d1a,0 0 14px #ffb020;animation:dgDmg 1.05s ease-out forwards;white-space:nowrap}
+.dgParticle{position:absolute;font-size:19px;animation:dgParticle .9s ease-out forwards}
+@keyframes dgParticle{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--px,30px),-72px) scale(1.25) rotate(140deg);opacity:0}}
+.dgParticle.p0{--px:-58px}.dgParticle.p1{--px:-38px}.dgParticle.p2{--px:-18px}.dgParticle.p3{--px:8px}.dgParticle.p4{--px:30px}
+.dgParticle.p5{--px:54px}.dgParticle.p6{--px:-48px}.dgParticle.p7{--px:44px}.dgParticle.p8{--px:-6px}.dgParticle.p9{--px:64px}
+@media (prefers-reduced-motion:reduce){.dgCatEl svg,.dgMonEl>span,.dgTorch,.dgDust,.dgStage.shake{animation:none}}

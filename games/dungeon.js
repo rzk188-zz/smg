@@ -1,7 +1,6 @@
-// 喵喵地牢：切換英雄放置 RPG 風（英雄收集切換隊伍＋自動狩獵＋C 裝備詞綴＋H 巔峰賽季＋L 放置）
-// 原創像素貓英雄，不複製任何遊戲素材／角色／名稱；玩法風格參考使用者提供的放置 RPG。
-// 進度小窩共用一份（game_state「dungeon」）：一隻地牢貓，兩個人打開看到同一隻、同一背包。
-// 放置結算優先走伺服器 RPC dungeon_heroes_settle（update_154，離線時間與收益都在伺服器算、防重送）；
+// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋H 巔峰賽季＋L 放置），不用切換英雄、沒有英雄收集。
+// 英雄就是玩家自己的貓（ctx.me.cat，各人看到自己的貓）；進度小窩共用一份（game_state「dungeon」）。
+// 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
 // 裝備等級跟角色等級走：掉落 ilvl ≈ 角色等級（±2，深入地圖再加成），等級越高武器裝備等級越高。
 // 密碼鎖：沿用之前未公開遊戲的同一組密碼（只存 SHA-256 雜湊，每次進入都要輸入、不記住解鎖），公開前不要移除。
@@ -59,48 +58,6 @@ const SEASON_TASKS = [
 const SEASON_TITLES = [[0,"地牢新貓"],[20,"霧墓獵手"],[40,"深淵行者"],[60,"傳奇刷寶貓"],[80,"命運征服者"]];
 
 
-// 英雄收集：12 位原創像素貓英雄（職業／稀有度／技能各不同），隊伍 3 人，戰鬥中點隊友切換上場放技能
-const HEROES = [
- {id:"h01",n:"橘子騎士",cls:"戰士",rar:0,cat:"orange",hat:"crown",atk:10,hp:130,skill:"橘光斬",sd:"切換上場時揮出橘光斬"},
- {id:"h02",n:"雪球祭司",cls:"祭司",rar:0,cat:"white",hat:"wreath",atk:7,hp:105,skill:"暖雪治癒",sd:"切換上場時回復全隊士氣"},
- {id:"h03",n:"灰灰弓手",cls:"弓箭手",rar:0,cat:"gray",hat:"fisher",atk:12,hp:85,skill:"連珠箭",sd:"切換上場時連射三箭"},
- {id:"h04",n:"黑影刺客",cls:"刺客",rar:1,cat:"black",hat:"beanie",atk:17,hp:88,skill:"影爪突襲",sd:"切換上場時影爪暴擊"},
- {id:"h05",n:"奶茶法師",cls:"法師",rar:1,cat:"milktea",hat:"wizard",atk:18,hp:82,skill:"珍珠爆裂",sd:"切換上場時珍珠魔法爆裂"},
- {id:"h06",n:"三花格鬥家",cls:"格鬥家",rar:1,cat:"calico",hat:"bow",atk:16,hp:120,skill:"肉球連打",sd:"切換上場時肉球連打"},
- {id:"h07",n:"藍藍槍手",cls:"槍手",rar:1,cat:"blue",hat:"straw",atk:19,hp:90,skill:"星彈掃射",sd:"切換上場時星彈掃射"},
- {id:"h08",n:"暹羅召喚師",cls:"召喚師",rar:2,cat:"siamese",hat:"wizard",atk:24,hp:100,skill:"小魚乾召喚",sd:"切換上場時召喚魚乾大軍"},
- {id:"h09",n:"粉粉聖騎士",cls:"聖騎士",rar:2,cat:"pink",hat:"crown",atk:22,hp:165,skill:"櫻花聖盾",sd:"切換上場時櫻花護盾全隊"},
- {id:"h10",n:"虎斑狂戰士",cls:"狂戰士",rar:2,cat:"tabby",hat:"frog",atk:28,hp:140,skill:"虎紋旋風",sd:"切換上場時旋風橫掃"},
- {id:"h11",n:"乳牛賢者",cls:"賢者",rar:2,cat:"cow",hat:"grad",atk:26,hp:115,skill:"牛奶星河",sd:"切換上場時星河傾瀉"},
- {id:"h12",n:"博士星術師",cls:"星術師",rar:2,cat:"star",hat:"wizard",atk:30,hp:110,skill:"星圖隕落",sd:"切換上場時星圖隕落全場"},
-];
-const HERO_BY = Object.fromEntries(HEROES.map(h=>[h.id,h]));
-const HRAR = [{n:"R",c:"#5aa9e6",mult:1},{n:"SR",c:"#c77dff",mult:1.35},{n:"SSR",c:"#ffb020",mult:1.8}];
-const SUMMON_COST = 100; // 寶石；十連 900，SSR 3%／SR 17%／R 80%，重複轉碎片升星
-const heroExpNeed = lv => Math.round(40*Math.pow(lv,1.9));
-const starNeed = star => 10 + star*10; // 升星碎片（星級 0..5）
-function normHero(h, legacyEquip){
-  h = h && typeof h==="object" ? h : {};
-  const equip={}; SLOTS.forEach(sl=>{ const it=normItem((h.equip&&h.equip[sl.k]) || (legacyEquip&&legacyEquip[sl.k])); if(it) equip[sl.k]=it; });
-  return { lv:Math.max(1,Math.min(100,h.lv|0||1)), exp:Math.max(0,+h.exp||0),
-    star:Math.max(0,Math.min(5,h.star|0)), shards:Math.max(0,h.shards|0), equip };
-}
-function heroStats(st,id){
-  const d=HERO_BY[id], h=st.heroes[id]; if(!d||!h) return null;
-  const m=HRAR[d.rar].mult*(1+h.star*.25);
-  let atk=(d.atk + h.lv*d.atk*.55)*m, hp=(d.hp + h.lv*d.hp*.5)*m;
-  let crit=5,critd=50,spd=0,gold=0,exp=0,luck=0;
-  SLOTS.forEach(sl=>{ const it=h.equip[sl.k]; if(!it)return;
-    if(sl.k==="weapon")atk+=it.base; else hp+=it.base;
-    it.aff.forEach(([k,v])=>{ if(k==="atk")atk+=v; else if(k==="hp")hp+=v; else if(k==="crit")crit+=v;
-      else if(k==="critd")critd+=v; else if(k==="spd")spd+=v; else if(k==="gold")gold+=v;
-      else if(k==="exp")exp+=v; else if(k==="luck")luck+=v; }); });
-  crit=Math.min(75,crit);
-  const dps=atk*(1+spd/100)*(1+crit/100*critd/100);
-  return {atk:Math.round(atk),hp:Math.round(hp),crit:+crit.toFixed(1),critd:Math.round(critd),spd:+spd.toFixed(1),
-    gold:Math.round(gold),exp:Math.round(exp),luck:Math.round(luck),dps:Math.round(dps),power:Math.round(dps*4+hp*.6)};
-}
-
 function normItem(it){
   if(!it || typeof it!=="object" || !SLOT_BY[it.slot]) return null;
   const rar = Math.max(0,Math.min(4,it.rar|0)), ilvl = Math.max(1,Math.min(999,it.ilvl|0||1));
@@ -110,28 +67,30 @@ function normItem(it){
 }
 function norm(st){
   st = st && typeof st==="object" ? st : {};
-  const equip = {}; SLOTS.forEach(s=>{ const it=normItem(st.equip&&st.equip[s.k]); if(it) equip[s.k]=it; });
+  // 舊版英雄裝備遷移：所有英雄身上＋舊 equip 合併，每部位留戰力最高的一件穿在自己的貓身上，其餘回背包
+  const worn = [];
+  SLOTS.forEach(sl=>{ const it=normItem(st.equip&&st.equip[sl.k]); if(it) worn.push(it); });
+  if(st.heroes && typeof st.heroes==="object") Object.values(st.heroes).forEach(h=>{
+    if(h && h.equip) SLOTS.forEach(sl=>{ const it=normItem(h.equip[sl.k]); if(it) worn.push(it); }); });
+  const equip = {}, seen = new Set(), extra = [];
+  worn.sort((a,b)=>itemPower(b)-itemPower(a)).forEach(it=>{
+    if(seen.has(it.id)) return; seen.add(it.id);
+    if(!equip[it.slot]) equip[it.slot]=it; else extra.push(it); });
+  const inv = extra.concat((Array.isArray(st.inv)?st.inv:[]).map(normItem).filter(Boolean))
+    .filter(it=>{ if(seen.has(it.id) && !extra.includes(it)) return false; seen.add(it.id); return true; });
   const season = st.season && typeof st.season==="object" ? st.season : {};
-  const heroes={}; const rawH = st.heroes && typeof st.heroes==="object" ? st.heroes : {};
-  Object.keys(rawH).forEach(id=>{ if(HERO_BY[id]) heroes[id]=normHero(rawH[id]); });
-  if(!Object.keys(heroes).length){ ["h01","h02","h03"].forEach(id=>heroes[id]=normHero(null)); }
-  if(st.equip && heroes.h01 && !Object.keys(heroes.h01.equip).length) heroes.h01=normHero(heroes.h01, st.equip); // 舊版身上裝備搬給橘子騎士
-  let team = (Array.isArray(st.team)?st.team:[]).filter((id,i,a)=>heroes[id]&&a.indexOf(id)===i).slice(0,3);
-  if(!team.length) team=Object.keys(heroes).slice(0,3);
-  return { v:2, heroes, team, gems:Math.max(0,Math.floor(st.gems==null?1000:+st.gems||0)),
-    summons:Math.max(0,st.summons|0), dailyGem:typeof st.dailyGem==="string"?st.dailyGem:"", lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)), exp:Math.max(0,+st.exp||0),
+  return { v:3, lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)), exp:Math.max(0,+st.exp||0),
     paragon:Math.max(0,st.paragon|0), paragonExp:Math.max(0,+st.paragonExp||0),
     alloc:{ atk:Math.max(0,(st.alloc&&st.alloc.atk)|0), hp:Math.max(0,(st.alloc&&st.alloc.hp)|0), spd:Math.max(0,(st.alloc&&st.alloc.spd)|0) },
     gold:Math.max(0,Math.floor(+st.gold||0)), zone:Math.max(1,st.zone|0||1), maxZone:Math.max(1,st.maxZone|0||1),
     kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0), seasonLegend:Math.max(0,st.seasonLegend|0),
-    equip, inv:(Array.isArray(st.inv)?st.inv:[]).map(normItem).filter(Boolean).slice(0,INV_MAX),
+    equip, inv:inv.slice(0,INV_MAX),
     autoSalvage:Math.max(-1,Math.min(3, st.autoSalvage==null?-1:st.autoSalvage|0)), // -1 不自動分解，0..3 分解該稀有度以下
     season:{ key:typeof season.key==="string"?season.key:"", pts:Math.max(0,season.pts|0),
       base:(season.base&&typeof season.base==="object")?season.base:{}, claimed:(season.claimed&&typeof season.claimed==="object")?season.claimed:{} },
     lastSettle:Math.max(0,+st.lastSettle||0), ops:Array.isArray(st.ops)?st.ops.slice(-24):[],
     log:Array.isArray(st.log)?st.log.slice(0,12):[] };
 }
-// 裝備戰力：基礎值＋詞綴換算（武器看攻擊、其他部位看生命，詞綴各自加權）
 function itemPower(it){
   if(!it) return 0;
   let p = it.slot==="weapon" ? it.base*6 : it.base*1.6;
@@ -143,12 +102,16 @@ function itemName(it){
   return (PREFIX[it.rar]?PREFIX[it.rar]+"・":"") + s.names[tier];
 }
 function statsOf(st){
-  let atk=0,hp=0,crit=5,critd=50,spd=st.alloc.spd*1.5,gold=0,exp=0,luck=0,dps=0;
-  st.team.forEach(id=>{ const h=heroStats(st,id); if(!h)return;
-    atk+=h.atk; hp+=h.hp; dps+=h.dps; crit=Math.max(crit,h.crit); critd=Math.max(critd,h.critd);
-    spd+=h.spd/3; gold+=h.gold; exp+=h.exp; luck+=h.luck; });
+  // 自己的貓：基礎攻擊/生命隨狩獵等級成長，再加身上裝備與巔峰分配
+  let atk=16+st.lv*8, hp=140+st.lv*55, crit=5, critd=50, spd=st.alloc.spd*1.5, gold=0, exp=0, luck=0;
+  SLOTS.forEach(sl=>{ const it=st.equip[sl.k]; if(!it)return;
+    if(sl.k==="weapon")atk+=it.base; else hp+=it.base;
+    it.aff.forEach(([k,v])=>{ if(k==="atk")atk+=v; else if(k==="hp")hp+=v; else if(k==="crit")crit+=v;
+      else if(k==="critd")critd+=v; else if(k==="spd")spd+=v; else if(k==="gold")gold+=v;
+      else if(k==="exp")exp+=v; else if(k==="luck")luck+=v; }); });
   atk += st.alloc.atk*3; hp += st.alloc.hp*25;
-  dps = dps*(1+st.alloc.spd*.015) + st.alloc.atk*3;
+  crit = Math.min(75,crit);
+  const dps = atk*(1+spd/100)*(1+crit/100*critd/100);
   return { atk:Math.round(atk), hp:Math.round(hp), crit:+crit.toFixed(1), critd:Math.round(critd),
     spd:+spd.toFixed(1), gold:Math.round(gold), exp:Math.round(exp), luck:Math.round(luck),
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6) };
@@ -179,7 +142,7 @@ function rollItem(st, rng){
 // 放置結算（前端備援版；伺服器版同規則）：依經過秒數算擊殺、經驗、金幣、掉落，全部套進 st
 function settleLocal(st, seconds){
   const sec = Math.max(0, Math.min(OFFLINE_CAP, Math.floor(seconds)));
-  const out = { sec, kills:0, exp:0, gold:0, gems:0, items:[], levels:0, paragon:0, autoGold:0 };
+  const out = { sec, kills:0, exp:0, gold:0, items:[], levels:0, paragon:0, autoGold:0 };
   if(sec<3) return out;
   const ks = killSeconds(st);
   out.kills = Math.floor(sec/ks);
@@ -187,7 +150,6 @@ function settleLocal(st, seconds){
   const s = statsOf(st);
   out.exp = Math.round(out.kills * monExp(st.zone) * (1+s.exp/100));
   out.gold = Math.round(out.kills * monGold(st.zone) * (1+s.gold/100));
-  out.gems = Math.floor(out.kills/250); // 自動狩獵每 250 隻掉 1 寶石，存來召喚英雄
   // 掉落：每隻怪約 6% 掉裝備，離線一次最多帶回 12 件（挑稀有度高的留）
   const drops = [];
   const expect = out.kills*.06;
@@ -200,10 +162,7 @@ function settleLocal(st, seconds){
   return out;
 }
 function applySettle(st, out){
-  st.kills += out.kills; st.gold += out.gold; st.gems += out.gems||0;
-  st.team.forEach(id=>{ const h=st.heroes[id]; if(!h)return; let e=Math.round(out.exp*.6);
-    while(e>0 && h.lv<100){ const need=heroExpNeed(h.lv)-h.exp;
-      if(e<need){h.exp+=e;e=0;} else {e-=need;h.lv++;h.exp=0;} } });
+  st.kills += out.kills; st.gold += out.gold;
   let exp = out.exp;
   while(exp>0){
     if(st.lv<LV_MAX){ const need = expNeed(st.lv)-st.exp;
@@ -242,12 +201,12 @@ const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" st
 window.DungeonArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
 
 App.registerGame({
-  id:"dungeon", added:"2026-12-16", name:"喵喵地牢", desc:"收集英雄組隊切換，自動狩獵刷裝備", solo:true,
+  id:"dungeon", added:"2026-12-16", name:"喵喵地牢", desc:"自己的貓自動狩獵刷裝備，等級越高裝備越好", solo:true,
   icon:()=>ICON,
   mount(el, ctx){
     const { esc, SFX } = ctx;
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
-    let localKills=0, monIdx=0, lastReport=null, selHero=null, activeIdx=0, summonResult=null, burstTxt="", switchReadyAt=0;
+    let localKills=0, monIdx=0, lastReport=null;
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ivs=new Set(); const every=(f,ms)=>{const t=setInterval(()=>{if(alive)f();},ms); ivs.add(t);};
 
@@ -256,7 +215,7 @@ App.registerGame({
     }
     function itemHtml(it, opts){
       opts=opts||{}; const r=RAR[it.rar], s=SLOT_BY[it.slot];
-      const cur = st.heroes[selHero||st.team[0]]?.equip[it.slot], diff = cur&&cur.id!==it.id ? itemPower(it)-itemPower(cur) : 0;
+      const cur = st.equip[it.slot], diff = cur&&cur.id!==it.id ? itemPower(it)-itemPower(cur) : 0;
       return `<div class="dgItem rar${it.rar}" style="--dgc:${r.c}">
         <div class="dgItemHd"><span class="dgItemIcon">${s.icon}</span>
           <div><b style="color:${r.c}">${esc(itemName(it))}</b>
@@ -271,25 +230,69 @@ App.registerGame({
       </div>`;
     }
 
-    function heroFace(id,face){ const d=HERO_BY[id]; return ctx.sprite(d.cat, face||"happy", {hat:d.hat}); }
-    function heroCard(id,opts){
-      opts=opts||{}; const d=HERO_BY[id], h=st.heroes[id], r=HRAR[d.rar];
-      if(!h) return `<div class="dgHero locked" style="--dgc:${r.c}"><div class="dgHeroFace">${heroFace(id,"sleep")}</div>
-        <b style="color:${r.c}">${r.n}・${esc(d.n)}</b><small>${esc(d.cls)}・尚未擁有</small>
-        <small>技能「${esc(d.skill)}」</small></div>`;
-      const hs=heroStats(st,id), inTeam=st.team.includes(id);
-      return `<div class="dgHero ${inTeam?"inTeam":""}" style="--dgc:${r.c}">
-        <div class="dgHeroFace">${heroFace(id)}</div>
-        <b style="color:${r.c}">${r.n}・${esc(d.n)} ${"★".repeat(h.star)}${"☆".repeat(5-h.star)}</b>
-        <small>${esc(d.cls)}・Lv.${h.lv}・戰力 ${fmt(hs.power)}${inTeam?"・上場中":""}</small>
-        <small>⚔️${fmt(hs.atk)} ❤️${fmt(hs.hp)}・技能「${esc(d.skill)}」</small>
-        ${opts.actions?`<div class="dgItemBtns">
-          <button data-team="${id}">${inTeam?"下場":"上場"}</button>
-          <button data-hlv="${id}">升級 ${fmt(heroLvCost(h))}金</button>
-          <button data-hstar="${id}" ${h.star>=5||h.shards<starNeed(h.star)?"disabled":""}>升星 ${h.shards}/${starNeed(h.star)}碎片</button>
-        </div>`:""}</div>`;
+    const myCat = () => (ctx.me && ctx.me.cat) || "orange";
+    const myName = () => (ctx.me && ctx.me.name) || "我的貓";
+    const myFace = face => ctx.sprite(myCat(), face||"happy");
+    // 關卡場景背景：每關換色調（夜空/月亮/遠山城堡剪影/枯樹/地面），純 SVG 原創
+    function stageBg(zone){
+      const h=(zone*47)%360, h2=(h+40)%360;
+      return `<svg class="dgBg" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="dgSky${zone}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="hsl(${h},45%,13%)"/><stop offset=".65" stop-color="hsl(${h2},40%,20%)"/>
+          <stop offset="1" stop-color="hsl(${h},35%,10%)"/></linearGradient></defs>
+        <rect width="400" height="220" fill="url(#dgSky${zone})"/>
+        <circle cx="332" cy="38" r="17" fill="#f5e6b8" opacity=".92"/><circle cx="325" cy="33" r="15" fill="hsl(${h},45%,13%)" opacity=".55"/>
+        ${[30,80,150,210,270].map((x,i)=>`<circle cx="${x}" cy="${18+i*9}" r="1.6" fill="#ffe9c4" opacity=".8"/>`).join("")}
+        <path d="M0 150 L55 92 L105 138 L160 82 L220 140 L275 96 L330 142 L400 100 L400 220 L0 220Z" fill="hsl(${h},30%,16%)"/>
+        <path d="M292 142 v-38 h10 v-10 h8 v10 h12 v-14 h8 v14 h10 v38Z" fill="hsl(${h},32%,11%)"/>
+        <rect x="312" y="112" width="6" height="9" fill="#ffb020" opacity=".9"/>
+        <path d="M0 176 Q110 160 210 172 T400 168 L400 220 L0 220Z" fill="hsl(${h},28%,9%)"/>
+        <path d="M38 178 q3-34-8-48 M34 150 q-14-6-20-18 M35 142 q12-10 14-24" stroke="hsl(${h},25%,7%)" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="200" cy="196" rx="180" ry="13" fill="#000" opacity=".35"/></svg>`;
     }
-    const heroLvCost = h => Math.round(60*Math.pow(h.lv,1.6));
+    let monHpNow=0, hitCount=0, lastTapAt=0, monDead=false;
+    function fxEl(){ return el.querySelector("#dgFx"); }
+    function spawnFx(html, cls, x, y){
+      const fx=fxEl(); if(!fx) return null;
+      const d=document.createElement("div"); d.className=cls; d.innerHTML=html;
+      d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
+      later(()=>d.remove(), 1100); return d;
+    }
+    // 攻擊特效：貓撲擊→刀光→傷害數字→怪抖動閃白；打死爆粒子＋金幣字，下一隻跳進來
+    function doHit(manual){
+      if(!alive || tab!=="battle" || monDead || document.hidden) return;
+      const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl"),
+            mon=el.querySelector("#dgMonEl"), fill=el.querySelector("#dgHpFill");
+      if(!stage||!cat||!mon) return;
+      const s2=statsOf(st); hitCount++;
+      const skill = hitCount%9===0;
+      const crit = Math.random()*100 < s2.crit;
+      let dmg = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(skill?2.6:1)*(manual?.7:1)));
+      cat.classList.remove("lunge","skill"); void cat.offsetWidth;
+      cat.classList.add(skill?"skill":"lunge");
+      later(()=>{
+        if(!alive) return;
+        spawnFx(skill?"🌀":"", "dgSlash"+(skill?" big":crit?" crit":""), 63, 30);
+        spawnFx((crit?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit?" crit":skill?" skill":""), 66+Math.random()*8, 16+Math.random()*10);
+        mon.classList.remove("hit"); void mon.offsetWidth; mon.classList.add("hit");
+        if(skill){ stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+          spawnFx("🐾 肉球旋風！","dgSkillTxt",38,8); SFX.level&&SFX.level(); }
+        monHpNow -= dmg;
+        if(fill) fill.style.width = Math.max(0, monHpNow/monHp(st.zone)*100)+"%";
+        if(monHpNow<=0){
+          monDead=true; localKills++;
+          for(let i=0;i<10;i++) spawnFx(["✨","💀","⭐","🪙"][i%4],"dgParticle p"+i,64+Math.random()*14,34+Math.random()*22);
+          spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",66,24);
+          mon.classList.add("die");
+          later(()=>{ monDead=false; monIdx++; monHpNow=monHp(st.zone);
+            const m2=el.querySelector("#dgMonEl span"), f2=el.querySelector("#dgHpFill");
+            if(m2) m2.textContent=MONSTERS[(st.zone+monIdx)%MONSTERS.length];
+            if(f2) f2.style.width="100%";
+            mon.classList.remove("die","hit"); void mon.offsetWidth; mon.classList.add("spawn");
+          }, 520);
+        }
+      }, skill?220:170);
+    }
     function render(){
       if(!alive) return;
       const s=statsOf(st), ks=killSeconds(st);
@@ -297,46 +300,30 @@ App.registerGame({
       const mon = MONSTERS[(st.zone+monIdx)%MONSTERS.length];
       let body="";
       if(tab==="battle"){
-        if(activeIdx>=st.team.length) activeIdx=0;
-        const act=st.team[activeIdx], ad=HERO_BY[act];
+        if(monHpNow<=0) monHpNow=monHp(st.zone);
         body = `<div class="dgScene">
-            <div class="dgZone">🗺️ 第 ${st.zone} 關・${esc(zoneName(st.zone))}<small>建議狩獵等級 ${zoneLvReq(st.zone)}・怪物血量 ${fmt(monHp(st.zone))}・24 小時自動狩獵中</small></div>
-            <div class="dgFight"><div class="dgCat dgActive">${heroFace(act)}<small>${esc(ad.n)}・${esc(ad.cls)}</small></div>
-              <div class="dgVs">⚔️<small>自動狩獵</small></div>
-              <div class="dgMon"><span>${mon}</span><div class="dgMonHp"><i style="animation-duration:${ks}s"></i></div><small>約 ${ks.toFixed(1)} 秒一隻</small></div></div>
-            ${burstTxt?`<div class="dgBurst">${esc(burstTxt)}</div>`:""}
-            <div class="dgSwitch"><small>👆 點隊友切換上場，立刻放技能（冷卻 8 秒）</small>
-              <div class="dgSwitchRow">${st.team.map((id,i)=>`<button data-switch="${i}" class="${i===activeIdx?"on":""}">
-                ${heroFace(id)}<span>${esc(HERO_BY[id].n)}</span><small>${esc(HERO_BY[id].skill)}</small></button>`).join("")}</div></div>
+            <div class="dgZone">🗺️ 第 ${st.zone} 關・${esc(zoneName(st.zone))}<small>建議狩獵等級 ${zoneLvReq(st.zone)}・24 小時自動狩獵中・點怪也能一起打 👆</small></div>
+            <div class="dgStage" id="dgStage">${stageBg(st.zone)}
+              <span class="dgTorch t1">🔥</span><span class="dgTorch t2">🔥</span>
+              ${[12,30,52,74,90].map((x,i)=>`<span class="dgDust" style="left:${x}%;animation-delay:${i*1.3}s"></span>`).join("")}
+              <div class="dgFighter dgCatEl" id="dgCatEl">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
+              <div class="dgFighter dgMonEl" id="dgMonEl"><span>${mon}</span>
+                <div class="dgMonHp"><i id="dgHpFill" style="width:${Math.max(0,monHpNow/monHp(st.zone)*100)}%"></i></div>
+                <small>約 ${ks.toFixed(1)} 秒一隻</small></div>
+              <div class="dgFx" id="dgFx"></div>
+            </div>
             <div class="dgZoneBtns">
               <button data-zone="-1" ${st.zone<=1?"disabled":""}>◀ 回上一關</button>
               <button data-zone="1" ${st.zone>=st.maxZone?"disabled":""}>去下一關 ▶</button>
             </div>
-            <p class="dgHint">隊伍會自己狩獵，關掉遊戲也累積（最多 8 小時）。<b>狩獵等級越高，掉的裝備武器等級越高</b>（現在約 ${Math.max(1,st.lv-2)}～${st.lv+2+Math.floor(st.zone/10)} 級）。打太快自動推進下一關，每 250 隻怪掉 1 寶石召喚英雄。</p>
+            <p class="dgHint">你的貓會自己狩獵，關掉遊戲也累積（最多 8 小時）。<b>狩獵等級越高，掉的裝備武器等級越高</b>（現在約 ${Math.max(1,st.lv-2)}～${st.lv+2+Math.floor(st.zone/10)} 級）。打太快自動推進下一關。</p>
             ${lastReport?`<div class="dgReport">🎁 ${esc(lastReport)}</div>`:""}
             <div class="dgLog">${st.log.map(l=>`<div>${esc(l)}</div>`).join("")||"<div>還沒有掉落紀錄，狩獵一下就會有傳奇光柱 ✨</div>"}</div>
           </div>`;
-      } else if(tab==="heroes"){
-        body = `<div class="dgPanel"><h4 class="dgH">🦸 英雄隊伍 ${st.team.length}／3</h4>
-          <p class="dgHint">收集英雄、自由切換上場組合。已擁有 ${Object.keys(st.heroes).length}／${HEROES.length} 位；重複召喚變碎片升星，每星戰力 +25%。</p>
-          <div class="dgHeroGrid">${HEROES.map(h=>heroCard(h.id,{actions:true})).join("")}</div></div>`;
-      } else if(tab==="summon"){
-        const dailyDone = st.dailyGem===dayKey();
-        body = `<div class="dgPanel"><h4 class="dgH">🔮 英雄召喚</h4>
-          <p class="dgHint">SSR 3%・SR 17%・R 80%。新英雄直接加入收藏，重複的變碎片升星。寶石靠自動狩獵（每 250 隻 1 顆）和每日領取。</p>
-          <div class="dgSummonBtns">
-            <button data-summon="1" ${st.gems<SUMMON_COST?"disabled":""}>召喚 1 次<br><small>💎 ${SUMMON_COST}</small></button>
-            <button data-summon="10" ${st.gems<900?"disabled":""}>召喚 10 次<br><small>💎 900</small></button>
-            <button id="dgDaily" ${dailyDone?"disabled":""}>${dailyDone?"今日已領":"每日寶石"}<br><small>💎 +100</small></button>
-          </div>
-          ${summonResult?`<div class="dgSummonResult">${summonResult}</div>`:""}
-          <div class="dgHeroGrid">${HEROES.map(h=>heroCard(h.id)).join("")}</div></div>`;
       } else if(tab==="equip"){
-        if(!selHero || !st.heroes[selHero]) selHero=st.team[0];
         const inv = st.inv.slice().sort((a,b)=>itemPower(b)-itemPower(a));
-        body = `<div class="dgHeroPick">${Object.keys(st.heroes).map(id=>`<button data-selhero="${id}" class="${id===selHero?"on":""}">${heroFace(id)}<span>${esc(HERO_BY[id].n)}</span></button>`).join("")}</div>
-          <p class="dgHint">幫 <b>${esc(HERO_BY[selHero].n)}</b> 穿裝備（每位英雄各穿一套，背包共用）。</p>
-          <div class="dgEquipGrid">${SLOTS.map(sl=>{ const it=st.heroes[selHero].equip[sl.k];
+        body = `<p class="dgHint">幫 <b>${esc(myName())}</b> 穿裝備，狩獵等級越高掉的裝備等級越高。</p>
+          <div class="dgEquipGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
             return `<div class="dgSlot"><small>${sl.icon} ${sl.n}</small>${it?itemHtml(it,{actions:true}):`<div class="dgEmpty">還沒裝備</div>`}</div>`; }).join("")}</div>
           <div class="dgBar"><button id="dgBest">✨ 一鍵穿最強</button>
             <label>自動分解 <select id="dgAuto">
@@ -368,15 +355,15 @@ App.registerGame({
       el.innerHTML = `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
           <p>狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}${st.paragon?`・巔峰 ${st.paragon}`:""}・戰力 ${fmt(s.power)}・擊殺 ${fmt(st.kills)}</p></div>
-          <div class="dgGold">🪙 <b>${fmt(st.gold)}</b>　💎 <b>${fmt(st.gems)}</b><small>金幣・寶石</small></div></div>
+          <div class="dgGold">🪙 <b>${fmt(st.gold)}</b><small>金幣</small></div></div>
         <div class="dgExp"><i style="width:${expPct}%"></i><span>${st.lv<LV_MAX?`經驗 ${fmt(st.exp)}／${fmt(expNeed(st.lv))}`:`巔峰經驗 ${fmt(st.paragonExp)}／${fmt(paragonNeed(st.paragon))}`}</span></div>
         <div class="dgStats">
           <span>⚔️ 攻擊 ${fmt(s.atk)}</span><span>❤️ 生命 ${fmt(s.hp)}</span><span>💥 DPS ${fmt(s.dps)}</span>
           <span>🎯 暴擊 ${s.crit}%</span><span>💨 攻速 +${s.spd}%</span><span>🍀 幸運 +${s.luck}%</span>
         </div>
-        <div class="dgTabs">${[["battle","⚔️ 狩獵"],["heroes","🦸 英雄"],["equip","🎒 裝備"],["summon","🔮 召喚"],["more","👑 更多"]]
+        <div class="dgTabs">${[["battle","⚔️ 狩獵"],["equip","🎒 裝備"],["more","👑 更多"]]
           .map(([k,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${n}</button>`).join("")}</div>
-        ${loaded?body:`<p class="dgHint">載入英雄中…🦸</p>`}
+        ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}
       </div>`;
       bind();
     }
@@ -394,19 +381,19 @@ App.registerGame({
         let done=null;
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("dungeon_heroes_settle",{p_op:op});
+            const r = await ctx.rpc("dungeon_owncat_settle",{p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; st=norm(j.state); done=j.report||{}; }
             else if(j && j.err) throw new Error(j.err);
           }catch(e){ const m=String(e&&e.message||e);
-            if(/dungeon_heroes_settle|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; else throw e; }
+            if(/dungeon_owncat_settle|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; else throw e; }
         }
         if(!done){
           let out=null;
           const ns = await ctx.update("dungeon", s=>{
             const cur=norm(s); const now=Date.now();
             if(cur.ops.includes(op)) return undefined;
-            if(!cur.lastSettle){ cur.lastSettle=now; cur.ops=cur.ops.concat(op).slice(-24); out={sec:0,kills:0,exp:0,gold:0,gems:0,items:[],levels:0,paragon:0,autoGold:0}; return cur; }
+            if(!cur.lastSettle){ cur.lastSettle=now; cur.ops=cur.ops.concat(op).slice(-24); out={sec:0,kills:0,exp:0,gold:0,items:[],levels:0,paragon:0,autoGold:0}; return cur; }
             const sec=(now-cur.lastSettle)/1000;
             out=settleLocal(cur,sec);
             cur.lastSettle = sec>OFFLINE_CAP ? now : cur.lastSettle + Math.floor(Math.min(sec,OFFLINE_CAP))*1000;
@@ -435,30 +422,34 @@ App.registerGame({
       render();
     }
     function bind(){
+      const stageEl=el.querySelector("#dgStage");
+      if(stageEl) stageEl.addEventListener("pointerdown",()=>{
+        const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
+        SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
       el.querySelectorAll("[data-zone]").forEach(b=>b.addEventListener("click",async()=>{
         const z=st.zone+(+b.dataset.zone); if(z<1||z>st.maxZone)return;
         await mutate(cur=>{ cur.zone=z; cur.lastSettle=Date.now(); }, `前往第 ${z} 區・${zoneName(z)} 🕯️`); }));
       el.querySelectorAll("[data-equip]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.equip); if(i<0)return false;
-          const hero=cur.heroes[selHero||cur.team[0]]; if(!hero)return false; const it=cur.inv.splice(i,1)[0], old=hero.equip[it.slot]; hero.equip[it.slot]=it;
+          const it=cur.inv.splice(i,1)[0], old=cur.equip[it.slot]; cur.equip[it.slot]=it;
           if(old)cur.inv.push(old); }, "穿上了 ✨"); SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-salvage]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.salvage); if(i<0)return false;
           const it=cur.inv.splice(i,1)[0]; cur.gold+=salvageGold(it); cur.salvage++; }, "分解完成 🪙"); }));
       el.querySelectorAll("[data-upgrade]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const it=cur.inv.find(x=>x.id===b.dataset.upgrade)
-            || Object.values(cur.heroes).flatMap(h=>SLOTS.map(sl=>h.equip[sl.k])).find(x=>x&&x.id===b.dataset.upgrade);
+            || SLOTS.map(sl=>cur.equip[sl.k]).find(x=>x&&x.id===b.dataset.upgrade);
           if(!it||it.ilvl>=cur.lv+10)return false; const cost=upgradeCost(it);
           if(cur.gold<cost){ ctx.toast(`金幣不夠，還差 ${fmt(cost-cur.gold)} 金 🪙`); return false; }
           cur.gold-=cost; it.ilvl++; it.base=Math.max(1,Math.round(it.base*1.09));
           it.aff=it.aff.map(([k,v])=>[k, AFF_BY[k][3]==="%"?+(v*1.05).toFixed(1):Math.max(1,Math.round(v*1.05))]); },
           "強化成功，裝備等級 +1 ✨"); SFX.select&&SFX.select(); }));
       const best=el.querySelector("#dgBest");
-      if(best)best.addEventListener("click",async()=>{ await mutate(cur=>{ const hero=cur.heroes[selHero||cur.team[0]]; if(!hero)return false;
-        SLOTS.forEach(sl=>{ let bi=-1,bp=hero.equip[sl.k]?itemPower(hero.equip[sl.k]):-1;
+      if(best)best.addEventListener("click",async()=>{ await mutate(cur=>{
+        SLOTS.forEach(sl=>{ let bi=-1,bp=cur.equip[sl.k]?itemPower(cur.equip[sl.k]):-1;
           cur.inv.forEach((it,i)=>{ if(it.slot===sl.k&&itemPower(it)>bp){bp=itemPower(it);bi=i;} });
-          if(bi>=0){ const it=cur.inv.splice(bi,1)[0], old=hero.equip[sl.k]; hero.equip[sl.k]=it; if(old)cur.inv.push(old); } });
+          if(bi>=0){ const it=cur.inv.splice(bi,1)[0], old=cur.equip[sl.k]; cur.equip[sl.k]=it; if(old)cur.inv.push(old); } });
       },"已穿上最強裝備 ✨"); SFX.level&&SFX.level(); });
       const auto=el.querySelector("#dgAuto");
       if(auto)auto.addEventListener("change",async()=>{ await mutate(cur=>{ cur.autoSalvage=+auto.value; },
@@ -469,47 +460,6 @@ App.registerGame({
       const reset=el.querySelector("#dgResetAlloc");
       if(reset)reset.addEventListener("click",async()=>{ await mutate(cur=>{ cur.alloc={atk:0,hp:0,spd:0}; },"分配已重置"); });
 
-      el.querySelectorAll("[data-switch]").forEach(b=>b.addEventListener("click",()=>{
-        const i=+b.dataset.switch; if(i===activeIdx) return;
-        if(Date.now()<switchReadyAt){ ctx.toast("切換技能冷卻中…⏳"); return; }
-        activeIdx=i; switchReadyAt=Date.now()+8000;
-        const d=HERO_BY[st.team[i]];
-        burstTxt=`✨ ${d.n} 切換上場！「${d.skill}」— ${d.sd}`;
-        SFX.level&&SFX.level(); ctx.burst&&ctx.burst(); render();
-        later(()=>{ burstTxt=""; if(tab==="battle")render(); }, 3500);
-      }));
-      el.querySelectorAll("[data-selhero]").forEach(b=>b.addEventListener("click",()=>{ selHero=b.dataset.selhero; render(); }));
-      el.querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",async()=>{
-        const id=b.dataset.team;
-        if(!st.team.includes(id) && st.team.length>=3){ ctx.toast("隊伍滿 3 人，先讓一位下場 🦸"); return; }
-        if(st.team.includes(id) && st.team.length<=1){ ctx.toast("隊伍至少要留一位英雄 🦸"); return; }
-        await mutate(cur=>{ cur.team = cur.team.includes(id) ? cur.team.filter(x=>x!==id) : cur.team.concat(id).slice(0,3); },
-          st.team.includes(id)?`${HERO_BY[id].n} 下場`:`${HERO_BY[id].n} 上場！`); }));
-      el.querySelectorAll("[data-hlv]").forEach(b=>b.addEventListener("click",async()=>{
-        const id=b.dataset.hlv;
-        await mutate(cur=>{ const h=cur.heroes[id]; if(!h||h.lv>=100)return false;
-          const cost=heroLvCost(h); if(cur.gold<cost){ ctx.toast(`金幣不夠，還差 ${fmt(cost-cur.gold)} 金 🪙`); return false; }
-          cur.gold-=cost; h.lv++; }, `${HERO_BY[id].n} 升級！🎉`); SFX.select&&SFX.select(); }));
-      el.querySelectorAll("[data-hstar]").forEach(b=>b.addEventListener("click",async()=>{
-        const id=b.dataset.hstar;
-        await mutate(cur=>{ const h=cur.heroes[id]; if(!h||h.star>=5||h.shards<starNeed(h.star))return false;
-          h.shards-=starNeed(h.star); h.star++; }, `${HERO_BY[id].n} 升星！⭐`); SFX.level&&SFX.level(); }));
-      const daily=el.querySelector("#dgDaily");
-      if(daily)daily.addEventListener("click",async()=>{ await mutate(cur=>{
-        if(cur.dailyGem===dayKey())return false; cur.dailyGem=dayKey(); cur.gems+=100; },"每日寶石 +100 💎"); });
-      el.querySelectorAll("[data-summon]").forEach(b=>b.addEventListener("click",async()=>{
-        const n=+b.dataset.summon, cost=n===10?900:SUMMON_COST, got=[];
-        await mutate(cur=>{ if(cur.gems<cost)return false; cur.gems-=cost; cur.summons+=n;
-          for(let i=0;i<n;i++){ const r=Math.random()*100, rar=r<3?2:r<20?1:0;
-            const pool=HEROES.filter(h=>h.rar===rar), d=pool[(Math.random()*pool.length)|0];
-            if(cur.heroes[d.id]){ const sh=[5,15,40][rar]; cur.heroes[d.id].shards+=sh; got.push({id:d.id,sh}); }
-            else { cur.heroes[d.id]=normHero(null); got.push({id:d.id,sh:0}); } }
-        });
-        if(got.length){ summonResult=got.map(g=>{ const d=HERO_BY[g.id];
-            return `<span style="--dgc:${HRAR[d.rar].c}">${heroFace(g.id)}<b>${HRAR[d.rar].n} ${esc(d.n)}</b><small>${g.sh?`重複・碎片 +${g.sh}`:"新英雄加入！🎉"}</small></span>`; }).join("");
-          if(got.some(g=>HERO_BY[g.id].rar===2)){ SFX.level&&SFX.level(); ctx.burst&&ctx.burst(); } else SFX.select&&SFX.select();
-          render(); }
-      }));
       el.querySelectorAll("[data-claim]").forEach(b=>b.addEventListener("click",async()=>{
         const t=SEASON_TASKS.find(x=>x.k===b.dataset.claim); if(!t)return;
         await mutate(cur=>{ seasonTouch(cur);
@@ -525,7 +475,7 @@ App.registerGame({
         loaded=true; render();
         await settle("enter");               // 進遊戲先結算離線收益（L）
       }).catch(()=>{ loaded=true; render(); });
-      every(()=>{ monIdx++; localKills++; if(tab==="battle"&&loaded&&!document.hidden)render(); }, 4000);
+      every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850); // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 45000);  // 放置中每 45 秒結算一次
       const vis=()=>{ if(document.hidden) settle("hide"); else settle("show"); };
       document.addEventListener("visibilitychange",vis);
