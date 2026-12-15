@@ -86,7 +86,7 @@
     };
     B.search = async (q, limit = 120) => {   // search text in this nest's messages (newest first)
       const pat = "%" + q.replace(/[\\%_]/g, m => "\\" + m) + "%";
-      const { data, error } = await sb.from("messages").select("id,sender,name,cat,body,kind,created_at").eq("couple_id", B.coupleId).in("kind", ["text","letter","greet"]).ilike("body", pat).order("id", { ascending: false }).limit(limit);
+      const { data, error } = await sb.from("messages").select("id,sender,name,cat,body,kind,created_at").eq("couple_id", B.coupleId).in("kind", ["text","letter","greet","card"]).ilike("body", pat).order("id", { ascending: false }).limit(limit);
       if (error) throw error; return data || [];
     };
     B.messagesBefore = async (beforeId, limit = 80) => {   // older history, page by page

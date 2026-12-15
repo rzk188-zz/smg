@@ -376,6 +376,8 @@ const App = (function(){
   ctx.myCats = async () => { try{ await Promise.all([SV.ok ? 0 : svLoad(), GIFT.ok ? 0 : giftLoad(), PC.ok ? 0 : pcLoad(), BD.ok ? 0 : bdLoad(), QS.ok ? 0 : qsLoad(), Q2.ok ? 0 : q2Load(), SPON.ok ? 0 : spLoad()].map(p => Promise.resolve(p).catch(() => {}))); }catch(e){} return ownedCats(); };
   // 用自己的名字在聊天室說一句話（例如轉盤結果「傳給 ta」）；成功回傳 true
   ctx.say = async text => { try{ const row = await B.send(String(text).slice(0, 500), "text", me.name, me.cat); addMessage(row); return true; }catch(e){ return false; } };
+  // 把抽卡卡牌發送至聊天室（kind="card"；body 是給舊版/推播看的文字，media 記卡 id＋是否閃卡，聊天畫面渲染完整卡面）
+  ctx.sendCard = async (body, media) => { try{ const row = await B.send(String(body).slice(0, 500), "card", me.name, me.cat, media); addMessage(row); return true; }catch(e){ return false; } };
   ctx.allMembers = () => members.map(m => ({ uid: m.user_id, name: m.name, cat: m.cat }));   // 全部成員（家人模式也是全家，記帳分帳用）
   ctx.rpc = (fn, args) => B.rpc ? B.rpc(fn, args) : Promise.reject(new Error("no_rpc")); ctx.mode = () => effMode(); ctx.pw = pw; ctx.isAdmin = () => isAdmin;
   // 負責人測試模式：只改自己這支手機看到的畫面（家具、房間、龍舟賽道全部當作已解鎖），不會動到伺服器上的資料
@@ -1493,6 +1495,9 @@ const App = (function(){
     let bub;
     const rq = replyOf(m), quote = rq ? `<button class="rq" data-jump="${esc(String(rq.r))}"><b>${esc(rq.n||"")}</b><span>${esc(rq.t||"")}</span></button>` : "";
     if(m.kind==="sticker") bub = quote ? `<div class="bub rqBub">${quote}<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender))}</span></div>` : `<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender))}</span>`;
+    else if(m.kind==="card"){ let o=null; try{ o=JSON.parse(m.media||""); }catch(e){}
+      const card = o && o.cg && window.CardGachaChatHtml ? window.CardGachaChatHtml(o.id, !!o.shiny, sprite, esc) : "";
+      bub = card || `<div class="bub">${esc(m.body)}</div>`; }
     else if(m.kind==="voice") bub = voiceHtml(m, mine);
     else if(m.kind==="image") bub = `<span class="pic"><img data-media="${esc(m.media||"")}" ${imgCache[m.media]?`src="${esc(imgCache[m.media])}"`:""} alt="照片"></span>`;
     else if(m.kind==="poke") bub = `<div class="bub">戳了${mine?"對方":"你"}一下 🐾</div>`;
@@ -4800,7 +4805,7 @@ const App = (function(){
       <button class="btn ${pinned?"sub":""}" id="mmPin" style="width:100%"><span class="h3i">${icon("pin")}</span> ${pinned?"取消置頂":"置頂這則訊息"}</button>
       ${isVoice ? (saved ? `<button class="btn sub" id="vmUn" style="width:100%;margin-top:8px">取消儲存語音（24 小時後消失）</button>` : `<button class="btn" id="vmSave" style="width:100%;margin-top:8px"><span class="h3i">${icon("star")}</span> 儲存這段語音</button>`) : ""}
       ${canCopy ? `<button class="btn sub" id="mmCopy" style="width:100%;margin-top:8px">複製文字</button>` : ""}
-      ${m.sender===me.uid && /^(text|sticker|poke|letter|image|voice)$/.test(m.kind) ? `<button class="btn sub mmUnsend" id="mmDel" style="width:100%;margin-top:8px">🗑 收回這則訊息</button>` : ""}
+      ${m.sender===me.uid && /^(text|sticker|poke|letter|image|voice|card)$/.test(m.kind) ? `<button class="btn sub mmUnsend" id="mmDel" style="width:100%;margin-top:8px">🗑 收回這則訊息</button>` : ""}
       <button class="btn sub" id="vmX" style="width:100%;margin-top:8px">關閉</button>`);
     const md = o.querySelector("#mmDel"); if(md) md.addEventListener("click", async ()=>{
       if(md.dataset.arm !== "1"){ md.dataset.arm = "1"; md.textContent = `再按一次，${partner() ? pw()+"那邊也會一起消失" : "確定收回"}`; return; }

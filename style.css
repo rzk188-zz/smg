@@ -5938,19 +5938,15 @@ body:has(.careModal){overflow:hidden}
 .cgTop b{color:#fff;background:var(--cgc);border-radius:999px;padding:1px 7px;letter-spacing:.04em}
 .cgTop i{font-style:normal;color:#8a6a58}
 .cgTop em{font-style:normal;font-weight:800;color:#c2570a;background:#fff0c2;border-radius:999px;padding:1px 6px}
-.cgCat{flex:1;display:flex;align-items:center;justify-content:center;width:88%;position:relative;z-index:2}
+.cgCat{flex:1;display:flex;align-items:center;justify-content:center;width:112%;position:relative;z-index:2}
 .cgCat svg{width:100%;height:auto;max-height:100%;display:block}
 .cgQ{font-size:52px;font-weight:900;color:#b8a89c}
-.cgName{font-weight:800;font-size:13.5px;line-height:1.25;text-align:center;position:relative;z-index:3}
-.cgFoot{font-size:11px;color:#8a6a58;position:relative;z-index:3}
-.cgNew{color:#e5486a}
+.cgNewBadge{position:absolute;right:7px;bottom:7px;z-index:6;background:#e5486a;color:#fff;font-size:11px;font-weight:900;letter-spacing:.04em;padding:2px 8px;border-radius:999px;box-shadow:0 2px 7px rgba(229,72,106,.5);transform:rotate(-6deg)}
 /* 全息膜・高畫質閃卡：多層箔膜（彩虹衍射＋棱鏡細紋＋閃粉＋掃光＋跟手指/傾斜跑的光）
    --mx/--my 光點位置、--px/--py 0~1、--hyp 離中心距離（越偏越閃），由 cardgacha.js 即時更新 */
 .cgCard.holo{border-color:#ffb020;--px:.5;--py:.5;--hyp:0;
   box-shadow:0 0 0 1px rgba(255,255,255,.85) inset,0 0 18px rgba(255,190,60,.55),0 6px 18px rgba(255,120,180,.28),0 3px 0 rgba(90,59,46,.22)}
 .cgCard.holo .cgCat svg{filter:saturate(1.18) contrast(1.06) drop-shadow(0 3px 5px rgba(255,170,40,.45))}
-.cgCard.holo .cgName,.cgCard.holo .cgFoot{text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 9px rgba(255,255,255,.95),0 0 3px rgba(255,255,255,.9)}
-.cgCard.holo .cgFoot{color:#5a4030;font-weight:700}
 .cgCard.holo .cgTop i{color:#5a4030;font-weight:700;text-shadow:0 1px 0 rgba(255,255,255,.9),0 0 7px rgba(255,255,255,.9)}
 .cgCard.holo .cgTop em{background:linear-gradient(100deg,#fff3c4,#ffd9ec 55%,#d8f4ff);box-shadow:0 0 8px rgba(255,200,80,.8)}
 /* 彩虹箔邊框：conic 漸層只留邊框一圈，色相隨光點移動 */
@@ -6044,6 +6040,16 @@ body:has(.careModal){overflow:hidden}
 .cgViewerBtns button{padding:8px 2px;border:2px solid #e8d8c8;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;color:#4a3428;white-space:nowrap}
 .cgViewerBtns button:disabled{opacity:.38}
 .cgViewerHint{margin:5px 0 0;color:#8a6a58;font-size:12px;text-align:center;position:relative;z-index:3;flex:0 0 auto}
+/* 檢視上方「傳到聊天室」（下方只留上一張/下一張，不擠按鈕列）＋聊天室裡的卡牌訊息 */
+.cgViewerTop b,.cgViewerTop span{white-space:nowrap}
+.cgSendChat{margin-left:auto;border:2px solid #f2b84b;background:#fff6df;color:#5a3b2e;border-radius:999px;padding:8px 13px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto;box-shadow:0 2px 0 rgba(90,59,46,.2)}
+.cgSendChat:disabled{opacity:.55;cursor:default}
+.cgSendChat + .cgViewerX{margin-left:0}
+.cgChatCard{display:flex;flex-direction:column;gap:5px;width:168px;max-width:62vw}
+.cgChatCard .cgCard{cursor:default}
+.cgChatCap{text-align:center;line-height:1.35;color:var(--ink,#4a3428)}
+.cgChatCap b{display:block;font-size:13.5px}
+.cgChatCap small{display:block;font-size:11.5px;color:var(--muted,#8a6a58)}
 @media (prefers-reduced-motion:reduce){.cgHolo,.cgSparkle,.cgSheen,.cgPack.shaking,.cgFlip,.cgReveal.hasHolo::before,.cgViewer.hasHolo::before{animation:none}}
 /* 強烈抽卡特效：全屏蓄力→依稀有度爆發（放射光/擴散圈/粒子/閃光/震屏感） */
 .cgSummon{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;background:radial-gradient(circle at 50% 46%,rgba(80,50,140,.88),rgba(12,8,36,.97) 68%);--sum:#4a9fd8;--sum2:#bfe6ff}

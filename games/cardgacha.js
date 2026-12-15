@@ -59,13 +59,28 @@ function rollBatch(count){
 }
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#5a3b2e" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="15" height="21" rx="2" fill="#b8e3ff" transform="rotate(-14 10 17)"/><rect x="13" y="4" width="15" height="21" rx="2" fill="#ffe9b8" transform="rotate(9 20 14)"/></g><path d="M20.5 9l1.6 3.4 3.7.4-2.7 2.5.7 3.6-3.3-1.8-3.2 1.8.7-3.6-2.7-2.5 3.7-.4z" fill="#ffb020" stroke="#5a3b2e" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
 window.CardGachaArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
+// 卡面本體（圖鑑/檢視/聊天室共用）：卡牌內不放名稱與擁有數量，只留稀有度標籤＋貓圖
+function cardFace(c, o){
+  const shiny=!!o.shiny;
+  return `${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
+        <span class="cgTop"><b>${c.rar}</b><i>${o.esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:""}</span>
+        <span class="cgCat">${o.got?o.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
+        ${o.isNew?`<span class="cgNewBadge">NEW!</span>`:""}`;
+}
+const cardCls = (c, shiny, got) => `cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}`;
+const cardStyle = c => `--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}`;
+// 聊天室裡的卡牌訊息：完整卡面（含閃卡全息膜）＋卡片下方名稱說明；找不到卡回空字串，聊天退回文字 body
+window.CardGachaChatHtml = (id, shiny, spriteFn, escFn) => {
+  const c = BYID[id]; if(!c) return "";
+  return `<span class="cgChatCard"><span class="${cardCls(c,shiny,true)}" style="${cardStyle(c)}">${cardFace(c,{shiny:!!shiny,got:true,sprite:spriteFn,esc:escFn})}</span><span class="cgChatCap"><b>${escFn(c.name)}</b><small>${c.rar}・${RAR[c.rar].n}・${escFn(c.series)}系列${shiny?"・✨閃卡":"・一般卡"}</small></span></span>`;
+};
 
 App.registerGame({
   id:"cardgacha", added:"2026-12-15", name:"喵喵抽卡", desc:"抽卡收藏貓咪卡，閃卡全息膜超閃亮", solo:true,
   icon:()=>ICON,
   mount(el, ctx){
     const { esc, SFX } = ctx;
-    let alive=true, busy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, viewer=null, serverMode=null, summon=null;
+    let alive=true, busy=false, sendBusy=false, tab="draw", filter="all", st=norm(null), coins=0, petLoaded=false, reveal=null, viewer=null, serverMode=null, summon=null;
     const MYKEY = "cardgacha"; // 小窩共用收藏
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ownedN = id => { const o=st.owned[id]; return o?Math.max(0,o.n|0):0; };
@@ -76,13 +91,11 @@ App.registerGame({
     const freeLeft = () => st.lastFree !== dayKey();
 
     function cardHtml(c, o){
-      o=o||{}; const n=ownedN(c.id), sh=shinyN(c.id), nm=normalN(c.id), got=o.force||n>0, shiny=!!o.shiny;
-      return `<button type="button" class="cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}" data-card="${c.id}" data-shiny="${shiny?1:0}" style="--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}" aria-label="${esc(c.name)}">
-        ${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
-        <span class="cgTop"><b>${c.rar}</b><i>${esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:(sh>0&&!o.reveal?`<em>✨×${sh}</em>`:"")}</span>
-        <span class="cgCat">${got?ctx.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
-        <span class="cgName">${got?esc(c.name):"？？？"}</span>
-        <span class="cgFoot">${o.reveal?(o.isNew?`<b class="cgNew">NEW!</b>`:`一般 ×${nm}${sh?`・閃 ×${sh}`:""}`):(got?`一般 ×${nm}${sh?`・閃 ×${sh}`:""}`:"尚未抽到")}</span>
+      // 一般卡與閃卡是分開的兩張卡：got 只看這一版有沒有（有閃卡不代表看得到一般卡，反之亦然）
+      // 卡牌內不放名稱與擁有數量（名稱/數量在檢視畫面卡片下方顯示），卡面只留稀有度標籤＋貓圖
+      o=o||{}; const sh=shinyN(c.id), nm=normalN(c.id), shiny=!!o.shiny, got=o.force||(shiny?sh>0:nm>0);
+      return `<button type="button" class="${cardCls(c,shiny,got)}" data-card="${c.id}" data-shiny="${shiny?1:0}" style="${cardStyle(c)}" aria-label="${esc(c.name)}${shiny?"（閃卡）":"（一般卡）"}">
+        ${cardFace(c,{shiny,got,sprite:ctx.sprite,esc,isNew:o.reveal&&o.isNew})}
       </button>`;
     }
     const RAR_ORDER={N:0,R:1,SR:2,SSR:3};
@@ -100,7 +113,15 @@ App.registerGame({
     }
     function render(){
       if(!alive) return;
-      const list = CARDS.filter(c=>filter==="all"||c.rar===filter||(filter==="shiny"&&shinyN(c.id)>0));
+      // 圖鑑把一般卡與閃卡分開列：同一種卡兩版都有就並排兩張，各自點開檢視（舊版有閃卡就只顯示閃卡版，看不到一般卡）
+      // 完全沒抽到的只列一張鎖定的一般卡；只有閃卡時只列閃卡（一般卡還沒抽到，不假裝有）
+      const list = [];
+      CARDS.forEach(c=>{
+        if(filter==="shiny"){ if(shinyN(c.id)>0) list.push({c,shiny:true}); return; }
+        if(filter!=="all"&&c.rar!==filter) return;
+        if(normalN(c.id)>0||ownedN(c.id)===0) list.push({c,shiny:false});
+        if(shinyN(c.id)>0) list.push({c,shiny:true});
+      });
       el.innerHTML = `<div class="cgWrap">
         <div class="cgHead"><div><h3>🃏 喵喵抽卡</h3><p>收藏 ${gotKinds()}／${CARDS.length} 種・閃卡 ${shinyKinds()} 種・共抽 ${st.total} 張</p></div>
           <div class="cgCoins">🪙 <b>${petLoaded?coins:"…"}</b><small>貓幣</small></div></div>
@@ -122,8 +143,8 @@ App.registerGame({
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
         <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
-        <div class="cgGrid">${list.length?list.map(c=>cardHtml(c,{shiny:filter==="shiny"||shinyN(c.id)>0})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
-        <p class="cgNote">點卡片獨立檢視：拖曳轉動、雙指放大；閃卡全息膜光會跟著跑。</p>`}
+        <div class="cgGrid">${list.length?list.map(x=>cardHtml(x.c,{shiny:x.shiny})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
+        <p class="cgNote">一般卡與閃卡分開顯示，同一種卡兩版都有會並排兩張。點卡片獨立檢視：拖曳轉動、雙指放大，也可發送至聊天室；閃卡全息膜光會跟著跑。</p>`}
       </div>
       ${viewer?viewerHtml():""}${summonHtml()}`;
       bind();
@@ -131,7 +152,8 @@ App.registerGame({
     function viewerHtml(){
       const item=viewer.list[viewer.i]; if(!item) return "";
       const c=BYID[item.id]; if(!c) return "";
-      const got=ownedN(c.id)>0;
+      const got=!!viewer.fromDraw||(item.shiny?shinyN(c.id)>0:normalN(c.id)>0); // 只認這一版（一般/閃卡分開）
+      const canSend=got&&(!ctx.mode||ctx.mode()!=="solo"); // 單人模式沒有聊天室，不顯示發送
       const shinyFx=!!(viewer.fx&&item.shiny);
       return `<div class="cgViewer${item.shiny?" hasHolo":""}${shinyFx?" shinyFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
         ${shinyFx?`<div class="cgShinyFx" aria-hidden="true"><div class="cgSummonRays"></div>
@@ -139,11 +161,12 @@ App.registerGame({
           <div class="cgSummonParts">${Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${130+(i%7)*36}px;--dl:${(i%9)*40}ms;--sz:${5+(i%4)*3}px"></i>`).join("")}</div>
           <div class="cgShinyBanner">🌈 閃卡出現！！</div><div class="cgSummonFlash"></div></div>`:""}
         <div class="cgViewerTop"><b>${viewer.title||"卡片檢視"}</b><span>${viewer.i+1} / ${viewer.list.length}</span>
+          ${canSend?`<button type="button" class="cgSendChat" data-view-send aria-label="發送至聊天室">💬 傳到聊天室</button>`:""}
           <button type="button" class="cgViewerX" data-view-close aria-label="關閉">✕</button></div>
         <div class="cgStage" data-stage>
           <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
         </div>
-        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":""}<br>一般卡 ×${normalN(c.id)}・閃卡 ×${shinyN(c.id)}</span></div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>一般卡 ×${normalN(c.id)}・閃卡 ×${shinyN(c.id)}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
@@ -208,6 +231,17 @@ App.registerGame({
         if(hint) hint.textContent=V.scale>1.3?"拖曳移動卡片・雙指捏合放大／扭轉・雙擊還原":"拖曳卡片轉動・雙指捏合放大／扭轉・雙擊放大"; };
       const setScale=v=>{V.scale=Math.max(.7,Math.min(2.6,v));apply();};
       root.querySelector("[data-view-close]").onclick=()=>{viewer=null;render();};
+      const sendBtn=root.querySelector("[data-view-send]");
+      if(sendBtn)sendBtn.onclick=async()=>{ if(sendBusy||!viewer) return;
+        const it=viewer.list[viewer.i], cc=it&&BYID[it.id]; if(!cc) return;
+        sendBusy=true; sendBtn.disabled=true; sendBtn.textContent="傳送中…"; SFX.tap&&SFX.tap();
+        const body=`🃏 分享了卡牌「${cc.name}」${cc.rar}${it.shiny?"・✨閃卡":"・一般卡"}`;
+        const media=JSON.stringify({cg:1,id:cc.id,shiny:it.shiny?1:0});
+        const ok=ctx.sendCard?await ctx.sendCard(body,media):false;
+        sendBusy=false;
+        if(!alive) return;
+        if(ok){ sendBtn.textContent="已發送 ✓"; SFX.level&&SFX.level(); ctx.toast("卡牌已發送至聊天室 💬"); }
+        else { sendBtn.disabled=false; sendBtn.textContent="💬 傳到聊天室"; ctx.toast("發送失敗，請檢查網路再試一次"); } };
       const prev=root.querySelector("[data-view-prev]"), next=root.querySelector("[data-view-next]");
       const go=d=>{ viewer.i=(viewer.i+d+viewer.list.length)%viewer.list.length;
         viewer.fx=!!(viewer.fromDraw&&viewer.list.length===10&&viewer.list[viewer.i].shiny);
