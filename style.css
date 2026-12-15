@@ -6696,7 +6696,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 
 /* 喵喵地牢：大場景鏡頭跟隨（玩家置中、世界移動）＋裝備介面整理 */
 .dgStage.full{background:linear-gradient(180deg,#9fd8cf 0,#6fc4b8 18%,#4ea89b 42%,#439a90 100%)}
-.dgWorld{position:absolute;left:0;top:0;
+.dgWorld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;
   background:
     radial-gradient(circle at 18% 22%,rgba(255,255,255,.20) 0 90px,transparent 180px),
     radial-gradient(circle at 78% 68%,rgba(255,255,255,.14) 0 120px,transparent 230px),
