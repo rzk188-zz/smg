@@ -161,7 +161,7 @@ App.registerGame({
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
         <p class="cgNote">收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
-        ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":"抽到了！"}</h4>
+        ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":bestOf(reveal).rar==="UR"?"🖤 UR 隱藏卡出現！！！":bestOf(reveal).rar==="SSR"?"👑 SSR 出現！！":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
@@ -177,12 +177,12 @@ App.registerGame({
       const c=BYID[item.id]; if(!c) return "";
       const got=!!viewer.fromDraw||(item.shiny?shinyN(c.id)>0:normalN(c.id)>0); // 只認這一版（一般/閃卡分開）
       const canSend=got&&(!ctx.mode||ctx.mode()!=="solo"); // 單人模式沒有聊天室，不顯示發送
-      const shinyFx=!!(viewer.fx&&item.shiny);
-      return `<div class="cgViewer${item.shiny?" hasHolo":""}${shinyFx?" shinyFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
-        ${shinyFx?`<div class="cgShinyFx" aria-hidden="true"><div class="cgSummonRays"></div>
+      const fx=viewer.fx||null; // "shiny" 閃卡彩虹／"ssr" SSR 金光（十連輪到時觸發）
+      return `<div class="cgViewer${item.shiny?" hasHolo":""}${fx==="shiny"?" shinyFx":fx==="ssr"?" ssrFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+        ${fx?`<div class="cgShinyFx${fx==="ssr"?" cgSsrFx":""}" aria-hidden="true"><div class="cgSummonRays"></div>
           <div class="cgSummonRing"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>
           <div class="cgSummonParts">${Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${130+(i%7)*36}px;--dl:${(i%9)*40}ms;--sz:${5+(i%4)*3}px"></i>`).join("")}</div>
-          <div class="cgShinyBanner">🌈 閃卡出現！！</div><div class="cgSummonFlash"></div></div>`:""}
+          <div class="cgShinyBanner">${fx==="ssr"?"👑 SSR 出現！！":"🌈 閃卡出現！！"}</div><div class="cgSummonFlash"></div></div>`:""}
         <div class="cgViewerTop"><b>${viewer.title||"卡片檢視"}</b><span>${viewer.i+1} / ${viewer.list.length}</span>
           ${canSend?`<button type="button" class="cgSendChat" data-view-send aria-label="發送至聊天室">💬 傳到聊天室</button>`:""}
           <button type="button" class="cgViewerX" data-view-close aria-label="關閉">✕</button></div>
@@ -197,10 +197,16 @@ App.registerGame({
         <p class="cgViewerHint">拖曳卡片轉動・雙指捏合放大・雙擊放大／還原</p>
       </div>`;
     }
+    // 十連檢視輪到特殊卡的特效種類：閃卡彩虹優先，其次 SSR 金光；單抽/圖鑑不觸發（抽卡爆發已播過）
+    function viewerFxFor(item){
+      if(!viewer||!viewer.fromDraw||viewer.list.length!==10||!item) return null;
+      if(item.shiny) return "shiny";
+      const c=BYID[item.id]; return c&&c.rar==="SSR" ? "ssr" : null;
+    }
     function openViewer(list, i, opts){
       opts=opts||{}; if(!list||!list.length) return;
       viewer={list:list.map(x=>({id:x.id,shiny:!!x.shiny,isNew:!!x.isNew})),i:Math.max(0,Math.min(list.length-1,i|0)),title:opts.title||"卡片檢視",fromDraw:!!opts.fromDraw};
-      viewer.fx=!!(viewer.fromDraw&&viewer.list.length===10&&viewer.list[viewer.i].shiny); // 十連輪到閃卡特殊特效
+      viewer.fx=viewerFxFor(viewer.list[viewer.i]); // 第一張就是閃卡/SSR 也觸發
       render();
     }
     function bind(){
@@ -267,7 +273,7 @@ App.registerGame({
         else { sendBtn.disabled=false; sendBtn.textContent="💬 傳到聊天室"; ctx.toast("發送失敗，請檢查網路再試一次"); } };
       const prev=root.querySelector("[data-view-prev]"), next=root.querySelector("[data-view-next]");
       const go=d=>{ viewer.i=(viewer.i+d+viewer.list.length)%viewer.list.length;
-        viewer.fx=!!(viewer.fromDraw&&viewer.list.length===10&&viewer.list[viewer.i].shiny);
+        viewer.fx=viewerFxFor(viewer.list[viewer.i]);
         if(viewer.fx){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level();
           if(navigator.vibrate)try{navigator.vibrate([40,50,40,50,110]);}catch(e){} }
         render(); };
@@ -310,7 +316,7 @@ App.registerGame({
       stage.addEventListener("wheel",e=>{e.preventDefault();setScale(V.scale+(e.deltaY<0?.15:-.15));},{passive:false});
       stage.addEventListener("contextmenu",e=>e.preventDefault());
       const fxEl=root.querySelector(".cgShinyFx");
-      if(fxEl)later(()=>{ if(viewer)viewer.fx=false; fxEl.remove(); root.classList.remove("shinyFx"); },1550);
+      if(fxEl)later(()=>{ if(viewer)viewer.fx=null; fxEl.remove(); root.classList.remove("shinyFx","ssrFx"); },1550);
       apply();
     }
     function applyCards(ns, cards){
