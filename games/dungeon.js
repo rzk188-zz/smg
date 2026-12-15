@@ -145,7 +145,9 @@ function areaOf(stage){ let start=1;
   return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
 const effOf = stage => 1+(stage-1)/18;              // 怪物強度換算（關卡難度調高：強度隨關卡長得更快）
 const isBossStage = stage => stage%10===0;
-const stageQuota = stage => 30; // 每一關都要擊殺 30 隻才進下一關（關卡牌最後顯示 0/30）
+const stageQuota = stage => isBossStage(stage) ? 1 : 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2); // 每關怪物量不同：普通關約12~40隻輪替、越後面越多；BOSS關只有BOSS一隻
+const bossHpMult = stage => stage===areaOf(stage).end ? 36 : 22; // BOSS血量：普通BOSS22倍、區尾大BOSS36倍
+const bossDpsMult = stage => stage===areaOf(stage).end ? 5 : 3.6; // BOSS傷害：普通BOSS3.6倍、區尾大BOSS5倍
 const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/9)); // 進下一關等級門檻提高
 const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
 const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
@@ -203,7 +205,7 @@ const SKILL_POOL = [
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
 const skillFragOf = (st,k) => Math.max(0, (st.skillFrag&&st.skillFrag[k])|0);
-const skillSynthCost = lv => lv>=10 ? 0 : lv<=3 ? 3 : lv<=6 ? 5 : 8; // 合成升一級需要的同技能碎片：Lv1-3 要3、Lv4-6 要5、Lv7-9 要8（滿級共48片）
+const SKILL_SYNTH_COSTS=[0,5,10,18,30,48,75,115,170,250]; const skillSynthCost = lv => lv>=10 ? 0 : SKILL_SYNTH_COSTS[lv]; // 合成碎片越高等越多：Lv1→2要5、2→3要10、3→4要18、4→5要30、5→6要48、6→7要75、7→8要115、8→9要170、9→10要250（滿級共721片）
 // 任務：每日（台灣日期）/每週（週一）重複，進度用累計數差值算，重置時拍快照；獎勵金幣＋召喚券
 const DAILY_TASKS = [
   {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:3000, tickets:1},
@@ -280,7 +282,7 @@ function norm(st){
   if(!Object.keys(skills).length) skills.whirl=1;
   const skillFrag={};
   if(st.skillFrag && typeof st.skillFrag==="object") SKILL_POOL.forEach(sk=>{
-    const v=Math.max(0,Math.min(999, st.skillFrag[sk.k]|0)); if(v) skillFrag[sk.k]=v; });
+    const v=Math.max(0,Math.min(9999, st.skillFrag[sk.k]|0)); if(v) skillFrag[sk.k]=v; });
   // 圖鑑：怪物（6 種 x 3 變體，狩獵場上都會遇到）、技能（擁有就解鎖）、裝備（撿過就記錄最高稀有度，分解也不消失）
   const dexRaw = st.dex && typeof st.dex==="object" ? st.dex : {};
   const dex = { mon:{}, skill:{}, equip:{} };
@@ -341,7 +343,10 @@ function statsOf(st){
 // 怪物強度隨區數成長；擊殺時間 = 怪血量 / DPS（放置自動打，不用操作）
 const monHp = z => Math.round(30*Math.pow(1.27,z-1) + z*16); // 怪血調高：後期關卡要靠訓練/裝備才推得動
 const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z);
-function killSeconds(st){ const s=statsOf(st); return Math.max(1.05, Math.min(16, monHp(st.zone)/Math.max(1,s.dps))); }
+function killSeconds(st){ return stageKillSeconds(st, st.stage); }
+const stageMonHp = stage => Math.round(monHp(effOf(stage)) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻但血量超高
+const stageMonDps = stage => monDps(effOf(stage)) * (isBossStage(stage)?bossDpsMult(stage):1); // BOSS傷害也高
+function stageKillSeconds(st, stage){ const s=statsOf(st); return Math.max(1.05, Math.min(isBossStage(stage)?90:16, stageMonHp(stage)/Math.max(1,s.dps))); }
 // 玩家血條：怪物會打玩家（每秒傷害隨區數成長），玩家每秒回 1.2% 最大生命；
 // 淨傷害太高會死亡，死亡復活要 10 秒、且打不過就不能進下一關（要先變強）
 const monDps = z => 3.2*Math.pow(1.23,z-1) + z*1.2; // 怪傷調高：圍攻扣血更有感
@@ -352,18 +357,31 @@ function killsBeforeDeath(st, z){
   const ks=Math.max(1.05, Math.min(16, monHp(z)/Math.max(1,s.dps)));
   return s.hp/(net*ks);
 }
-function canAdvanceStage(st, next){
-  const s=statsOf(st), eff=effOf(next);
-  const ksNext=Math.max(1.05, Math.min(16, monHp(eff)/Math.max(1,s.dps)));
-  return ksNext<1.55 && st.lv>=stageLvReq(next) && killsBeforeDeath(st,eff)>=30; // 要能活著殺滿30隻才進下一關
+function killsBeforeDeathStage(st, stage){
+  const s=statsOf(st), net=stageMonDps(stage)-s.hp*REGEN;
+  if(net<=0) return Infinity;
+  return s.hp/(net*stageKillSeconds(st,stage));
 }
-// 擊殺推進關卡：殺滿 quota 進下一關（打不過下一關就停在這關刷）；BOSS關給額外金幣/經驗
+function canClearStage(st, stage){ // 能不能一命打完這一關：等級夠、打得夠快、活著殺滿本關需求（BOSS要活著單挑贏）
+  if(st.lv<stageLvReq(stage)) return false;
+  const ks=stageKillSeconds(st,stage);
+  if(isBossStage(stage) ? ks>35 : ks>=1.55) return false;
+  return killsBeforeDeathStage(st,stage) >= stageQuota(stage);
+}
+function canAdvanceStage(st, next){ return canClearStage(st,next); }
+// 擊殺推進關卡：每關需求不同（BOSS只有1隻）；死亡就從失敗的這一關重新挑戰（本關進度歸零），打不贏就停在這關刷變強
 function advanceStages(st, kills, out){
   let remain=kills; out=out||{}; out.bossGold=out.bossGold||0; out.bossExp=out.bossExp||0; out.bosses=out.bosses||0;
   for(let guard=0; guard<500; guard++){
-    const need=stageQuota(st.stage)-(st.stageKills||0);
+    const quota=stageQuota(st.stage), need=Math.max(0,quota-(st.stageKills||0));
+    const deathCycle=Math.floor(killsBeforeDeathStage(st,st.stage)); // 一命能殺幾隻，死掉本關進度歸零重來
+    if(!canClearStage(st,st.stage)){
+      const total=(st.stageKills||0)+remain;
+      st.stageKills = deathCycle>0 ? total%deathCycle : 0; // 死亡重挑戰：只留最後一次嘗試的進度，BOSS打不贏就0/1
+      if(st.stageKills>=quota) st.stageKills=0;
+      break;
+    }
     if(remain<need){ st.stageKills=(st.stageKills||0)+remain; break; }
-    if(!canAdvanceStage(st, st.stage+1)){ st.stageKills=stageQuota(st.stage); break; }
     remain-=need;
     if(isBossStage(st.stage)){
       const areaEnd = st.stage===areaOf(st.stage).end;
@@ -401,8 +419,8 @@ function settleLocal(st, seconds){
   const sec = Math.max(0, Math.min(OFFLINE_CAP, Math.floor(seconds)));
   const out = { sec, kills:0, gold:0, exp:0, levels:0, items:[], autoGold:0 };
   if(sec<3) return out;
-  const ks = killSeconds(st);
-  const kbd = killsBeforeDeath(st, st.zone);
+  const ks = stageKillSeconds(st, st.stage);
+  const kbd = killsBeforeDeathStage(st, st.stage);
   // 會死亡就扣復活時間：每殺 kbd 隻死一次、復活 10 秒，放置收益跟著變慢
   out.kills = Math.floor(sec/(ks + (isFinite(kbd)? REVIVE_SEC/Math.max(.2,kbd) : 0)));
   out.deaths = isFinite(kbd)? Math.floor(out.kills/Math.max(.2,kbd)) : 0;
@@ -680,8 +698,7 @@ const dungeonGame = {
       if(bar)bar.style.width=(d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%";
     }
     function tickHudGain(){ if(!alive||!loaded||document.hidden||deadUntil) return; // 所有分頁都即時跳
-      if(quotaBlocked && tab==="battle" && canAdvanceStage(st,st.stage+1)){ quotaBlocked=false; quotaDone(); return; } // 達標卡關不跳介面，變強自動進下一關
-      const s2=statsOf(st), ks=killSeconds(st), kbd=killsBeforeDeath(st,st.zone);
+      const s2=statsOf(st), ks=stageKillSeconds(st,st.stage), kbd=killsBeforeDeathStage(st,st.stage);
       const effKs=ks+(isFinite(kbd)?REVIVE_SEC/Math.max(.2,kbd):0);
       pendGold+=monGold(st.zone)*(1+s2.gold/100)/effKs;
       pendExp+=monExp(st.zone)*(1+s2.exp/100)/effKs; pendKills+=1/effKs; // 關卡進度即時更新
@@ -707,13 +724,13 @@ const dungeonGame = {
     let camX=player.x, camY=player.y; // 鏡頭位置（平滑跟隨玩家＋移動方向前視）
     let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
-    // 每關怪物數量依需求（30 隻）達標就不再出現：本關最多只會出現剩餘需求隻，殺完不刷新
-    let capStage=0, stageSpawnCap=30, stageSpawned=0, stageVisualKills=0, quotaBlocked=false, quotaAdvancing=false;
+    // 每關怪物數量依本關需求（普通關12~40隻、BOSS關只有BOSS一隻）達標就不再出現，殺完不刷新
+    let capStage=0, stageSpawnCap=1, stageSpawned=0, stageVisualKills=0, quotaBlocked=false, quotaAdvancing=false;
     const stageRemaining=()=>Math.max(0,stageQuota(st.stage)-Math.min(stageQuota(st.stage),(st.stageKills||0)+Math.floor(pendKills)));
     function resetMobField(){
       capStage=st.stage; stageSpawnCap=stageRemaining(); stageVisualKills=0;
-      quotaBlocked=stageSpawnCap===0 && !canAdvanceStage(st,st.stage+1);
-      if(stageSpawnCap===0 && !quotaBlocked) later(()=>quotaDone(),0); // 已達標且打得過：直接前往下一關
+      quotaBlocked=false;
+      if(stageSpawnCap===0) later(()=>quotaDone(),0); // 本關已打完：直接前往下一關挑戰（打不贏會死亡重挑戰那一關）
       stageSpawned=Math.min(MOB_N,stageSpawnCap); mobHp=[];
       mobsW=Array.from({length:MOB_N},(_,i)=>{ const p=spawnMobPos(i,false);
         return {x:p.x,y:p.y,face:p.x<player.x?1:-1,dead:i>=stageSpawned,gone:i>=stageSpawned,
@@ -729,10 +746,9 @@ const dungeonGame = {
     function ensureWorld(){
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
     }
-    // 本關需求隻數殺完：不再出現怪物；打得過就前往下一關，打不過停在這關（不跳達標介面，變強後自動前往）
+    // 本關需求殺完：前往下一關挑戰；下一關打不贏會死亡、從那一關重新挑戰
     async function quotaDone(){
       if(quotaAdvancing || tab!=="battle") return;
-      if(!canAdvanceStage(st,st.stage+1)){ quotaBlocked=true; return; } // 達標不跳介面：停在這關，變強後自動前往下一關
       quotaAdvancing=true;
       const from=st.stage;
       showStageAnim(from,from+1,false);
@@ -760,16 +776,17 @@ const dungeonGame = {
         const nowMs=Date.now();
         if(deadUntil && nowMs>=deadUntil){ deadUntil=0; playerHp=maxHp;
           const dn=el.querySelector("#dgDead"); if(dn)dn.remove();
-          spawnFx("✨ 復活！","dgSkillTxt",50,16); }
+          spawnFx(`✨ 復活・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt",50,16); }
         if(!deadUntil){
           const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<190).length;
-          if(nearN>0) playerHp-=monDps(st.zone)*dt*Math.min(1.6,.55+nearN*.16);
+          if(nearN>0) playerHp-=stageMonDps(st.stage)*dt*(isBossStage(st.stage)?1:Math.min(1.6,.55+nearN*.16)); // BOSS單挑傷害高
           playerHp=Math.min(maxHp, playerHp+maxHp*REGEN*dt);
           if(playerHp<=0){ playerHp=0; deadUntil=nowMs+3000;
-            spawnFx("💀 倒下了…打不過這一關，先變強再來！","dgSkillTxt dead",50,16);
-            const stg=el.querySelector("#dgStage");
-            if(stg && !el.querySelector("#dgDead")){ const d=document.createElement("div");
-              d.id="dgDead"; d.className="dgDead"; d.textContent="💀 死亡・復活中…停在這一關"; stg.appendChild(d); }
+            // 死亡：從失敗的這一關重新挑戰，本關擊殺進度歸零、怪物/BOSS滿血重生
+            st.stageKills=0; pendKills=0; stageVisualKills=0; quotaBlocked=false;
+            resetMobField(); render();
+            spawnFx(`💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
+            mutate(cur=>{ if(cur.stage===st.stage) cur.stageKills=0; });
           }
         }
         const pct=Math.max(0,playerHp/maxHp*100);
@@ -893,15 +910,15 @@ const dungeonGame = {
           spawnFx(skill||ult?sk.icon:"", "dgSlash"+(ult?" big":skill?" big":crit?" crit":""), x, y);
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
-          mobHp[i]=(mobHp[i]==null?monHp(st.zone)*4:mobHp[i])-dmg*(ult?2:1);
-          const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)+"%";
+          mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg*(ult?2:1);
+          const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)+"%";
           if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; killedAny=true; mw.dead=true;
             for(let k=0;k<6;k++) spawnFx(["✨","💀","⭐","🪙"][k%4],"dgParticle p"+k,x,y);
-            spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
+            spawnFx("+"+fmt(monGold(st.zone)*(isBossStage(st.stage)?120:1))+" 🪙","dgDmg gold",x,y-11);
             m.classList.add("die");
             later(()=>{ // 達標不再出現：本關出現總數未達需求才補一隻，達標後這隻就消失不刷新
               if(stageSpawned<stageSpawnCap){ stageSpawned++;
-                mobHp[i]=monHp(st.zone)*4; const sp=m.querySelector("span");
+                mobHp[i]=stageMonHp(st.stage)*4; const sp=m.querySelector("span");
                 if(sp)sp.innerHTML=monsterSvg(st.area+i, Math.floor(i/6)); // 每隻怪固定不同造型，不重複
                 const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
                 const p=spawnMobPos(i,true); mw.x=p.x; mw.y=p.y; mw.dead=false; mw.gone=false;
@@ -980,7 +997,7 @@ const dungeonGame = {
         <div class="dgStageAnimBanner">
           <small>${stageAnim.manual?"🗼 關卡移動":"⚔️ 前往下一關"}</small>
           <b><span class="from">${stageAnim.from}關</span><em>➜</em><span class="to">${stageAnim.to}關</span></b>
-          <p>第${a.idx}區 ${esc(a.name)}${boss?"・👹 BOSS關":""}・擊殺 0/${stageQuota(stageAnim.to)}</p>
+          <p>第${a.idx}區 ${esc(a.name)}${boss?"・👑 BOSS單挑（只有BOSS）":""}・擊殺 0/${stageQuota(stageAnim.to)}</p>
         </div>
         <div class="dgStageAnimDots">${"<i></i>".repeat(5)}</div>
       </div>`;
@@ -1017,8 +1034,8 @@ const dungeonGame = {
             <span>🪙 ${fmt(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
         </div>
-        <div class="dgTowerDiff">👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(monDps(eff)))}/秒・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
-        <div class="dgTowerMons"><small>出現怪物</small>${[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span></div>
+        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}（${bossHpMult(sel)}倍）・傷害 ${fmt(Math.round(stageMonDps(sel)))}/秒（${bossDpsMult(sel)}倍）`:`👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(monDps(eff)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
+        <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
         <div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage?"disabled":""}>${sel===st.stage?"目前在這一關":"關卡移動 → "+sel+"關"}</button>
           <button class="dgTowerMax" data-gomax ${st.stage>=maxSt?"disabled":""}>📍<small>最高關卡 ${maxSt}</small></button>
@@ -1032,8 +1049,9 @@ const dungeonGame = {
       let body="";
       if(tab==="battle"){
         ensureWorld();
-        const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
-          return `<div class="dgMob${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
+        const bossStage=isBossStage(st.stage);
+        const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?1.9:.78+((i*37)%36)/100;
+          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS・血量${bossHpMult(st.stage)}倍・傷害${bossDpsMult(st.stage)}倍</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)}%"></i></div></div>`; }).join("");
         const decor=Array.from({length:720},(_,i)=>{
           const col=i%30, row=Math.floor(i/30);
           const x=Math.round((col+.5)*(WORLD_W/30)+(((i*397+st.area*131)%321)-160));
@@ -1063,6 +1081,7 @@ const dungeonGame = {
           <div class="dgMinimap" aria-hidden="true"><small>🗺️ 大地圖</small>
             ${mobsW.map(()=>`<i class="dgMiniMob"></i>`).join("")}
             <b id="dgMiniPlayer">🐾</b></div>
+          ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
@@ -1117,7 +1136,7 @@ const dungeonGame = {
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
             <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
-          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到不會直接升級，改給同技能碎片，集滿在下方按「合成」升一級（每級傷害 +12%，上限 10 級；合成需要碎片：Lv.1–3 要 3 片、Lv.4–6 要 5 片、Lv.7–9 要 8 片）。<br>
+          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到不會直接升級，改給同技能碎片，集滿在下方按「合成」升一級（每級傷害 +12%，上限 10 級；合成需要碎片越高等越多：Lv.1→2 要 5 片、2→3 要 10、3→4 要 18、4→5 要 30、5→6 要 48、6→7 要 75、7→8 要 115、8→9 要 170、9→10 要 250 片（滿級共 721 片））。<br>
             召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
           <div class="dgSummonBtns">
             <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
