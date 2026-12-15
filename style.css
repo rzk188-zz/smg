@@ -6292,3 +6292,45 @@ body[data-theme="night"] .cgLock p{color:#c9cffc!important}
   linear-gradient(180deg,#100c1a 0%,#07060a 48%,#030308 100%)}
 @media (prefers-reduced-motion:reduce){.cgCard.pearl .cgHolo,.cgCard.pearl .cgSparkle,.cgCard.pearl .cgSheen{animation:none}}
 @media (prefers-reduced-motion:reduce){.cgViewer.isUR::before,.cgUrBg::before,.cgUrBg::after{animation:none}}
+
+/* UR 檢視轉動效能（保留黑珍珠外觀）：光層改「靜態漸層＋transform 位移」由合成器移動，
+   不再每幀重繪 conic/radial 漸層、background-position、mix-blend 與 filter；
+   拖曳中暫停常駐動畫，檢視開啟時底下圖鑑不繪製。圖鑑/聊天室小卡維持原樣。 */
+.cgWrap.viewerOpen{visibility:hidden}
+.cgViewer.isUR .cgTilt{filter:none;backface-visibility:hidden}
+.cgViewer.isUR .cgUrBg::before{width:135vmax;height:135vmax;margin:-67.5vmax 0 0 -67.5vmax;will-change:transform}
+.cgViewer.isUR::before{animation:cgUrTwinkle 2.2s ease-in-out infinite alternate}
+@keyframes cgUrTwinkle{from{opacity:.55}to{opacity:.95}}
+.cgViewer.isUR .cgUrBg::after{animation:cgUrBgPulse2 3.2s ease-in-out infinite alternate}
+@keyframes cgUrBgPulse2{from{opacity:.7}to{opacity:1}}
+.cgViewer.isUR .cgUrBg span{text-shadow:0 0 30px rgba(255,176,32,.35)}
+.cgTilt .cgCard.pearl{box-shadow:0 18px 28px rgba(0,0,0,.55),0 0 22px rgba(139,92,246,.35);backface-visibility:hidden}
+.cgTilt .cgCard.pearl::before{background:conic-gradient(from 210deg at 50% 50%,#d4a017,#8b5cf6,#2dd4bf,#f0abfc,#d4a017)}
+.cgTilt .cgCard.pearl .cgFoil{inset:-22%;opacity:.85;filter:none;will-change:transform;
+  background:
+    radial-gradient(70% 55% at 50% 42%,rgba(216,180,254,.22),rgba(109,64,200,.13) 42%,transparent 68%),
+    radial-gradient(55% 48% at 78% 82%,rgba(45,212,191,.18),transparent 62%),
+    conic-gradient(from 140deg at 50% 50%,rgba(66,20,110,.28),rgba(10,66,66,.26),rgba(96,42,12,.22),rgba(58,22,116,.28),rgba(66,20,110,.28));
+  transform:translate3d(calc((var(--px) - .5)*36px),calc((var(--py) - .5)*28px),0) rotate(calc((var(--px) - .5)*26deg))}
+.cgTilt .cgCard.pearlShiny .cgFoil{opacity:1;filter:none}
+.cgTilt .cgCard.pearl .cgHolo{inset:-28%;mix-blend-mode:normal;opacity:.55;animation:none;filter:none;will-change:transform;
+  background:repeating-linear-gradient(112deg,rgba(196,181,253,.20) 0 5px,rgba(153,246,228,.15) 9px,rgba(240,171,252,.14) 14px,rgba(212,160,23,.13) 20px,rgba(196,181,253,.20) 26px);
+  background-size:auto;background-position:0 0;
+  transform:translate3d(calc((.5 - var(--px))*24px),calc((.5 - var(--py))*18px),0)}
+.cgTilt .cgCard.pearl .cgSparkle{inset:-6%;opacity:.7;filter:none;will-change:transform,opacity;
+  background-position:0 0,17px 11px,23px 29px;
+  transform:translate3d(calc((var(--px) - .5)*-16px),calc((var(--py) - .5)*-16px),0);
+  animation:cgPearlTwinkle 2.6s ease-in-out infinite alternate}
+@keyframes cgPearlTwinkle{from{opacity:.45}to{opacity:.85}}
+.cgTilt .cgCard.pearlShiny .cgSparkle{opacity:.9}
+.cgTilt .cgCard.pearl .cgSheen{mix-blend-mode:normal;opacity:.5;will-change:transform}
+.cgTilt .cgCard.pearlShiny .cgSheen{opacity:.75}
+.cgTilt .cgCard.pearl .cgGlare{inset:-40%;mix-blend-mode:normal;opacity:.8;will-change:transform;
+  background:radial-gradient(circle at 50% 50%,rgba(237,233,255,.5),rgba(196,181,253,.18) 32%,transparent 60%);
+  transform:translate3d(calc((var(--px) - .5)*190px),calc((var(--py) - .5)*250px),0)}
+.cgTilt .cgCard.rarUR .cgCat,.cgTilt .cgCard.pearl .cgCat svg{filter:none}
+.cgViewer.cgDragging::before,.cgViewer.cgDragging .cgUrBg::before,.cgViewer.cgDragging .cgUrBg::after,
+.cgViewer.cgDragging .cgCard .cgSheen,.cgViewer.cgDragging .cgCard .cgSparkle,.cgViewer.cgDragging .cgCard .cgHolo{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.cgViewer.isUR::before,.cgViewer.isUR .cgUrBg::after,.cgTilt .cgCard.pearl .cgSparkle{animation:none}}
+.cgViewer.isUR.urShinyBg .cgTilt{filter:none}
+.cgViewer.isUR.hasHolo::before{animation:cgUrTwinkle 2.2s ease-in-out infinite alternate}

@@ -157,7 +157,7 @@ App.registerGame({
       // 圖鑑排序排好：UR→SSR→SR→R→N 由稀有到普通，同稀有度照卡表固定順序，
       // 同一種卡一般卡在前、閃卡緊跟在後並排（篩選閃卡/單一稀有度時也照這個順序）
       list.sort((a,b)=>RAR_ORDER[b.c.rar]-RAR_ORDER[a.c.rar]||CARD_IDX[a.c.id]-CARD_IDX[b.c.id]||(a.shiny?1:0)-(b.shiny?1:0));
-      el.innerHTML = `<div class="cgWrap">
+      el.innerHTML = `<div class="cgWrap${viewer?" viewerOpen":""}">
         <div class="cgHead"><div><h3>🃏 喵喵抽卡</h3><p>收藏 ${bookGot()}／${bookTotal}（一般 ${normalKinds()}／${CARDS.length}・閃卡 ${shinyKinds()}／${CARDS.length}）・共抽 ${st.total} 張</p></div>
           <div class="cgCoins">🪙 <b>${petLoaded?coins:"…"}</b><small>貓幣</small></div></div>
         <div class="cgTabs">
@@ -244,7 +244,7 @@ App.registerGame({
         } });
       bindViewer();
       // 全息膜跟著手指/滑鼠跑
-      el.querySelectorAll(".cgCard.holo,.cgCard.pearl").forEach(card=>{
+      el.querySelectorAll(".cgCard.holo,.cgCard.pearl").forEach(card=>{ if(card.closest(".cgViewer")) return; // 檢視卡由拖曳邏輯驅動光點，不再綁第二組 pointermove（雙重重繪是卡頓來源之一）
         let raf=0, lastE=null;
         const paint=()=>{ raf=0; if(!lastE) return; const e=lastE, r=card.getBoundingClientRect();
           const px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)), py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
@@ -262,20 +262,30 @@ App.registerGame({
       const tilt=root.querySelector("[data-tilt]"), stage=root.querySelector("[data-stage]"), hint=root.querySelector(".cgViewerHint");
       // 檢視狀態存在 viewer 上：上一張/下一張重繪後不跳回 100%（舊版每次 render 都重置，放大後換卡就縮回去）
       const V=viewer.view||(viewer.view={scale:1,rx:0,ry:0,rz:0,tx:0,ty:0});
+      const card=tilt.querySelector(".cgCard");
+      // 效能：尺寸只量一次（換卡/重繪會重新 bind），拖曳中不再讀 layout，避免每幀強制 reflow
+      const SW=stage.clientWidth||320, SH=stage.clientHeight||360, TW=tilt.offsetWidth||260, TH=tilt.offsetHeight||360;
       const clampPan=()=>{
-        const sw=stage.clientWidth||320, sh=stage.clientHeight||360;
-        const cw=(tilt.offsetWidth||260)*V.scale, ch=(tilt.offsetHeight||360)*V.scale;
-        const mx=Math.max(0,(cw-sw)/2+36), my=Math.max(0,(ch-sh)/2+36);
+        const cw=TW*V.scale, ch=TH*V.scale;
+        const mx=Math.max(0,(cw-SW)/2+36), my=Math.max(0,(ch-SH)/2+36);
         V.tx=Math.max(-mx,Math.min(mx,V.tx)); V.ty=Math.max(-my,Math.min(my,V.ty));
         if(V.scale<=1.05){V.tx=0;V.ty=0;}
       };
-      const apply=()=>{ clampPan();
-        tilt.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.scale}) rotateX(${V.rx}deg) rotateY(${V.ry}deg) rotateZ(${V.rz}deg)`;
-        const card=tilt.querySelector(".cgCard"); if(card){ const px=Math.max(0,Math.min(1,.5+V.ry/70)), py=Math.max(0,Math.min(1,.5-V.rx/60));
-          card.style.setProperty("--mx",(px*100)+"%");card.style.setProperty("--my",(py*100)+"%");
-          card.style.setProperty("--px",px.toFixed(3));card.style.setProperty("--py",py.toFixed(3));
-          card.style.setProperty("--hyp",Math.min(1,Math.hypot(px-.5,py-.5)*2).toFixed(3)); }
-        if(hint) hint.textContent=V.scale>1.3?"拖曳移動卡片・雙指捏合放大／扭轉・雙擊還原":"拖曳卡片轉動・雙指捏合放大／扭轉・雙擊放大"; };
+      let hintMode=null, lightKey="";
+      const applyNow=()=>{ clampPan();
+        tilt.style.transform=`translate3d(${V.tx.toFixed(1)}px,${V.ty.toFixed(1)}px,0) scale(${V.scale.toFixed(3)}) rotateX(${V.rx.toFixed(2)}deg) rotateY(${V.ry.toFixed(2)}deg) rotateZ(${V.rz.toFixed(2)}deg)`;
+        if(card){ // 光點量化到 1% 才更新，避免每個 pointermove 都讓整張卡的漸層重繪
+          const px=Math.round(Math.max(0,Math.min(1,.5+V.ry/70))*100)/100, py=Math.round(Math.max(0,Math.min(1,.5-V.rx/60))*100)/100;
+          const key=px+"/"+py;
+          if(key!==lightKey){ lightKey=key;
+            card.style.setProperty("--mx",(px*100)+"%");card.style.setProperty("--my",(py*100)+"%");
+            card.style.setProperty("--px",px);card.style.setProperty("--py",py);
+            card.style.setProperty("--hyp",Math.min(1,Math.hypot(px-.5,py-.5)*2).toFixed(2)); } }
+        const mode=V.scale>1.3?1:0; // 提示文字只在模式切換時改（每幀寫 textContent 會弄髒 layout）
+        if(hint&&mode!==hintMode){ hintMode=mode;
+          hint.textContent=mode?"拖曳移動卡片・雙指捏合放大／扭轉・雙擊還原":"拖曳卡片轉動・雙指捏合放大／扭轉・雙擊放大"; } };
+      // pointermove 可能比畫面更新還密：合併到 rAF，一幀最多套用一次
+      let rafId=0; const apply=()=>{ if(!rafId) rafId=requestAnimationFrame(()=>{rafId=0;applyNow();}); };
       const setScale=v=>{V.scale=Math.max(.7,Math.min(2.6,v));apply();};
       root.querySelector("[data-view-close]").onclick=()=>{viewer=null;render();};
       const sendBtn=root.querySelector("[data-view-send]");
@@ -304,7 +314,7 @@ App.registerGame({
       const two=()=>{const a=[...pts.values()];return{d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),
         ang:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)*180/Math.PI,
         mx:(a[0].x+a[1].x)/2,my:(a[0].y+a[1].y)/2};};
-      stage.addEventListener("pointerdown",e=>{ e.preventDefault();
+      stage.addEventListener("pointerdown",e=>{ e.preventDefault(); root.classList.add("cgDragging"); // 拖曳中暫停背景/掃光等常駐動畫，把效能留給轉動
         try{stage.setPointerCapture(e.pointerId);}catch(err){}
         pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
         if(pts.size===1){last={x:e.clientX,y:e.clientY};downAt=Date.now();downPos={x:e.clientX,y:e.clientY};}
@@ -323,6 +333,7 @@ App.registerGame({
         last={x:e.clientX,y:e.clientY};});
       const up=e=>{ const wasSingle=pts.size===1&&pts.has(e.pointerId);
         pts.delete(e.pointerId); pinch=null;
+        if(!pts.size) root.classList.remove("cgDragging");
         if(pts.size===1){const r=[...pts.values()][0];last={x:r.x,y:r.y};} // 剩下一指接著拖，不跳動
         else last=null;
         if(wasSingle&&downPos&&Date.now()-downAt<300&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<12){
@@ -336,7 +347,7 @@ App.registerGame({
       stage.addEventListener("contextmenu",e=>e.preventDefault());
       const fxEl=root.querySelector(".cgShinyFx");
       if(fxEl)later(()=>{ if(viewer)viewer.fx=null; fxEl.remove(); root.classList.remove("shinyFx","ssrFx","urFx"); },viewer.fx==="ur"?2650:1550); // UR 特效播最久
-      apply();
+      applyNow();
     }
     function applyCards(ns, cards){
       return cards.map(x=>{ const o=ns.owned[x.id]||{n:0,shiny:0}; const isNew=x.shiny?!((o.shiny|0)>0):!(((o.n|0)-(o.shiny|0))>0); // NEW 以這一版（一般/閃卡分開）未擁有為準
