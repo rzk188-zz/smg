@@ -163,7 +163,7 @@ App.registerGame({
         <p class="cgNote">收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
         ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":bestOf(reveal).rar==="UR"?"🖤 UR 隱藏卡出現！！！":bestOf(reveal).rar==="SSR"?"👑 SSR 出現！！":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
-        ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
+        ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.isNew?"🆕 NEW ":""}${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
         `:`
         <div class="cgFilters">${[["all","全部"],["N","N"],["R","R"],["SR","SR"],["SSR","SSR"],["UR","UR"],["shiny","✨閃卡"]].map(([v,n])=>`<button class="${filter===v?"on":""}" data-filter="${v}">${n}</button>`).join("")}</div>
         <div class="cgGrid">${list.length?list.map(x=>cardHtml(x.c,{shiny:x.shiny})).join(""):`<p class="cgEmpty">還沒有閃卡，抽到閃卡會在這裡閃閃發亮 ✨</p>`}</div>
@@ -189,7 +189,7 @@ App.registerGame({
         <div class="cgStage" data-stage>
           <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
         </div>
-        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}</span></div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}${viewer.fromDraw&&item.isNew?`<br><b class="cgNewTxt">🆕 NEW！第一次抽到這一版</b>`:""}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
@@ -320,7 +320,7 @@ App.registerGame({
       apply();
     }
     function applyCards(ns, cards){
-      return cards.map(x=>{ const o=ns.owned[x.id]||{n:0,shiny:0}; const isNew=!(o.n>0);
+      return cards.map(x=>{ const o=ns.owned[x.id]||{n:0,shiny:0}; const isNew=x.shiny?!((o.shiny|0)>0):!(((o.n|0)-(o.shiny|0))>0); // NEW 以這一版（一般/閃卡分開）未擁有為準
         o.n=(o.n|0)+1; if(x.shiny)o.shiny=(o.shiny|0)+1; ns.owned[x.id]=o;
         return {id:x.id,rar:x.rar||BYID[x.id].rar,shiny:!!x.shiny,isNew}; });
     }
@@ -350,9 +350,13 @@ App.registerGame({
           }
         }
         if(result){
-          const before={}; Object.keys(st.owned).forEach(id=>before[id]=ownedN(id));
+          const before={}; Object.keys(st.owned).forEach(id=>before[id]={n:ownedN(id),shiny:shinyN(id)});
           st=norm(result.state); if(typeof result.coins==="number"){coins=result.coins; petLoaded=true;}
-          reveal=(result.cards||[]).map(x=>({id:x.id,rar:x.rar,shiny:!!x.shiny,isNew:x.isNew!=null?!!x.isNew:!(before[x.id]>0)}));
+          // NEW 以這一版（一般/閃卡分開）未擁有為準，依抽出順序判定（同批第二張同版不算 NEW）；不直接用伺服器 isNew（舊版以總數判定）
+          reveal=(result.cards||[]).map(x=>{ const b=before[x.id]||(before[x.id]={n:0,shiny:0});
+            const isNew=x.shiny?!(b.shiny>0):!((b.n-b.shiny)>0);
+            b.n++; if(x.shiny)b.shiny++;
+            return {id:x.id,rar:x.rar,shiny:!!x.shiny,isNew}; });
         } else {
           // 2) 共用存檔備援：先扣幣（log 記 op 防重扣），再發卡（ops 防重送）；發卡失敗退幣
           if(!free){
@@ -374,7 +378,7 @@ App.registerGame({
             const got=applyCards(cur,batch.cards);
             cur.total+=count; cur.pity=0; if(free)cur.lastFree=dayKey();
             cur.ops=cur.ops.concat(op).slice(-24);
-            cur.last=got.map(x=>({id:x.id,shiny:x.shiny,at:Date.now(),by:ctx.me.uid})).concat(cur.last).slice(0,10);
+            cur.last=got.map(x=>({id:x.id,shiny:x.shiny,isNew:!!x.isNew,at:Date.now(),by:ctx.me.uid})).concat(cur.last).slice(0,10);
             cur.lastOp={id:op,cards:got}; applied=got; return cur; });
           if(!applied){
             if(!free){ try{ await ctx.update("pet", s=>{ if(!s||!Array.isArray(s.log)||!s.log.some(l=>l&&l.cgOp===op)||s.log.some(l=>l&&l.cgRefund===op)) return undefined;
