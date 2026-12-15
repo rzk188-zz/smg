@@ -717,7 +717,7 @@ App.registerGame({
       bind();
     }
     function reportText(out, offline){
-      if(!out || out.kills<=0) return "";
+      if(!out || out.kills<=0 || out.sec<60) return ""; // 不滿 1 分鐘不跳橫幅（不要「放置 0 分鐘」）
       const best = out.items.slice().sort((a,b)=>b.rar-a.rar)[0];
       return `${offline?"離線":"放置"} ${Math.floor(out.sec/60)} 分鐘：擊殺 ${fmt(out.kills)}・經驗 +${fmt(out.exp)}・金幣 +${fmt(out.gold+out.autoGold)}`
         + (out.items.length?`・裝備 ${out.items.length} 件${best&&best.rar>=3?`（${RAR[best.rar].n}「${itemName(best)}」✨）`:""}`:"")
@@ -756,7 +756,7 @@ App.registerGame({
           done=out;
         }
         if(done && done.kills>0){
-          lastReport=reportText(done, done.sec>600);
+          const rt=reportText(done, done.sec>600); if(rt) lastReport=rt;
           if(done.levels||done.paragon){ ctx.burst&&ctx.burst(); } // 升等不要音效，只放視覺慶祝
           else if(done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
