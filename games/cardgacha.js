@@ -58,9 +58,6 @@ const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
 const CARD_IDX = Object.fromEntries(CARDS.map((c,i)=>[c.id,i])); // 圖鑑同稀有度內的固定順序
 const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR"), UR:CARDS.filter(c=>c.rar==="UR") };
 const COST1 = 10, COST10 = 90, PITY_MAX = 80; // SSR 保底：第 80 抽必出 SSR（連續 79 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算；舊進度不歸零）
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店密碼，不明文存放）
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const SHINY_RATE = r => r==="UR" ? .10 : r==="SSR" ? .05 : .01; // 閃卡很稀有：N/R/SR 1%・SSR 5%・UR 10%（整體約 1.1%/抽，十連至少一張約 11%）
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
@@ -465,17 +462,7 @@ App.registerGame({
       ctx.getState("pet").then(r=>{ if(r&&r.state&&typeof r.state.coins==="number"){coins=r.state.coins; petLoaded=true;} render(); }).catch(()=>{});
       render();
     }
-    // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入抽卡（不記住解鎖，避免看起來像沒鎖）
-    try{ sessionStorage.removeItem("mw_cardgacha_unlock"); }catch(e){}
-    el.innerHTML = `<div class="box cgLock"><div class="cat">${ctx.sprite("orange","loaf")}</div>
-      <h3>🔒 喵喵抽卡</h3><p style="color:#9a7a84">這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <input id="cgPw" type="password" placeholder="輸入密碼" autocomplete="off">
-      <div class="err" id="cgPwErr"></div><button id="cgPwGo">開始抽卡 🃏</button></div>`;
-    const tryPw = async () => { const v = el.querySelector("#cgPw").value;
-      if(await sha256(v) === LOCK_HASH){ SFX.level && SFX.level(); startGame(); }
-      else { el.querySelector("#cgPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
-    el.querySelector("#cgPwGo").addEventListener("click", tryPw);
-    el.querySelector("#cgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
+    startGame(); // 已公開：進遊戲直接載入
     return ()=>{ alive=false; timers.forEach(clearTimeout); off1&&off1(); off2&&off2(); };
   }
 });
