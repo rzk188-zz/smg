@@ -6472,6 +6472,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgPts{font-size:16px;margin:8px 0}
 .dgPts b{color:#ffd24b;font-size:20px}
 .dgAlloc,.dgTask{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1d1428;border:1px solid #453355;border-radius:12px;padding:10px 12px;margin-top:8px}
+.dgTask>div{min-width:0;flex:1}
 .dgAlloc small,.dgTask small{display:block;color:#b7a888;font-size:12px;margin-top:2px}
 .dgAlloc button,.dgTask button{padding:9px 16px;border-radius:10px;border:1px solid #ff8a2a;background:#4a1e10;color:#ffd9a8;font-weight:800;white-space:nowrap}
 .dgAlloc button:disabled,.dgTask button:disabled{opacity:.35;border-color:#453355}

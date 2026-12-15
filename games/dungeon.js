@@ -998,7 +998,7 @@ const dungeonGame = {
             return `<div class="dgTask"><div><b>${scope==="repeat"?"[重複] ":""}${esc(t.n)}</b>
               <small>${fmt(scope==="repeat"?cur:Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmt(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
               <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
-              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?(times>1?`領取（可領 ${times} 次）`:"領取"):"未完成"}</button></div>`; }).join("")}
+              <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?(times>1?`領取（${times} 次）`:"領取"):"未完成"}</button></div>`; }).join("")}
           </div>`;
         body = questSection("📅 每日任務","day",DAILY_TASKS,"每天台灣時間 00:00 重置，獎勵金幣＋召喚券。")
           + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。")
