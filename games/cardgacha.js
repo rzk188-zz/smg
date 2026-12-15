@@ -166,7 +166,7 @@ App.registerGame({
         <div class="cgStage" data-stage>
           <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
         </div>
-        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>一般卡 ×${normalN(c.id)}・閃卡 ×${shinyN(c.id)}</span></div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
