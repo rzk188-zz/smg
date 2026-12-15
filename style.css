@@ -6693,15 +6693,10 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgBottomNav button{background:none;border:0;color:#cbb99a;font-size:12px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 16px;cursor:pointer}
 .dgBottomNav button span{font-size:21px;filter:grayscale(.5)}
 .dgBottomNav button.on{color:#ffd24b}.dgBottomNav button.on span{filter:none;transform:scale(1.18)}
-.dgNavGem{position:absolute;left:50%;top:-17px;transform:translateX(-50%) rotate(45deg);width:34px;height:34px;display:grid;place-items:center;
-  background:linear-gradient(145deg,#c77dff,#5a2d9e);border:2px solid #e3c8ff;border-radius:8px;font-size:17px;box-shadow:0 0 18px #a05cff}
-.dgNavGem{line-height:1}
 .dgBattleHint{padding:10px 14px}
 @media (max-width:430px){.dgStage.full{min-height:540px}.dgMob>span svg{width:68px;height:68px}.dgSkillBar.hex .dgSkillSlot{width:52px;height:58px}.dgCutin b{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.dgMob,.dgAura,.dgCutin,.dgXSlash{animation:none}}
 .dgStage.full .dgFx{z-index:10}
-.dgNavGemWrap{position:relative;width:52px;flex:0 0 52px}
-.dgNavGem{top:-24px}
 .dgStage.full{height:min(86dvh,780px)}
 .dgWrap.full{width:100%;margin:0;align-self:stretch}
 .dgWrap.full{width:calc(100% + 28px);margin:0 -14px}

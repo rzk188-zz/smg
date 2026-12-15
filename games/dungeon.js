@@ -808,7 +808,6 @@ const dungeonGame = {
       }
       const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}
-        <span class="dgNavGemWrap"><span class="dgNavGem">💎</span></span>
         <button data-tab="more" class="${tab==="more"?"on":""}"><span>👑</span>升級</button></nav>`;
       el.innerHTML = tab==="battle"
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
