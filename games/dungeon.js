@@ -480,6 +480,55 @@ const dungeonGame = {
         if(big) SFX.tone&&SFX.tone(520,.34,{to:130,vol:.22,type:"sawtooth",lp:1400,delay:.03});
       }catch(e){}
     }
+    // 每招技能依屬性不同音效（合成）：旋風/火/冰/毒/雷/月/星/聖光/影/地裂/龍捲/審判各有音色
+    function skillSfx(sk){
+      if(!alive) return;
+      const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f,d,o||{}); }catch(e){} };
+      const B=big=>{ try{ SFX.boom&&SFX.boom(!!big); }catch(e){} };
+      switch(sk.fx){
+        case "spin": // 旋風：破風下掃＋旋轉脈衝
+          T(1700,.42,{to:340,vol:.24,type:"sawtooth",lp:4600});
+          [0,.09,.18,.27].forEach((d,i)=>T(900-i*130,.09,{to:520,vol:.13,type:"triangle",lp:3200,delay:d})); break;
+        case "fire": // 火：低吼＋爆裂噼啪
+          B(false); T(240,.5,{to:70,vol:.30,type:"sawtooth",lp:1100});
+          for(let i=0;i<7;i++) T(700+Math.random()*1500,.05,{to:300,vol:.10,type:"square",lp:3600,delay:i*.055}); break;
+        case "frost": // 冰：高頻水晶鈴聲下行
+          [2637,2093,1568,2093,3136].forEach((f,i)=>T(f,.22,{vol:.15,type:"sine",lp:8200,delay:i*.07}));
+          T(4200,.3,{to:1800,vol:.08,type:"triangle",lp:9000,delay:.1}); break;
+        case "poison": // 毒：冒泡低頻搖晃
+          for(let i=0;i<6;i++) T(190+i*36,.16,{to:90+i*20,vol:.20,type:"sine",lp:800,delay:i*.09});
+          T(880,.34,{to:440,vol:.08,type:"triangle",lp:1800,delay:.08}); break;
+        case "bolt": // 雷：電流滋滋＋霹靂
+          for(let i=0;i<5;i++) T(3400-i*420,.07,{to:900,vol:.16,type:"square",lp:7600,delay:i*.045});
+          B(false); T(150,.34,{to:45,vol:.34,type:"sawtooth",lp:900,delay:.05}); break;
+        case "moon": // 月：清亮劍氣上揚再落
+          T(740,.34,{to:2217,vol:.18,type:"triangle",lp:6200});
+          T(2217,.3,{to:880,vol:.14,type:"sine",lp:7000,delay:.16});
+          T(1568,.22,{vol:.10,type:"sine",delay:.3}); break;
+        case "meteor": // 星隕：流星墜落呼嘯＋落地爆炸
+          [0,.09,.18].forEach(d=>T(1900,.34,{to:260,vol:.16,type:"sawtooth",lp:4200,delay:d}));
+          later(()=>B(true),300); T(110,.55,{to:38,vol:.36,type:"sine",delay:.3}); break;
+        case "holy": // 聖光：大調琶音＋鐘聲
+          [784,988,1175,1568,2093].forEach((f,i)=>T(f,.42,{vol:.16,type:"triangle",lp:5600,delay:i*.085}));
+          T(2637,.5,{vol:.10,type:"sine",delay:.42}); break;
+        case "shadow": // 影：三段瞬移斬擊
+          [0,.11,.22].forEach((d,i)=>{ T(2200-i*260,.13,{to:420,vol:.20,type:"sawtooth",lp:5600,delay:d});
+            T(320,.1,{to:120,vol:.18,type:"square",lp:1000,delay:d+.03}); }); break;
+        case "quake": // 地裂：大爆炸＋低頻隆隆
+          B(true); T(72,.85,{to:34,vol:.44,type:"sine"});
+          [0,.14,.28].forEach(d=>T(130,.3,{to:55,vol:.26,type:"sawtooth",lp:650,delay:d})); break;
+        case "tornado": // 龍捲：風聲上下盤旋
+          T(420,.7,{to:1500,vol:.20,type:"sawtooth",lp:2600});
+          T(1500,.55,{to:520,vol:.16,type:"triangle",lp:3400,delay:.28});
+          [0,.16,.32].forEach(d=>T(980,.12,{to:620,vol:.10,type:"sine",lp:3000,delay:d})); break;
+        case "judge": // 審判：鐘聲＋合唱式和弦＋大爆炸
+          T(523,.8,{vol:.22,type:"triangle",lp:4200}); T(659,.8,{vol:.18,type:"triangle",delay:.06});
+          T(784,.85,{vol:.18,type:"sine",delay:.12}); T(1047,.9,{vol:.16,type:"sine",delay:.18});
+          later(()=>B(true),260); T(98,.8,{to:40,vol:.40,type:"sine",delay:.26});
+          T(3600,.35,{to:1500,vol:.12,type:"square",lp:8000,delay:.26}); break;
+        default: B(sk.g==="S");
+      }
+    }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
     function weaponSvg(it){
@@ -619,7 +668,7 @@ const dungeonGame = {
         sp.textContent=`⚔️ 第${areaOf(sim.stage).idx}區 ${areaOf(sim.stage).name}・${sim.stage}關${isBossStage(sim.stage)?" 👹BOSS":""} `;
         const sk2=el.querySelector("#dgStageKillTxt");
         if(sk2) sk2.textContent=`👹 ${Math.min(sim.stageKills||0,stageQuota(sim.stage))}/${stageQuota(sim.stage)}`;
-        if(sim.stage>st.stage && sim.stage>lastAnimStage) showStageAnim(st.stage,sim.stage,false); }
+        if(sim.stage>st.stage && sim.stage>lastAnimStage && !quotaBlocked) showStageAnim(st.stage,sim.stage,false); }
       const t=el.querySelector("#dgHudExpTxt");
       if(t)t.textContent=d.lv<LV_MAX?`Lv.${d.lv}・⭐ ${fmt(d.exp)}/${fmt(expNeed(d.lv))}`:`Lv.${d.lv}・滿級`;
       const bar=el.querySelector("#dgHudExpBar");
@@ -651,6 +700,18 @@ const dungeonGame = {
     const player={x:WORLD_W/2,y:WORLD_H/2,face:1,moving:false};
     let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
+    // 每關怪物數量依需求（30 隻）達標就不再出現：本關最多只會出現剩餘需求隻，殺完不刷新
+    let capStage=0, stageSpawnCap=30, stageSpawned=0, stageVisualKills=0, quotaBlocked=false, quotaAdvancing=false;
+    const stageRemaining=()=>Math.max(0,stageQuota(st.stage)-Math.min(stageQuota(st.stage),(st.stageKills||0)+Math.floor(pendKills)));
+    function resetMobField(){
+      capStage=st.stage; stageSpawnCap=stageRemaining(); stageVisualKills=0;
+      quotaBlocked=stageSpawnCap===0 && !canAdvanceStage(st,st.stage+1);
+      if(stageSpawnCap===0 && !quotaBlocked) later(()=>quotaDone(),0); // 已達標且打得過：直接前往下一關
+      stageSpawned=Math.min(MOB_N,stageSpawnCap); mobHp=[];
+      mobsW=Array.from({length:MOB_N},(_,i)=>{ const p=spawnMobPos(i,false);
+        return {x:p.x,y:p.y,face:p.x<player.x?1:-1,dead:i>=stageSpawned,gone:i>=stageSpawned,
+          speed:58+((i*29)%42),orbit:78+((i*37)%58)}; });
+    }
     function spawnMobPos(i, far){
       // 在玩家周圍一圈外圍生成，怪會自己走過來圍攻
       const a=(i/MOB_N)*Math.PI*2 + Math.random()*.5;
@@ -659,9 +720,20 @@ const dungeonGame = {
                y:Math.max(90,Math.min(WORLD_H-90, player.y+Math.sin(a)*d*.78)) };
     }
     function ensureWorld(){
-      if(mobsW.length===MOB_N) return;
-      mobsW=Array.from({length:MOB_N},(_,i)=>{ const p=spawnMobPos(i,false);
-        return {x:p.x,y:p.y,face:p.x<player.x?1:-1,dead:false,speed:58+((i*29)%42),orbit:78+((i*37)%58)}; });
+      if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
+    }
+    // 本關需求隻數殺完：不再出現怪物；打得過就前往下一關，打不過停在這關（變強後點挑戰下一關）
+    async function quotaDone(){
+      if(quotaAdvancing || tab!=="battle") return;
+      if(!canAdvanceStage(st,st.stage+1)){ quotaBlocked=true; render(); return; }
+      quotaAdvancing=true;
+      const from=st.stage;
+      showStageAnim(from,from+1,false);
+      await new Promise(r=>setTimeout(r,850));
+      if(alive) await mutate(cur=>{ if(cur.stage!==from) return false;
+        cur.stage=from+1; cur.stageKills=0; cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; });
+      quotaAdvancing=false;
     }
     function screenPos(wx,wy){
       const stage=el.querySelector("#dgStage");
@@ -763,7 +835,7 @@ const dungeonGame = {
       cat.classList.remove("lunge","skill","swinging"); void cat.offsetWidth;
       cat.classList.add(skill||ult?"skill":"lunge","swinging");
       later(()=>cat.classList.remove("swinging"),460);
-      swingSfx(skill||ult, crit);
+      if(!skill) swingSfx(false, crit); // 技能用各屬性專屬音效，不用一般揮劍聲
       const wIt=st.equip.weapon;
       const arc=spawnFx("","dgSwingArc"+(skill||ult?" big":crit?" crit":""),50+player.face*7,42);
       if(arc){ arc.style.setProperty("--dgface",player.face);
@@ -776,7 +848,7 @@ const dungeonGame = {
         const byDist=mobs.slice().sort((a,b)=>{
           const ma=mobsW[+a.dataset.i], mb=mobsW[+b.dataset.i];
           return Math.hypot(ma.x-player.x,ma.y-player.y)-Math.hypot(mb.x-player.x,mb.y-player.y); });
-        const near=byDist.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<(ult?560:380);});
+        const near=byDist.filter(m=>{const mw=mobsW[+m.dataset.i];return !mw.dead && Math.hypot(mw.x-player.x,mw.y-player.y)<(ult?560:380);});
         const targets = ult? near : skill? near.slice(0,sk.targets) : near.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<210;}).slice(0,2);
         let killedAny=false;
         targets.forEach((m,ti)=>{
@@ -787,20 +859,27 @@ const dungeonGame = {
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
           mobHp[i]=(mobHp[i]==null?monHp(st.zone)*4:mobHp[i])-dmg*(ult?2:1);
           const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)+"%";
-          if(mobHp[i]<=0 && !mw.dead){ localKills++; killedAny=true; mw.dead=true;
+          if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; killedAny=true; mw.dead=true;
             for(let k=0;k<6;k++) spawnFx(["✨","💀","⭐","🪙"][k%4],"dgParticle p"+k,x,y);
             spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
             m.classList.add("die");
-            later(()=>{ mobHp[i]=monHp(st.zone)*4; const sp=m.querySelector("span");
-              if(sp)sp.innerHTML=monsterSvg(st.area+i, Math.floor(i/6)); // 每隻怪固定不同造型，不重複
-              const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
-              const p=spawnMobPos(i,true); mw.x=p.x; mw.y=p.y; mw.dead=false;
-              m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn"); },560);
+            later(()=>{ // 達標不再出現：本關出現總數未達需求才補一隻，達標後這隻就消失不刷新
+              if(stageSpawned<stageSpawnCap){ stageSpawned++;
+                mobHp[i]=monHp(st.zone)*4; const sp=m.querySelector("span");
+                if(sp)sp.innerHTML=monsterSvg(st.area+i, Math.floor(i/6)); // 每隻怪固定不同造型，不重複
+                const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
+                const p=spawnMobPos(i,true); mw.x=p.x; mw.y=p.y; mw.dead=false; mw.gone=false;
+                m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn");
+              } else { mw.gone=true; m.classList.add("gone"); }
+              if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone();
+            },560);
           }
         });
         if(skill||ult){
           // 每招特效不同：依 sk.fx 分派形狀/粒子/效果（燃燒中毒持續傷害、霜凍地裂變慢、聖光回血、龍捲吸怪）
           spawnFx("","dgFlash",50,50);
+          const eb=spawnFx(sk.icon,"dgElementBurst",50,44); if(eb)eb.style.setProperty("--skc",sk.c);
+          skillSfx(sk); // 依屬性專屬音效
           const P={spin:["🌀","✨","💨"],fire:["🔥","🔥","✨"],frost:["❄️","🧊","✨"],poison:["☠️","🫧","💚"],
             bolt:["⚡","⚡","✨"],moon:["🌙","✨","💫"],meteor:["☄️","🔥","⭐"],holy:["✨","💛","🕊️"],
             shadow:["🥷","💜","✨"],quake:["🌋","💥","🪨"],tornado:["🌪️","💨","🍃"],judge:["👑","💥","✨"]}[sk.fx]||["✨"];
@@ -836,7 +915,7 @@ const dungeonGame = {
           const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          if(alive) SFX.boom&&SFX.boom(sk.g==="S");
+          // 爆炸聲已含在各屬性音效裡，不再統一 boom
         }
         if(killedAny) killSfx(ult||skill);
         if(ult){
@@ -917,7 +996,7 @@ const dungeonGame = {
       if(tab==="battle"){
         ensureWorld();
         const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
-          return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
+          return `<div class="dgMob${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
         const decor=Array.from({length:120},(_,i)=>{
           const x=90+((i*397+st.area*131)%(WORLD_W-180)), y=110+((i*263+st.area*97)%(WORLD_H-220));
           const kind=i%5, sz=34+((i*29)%44);
@@ -944,6 +1023,9 @@ const dungeonGame = {
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 選關</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)}</span></button>
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
+          ${quotaBlocked?`<div class="dgQuotaDone"><b>👹 本關 ${stageQuota(st.stage)} 隻已達標</b>
+            <p>怪物不會再出現了。下一關還打不過，先去訓練／換裝備變強，再來挑戰。</p>
+            <button type="button" data-challengenext>⚔️ 挑戰下一關</button></div>`:""}
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
@@ -1246,6 +1328,8 @@ const dungeonGame = {
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-challengenext]").forEach(b=>b.addEventListener("click",e=>{
+        e.stopPropagation(); quotaBlocked=false; quotaDone(); }));
       el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
       if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
