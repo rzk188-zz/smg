@@ -5,6 +5,14 @@
 
   // ---------------- Supabase ----------------
   function SupabaseBackend(cfg){
+    // 登入憑證備份：憑證過期、刷新又失敗（伺服器忙／網路抖）時，Supabase 會把 meow-auth 整筆清掉，
+    // 之後 refreshSession() 手上沒憑證可刷，怎麼重新整理都進不去（2026-12-15 又發生）。
+    // 所以在建立 client（它一建立就會自己嘗試刷新、可能清掉紀錄）之前，先把 refresh_token 另外備份一份，
+    // 之後每次拿到新憑證也同步更新備份；讀不到 session 時用備份明確刷新救回同一個帳號，不建新帳號。
+    const rtOf = (raw) => { try { const j = JSON.parse(raw || "null"); const s = j && (j.refresh_token ? j : (j.currentSession || j.session || j.data)); return (s && s.refresh_token) || null; } catch (e) { return null; } };
+    const saveRt = (session) => { if (session && session.refresh_token) LS.set("mw_rt_bak", session.refresh_token); };
+    const snapRt = rtOf(LS.get("meow-auth"));
+    if (snapRt) LS.set("mw_rt_bak", snapRt);
     // config.js 有填 API_URL 就連自己架的後端（格式跟 Supabase 一樣），沒填照舊連 Supabase
     const sb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth" },
@@ -13,37 +21,63 @@
     const B = { kind: "supabase", uid: null, coupleId: null, code: null, _ch: null,
       _h: { msg: [], state: [], members: [], presence: [], status: [], bc: [] } };
 
+    // 用備份憑證明確刷新救回同一個帳號。每一輪都重讀 meow-auth／備份：
+    // 另一支分頁或 PWA 可能剛刷新成功、存了新憑證，舊的那組會被判定已用過而失敗，換新組就好。
+    const recoverSession = async (tries) => {
+      const tried = new Set();
+      for (let i = 0; i < tries; i++) {
+        if (i) await new Promise(r => setTimeout(r, [800, 1600, 3000, 5000][Math.min(i - 1, 3)]));
+        try { const s = (await sb.auth.getSession()).data.session; if (s) { saveRt(s); return s; } } catch (e) {}
+        const cands = [rtOf(LS.get("meow-auth")), LS.get("mw_rt_bak"), snapRt].filter(Boolean);
+        for (const rt of cands) {
+          if (tried.has(rt)) continue;
+          tried.add(rt);
+          try {
+            const { data, error } = await sb.auth.refreshSession({ refresh_token: rt });
+            if (!error && data && data.session) { saveRt(data.session); return data.session; }
+          } catch (e) {}
+        }
+        // 沒備份可刷時退回一般刷新（session 還在、只是過期時有用）
+        if (!cands.length) { try { const r = await sb.auth.refreshSession(); if (r.data && r.data.session) { saveRt(r.data.session); return r.data.session; } } catch (e) {} }
+      }
+      return null;
+    };
     B.init = async () => {
       // 這支手機以前進過小窩（有登入憑證或暱稱）時，讀不到 session 多半是憑證過期＋伺服器忙著刷新失敗，
       // 絕不能直接 signInAnonymously：那會用一個全新帳號蓋掉舊登入，人就被丟回選貓畫面、還更難找回。
-      const known = !!LS.get("meow-auth") || !!LS.get("mw_name");
-      let { data: { session } } = await sb.auth.getSession();
-      for (let i = 0; !session && known && i < 3; i++) {
-        await new Promise(r => setTimeout(r, 700 * (i + 1)));
-        try { const r = await sb.auth.refreshSession(); session = r.data && r.data.session; } catch (e) {}
-        if (!session) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
-      }
+      const known = !!LS.get("meow-auth") || !!LS.get("mw_rt_bak") || !!LS.get("mw_name");
+      let session = null;
+      try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+      if (session) saveRt(session);
+      else if (known) session = await recoverSession(5);
       if (!session) {
         if (known) throw new Error("session_lost");
         const { data, error } = await sb.auth.signInAnonymously();
         if (error) throw new Error("anon:" + error.message);
         session = data.session;
+        saveRt(session);
       }
       B.uid = session.user.id;
       return B.uid;
     };
-    // 找回流程（邀請碼／裝置連結）需要一個登入身分時才建立匿名帳號，不在開機時亂建
+    // 找回流程（邀請碼／裝置連結）需要一個登入身分時才建立匿名帳號，不在開機時亂建；
+    // 建立之前先用備份憑證救回舊帳號，救得回就不用新帳號（贊助／紀錄才對得上）
     B.ensureAnon = async () => {
       if (B.uid) return B.uid;
+      const s = await recoverSession(2);
+      if (s) { B.uid = s.user.id; return B.uid; }
       const { data, error } = await sb.auth.signInAnonymously();
       if (error) throw new Error("anon:" + error.message);
+      saveRt(data.session);
       B.uid = data.session.user.id;
       return B.uid;
     };
     // 憑證過期時主動刷新（membership 查不到人時先試這個，不要馬上當新玩家）
     B.reauth = async () => {
       try { const { data, error } = await sb.auth.refreshSession();
-        if (!error && data && data.session) { B.uid = data.session.user.id; return true; } } catch (e) {}
+        if (!error && data && data.session) { saveRt(data.session); B.uid = data.session.user.id; return true; } } catch (e) {}
+      const s = await recoverSession(2);
+      if (s) { B.uid = s.user.id; return true; }
       return false;
     };
     B.membership = async () => {
@@ -401,7 +435,7 @@
     };
     B.wake = () => { if (!B._slept) return false; B._slept = false; if (B.coupleId) B.connect(); if (B._lobH && !B._lch) B.lobbyConnect(B._lobH); return true; };
     // 登入憑證更新時，即時頻道也要換新的（不然大約一小時後私人頻道會被斷掉）
-    try { sb.auth.onAuthStateChange((ev, session) => { if (session && (ev === "TOKEN_REFRESHED" || ev === "SIGNED_IN")) { try { sb.realtime.setAuth(session.access_token); } catch (e) {} } }); } catch (e) {}
+    try { sb.auth.onAuthStateChange((ev, session) => { if (session) saveRt(session); if (session && (ev === "TOKEN_REFRESHED" || ev === "SIGNED_IN")) { try { sb.realtime.setAuth(session.access_token); } catch (e) {} } }); } catch (e) {}
     return B;
   }
 
