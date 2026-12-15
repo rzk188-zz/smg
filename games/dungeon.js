@@ -184,7 +184,7 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
 }
 const fmt = n => { n=Math.floor(n||0); if(n>=1e8)return (n/1e8).toFixed(2)+"億"; if(n>=1e4)return (n/1e4).toFixed(1)+"萬"; return n.toLocaleString("zh-TW"); };
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；重複抽到升技能等級（每級傷害 +12%，上限 10 級）
+// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +12%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
   {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:2.4, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
@@ -202,6 +202,8 @@ const SKILL_POOL = [
 ];
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
+const skillFragOf = (st,k) => Math.max(0, (st.skillFrag&&st.skillFrag[k])|0);
+const skillSynthCost = lv => lv>=10 ? 0 : 2+Math.floor((Math.max(1,lv)-1)/3); // 合成升一級需要的同技能碎片：Lv1-3 要2、Lv4-6 要3、Lv7-9 要4
 // 任務：每日（台灣日期）/每週（週一）重複，進度用累計數差值算，重置時拍快照；獎勵金幣＋召喚券
 const DAILY_TASKS = [
   {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:3000, tickets:1},
@@ -276,6 +278,9 @@ function norm(st){
   if(st.skills && typeof st.skills==="object") SKILL_POOL.forEach(sk=>{
     const v=Math.max(0,Math.min(10, st.skills[sk.k]|0)); if(v) skills[sk.k]=v; });
   if(!Object.keys(skills).length) skills.whirl=1;
+  const skillFrag={};
+  if(st.skillFrag && typeof st.skillFrag==="object") SKILL_POOL.forEach(sk=>{
+    const v=Math.max(0,Math.min(999, st.skillFrag[sk.k]|0)); if(v) skillFrag[sk.k]=v; });
   // 圖鑑：怪物（6 種 x 3 變體，狩獵場上都會遇到）、技能（擁有就解鎖）、裝備（撿過就記錄最高稀有度，分解也不消失）
   const dexRaw = st.dex && typeof st.dex==="object" ? st.dex : {};
   const dex = { mon:{}, skill:{}, equip:{} };
@@ -286,7 +291,7 @@ function norm(st){
   if(dexRaw.equip && typeof dexRaw.equip==="object") Object.entries(dexRaw.equip).forEach(([k,v])=>{
     if(/^(weapon|helm|armor|boots|ring|amulet):[0-5]$/.test(k)) dex.equip[k]=Math.max(0,Math.min(4,v|0)); });
   Object.values(equip).forEach(seedDexItem); inv.forEach(seedDexItem);
-  return { v:6, train, skills, dex,
+  return { v:6, train, skills, skillFrag, dex,
     skillEq: skills[st.skillEq] ? st.skillEq : "whirl",
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
@@ -1114,7 +1119,7 @@ const dungeonGame = {
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
             <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
-          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到升技能等級（每級傷害 +12%，上限 10 級）。<br>
+          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到不會直接升級，改給同技能碎片，集滿在下方按「合成」升一級（每級傷害 +12%，上限 10 級）。<br>
             召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
           <div class="dgSummonBtns">
             <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
@@ -1123,14 +1128,18 @@ const dungeonGame = {
           </div>
           ${summonResult?`<div class="dgSummonResult"><h4>🎉 召喚結果</h4><div class="dgSummonGrid">
             ${summonResult.map(r=>{const sk=SKILL_BY[r.k];return `<div class="dgSkillCard g${sk.g}" style="--skc:${sk.c}">
-              <i>${sk.g}</i><span>${sk.icon}</span><b>${sk.n}</b><small>${r.isNew?"NEW!":"Lv."+r.lv}</small></div>`;}).join("")}
+              <i>${sk.g}</i><span>${sk.icon}</span><b>${sk.n}</b><small>${r.isNew?"NEW! Lv.1":"🧩 碎片 +1（"+r.frag+"/"+r.cost+"）"}</small></div>`;}).join("")}
             </div><button class="dgWoodBtn" data-closesummon>確認</button></div>`:""}
-          <h4 class="dgH">🎒 我的技能（點裝備換上場技能）</h4>
-          ${SKILL_POOL.map(sk=>{ const lv=skillLvOf(st,sk.k), eq=st.skillEq===sk.k;
+          <h4 class="dgH">🎒 我的技能（裝備換上場・碎片合成升級）</h4>
+          ${SKILL_POOL.map(sk=>{ const lv=skillLvOf(st,sk.k), eq=st.skillEq===sk.k,
+              frag=skillFragOf(st,sk.k), cost=skillSynthCost(lv);
             return `<div class="dgSkillRow${lv?"":" locked"}" style="--skc:${sk.c}">
               <span class="dgSkillHex">${sk.icon}<i style="background:${gradeC[sk.g]}">${sk.g}</i></span>
-              <div><b>${sk.n}${lv?` Lv.${lv}`:""}</b><small>${sk.desc}・CD ${(sk.cd/1000).toFixed(1)} 秒・傷害 x${(sk.mult*(1+Math.max(0,lv-1)*.12)).toFixed(1)}</small></div>
-              ${lv?`<button data-equipskill="${sk.k}" ${eq?"disabled":""}>${eq?"使用中":"裝備"}</button>`:`<em>未擁有</em>`}
+              <div><b>${sk.n}${lv?` Lv.${lv}`:""}</b><small>${sk.desc}・CD ${(sk.cd/1000).toFixed(1)} 秒・傷害 x${(sk.mult*(1+Math.max(0,lv-1)*.12)).toFixed(1)}${lv?`<br>🧩 碎片 ${frag}${lv>=10?"（已滿級）":"／合成需要 "+cost}`:""}</small></div>
+              ${lv?`<span class="dgSkillBtns">
+                <button data-equipskill="${sk.k}" ${eq?"disabled":""}>${eq?"使用中":"裝備"}</button>
+                <button class="synth" data-synthskill="${sk.k}" ${lv>=10||frag<cost?"disabled":""}>${lv>=10?"已滿級":"🧩 合成 Lv."+(lv+1)}</button>
+              </span>`:`<em>未擁有</em>`}
             </div>`; }).join("")}
         </div>`;
       } else if(tab==="task"){
@@ -1169,7 +1178,7 @@ const dungeonGame = {
           ${dexFilter==="all"||dexFilter==="skill"?`<h4 class="dgH">✨ 技能圖鑑</h4><div class="dgDexGrid">
             ${SKILL_POOL.map(sk=>{const lv=skillLvOf(st,sk.k);return `<div class="dgDexCard skill${lv?"":" locked"}" style="--skc:${sk.c}">
               <i style="background:${gradeC[sk.g]}">${sk.g}</i><span class="dgDexIcon">${lv?sk.icon:"❔"}</span>
-              <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`:""}
+              <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・🧩碎片 ${skillFragOf(st,sk.k)}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`:""}
           ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑（撿過就記錄，分解也不消失）</h4>
             <p class="dgHint">${RAR.map(r=>`<span style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}（框色＝撿過的最高稀有度）</p>
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.rar!=null;
@@ -1459,8 +1468,11 @@ const dungeonGame = {
             cur.tickets-=n; }
           results=[];
           for(let i=0;i<n;i++){ const sk=rollSkill(cur); const isNew=!cur.skills[sk.k];
-            cur.skills[sk.k]=Math.min(10,(cur.skills[sk.k]|0)+1); cur.summons=(cur.summons|0)+1;
-            results.push({k:sk.k,lv:cur.skills[sk.k],isNew}); }
+            if(isNew) cur.skills[sk.k]=1; // 第一次抽到解鎖 Lv.1
+            else { cur.skillFrag=cur.skillFrag||{}; cur.skillFrag[sk.k]=(cur.skillFrag[sk.k]|0)+1; } // 重複改給碎片，不累加等級
+            cur.summons=(cur.summons|0)+1;
+            results.push({k:sk.k,lv:cur.skills[sk.k],isNew,
+              frag:skillFragOf(cur,sk.k),cost:skillSynthCost(cur.skills[sk.k])}); }
           return cur; });
         summoning=false;
         if(ns){ st=norm(ns); summonResult=results;
@@ -1476,6 +1488,14 @@ const dungeonGame = {
         await mutate(cur=>{ if(!cur.skills[b.dataset.equipskill]) return false;
           cur.skillEq=b.dataset.equipskill; }, "已裝備技能 "+SKILL_BY[b.dataset.equipskill].icon+" "+SKILL_BY[b.dataset.equipskill].n);
         skillReadyAt=0; SFX.select&&SFX.select(); }));
+      el.querySelectorAll("[data-synthskill]").forEach(b=>b.addEventListener("click",async()=>{
+        const k=b.dataset.synthskill; let doneLv=0, spent=0;
+        await mutate(cur=>{ const lv=skillLvOf(cur,k), cost=skillSynthCost(lv);
+          if(!lv||lv>=10||skillFragOf(cur,k)<cost) return false;
+          cur.skillFrag[k]-=cost; cur.skills[k]=lv+1; doneLv=lv+1; spent=cost; });
+        if(doneLv){ ctx.toast(`🧩 合成成功！${SKILL_BY[k].icon} ${SKILL_BY[k].n} 升到 Lv.${doneLv}（用了 ${spent} 碎片）`);
+          SFX.boom&&SFX.boom(true); ctx.burst&&ctx.burst(); }
+        else ctx.toast("碎片不夠合成 🧩"); }));
       el.querySelectorAll("[data-quest]").forEach(b=>b.addEventListener("click",async()=>{
         const [scope,k]=b.dataset.quest.split(":");
         const t=(scope==="day"?DAILY_TASKS:WEEKLY_TASKS).find(x=>x.k===k); if(!t)return;

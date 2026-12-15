@@ -7157,3 +7157,6 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgMiniMob{position:absolute;width:5px;height:5px;border-radius:50%;background:#ff5a6b;box-shadow:0 0 5px #ff5a6b;transform:translate(-50%,-50%)}
 #dgMiniPlayer{position:absolute;transform:translate(-50%,-50%);font-size:13px;filter:drop-shadow(0 0 5px #ffd24b);z-index:2}
 .dgTowerDiff{flex:none;margin:8px 10px 0;background:#3a1420;border:2px solid #a31621;color:#ffd9d9;border-radius:11px;padding:8px 10px;text-align:center;font-weight:900;font-size:13.5px}
+.dgSkillBtns{display:flex;flex-direction:column;gap:6px;flex:none}
+.dgSkillRow button.synth{background:linear-gradient(180deg,#9d6bff,#6d3fd4);border-color:#4a2a8a}
+.dgSkillRow button.synth:disabled{opacity:.45}
