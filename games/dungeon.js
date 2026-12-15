@@ -468,7 +468,7 @@ const dungeonGame = {
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
-    let trainMult=1, trainStageView=0, summonResult=null, summoning=false; // 0=自動停在目前可練的最高階段
+    let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
     let stagePick=false, pickArea=0, pickStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
@@ -607,6 +607,26 @@ const dungeonGame = {
     const curSkill=()=>SKILL_BY[st.skillEq]||SKILL_POOL[0]; // 裝備中的技能（技能召喚抽到後可換）
     let skillReadyAt=0, mobSlowUntil=0; // 真冷卻：依技能 cd（自動/手動共用，連點不能繞過）；霜凍/地裂讓怪變慢
     const skillCdLeft=()=>Math.max(0,skillReadyAt-Date.now());
+    function dispLvExp(){ let lv=st.lv, exp=(st.exp||0)+pendExp;
+      while(lv<LV_MAX && exp>=expNeed(lv)){ exp-=expNeed(lv); lv++; }
+      return {lv, exp:lv>=LV_MAX?0:exp}; }
+    function paintHudGain(){ // 經驗/金幣即時更新：獲得就跳，不等 15 秒結算
+      const d=dispLvExp();
+      const g=el.querySelector("#dgHudGold"); if(g)g.textContent="🪙 "+Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
+      const sp=el.querySelector("#dgStagePillTxt");
+      if(sp){ const sim={...st}; advanceStages(sim,Math.floor(pendKills),{});
+        sp.textContent=`⚔️ 第${areaOf(sim.stage).idx}區 ${areaOf(sim.stage).name}・${sim.stage}關${isBossStage(sim.stage)?" 👹BOSS":""}・${Math.min(sim.stageKills||0,stageQuota(sim.stage))}/${stageQuota(sim.stage)} `; }
+      const t=el.querySelector("#dgHudExpTxt");
+      if(t)t.textContent=d.lv<LV_MAX?`Lv.${d.lv}・⭐ ${fmt(d.exp)}/${fmt(expNeed(d.lv))}`:`Lv.${d.lv}・滿級`;
+      const bar=el.querySelector("#dgHudExpBar");
+      if(bar)bar.style.width=(d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%";
+    }
+    function tickHudGain(){ if(!alive||tab!=="battle"||!loaded||document.hidden||deadUntil) return;
+      const s2=statsOf(st), ks=killSeconds(st), kbd=killsBeforeDeath(st,st.zone);
+      const effKs=ks+(isFinite(kbd)?REVIVE_SEC/Math.max(.2,kbd):0);
+      pendGold+=monGold(st.zone)*(1+s2.gold/100)/effKs;
+      pendExp+=monExp(st.zone)*(1+s2.exp/100)/effKs; pendKills+=1/effKs; // 關卡進度即時更新
+      paintHudGain(); }
     function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
       const sk=curSkill(), left=skillCdLeft(), pct=left?Math.round((1-left/sk.cd)*100):100;
       el.querySelectorAll(".dgSkillSlot i").forEach(i=>i.style.setProperty("--cd",pct+"%"));
@@ -889,14 +909,14 @@ const dungeonGame = {
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
-              <div><b>${esc(myName())}</b><small>Lv.${st.lv}${st.lv<LV_MAX?`・⭐ ${fmt(st.exp||0)}/${fmt(expNeed(st.lv))}`:"・滿級"}</small>
-              <div class="dgHudExp"><i style="width:${expPct}%"></i></div>
+              <div><b>${esc(myName())}</b><small id="dgHudExpTxt">Lv.${dispLvExp().lv}${dispLvExp().lv<LV_MAX?`・⭐ ${fmt(dispLvExp().exp)}/${fmt(expNeed(dispLvExp().lv))}`:"・滿級"}</small>
+              <div class="dgHudExp"><i id="dgHudExpBar" style="width:${dispLvExp().lv<LV_MAX?Math.min(100,dispLvExp().exp/expNeed(dispLvExp().lv)*100):100}%"></i></div>
               <div class="dgHudPower">⚔️ 戰力 <b>${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
-            <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
+            <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
           </div>
-          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)} <span class="dgStageBtnHint">🗼 選關</span></button>
+          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""}・${Math.min(st.stageKills||0,stageQuota(st.stage))}/${stageQuota(st.stage)} </span><span class="dgStageBtnHint">🗼 選關</span></button>
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
@@ -1129,7 +1149,7 @@ const dungeonGame = {
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
-      settling=false; render();
+      settling=false; pendGold=0; pendExp=0; pendKills=0; render();
     }
     async function mutate(fn, msg){
       const ns = await ctx.update("dungeon", s=>{ const cur=norm(s); seasonTouch(cur);
@@ -1275,7 +1295,8 @@ const dungeonGame = {
         await settle("enter");               // 進遊戲先結算離線收益（L）
       }).catch(()=>{ loaded=true; render(); });
       every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850);
-      every(()=>{ if(tab==="battle") paintSkillCd(); }, 100); // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
+      every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
+      every(tickHudGain, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
       const vis=()=>{ if(document.hidden) settle("hide"); else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
