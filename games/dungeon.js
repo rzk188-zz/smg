@@ -490,7 +490,11 @@ const dungeonGame = {
     let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
     let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     // 單人遊玩：進度分開不共用（每人自己的 dungeon:uid），不要雙人/多人一起同關
-    const DG_KEY="dungeon:"+(ctx.me&&ctx.me.uid||"me");
+    // 存檔 key 必須 <=40 字（cas_state 限制）：舊版 "dungeon:"+完整uid=44字，每次寫入都被資料庫拒絕（bad_game），
+    // 換裝/抽獎/選關/任務全失敗。改短 key dg:+uid前16碼（19字）；舊長 key 進度載入時搬過來。
+    const DG_UID=String(ctx.me&&ctx.me.uid||"me");
+    const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
+    const DG_OLD_KEY="dungeon:"+DG_UID;
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
     // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
     let lastKillSfx=0;
@@ -1354,7 +1358,7 @@ const dungeonGame = {
         let done=null;
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("dungeon_owncat_settle_v2",{p_op:op}); // v2=各自進度結算（SQL168，未部署自動前端結算）
+            const r = await ctx.rpc("dungeon_owncat_settle_v3",{p_op:op}); // v3=短存檔key結算（SQL170；未部署自動前端結算，舊v2寫長key會洗掉操作所以不再呼叫）
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; st=norm(j.state); done=j.report||{};
               // 伺服器存檔還沒有任務進度快照：補存一次，不然任務進度每次結算都被歸零、永遠讀不到
@@ -1434,9 +1438,11 @@ const dungeonGame = {
     }
     function mutate(fn, msg, opts){ return enqueue(()=>mutateRaw(fn,msg,opts)); }
     async function mutateRaw(fn, msg, opts){
-      const ns = await ctx.update(DG_KEY, s=>{ const cur=norm(s);
+      let ns=null;
+      try{ ns = await ctx.update(DG_KEY, s=>{ const cur=norm(s);
         const r=fn(cur); if(r===false) return undefined;
-        return cur; });
+        return cur; }); }
+      catch(e){ ctx.toast("存檔失敗，再試一次 🐾"); }
       if(ns){ st=norm(ns); if(msg)ctx.toast(msg); }
       if(opts&&opts.soft) renderSoft(); else render();
       return ns;
@@ -1595,8 +1601,9 @@ const dungeonGame = {
         try{
           const r=await ctx.getState(DG_KEY);
           if(r&&r.state){ st=norm(r.state); rawState=r.state; }
-          else { // 遷移：舊版共用進度複製成我的個人進度，之後單人分開不共用
-            const old=await ctx.getState("dungeon").catch(()=>null);
+          else { // 遷移：先搬舊長key（伺服器結算寫的）再搬舊共用進度，之後單人分開不共用
+            const oldLong=await ctx.getState(DG_OLD_KEY).catch(()=>null);
+            const old=(oldLong&&oldLong.state)?oldLong:await ctx.getState("dungeon").catch(()=>null);
             if(old&&old.state){ const ns=await ctx.update(DG_KEY,cur=>cur||old.state);
               if(ns){ st=norm(ns); rawState=ns; } }
           }

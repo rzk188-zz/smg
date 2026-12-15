@@ -26,7 +26,8 @@ async function op(page, name, a){
     case 'send': { const row={id:++mid,couple_id:a.cid,sender:a.uid,body:a.body,kind:a.kind,name:a.name,cat:a.cat,media:a.media,created_at:new Date().toISOString()}; DB.messages.push(row); setTimeout(()=>emit({t:'msg',coupleId:a.cid,row}),30); return row; }
     case 'live': return Object.keys(DB.state).filter(k=>k.startsWith(a.cid+'/') && a.games.some(g=>k.slice(a.cid.length+1).startsWith(g+':'))).map(k=>({game:k.slice(a.cid.length+1),updated_at:new Date().toISOString(),win:(DB.state[k].state||{}).win||null}));
     case 'get': { const s=DB.state[a.cid+'/'+a.game]; return s?JSON.parse(JSON.stringify(s)):null; }
-    case 'cas': if(Buffer.byteLength(JSON.stringify(a.state||null))*1.08 > 20000) throw new Error('too_big');   // 跟伺服器一樣：存檔上限 20KB
+    case 'cas': if(!/^[A-Za-z0-9_:-]{1,40}$/.test(a.game||'')) throw new Error('bad_game');   // 跟伺服器 cas_state 一樣：game 名稱 1~40 字（地牢舊 key 44 字就是死在這）
+    if(Buffer.byteLength(JSON.stringify(a.state||null))*1.08 > 20000) throw new Error('too_big');   // 跟伺服器一樣：存檔上限 20KB
     { const k=a.cid+'/'+a.game, s=DB.state[k];
       if(a.version===0){ if(s) return null; DB.state[k]={version:1,state:a.state}; }
       else { if(!s||s.version!==a.version) return null; DB.state[k]={version:s.version+1,state:a.state}; }
