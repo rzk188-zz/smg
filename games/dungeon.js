@@ -214,6 +214,21 @@ const monHp = z => Math.round(26*Math.pow(1.34,z-1) + z*14);
 const monExp = z => Math.round(7*Math.pow(1.30,z-1) + z*2);
 const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z);
 function killSeconds(st){ const s=statsOf(st); return Math.max(.7, Math.min(14, monHp(st.zone)/Math.max(1,s.dps))); }
+// 玩家血條：怪物會打玩家（每秒傷害隨區數成長），玩家每秒回 1.2% 最大生命；
+// 淨傷害太高會死亡，死亡復活要 10 秒、且打不過就不能進下一關（要先變強）
+const monDps = z => 2.5*Math.pow(1.31,z-1) + z;
+const REGEN = .012, REVIVE_SEC = 10;
+function killsBeforeDeath(st, z){
+  const s=statsOf(st), net=monDps(z)-s.hp*REGEN;
+  if(net<=0) return Infinity;
+  const ks=Math.max(.7, Math.min(14, monHp(z)/Math.max(1,s.dps)));
+  return s.hp/(net*ks);
+}
+function canAdvance(st){
+  const nz=st.zone+1, s=statsOf(st);
+  const ksNext=Math.max(.7, Math.min(14, monHp(nz)/Math.max(1,s.dps)));
+  return st.zone<60 && ksNext<2.2 && st.lv>=zoneLvReq(nz) && killsBeforeDeath(st,nz)>=12;
+}
 // 掉落：稀有度機率受幸運加成；ilvl 跟角色等級走（核心：等級越高裝備武器等級越高）
 function rollItem(st, rng){
   rng = rng || Math.random;
@@ -238,7 +253,10 @@ function settleLocal(st, seconds){
   const out = { sec, kills:0, exp:0, gold:0, items:[], levels:0, paragon:0, autoGold:0 };
   if(sec<3) return out;
   const ks = killSeconds(st);
-  out.kills = Math.floor(sec/ks);
+  const kbd = killsBeforeDeath(st, st.zone);
+  // 會死亡就扣復活時間：每殺 kbd 隻死一次、復活 10 秒，放置收益跟著變慢
+  out.kills = Math.floor(sec/(ks + (isFinite(kbd)? REVIVE_SEC/Math.max(.2,kbd) : 0)));
+  out.deaths = isFinite(kbd)? Math.floor(out.kills/Math.max(.2,kbd)) : 0;
   if(out.kills<=0) return out;
   const s = statsOf(st);
   out.exp = Math.round(out.kills * monExp(st.zone) * (1+s.exp/100));
@@ -269,8 +287,8 @@ function applySettle(st, out){
     if(st.inv.length>=INV_MAX){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
     st.inv.push(it);
   });
-  // 打得夠快就自動深入下一區（放置推進；等級不夠不硬闖）
-  while(st.zone<60 && killSeconds(st)<2.2 && st.lv>=zoneLvReq(st.zone+1)){ st.zone++; st.maxZone=Math.max(st.maxZone,st.zone); }
+  // 打得夠快、且在下一關活得下來才深入（打不過會死亡，就停在這一關先變強）
+  while(canAdvance(st)){ st.zone++; st.maxZone=Math.max(st.maxZone,st.zone); }
   st.maxZone = Math.max(st.maxZone, st.zone);
   seasonTouch(st);
 }
@@ -449,6 +467,7 @@ App.registerGame({
     // 大場景世界座標：玩家向怪前進、怪向玩家靠近，鏡頭永遠以玩家為中心（世界移動、玩家置中）
     const WORLD_W=2600, WORLD_H=2000, MOB_N=16;
     const player={x:WORLD_W/2,y:WORLD_H/2,face:1,moving:false};
+    let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
     function spawnMobPos(i, far){
       // 在玩家周圍一圈外圍生成，怪會自己走過來圍攻
@@ -474,6 +493,30 @@ App.registerGame({
       if(!stage||!world){ lastFrame=0; return; }
       const dt=Math.min(.05, lastFrame? (ts-lastFrame)/1000 : .016); lastFrame=ts;
       ensureWorld();
+      // 玩家血條：怪圍上來就扣血、平時慢慢回血；血空死亡，3 秒後滿血復活停在這一關
+      { const sHp=statsOf(st), maxHp=sHp.hp;
+        if(playerHp==null || playerHp>maxHp) playerHp=maxHp;
+        const nowMs=Date.now();
+        if(deadUntil && nowMs>=deadUntil){ deadUntil=0; playerHp=maxHp;
+          const dn=el.querySelector("#dgDead"); if(dn)dn.remove();
+          spawnFx("✨ 復活！","dgSkillTxt",50,16); }
+        if(!deadUntil){
+          const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<190).length;
+          if(nearN>0) playerHp-=monDps(st.zone)*dt*Math.min(1.6,.55+nearN*.16);
+          playerHp=Math.min(maxHp, playerHp+maxHp*REGEN*dt);
+          if(playerHp<=0){ playerHp=0; deadUntil=nowMs+3000;
+            spawnFx("💀 倒下了…打不過這一關，先變強再來！","dgSkillTxt dead",50,16);
+            const stg=el.querySelector("#dgStage");
+            if(stg && !el.querySelector("#dgDead")){ const d=document.createElement("div");
+              d.id="dgDead"; d.className="dgDead"; d.textContent="💀 死亡・復活中…停在這一關"; stg.appendChild(d); }
+          }
+        }
+        const pct=Math.max(0,playerHp/maxHp*100);
+        const bar=el.querySelector("#dgPlayerHp i"); if(bar)bar.style.width=pct+"%";
+        const bar2=el.querySelector("#dgHudHp i"); if(bar2)bar2.style.width=pct+"%";
+        const txt=el.querySelector("#dgHudHpTxt"); if(txt)txt.textContent=`❤️ ${fmt(Math.ceil(playerHp))}/${fmt(maxHp)}`;
+        const catEl=el.querySelector("#dgCatEl"); if(catEl)catEl.classList.toggle("dead",!!deadUntil);
+      }
       const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
       if(!reduced){
         // 玩家：走向最近的活怪，進攻擊距離就停下打
@@ -525,7 +568,7 @@ App.registerGame({
     }
     function startWorldLoop(){ if(!rafId && alive && tab==="battle") rafId=requestAnimationFrame(worldLoop); }
     function doHit(manual){
-      if(!alive || tab!=="battle" || document.hidden) return;
+      if(!alive || tab!=="battle" || document.hidden || deadUntil) return;
       const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl");
       const mobs=[...el.querySelectorAll(".dgMob")];
       if(!stage||!cat||!mobs.length) return;
@@ -617,13 +660,15 @@ App.registerGame({
         body = `<div class="dgStage full" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
             <div class="dgAura" style="left:${player.x}px;top:${player.y+34}px"></div>
-            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
+            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
               <div><b>${esc(myName())}</b><small>Lv.${st.lv}${st.paragon?"・巔峰"+st.paragon:""}</small>
               <div class="dgHudExp"><i style="width:${expPct}%"></i></div>
-              <div class="dgHudPower">⚔️ 戰力 <b>${fmt(s.power)}</b></div></div></div>
+              <div class="dgHudPower">⚔️ 戰力 <b>${fmt(s.power)}</b></div>
+              <div class="dgHudHp" id="dgHudHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div>
+              <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
           </div>
           <div class="dgStagePillC">⚔️ ${st.zone}. ${esc(zoneName(st.zone))} ${st.zone*20}關卡</div>
