@@ -6077,3 +6077,16 @@ body:has(.careModal){overflow:hidden}
 .cgFlip{animation-duration:.72s}
 @keyframes cgFlipIn{0%{transform:rotateY(92deg) scale(.55);opacity:0;filter:brightness(2.6)}55%{transform:rotateY(-14deg) scale(1.13);opacity:1;filter:brightness(1.45)}78%{transform:rotateY(7deg) scale(.97)}100%{transform:rotateY(0) scale(1);opacity:1;filter:brightness(1)}}
 @media (prefers-reduced-motion:reduce){.cgSummonRays,.cgSummonRing,.cgSummonCard,.cgSummonTxt,.cgSummonParts i,.cgSummonFlash{animation:none}.cgSummonFlash{display:none}}
+/* 十連檢視輪到閃卡：彩虹放射光＋擴散圈＋粒子爆開＋橫幅（約1.5秒，pointer-events none 不擋操作） */
+.cgShinyFx{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;display:flex;justify-content:center;--sum:#ff5f9e;--sum2:#ffe66b}
+.cgShinyFx .cgSummonRays{left:50%;top:42%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;animation:cgRays 2.6s linear infinite,cgFxFade 1.5s ease-out both}
+.cgShinyFx .cgSummonRing{top:42%;animation-duration:.8s;border-width:7px}
+.cgShinyFx .cgSummonParts{top:42%}
+.cgShinyFx .cgSummonParts i{animation:cgParticle .95s ease-out both;animation-delay:var(--dl);background:#fff}
+.cgShinyFx .cgSummonFlash{animation:cgFlash .7s ease-out both}
+.cgShinyBanner{position:relative;z-index:7;margin-top:11dvh;font-size:clamp(30px,9vw,44px);font-weight:900;letter-spacing:.05em;white-space:nowrap;color:#ff5f9e;text-shadow:0 2px 0 #fff,0 0 18px #ffd166,0 0 42px rgba(255,95,158,.85);animation:cgShinyBanner 1.5s cubic-bezier(.16,1.6,.3,1) both}
+@keyframes cgShinyBanner{0%{transform:scale(.4) rotate(-4deg);opacity:0}22%{transform:scale(1.18) rotate(2deg);opacity:1}38%{transform:scale(1) rotate(0)}78%{opacity:1}100%{transform:scale(1.04);opacity:0}}
+@keyframes cgFxFade{0%,70%{opacity:1}100%{opacity:0}}
+.cgViewer.shinyFx .cgTilt{animation:cgShinyCardGlow .9s ease-out both}
+@keyframes cgShinyCardGlow{0%{filter:brightness(2.4) drop-shadow(0 0 34px rgba(255,95,158,.95))}100%{filter:brightness(1) drop-shadow(0 26px 30px rgba(200,110,180,.38)) drop-shadow(0 0 26px rgba(255,190,80,.5))}}
+@media (prefers-reduced-motion:reduce){.cgShinyFx{display:none}.cgViewer.shinyFx .cgTilt{animation:none}}

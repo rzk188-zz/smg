@@ -131,7 +131,12 @@ App.registerGame({
       const item=viewer.list[viewer.i]; if(!item) return "";
       const c=BYID[item.id]; if(!c) return "";
       const got=ownedN(c.id)>0;
-      return `<div class="cgViewer${item.shiny?" hasHolo":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+      const shinyFx=!!(viewer.fx&&item.shiny);
+      return `<div class="cgViewer${item.shiny?" hasHolo":""}${shinyFx?" shinyFx":""}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+        ${shinyFx?`<div class="cgShinyFx" aria-hidden="true"><div class="cgSummonRays"></div>
+          <div class="cgSummonRing"></div><div class="cgSummonRing r2"></div><div class="cgSummonRing r3"></div>
+          <div class="cgSummonParts">${Array.from({length:42},(_,i)=>`<i style="--a:${(i*360/42).toFixed(1)}deg;--d:${130+(i%7)*36}px;--dl:${(i%9)*40}ms;--sz:${5+(i%4)*3}px"></i>`).join("")}</div>
+          <div class="cgShinyBanner">🌈 閃卡出現！！</div><div class="cgSummonFlash"></div></div>`:""}
         <div class="cgViewerTop"><b>${viewer.title||"卡片檢視"}</b><span>${viewer.i+1} / ${viewer.list.length}</span>
           <button type="button" class="cgViewerX" data-view-close aria-label="關閉">✕</button></div>
         <div class="cgStage" data-stage>
@@ -148,6 +153,7 @@ App.registerGame({
     function openViewer(list, i, opts){
       opts=opts||{}; if(!list||!list.length) return;
       viewer={list:list.map(x=>({id:x.id,shiny:!!x.shiny,isNew:!!x.isNew})),i:Math.max(0,Math.min(list.length-1,i|0)),title:opts.title||"卡片檢視",fromDraw:!!opts.fromDraw};
+      viewer.fx=!!(viewer.fromDraw&&viewer.list.length===10&&viewer.list[viewer.i].shiny); // 十連輪到閃卡特殊特效
       render();
     }
     function bind(){
@@ -202,8 +208,13 @@ App.registerGame({
       const setScale=v=>{V.scale=Math.max(.7,Math.min(2.6,v));apply();};
       root.querySelector("[data-view-close]").onclick=()=>{viewer=null;render();};
       const prev=root.querySelector("[data-view-prev]"), next=root.querySelector("[data-view-next]");
-      if(prev)prev.onclick=()=>{viewer.i=(viewer.i-1+viewer.list.length)%viewer.list.length;render();};
-      if(next)next.onclick=()=>{viewer.i=(viewer.i+1)%viewer.list.length;render();};
+      const go=d=>{ viewer.i=(viewer.i+d+viewer.list.length)%viewer.list.length;
+        viewer.fx=!!(viewer.fromDraw&&viewer.list.length===10&&viewer.list[viewer.i].shiny);
+        if(viewer.fx){ ctx.burst&&ctx.burst(); SFX.level&&SFX.level();
+          if(navigator.vibrate)try{navigator.vibrate([40,50,40,50,110]);}catch(e){} }
+        render(); };
+      if(prev)prev.onclick=()=>go(-1);
+      if(next)next.onclick=()=>go(1);
       // 手勢：單指拖曳轉動（放大後改拖曳移動）、雙指捏合放大＋扭轉、雙擊放大/還原。
       // 舊版在第二指落下時也算雙擊，捏合一開始就跳倍率；也沒處理放開一指後剩下一指的位置跳動。
       const pts=new Map(); let last=null,lastTap=0,downAt=0,downPos=null,pinch=null;
@@ -240,6 +251,8 @@ App.registerGame({
       stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
       stage.addEventListener("wheel",e=>{e.preventDefault();setScale(V.scale+(e.deltaY<0?.15:-.15));},{passive:false});
       stage.addEventListener("contextmenu",e=>e.preventDefault());
+      const fxEl=root.querySelector(".cgShinyFx");
+      if(fxEl)later(()=>{ if(viewer)viewer.fx=false; fxEl.remove(); root.classList.remove("shinyFx"); },1550);
       apply();
     }
     function applyCards(ns, cards){
