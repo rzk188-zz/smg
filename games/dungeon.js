@@ -300,6 +300,18 @@ App.registerGame({
     const { esc, SFX } = ctx;
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
     let localKills=0, monIdx=0, lastReport=null;
+    let equipFilter="all", equipSort="power", equipStronger=false;
+    // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
+    let lastKillSfx=0;
+    function killSfx(big){
+      const now=Date.now(); if(now-lastKillSfx<110) return; lastKillSfx=now;
+      try{
+        SFX.boom&&SFX.boom(!!big);
+        SFX.tone&&SFX.tone(big?220:300,.16,{to:55,vol:.42,type:"sawtooth",lp:900});
+        SFX.tone&&SFX.tone(1200,.05,{to:500,vol:.14,type:"square",lp:2600,delay:.02});
+        SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },70);
+      }catch(e){}
+    }
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ivs=new Set(); const every=(f,ms)=>{const t=setInterval(()=>{if(alive)f();},ms); ivs.add(t);};
 
@@ -309,16 +321,18 @@ App.registerGame({
     function itemHtml(it, opts){
       opts=opts||{}; const r=RAR[it.rar], s=SLOT_BY[it.slot];
       const cur = st.equip[it.slot], diff = cur&&cur.id!==it.id ? itemPower(it)-itemPower(cur) : 0;
-      return `<div class="dgItem rar${it.rar}" style="--dgc:${r.c}">
+      const worn = cur&&cur.id===it.id;
+      return `<div class="dgItem rar${it.rar}${worn?" worn":""}" style="--dgc:${r.c}">
         <div class="dgItemHd"><span class="dgItemIcon">${s.icon}</span>
-          <div><b style="color:${r.c}">${esc(itemName(it))}</b>
-          <small>${r.n}・${s.n}・裝備等級 ${it.ilvl}・戰力 ${fmt(itemPower(it))}${diff?` <em class="${diff>0?"up":"down"}">${diff>0?"▲":"▼"}${fmt(Math.abs(diff))}</em>`:""}</small></div></div>
-        <div class="dgItemBase">${it.slot==="weapon"?"攻擊":"生命"} +${fmt(it.base)}</div>
-        ${it.aff.length?`<div class="dgAff">${affHtml(it)}</div>`:`<div class="dgAff none">沒有詞綴</div>`}
+          <div class="dgItemMain"><b style="color:${r.c}">${esc(itemName(it))}</b>
+          <small>${r.n}・${s.n}・Lv.${it.ilvl}</small></div>
+          <div class="dgItemPower"><small>戰力</small><b>${fmt(itemPower(it))}</b>${diff?`<em class="${diff>0?"up":"down"}">${diff>0?"▲":"▼"}${fmt(Math.abs(diff))}</em>`:worn?`<em class="wornTag">穿著中</em>`:""}</div></div>
+        <div class="dgItemBase">${it.slot==="weapon"?"⚔️ 攻擊":"❤️ 生命"} +${fmt(it.base)}${it.aff.length?` <span class="dgAffCount">詞綴 ${it.aff.length} 條</span>`:""}</div>
+        ${it.aff.length?`<details class="dgAffFold"><summary>看詞綴</summary><div class="dgAff">${affHtml(it)}</div></details>`:""}
         ${opts.actions?`<div class="dgItemBtns">
-          ${opts.equip?`<button data-equip="${it.id}">穿上</button>`:""}
-          ${opts.salvage?`<button data-salvage="${it.id}">分解 +${fmt(salvageGold(it))} 金</button>`:""}
-          <button data-upgrade="${it.id}" ${it.ilvl>=st.lv+10?"disabled":""}>強化 +1級 ${fmt(upgradeCost(it))}金</button>
+          ${opts.equip?`<button class="primary" data-equip="${it.id}">穿上</button>`:""}
+          <button data-upgrade="${it.id}" ${it.ilvl>=st.lv+10?"disabled":""}>強化 Lv+1・${fmt(upgradeCost(it))}金</button>
+          ${opts.salvage?`<button class="danger" data-salvage="${it.id}">分解 +${fmt(salvageGold(it))}</button>`:""}
         </div>`:""}
       </div>`;
     }
@@ -362,9 +376,84 @@ App.registerGame({
       d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
       later(()=>d.remove(), 1300); return d;
     }
-    // 攻擊特效：怪群圍攻，貓在金環中自動打，技能全屏大爆發＋大招切入橫幅
-    const MOB_POS=[[12,32],[27,26],[71,25],[87,33],[9,48],[91,50],[19,60],[81,62],[36,22],[63,20],[15,72],[85,73],[30,68],[70,69],[46,27],[55,72]];
-    let mobHp=[];
+    // 大場景世界座標：玩家向怪前進、怪向玩家靠近，鏡頭永遠以玩家為中心（世界移動、玩家置中）
+    const WORLD_W=2600, WORLD_H=2000, MOB_N=16;
+    const player={x:WORLD_W/2,y:WORLD_H/2,face:1,moving:false};
+    let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
+    function spawnMobPos(i, far){
+      // 在玩家周圍一圈外圍生成，怪會自己走過來圍攻
+      const a=(i/MOB_N)*Math.PI*2 + Math.random()*.5;
+      const d=far? 350+Math.random()*190 : 185+Math.random()*210;
+      return { x:Math.max(70,Math.min(WORLD_W-70, player.x+Math.cos(a)*d)),
+               y:Math.max(90,Math.min(WORLD_H-90, player.y+Math.sin(a)*d*.78)) };
+    }
+    function ensureWorld(){
+      if(mobsW.length===MOB_N) return;
+      mobsW=Array.from({length:MOB_N},(_,i)=>{ const p=spawnMobPos(i,false);
+        return {x:p.x,y:p.y,face:p.x<player.x?1:-1,dead:false,speed:58+((i*29)%42),orbit:78+((i*37)%58)}; });
+    }
+    function screenPos(wx,wy){
+      const stage=el.querySelector("#dgStage");
+      const w=stage?stage.clientWidth:400, h=stage?stage.clientHeight:640;
+      return { x:50+(wx-player.x)/w*100, y:47+(wy-player.y)/h*100 };
+    }
+    function worldLoop(ts){
+      rafId=0;
+      if(!alive || tab!=="battle" || document.hidden) { lastFrame=0; return; }
+      const stage=el.querySelector("#dgStage"), world=el.querySelector("#dgWorld");
+      if(!stage||!world){ lastFrame=0; return; }
+      const dt=Math.min(.05, lastFrame? (ts-lastFrame)/1000 : .016); lastFrame=ts;
+      ensureWorld();
+      const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(!reduced){
+        // 玩家：走向最近的活怪，進攻擊距離就停下打
+        let nearest=null, nd=1e9;
+        mobsW.forEach(m=>{ if(m.dead)return; const d=Math.hypot(m.x-player.x,m.y-player.y); if(d<nd){nd=d;nearest=m;} });
+        player.moving=false;
+        if(nearest && nd>118){
+          const sp=138*dt, dx=(nearest.x-player.x)/nd, dy=(nearest.y-player.y)/nd;
+          player.x=Math.max(60,Math.min(WORLD_W-60,player.x+dx*sp));
+          player.y=Math.max(80,Math.min(WORLD_H-80,player.y+dy*sp));
+          player.face=dx<0?-1:1; player.moving=true;
+        } else if(nearest) player.face=nearest.x<player.x?-1:1;
+        // 怪物：向玩家靠近，進圍攻圈後繞著玩家慢慢挪動，不站原地
+        mobsW.forEach((m,i)=>{
+          if(m.dead) return;
+          const dx=player.x-m.x, dy=player.y-m.y, d=Math.hypot(dx,dy)||1;
+          if(d>m.orbit){
+            const sp=m.speed*dt;
+            m.x+=dx/d*sp; m.y+=dy/d*sp;
+          } else {
+            const a=ts/2400+i*1.7, tx=player.x+Math.cos(a)*m.orbit, ty=player.y+Math.sin(a)*m.orbit*.72;
+            m.x+=(tx-m.x)*Math.min(1,dt*1.6); m.y+=(ty-m.y)*Math.min(1,dt*1.6);
+          }
+          m.face=dx<0?-1:1;
+        });
+        // 怪與怪互相推開，避免疊成一坨
+        for(let i=0;i<mobsW.length;i++) for(let j=i+1;j<mobsW.length;j++){
+          const a=mobsW[i],b=mobsW[j]; if(a.dead||b.dead)continue;
+          let dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
+          if(d>0&&d<64){ const push=(64-d)/2; dx/=d; dy/=d; a.x-=dx*push; a.y-=dy*push; b.x+=dx*push; b.y+=dy*push; }
+        }
+      }
+      // 鏡頭：世界反向移動，玩家固定在畫面中心偏上（47%）
+      const sw=stage.clientWidth, sh=stage.clientHeight;
+      world.style.transform=`translate3d(${Math.round(sw/2-player.x)}px,${Math.round(sh*.47-player.y)}px,0)`;
+      const cat=el.querySelector("#dgCatEl"), aura=el.querySelector(".dgAura");
+      if(cat){ cat.style.left=player.x+"px"; cat.style.top=player.y+"px";
+        cat.style.zIndex=10+Math.round(player.y/40);
+        cat.classList.toggle("walking",player.moving);
+        const svg=cat.querySelector("svg"); if(svg) svg.style.transform=player.face<0?"scaleX(-1)":""; }
+      if(aura){ aura.style.left=player.x+"px"; aura.style.top=(player.y+34)+"px"; }
+      el.querySelectorAll(".dgMob").forEach(node=>{
+        const m=mobsW[+node.dataset.i]; if(!m)return;
+        node.style.left=m.x+"px"; node.style.top=m.y+"px";
+        node.style.zIndex=10+Math.round(m.y/40);
+        const sp=node.querySelector("span"); if(sp) sp.style.transform=m.face<0?"scaleX(-1)":"";
+      });
+      rafId=requestAnimationFrame(worldLoop);
+    }
+    function startWorldLoop(){ if(!rafId && alive && tab==="battle") rafId=requestAnimationFrame(worldLoop); }
     function doHit(manual){
       if(!alive || tab!=="battle" || document.hidden) return;
       const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl");
@@ -381,22 +470,29 @@ App.registerGame({
       later(()=>{
         if(!alive) return;
         stage.style.setProperty("--skc", ult?"#ff2d55":sk.c);
-        const targets = ult? mobs : skill? mobs.filter((_,i)=>i%2===hitCount%2) : [mobs[hitCount%mobs.length], mobs[(hitCount+5)%mobs.length]];
+        ensureWorld();
+        const byDist=mobs.slice().sort((a,b)=>{
+          const ma=mobsW[+a.dataset.i], mb=mobsW[+b.dataset.i];
+          return Math.hypot(ma.x-player.x,ma.y-player.y)-Math.hypot(mb.x-player.x,mb.y-player.y); });
+        const near=byDist.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<(ult?560:380);});
+        const targets = ult? near : skill? near.slice(0,8) : near.filter(m=>{const mw=mobsW[+m.dataset.i];return Math.hypot(mw.x-player.x,mw.y-player.y)<210;}).slice(0,2);
+        let killedAny=false;
         targets.forEach((m,ti)=>{
-          const x=+m.dataset.x, y=+m.dataset.y, i=+m.dataset.i;
+          const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
           const dmg=Math.round(base*(ult?3.2:skill?2.4:1)*(.7+Math.random()*.7));
           spawnFx(skill||ult?sk.icon:"", "dgSlash"+(ult?" big":skill?" big":crit?" crit":""), x, y);
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
-          mobHp[i]=(mobHp[i]==null?monHp(st.zone):mobHp[i])-dmg*(ult?2:1);
-          const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/monHp(st.zone)*100)+"%";
-          if(mobHp[i]<=0){ localKills++;
+          mobHp[i]=(mobHp[i]==null?monHp(st.zone)*4:mobHp[i])-dmg*(ult?2:1);
+          const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)+"%";
+          if(mobHp[i]<=0 && !mw.dead){ localKills++; killedAny=true; mw.dead=true;
             for(let k=0;k<6;k++) spawnFx(["✨","💀","⭐","🪙"][k%4],"dgParticle p"+k,x,y);
             spawnFx("+"+fmt(monGold(st.zone))+" 🪙","dgDmg gold",x,y-11);
             m.classList.add("die");
-            later(()=>{ mobHp[i]=monHp(st.zone); const sp=m.querySelector("span");
+            later(()=>{ mobHp[i]=monHp(st.zone)*4; const sp=m.querySelector("span");
               if(sp)sp.innerHTML=monsterSvg(st.zone+i+localKills);
               const f2=m.querySelector("i"); if(f2)f2.style.width="100%";
+              const p=spawnMobPos(i,true); mw.x=p.x; mw.y=p.y; mw.dead=false;
               m.classList.remove("die","hit"); void m.offsetWidth; m.classList.add("spawn"); },560);
           }
         });
@@ -412,8 +508,9 @@ App.registerGame({
           const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach((b,i)=>b.classList.toggle("firing",i===(skillIdx-1+SKILLS.length)%SKILLS.length));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          SFX.level&&SFX.level();
+          SFX.boom&&SFX.boom(ult);
         }
+        if(killedAny) killSfx(ult||skill);
         if(ult){
           const cut=spawnFx(`<span class="dgCutFace">${myFace("happy")}</span><b>${sk.icon} ${sk.n}・肉球奧義！</b>`,"dgCutin",50,13);
           spawnFx("","dgXSlash x1",50,46); spawnFx("","dgXSlash x2",50,46);
@@ -427,12 +524,25 @@ App.registerGame({
       const expPct = st.lv<LV_MAX ? Math.min(100, st.exp/expNeed(st.lv)*100) : Math.min(100, st.paragonExp/paragonNeed(st.paragon)*100);
       let body="";
       if(tab==="battle"){
-        seasonTouch(st);
+        seasonTouch(st); ensureWorld();
         const task=SEASON_TASKS.find(t=>!st.season.claimed[t.k])||SEASON_TASKS[0];
         const tcur=Math.min(seasonProgress(st,task),task.goal);
-        const mobs=MOB_POS.map(([x,y],i)=>{ const sc=.72+((i*37)%40)/100, z=3;
-          return `<div class="dgMob" data-i="${i}" data-x="${x}" data-y="${y}" style="left:${x}%;top:${y}%;z-index:${z};--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.zone+i)}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/monHp(st.zone)*100)}%"></i></div></div>`; }).join("");
-        body = `<div class="dgStage full" id="dgStage">${stageBg(st.zone)}
+        const mobs=mobsW.map((mw,i)=>{ const sc=.78+((i*37)%36)/100;
+          return `<div class="dgMob${mw.dead?" die":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s"><span>${monsterSvg(st.zone+i+localKills)}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(monHp(st.zone)*4)*100)}%"></i></div></div>`; }).join("");
+        const decor=Array.from({length:120},(_,i)=>{
+          const x=90+((i*397+st.zone*131)%(WORLD_W-180)), y=110+((i*263+st.zone*97)%(WORLD_H-220));
+          const kind=i%5, sz=34+((i*29)%44);
+          const art=kind===0?`<svg viewBox="0 0 60 70"><path d="M30 68 q2-24-4-38 M30 52 q-12-8-18-20 M30 48 q12-10 16-22" stroke="#4a3428" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="16" cy="24" rx="17" ry="10" fill="#b84a52"/><ellipse cx="42" cy="20" rx="16" ry="9" fill="#d8765a"/><ellipse cx="30" cy="12" rx="15" ry="9" fill="#c45a4a"/></svg>`
+            :kind===1?`<svg viewBox="0 0 60 44"><path d="M6 40 L16 14 L34 6 L52 18 L56 40Z" fill="#5b7d8c"/><path d="M16 14 L34 6 L40 20 L24 26Z" fill="#7d9dab"/></svg>`
+            :kind===2?`<svg viewBox="0 0 50 34"><path d="M8 32 q2-16 8-24 M18 32 q0-18-5-26 M28 32 q3-15 10-22 M38 32 q1-12 7-18" stroke="#2e7d6b" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>`
+            :kind===3?`<svg viewBox="0 0 44 58"><path d="M8 56 L13 12 Q22 2 31 12 L36 56Z" fill="#3d4a56"/><circle cx="22" cy="30" r="6" fill="#ff7a1a"/><circle cx="22" cy="30" r="12" fill="#ff7a1a" opacity=".25"/></svg>`
+            :`<svg viewBox="0 0 56 36"><ellipse cx="28" cy="24" rx="24" ry="10" fill="#00000026"/><ellipse cx="18" cy="18" rx="9" ry="6" fill="#e88a4d99"/><ellipse cx="38" cy="20" rx="7" ry="5" fill="#ffffff33"/></svg>`;
+          return `<div class="dgDecor" style="left:${x}px;top:${y}px;width:${sz}px;z-index:${5+Math.round(y/40)}">${art}</div>`; }).join("");
+        body = `<div class="dgStage full" id="dgStage">
+          <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${decor}${mobs}
+            <div class="dgAura" style="left:${player.x}px;top:${player.y+34}px"></div>
+            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
+          </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
               <div><b>${esc(myName())}</b><small>Lv.${st.lv}${st.paragon?"・巔峰"+st.paragon:""}</small>
@@ -441,9 +551,6 @@ App.registerGame({
             <div class="dgHudCurr"><span>🪙 ${fmt(st.gold)}</span><span>🎒 ${st.inv.length}/${INV_MAX}</span></div>
           </div>
           <div class="dgStagePillC">⚔️ ${st.zone}. ${esc(zoneName(st.zone))} ${st.zone*20}關卡</div>
-          ${mobs}
-          <div class="dgAura"></div>
-          <div class="dgFighter dgCatEl center" id="dgCatEl">${myFace()}<small>${esc(myName())}・Lv.${st.lv}</small></div>
           <div class="dgFx" id="dgFx"></div>
           ${lastReport?`<div class="dgReportFloat">🎁 ${esc(lastReport)}</div>`:""}
           <div class="dgQuestBar">🏆 賽季任務・${esc(task.n)} ${fmt(tcur)}/${fmt(task.goal)}<i style="width:${tcur/task.goal*100}%"></i></div>
@@ -452,17 +559,46 @@ App.registerGame({
         </div>
 `;
       } else if(tab==="equip"){
-        const inv = st.inv.slice().sort((a,b)=>itemPower(b)-itemPower(a));
-        body = `<p class="dgHint">幫 <b>${esc(myName())}</b> 穿裝備，狩獵等級越高掉的裝備等級越高。</p>
-          <div class="dgEquipGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
-            return `<div class="dgSlot"><small>${sl.icon} ${sl.n}</small>${it?itemHtml(it,{actions:true}):`<div class="dgEmpty">還沒裝備</div>`}</div>`; }).join("")}</div>
-          <div class="dgBar"><button id="dgBest">✨ 一鍵穿最強</button>
-            <label>自動分解 <select id="dgAuto">
+        let inv = st.inv.slice();
+        if(equipFilter!=="all") inv=inv.filter(it=>it.slot===equipFilter);
+        if(equipStronger) inv=inv.filter(it=>{ const cur=st.equip[it.slot]; return !cur||itemPower(it)>itemPower(cur); });
+        inv.sort((a,b)=> equipSort==="ilvl"? b.ilvl-a.ilvl||itemPower(b)-itemPower(a)
+          : equipSort==="rar"? b.rar-a.rar||itemPower(b)-itemPower(a)
+          : itemPower(b)-itemPower(a));
+        const strongerN=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return !cur||itemPower(it)>itemPower(cur); }).length;
+        body = `<div class="dgEquipTop">
+            <div><small>總戰力</small><b>⚔️ ${fmt(s.power)}</b></div>
+            <div><small>金幣</small><b>🪙 ${fmt(st.gold)}</b></div>
+            <div><small>背包</small><b>🎒 ${st.inv.length}/${INV_MAX}</b></div>
+          </div>
+          <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN} 件可換）`:""}</button>
+            <label class="dgAutoLab">自動分解<select id="dgAuto">
               <option value="-1" ${st.autoSalvage<0?"selected":""}>關閉</option>
               ${[0,1,2,3].map(i=>`<option value="${i}" ${st.autoSalvage===i?"selected":""}>${RAR[i].n}以下</option>`).join("")}
             </select></label></div>
-          <h4 class="dgH">🎒 背包 ${inv.length}／${INV_MAX}（戰力高到低，▲是比身上強）</h4>
-          ${inv.length?inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true})).join(""):`<p class="dgHint">背包空空的，回去放置打怪就會掉裝備 🗡️</p>`}`;
+          <h4 class="dgH">🐾 ${esc(myName())} 身上穿的（點部位看背包同部位）</h4>
+          <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
+            return `<button class="dgWorn ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
+              <span class="dgWornIcon">${sl.icon}</span><small>${sl.n}</small>
+              ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}・戰力 ${fmt(itemPower(it))}</em>`
+                  :`<b class="dgWornEmpty">還沒裝備</b><em>去背包挑一件</em>`}</button>`; }).join("")}</div>
+          ${equipFilter!=="all"&&st.equip[equipFilter]?`<p class="dgHint">目前穿著（可強化）：</p>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
+          <h4 class="dgH">🎒 背包</h4>
+          <div class="dgFilterRow">
+            <button data-slotfilter="all" class="${equipFilter==="all"?"on":""}">全部 ${st.inv.length}</button>
+            ${SLOTS.map(sl=>`<button data-slotfilter="${sl.k}" class="${equipFilter===sl.k?"on":""}">${sl.icon} ${sl.n}</button>`).join("")}
+          </div>
+          <div class="dgSortRow">
+            <label>排序 <select id="dgSort">
+              <option value="power" ${equipSort==="power"?"selected":""}>戰力高到低</option>
+              <option value="ilvl" ${equipSort==="ilvl"?"selected":""}>裝備等級高到低</option>
+              <option value="rar" ${equipSort==="rar"?"selected":""}>稀有度高到低</option>
+            </select></label>
+            <button id="dgStronger" class="${equipStronger?"on":""}">▲ 只看比身上強</button>
+          </div>
+          <p class="dgHint dgEquipCount">顯示 ${inv.length} 件${equipFilter!=="all"?"（"+SLOT_BY[equipFilter].n+"）":""}，▲▼ 是和身上同部位比戰力。</p>
+          ${inv.length?inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true})).join("")
+            :`<p class="dgHint">${st.inv.length?"這個篩選下沒有裝備，換個部位看看 🐾":"背包空空的，回去放置打怪就會掉裝備 🗡️"}</p>`}`;
       } else if(tab==="more"){
         const pts = st.paragon - st.alloc.atk - st.alloc.hp - st.alloc.spd;
         const row=(k,n,desc)=>`<div class="dgAlloc"><div><b>${n}</b><small>${desc}・已投入 ${st.alloc[k]}</small></div>
@@ -545,8 +681,8 @@ App.registerGame({
         }
         if(done && done.kills>0){
           lastReport=reportText(done, done.sec>600);
-          if(done.levels||done.paragon){ SFX.level&&SFX.level(); ctx.burst&&ctx.burst(); }
-          else if(done.items&&done.items.some(i=>i.rar>=3)){ SFX.level&&SFX.level(); }
+          if(done.levels||done.paragon){ ctx.burst&&ctx.burst(); } // 升等不要音效，只放視覺慶祝
+          else if(done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; render();
@@ -566,6 +702,14 @@ App.registerGame({
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         SFX.tap&&SFX.tap(); doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-slotfilter]").forEach(b=>b.addEventListener("click",()=>{
+        equipFilter=b.dataset.slotfilter; SFX.tap&&SFX.tap(); render();
+        const h=el.querySelector(".dgFilterRow"); if(h) h.scrollIntoView({block:"nearest"}); }));
+      const sortEl=el.querySelector("#dgSort");
+      if(sortEl)sortEl.addEventListener("change",()=>{ equipSort=sortEl.value; render(); });
+      const strongerEl=el.querySelector("#dgStronger");
+      if(strongerEl)strongerEl.addEventListener("click",()=>{ equipStronger=!equipStronger; SFX.tap&&SFX.tap(); render(); });
+      startWorldLoop();
       el.querySelectorAll("[data-equip]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.equip); if(i<0)return false;
           const it=cur.inv.splice(i,1)[0], old=cur.equip[it.slot]; cur.equip[it.slot]=it;
@@ -586,7 +730,7 @@ App.registerGame({
         SLOTS.forEach(sl=>{ let bi=-1,bp=cur.equip[sl.k]?itemPower(cur.equip[sl.k]):-1;
           cur.inv.forEach((it,i)=>{ if(it.slot===sl.k&&itemPower(it)>bp){bp=itemPower(it);bi=i;} });
           if(bi>=0){ const it=cur.inv.splice(bi,1)[0], old=cur.equip[sl.k]; cur.equip[sl.k]=it; if(old)cur.inv.push(old); } });
-      },"已穿上最強裝備 ✨"); SFX.level&&SFX.level(); });
+      },"已穿上最強裝備 ✨"); SFX.select&&SFX.select(); });
       const auto=el.querySelector("#dgAuto");
       if(auto)auto.addEventListener("change",async()=>{ await mutate(cur=>{ cur.autoSalvage=+auto.value; },
         +auto.value<0?"自動分解已關閉":`之後${RAR[+auto.value].n}以下自動分解`); });
@@ -601,7 +745,7 @@ App.registerGame({
         await mutate(cur=>{ seasonTouch(cur);
           if(cur.season.claimed[t.k]||seasonProgress(cur,t)<t.goal)return false;
           cur.season.claimed[t.k]=1; cur.season.pts+=t.pts; cur.gold+=t.gold; },
-          `賽季獎勵領取：${t.pts} 點＋${fmt(t.gold)} 金 🏆`); SFX.level&&SFX.level(); }));
+          `賽季獎勵領取：${t.pts} 點＋${fmt(t.gold)} 金 🏆`); SFX.coin&&SFX.coin(); }));
     }
     let off=null;
     function startGame(){
@@ -613,7 +757,7 @@ App.registerGame({
       }).catch(()=>{ loaded=true; render(); });
       every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850); // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 45000);  // 放置中每 45 秒結算一次
-      const vis=()=>{ if(document.hidden) settle("hide"); else settle("show"); };
+      const vis=()=>{ if(document.hidden) settle("hide"); else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
       later(()=>{},0);
       return ()=>document.removeEventListener("visibilitychange",vis);
@@ -626,11 +770,11 @@ App.registerGame({
       <input id="dgPw" type="password" placeholder="輸入密碼" autocomplete="off">
       <div class="err" id="dgPwErr"></div><button id="dgPwGo">進入狩獵 ⚔️</button></div></div>`;
     const tryPw = async () => { const v = el.querySelector("#dgPw").value;
-      if(await sha256(v) === LOCK_HASH){ SFX.level && SFX.level(); cleanup=startGame(); }
+      if(await sha256(v) === LOCK_HASH){ SFX.select && SFX.select(); cleanup=startGame(); }
       else { el.querySelector("#dgPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
     el.querySelector("#dgPwGo").addEventListener("click", tryPw);
     el.querySelector("#dgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
-    return ()=>{ alive=false; timers.forEach(clearTimeout); ivs.forEach(clearInterval);
+    return ()=>{ alive=false; if(rafId)cancelAnimationFrame(rafId); rafId=0; timers.forEach(clearTimeout); ivs.forEach(clearInterval);
       off&&off(); cleanup&&cleanup(); settle("leave"); };
   }
 });
