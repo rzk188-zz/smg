@@ -70,18 +70,19 @@ App.registerGame({
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ownedN = id => { const o=st.owned[id]; return o?Math.max(0,o.n|0):0; };
     const shinyN = id => { const o=st.owned[id]; return o?Math.max(0,o.shiny|0):0; };
+    const normalN = id => Math.max(0,ownedN(id)-shinyN(id)); // 一般卡與閃卡分開算數量（owned.n 是總數，扣掉閃卡才是一般卡）
     const gotKinds = () => CARDS.filter(c=>ownedN(c.id)>0).length;
     const shinyKinds = () => CARDS.filter(c=>shinyN(c.id)>0).length;
     const freeLeft = () => st.lastFree !== dayKey();
 
     function cardHtml(c, o){
-      o=o||{}; const n=ownedN(c.id), sh=shinyN(c.id), got=o.force||n>0, shiny=!!o.shiny;
+      o=o||{}; const n=ownedN(c.id), sh=shinyN(c.id), nm=normalN(c.id), got=o.force||n>0, shiny=!!o.shiny;
       return `<button type="button" class="cgCard rar${c.rar}${shiny?" holo":""}${got?"":" lock"}" data-card="${c.id}" data-shiny="${shiny?1:0}" style="--cgc:${RAR[c.rar].c};--cgbg:${RAR[c.rar].bg}" aria-label="${esc(c.name)}">
         ${shiny?`<span class="cgFoil"></span><span class="cgHolo"></span><span class="cgSparkle"></span><span class="cgSheen"></span><span class="cgGlare"></span>`:""}
         <span class="cgTop"><b>${c.rar}</b><i>${esc(c.series)}</i>${shiny?`<em>✨閃卡</em>`:(sh>0&&!o.reveal?`<em>✨×${sh}</em>`:"")}</span>
         <span class="cgCat">${got?ctx.sprite(c.cat,c.face,{hat:c.hat||undefined}):`<span class="cgQ">？</span>`}</span>
         <span class="cgName">${got?esc(c.name):"？？？"}</span>
-        <span class="cgFoot">${o.reveal?(o.isNew?`<b class="cgNew">NEW!</b>`:`已擁有 ×${n}`):(got?`擁有 ×${n}${sh?`・閃 ×${sh}`:""}`:"尚未抽到")}</span>
+        <span class="cgFoot">${o.reveal?(o.isNew?`<b class="cgNew">NEW!</b>`:`一般 ×${nm}${sh?`・閃 ×${sh}`:""}`):(got?`一般 ×${nm}${sh?`・閃 ×${sh}`:""}`:"尚未抽到")}</span>
       </button>`;
     }
     const RAR_ORDER={N:0,R:1,SR:2,SSR:3};
@@ -142,7 +143,7 @@ App.registerGame({
         <div class="cgStage" data-stage>
           <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
         </div>
-        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":""}<br>擁有 ×${ownedN(c.id)}${shinyN(c.id)?`・閃卡 ×${shinyN(c.id)}`:""}</span></div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":""}<br>一般卡 ×${normalN(c.id)}・閃卡 ×${shinyN(c.id)}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
