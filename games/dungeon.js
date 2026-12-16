@@ -1061,6 +1061,28 @@ const dungeonGame = {
       const flows=`<path class="dgAngelFlow f2" d="${orbit}"/><path class="dgAngelFlow f1" d="${bladeFlow}"/><path class="dgAngelFlow f3" d="M10 78 C34 88 72 82 94 44"/>`;
       return `<g aria-hidden="true">${flows}${streams}</g><image href="${ANGELCLAW_IMG}" x="7" y="0" width="86" height="100" preserveAspectRatio="xMidYMid meet"/><g aria-hidden="true"><path class="dgAngelFlow f1" d="M20 92 C40 66 62 42 90 20"/>${[0,1,2].map(i=>stream(bladeFlow,1.7,(-.21-i*.42).toFixed(2),2.3,cols[i%3])).join("")}${stars.slice(0,3).map(star).join("")}</g>`;
     }
+    // 天使聖爪揮動拖尾光弧（照使用者參考圖：寬幅月牙緞帶繞身掃過、多層冰藍光帶＋星塵、尾端漸淡）
+    function angelTrailSvg(){
+      const arc=(r,y)=>`M${170-r} ${y} A${r} ${r} 0 1 0 ${170+r} ${y}`;
+      const spark=[[52,96,5],[38,168,4],[66,238,5.5],[128,292,4],[214,294,5],[282,238,4.5],[304,164,5],[288,92,4],[96,272,3.4],[248,272,3.4]]
+        .map((d,i)=>`<path class="dgTrailSpark" style="animation-delay:${(i*.045).toFixed(3)}s" d="M${d[0]} ${d[1]-d[2]*2} Q${d[0]+d[2]*.35} ${d[1]-d[2]*.35} ${d[0]+d[2]*2} ${d[1]} Q${d[0]+d[2]*.35} ${d[1]+d[2]*.35} ${d[0]} ${d[1]+d[2]*2} Q${d[0]-d[2]*.35} ${d[1]+d[2]*.35} ${d[0]-d[2]*2} ${d[1]} Q${d[0]-d[2]*.35} ${d[1]-d[2]*.35} ${d[0]} ${d[1]-d[2]*2}Z" fill="${i%2?"#bfe9ff":"#ffffff"}"/>`).join("");
+      const dots=[[70,128,3.2],[48,205,2.6],[92,262,3],[170,306,2.8],[252,260,3.2],[296,202,2.6],[272,126,3],[120,288,2.4],[222,288,2.4]]
+        .map((d,i)=>`<circle class="dgTrailSpark" style="animation-delay:${(.03+i*.04).toFixed(3)}s" cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${i%2?"#7fd0ff":"#ffffff"}"/>`).join("");
+      return `<svg viewBox="0 0 340 340" aria-hidden="true"><defs>
+        <linearGradient id="dgAngelTrailG" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#38c8f0" stop-opacity="0"/><stop offset=".18" stop-color="#7fd0ff" stop-opacity=".75"/>
+          <stop offset=".5" stop-color="#ffffff"/><stop offset=".82" stop-color="#a8dcff" stop-opacity=".8"/>
+          <stop offset="1" stop-color="#38c8f0" stop-opacity="0"/></linearGradient>
+        <filter id="dgAngelTrailBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+        <g fill="none" stroke-linecap="round">
+          <path class="dgTrailPath t0" pathLength="100" d="${arc(126,74)}" stroke="url(#dgAngelTrailG)" stroke-width="66" opacity=".42" filter="url(#dgAngelTrailBlur)"/>
+          <path class="dgTrailPath t1" pathLength="100" d="${arc(126,74)}" stroke="url(#dgAngelTrailG)" stroke-width="44" opacity=".6"/>
+          <path class="dgTrailPath t2" pathLength="100" d="${arc(126,74)}" stroke="#eaf7ff" stroke-width="20" opacity=".95"/>
+          <path class="dgTrailPath t3" pathLength="100" d="${arc(104,92)}" stroke="url(#dgAngelTrailG)" stroke-width="11" opacity=".85"/>
+          <path class="dgTrailPath t4" pathLength="100" d="${arc(146,58)}" stroke="url(#dgAngelTrailG)" stroke-width="6" opacity=".65"/>
+          <path class="dgTrailPath t5" pathLength="100" d="${arc(88,108)}" stroke="#ffffff" stroke-width="4" opacity=".75"/>
+        </g>${spark}${dots}</svg>`;
+    }
     function weaponSvg(it, skinOpt){
       const skin = skinOpt || weaponSkinOf(st);
       const tier = it ? itemKind(it) : 0; // 造型永遠是這把武器本身，限定外觀也只給該武器本身
@@ -2338,9 +2360,10 @@ const dungeonGame = {
       later(()=>cat.classList.remove("swinging"),460);
       if(!skill) weaponSfx(crit); // 普攻依裝備武器種類播專屬聲；技能用各招專屬音效
       const wIt=st.equip.weapon;
-      const arc=spawnFx("","dgSwingArc"+(skill||ult?" big":crit?" crit":""),50+player.face*7,42);
+      const angelTrail=weaponSkinOf(st).theme==="angelclaw";
+      const arc=spawnFx(angelTrail?angelTrailSvg():"","dgSwingArc"+(angelTrail?" angelTrail":"")+(skill||ult?" big":crit?" crit":""),50+player.face*(angelTrail?4:7),angelTrail?44:42);
       if(arc){ arc.style.setProperty("--dgface",player.face);
-        arc.style.setProperty("--wgc", weaponSkinOf(st).theme==="angelclaw"?"#7fd0ff":ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
+        arc.style.setProperty("--wgc", angelTrail?"#7fd0ff":ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
       later(()=>{
         if(!alive) return;
         stage.style.setProperty("--skc", ult?"#ff2d55":sk.c);
@@ -2355,7 +2378,7 @@ const dungeonGame = {
           const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
           let dmg=Math.round(base*(ult?3.2:skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
           if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*4*skillCapOf(sk)))); // 技能單招上限，滿血怪不被秒
-          if(!skill&&!ult) spawnFx("", "dgSlash"+(crit?" crit":"")+(weaponSkinOf(st).theme==="angelclaw"?" angel":""), x, y); // 技能命中改 Canvas 屬性爆發（skillFxCast 內逐隻）
+          if(!skill&&!ult&&weaponSkinOf(st).theme!=="angelclaw") spawnFx("", "dgSlash"+(crit?" crit":""), x, y); // 天使聖爪改拖尾光弧，不再疊舊細環；技能命中改 Canvas 屬性爆發
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
           mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg*(ult?2:1);
