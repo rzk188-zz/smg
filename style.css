@@ -2550,7 +2550,10 @@ input,textarea,[contenteditable]{user-select:text;-webkit-user-select:text}
 .gsPad button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}.gsPad button.ok{background:var(--pink);color:var(--onPink);font-size:18px}
 .gsBtns{display:flex;gap:8px;justify-content:center}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-body:not(.admin) #nav [data-go=games]{display:none!important}
+body:not(.admin) #nav [data-go=games],body:not(.admin) #nav [data-go=nest]{display:none!important} /* 小窩主頁按鈕在遊戲左側（負責人畫面：後台｜小窩主頁｜遊戲） */
+#nav button{white-space:nowrap}
+body.admin #nav button{font-size:12.5px;gap:3px;padding:5px 2px}
+body.admin #nav .ni svg{width:19px;height:19px}
 .admGamesTip{font-size:13px;line-height:1.6}
 .waitWarn{margin-top:4px;font-size:13px;line-height:1.6;color:#b3264a}.waitWarn b{font-weight:400;text-decoration:underline}
 body[data-theme="night"] .waitWarn{color:#ff9db2}
@@ -7308,17 +7311,23 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgSkinTheme small{display:block;color:#8a6f4d;font-weight:700;font-size:10.5px;line-height:1.3;margin-top:2px}
 .dgSkinSoon{display:flex;gap:10px;align-items:center;background:#241a2e;border:2px dashed #6b4a8e;border-radius:14px;padding:12px;color:#cbb99a;font-size:13px;line-height:1.55;margin-bottom:14px}
 .dgSkinSoon b{flex:none;color:#ffd9a8}
+/* 天使聖爪粒子：白/冰藍星塵環繞劍身飄浮閃爍（背景不用黃光） */
+.dgAngelParticles{pointer-events:none}
+.dgAngelP{transform-box:fill-box;transform-origin:center;opacity:.85;filter:drop-shadow(0 0 3px #bfe9ff);animation:dgAngelParticle 2.8s ease-in-out infinite}
+.dgAngelStar{filter:drop-shadow(0 0 4px #dff4ff)}
+@keyframes dgAngelParticle{0%,100%{transform:translateY(2.5px) scale(.62) rotate(0deg);opacity:.28}45%{transform:translateY(-3px) scale(1.18) rotate(24deg);opacity:1}72%{transform:translateY(-1px) scale(.9) rotate(10deg);opacity:.72}}
+@media (prefers-reduced-motion:reduce){.dgAngelP{animation:none;opacity:.9}}
 .dgSkinLimiteds{display:grid;gap:8px;margin-bottom:8px}
-.dgSkinLimited{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;cursor:pointer;color:#fff3d6;background:radial-gradient(120% 140% at 18% 0%,#4a3a18,#171126 68%);border:2.5px solid #c9a24b;border-radius:16px;padding:10px 14px 10px 10px;box-shadow:0 0 0 2px #ffd76a33,0 6px 14px #0005}
-.dgSkinLimited.on{border-color:#ffe95a;box-shadow:0 0 18px #ffd76a88,0 6px 14px #0005}
+.dgSkinLimited{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;cursor:pointer;color:#eaf8ff;background:radial-gradient(120% 140% at 18% 0%,#274b73,#101827 68%);border:2.5px solid #9fd8ff;border-radius:16px;padding:10px 14px 10px 10px;box-shadow:0 0 0 2px #a8dcff33,0 6px 14px #0005}
+.dgSkinLimited.on{border-color:#dff4ff;box-shadow:0 0 18px #a8dcff88,0 6px 14px #0005}
 .dgSkinLimited:disabled{cursor:not-allowed}
 .dgSkinLimited:disabled:not(.on){opacity:.72}
-.dgSkinLimitedArt{flex:none;width:92px;height:92px;filter:drop-shadow(0 0 12px #ffd76a)}
+.dgSkinLimitedArt{flex:none;width:92px;height:92px;filter:drop-shadow(0 0 12px #a8dcff)}
 .dgSkinLimitedArt svg{width:100%;height:100%;display:block}
 .dgSkinLimitedInfo{min-width:0}
-.dgSkinLimitedInfo b{display:block;font-size:19px;color:#ffe9a8}
-.dgSkinLimitedInfo small{display:block;color:#d8c9ae;font-weight:700;font-size:12.5px;line-height:1.5;margin:2px 0 6px}
-.dgSkinLimitedInfo em{font-style:normal;display:inline-block;background:linear-gradient(180deg,#ffe95a,#e8b93e);color:#5a3a06;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:900}
+.dgSkinLimitedInfo b{display:block;font-size:19px;color:#eaf8ff}
+.dgSkinLimitedInfo small{display:block;color:#c7dff2;font-weight:700;font-size:12.5px;line-height:1.5;margin:2px 0 6px}
+.dgSkinLimitedInfo em{font-style:normal;display:inline-block;background:linear-gradient(180deg,#ffffff,#a8dcff);color:#174a6b;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:900}
 .dgSkinTheme:disabled,.dgSkinReset:disabled{opacity:.45;cursor:not-allowed}
 .dgBottomNav button{padding:4px 3px;font-size:11.5px}
 @media (max-width:420px){.dgSkinPreview{gap:9px;padding:10px}.dgSkinStage{width:128px;height:138px}.dgSkinCat{width:84px;height:84px;left:10px}.dgSkinWeapon{width:92px;height:92px}.dgSkinInfo>b{font-size:18px}}
