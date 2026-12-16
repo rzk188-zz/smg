@@ -611,11 +611,11 @@ const dungeonGame = {
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
     const DG_OLD_KEY="dungeon:"+DG_UID;
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
-    // ===== 影片風格音效（密集多層打擊，不取樣影片音檔）=====
-    // 參考影片的聽感不是單一真實錄音，而是放置 RPG 的高密度分層：每下都有
-    // 銳利斬擊瞬態＋金屬鳴響＋低頻重擊，技能再疊魔法閃爍尾音與大殘響，
-    // 整體壓縮得很滿、攻擊間隔短。以下用噪聲/濾波/共振合成同類層次，
-    // 不用方波音階，也不直接使用影片的聲音。升等不播音效（維持原定案）。
+    // ===== D 日系動漫音效（使用者選定劍 D 試聽風格，套用到全部武器與技能）=====
+    // D 的配方：明亮高頻破風＋上揚「鏘」聲（sweep 5200→9200）＋亮金屬鳴響
+    // ＋高音閃爍尾音（6600/8800/11800 上揚），殘響輕、乾淨俐落。
+    // 每把武器/每招技能保留自己的材質與節奏，但全部換成這個明亮動漫層次。
+    // 升等不播音效（維持原定案）。
     let dgAC=null, dgMaster=null, dgWet=null, dgNoise={};
     function dgAudio(){
       if(!alive || (SFX && SFX.on===false)) return null;
@@ -725,6 +725,28 @@ const dungeonGame = {
     function dgWhoosh(dur,vol,delay,f0,f1,q){
       dgN({kind:"pink",dur,delay,vol,bp:f0,bpTo:f1,q:q||1.15,lp:7500,attack:dur*.32});
     }
+    // D 風格上揚「鏘」聲：正弦掃頻（動漫拔劍/斬擊的標誌聲）
+    function dgSweep(f0,f1,dur,vol,delay,pan){
+      const c=dgAudio(); if(!c) return;
+      const t=c.currentTime+(delay||0), osc=c.createOscillator(), g=c.createGain();
+      osc.type="sine"; osc.frequency.setValueAtTime(f0*dgRnd(.99,1.01),t);
+      osc.frequency.exponentialRampToValueAtTime(f1,t+dur);
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+.015);
+      g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      let out=g;
+      if(pan && c.createStereoPanner){ const pn=c.createStereoPanner(); pn.pan.value=pan; g.connect(pn); out=pn; }
+      osc.connect(g); out.connect(dgMaster); out.connect(dgWet);
+      osc.start(t); osc.stop(t+dur+.05);
+    }
+    // D 風格閃爍尾音：一串上揚高音小掃頻
+    function dgSparkle(vol,delay,base,n,step,pan){
+      const b=base||6600, cnt=n||3, st=step||.07;
+      for(let j=0;j<cnt;j++){ const f=b*Math.pow(1.33,j);
+        dgSweep(f,f*1.4,.35,vol,(delay||0)+j*st,(pan||0)*(1-j*.3)); }
+    }
+    // 命中重擊（擊殺/技能高潮用）：低頻悶響，不蓋掉明亮層
+    function dgImpact(delay,vol,f){ dgThump(vol,delay,f||70); }
     // 碎裂/噼啪：一串隨機小爆點（冰裂、火星、碎石、毒泡）
     function dgCrackles(n,delay,spread,vol,hp,lp){
       for(let i=0;i<n;i++) dgN({kind:"white",dur:dgRnd(.02,.06),
@@ -770,117 +792,136 @@ const dungeonGame = {
       if(!alive) return;
       const now=Date.now(); if(now-lastSwingSfx<88) return; lastSwingSfx=now;
       const it=st.equip.weapon, kind=it?itemKind(it):-1;
-      const bright=it&&it.rar>=3?1.18:1, hit=crit?1.35:1;
+      const bright=it&&it.rar>=3?1.18:1, hit=crit?1.3:1;
       try{
         switch(kind){
-          case 0: // 短爪刃：輕刃快速破風＋切入悶響＋薄鋼餘音
-            dgWhoosh(.17,.34,0,3000,750,1.3);
-            dgN({kind:"pink",dur:.10,delay:.10,vol:.20,lp:1600,lpTo:420});
-            dgMetal(2250*bright,.13*hit,.11,.42); dgThump(.30*hit,.11,86); break;
-          case 1: // 獵手弓：弓弦釋放＋箭矢破空＋遠處命中木肉悶響
-            dgN({kind:"white",dur:.045,vol:.26,hp:1400,lp:7000});
-            dgP(172,.20,.20,0,900); dgP(345,.12,.09,.01,1600);
-            dgWhoosh(.34,.20,.05,950,2500,2.0);
-            dgWood(.34*hit,.40,480); dgThump(.34*hit,.40,80); break;
-          case 2: // 星塵法杖：木杖揮動＋水晶共振（疏落泛音，非琶音）＋空氣擾動
-            dgWhoosh(.30,.20,0,1100,420,1.0);
-            dgMetal(1380*bright,.16*hit,.14,.95);
-            dgMetal(2070*bright,.08,.30,.7);
-            dgN({kind:"pink",dur:.55,delay:.12,vol:.10,bp:620,bpTo:240,q:.8,attack:.16});
-            dgThump(.22*hit,.30,72); break;
-          case 3: // 月牙鐮：長柄大弧破風，低而寬＋刃口鋼鳴
-            dgWhoosh(.52,.42,0,1550,320,1.05);
-            dgMetal(940*bright,.15*hit,.34,.75);
-            dgN({kind:"pink",dur:.20,delay:.34,vol:.20,lp:1300,lpTo:360});
-            dgThump(.36*hit,.36,76); break;
-          case 4: // 雷霆錘：沉重破風＋砸地爆炸感＋石裂碎屑＋低金屬共振
-            dgWhoosh(.34,.34,0,620,170,.9);
-            dgBoom(.58*hit,.26,.85);
-            dgMetal(610*bright,.20,.27,1.0);
-            dgCrackles(6,.34,.4,.16,600,3800); break;
-          case 5: // 影爪匕首：極短促破風＋布料撕裂感＋輕金屬點
-            dgWhoosh(.115,.26,0,3600,1150,1.5);
-            dgN({kind:"white",dur:.09,delay:.07,vol:.13,hp:900,lp:5200});
-            dgMetal(2650*bright,.09*hit,.08,.30); dgThump(.22*hit,.08,90); break;
-          default: // 新手木劍：木頭破風＋敲擊悶響
-            dgWhoosh(.20,.26,0,1250,430,1.0);
-            dgWood(.40*hit,.13,610); dgThump(.26*hit,.13,84); break;
+          case 0: // 短爪刃＝劍 D 原版：明亮破風＋上揚鏘＋亮金屬＋閃爍尾音
+            dgN({kind:"white",dur:.32,vol:.34,lp:14000,bp:3200,bpTo:9000,q:.9,attack:.10});
+            dgSweep(5200,9200,.45,.20*hit,.05);
+            dgMetal(3400*bright,.16*hit,.18,.7);
+            dgSparkle(.10*hit,.20,6600,3,.07); break;
+          case 1: // 獵手弓：弓弦彈響＋箭矢破空上揚鏘＋亮命中
+            dgSweep(880,340,.28,.20*hit,0);
+            dgN({kind:"white",dur:.42,delay:.06,vol:.30,lp:15000,bp:4200,bpTo:11000,q:1.0,attack:.16});
+            dgSweep(4600,9800,.5,.17*hit,.10);
+            dgMetal(3800*bright,.14*hit,.42,.6);
+            dgSparkle(.10*hit,.44,6600,3,.07); break;
+          case 2: // 星塵法杖：水晶亮鳴＋閃爍瀑布
+            dgWhoosh(.40,.18,0,1600,6500,1.0);
+            dgSweep(6000,10800,.55,.18*hit,.05);
+            dgMetal(2600*bright,.16*hit,.20,1.0);
+            dgSparkle(.10*hit,.22,5800,5,.09); break;
+          case 3: // 月牙鐮：大弧明亮破風＋長鏘＋亮鋼鳴
+            dgN({kind:"white",dur:.55,vol:.38,lp:14000,bp:2400,bpTo:8000,q:.9,attack:.18});
+            dgSweep(4200,8200,.6,.19*hit,.06);
+            dgMetal(2400*bright,.16*hit,.34,.85);
+            dgThump(.18*hit,.34,80);
+            dgSparkle(.10*hit,.38,6000,3,.07); break;
+          case 4: // 雷霆錘：沉重破風＋亮金屬砸擊＋電火花閃爍
+            dgWhoosh(.42,.30,0,900,5200,.95);
+            dgSweep(3400,6600,.4,.13*hit,.05);
+            dgMetal(1500*bright,.22*hit,.30,.9);
+            dgThump(.38*hit,.30,66);
+            dgCrackles(7,.30,.45,.14,3500,15000);
+            dgSparkle(.08*hit,.36,6200,3,.07); break;
+          case 5: // 影爪匕首：三下超快明亮連刺，每下都鏘
+            for(let j=0;j<3;j++){
+              dgN({kind:"white",dur:.20,delay:j*.13,vol:.28,lp:15000,bp:5200,bpTo:11000,q:1.0,attack:.05});
+              dgSweep(6200+j*700,10200+j*700,.3,.14*hit,.03+j*.13);
+              dgMetal((4200+j*400)*bright,.11*hit,.11+j*.13,.45);
+            }
+            dgSparkle(.10*hit,.42,7600,3,.05); break;
+          default: // 新手木劍：木頭敲擊＋小鏘＋小閃爍
+            dgWhoosh(.30,.24,0,1500,6000,1.0);
+            dgSweep(3000,5200,.35,.12*hit,.04);
+            dgWood(.38*hit,.17,610);
+            dgSparkle(.07*hit,.22,5200,2,.07); break;
         }
-        // 不再每下疊同一層斬擊/重擊/閃爍：那層比武器專屬聲大，聽起來每把都一樣。
-        // 只留上面各武器自己的材質聲；暴擊只多一記該武器音高的金屬鳴。
-        if(crit) dgMetal([3000,1900,2400,1500,820,3400,1100][kind<0?6:kind]*bright,.16,.10,.6);
+        if(crit) dgSparkle(.12,.12,8200,3,.06);
       }catch(e){}
     }
-    // 12 招技能：自然現象本身的聲音（火/冰/雷/風/岩/水/鐘），不用蓄力電子音與合唱墊。
-    // S 級只是規模更大、殘響更久，不變成更「電玩」。
+    // 12 招技能（D 日系動漫風）：蓄力閃爍上升＋各招元素聲（明亮版）＋亮金屬爆發＋閃爍尾音。
+    // S 級規模最大、閃爍最多；每招元素與節奏不同，不會聽起來都一樣。
     function skillSfx(sk){
       if(!alive) return;
-      const pw=sk.g==="S"?1.28:sk.g==="A"?1.08:.90;
+      const pw=sk.g==="S"?1.28:sk.g==="A"?1.08:.92;
       try{
-        // 技能開場：魔法掃頻＋閃爍聚能（影片式，不是電子蓄力音階）
-        dgN({kind:"pink",dur:.30,vol:.16*pw,bp:650,bpTo:4200,q:1.25,lp:9000,attack:.16});
+        // 蓄力：上揚掃頻＋閃爍聚能（D 風格開場）
+        dgSweep(2400,7200,.4,.11*pw,0);
+        dgSparkle(.07*pw,.05,5200,3,.08);
+        const B=.30; // 爆發點
         switch(sk.fx){
-          case "spin": // 旋風：風壓一圈圈掃過＋碎屑
-            [0,.16,.30,.42].forEach((d,i)=>dgWhoosh(.30,.30*pw,d,900+i*260,2400-i*200,1.5));
-            dgCrackles(6,.25,.5,.10*pw,900,6000); dgThump(.30*pw,.48,76); break;
-          case "fire": // 烈焰：點火呼嘯＋火焰低吼＋餘燼噼啪
-            dgWhoosh(.42,.36*pw,0,480,1500,.85);
-            dgN({kind:"brown",dur:1.05,delay:.10,vol:.62*pw,lp:780,lpTo:190,attack:.14});
-            dgN({kind:"pink",dur:.85,delay:.12,vol:.30*pw,lp:2400,lpTo:520,attack:.10});
-            dgCrackles(16,.25,.95,.17*pw,1600,8500); break;
-          case "frost": // 霜凍：冰層受力呻吟＋連續脆裂＋碎冰落地
-            dgN({kind:"pink",dur:.65,vol:.20*pw,bp:340,bpTo:130,q:2.4,attack:.20});
-            dgCrackles(14,.08,.65,.24*pw,2600,12000);
-            dgMetal(1760,.10*pw,.42,.8);
-            dgCrackles(8,.55,.5,.13*pw,3200,12000); break;
-          case "poison": // 毒霧：液體潑灑＋氣泡＋腐蝕嘶聲
-            dgN({kind:"pink",dur:.55,vol:.34*pw,lp:1500,lpTo:380,attack:.05});
-            for(let i=0;i<9;i++){ const d=.08+Math.random()*.65;
-              dgN({kind:"pink",dur:.07,delay:d,vol:.16*pw,bp:dgRnd(280,620),q:3,lp:1400}); }
-            dgN({kind:"white",dur:.85,delay:.30,vol:.13*pw,hp:2400,lp:8200,attack:.22}); break;
-          case "bolt": // 雷霆：近距離落雷脆裂＋長雷聲隆隆（不用電流滋滋）
-            dgN({kind:"white",dur:.14,vol:.72*pw,hp:700,lp:12000});
-            dgN({kind:"pink",dur:.42,vol:.52*pw,lp:4200,lpTo:500});
-            dgN({kind:"brown",dur:1.7,delay:.06,vol:.72*pw,lp:520,lpTo:58,attack:.03});
-            dgCrackles(5,.5,1.0,.10*pw,500,3000); break;
-          case "moon": // 月牙斬：一道大刃破風＋鋼鳴，乾淨俐落
-            dgWhoosh(.58,.46*pw,0,2400,360,1.25);
-            dgMetal(1180,.17*pw,.36,1.0);
-            dgThump(.34*pw,.38,74); break;
-          case "meteor": // 星隕：墜落呼嘯由遠而近＋砸地爆炸＋碎石雨
-            dgWhoosh(.72,.40*pw,0,2900,240,1.7);
-            dgBoom(.88*pw,.66,1.35);
-            dgCrackles(12,.88,.9,.15*pw,650,4200); break;
-          case "holy": // 聖光：青銅大鐘一擊＋空氣緩緩擴散（不用聖歌音階）
-            dgMetal(342,.42*pw,0,2.2);
-            dgMetal(514,.14*pw,.02,1.5);
-            dgN({kind:"pink",dur:1.15,delay:.05,vol:.13*pw,bp:520,bpTo:190,q:.75,attack:.30}); break;
-          case "shadow": // 影分身：三道短促破風從不同位置切過＋落地悶響
-            [0,.15,.30].forEach((d,i)=>{
-              dgN({kind:"pink",dur:.16,delay:d,vol:.34*pw,bp:3100-i*350,bpTo:800,q:1.45,
-                lp:8000,attack:.045,pan:[-.55,.5,0][i]});
-              dgMetal(2400-i*260,.08*pw,d+.09,.35); });
-            dgThump(.38*pw,.44,72); break;
-          case "quake": // 地裂：深層隆隆＋岩層斷裂＋碎石崩落
-            dgN({kind:"brown",dur:1.65,vol:.82*pw,lp:360,lpTo:52,attack:.10});
-            dgCrackles(10,.12,.8,.22*pw,420,3400);
-            dgThump(.62*pw,.22,58);
-            dgCrackles(12,.75,1.0,.16*pw,550,3800); break;
-          case "tornado": // 龍捲：風壓盤旋升降＋碎屑被捲起
-            dgN({kind:"pink",dur:1.25,vol:.48*pw,bp:420,bpTo:1650,q:1.15,lp:5200,attack:.32});
-            dgN({kind:"pink",dur:1.0,delay:.45,vol:.36*pw,bp:1700,bpTo:380,q:1.1,lp:4600,attack:.25});
-            dgN({kind:"brown",dur:1.2,delay:.1,vol:.34*pw,lp:420,lpTo:110,attack:.3});
-            dgCrackles(9,.4,.9,.11*pw,800,5600); break;
-          case "judge": // 終焉審判：巨鐘壓頂＋天罰爆炸＋長殘響
-            dgMetal(196,.50*pw,0,2.6);
-            dgMetal(294,.18*pw,.03,1.8);
-            dgWhoosh(.55,.30*pw,.34,2100,300,1.4);
-            dgBoom(.92*pw,.82,1.5); break;
-          default: dgBoom(.55*pw,0,.9);
+          case "spin": // 肉球旋風：四圈明亮破風左右掃＋鏘
+            [0,.14,.28,.42].forEach((d,i)=>{
+              dgN({kind:"white",dur:.30,delay:B+d,vol:.30*pw,lp:14000,bp:3600,bpTo:9500,q:1.0,attack:.08,pan:[-.7,.7,-.4,.4][i]});
+              dgSweep(5200+i*600,9000+i*600,.3,.13*pw,B+d+.03,[-.7,.7,-.4,.4][i]); });
+            dgMetal(3400,.16*pw,B+.55,.7); dgSparkle(.10*pw,B+.58,6600,3,.07); break;
+          case "fire": // 烈焰爪：火焰低吼（亮版）＋餘燼閃爍
+            dgWhoosh(.45,.30*pw,B,1400,8000,.95);
+            dgN({kind:"brown",dur:.9,delay:B+.05,vol:.42*pw,lp:1100,lpTo:260,attack:.12});
+            dgCrackles(14,B+.15,.8,.15*pw,2500,12000);
+            dgMetal(2900,.14*pw,B+.25,.7); dgSparkle(.10*pw,B+.30,6200,4,.07); break;
+          case "frost": // 霜凍爪：冰晶脆裂＋最高亮鳴＋下墜閃爍
+            dgN({kind:"white",dur:.4,delay:B,vol:.26*pw,lp:15000,bp:5200,bpTo:11000,q:1.0,attack:.10});
+            dgCrackles(14,B+.10,.7,.20*pw,4500,16000);
+            dgMetal(4200,.16*pw,B+.20,1.0);
+            [9800,8200,6800].forEach((f,j)=>dgSweep(f,f*.8,.45,.08*pw,B+.25+j*.09)); break;
+          case "poison": // 毒霧爆：毒泡啵啵上揚＋嘶聲＋小閃爍
+            dgWhoosh(.5,.26*pw,B,1100,6000,.95);
+            for(let j=0;j<7;j++){ const f=700*Math.pow(1.35,j);
+              dgSweep(f,f*1.8,.16,.11*pw,B+.05+j*.09,j%2?-.5:.5); }
+            dgCrackles(6,B+.2,.6,.10*pw,3000,11000);
+            dgMetal(3100,.12*pw,B+.5,.6); dgSparkle(.07*pw,B+.55,5600,3,.07); break;
+          case "bolt": // 雷霆爪：落雷下劈掃頻＋電火花＋亮鳴
+            dgCrackles(16,B,.7,.22*pw,2500,16000);
+            dgSweep(9000,1800,.35,.16*pw,B+.02);
+            dgMetal(3600,.17*pw,B+.12,.8);
+            dgThump(.30*pw,B+.12,70);
+            dgSparkle(.10*pw,B+.20,7000,4,.06); break;
+          case "moon": // 月牙斬：一道大鏘橫掃
+            dgN({kind:"white",dur:.6,delay:B,vol:.38*pw,lp:15000,bp:3000,bpTo:10000,q:.95,attack:.18});
+            dgSweep(4600,9400,.65,.20*pw,B+.06);
+            dgMetal(3000,.17*pw,B+.42,.9);
+            dgSparkle(.10*pw,B+.46,6400,4,.07); break;
+          case "meteor": // 星隕擊：墜落呼嘯下墜＋砸擊＋星塵閃爍雨
+            dgSweep(9800,1400,.65,.15*pw,B);
+            dgWhoosh(.65,.28*pw,B,2600,9000,1.1);
+            dgThump(.44*pw,B+.62,62);
+            dgMetal(2600,.16*pw,B+.62,.9);
+            dgCrackles(10,B+.65,.7,.13*pw,2000,10000);
+            dgSparkle(.10*pw,B+.70,6600,5,.07); break;
+          case "holy": // 聖光治癒：亮鐘雙鳴＋閃爍瀑布
+            dgMetal(1568,.20*pw,B+.05,1.3);
+            dgMetal(2352,.13*pw,B+.08,1.1);
+            dgWhoosh(.8,.14*pw,B+.05,1800,7000,.85);
+            dgSparkle(.10*pw,B+.10,5200,6,.10); break;
+          case "shadow": // 影分身斬：三道分身鏘聲左右切
+            [-.7,.7,0].forEach((pan,j)=>{
+              dgN({kind:"white",dur:.24,delay:B+j*.16,vol:.30*pw,lp:15000,bp:5600,bpTo:11500,q:1.0,attack:.05,pan});
+              dgSweep(6600+j*500,10600+j*500,.32,.14*pw,B+j*.16+.03,pan);
+              dgMetal(4400-j*300,.13*pw,B+j*.16+.12,.5); });
+            dgSparkle(.10*pw,B+.55,7600,3,.05); break;
+          case "quake": // 地裂震：深層重擊＋岩裂＋亮鳴收尾
+            dgThump(.50*pw,B+.10,56);
+            dgN({kind:"brown",dur:1.0,delay:B+.10,vol:.44*pw,lp:700,lpTo:90,attack:.05});
+            dgCrackles(12,B+.15,.85,.17*pw,1200,8000);
+            dgMetal(1900,.15*pw,B+.15,.8);
+            dgSparkle(.07*pw,B+.40,5400,3,.07); break;
+          case "tornado": // 龍捲風暴：盤旋破風＋鏘聲螺旋上升
+            for(let j=0;j<5;j++){ const pan=Math.sin(j*1.4)*.75;
+              dgN({kind:"white",dur:.42,delay:B+j*.16,vol:.30*pw,lp:14000,bp:3200+j*600,bpTo:10000,q:1.0,attack:.12,pan});
+              dgSweep(4800+j*700,9200+j*700,.35,.11*pw,B+j*.16+.04,pan); }
+            dgMetal(3200,.16*pw,B+.75,.8); dgSparkle(.10*pw,B+.78,6600,3,.07); break;
+          case "judge": // 終焉審判：亮巨鐘＋X 雙斬鏘＋大爆發閃爍
+            dgMetal(1175,.22*pw,B+.05,1.4);
+            [-.6,.6].forEach((pan,j)=>{
+              dgN({kind:"white",dur:.4,delay:B+.25+j*.14,vol:.34*pw,lp:15000,bp:3800,bpTo:10500,q:.95,attack:.10,pan});
+              dgSweep(5600,10200,.45,.17*pw,B+.30+j*.14,pan); });
+            dgThump(.46*pw,B+.65,58);
+            dgMetal(2800,.18*pw,B+.65,1.0);
+            dgSparkle(.11*pw,B+.70,6000,6,.07); break;
+          default: dgMetal(3200,.16*pw,B,.8); dgSparkle(.10*pw,B+.05,6600,3,.07);
         }
-        // 技能高潮與尾音：多數招式在 .35~.8 秒爆發，補重擊＋斬擊＋閃爍殘響
-        const climax={spin:.48,fire:.28,frost:.42,poison:.35,bolt:.08,moon:.37,meteor:.68,holy:.12,shadow:.44,quake:.30,tornado:.55,judge:.84}[sk.fx]||.35;
-        dgImpact(climax,.34*pw,sk.g==="S"?52:62); // 高潮只補低頻命中，不疊通用斬擊/閃爍
       }catch(e){}
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
