@@ -59,7 +59,7 @@ const titleMetric = (st,m)=> m==="lv"?(st.lv||1) : m==="stage"?(st.maxStage||st.
   : m==="loot"?(st.loot||0) : m==="salvage"?(st.salvage||0) : m==="summons"?(st.summons||0)
   : m==="train"?(st.trainCount||0) : m==="gold"?(st.gold||0) : 0;
 const TITLE_METRIC_N = {lv:"等級達到",stage:"通關關卡",kills:"累計擊殺怪物",loot:"拾取裝備",salvage:"累計分解裝備",summons:"技能召喚",train:"訓練次數",gold:"持有金幣"};
-// [key, 名稱, 稀有度, 指標, 目標, 效果 atk/hp]；擁有效果全部累計（稀有10%/英雄20%/傳說30%/神話40%）
+// [key, 名稱, 稀有度, 指標, 目標, 效果 atk/hp]；效果不累計，裝備中的稱號才有效（稀有10%/英雄20%/傳說30%/神話40%）
 const PROFILE_TITLES = [
   ["novice","新手","rare","lv",1,"atk"],["traveler","旅人","rare","stage",20,"hp"],
   ["hunter","獵人","rare","kills",1000,"atk"],["collector","收藏家","rare","loot",50,"hp"],
@@ -82,9 +82,10 @@ const PROFILE_TITLES = [
   req:`${TITLE_METRIC_N[m]} ${need.toLocaleString()}`, ok:st=>titleMetric(st||{},m)>=need}));
 const PROFILE_TITLE_BY = Object.fromEntries(PROFILE_TITLES.map(t=>[t.k,t]));
 const TITLE_ALIAS = {tower10:"traveler",tower20:"traveler",lv10:"famous",lv20:"supernova",lv30:"supernova",lv40:"veteran",lv50:"fallen",lv60:"demonhunter",kill1000:"hunter",kill10000:"ghost",salvage100:"sturdy",summon100:"persistent"};
-function titleBonus(st){ let atk=0,hp=0,got=0;
-  PROFILE_TITLES.forEach(t=>{ if(t.ok(st)){ got++; if(t.eff==="atk")atk+=t.pct; else hp+=t.pct; } });
-  return {atk,hp,got,total:PROFILE_TITLES.length}; }
+function titleBonus(st){ let got=0;
+  PROFILE_TITLES.forEach(t=>{ if(t.ok(st)) got++; });
+  const eq=profileTitleOf(st); // 稱號效果不要累計：只有裝備中的稱號有效
+  return {atk:eq.eff==="atk"?eq.pct:0, hp:eq.eff==="hp"?eq.pct:0, got, total:PROFILE_TITLES.length}; }
 // 邊框（照參考圖格子）：基本邊框預設，其餘依進度解鎖；icon 是邊框角落裝飾
 const AVATAR_FRAMES = [
   {k:"basic", n:"基本邊框", desc:"最基本且整潔的邊框", icon:"", req:"預設邊框", ok:()=>true},
@@ -429,7 +430,7 @@ function statsOf(st){
       else if(k==="critd")critd+=v; else if(k==="spd")spd+=v; else if(k==="gold")gold+=v;
       else if(k==="exp")exp+=v; else if(k==="luck")luck+=v; }); }); // 經驗詞綴只加經驗，不加金幣
   const tb=trainBonus(st); // 訓練加成：攻擊/體力 %、命中轉攻擊、攻速/暴擊/暴傷/金幣/幸運直接加
-  const titleB=titleBonus(st); // 稱號擁有效果累計：稀有10%/英雄20%/傳說30%/神話40% 攻擊或體力
+  const titleB=titleBonus(st); // 稱號效果不累計：裝備中的稱號才有效（稀有10%/英雄20%/傳說30%/神話40% 攻擊或體力）
   atk*=1+tb.atk/100+tb.hit*.0005+titleB.atk/100; hp*=1+tb.hp/100+titleB.hp/100;
   crit+=tb.crit; critd+=tb.critd; spd+=tb.spd; gold+=tb.gold; luck+=tb.luck;
   crit = Math.min(75,crit);
@@ -579,7 +580,7 @@ const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" st
 window.DungeonArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
 
 const dungeonGame = {
-  id:"dungeon", added:"2026-12-16", name:"喵喵地牢", desc:"自己的貓自動狩獵刷裝備，等級越高裝備越好", solo:true,
+  id:"dungeon", added:"2026-12-16", name:"喵喵地牢", desc:"自己的貓自動戰鬥刷裝備，等級越高裝備越好", solo:true,
   icon:()=>ICON,
   unmount(){ if(this._stop){ const f=this._stop; this._stop=null; f(); } },
   mount(el, ctx){
@@ -1094,7 +1095,9 @@ const dungeonGame = {
       el.querySelectorAll('[data-rt="ticketsfull"]').forEach(n=>n.innerHTML=
         "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/150))+"</b>");
       el.querySelectorAll('[data-rt="lv"]').forEach(n=>n.textContent=
-        `狩獵 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`);
+        `戰鬥 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`);
+      el.querySelectorAll('[data-rt="bgstage"]').forEach(n=>n.textContent=
+        `⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}`);
       el.querySelectorAll('[data-rt="exphead"]').forEach(n=>n.innerHTML=expLinesHtml(d.lv,d.exp));
       el.querySelectorAll('[data-rt="expbar"]').forEach(n=>n.style.width=
         (d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%");
@@ -1158,10 +1161,10 @@ const dungeonGame = {
           <div class="dgProfileCard edit">${closeBtn}
             <div class="dgEditHead">&lt;當前稱號&gt;</div>
             <div class="dgEditCur"><b style="color:${title.c}">${esc(title.n)}</b><small>${esc(title.req)}</small></div>
-            <div class="dgEditBar"><span>${got} / ${list.length}</span><b>擁有效果</b></div>
-            <p class="dgEditFx">稱號效果全部累計：⚔️ 攻擊力 +${tb.atk}%・❤️ 體力 +${tb.hp}%（已擁有 ${tb.got}/${tb.total}）</p>
+            <div class="dgEditBar"><span>${got} / ${list.length}</span><b>裝備效果</b></div>
+            <p class="dgEditFx">裝備中稱號效果：⚔️ 攻擊力 +${tb.atk}%・❤️ 體力 +${tb.hp}%（已擁有 ${tb.got}/${tb.total}，裝備才有效）</p>
             <div class="dgTitleList">${rows}</div>
-            <button type="button" class="dgInfoEdit small" data-profile-fx>查看累計能力值</button>
+            <button type="button" class="dgInfoEdit small" data-profile-fx>查看能力值</button>
             <div class="dgRarTabs">${TITLE_RAR.map(r=>`<button type="button" class="${r.k===rar.k?"on":""}" data-profile-rar="${r.k}" style="--pc:${r.c}">${r.n}</button>`).join("")}</div>
             ${bottomTabs}
           </div></div>`;
@@ -1605,8 +1608,8 @@ const dungeonGame = {
       const epoch=waveEpoch;
       spawnFx(`🌊 第${waveNo+1}波來了！`,"dgSkillTxt",50,16);
       later(()=>{ if(epoch!==waveEpoch) return; wavePending=false;
-        if(alive && tab==="battle" && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave();
-          if(stagePick) refreshMobDom(); else render(); } }, delay==null?650:delay); // 選關背景戰鬥不暫停：照常出下一波
+        if(alive && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave(); // 其他介面也持續戰鬥：照常出下一波
+          if(stagePick) refreshMobDom(); else if(tab==="battle") render(); else paintHudGain(); } }, delay==null?650:delay);
     }
     function ensureWorld(){
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
@@ -1614,7 +1617,7 @@ const dungeonGame = {
     // 本關需求殺完：前往下一關挑戰；下一關打不贏會死亡、從那一關重新挑戰
     async function quotaDone(){
       // 選關背景戰鬥不暫停：打完照常進下一關（傳送動畫延後到關閉選關才播，不蓋住選關畫面）
-      if(quotaAdvancing || tab!=="battle") return;
+      if(quotaAdvancing) return; // 其他介面持續戰鬥：打完照常進下一關
       quotaAdvancing=true; manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
       const from=st.stage;
       showStageAnim(from,from+1,false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
@@ -1628,8 +1631,9 @@ const dungeonGame = {
           cur.tickets=(cur.tickets|0)+2;
         }
         cur.stage=from+1; cur.stageKills=0; cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
-        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }, null, stagePick?{soft:true}:undefined);
-      if(stagePick){ ensureWorld(); refreshMobDom(); } // 背景已進下一關，塔樓不重繪不跳
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }, null, (stagePick||tab!=="battle")?{soft:true}:undefined);
+      ensureWorld(); // 背景已進下一關就直接出新關的怪，其他介面繼續打
+      if(stagePick) refreshMobDom(); else if(tab!=="battle") paintHudGain();
       quotaAdvancing=false;
     }
     function screenPos(wx,wy){ // 世界座標→畫面百分比（依鏡頭位置）
@@ -1847,10 +1851,78 @@ const dungeonGame = {
       }, skill||ult?200:150);
     }
 
+    // 其他介面持續戰鬥：切到裝備/外觀/召喚/圖鑑/任務/升級時，貓照常在背景打怪，
+    // 擊殺/金幣/經驗/關卡照常推進（標頭即時顯示），回戰鬥頁接著同一波打，不會卡住。
+    // 輕量計算（每 850ms 一擊，跟戰鬥頁同節奏），不跑場景動畫、不播音效，操作其他介面不卡。
+    function bgBattleTick(){
+      if(!alive || tab==="battle" || document.hidden || !loaded || stageAnim) return;
+      ensureWorld();
+      const now=Date.now(), s2=statsOf(st), maxHp=s2.hp, dt=.85;
+      if(playerHp==null || playerHp>maxHp) playerHp=maxHp;
+      if(deadUntil){ if(now>=deadUntil){ deadUntil=0; playerHp=maxHp; paintHudGain(); } return; }
+      if(stageSpawnCap>0 && stageVisualKills<stageSpawnCap && !mobsW.some(m=>!m.dead)) scheduleNextWave(200);
+      if(stageSpawnCap===0 && capStage===st.stage && !quotaAdvancing){ quotaDone(); return; }
+      let aliveMobs=mobsW.filter(m=>!m.dead);
+      if(aliveMobs.length){
+        let nearest=null, nd=1e9;
+        aliveMobs.forEach(m=>{ const d=Math.hypot(m.x-player.x,m.y-player.y); if(d<nd){nd=d;nearest=m;} });
+        if(nearest && nd>150){ const step=Math.min(nd-130,152*dt);
+          player.x=Math.max(70,Math.min(WORLD_W-70,player.x+(nearest.x-player.x)/nd*step));
+          player.y=Math.max(578,Math.min(WORLD_H-70,player.y+(nearest.y-player.y)/nd*step));
+          player.face=nearest.x<player.x?-1:1; player.heading=Math.atan2(nearest.y-player.y,nearest.x-player.x); }
+        aliveMobs.forEach(m=>{ if(m.boss || isBossStage(st.stage)) return; // BOSS 站中間不移動
+          const dx=player.x-m.x, dy=player.y-m.y, d=Math.hypot(dx,dy)||1;
+          if(d>m.orbit){ const sp=m.speed*dt*(now<mobSlowUntil?.35:1); m.x+=dx/d*sp; m.y+=dy/d*sp; }
+          m.face=dx<0?-1:1; });
+      }
+      // 玩家扣血/回血/死亡：跟戰鬥頁同規則（BOSS 打不過退回上一關）
+      const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<190).length;
+      if(nearN>0) playerHp-=stageMonDps(st.stage)*dt*(isBossStage(st.stage)?1:Math.min(1.6,.55+nearN*.16));
+      playerHp=Math.min(maxHp, playerHp+maxHp*REGEN*dt);
+      if(playerHp<=0){ playerHp=0; deadUntil=now+3000;
+        const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
+        if(retreat){ st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx; manualStageAt=now; }
+        st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
+        resetMobField(); paintHudGain();
+        mutate(cur=>{ if(cur.stage===diedStage){ cur.stage=st.stage; cur.stageKills=0;
+          cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }
+          else if(cur.stage===st.stage) cur.stageKills=0; }, null, {soft:true});
+        return; }
+      // 自動攻擊：傷害/技能冷卻/目標數跟戰鬥頁 doHit 同公式
+      aliveMobs=mobsW.filter(m=>!m.dead)
+        .sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
+      if(!aliveMobs.length){ paintHudGain(); return; }
+      const sk=curSkill(), skLv=skillLvOf(st,sk.k)||1, skill=skillCdLeft()<=0;
+      if(skill) skillReadyAt=now+sk.cd;
+      const crit=Math.random()*100<s2.crit;
+      const base=Math.max(1,Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)));
+      const near=aliveMobs.filter(m=>Math.hypot(m.x-player.x,m.y-player.y)<(skill?380:210));
+      const targets=skill?near.slice(0,sk.targets):near.slice(0,2);
+      let killedAny=false;
+      targets.forEach(mw=>{
+        const i=mw.slot, dmg=Math.round(base*(skill?sk.mult*(1+(skLv-1)*.12):1)*(.7+Math.random()*.7));
+        mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg;
+        if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
+          mw.dead=true; mw.gone=true;
+          const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100);
+          if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關
+          else if(!mobsW.some(m=>!m.dead)) scheduleNextWave(300); }
+      });
+      if(skill){
+        if(sk.fx==="holy") playerHp=Math.min(maxHp,playerHp+maxHp*.18);
+        if(sk.fx==="frost"||sk.fx==="quake") mobSlowUntil=now+(sk.fx==="frost"?2600:2000);
+        if(sk.fx==="tornado" && !isBossStage(st.stage)) mobsW.forEach(m=>{ if(m.dead||m.boss)return;
+          m.x+=(player.x-m.x)*.45; m.y+=(player.y-m.y)*.45; });
+      }
+      if(killedAny || targets.length) paintHudGain(); // 其他介面數字即時跳
+    }
+
     // 前往下一關／切換關卡動畫：不要橫幅——神龕胸口核心開啟，貓沿水道往上跑進核心、閃光後落回新關卡
     function showStageAnim(from,to,manual){
       if(!alive || from===to) return;
       if(stagePick){ pendingStageAnim={from,to,manual:!!manual}; return; } // 傳送動畫延後到關閉選關才播，不蓋住選關畫面
+      if(tab!=="battle"){ player.x=WORLD_W/2; player.y=WORLD_H-340; player.heading=-Math.PI/2; waypoint=null;
+        camX=player.x; camY=player.y; return; } // 其他介面不播動畫、不停戰鬥
       lastAnimStage=Math.max(lastAnimStage,to);
       stageAnim={from,to,manual:!!manual,at:Date.now()};
       if(tab==="battle") render();
@@ -2065,25 +2137,21 @@ const dungeonGame = {
         body = questSection("📅 每日任務","day",DAILY_TASKS,"")
           + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。");
       } else if(tab==="dex"){
-        const monDesc=["彎角獠牙，臉上有傷疤","豎耳利齒，荒原獵手","八腳多眼，毒牙滴液","裂紋頭骨，發光眼窩","龍角鱗片，口吐毒煙","膨脹蛇頸，蛇信嘶嘶"];
-        const varName=["","・皇冠","・暗翼"];
-        const monCards=MONSTERS.map((n,k)=>[0,1,2].map(v=>({n:n+varName[v],k,v,desc:monDesc[k]}))).flat();
+        if(dexFilter==="mon") dexFilter="all"; // 怪物圖鑑已移除
         const skillOwned=SKILL_POOL.filter(sk=>skillLvOf(st,sk.k)>0).length;
         const equipCards=SLOTS.map(sl=>sl.names.map((n,tier)=>RAR.map((rr,rar)=>({sl,n,tier,rar,
           on:!!(((st.dex&&st.dex.equip?st.dex.equip[sl.k+":"+tier]:0)|0)&(1<<rar))})))).flat(2);
         const equipOwned=equipCards.filter(c=>c.on).length;
         const areaCards=AREAS.map((a,i)=>({idx:i+1,name:a[0],start:i?AREAS[i-1][1]+1:1,end:a[1]}));
         const areaOwned=areaCards.filter(a=>(st.maxStage||st.stage)>=a.start).length;
-        const total=monCards.length+SKILL_POOL.length+equipCards.length+areaCards.length;
-        const got=monCards.length+skillOwned+equipOwned+areaOwned;
+        const total=SKILL_POOL.length+equipCards.length+areaCards.length;
+        const got=skillOwned+equipOwned+areaOwned;
         const dexBtn=(k,n)=>`<button data-dexfilter="${k}" class="${dexFilter===k?"on":""}">${n}</button>`;
         const gradeC={B:"#5aa9e6",A:"#c77dff",S:"#ffb020"};
         body=`<div class="dgDex">
           <div class="dgDexSign"><b>📖 喵喵圖鑑</b><small>收集 ${got}／${total}・${Math.round(got/total*100)}%</small>
             <div class="dgDexBar"><i style="width:${got/total*100}%"></i></div></div>
-          <div class="dgDexFilter">${dexBtn("all","全部")}${dexBtn("mon",`👹 怪物 ${monCards.length}/${monCards.length}`)}${dexBtn("skill",`✨ 技能 ${skillOwned}/${SKILL_POOL.length}`)}${dexBtn("equip",`🎒 裝備 ${equipOwned}/${equipCards.length}`)}${dexBtn("area",`🗼 區域 ${areaOwned}/${areaCards.length}`)}</div>
-          ${dexFilter==="all"||dexFilter==="mon"?`<h4 class="dgH">👹 怪物圖鑑</h4><div class="dgDexGrid">
-            ${monCards.map(c=>`<div class="dgDexCard mon"><span class="dgDexMon">${monsterSvg(c.k,c.v)}</span><b>${c.n}</b><small>${c.desc}</small></div>`).join("")}</div>`:""}
+          <div class="dgDexFilter">${dexBtn("all","全部")}${dexBtn("skill",`✨ 技能 ${skillOwned}/${SKILL_POOL.length}`)}${dexBtn("equip",`🎒 裝備 ${equipOwned}/${equipCards.length}`)}${dexBtn("area",`🗼 區域 ${areaOwned}/${areaCards.length}`)}</div>
           ${dexFilter==="all"||dexFilter==="skill"?`<h4 class="dgH">✨ 技能圖鑑</h4><div class="dgDexGrid">
             ${SKILL_POOL.map(sk=>{const lv=skillLvOf(st,sk.k);return `<div class="dgDexCard skill${lv?"":" locked"}" style="--skc:${sk.c}">
               <i style="background:${gradeC[sk.g]}">${sk.g}</i><span class="dgDexIcon">${lv?sk.icon:"❔"}</span>
@@ -2093,8 +2161,8 @@ const dungeonGame = {
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
               const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
               return `<div class="dgDexCard equip rar${c.rar}${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
-              ${c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${on?c.sl.icon:"❔"}</span>`}
-              <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span class="${c.rar===4?"dgMythicTxt":""}" style="color:${RAR[c.rar].c};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
+              ${c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${c.sl.icon}</span>`}
+              <b>${(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n}</b><small>${c.sl.n}・<span class="${c.rar===4?"dgMythicTxt":""}" style="color:${RAR[c.rar].c};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
           ${dexFilter==="all"||dexFilter==="area"?`<h4 class="dgH">🗼 區域圖鑑</h4><div class="dgDexAreas">
             ${areaCards.map(a=>{const on=(st.maxStage||st.stage)>=a.start, cur=areaOf(st.stage).idx===a.idx;
               return `<div class="dgDexArea${on?"":" locked"}${cur?" cur":""}">
@@ -2154,13 +2222,14 @@ const dungeonGame = {
           </div></div>
 `;
       }
-      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["skin","🎨","外觀"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
+      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","戰鬥"],["equip","🎒","裝備"],["skin","🎨","外觀"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
       el.innerHTML = tab==="battle"
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
         : `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
-          <p data-rt="lv">狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p></div>
+          <p data-rt="lv">戰鬥 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p>
+          <p data-rt="bgstage">⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}</p></div>
           <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span></div></div>
         <div class="dgExp"><i data-rt="expbar" style="width:${expPct}%"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
         ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
@@ -2178,7 +2247,7 @@ const dungeonGame = {
         <div class="dgWoodSign">
           <div class="dgWoodRope"></div>
           <h3>🪧 離線收益</h3>
-          <p class="dgWoodSub">${esc(myName())} 狩獵了 ${dur}</p>
+          <p class="dgWoodSub">${esc(myName())} 戰鬥了 ${dur}</p>
           <div class="dgRewardGrid">
             ${tile("🪙","金幣","+"+fmtGold((out.gold||0)+(out.autoGold||0)), out.autoGold?`含自動分解 +${fmtGold(out.autoGold)}`:"")}
             ${tile("⬆️","等級","Lv."+st.lv, (out.levels?`升了 ${out.levels} 級・`:"")+"⭐ 經驗 +"+fmt((out.exp||0)+(out.bossExp||0))+(out.bosses?`・👹BOSS x${out.bosses}`:""))}
@@ -2263,7 +2332,7 @@ const dungeonGame = {
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
         }
         // 擊殺數同步真實：戰鬥中短結算不准依時間估算推進關卡（舊版伺服器結算也擋下），打完由 quotaDone 直接下一關
-        if(done && done.sec<60 && tab==="battle" && !quotaAdvancing && Date.now()-manualStageAt>20000){
+        if(done && done.sec<60 && !quotaAdvancing && Date.now()-manualStageAt>20000){
           const real=realStageKills();
           if(st.stage!==prevStage || (st.stageKills||0)!==real){
             if(done.bosses>0) bossRewardPaidStage=prevStage; // 伺服器已給BOSS獎勵，真實打完不再重複給
@@ -2516,7 +2585,7 @@ const dungeonGame = {
         if(questStale(rawState)) await mutate(()=>{},null,{soft:true}); // 任務進度快照先存進去，任務才讀得到進度
         await settle("enter");               // 進遊戲先結算離線收益（單人進度）
       })();
-      every(()=>{ if(tab==="battle"&&loaded) doHit(false); }, 850);
+      every(()=>{ if(!loaded) return; if(tab==="battle") doHit(false); else bgBattleTick(); }, 850); // 其他介面持續戰鬥
       every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
       every(tickHudGain, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
@@ -2531,7 +2600,7 @@ const dungeonGame = {
       <div class="dgLockIcon">🕯️</div><h3>🔒 喵喵地牢</h3>
       <p>這個遊戲還在準備中，輸入密碼才能進去查看</p>
       <input id="dgPw" type="password" placeholder="輸入密碼" autocomplete="off">
-      <div class="err" id="dgPwErr"></div><button id="dgPwGo">進入狩獵 ⚔️</button></div></div>`;
+      <div class="err" id="dgPwErr"></div><button id="dgPwGo">進入戰鬥 ⚔️</button></div></div>`;
     const tryPw = async () => { const v = el.querySelector("#dgPw").value;
       if(await sha256(v) === LOCK_HASH){ SFX.select && SFX.select(); cleanup=startGame(); }
       else { el.querySelector("#dgPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
