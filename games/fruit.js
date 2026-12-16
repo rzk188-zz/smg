@@ -1,7 +1,6 @@
 // 遊戲：喵喵切水果（原創素材與玩法實作）
 // 水果從下方拋上來，手指滑動切開；連切有連擊加分，切到炸彈、漏接水果扣一顆心，3 顆心用完結束。
 // 切開的半顆還能再切好幾刀切爛（越切越小塊、最後爆成果汁），後續刀只有效果、不加分也不算連切。
-// 密碼鎖：沿用未公開遊戲的同一組密碼（只存 SHA-256 雜湊，每次進入都要輸入、不記住解鎖），公開前不要移除。
 (function(){
 "use strict";
 const FRUITS = [
@@ -14,9 +13,6 @@ const FRUITS = [
   { id:"berry",  name:"草莓", r:32, skin:"#ef476f", skin2:"#c9184a", flesh:"#ff8fab", flesh2:"#ffc2d1", juice:"#ef476f", seed:"#fff0f3" },
   { id:"plum",   name:"李子", r:34, skin:"#7b2cbf", skin2:"#5a189a", flesh:"#e0aaff", flesh2:"#f3d5ff", juice:"#9d4edd", seed:"#5a189a" },
 ];
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用喵喵深淵未公開期密碼，不明文存放）
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const GOLD = { id:"gold", name:"星星果", r:34, skin:"#ffcf3f", skin2:"#e8a812", flesh:"#fff3b0", flesh2:"#ffe45e", juice:"#ffd60a", seed:"#b97e06", gold:true };
 
 function fruitSVG(f, size){
@@ -341,17 +337,7 @@ App.registerGame({
     self._u = ctx.onState("fruit", st => { s = st; lobby(); });
     (async () => { const cur = await ctx.getState("fruit").catch(() => null); s = cur ? cur.state : null; lobby(); })();
     };
-    // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入（不記住解鎖，同喵喵深淵）
-    el.innerHTML = `<div class="dgWrap"><div class="dgLock">
-      <div class="dgLockIcon">🍉</div><h3>🔒 喵喵切水果</h3>
-      <p>這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <input id="fnPw" type="password" placeholder="輸入密碼" autocomplete="off">
-      <div class="err" id="fnPwErr"></div><button id="fnPwGo">開始切 🔪</button></div></div>`;
-    const tryPw = async () => { const v = el.querySelector("#fnPw").value;
-      if(await sha256(v) === LOCK_HASH){ try{ ctx.SFX.select(); }catch(e){} boot(); }
-      else { el.querySelector("#fnPwErr").textContent = "密碼不對喔 🐾"; try{ ctx.SFX.tap(); }catch(e){} } };
-    el.querySelector("#fnPwGo").addEventListener("click", tryPw);
-    el.querySelector("#fnPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
+    boot(); // 已公開：直接進入
   },
   unmount(){ document.body.classList.remove("fnOn"); if(this._u) this._u(); if(this._stop) this._stop(); },
 });
