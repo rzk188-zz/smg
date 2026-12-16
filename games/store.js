@@ -2371,7 +2371,7 @@ App.registerGame({
         });
       }
       timer = setInterval(tick, 900);
-      deliveryTimer = setInterval(()=>{ if(alive && s && (guests.length || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 120); // 客人尋路/貨車/小雪收貨動畫即時更新
+      deliveryTimer = setInterval(()=>{ if(alive && s && !document.hidden && (guests.length || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 200); // 發熱修復：客人/貨車同步 120→200ms，3D 內插移動仍連續
       (function loop(){ if(!alive) return; spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })();
     }
     startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）

@@ -39,7 +39,7 @@
 
     /* ═══════════ 基本設定（辦公室原碼，尺寸改容器） ═══════════ */
     var renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // 發熱修復：手機 3x 螢幕不再用 2x 全屏 WebGL 重繪
     renderer.setSize(Math.max(50, container.clientWidth), Math.max(50, container.clientHeight));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -3662,7 +3662,7 @@
         trafficMats[2].emissiveIntensity = cyc < 4 ? 1.6 : 0.12;
       }
       streetLampMats.forEach(function (m) { m.emissiveIntensity = 0.25 + lampFactor * 1.5; });
-      var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      var right = (streetStep._r || (streetStep._r = new THREE.Vector3())).set(1, 0, 0).applyQuaternion(camera.quaternion);
       streetCats.forEach(function (c) {
         var p = c.path, len = Math.abs(p.to - p.from);
         var prog = reduceMotion ? p.off : ((t * p.speed / len + p.off) % 2);
@@ -3883,7 +3883,7 @@
       g.position.z = Math.max(-roomD / 2 + 0.9, Math.min(roomD / 2 - 0.7, g.position.z));
       g.position.y = Math.abs(Math.sin(t * 7 + u.phase)) * 0.07; // 走路小彈跳
       // 面向移動方向：移動向量投影到相機右方向，決定左右翻面
-      var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      var right = (streetStep._r || (streetStep._r = new THREE.Vector3())).set(1, 0, 0).applyQuaternion(camera.quaternion);
       var side = vx * right.x + vz * right.z;
       if (Math.abs(side) > 0.18) u.flip = side > 0 ? 1 : -1;
       return true;
@@ -4009,7 +4009,7 @@
       scene.add(hemi);
       var sun = new THREE.DirectionalLight(0xffe3b3, 1.6);
       sun.castShadow = true;
-      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.mapSize.set(1024, 1024); // 發熱修復：陰影貼圖面積降為 1/4
       sun.shadow.camera.left = -14;
       sun.shadow.camera.right = 14;
       sun.shadow.camera.top = 14;
@@ -4053,7 +4053,7 @@
         out.copy(cA).lerp(cB, f);
         return out;
       }
-      var skyCol = new THREE.Color(), sunCol = new THREE.Color();
+      var skyCol = new THREE.Color(), sunCol = new THREE.Color(), WHITE = new THREE.Color(0xffffff);
       function applyLighting(hour) {
         var k = lerpKey(hour), a = k.a, b = k.b, f = k.f;
         var sunI = a.sunI + (b.sunI - a.sunI) * f;
@@ -4062,7 +4062,7 @@
 
         mixColor(a.sky, b.sky, f, skyCol);
         // 背景固定深色，不隨天空色變成藍牆；日夜只影響光影
-        hemi.color.copy(skyCol).lerp(new THREE.Color(0xffffff), 0.35);
+        hemi.color.copy(skyCol).lerp(WHITE, 0.35);
         hemi.intensity = hemiI;
 
         mixColor(a.sunC, b.sunC, f, sunCol);
@@ -4076,6 +4076,7 @@
         sun.target.position.set(4, 0, sunZ * 0.25);
 
         moon.intensity = (sunI <= 0.01) ? 0.22 : 0.0;
+        moon.visible = sunI <= 0.01; // 白天不讓月光進 shader
 
         var beamO = Math.max(0, Math.min(0.34, sunI * 0.21));
         beamMat.opacity = beamO;
@@ -4092,6 +4093,7 @@
 
         lampFactor = lamp;
         lampLights.forEach(function (pl, i) {
+          pl.visible = lamp > 0.01; // 白天關掉 7 盞點光源，避免每像素都算
           pl.intensity = lamp * (i === lampLights.length - 1 ? 5.5 : 9);
         });
       }
@@ -4118,15 +4120,19 @@
 
     /* ═══════════ 主迴圈（辦公室 frame 改） ═══════════ */
     fitCamera();
-    var raf = 0, lastNow = performance.now(), hourCache = taipeiHour(), hourAt = Date.now();
-    var alive = true;
+    var raf = 0, lastNow = performance.now(), lastRender = 0, hourCache = taipeiHour(), hourAt = Date.now();
+    var alive = true, sceneVisible = true;
     function frame(now) {
       if (!alive) return;
       raf = requestAnimationFrame(frame);
+      // 發熱修復：放置型商店平時 30fps；拖曳/縮放/拖家具時才 60fps。畫面捲出螢幕或切背景不重繪。
+      var interacting = dragFurn || Object.keys(pointers).length > 0;
+      var minGap = interacting ? 15 : 32;
+      if (!sceneVisible || document.hidden || now - lastRender < minGap) { lastNow = now; return; }
+      lastRender = now;
       var dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
-      if (Date.now() - hourAt > 30000) { hourCache = taipeiHour(); hourAt = Date.now(); }
-      applyLighting(hourCache);
+      if (Date.now() - hourAt > 30000) { hourCache = taipeiHour(); hourAt = Date.now(); applyLighting(hourCache); }
       var t = now * 0.001;
       streetStep(dt, t);
       deliveryStep(dt, t);
@@ -4183,8 +4189,7 @@
       if (opts.onCameraMove) {
         // 相機位置/目標/視角/畫面比例任一改變都要重定位貨架標籤（縮放、平移、旋轉、視窗尺寸變化）
         var cp = camera.position, ct = camTarget;
-        var sig = [cp.x, cp.y, cp.z, ct.x, ct.y, ct.z, camera.fov, camera.aspect,
-          container.clientWidth, container.clientHeight].map(function (v) { return (+v).toFixed(3); }).join(',');
+        var sig = cp.x.toFixed(3) + ',' + cp.y.toFixed(3) + ',' + cp.z.toFixed(3) + ',' + ct.x.toFixed(3) + ',' + ct.y.toFixed(3) + ',' + ct.z.toFixed(3) + ',' + camera.fov + ',' + camera.aspect.toFixed(3) + ',' + container.clientWidth + ',' + container.clientHeight;
         if (frame._cp !== sig) {
           frame._cp = sig;
           opts.onCameraMove();
@@ -4195,8 +4200,9 @@
     applyLighting(hourCache);
     raf = requestAnimationFrame(frame);
 
-    var ro = null;
+    var ro = null, io = null;
     if (window.ResizeObserver) { ro = new ResizeObserver(function () { fitCamera(); }); ro.observe(container); }
+    if (window.IntersectionObserver) { io = new IntersectionObserver(function (es) { sceneVisible = es.some(function (e) { return e.isIntersecting; }); lastNow = performance.now(); }, { threshold: 0.01 }); io.observe(container); }
 
     // 擴充店面＝真的擴大空間：地板/牆面依等級重建為更大面積（木紋重複隨面積、
     // 窗戶加扇、招牌菜單入口維持原尺寸移位），家具與貓尺寸不變、layout % 對應新空間。
@@ -4277,6 +4283,7 @@
         alive = false;
         cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
+        if (io) io.disconnect();
         winListeners.forEach(function (w) { window.removeEventListener(w[0], w[1]); });
         scene.traverse(function (o) {
           if (o.geometry) o.geometry.dispose();
