@@ -129,6 +129,33 @@ const REAL_HORROR_SRC = [
 
     const realImgs = { people: REAL_PEOPLE_SRC.map(src => { const im = new Image(); im.src = src; return im; }),
       horror: REAL_HORROR_SRC.map(src => { const im = new Image(); im.src = src; return im; }) };
+
+    // 每張素材的專屬 rig：插口袋／雙手交握的人手臂幾乎不擺（硬擺會把手撕開），
+    // 提公事包那隻手擺幅減半、醫生白袍軀幹拉長、面具巨人長袍用滑行不用腿。
+    const RIG_PEOPLE = [
+      { armL:.42, armR:.10, leg:.92, hip:.53, shoulder:.185, torsoB:.62, armB:.63 },
+      { armL:.65, armR:.65, leg:1,   hip:.50, shoulder:.19,  torsoB:.60, armB:.56,
+        repair:[{ c:"#101013", pts:[[.68,.64],[.75,.70],[.755,.80],[.66,.80]] }],
+        erase:[[[.472,.54],[.532,.54],[.527,.93],[.478,.93]]] },
+      { armL:.08, armR:.08, leg:.95, hip:.54, shoulder:.20,  torsoB:.62, armB:.60 },
+      { armL:.05, armR:.05, leg:1,   hip:.52, shoulder:.20,  torsoB:.60, armB:.55 },
+      { armL:.70, armR:.70, leg:.72, hip:.53, shoulder:.20,  torsoB:.62, armB:.60 },
+      { armL:.06, armR:.06, leg:.75, hip:.52, shoulder:.19,  torsoB:.60, armB:.55 },
+      { armL:.05, armR:.05, leg:.95, hip:.54, shoulder:.20,  torsoB:.62, armB:.58 },
+      { armL:.06, armR:.06, leg:.90, hip:.58, shoulder:.19,  torsoB:.71, armB:.62 },
+      { armL:.04, armR:.04, leg:.90, hip:.55, shoulder:.21,  torsoB:.63, armB:.64 },
+      { armL:.80, armR:.62, leg:.95, hip:.53, shoulder:.20,  torsoB:.61, armB:.60 },
+    ];
+    const RIG_HORROR = [
+      { armL:.85, armR:.85, leg:.95, hip:.53, shoulder:.19, torsoB:.61, armB:.60 },
+      { armL:.85, armR:.85, leg:.95, hip:.53, shoulder:.19, torsoB:.61, armB:.60 },
+      { armL:.95, armR:.95, leg:1,   hip:.55, shoulder:.20, torsoB:.62, armB:.62, headB:.26 },
+      { armL:.95, armR:.95, leg:.80, hip:.54, shoulder:.20, torsoB:.62, armB:.66 },
+      { armL:1,   armR:1,   leg:1,   hip:.52, shoulder:.19, torsoB:.60, armB:.72 },
+      { armL:.10, armR:.10, leg:0,   hip:.55, shoulder:.20, torsoB:.95, armB:.62, robe:true },
+    ];
+    realImgs.people.forEach((im, i) => { im._rig = RIG_PEOPLE[i]; });
+    realImgs.horror.forEach((im, i) => { im._rig = RIG_HORROR[i]; });
     const imgReady = im => !!(im && im.complete && im.naturalWidth);
     const THEMES = [
       { wall:"#3d3a33", wall2:"#24221e", floor:"#2b2721", carpet:"#452227", light:"#ffd9a0", name:"公寓" },
@@ -364,35 +391,163 @@ const REAL_HORROR_SRC = [
         return { x, feetY, h, p, z };
       }
 
-      // 擬真人物：把去背圖切成頭／軀幹／左右手臂／左右腿，繞肩膀與髖關節擺動走路
-      function drawSpritePart(img, sx, sy, sw, sh, px, py, angle, dx, dy, dw, dh, lift){
+      // 擬真人物正面步態：素材是正面向鏡頭走來，腿不是在畫面平面左右剪刀擺，
+      // 而是前後跨步——前腳放大＋略低、後腳縮小變暗、抬腳時膝蓋彎曲（小腿透視縮短）、
+      // 身體重量移到站立腳那側、肩膀與骨盆反向微轉、頭部穩定。
+      // 切片用羽化遮罩預先烘好並在關節處大量重疊，接縫不會露直線切口；
+      // 站立腳腳底釘在地面（髖部上下時腿長自動補償），不會整個人浮起來。
+      const partCache = new WeakMap();
+      function makePart(img, rect, edges, dark, split){
         const W0 = img.naturalWidth, H0 = img.naturalHeight;
+        const w = Math.max(2, Math.round(rect[2] * W0)), h = Math.max(2, Math.round(rect[3] * H0));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        const c = cv.getContext("2d");
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+        c.drawImage(img, rect[0] * W0, rect[1] * H0, rect[2] * W0, rect[3] * H0, 0, 0, w, h);
+        // 去毛邊：半透明邊緣像素壓低 alpha，避免亮色光暈
+        try{ const id = c.getImageData(0, 0, w, h), d = id.data;
+          for(let i = 3; i < d.length; i += 4){ const av = d[i];
+            if(av < 250) d[i] = av * Math.max(0, Math.min(1, (av - 28) / 175)); }
+          c.putImageData(id, 0, 0); }catch(e){}
+        const rig0 = img._rig || {};
+        (rig0.erase || []).forEach(pts => { // 去背殘留（兩腿間的淺色牆面）擦掉
+          c.save(); c.globalCompositeOperation = "destination-out";
+          c.beginPath();
+          pts.forEach((pt, i) => { const px = (pt[0] - rect[0]) / rect[2] * w, py = (pt[1] - rect[1]) / rect[3] * h;
+            if(i === 0) c.moveTo(px, py); else c.lineTo(px, py); });
+          c.closePath(); c.fill(); c.restore(); });
+        (rig0.repair || []).forEach(rp => { // 素材去背缺口補色（跟著該部位一起動）
+          c.fillStyle = rp.c; c.beginPath();
+          rp.pts.forEach((pt, i) => { const px = (pt[0] - rect[0]) / rect[2] * w, py = (pt[1] - rect[1]) / rect[3] * h;
+            if(i === 0) c.moveTo(px, py); else c.lineTo(px, py); });
+          c.closePath(); c.fill(); });
+        // 羽化切邊：destination-in 漸層逐邊相乘，只羽化切口邊、輪廓邊不動
+        c.globalCompositeOperation = "destination-in";
+        const grad = (x0, y0, x1, y1) => { const gr = c.createLinearGradient(x0, y0, x1, y1);
+          gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,1)");
+          c.fillStyle = gr; c.fillRect(0, 0, w, h); };
+        if(edges.l) grad(0, 0, w * edges.l, 0);
+        if(edges.r) grad(w, 0, w * (1 - edges.r), 0);
+        if(edges.t) grad(0, 0, 0, h * edges.t);
+        if(edges.b) grad(0, h, 0, h * (1 - edges.b));
+        if(split){ // 兩腿分界斜切：髖部與腳踝的中心線不在同一 x，直切會切掉一條褲管
+          const mc = document.createElement("canvas"); mc.width = w; mc.height = h;
+          const m = mc.getContext("2d");
+          try{ m.filter = "blur(2px)"; }catch(e){}
+          const tx = (split.top - rect[0]) / rect[2] * w, bx = (split.bottom - rect[0]) / rect[2] * w;
+          m.fillStyle = "#000"; m.beginPath();
+          if(split.side < 0){ m.moveTo(-4, -4); m.lineTo(tx, -4); m.lineTo(bx, h + 4); m.lineTo(-4, h + 4); }
+          else { m.moveTo(tx, -4); m.lineTo(w + 4, -4); m.lineTo(w + 4, h + 4); m.lineTo(bx, h + 4); }
+          m.closePath(); m.fill();
+          c.drawImage(mc, 0, 0);
+        }
+        if(edges.poly){ // 梯形遮罩：軀幹／頭往下收窄，不露矩形切角
+          const mc = document.createElement("canvas"); mc.width = w; mc.height = h;
+          const m = mc.getContext("2d");
+          try{ m.filter = "blur(2px)"; }catch(e){}
+          m.fillStyle = "#000"; m.beginPath();
+          edges.poly.forEach((pt, i) => { const px = (pt[0] - rect[0]) / rect[2] * w, py = (pt[1] - rect[1]) / rect[3] * h;
+            if(i === 0) m.moveTo(px, py); else m.lineTo(px, py); });
+          m.closePath(); m.fill();
+          c.drawImage(mc, 0, 0);
+        }
+        c.globalCompositeOperation = "source-over";
+        if(dark){ c.globalCompositeOperation = "source-atop";
+          c.fillStyle = "rgba(8,6,12,.26)"; c.fillRect(0, 0, w, h);
+          c.globalCompositeOperation = "source-over"; }
+        return { cv, sx:rect[0], sy:rect[1], sw:rect[2], sh:rect[3] };
+      }
+      function figureParts(img){
+        let parts = partCache.get(img);
+        if(parts) return parts;
+        const rig = img._rig || {}, hip = rig.hip || .53, sh = rig.shoulder || .20;
+        const torsoB = rig.torsoB || .61, armB = rig.armB || .60, headB = rig.headB || .235;
+        const both = (rect, edges, split) => ({ n:makePart(img, rect, edges, false, split), d:makePart(img, rect, edges, true, split) });
+        parts = {
+          legL: both([0, hip - .075, .56, 1.075 - hip], { t:.14 }, { top:.535, bottom:.465, side:-1 }),
+          legR: both([.44, hip - .075, .56, 1.075 - hip], { t:.14 }, { top:.535, bottom:.465, side:1 }),
+          armL: both([0, sh - .07, .345, armB - sh + .07], { t:.10, poly:[[0,sh-.07],[.305,sh-.07],[.27,armB],[.02,armB]] }),
+          armR: both([.655, sh - .07, .345, armB - sh + .07], { t:.10, poly:[[.695,sh-.07],[1,sh-.07],[.98,armB],[.73,armB]] }),
+          torso: both([.16, .09, .68, torsoB - .09], { l:.04, r:.04, t:.06, b:.14, poly:[[.175,.09],[.825,.09],[.775,torsoB],[.225,torsoB]] }),
+          head: both([.13, 0, .74, headB], { l:.03, r:.03, b:.20, poly:[[.15,0],[.85,0],[.73,headB],[.27,headB]] }),
+        };
+        partCache.set(img, parts);
+        return parts;
+      }
+      function drawPart(part, px, py, angle, dx, dy, dw, dh, scaleX, scaleY, shiftX, shiftY){
         g.save();
-        g.translate(dx + px * dw, dy + py * dh - (lift || 0));
-        g.rotate(angle);
-        g.drawImage(img, sx * W0, sy * H0, sw * W0, sh * H0,
-          (sx - px) * dw, (sy - py) * dh, sw * dw, sh * dh);
+        g.translate(dx + px * dw + (shiftX || 0), dy + py * dh + (shiftY || 0));
+        g.rotate(angle); g.scale(scaleX || 1, scaleY || 1);
+        g.drawImage(part.cv, (part.sx - px) * dw, (part.sy - py) * dh, part.sw * dw, part.sh * dh);
         g.restore();
       }
-      function drawRealisticFigure(img, x, feetY, h, walkPhase, amp, bright, crouch){
+      function drawRealisticFigure(img, x, feetY, h, walkPhase, amp, bright, crouch, blur){
         if(!imgReady(img)) return false;
+        const rig = img._rig || {};
         const dw = h * img.naturalWidth / img.naturalHeight;
-        const bob = Math.abs(Math.cos(walkPhase)) * h * .012 * amp;
-        const dx = x - dw / 2, dy = feetY - h - bob;
-        const swing = Math.sin(walkPhase), swing2 = Math.sin(walkPhase + Math.PI);
-        const legAmp = .125 * amp, armAmp = .17 * amp;
+        const dx = x - dw / 2, dy = feetY - h;
+        const idle = amp <= .01, a = idle ? 0 : amp, aCap = Math.min(1.25, a);
+        const s = Math.sin(walkPhase), co = Math.cos(walkPhase);
+        // 步態相位：sin = 抬腳（左腳抬起時 sin>0）、-cos = 左腳前後位置（+1 最前著地）
+        const liftL = Math.pow(Math.max(0, s), 1.3), liftR = Math.pow(Math.max(0, -s), 1.3);
+        const posL = -co, posR = co;
+        const bobUp = idle ? Math.sin(walkPhase) * h * .0022
+          : (.5 - .5 * Math.cos(2 * walkPhase)) * h * .016 * aCap;
+        const swayX = s * dw * .028 * aCap; // 重量移到站立腳那側
         g.save();
         if(crouch){ g.translate(x, feetY); g.scale(1.08, crouch); g.translate(-x, -feetY); }
-        try{ g.filter = `brightness(${bright}) saturate(${.82 + bright * .18})`; }catch(e){}
-        // 腿：左右反相繞髖關節擺，抬起的那隻腳略升
-        drawSpritePart(img, 0, .50, .52, .50, .40, .54, swing * legAmp, dx, dy, dw, h, Math.max(0, swing) * h * .018 * amp);
-        drawSpritePart(img, .48, .50, .52, .50, .60, .54, swing2 * legAmp, dx, dy, dw, h, Math.max(0, swing2) * h * .018 * amp);
-        // 手臂：與同側腿反相繞肩膀擺
-        drawSpritePart(img, 0, .15, .31, .46, .25, .19, swing2 * armAmp, dx, dy, dw, h, 0);
-        drawSpritePart(img, .69, .15, .31, .46, .75, .19, swing * armAmp, dx, dy, dw, h, 0);
-        // 軀幹：輕微左右搖；頭：反向小幅穩定＋上下起伏
-        drawSpritePart(img, .19, .10, .62, .51, .50, .56, swing * .028 * amp, dx, dy, dw, h, 0);
-        drawSpritePart(img, .20, 0, .60, .21, .50, .18, -swing * .035 * amp, dx, dy, dw, h, bob * .35);
+        try{ g.filter = `brightness(${bright}) saturate(${.82 + bright * .18})` + (blur ? ` blur(${blur.toFixed(2)}px)` : ""); }catch(e){}
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+        if(rig.robe){ // 長袍滑行：整身微搖＋起伏，不切腿（切了會把袍子撕開）
+          g.translate(x + swayX * .5, feetY - bobUp * .6 + h * .025);
+          g.rotate(co * .016 * aCap);
+          g.drawImage(img, -dw / 2, -h, dw, h);
+          try{ g.filter = "none"; }catch(e){}
+          g.restore(); return true;
+        }
+        const parts = figureParts(img);
+        const hip = rig.hip || .53, hipPy = hip + .015, shPy = (rig.shoulder || .20) + .015;
+        const legF = (rig.leg != null ? rig.leg : 1) * aCap;
+        const run = a > 1.1;
+        // 腿：後腳先畫（變暗縮小）、前腳／抬腳後畫（放大）；腳底位置算好腿長補償，站立腳不滑不浮
+        const leg = (side) => {
+          const lift = (side < 0 ? liftL : liftR) * legF;
+          const pos = (side < 0 ? posL : posR) * legF;
+          const footY = feetY - lift * h * (run ? .058 : .042) + Math.max(0, pos) * h * .007;
+          const pivotY = dy + hipPy * h - bobUp * .55;
+          const sy = Math.max(.80, Math.min(1.06, (footY - pivotY) / ((1 - hipPy) * h)));
+          const sx = 1 + Math.max(0, pos) * .038 - Math.max(0, -pos) * .022;
+          const angle = -side * pos * .052;
+          const shiftX = swayX * .6 - side * lift * dw * .026; // 抬腳往中線靠（passing）
+          return { side, lift, pos, sy, sx, angle, shiftX, score: lift * 2 + pos };
+        };
+        [leg(-1), leg(1)].sort((p, q) => p.score - q.score).forEach((L, i) => {
+          const part = (L.side < 0 ? parts.legL : parts.legR)[i === 0 && a > .05 ? "d" : "n"];
+          drawPart(part, L.side < 0 ? .405 : .595, hipPy, L.angle, dx, dy, dw, h,
+            L.sx, L.sy, L.shiftX, -bobUp * .55);
+        });
+        // 手臂：與同側腿反相，前擺的手放大＋略抬；插口袋／交握者 rig 擺幅近乎零
+        const arm = (side) => {
+          const f = (side < 0 ? (rig.armL != null ? rig.armL : .8) : (rig.armR != null ? rig.armR : .8)) * aCap;
+          const pos = (side < 0 ? posR : posL) * f; // 左手與右腳同向前
+          return { side, pos,
+            angle: -side * pos * .135,
+            sx: 1 + Math.max(0, pos) * .030,
+            sy: 1 - Math.max(0, pos) * .020,
+            shiftX: swayX - side * Math.max(0, pos) * dw * .012,
+            shiftY: -bobUp - Math.max(0, pos) * h * .008 };
+        };
+        [arm(-1), arm(1)].sort((p, q) => p.pos - q.pos).forEach((A, i) => {
+          const part = (A.side < 0 ? parts.armL : parts.armR)[i === 0 && a > .05 ? "d" : "n"];
+          drawPart(part, A.side < 0 ? .255 : .745, shPy, A.angle, dx, dy, dw, h,
+            A.sx, A.sy, A.shiftX, A.shiftY);
+        });
+        // 軀幹繞髖微轉（與骨盆反向）、頭部反向穩定＋呼吸（站立時）
+        const breathe = idle ? 1 + Math.sin(walkPhase) * .004 : 1;
+        drawPart(parts.torso.n, .50, hip + .03, co * .018 * aCap, dx, dy, dw, h,
+          1, breathe, swayX, -bobUp);
+        drawPart(parts.head.n, .50, .17, -co * .015 * aCap, dx, dy, dw, h,
+          1, 1, swayX * .75, -bobUp * .85);
         try{ g.filter = "none"; }catch(e){}
         g.restore();
         return true;
@@ -404,12 +559,17 @@ const REAL_HORROR_SRC = [
       }
       function drawRealisticPerson(e, now){
         const { x, feetY, h, p } = personPos(e);
-        const freq = e.speed > .34 ? 12.5 : 8.2;
-        const phase = now * freq + e.phase;
-        const amp = e.state === "blocked" ? .25 : (e.speed > .34 ? 1.35 : 1);
+        // 步態相位綁實際走過的距離（z），腳步聲間隔同頻；被門擋住才原地掙扎，
+        // 不會人停了腳還在原地踏、也不會滑步
+        const freq = e.speed > .34 ? 10.5 : 6.9;
+        let phase = e.phase + e.z * freq / Math.max(.12, e.speed);
+        if(e.state === "blocked") phase += now * 3.2;
+        const amp = e.state === "blocked" ? .32 : (e.speed > .34 ? 1.35 : 1);
         const bright = .42 + p * .62;
-        g.fillStyle = "rgba(0,0,0,.5)"; g.beginPath();
-        g.ellipse(x, feetY + 2, h * .17, Math.max(2, h * .022), 0, 0, 6.29); g.fill();
+        const bobN = (.5 - .5 * Math.cos(2 * phase)) * Math.min(1, amp);
+        g.fillStyle = `rgba(0,0,0,${.50 - bobN * .10})`; g.beginPath();
+        g.ellipse(x + Math.sin(phase) * h * .012, feetY + 2, h * (.170 - bobN * .014),
+          Math.max(2, h * .022), 0, 0, 6.29); g.fill();
         if(e.kind === "monster"){
           const im = horrorImgFor(e);
           if(!imgReady(im)) return false;
@@ -422,15 +582,17 @@ const REAL_HORROR_SRC = [
         if(!imgReady(im)) return false;
         const morph = e.kind === "mimic" ? e.morph : 0;
         if(morph <= 0) return drawRealisticFigure(im, x, feetY, h, phase, amp, bright, 0);
-        // 變形：正常擬真人逐漸被恐怖擬真人取代，頭先歪、身體跟著扭
+        // 變形：兩具身體不做長時間半透明疊影（會變雙頭鬼影），
+        // 改陡峭交接＋中段輕微模糊＋頭先歪，恐怖感在、瑕疵不在
         const him = horrorImgFor(e);
         if(!imgReady(him)) return drawRealisticFigure(im, x, feetY, h, phase, amp, bright, 0);
-        g.save(); g.globalAlpha = 1 - morph * .85;
-        drawRealisticFigure(im, x, feetY, h, phase, amp, bright * (1 - morph * .25), 0);
+        const blur = Math.sin(Math.min(1, morph) * Math.PI) * 1.6;
+        g.save(); g.globalAlpha = Math.max(0, 1 - morph * 1.55);
+        drawRealisticFigure(im, x, feetY, h, phase, amp, bright * (1 - morph * .25), 0, blur);
         g.restore();
-        g.save(); g.globalAlpha = Math.min(1, morph * 1.25);
-        g.translate(x, feetY); g.rotate((morph - .5) * .06); g.translate(-x, -feetY);
-        drawRealisticFigure(him, x, feetY, h * (1 + morph * .05), phase, amp * 1.15, bright * .95, 0);
+        g.save(); g.globalAlpha = Math.min(1, Math.max(0, (morph - .30) * 1.9));
+        g.translate(x, feetY); g.rotate((morph - .5) * .05); g.translate(-x, -feetY);
+        drawRealisticFigure(him, x, feetY, h * (1 + morph * .04), phase, amp * 1.12, bright * .95, 0, blur);
         g.restore();
         return true;
       }
@@ -710,7 +872,7 @@ const REAL_HORROR_SRC = [
           const bx = cx + side * (dw * .52 + row * 13), by = H - 8, bh = 118 - row * 9;
           const im = e.look ? realImgs.people[e.look.img || 0] : null;
           if(imgReady(im)){
-            drawRealisticFigure(im, bx, by, bh * 1.28, now * 1.6 + i * 1.7, .12, .78, 0);
+            drawRealisticFigure(im, bx, by, bh * 1.28, now * 1.6 + i * 1.7, 0, .78, 0);
             return;
           }
           g.fillStyle = e.look ? e.look.skin : "#cbb9a0";
