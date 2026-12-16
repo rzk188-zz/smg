@@ -49,7 +49,7 @@ const WEAPON_THEMES = [
 // 限定外觀：專屬某一種武器的造型（使用者先選 K 天使聖爪，其餘 A～J、L 未選不要自行加入）。
 // 只有裝備該武器時才顯示，換其他武器自動恢復原本外觀（A 武器不能靠外觀變成 B），換回該武器再顯示。
 const LIMITED_SKINS = [
-  {k:"angelclaw", n:"天使聖爪", weaponKind:5, desc:"白金聖刃・天使翅膀護手・鑽石聖光粒子",
+  {k:"angelclaw", n:"天使聖爪", weaponKind:5, sponsor:true, desc:"白金聖刃・天使翅膀護手・鑽石聖光粒子",
    glow:"#a8dcff", blade:"#fff8e6", grip:"#f2e7cf", accent:"#ffcf4d", metal:"#c9a24b", limited:true},
 ];
 const WEAPON_THEME_BY = Object.fromEntries([...WEAPON_THEMES,...LIMITED_SKINS].map(t=>[t.k,t]));
@@ -632,6 +632,21 @@ const dungeonGame = {
     const DG_UID=String(ctx.me&&ctx.me.uid||"me");
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
     const DG_OLD_KEY="dungeon:"+DG_UID;
+    // 限定外觀贊助獲得：贊助任一級距（99/299/599 任一發放過）就擁有；負責人/測試模式自動擁有。
+    // 還沒確認贊助狀態前先照存檔顯示，確認未贊助後自動恢復原本光效（不改存檔，之後贊助了自動回來）。
+    const sponsorSkin={known:false,owned:false,tiers:[]};
+    const effSkinTheme=()=>{ const t=weaponSkinOf(st).theme;
+      return (t==="angelclaw" && sponsorSkin.known && !sponsorSkin.owned) ? "original" : t; };
+    async function loadSponsorSkin(){
+      try{
+        if((ctx.isAdmin&&ctx.isAdmin()) || (ctx.testAll&&ctx.testAll())){ sponsorSkin.owned=true; }
+        else if(ctx.sponsor){ const r=await ctx.sponsor();
+          sponsorSkin.tiers=(r&&Array.isArray(r.tiers))?r.tiers:[];
+          sponsorSkin.owned=sponsorSkin.tiers.length>0; }
+      }catch(e){}
+      sponsorSkin.known=true;
+      if(alive && loaded) renderSoft();
+    }
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
     // ===== D 日系動漫音效（使用者選定劍 D 試聽風格，套用到全部武器與技能）=====
     // D 的配方：明亮高頻破風＋上揚「鏘」聲（sweep 5200→9200）＋亮金屬鳴響
@@ -1065,86 +1080,103 @@ const dungeonGame = {
     // 天使聖爪揮動拖尾（照使用者參考圖重做）：不是實心光環/星星，是寬幅月牙緞帶——
     // 上方細尖、沿左側垂下、底部最寬掃向右側收尖；薄荷白外層＋橘色內層絲帶、
     // 多層半透明絲線疊出流動感、邊緣電弧細絲與火花。Canvas 預渲染後扇形掃出。
-    function angelTrailHtml(){ return `<canvas class="dgAngelTrailCv" width="640" height="640" aria-hidden="true"></canvas>`; }
-    function paintAngelTrail(el){
-      const cv=el&&el.querySelector(".dgAngelTrailCv"); if(!cv) return;
-      const W=640,CX=348,CY=292,RX=222,RY=238,A0=-2.25,SWEEP=4.35; // 起點左上，逆時針掃到底部再到右側
+    // 效能：拖尾改「預渲染快取池」——以前每刀都即時重畫幾十條絲帶＋大面積 shadowBlur，
+    // 主執行緒每 0.85 秒被堵一次就是卡頓主因。現在只預先畫好 4 張輪流用（每刀外觀仍不同），
+    // 揮動當下只做 drawImage；畫布 640→448、拿掉 shadowBlur（輝光改寬筆低透明度疊出來）。
+    const ANGEL_TRAIL_W=448, angelTrailPool=[]; let angelTrailIdx=0, angelTrailWarming=false;
+    function angelTrailHtml(){ return `<canvas class="dgAngelTrailCv" width="${ANGEL_TRAIL_W}" height="${ANGEL_TRAIL_W}" aria-hidden="true"></canvas>`; }
+    function renderAngelTrail(){
+      const S=ANGEL_TRAIL_W/640,CX=348,CY=292,RX=222,RY=238,A0=-2.25,SWEEP=4.35;
       const pt=(t,off)=>{ const a=A0-SWEEP*t;
         return [CX+Math.cos(a)*(RX+off), CY+Math.sin(a)*(RY+off*1.05)]; };
       const prof=t=>Math.pow(Math.max(0,Math.sin(Math.PI*(.02+.80*t))),1.15)*Math.min(1,t*7,(1-t)*6+.12);
       const rnd=(a,b)=>a+Math.random()*(b-a);
-      // 預渲染整條拖尾：輝光底＋幾十條絲帶＋電弧細絲＋火花（每刀隨機，活的）
-      const off=document.createElement("canvas"); off.width=off.height=W;
-      const g=off.getContext("2d"); g.globalCompositeOperation="lighter"; g.lineCap="round";
-      const strand=(o,w,col,alpha,blur)=>{
-        g.save(); if(blur){ g.shadowBlur=blur; g.shadowColor=col; }
+      const off=document.createElement("canvas"); off.width=off.height=ANGEL_TRAIL_W;
+      const g=off.getContext("2d"); g.scale(S,S); g.globalCompositeOperation="lighter"; g.lineCap="round";
+      const strand=(o,w,col,alpha)=>{
         const ph=rnd(0,6.28), fq=rnd(5,11), amp=rnd(2,9);
         let prev=null;
-        for(let i=0;i<=56;i++){ const t=i/56, pr=prof(t);
+        for(let i=0;i<=40;i++){ const t=i/40, pr=prof(t);
           const oo=o*66*pr+Math.sin(ph+t*fq)*amp*pr;
           const p=pt(t,oo);
           if(prev){ g.strokeStyle=col; g.globalAlpha=alpha*Math.min(1,pr*1.6+.08);
             g.lineWidth=Math.max(.6,w*(.3+.85*pr));
             g.beginPath(); g.moveTo(prev[0],prev[1]); g.lineTo(p[0],p[1]); g.stroke(); }
-          prev=p; }
-        g.restore(); };
-      // 輝光底：薄荷白為主，底部透橘
-      strand(0,78,"#6fd8c0",.045,42); strand(-.3,52,"#ff9a52",.05,36); strand(.35,44,"#a8ecd8",.045,32);
+          prev=p; } };
+      // 輝光底：薄荷白為主，底部透橘（寬筆低透明度疊兩層，不用 shadowBlur）
+      strand(0,96,"#6fd8c0",.05); strand(0,64,"#8fe3cf",.05);
+      strand(-.3,64,"#ff9a52",.055); strand(.35,56,"#a8ecd8",.05);
       // 絲帶本體：外層薄荷/青白、內層橘桃、中層白
-      g.globalCompositeOperation="source-over"; // 絲帶用一般疊色，才看得出分層、不會爆成實心白
-      for(let i=0;i<64;i++){
-        const o=(Math.random()+Math.random()+Math.random())/1.5-1; // 集中中間
+      g.globalCompositeOperation="source-over";
+      for(let i=0;i<48;i++){
+        const o=(Math.random()+Math.random()+Math.random())/1.5-1;
         let col;
         if(o<-0.12) col=["#ff8a4a","#ffa25e","#ffb37a","#f97b3c","#ffc79a"][i%5];
         else if(o>0.22) col=["#6fc9b4","#8fd8c4","#a8e6d4","#5fbfa9"][i%4];
         else col=["#cdeee2","#e6f7ee","#ffd9b8","#b9e8d8"][i%4];
-        strand(o,rnd(1.4,6.2),col,rnd(.06,.17),0);
+        strand(o,rnd(1.6,7),col,rnd(.07,.19));
       }
-      // 白熱細絲（流動高光）
-      for(let i=0;i<12;i++) strand(rnd(-.9,.9),rnd(7,13),i%2?"#eaf7f0":"#ffd9b8",rnd(.04,.08),0); // 柔霧層
+      for(let i=0;i<8;i++) strand(rnd(-.9,.9),rnd(8,15),i%2?"#eaf7f0":"#ffd9b8",rnd(.045,.085)); // 柔霧層
       g.globalCompositeOperation="lighter";
-      for(let i=0;i<7;i++) strand(rnd(-.7,.7),rnd(.8,1.6),"#ffffff",rnd(.14,.28),6);
-      // 電弧細絲：沿拖尾邊緣跳動的折線
-      for(let i=0;i<16;i++){
+      for(let i=0;i<5;i++) strand(rnd(-.7,.7),rnd(1.6,2.6),"#ffffff",rnd(.16,.3)); // 白熱細絲
+      // 電弧細絲
+      for(let i=0;i<10;i++){
         const t0=rnd(.02,.8), len=rnd(.06,.2), o=rnd(-1.15,1.15);
         g.strokeStyle=i%3?"rgba(255,255,255,.75)":"rgba(255,170,100,.8)";
-        g.globalAlpha=rnd(.3,.7); g.lineWidth=rnd(.7,1.4); g.shadowBlur=5; g.shadowColor="#c9f2e4";
+        g.globalAlpha=rnd(.3,.7); g.lineWidth=rnd(.9,1.7);
         g.beginPath();
         for(let k=0;k<=7;k++){ const t=t0+len*k/7, p=pt(t,o*66*prof(t)+rnd(-8,8));
           k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); }
-        g.stroke(); g.shadowBlur=0;
+        g.stroke();
       }
       // 火花餘燼
-      for(let i=0;i<80;i++){ const t=Math.random(), p=pt(t,rnd(-1.25,1.25)*66*prof(t));
+      for(let i=0;i<48;i++){ const t=Math.random(), p=pt(t,rnd(-1.25,1.25)*66*prof(t));
         g.globalAlpha=rnd(.25,.9); g.fillStyle=i%3?"#ffffff":"#ffb37a";
-        g.beginPath(); g.arc(p[0]+rnd(-8,8),p[1]+rnd(-8,8),rnd(.7,2.4),0,6.29); g.fill(); }
+        g.beginPath(); g.arc(p[0]+rnd(-8,8),p[1]+rnd(-8,8),rnd(.8,2.6),0,6.29); g.fill(); }
       g.globalAlpha=1;
+      return off;
+    }
+    function angelTrailVariant(){
+      if(!angelTrailPool.length) angelTrailPool.push(renderAngelTrail());
+      if(angelTrailPool.length<4 && !angelTrailWarming){ angelTrailWarming=true;
+        const warm=()=>{ if(angelTrailPool.length<4){ angelTrailPool.push(renderAngelTrail()); setTimeout(warm,90); }
+          else angelTrailWarming=false; };
+        setTimeout(warm,90); } // 其餘 3 張在揮動間隔慢慢補，不堵當下這一刀
+      return angelTrailPool[angelTrailIdx++%angelTrailPool.length];
+    }
+    function paintAngelTrail(el){
+      const cv=el&&el.querySelector(".dgAngelTrailCv"); if(!cv) return;
+      // 同時只留一條拖尾（連點/技能疊上時舊的直接移除，不疊加繪製成本）
+      if(el.parentElement) el.parentElement.querySelectorAll(".dgSwingArc.angelTrail").forEach(n=>{ if(n!==el) n.remove(); });
+      const W=ANGEL_TRAIL_W,S=W/640,CX=348*S,CY=292*S,RX=222*S,RY=238*S,A0=-2.25,SWEEP=4.35;
+      const pt=(t,off)=>{ const a=A0-SWEEP*t;
+        return [CX+Math.cos(a)*(RX+off*S), CY+Math.sin(a)*(RY+off*1.05*S)]; };
+      const off=angelTrailVariant();
       const ctx=cv.getContext("2d");
       const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
       const t0=performance.now(), DUR=700;
       const frame=now=>{
         if(!cv.isConnected) return;
         const k=reduced?1:Math.min(1,(now-t0)/DUR);
-        const head=Math.min(1,k*1.85), he=1-Math.pow(1-head,3); // 掃出快、停留淡出
+        const head=Math.min(1,k*1.85), he=1-Math.pow(1-head,3);
         const fade=k<.52?1:Math.max(0,1-(k-.52)/.48);
         ctx.clearRect(0,0,W,W); ctx.save();
         ctx.translate(CX,CY); ctx.rotate(-.05+.09*he); const sc=.95+.07*he; ctx.scale(sc,sc); ctx.translate(-CX,-CY);
         ctx.globalAlpha=fade;
         ctx.beginPath(); ctx.moveTo(CX,CY);
-        ctx.ellipse(CX,CY,RX+150,RY+150,0,A0,A0-SWEEP*Math.max(.001,he),true);
+        ctx.ellipse(CX,CY,RX+150*S,RY+150*S,0,A0,A0-SWEEP*Math.max(.001,he),true);
         ctx.closePath(); ctx.clip();
         ctx.drawImage(off,0,0);
         ctx.restore();
-        // 刀尖亮點（掃動前緣）
-        if(head<1){ const p=pt(he,0), gr=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],44);
+        if(head<1){ const p=pt(he,0), r=44*S, gr=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],r);
           gr.addColorStop(0,"rgba(255,255,255,.95)"); gr.addColorStop(.35,"rgba(185,240,221,.55)"); gr.addColorStop(1,"rgba(185,240,221,0)");
-          ctx.globalAlpha=fade; ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(p[0],p[1],44,0,6.29); ctx.fill(); ctx.globalAlpha=1; }
+          ctx.globalAlpha=fade; ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(p[0],p[1],r,0,6.29); ctx.fill(); ctx.globalAlpha=1; }
         if(k<1) requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     }
     function weaponSvg(it, skinOpt){
-      const skin = skinOpt || weaponSkinOf(st);
+      const skin = skinOpt || {theme:effSkinTheme()};
       const tier = it ? itemKind(it) : 0; // 造型永遠是這把武器本身，限定外觀也只給該武器本身
       let theme = WEAPON_THEME_BY[skin.theme] || WEAPON_THEMES[0];
       if(theme.limited && tier!==theme.weaponKind) theme = WEAPON_THEMES[0]; // 換其他武器不套限定外觀
@@ -1191,10 +1223,10 @@ const dungeonGame = {
       const spark = theme.k!=="original" ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
       return `<svg viewBox="0 0 100 100" aria-hidden="true">${rarFxBack(rar,glow)}${arts[tier]}${rarFxFront(rar,glow)}${spark}</svg>`;
     }
-    function skinGlow(it){ const th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
+    function skinGlow(it){ const th=WEAPON_THEME_BY[effSkinTheme()];
       if(th.limited && (!it || itemKind(it)!==th.weaponKind)) return it?RAR[it.rar].c:"#b7a888";
       return th.glow || (it?RAR[it.rar].c:"#b7a888"); }
-    function skinName(){ const eq=st.equip.weapon, th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
+    function skinName(){ const eq=st.equip.weapon, th=WEAPON_THEME_BY[effSkinTheme()];
       if(th.limited && (!eq || itemKind(eq)!==th.weaponKind))
         return eq ? `${SLOT_BY.weapon.names[itemKind(eq)]}・原本光效` : "原本光效";
       return eq ? `${SLOT_BY.weapon.names[itemKind(eq)]}・${th.n}${th.limited?"（限定）":""}` : th.n; }
@@ -1202,7 +1234,7 @@ const dungeonGame = {
       const it=st.equip.weapon;
       const sc=it? (0.94+Math.min(.26,it.ilvl/260)).toFixed(2) : "0.9";
       const label=(it? `${itemName(it)} Lv.${it.ilvl}` : "新手木劍")+"（外觀："+skinName()+"）";
-      return `<span class="dgWeapon shiny${weaponSkinOf(st).theme==="angelclaw"?" angelclaw":""}${it&&it.rar===4&&weaponSkinOf(st).theme==="original"?" mythic":""}" style="--wgc:${skinGlow(it)};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
+      return `<span class="dgWeapon shiny${effSkinTheme()==="angelclaw"?" angelclaw":""}${it&&it.rar===4&&effSkinTheme()==="original"?" mythic":""}" style="--wgc:${skinGlow(it)};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
     }
     // 裝備圖示與貓手上武器同一渲染：武器一律用 weaponSvg(it)（同種類/稀有度光暈/星芒），
     // 裝備頁看到的那把跟貓手上拿的一模一樣；其他部位用 equipSvg，稀有度越高裝飾越華麗
@@ -1817,7 +1849,12 @@ const dungeonGame = {
           ${bottomTabs}
         </div></div>`;
     }
+    let lastBattleKey="";
+    const battleKey=()=>`${st.stage}|${st.area}|${effSkinTheme()}|${st.equip.weapon?st.equip.weapon.id:""}|${st.lv}|${deadUntil?1:0}`;
     function renderSoft(){ if(stagePick||profileOpen){ paintHudGain(); return; } // 選關中背景結算/同步不整頁重繪，塔樓不跳
+      // 效能：戰鬥中結算/同步只更新數字，不整頁重建場景 DOM（以前每 15 秒結算就重繪整場＝週期性卡頓，
+      // 特效畫布也被洗掉）；只有換關/換區/換武器外觀/升級/離線報告才整頁重繪。
+      if(tab==="battle" && !lastReport && battleKey()===lastBattleKey){ paintHudGain(); return; }
       if(tab==="battle"||lastReport||Date.now()-lastInteract>4000) render(); else paintHudGain(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
@@ -2420,7 +2457,7 @@ const dungeonGame = {
       later(()=>cat.classList.remove("swinging"),460);
       if(!skill) weaponSfx(crit); // 普攻依裝備武器種類播專屬聲；技能用各招專屬音效
       const wIt=st.equip.weapon;
-      const angelTrail=weaponSkinOf(st).theme==="angelclaw";
+      const angelTrail=effSkinTheme()==="angelclaw";
       const arc=spawnFx(angelTrail?angelTrailHtml():"","dgSwingArc"+(angelTrail?" angelTrail":"")+(skill||ult?" big":crit?" crit":""),50+player.face*(angelTrail?4:7),angelTrail?44:42);
       if(arc){ arc.style.setProperty("--dgface",player.face);
         if(angelTrail) paintAngelTrail(arc); arc.style.setProperty("--wgc", angelTrail?"#7fd0ff":ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
@@ -2438,7 +2475,7 @@ const dungeonGame = {
           const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
           let dmg=Math.round(base*(ult?3.2:skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
           if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*4*skillCapOf(sk)))); // 技能單招上限，滿血怪不被秒
-          if(!skill&&!ult&&weaponSkinOf(st).theme!=="angelclaw") spawnFx("", "dgSlash"+(crit?" crit":""), x, y); // 天使聖爪改拖尾光弧，不再疊舊細環；技能命中改 Canvas 屬性爆發
+          if(!skill&&!ult&&effSkinTheme()!=="angelclaw") spawnFx("", "dgSlash"+(crit?" crit":""), x, y); // 天使聖爪改拖尾光弧，不再疊舊細環；技能命中改 Canvas 屬性爆發
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
           mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg*(ult?2:1);
@@ -2623,7 +2660,7 @@ const dungeonGame = {
       const s=statsOf(st), ks=killSeconds(st);
       const expPct = st.lv<LV_MAX ? Math.min(100,(st.exp||0)/expNeed(st.lv)*100) : 100;
       let body="";
-      if(tab==="battle"){
+      if(tab==="battle"){ lastBattleKey=battleKey();
         ensureWorld();
         const bossStage=isBossStage(st.stage);
         const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?2.15:.95+((i*37)%36)/82;
@@ -2735,7 +2772,7 @@ const dungeonGame = {
             </div>`; }).join("")}
         </div>`;
       } else if(tab==="skin"){
-        const sk=weaponSkinOf(st), eq=st.equip.weapon;
+        const sk={theme:effSkinTheme()}, eq=st.equip.weapon;
         body=`<div class="dgSkin">
           <div class="dgSkinSign"><b>🎨 武器外觀</b></div>
           <div class="dgSkinPreview">
@@ -2757,14 +2794,15 @@ const dungeonGame = {
           <div class="dgSkinLimiteds">
             ${LIMITED_SKINS.map(t=>{ const isDagger=eq&&itemKind(eq)===t.weaponKind, on=sk.theme===t.k&&isDagger;
               const fake={slot:"weapon",rar:4,ilvl:60,kind:t.weaponKind,base:1,aff:[],id:"skinpreview"};
-              return `<button class="dgSkinLimited${on?" on":""}" data-skinlimited="${t.k}" ${isDagger&&!on?"":"disabled"}>
+              const locked=t.sponsor && sponsorSkin.known && !sponsorSkin.owned;
+              return `<button class="dgSkinLimited${on?" on":""}${locked?" locked":""}" data-skinlimited="${t.k}" ${isDagger&&!on&&!locked&&sponsorSkin.known?"":"disabled"}>
                 <span class="dgSkinLimitedArt">${weaponSvg(isDagger?eq:fake,{theme:t.k})}</span>
-                <span class="dgSkinLimitedInfo"><b>👑 ${t.n}</b>
+                <span class="dgSkinLimitedInfo"><b>👑 ${t.n}${locked?" 🔒":""}</b>
                 <small>${SLOT_BY.weapon.names[t.weaponKind]}限定・${t.desc}</small>
-                <em>${on?"使用中":isDagger?"套用限定外觀":"需裝備"+SLOT_BY.weapon.names[t.weaponKind]}</em></span>
+                <em>${on?"使用中":locked?"💖 贊助獲得（任一級距）":!sponsorSkin.known?"確認贊助中…":isDagger?"套用限定外觀":"需裝備"+SLOT_BY.weapon.names[t.weaponKind]}</em></span>
               </button>`; }).join("")}
           </div>
-          <p class="dgHint">限定外觀只有裝備該武器時顯示，換其他武器自動恢復原本外觀，換回來再顯示。</p>
+          <p class="dgHint">限定外觀贊助任一級距獲得（設定 → 💖 贊助小窩）；只有裝備該武器時顯示，換其他武器自動恢復原本外觀。</p>
         </div>`;
       } else if(tab==="task"){
         const questSection=(title,scope,tasks,resetTxt)=>`
@@ -3048,6 +3086,7 @@ const dungeonGame = {
       el.querySelectorAll("[data-skinlimited]").forEach(b=>b.addEventListener("click",async()=>{
         const t=WEAPON_THEME_BY[b.dataset.skinlimited];
         if(!t||!t.limited||!st.equip.weapon||itemKind(st.equip.weapon)!==t.weaponKind) return;
+        if(t.sponsor && !sponsorSkin.owned){ ctx.toast("「"+t.n+"」是贊助限定外觀，贊助任一級距就能獲得 💖"); return; }
         await mutate(cur=>{ if(!cur.equip.weapon||itemKind(cur.equip.weapon)!==t.weaponKind) return false;
           cur.weaponSkin={theme:t.k}; },
           "限定外觀「"+t.n+"」套用成功 👑");
@@ -3217,6 +3256,7 @@ const dungeonGame = {
     }
     let off=null;
     function startGame(){
+      loadSponsorSkin();
       off=ctx.onState(DG_KEY,s=>{ if(!s||busyWrites>0) return; // 自己寫入中不要用同步回來的舊狀態洗畫面，寫完會自己更新
         st=norm(s); loaded=true; renderSoft(); });
       (async()=>{

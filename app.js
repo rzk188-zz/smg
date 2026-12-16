@@ -422,7 +422,8 @@ const App = (function(){
   // 把抽卡卡牌發送至聊天室（kind="card"；body 是給舊版/推播看的文字，media 記卡 id＋是否閃卡，聊天畫面渲染完整卡面）
   ctx.sendCard = async (body, media) => { try{ const row = await B.send(String(body).slice(0, 500), "card", me.name, me.cat, media); addMessage(row); return true; }catch(e){ return false; } };
   ctx.allMembers = () => members.map(m => ({ uid: m.user_id, name: m.name, cat: m.cat }));   // 全部成員（家人模式也是全家，記帳分帳用）
-  ctx.rpc = (fn, args) => B.rpc ? B.rpc(fn, args) : Promise.reject(new Error("no_rpc")); ctx.mode = () => effMode(); ctx.pw = pw; ctx.isAdmin = () => isAdmin;
+  ctx.rpc = (fn, args) => B.rpc ? B.rpc(fn, args) : Promise.reject(new Error("no_rpc"));
+  ctx.sponsor = async () => { if(!SPON.ok) await spLoad(); return { tiers: SPON.tiers.slice(), amount: SPON.amount }; }; ctx.mode = () => effMode(); ctx.pw = pw; ctx.isAdmin = () => isAdmin;
   // 負責人測試模式：只改自己這支手機看到的畫面（家具、房間、龍舟賽道全部當作已解鎖），不會動到伺服器上的資料
   ctx.testAll = () => { try{ return isAdmin && localStorage.getItem("mw_testAll") === "1"; }catch(e){ return false; } }; ctx.isBusy = uid => isBusy(uid); Object.defineProperty(ctx, "backend", { get: () => B });
   // fast, unsaved messages between the two phones (real-time co-op games)
@@ -3588,9 +3589,9 @@ const App = (function(){
   // ---- 贊助（update_128）：收款方式後台設定、回饋後台發放；沒設定顯示「即將開放」 ----
   const SPON = { tier: 0, tiers: [], amount: 0, ok: false, badges: {} };   // tiers＝已發放累積擁有的全部級距；tier＝其中最高（相容舊顯示）
   const SP_TIERS = [
-    { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名", badge:"🐟 支持者徽章" },
-    { tier:2, amt:299, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名" },
-    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", desc:"鳳凰喵六款全解鎖任選＋贊助名單留名" },
+    { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名＋地牢限定外觀「天使聖爪」", badge:"🐟 支持者徽章" },
+    { tier:2, amt:299, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名＋地牢限定外觀「天使聖爪」" },
+    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", desc:"鳳凰喵六款全解鎖任選＋贊助名單留名＋地牢限定外觀「天使聖爪」" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
