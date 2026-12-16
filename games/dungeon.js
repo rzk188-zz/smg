@@ -144,8 +144,8 @@ const AVATAR_FRAMES = [
   {k:"genesis", n:"創世之門邊框", desc:"創世之門的彩虹邊框", icon:"🌈", req:"最高關卡 6000", m:"stage", need:6000, ok:st=>(st.maxStage||st.stage||1)>=6000},
   {k:"lv150", n:"超凡邊框", desc:"超凡入聖的金光邊框", icon:"🏆", req:"等級 Lv.150", m:"lv", need:150, ok:st=>(st.lv||1)>=150},
   {k:"lv200", n:"二百級神話邊框", desc:"二百級神話的極光邊框", icon:"👑", req:"等級 Lv.200", m:"lv", need:200, ok:st=>(st.lv||1)>=200},
-  {k:"lv300", n:"三百級不朽邊框", desc:"三百級不朽的金紅邊框", icon:"🔱", req:"等級 Lv.300", m:"lv", need:300, ok:st=>(st.lv||1)>=300},
-  {k:"lv500", n:"五百級永恆邊框", desc:"五百級永恆的星河邊框", icon:"🌠", req:"等級 Lv.500", m:"lv", need:500, ok:st=>(st.lv||1)>=500},
+  {k:"lv300", n:"金紅不朽王座邊框", desc:"三百級不朽的金紅王座邊框", icon:"🔱", req:"等級 Lv.300", m:"lv", need:300, ok:st=>(st.lv||1)>=300},
+  {k:"lv500", n:"星河永恆邊框", desc:"五百級永恆的星河邊框", icon:"🌠", req:"等級 Lv.500", m:"lv", need:500, ok:st=>(st.lv||1)>=500},
 ];
 const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
 const FRAME_METRIC_N = {stage:"最高關卡", lv:"等級", kills:"累計擊殺", salvage:"累計分解", summons:"技能召喚"};
