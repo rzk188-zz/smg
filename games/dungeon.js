@@ -2099,8 +2099,12 @@ const dungeonGame = {
       // 不整頁重繪目前介面，捲動位置與選中狀態保留；回戰鬥頁再同步場景。
       if(lastReport && !reportShown){ reportShown=true; render(); return; } // 離線木牌只渲染一次跳出來
       if(stagePick||profileOpen||tab!=="battle"){ paintHudGain(); return; }
-      if(!lastReport && battleKey()===lastBattleKey){ paintHudGain(); return; }
-      render(); }
+      if(battleKey()!==lastBattleKey){ lastBattleKey=battleKey(); // 升級/進關/外觀確認：局部更新，不整頁重繪
+        const rig=el.querySelector(".dgCatRig");
+        if(rig){ const w=rig.querySelector(".dgWeapon,.dgAngelClaw"); const wh=weaponHtml();
+          if(w) w.outerHTML=wh; else if(wh) rig.insertAdjacentHTML("beforeend",wh); }
+        refreshMobDom(); return; }
+      paintHudGain(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
     function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
@@ -2530,7 +2534,7 @@ const dungeonGame = {
       spawnFx(`🌊 第${waveNo+1}波來了！`,"dgSkillTxt",50,16);
       later(()=>{ if(epoch!==waveEpoch) return; wavePending=false;
         if(alive && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave(); // 其他介面也持續戰鬥：照常出下一波
-          if(stagePick) refreshMobDom(); else if(tab==="battle") render(); else paintHudGain(); } }, delay==null?650:delay);
+          refreshMobDom(); } }, delay==null?650:delay); // 下一波只換怪節點+數字，絕不整頁重繪（介面刷新/捲動重置真因）
     }
     function ensureWorld(){
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
@@ -2566,7 +2570,7 @@ const dungeonGame = {
       try{
         healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
         showStageAnim(from,Math.min(STAGE_MAX,from+1),false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
-        if(alive) await Promise.race([mutate(quotaMutateFn(from), null, (stagePick||tab!=="battle")?{soft:true}:undefined),
+        if(alive) await Promise.race([mutate(quotaMutateFn(from), null, {soft:true}),
           new Promise(r=>setTimeout(r,3000))]); // 寫入逾時不等了：先本地進關，背景補寫
         if(st.stage===from){ // 寫入失敗/被結算拉回：本地先進關＋背景補寫重試，不卡在 32/32 原地
           advanceLocal(from);
@@ -2576,7 +2580,7 @@ const dungeonGame = {
           persist(3);
         }
         ensureWorld(); // 背景已進下一關就直接出新關的怪，其他介面繼續打
-        if(stagePick) refreshMobDom(); else if(tab!=="battle") paintHudGain();
+        refreshMobDom();
       }catch(e){ advanceLocal(from); ensureWorld(); }
       finally{ quotaAdvancing=false; quotaStuckSince=0; }
     }
@@ -2631,12 +2635,14 @@ const dungeonGame = {
             if(retreat){ allowStageDrop(diedStage-1); st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
               manualStageAt=Date.now(); }
             st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
-            resetMobField(); if(stagePick) refreshMobDom(); else render();
+            resetMobField(); refreshMobDom();
+            { const sg=el.querySelector("#dgStage"); if(sg && !el.querySelector("#dgDead"))
+              sg.insertAdjacentHTML("beforeend",`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`); }
             spawnFx(retreat?`💀 BOSS太強・退回 ${st.stage}關刷裝備變強再挑戰`
               :`💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
             mutate(cur=>{ if(cur.stage===diedStage){ cur.stage=st.stage; cur.stageKills=0;
               cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }
-              else if(cur.stage===st.stage) cur.stageKills=0; }, null, stagePick?{soft:true}:undefined);
+              else if(cur.stage===st.stage) cur.stageKills=0; }, null, {soft:true});
           }
         }
         if(ts-(worldLoop._hpAt||0)>100){ worldLoop._hpAt=ts; // 血條 10fps 更新就夠，不每幀寫 DOM
@@ -2894,11 +2900,16 @@ const dungeonGame = {
         camX=player.x; camY=player.y; return; } // 其他介面不播動畫、不停戰鬥
       lastAnimStage=Math.max(lastAnimStage,to);
       stageAnim={from,to,manual:!!manual,at:Date.now()};
-      if(tab==="battle") render();
+      { const sg=el.querySelector("#dgStage"); if(sg){ sg.classList.add("portalGo");
+          const sc=el.querySelector(".dgSceneWorld"); if(sc) sc.outerHTML=sceneWorldHtml();
+          if(!el.querySelector(".dgPortalAnim")) sg.insertAdjacentHTML("beforeend",stageAnimHtml()); } }
       later(()=>{ stageAnim=null;
         player.x=WORLD_W/2; player.y=WORLD_H-340; player.heading=-Math.PI/2; waypoint=null; // 新關卡從水道下方重新往上推進
         camX=player.x; camY=player.y;
-        if(alive&&tab==="battle") render(); }, manual?2100:1900);
+        if(alive){ const sg=el.querySelector("#dgStage"); if(sg) sg.classList.remove("portalGo");
+          const pa=el.querySelector(".dgPortalAnim"); if(pa) pa.remove();
+          const sc=el.querySelector(".dgSceneWorld"); if(sc) sc.outerHTML=sceneWorldHtml();
+          refreshMobDom(); } }, manual?2100:1900);
       try{ // 傳送門：深層空氣擾動＋石質共振，不用電子上升音
         dgN({kind:"pink",dur:1.25,vol:.30,bp:300,bpTo:980,q:.85,lp:3600,attack:.42});
         dgN({kind:"brown",dur:1.35,vol:.34,lp:420,lpTo:95,attack:.35});
@@ -2953,7 +2964,8 @@ const dungeonGame = {
       domCache=null; // 整頁重繪後舊節點失效，dom() 會重新快取
       if(stagePick && !towerCenterNext){ const oldSc=el.querySelector("#dgTowerScroll");
         if(oldSc) towerScrollTop=oldSc.scrollTop; } // 重繪前記住塔樓捲動，選樓層/背景更新都不跳
-      const keepScroll = tab!=="battle" && tab===lastRenderTab ? window.scrollY : 0;
+      const keepScroll = tab===lastRenderTab ? window.scrollY : 0;
+      const keepInner=[...el.querySelectorAll("#dgTowerScroll,.dgProfileCard,.dgTitleList,.dgFrameGrid,.dgDexList")].map(n=>[n.className,n.scrollTop]);
       lastRenderTab=tab;
       const s=statsOf(st), ks=killSeconds(st);
       const expPct = Math.min(100,(st.exp||0)/expNeed(st.lv)*100);
@@ -3214,7 +3226,11 @@ const dungeonGame = {
         ${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${lastReport?reportHtml(lastReport):""}${nav}
       </div>`;
       try{ bind(); }catch(e){ try{ bindCore(); }catch(e2){} } // bind 中途錯誤不能讓全部按鍵死掉
-      if(keepScroll) window.scrollTo(0,keepScroll); // 換裝/抽獎/領任務後不要跳回頁面最上面
+      const restoreScroll=()=>{ if(keepScroll) window.scrollTo(0,keepScroll);
+        keepInner.forEach(([cls,top])=>{ if(!top) return;
+          const n=[...el.querySelectorAll("#dgTowerScroll,.dgProfileCard,.dgTitleList,.dgFrameGrid,.dgDexList")].find(x=>x.className===cls);
+          if(n) n.scrollTop=top; }); };
+      restoreScroll(); requestAnimationFrame(restoreScroll); // 重繪後捲動位置原地保留，不要跳回最上面要重滑
     }
     // 離線收益：木牌獎勵版（獎勵已入帳，只有一顆領取按鈕、沒有額外/加倍獎勵按鈕）
     function reportHtml(out){
@@ -3648,7 +3664,9 @@ const dungeonGame = {
       every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
       every(()=>{ tickHudGain();
         if(stageAnim && Date.now()-(stageAnim.at||0)>3000){ stageAnim=null; // 傳送動畫鎖看門狗：超過3秒強制解除，按鍵/攻擊恢復
-          player.x=WORLD_W/2; player.y=WORLD_H-340; waypoint=null; if(alive&&tab==="battle") render(); }
+          player.x=WORLD_W/2; player.y=WORLD_H-340; waypoint=null;
+          if(alive){ const sg=el.querySelector("#dgStage"); if(sg) sg.classList.remove("portalGo");
+            const pa=el.querySelector(".dgPortalAnim"); if(pa) pa.remove(); refreshMobDom(); } }
         quotaWatchdog(); }, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
       const vis=()=>{ if(document.hidden){ try{ localStorage.setItem(AWAY_KEY,String(Date.now())); }catch(e){} flushReal(); settle("hide"); } else { settle("show"); startWorldLoop(); } };
