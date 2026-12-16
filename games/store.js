@@ -124,7 +124,7 @@ function recordSale(st, at, earn, prod, n, served){
 const EVENT_TIERS = [ { id:"t1", goal:1000, reward:300, coins:0 }, { id:"t2", goal:3000, reward:800, coins:10 }, { id:"t3", goal:6000, reward:2000, coins:30 } ];
 const PBY = Object.fromEntries(PROD.map(p=>[p.id,p]));
 const EXPAND = [0, 3000, 9000, 22000, 50000];         // 擴店費用越來越貴（index=目前lv，用 EXPAND[lv] 升下一級）
-const GUEST_CAPS = [8, 11, 14, 17, 20];                // 同時在店客人上限依擴充等級：Lv1 8 位 → Lv5 20 位
+const GUEST_CAPS = [6, 8, 10, 12, 14];                // 同時在店客人上限依擴充等級：Lv1 6 位 → Lv5 14 位（客人太多回報後調降，仍比最初 5→13 多）
 const guestCapOf = st => GUEST_CAPS[Math.min(5, Math.max(1, Math.floor(+st.lv||1)))-1];
 const petSnap = c => (c && typeof c==="object" && c.color) ? { name:String(c.name||"駐店貓").replace(/[<>]/g,"").slice(0,20), color:String(c.color).slice(0,40), born:+c.born||0 } : null;
 const petKey = c => c && +c.born ? "b"+(+c.born) : String(c&&c.name||"")+"|"+String(c&&c.color||"");
@@ -1402,7 +1402,7 @@ App.registerGame({
     const me = () => ctx.me.uid;
     const $ = q => el.querySelector(q);
     const fever = () => s && s.feverUntil > Date.now();
-    const spawnMs = () => Math.max(1200, (3400 - s.lv*350 - (s.deco.sign?300:0) - Math.min(900,((s.petCats&&s.petCats.length)||(s.petOn?1:0))*250)) / (fever()?2.2:1)); // 客人來得快：Lv1 約3.1秒一位、Lv5 約1.7秒一位（狂熱再加速）；舊版間隔太久，客人結帳離開後店裡常只剩一兩位
+    const spawnMs = () => Math.max(1600, (4300 - s.lv*350 - (s.deco.sign?300:0) - Math.min(900,((s.petCats&&s.petCats.length)||(s.petOn?1:0))*250)) / (fever()?2.2:1)); // 客人節奏：Lv1 約4.0秒一位、Lv5 約2.6秒一位（狂熱再加速）；客人太多回報後放慢，避免店裡擠滿
     const patience = () => 42000 + (s.deco.plant?15000:0); // 客人變多、排隊變長，耐心拉長才不會還沒結帳就走
     // 駐店寵物：優先用共用存檔快照（多人同一隻）；養貓那邊改名/換色時 petCat 已同步更新，名字顏色跟著新
     const storePets = () => { if(!s) return petCat ? [petSnap(petCat)] : [];
@@ -2401,7 +2401,7 @@ App.registerGame({
       }
       timer = setInterval(tick, 900);
       deliveryTimer = setInterval(()=>{ if(alive && s && !document.hidden && (guests.length || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 200); // 發熱修復：客人/貨車同步 120→200ms，3D 內插移動仍連續
-      (function loop(){ if(!alive) return; const burst = (s && guests.length < guestCapOf(s)/2) ? 3 : 1; for(let i=0;i<burst;i++) spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })(); // 開店/客人少時一次補 3 位，店裡馬上熱鬧起來
+      (function loop(){ if(!alive) return; const burst = (s && guests.length < guestCapOf(s)/2) ? 2 : 1; for(let i=0;i<burst;i++) spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })(); // 開店/客人少時一次補 2 位，熱鬧但不擠滿
     }
     startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）
     const unP = ctx.onPresence ? ctx.onPresence(()=>{ if(alive && s) push3D(); }) : null; // 成員上下線即時更新櫃檯前店員
