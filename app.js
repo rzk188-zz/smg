@@ -2118,6 +2118,7 @@ const App = (function(){
     return xmOn() ? "santa" : null; };
   const outfitOf = uid => Pix.validOutfit(moodSt && moodSt.outfits && moodSt.outfits[uid]);
   const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: hatOf(uid, c), outfit: outfitOf(uid) }));
+  ctx.hatSprite = hatSprite; // 遊戲裡的自己的貓也套用小窩服飾（帽子＋圍巾/眼鏡/衣服），例如喵喵地牢
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
   const moodFaceOf = uid => { const m = moodOf(uid); return m ? m[3] : null; };   // 場景用：心情只換臉，狀態姿勢/道具不動（36 小時過期自動消失）
@@ -6063,7 +6064,7 @@ const App = (function(){
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
     setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
-    document.body.classList.toggle("compact", route!=="home"); document.body.classList.toggle("onHome", route==="home");
+    document.body.classList.toggle("compact", route!=="home" && route!=="nest"); document.body.classList.toggle("onHome", route==="home" || route==="nest" || route==="games");
     document.body.classList.toggle("ingame", route==="game");
     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go===(isAdmin?"games":"home"))));
     const v=$("view");
@@ -6089,7 +6090,8 @@ const App = (function(){
       finvWatch(); if(finvCan(g)){ $("gArea").insertAdjacentHTML("beforebegin", `<button class="finvBtn" id="bFinv">${icon("chat")}<span>在聊天室邀請家人一起玩</span></button>`); $("bFinv").addEventListener("click", () => finvSend(g)); }
       g.mount($("gArea"), fAll ? famAllCtx(g.id) : ctx); qsGameStart(g);
       const fab=document.createElement("button"); fab.id="fab"; fab.className="fab"; fab.innerHTML=`${icon("chat")}<b id="fabBadge" class="hidden">0</b>`; fab.addEventListener("click", openSheet); document.body.appendChild(fab); if(!curGame || curGame.id !== "notes") stkFab();
-    } else if(route==="games" && isAdmin){ lastGame = null; viewHome(v, true);
+    } else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true); // 小窩主頁：遊戲按鈕左側，直接回小窩第一頁
+    } else if(route==="games" && isAdmin){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true);
       if(isSolo()) v.insertAdjacentHTML("afterbegin", `<div class="box banner admGamesTip"><span class="bi">👑</span><div style="flex:1">負責人測試區：你的小窩是單人模式，這裡只看得到單人也能玩的遊戲。<br>雙人遊戲要用另一支手機開一個雙人小窩、兩個人一起測。</div></div>`); }
     else { if(r==="home") lastGame = null; viewHome(v); }
     renderHeader(); renderBadge();
@@ -6218,7 +6220,7 @@ const App = (function(){
     setTimeout(loadSite, 5000); setInterval(loadSite, 6*3600e3);
     if(B.touch){ B.touch(); setInterval(()=>B.touch(), 3*3600e3); }
     B.isOwner && B.isOwner().then(async o=>{ if(!o) return; isAdmin = true; document.body.classList.add("admin"); xmasApply(); if(B.adminRole) admRole = await B.adminRole(); document.body.classList.toggle("admsolo", isSolo());
-      const hb = document.querySelector('#nav [data-go="home"]'); if(hb) hb.lastChild.textContent = "後台";
+      const hb = document.querySelector('#nav [data-go="home"]'); if(hb) hb.lastChild.textContent = "後台"; if($("niHome")) $("niHome").innerHTML = icon("crown");
       if(route==="home") render(); }).catch(()=>{});
     try{ const rm = await getState("room"); roomMode = validMode(rm && rm.state && rm.state.mode); roomWing = rm && rm.state && rm.state.wing === "devil" ? "devil" : "angel"; roomWc = validWc(rm && rm.state && rm.state.wc); roomDc = validDc(rm && rm.state && rm.state.dc); roomTtl = validTtl(rm && rm.state && rm.state.ttl); }catch(e){}
     if(justCreated && pendingMode!=="couple"){ roomMode = pendingMode; await update("room", st=>Object.assign(st||{}, { mode:pendingMode })); }
@@ -6283,9 +6285,9 @@ const App = (function(){
       if(store.get("mw_tapfx")!=="0") tapFx(e.clientX,e.clientY); haptic(); SFX.tap(); }, {passive:true});
     if(Lock.on()) showLock();
     $("midHeart").innerHTML = icon(MI().mid || "heart");
-    $("niHome").innerHTML = icon("home"); if($("niGames")) $("niGames").innerHTML = icon("paw"); $("niChat").innerHTML = icon("chat"); $("niSet").innerHTML = icon("gear"); if($("niAlb")) $("niAlb").innerHTML = icon("camera");
+    $("niHome").innerHTML = icon("home"); if($("niNest")) $("niNest").innerHTML = icon("home"); if($("niGames")) $("niGames").innerHTML = icon("paw"); $("niChat").innerHTML = icon("chat"); $("niSet").innerHTML = icon("gear"); if($("niAlb")) $("niAlb").innerHTML = icon("camera");
     $("decos").innerHTML = [["orange","loaf","left:-8px;top:140px"],["gray","curl","right:-6px;top:340px"],["calico","normal","left:-10px;bottom:150px"],["black","happy","right:-8px;bottom:90px"]].map(([c,k,p])=>`<div class="deco" style="${p}">${sprite(c,k,{soft:true})}</div>`).join("");
-    document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.go; if(t==="home" && route!=="game" && lastGame) go(lastGame); else go(t); }));
+    document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.go; if(t==="nest") hPage = 0; if(t==="games" && hPage < 1) hPage = 1; if(t==="home" && route!=="game" && lastGame) go(lastGame); else go(t); }));
     window.addEventListener("hashchange", ()=>{ if(B && B.coupleId) render(); });
     let sleepT = 0;
     document.addEventListener("visibilitychange", ()=>{
