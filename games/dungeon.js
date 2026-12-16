@@ -244,9 +244,9 @@ const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
 const bossHpMult = stage => stage===areaOf(stage).end ? 10 : 8; // BOSS血量：普通BOSS8倍、區尾大BOSS10倍（舊22/36倍連第10關都打不完就先被打死）
 const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
-const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/9)); // 進下一關等級門檻提高
-const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
-const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
+const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(59*Math.pow(Math.min(stage,720)/720,.72))); // 建議等級：20關Lv5、90關Lv14、210關Lv25、380關Lv38、590關Lv52、720關Lv60（離線推進門檻，畫面可硬打、打不贏死亡退回刷）
+const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(120*Math.pow(lv,1.75)); // 拉長升級節奏：Lv10約6,748、Lv30約46,147、Lv50約112,818，滿級總經驗約舊版3.5倍，要農等級才推得動後期關卡
+const monExp = z => Math.round(5*Math.pow(1.10,z-1) + z); // 每隻怪經驗成長放緩（舊1.18後期經驗爆炸、幾小時就滿級），金幣另外算、只拿來訓練/強化
 // 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
 const TRAIN_STATS = {
   atk:{n:"攻擊力提升", icon:"🗡️", pct:true}, hp:{n:"體力提升", icon:"❤️", pct:true},
@@ -284,7 +284,7 @@ const fmt = n => Math.floor(n||0).toLocaleString("zh-TW"); // 戰力/血量一�
 const fmtGold = n => Math.floor(n||0).toLocaleString("zh-TW"); // 金幣一律完整數字，不縮成萬/億
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
 // 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
-// 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
+// 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 300 隻 1 張）與 BOSS（每隻 1 張）獲得，開局送 10 張
 const SKILL_POOL = [
   {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:.70, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
   {k:"flame", n:"烈焰爪",   icon:"🔥", g:"B", c:"#ff7a1a", cd:3000, mult:.62, targets:6,  fx:"fire",    desc:"火焰爪痕，附帶燃燒持續傷害"},
@@ -307,19 +307,19 @@ const skillFragOf = (st,k) => Math.max(0, (st.skillFrag&&st.skillFrag[k])|0);
 const SKILL_SYNTH_COSTS=[0,5,10,18,30,48,75,115,170,250]; const skillSynthCost = lv => lv>=10 ? 0 : SKILL_SYNTH_COSTS[lv]; // 合成碎片越高等越多：Lv1→2要5、2→3要10、3→4要18、4→5要30、5→6要48、6→7要75、7→8要115、8→9要170、9→10要250（滿級共721片）
 // 任務：每日（台灣日期）/每週（週一）重複，進度用累計數差值算，重置時拍快照；獎勵金幣＋召喚券
 const DAILY_TASKS = [
-  {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:3000, tickets:1},
-  {k:"loot", n:"拾取裝備 10 件", goal:10, gold:2000, tickets:0},
-  {k:"salvage", n:"分解裝備 5 件", goal:5, gold:2000, tickets:0},
+  {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:800, tickets:1},
+  {k:"loot", n:"拾取裝備 10 件", goal:10, gold:600, tickets:0},
+  {k:"salvage", n:"分解裝備 5 件", goal:5, gold:600, tickets:0},
   {k:"summon", n:"技能召喚 1 次", goal:1, gold:0, tickets:1},
-  {k:"train", n:"訓練 10 級", goal:10, gold:3000, tickets:0},
+  {k:"train", n:"訓練 10 級", goal:10, gold:800, tickets:0},
 ];
 const WEEKLY_TASKS = [
-  {k:"kills", n:"擊殺怪物 5,000 隻", goal:5000, gold:30000, tickets:5},
-  {k:"loot", n:"拾取裝備 80 件", goal:80, gold:20000, tickets:3},
-  {k:"salvage", n:"分解裝備 40 件", goal:40, gold:20000, tickets:3},
+  {k:"kills", n:"擊殺怪物 5,000 隻", goal:5000, gold:8000, tickets:5},
+  {k:"loot", n:"拾取裝備 80 件", goal:80, gold:5000, tickets:3},
+  {k:"salvage", n:"分解裝備 40 件", goal:40, gold:5000, tickets:3},
   {k:"summon", n:"技能召喚 10 次", goal:10, gold:0, tickets:5},
-  {k:"train", n:"訓練 100 級", goal:100, gold:30000, tickets:3},
-  {k:"stage", n:"推進 20 關", goal:20, gold:40000, tickets:5},
+  {k:"train", n:"訓練 100 級", goal:100, gold:8000, tickets:3},
+  {k:"stage", n:"推進 20 關", goal:20, gold:10000, tickets:5},
 ];
 function weekKey(){ const d=new Date(Date.now()+8*3600e3); const day=(d.getUTCDay()+6)%7;
   d.setUTCDate(d.getUTCDate()-day); return d.toISOString().slice(0,10); } // 本週一（台灣）
@@ -463,13 +463,13 @@ function statsOf(st){
     spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck), exp:Math.round(exp), hit:Math.round(tb.hit),
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6), atkUp:Math.round(tb.atk+titleB.atk), hpUp:Math.round(tb.hp+titleB.hp), titleAtk:titleB.atk, titleHp:titleB.hp };
 }
-// 關卡難度平衡（1~720 關逐關驗證）：舊怪血/怪傷是指數成長（1.27^區數），玩家等級上限60、
-// 裝備/訓練是多項式成長，後期怪物強到不可能打贏；第1關新玩家清完20隻要約59秒、約38秒就先被打死。
-// 新曲線改多項式跟玩家成長走：一般進度玩家每關約40秒清完、掉約1/3血；弱一截的玩家普通關都過得了，
-// 只有區尾BOSS（140/210關）需要先刷裝備/訓練。到下一關回滿血量是既有規則。
-// monHp 就是畫面上怪物的實際血量（舊版畫面另外乘4、塔樓顯示又沒乘，數字對不上，一併統一）。
-const monHp = stage => Math.round(70 + 4.3*Math.pow(stage,1.2) + 0.032*stage*stage);
-const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z);
+// 關卡節奏拉長（1~720 關逐關模擬）：舊版約8~10小時就破完、不用農裝備沒意義。
+// 新版升級經驗約3.5倍、怪經驗/金幣成長放緩、掉寶6%→2.4%且高稀有度變稀有、
+// BOSS獎勵300/120→80/30、20關後怪血/怪傷額外成長形成農裝備牆（區尾BOSS要先農等級/裝備/訓練/強化）。
+// 模擬一般進度約44小時農裝備時間破720關（舊約8~10小時）；前20關不變、新手照常起步。
+// 到下一關回滿血量、BOSS打不過退回上一關刷，都是既有規則。monHp 就是畫面上怪物的實際血量。
+const monHp = stage => Math.round((70 + 4.3*Math.pow(stage,1.2) + 0.032*stage*stage) * (1+Math.max(0,stage-20)/720)); // 20關後怪血額外成長形成農裝備牆：210關約1.26倍、380關1.5倍、720關約1.97倍，前20關不變
+const monGold = z => Math.round(4*Math.pow(1.13,z-1) + z); // 金幣成長放緩（舊1.30到720關一隻14萬金，訓練/強化不用農）；新版720關約568金/隻
 function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
@@ -479,7 +479,7 @@ function stageKillSeconds(st, stage){ const s=statsOf(st);
 // 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
 // 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
 //（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
-const monDps = stage => 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage;
+const monDps = stage => (2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage) * (1+Math.max(0,stage-20)/720*.7); // 怪傷同步形成牆（720關約1.68倍），裝備/等級不夠就先退回上一關農
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
@@ -495,7 +495,7 @@ function killsBeforeDeathStage(st, stage){
 function canClearStage(st, stage){ // 能不能一命打完這一關：等級夠、打得夠快、活著殺滿本關需求（BOSS要活著單挑贏）
   if(st.lv<stageLvReq(stage)) return false;
   const ks=stageKillSeconds(st,stage);
-  if(isBossStage(stage) ? ks>45 : ks>2.6) return false; // 打太慢（普通每隻>2.6秒/BOSS>45秒）就先刷變強，離線不硬推
+  if(isBossStage(stage) ? ks>65 : ks>3.2) return false; // 打太慢（普通每隻>3.2秒/BOSS>65秒）就先刷變強，離線不硬推（配合拉長節奏放寬，避免能打贏卻被離線門檻擋住）
   return killsBeforeDeathStage(st,stage) >= stageQuota(stage);
 }
 function canAdvanceStage(st, next){ return canClearStage(st,next); }
@@ -517,8 +517,8 @@ function advanceStages(st, kills, out){
     remain-=need;
     if(isBossStage(st.stage)){
       const areaEnd = st.stage===areaOf(st.stage).end;
-      out.bossGold += Math.round(monGold(st.zone)*(areaEnd?300:120));
-      out.bossExp  += Math.round(monExp(st.zone)*(areaEnd?300:120));
+      out.bossGold += Math.round(monGold(st.zone)*(areaEnd?80:30)); // BOSS獎勵倍率調降（舊300/120一隻抵幾百隻怪，升級太快）
+      out.bossExp  += Math.round(monExp(st.zone)*(areaEnd?80:30));
       out.bosses++;
     }
     st.stage++; st.stageKills=0;
@@ -532,8 +532,8 @@ function advanceStages(st, kills, out){
 function rollItem(st, rng){
   rng = rng || Math.random;
   const luck = statsOf(st).luck;
-  const r = rng()*100, legendP = .8 + luck*.02, setP = .35 + luck*.01;
-  const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0;
+  const r = rng()*100, legendP = .28 + luck*.008, setP = .10 + luck*.004; // 高稀有度變稀有：神話0.10%/傳奇0.28%（舊0.35%/0.8%），要農裝備才有意義
+  const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+4.5?2 : r<setP+legendP+24.5?1 : 0; // 稀有4.5%/魔法20%（舊9%/25%）
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
   const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100));
   const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
@@ -562,9 +562,9 @@ function settleLocal(st, seconds){
   const s = statsOf(st);
   out.gold = Math.round(out.kills * monGold(st.zone) * (1+s.gold/100));
   out.exp = Math.round(out.kills * monExp(st.zone) * (1+s.exp/100));
-  // 掉落：每隻怪約 6% 掉裝備，離線一次最多帶回 12 件（挑稀有度高的留）
+  // 掉落：每隻怪約 2.4% 掉裝備（舊6%裝備來太快），離線一次最多帶回 12 件（挑稀有度高的留）
   const drops = [];
-  const expect = out.kills*.06;
+  const expect = out.kills*.024;
   let n = Math.floor(expect) + (Math.random() < expect%1 ? 1 : 0);
   n = Math.min(n, 40);
   for(let i=0;i<n;i++) drops.push(rollItem(st));
@@ -589,7 +589,7 @@ function applySettle(st, out, advanceStage){
   // 殺滿進下一關：只有離線結算（>=60秒）才依時間推進；戰鬥中擊殺數以真實打死的怪為準、打完直接下一關，不用估算亂跳
   if(advanceStage!==false) advanceStages(st, out.kills, out);
   else { out.bossGold=0; out.bossExp=0; out.bosses=0; }
-  out.tickets = Math.floor(out.kills/150) + (out.bosses||0)*2; // 召喚券：每 150 擊殺 1 張、BOSS 每隻 2 張
+  out.tickets = Math.floor(out.kills/300) + (out.bosses||0); // 召喚券：每 300 擊殺 1 張、BOSS 每隻 1 張（舊150隻/2張技能升太快）
   st.tickets = Math.max(0, st.tickets|0) + out.tickets;
   st.gold += out.bossGold||0;
   st.exp = (st.exp||0) + (out.bossExp||0);
@@ -1751,11 +1751,11 @@ const dungeonGame = {
       (D.rt.power||[]).forEach(n=>setTxt(n,"⚔️ "+fmt(s2.power)));
       (D.rt.powernum||[]).forEach(n=>setTxt(n,fmt(s2.power)));
       (D.rt.inv||[]).forEach(n=>setTxt(n,
-        `🎒 ${Math.min(INV_MAX,st.inv.length+Math.floor(pendKills*.06))}/${INV_MAX}`));
+        `🎒 ${Math.min(INV_MAX,st.inv.length+Math.floor(pendKills*.024))}/${INV_MAX}`));
       (D.rt.tickets||[]).forEach(n=>setTxt(n,
-        "🎟️ "+fmt(st.tickets+Math.floor(pendKills/150))));
+        "🎟️ "+fmt(st.tickets+Math.floor(pendKills/300))));
       (D.rt.ticketsfull||[]).forEach(n=>setHtml(n,
-        "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/150))+"</b>"));
+        "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/300))+"</b>"));
       (D.rt.lv||[]).forEach(n=>setTxt(n,
         `戰鬥 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`));
       (D.rt.bgstage||[]).forEach(n=>setTxt(n,
@@ -2303,12 +2303,12 @@ const dungeonGame = {
       showStageAnim(from,from+1,false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
       if(alive) await mutate(cur=>{ if(cur.stage!==from) return false;
         if(isBossStage(from) && bossRewardPaidStage!==from){ // BOSS真實打完直接給獎勵（戰鬥結算不再依時間推進）
-          const mult=from===areaOf(from).end?300:120;
+          const mult=from===areaOf(from).end?80:30; // BOSS獎勵倍率與離線結算一致（舊300/120）
           cur.gold+=Math.round(monGold(effOf(from))*mult);
           cur.exp=(cur.exp||0)+Math.round(monExp(effOf(from))*mult);
           while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
           if(cur.lv>=LV_MAX) cur.exp=0;
-          cur.tickets=(cur.tickets|0)+2;
+          cur.tickets=(cur.tickets|0)+1;
         }
         cur.stage=from+1; cur.stageKills=0; cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
         cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }, null, (stagePick||tab!=="battle")?{soft:true}:undefined);
@@ -2653,8 +2653,8 @@ const dungeonGame = {
           <div class="dgTowerReward"><small>基礎獎勵（每隻）・過關擊殺 0/${stageQuota(sel)}</small>
             <span>🪙 ${fmtGold(monGold(eff))}</span><span>⭐ ${fmt(monExp(eff))}</span><span>🎒 裝備</span></div>
           <div class="dgTowerReward boss"><small>BOSS 通關獎勵${boss?"":"（每10關）"}</small>
-            <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
-            <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
+            <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?80:30))}</span>
+            <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?80:30))}</span></div>
         </div>
         <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
@@ -2763,7 +2763,7 @@ const dungeonGame = {
             <span>保底 <b>${st.summonPity}/100</b>・必出 S</span></div>
           <p class="dgHint">S 3%・A 17%・B 80%・100 抽保底 S<br>
             重複給碎片，集滿合成升級<br>
-            召喚券：擊殺 150 隻 1 張・BOSS 2 張・任務・每日免費 1 抽</p>
+            召喚券：擊殺 300 隻 1 張・BOSS 1 張・任務・每日免費 1 抽</p>
           <div class="dgSummonBtns">
             <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
             <button class="dgSummonBtn ten" data-summon="10" ${st.tickets<10?"disabled":""}>10 抽<small>🎟️ 10 張</small></button>
@@ -3007,7 +3007,7 @@ const dungeonGame = {
         }
         if(done && done.kills>0 && done.tickets==null){
           // 舊版伺服器結算不給召喚券：前端依擊殺/BOSS 補（update_162 部署後改伺服器給）
-          const gain=Math.floor(done.kills/150)+(done.bosses||0)*2;
+          const gain=Math.floor(done.kills/300)+(done.bosses||0);
           if(gain>0){ const ns3=await ctx.update(DG_KEY, s3=>{ const cur=norm(s3);
             cur.tickets=(cur.tickets|0)+gain; return cur; });
             if(ns3) st=norm(ns3); }
