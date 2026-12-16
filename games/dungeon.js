@@ -239,14 +239,14 @@ function areaOf(stage){ let start=1;
   for(let i=0;i<AREAS.length;i++){ if(stage<=AREAS[i][1]) return {idx:i+1,name:AREAS[i][0],start,end:AREAS[i][1]}; start=AREAS[i][1]+1; }
   const extra=Math.floor((stage-721)/150), st0=721+extra*150;
   return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
-const effOf = stage => 1+(stage-1)/25;              // 一開始的區數換算：舊 5 區約等於塔樓 100 關，720 關約第 29.8 區
+const effOf = stage => 1+(stage-1)/18;              // 上一版怪物強度換算（難度調高）
 const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
 const bossHpMult = stage => stage===areaOf(stage).end ? 10 : 8; // BOSS血量：普通BOSS8倍、區尾大BOSS10倍（舊22/36倍連第10關都打不完就先被打死）
 const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
-const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor((effOf(stage)-1)*3)); // 一開始的建議等級：1+(區數-1)*3
-const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,2.35)); // 一開始的升級經驗
-const monExp = z => Math.round(7*Math.pow(1.30,z-1) + z*2); // 一開始的怪物經驗
+const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/9)); // 上一版建議等級：1+關卡/9
+const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 上一版升級經驗
+const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 上一版怪物經驗
 // 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
 const TRAIN_STATS = {
   atk:{n:"攻擊力提升", icon:"🗡️", pct:true}, hp:{n:"體力提升", icon:"❤️", pct:true},
@@ -273,7 +273,7 @@ function trainBonus(st){
     b[k]+= total * trainLv(st,i+1,k) / sg.cap; }); });
   return b;
 }
-const trainCost1 = (stage,lv) => Math.round(25*Math.pow(2.2,stage-1)*(1+lv/25)*(1+lv/300)); // 每級金幣，越練越貴、後段更貴
+const trainCost1 = (stage,lv) => Math.round(8*Math.pow(1.8,stage-1)*(1+lv/50)*(1+lv/600)); // 訓練費用調降：例第1階首級8金/滿階前40金、第6階首級151金/滿階前39,804金（舊25起跳、第6階滿階前1,213,625金）
 function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買多少買多少）
   const cap=TRAIN_STAGES[stage-1].cap, cur=trainLv(st,stage,k);
   let n=0,cost=0; const limit = want===0? cap-cur : Math.min(want,cap-cur);
@@ -463,9 +463,9 @@ function statsOf(st){
     spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck), exp:Math.round(exp), hit:Math.round(tb.hit),
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6), atkUp:Math.round(tb.atk+titleB.atk), hpUp:Math.round(tb.hp+titleB.hp), titleAtk:titleB.atk, titleHp:titleB.hp };
 }
-// 一開始的全部核心數值：怪血/怪傷/經驗/金幣都用最初的指數成長，不用後來的多項式平衡曲線。
-const monHp = stage => { const z=effOf(stage); return Math.round(26*Math.pow(1.34,z-1) + z*14); };
-const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z); // 一開始的怪物金幣
+// 上一版核心數值：怪血/怪傷用多項式平衡曲線（全關卡逐關模擬可過）。
+const monHp = stage => Math.round(70 + 4.3*Math.pow(stage,1.2) + 0.032*stage*stage);
+const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z); // 上一版怪物金幣
 function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
@@ -475,7 +475,7 @@ function stageKillSeconds(st, stage){ const s=statsOf(st);
 // 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
 // 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
 //（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
-const monDps = stage => { const z=effOf(stage); return 2.5*Math.pow(1.31,z-1) + z; }; // 一開始的怪物傷害
+const monDps = stage => 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage; // 上一版怪物傷害
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
@@ -528,10 +528,10 @@ function advanceStages(st, kills, out){
 function rollItem(st, rng){
   rng = rng || Math.random;
   const luck = statsOf(st).luck;
-  const r = rng()*100, legendP = .8 + luck*.02, setP = .35 + luck*.01; // 一開始的掉落機率：神話0.35%/傳奇0.8%，幸運加成也回原版
+  const r = rng()*100, legendP = .8 + luck*.008, setP = .35 + luck*.004; // 上一版掉落機率：神話0.35%/傳奇0.8%
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0; // 稀有9%/魔法25%
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
-  const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(effOf(st.stage)/10)); // 一開始的深入加成：每 10 區裝備等級 +1
+  const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100)); // 上一版深入加成：每 100 關裝備等級 +1
   const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
@@ -597,7 +597,7 @@ const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +9%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
 const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
-  Math.round(ilvl*ilvl*0.5*(rar+1)*3*(1+enh*0.3)*Math.pow(1.18,enh))); // 指數成長：例 Lv.7 稀有 +0=220金、+10=4,616金、+20=42,281金、+80約31億金，不再便宜刷到+80
+  Math.round(ilvl*ilvl*0.5*(rar+1)*(1+enh*0.2)*Math.pow(1.08,enh))); // 強化費用調降：例 Lv.7 稀有 +0=74金、+10=476金、+20=1,713金、+80約590,000金（舊+80約31億金太貴）
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
