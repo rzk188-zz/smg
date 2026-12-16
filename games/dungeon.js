@@ -626,7 +626,7 @@ const dungeonGame = {
           const comp=dgAC.createDynamicsCompressor();
           comp.threshold.value=-15; comp.ratio.value=9; comp.attack.value=.003; comp.release.value=.18;
           comp.connect(dgAC.destination);
-          dgMaster=dgAC.createGain(); dgMaster.gain.value=.96; dgMaster.connect(comp);
+          dgMaster=dgAC.createGain(); dgMaster.gain.value=1.12; dgMaster.connect(comp);
           // 殘響：2 秒衰減噪聲脈衝，地牢石牆的空間感（乾聲為主、濕聲約 16%）
           const verb=dgAC.createConvolver(), len=Math.floor(dgAC.sampleRate*1.9);
           const imp=dgAC.createBuffer(2,len,dgAC.sampleRate);
@@ -645,11 +645,23 @@ const dungeonGame = {
             return buf; };
           dgNoise={white:mk("white"),pink:mk("pink"),brown:mk("brown")};
         }
+        if(dgAC.state==="closed"){ dgAC=null; dgMaster=null; dgWet=null; return dgAudio(); }
         if(dgAC.state!=="running") dgAC.resume().catch(()=>{});
         return dgAC;
       }catch(e){ return null; }
     }
     const dgRnd=(a,b)=>a+Math.random()*(b-a);
+    // 手機音訊解鎖：地牢是自動戰鬥，音效多半在沒有手勢時觸發，iOS 會把
+    // AudioContext 卡在 suspended/interrupted，聽起來像音效沒變/沒聲音。
+    // 玩家一碰畫面就建立並喚醒，並播一小段無聲 buffer 完成解鎖。
+    let dgUnlocked=false;
+    function dgUnlock(){ const c=dgAudio(); if(!c) return;
+      if(c.state!=="running") c.resume().catch(()=>{});
+      if(!dgUnlocked){ dgUnlocked=true; try{ const b=c.createBuffer(1,1,c.sampleRate),
+        src=c.createBufferSource(); src.buffer=b; src.connect(c.destination); src.start(0); }catch(e){} } }
+    el.addEventListener("pointerdown",dgUnlock,true);
+    el.addEventListener("touchstart",dgUnlock,{capture:true,passive:true});
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&alive&&dgAC&&dgAC.state!=="running") dgAC.resume().catch(()=>{}); });
     // 噪聲層：o={kind,dur,delay,vol,lp,lpTo,hp,bp,bpTo,q,attack,pan}
     function dgN(o){
       const c=dgAudio(); if(!c) return;
@@ -730,21 +742,6 @@ const dungeonGame = {
       const n=2+(Math.random()*2|0);
       for(let i=0;i<n;i++) dgMetal(dgRnd(2900,4300),vol*dgRnd(.5,1),(delay||0)+i*dgRnd(.035,.07),.16);
     }
-    // 影片風格三層：斬擊瞬態（高頻掃下）＋魔法閃爍（隨機高共振）＋命中重擊
-    function dgSlash(delay,vol,base,pan){
-      dgN({kind:"white",dur:.16,delay,vol:vol*.85,hp:1800,bp:(base||5200),bpTo:900,q:1.35,lp:12500,attack:.003,pan:pan||0});
-      dgN({kind:"pink",dur:.22,delay,vol:vol*.55,bp:(base||5200)*.55,bpTo:520,q:1.1,lp:8000,attack:.012,pan:pan||0});
-      dgMetal((base||5200)*.42,vol*.30,(delay||0)+.025,.38);
-    }
-    function dgSparkle(delay,vol,n){
-      for(let i=0;i<(n||5);i++)
-        dgMetal(dgRnd(3400,7600),vol*dgRnd(.35,1),(delay||0)+i*dgRnd(.025,.055),dgRnd(.18,.42));
-    }
-    function dgImpact(delay,vol,f){
-      dgThump(vol,delay,f||70);
-      dgN({kind:"white",dur:.055,delay,vol:vol*.55,hp:900,lp:9000,attack:.002});
-      dgN({kind:"brown",dur:.42,delay,vol:vol*.55,lp:520,lpTo:75,attack:.004});
-    }
     // 地牢內 UI：指腹/木質輕觸與金屬扣件，不用電子提示音
     function dgUi(kind){
       if(!alive) return;
@@ -762,9 +759,7 @@ const dungeonGame = {
       if(!alive) return;
       const now=Date.now(); if(now-lastKillSfx<85) return; lastKillSfx=now;
       try{
-        dgImpact(.01,big?.62:.40,big?58:70);
-        dgSlash(.02,big?.34:.22,4600,dgRnd(-.35,.35));
-        dgSparkle(.08,big?.12:.07,big?6:3);
+        dgImpact(.01,big?.55:.34,big?58:70); // 擊殺只留倒地悶響，不再疊通用斬擊/閃爍蓋掉武器聲
         if(Math.random()<.8) dgCoins(.11,skillCast?.24:.28);
       }catch(e){}
     }
@@ -811,13 +806,9 @@ const dungeonGame = {
             dgWhoosh(.20,.26,0,1250,430,1.0);
             dgWood(.40*hit,.13,610); dgThump(.26*hit,.13,84); break;
         }
-        // 每下都補影片式分層：斬擊面＋命中點＋閃爍尾，依武器改變亮度/時機
-        const hitAt=[.11,.40,.28,.35,.27,.08,.13][kind<0?6:kind];
-        const slashBase=[6200,3800,5200,4200,2600,7000,3000][kind<0?6:kind]*bright;
-        dgSlash(0,.30*hit,slashBase,dgRnd(-.28,.28));
-        dgImpact(hitAt,.34*hit,kind===4?56:68);
-        dgSparkle(hitAt+.03,(crit?.16:.09)*hit,crit?7:4);
-        if(crit){ dgMetal(3100,.13,.14,.55); dgSlash(.07,.26,7600,-dgRnd(.1,.4)); }
+        // 不再每下疊同一層斬擊/重擊/閃爍：那層比武器專屬聲大，聽起來每把都一樣。
+        // 只留上面各武器自己的材質聲；暴擊只多一記該武器音高的金屬鳴。
+        if(crit) dgMetal([3000,1900,2400,1500,820,3400,1100][kind<0?6:kind]*bright,.16,.10,.6);
       }catch(e){}
     }
     // 12 招技能：自然現象本身的聲音（火/冰/雷/風/岩/水/鐘），不用蓄力電子音與合唱墊。
@@ -827,8 +818,7 @@ const dungeonGame = {
       const pw=sk.g==="S"?1.28:sk.g==="A"?1.08:.90;
       try{
         // 技能開場：魔法掃頻＋閃爍聚能（影片式，不是電子蓄力音階）
-        dgN({kind:"pink",dur:.34,vol:.26*pw,bp:650,bpTo:4200,q:1.25,lp:9000,attack:.16});
-        dgSparkle(.05,.10*pw,sk.g==="S"?8:5);
+        dgN({kind:"pink",dur:.30,vol:.16*pw,bp:650,bpTo:4200,q:1.25,lp:9000,attack:.16});
         switch(sk.fx){
           case "spin": // 旋風：風壓一圈圈掃過＋碎屑
             [0,.16,.30,.42].forEach((d,i)=>dgWhoosh(.30,.30*pw,d,900+i*260,2400-i*200,1.5));
@@ -890,9 +880,7 @@ const dungeonGame = {
         }
         // 技能高潮與尾音：多數招式在 .35~.8 秒爆發，補重擊＋斬擊＋閃爍殘響
         const climax={spin:.48,fire:.28,frost:.42,poison:.35,bolt:.08,moon:.37,meteor:.68,holy:.12,shadow:.44,quake:.30,tornado:.55,judge:.84}[sk.fx]||.35;
-        dgImpact(climax,.52*pw,sk.g==="S"?52:62);
-        dgSlash(climax,.34*pw,sk.g==="S"?6800:5400,dgRnd(-.3,.3));
-        dgSparkle(climax+.08,.13*pw,sk.g==="S"?9:6);
+        dgImpact(climax,.34*pw,sk.g==="S"?52:62); // 高潮只補低頻命中，不疊通用斬擊/閃爍
       }catch(e){}
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
@@ -1021,38 +1009,170 @@ const dungeonGame = {
     // 岩台一路連到競技場兩側與底部珊瑚岸，淺色水道從神龕腳下連到畫面底部，交界都有
     // 泡沫邊/陰影/霧帶銜接，不再是縮放貼上的獨立圖層跟外層對不齊。
     // 場景放在 dgWorld 裡跟鏡頭一起捲，傳送門（神龕胸口核心 410,408）跟著場景動。
+
+    // ===== 每一區場景風格不同 =====
+    // 同一座神龕傳送門＋競技場骨架（傳送門跟場景捲、活動範圍不變），
+    // 但每一區換整套配色（地面/岩壁/水道/兩側台/石像）＋專屬天空與地面道具＋專屬地標，
+    // 不再十區都是同一張珊瑚水道。720 關後週目依序輪替十區風格。
+    const AREA_SCENES=[
+      // 1 塔樓起點：青綠水道＋珊瑚台（原定版）
+      {g:["#93c8bd","#63bda9","#4cab98","#3d9687"],far:["#8fb2c0","#69909f"],wall:["#55768c","#42637a","#33536a"],
+       pale:["#e7dfba","#dcd3a4","#c4b183"],path:["#c9efe0","#8fdcc9"],side:["#d97a6b","#c05a5e","#8f3d4c"],
+       stone:["#5a6d7d","#3d4f61","#2b3a4a"],foam:"#eafff6",shadow:"#1d5a4e",plant:"#2e8f76",plant2:"#2b9a92",
+       accent:"#ff9a3d",accent2:"#b85a2e",top:"#c3d9dd",line:"#2b4356",moss:"#d8e29a",trunk:"#3d5a4a",
+       paleHi:"#efe8c8",paleSh:"#b7a276",band:"#d9b8a0",sideTop:"#e58a76",sideSh:"#7c3244",dark:"#22303f",stoneHi:"#677c8f"},
+      // 2 沙漠：黃沙、乾河床、陶土台
+      {g:["#eed49c","#e0b96e","#cf9a4e","#b57e38"],far:["#dcb078","#c08a4c"],wall:["#b57e44","#96622e","#74481e"],
+       pale:["#f6e3b4","#ecd09a","#d4ae6e"],path:["#f9ecc4","#eed49c"],side:["#d98a5a","#c06a3e","#8f4a28"],
+       stone:["#8a6a4a","#6b4e32","#4a3420"],foam:"#fff3d0",shadow:"#8a5c26",plant:"#4a8a4e",plant2:"#67a85e",
+       accent:"#ff8a3d",accent2:"#a85a28",top:"#f2ddae",line:"#6b4420",moss:"#e8d29a",trunk:"#6b4a2a",
+       paleHi:"#fbf0cc",paleSh:"#c8a468",band:"#e0b888",sideTop:"#eda06e",sideSh:"#74401e",dark:"#3d2812",stoneHi:"#a8845c"},
+      // 3 霧墓原野：灰綠霧氣、苔石
+      {g:["#93a48e","#74866e","#576b52","#3f523e"],far:["#7d8f82","#5c6e60"],wall:["#54685a","#40544a","#2e4038"],
+       pale:["#c2c8b2","#aab39a","#8a9478"],path:["#b4c2a4","#8fa384"],side:["#6e8264","#54684e","#3a4c36"],
+       stone:["#5c6b62","#43524a","#2c3832"],foam:"#e8f2e2",shadow:"#2c4030",plant:"#5a7d5e",plant2:"#7d9a72",
+       accent:"#9fe8d8",accent2:"#4a7d72",top:"#c8d4c2",line:"#2c3830",moss:"#b8c49a",trunk:"#3a4038",
+       paleHi:"#d8dec8",paleSh:"#8a9478",band:"#a8b096",sideTop:"#8aa47e",sideSh:"#2e4030",dark:"#1e2a22",stoneHi:"#7d8f84"},
+      // 4 血月沼澤：暗紅紫、血色水道
+      {g:["#6e3a4a","#552a3c","#3e1e30","#2a1424"],far:["#5e3244","#422233"],wall:["#4a283c","#371c2e","#261222"],
+       pale:["#9a6a72","#7d525e","#5e3a46"],path:["#c04a52","#8f2e3a"],side:["#7d3044","#5e2233","#3f1624"],
+       stone:["#5e4450","#45303c","#2e1e28"],foam:"#ffd8d2",shadow:"#200e1a",plant:"#3f7d5a",plant2:"#5a9a72",
+       accent:"#ff4a4a",accent2:"#8f1e2e",top:"#a87d88",line:"#24101e",moss:"#7d8a5a",trunk:"#2e1e24",
+       paleHi:"#b88890",paleSh:"#5e3a46",band:"#8a5a62",sideTop:"#9a4452",sideSh:"#2e101e",dark:"#180a14",stoneHi:"#7d5e6b"},
+      // 5 熔火洞窟：炭黑、熔岩河
+      {g:["#5a3428","#452620","#301a16","#1e100e"],far:["#6b4030","#4c2c20"],wall:["#4c2e24","#38201a","#26140f"],
+       pale:["#8a5a42","#6e4430","#4c2c1e"],path:["#ffb35c","#e85a1e"],side:["#5e362a","#45261e","#2e1712"],
+       stone:["#5a443c","#40302a","#2a1e1a"],foam:"#ffe0b8",shadow:"#140806",plant:"#8a4a2a",plant2:"#c46a32",
+       accent:"#ff7a26",accent2:"#a83a14",top:"#a87d62",line:"#1c0e0a",moss:"#c48a4a",trunk:"#2e1a12",
+       paleHi:"#a87a5a",paleSh:"#4c2c1e",band:"#7d4e36",sideTop:"#8a4e36",sideSh:"#1e0e08",dark:"#120806",stoneHi:"#7d6054"},
+      // 6 霜凍墓穴：冰藍雪原
+      {g:["#d8ecf6","#aed2e6","#82b2cc","#5e8fb2"],far:["#b8d4e6","#8ab2cc"],wall:["#6e96b2","#527a96","#3a5c78"],
+       pale:["#f2f8fc","#ddeaf2","#b8cede"],path:["#ffffff","#dff2fa"],side:["#8ab8d4","#6696b8","#466e8c"],
+       stone:["#6b8296","#4e6478","#34485c"],foam:"#ffffff",shadow:"#3a5c78",plant:"#2e6b5e",plant2:"#4a8a7a",
+       accent:"#5ac8fa",accent2:"#2e7da8",top:"#eef6fc",line:"#2e4a63",moss:"#d8ecf2",trunk:"#3a4a52",
+       paleHi:"#ffffff",paleSh:"#a8c2d4",band:"#c8dce8",sideTop:"#aed4ea",sideSh:"#34526b",dark:"#1e3448",stoneHi:"#8aa4ba"},
+      // 7 影蛛巢穴：暗紫、蛛網
+      {g:["#4a3866","#382a52","#281e3e","#1a1229"],far:["#54426e","#3c2e52"],wall:["#3e2f5c","#2e2247","#1f1733"],
+       pale:["#7d6a9e","#635284","#473a63"],path:["#9a84c2","#6e5896"],side:["#5c4482","#453263","#2e2147"],
+       stone:["#55466e","#3e3354","#2a213c"],foam:"#e6dcff",shadow:"#120a20",plant:"#6a5a9e",plant2:"#8a76b8",
+       accent:"#8affc1",accent2:"#3d9a6e",top:"#9a8ab8",line:"#1c1430",moss:"#8a7da8",trunk:"#241a38",
+       paleHi:"#9a8abc",paleSh:"#473a63",band:"#6e5c8c",sideTop:"#7d62a8",sideSh:"#201638",dark:"#120c22",stoneHi:"#75648f"},
+      // 8 雷霆峽谷：石板藍灰、電光黃
+      {g:["#6b7d94","#54687e","#3e5064","#2a3849"],far:["#7d8fa8","#5c6f88"],wall:["#4c5f78","#394a60","#28364a"],
+       pale:["#b4c2d2","#96a6ba","#72849c"],path:["#d2deeC","#a8bccc"],side:["#5f748e","#475a70","#314254"],
+       stone:["#5c6b7d","#435263","#2c3846"],foam:"#eaf2ff",shadow:"#1c2836",plant:"#4a7d72",plant2:"#67a894",
+       accent:"#ffe14d",accent2:"#c4a51e",top:"#c2d0e0",line:"#22303f",moss:"#a8b89a",trunk:"#33404e",
+       paleHi:"#d2deeC",paleSh:"#72849c",band:"#96a6ba",sideTop:"#7d94ae",sideSh:"#243242",dark:"#16222e",stoneHi:"#7d8fa3"},
+      // 9 深淵裂口：近黑深海、裂光青
+      {g:["#24384c","#1a2a3c","#121e2c","#0a121e"],far:["#2c4258","#1e3044"],wall:["#22344a","#182636","#101a28"],
+       pale:["#465e78","#354a63","#24364c"],path:["#3ee6c8","#1e9a8a"],side:["#2c4258","#1f3044","#142233"],
+       stone:["#3a4c63","#2a3a4e","#1a2636"],foam:"#d2fff4",shadow:"#060c14",plant:"#2e7d72",plant2:"#45a894",
+       accent:"#2ee6c8",accent2:"#148a7a",top:"#5c748f",line:"#0c1622",moss:"#4a7d72",trunk:"#16222e",
+       paleHi:"#5c748f",paleSh:"#24364c",band:"#3a5068",sideTop:"#3d5a78",sideSh:"#0c1826",dark:"#08101a",stoneHi:"#546a84"},
+      // 10 命運終焉：宇宙紫金
+      {g:["#4c386e","#3a2a5c","#281e47","#180f30"],far:["#5c4482","#433263"],wall:["#46336b","#342653","#241a3d"],
+       pale:["#c9b8e8","#a894d4","#7d68ae"],path:["#ffe9a8","#e8b84d"],side:["#6e5296","#523d78","#382a56"],
+       stone:["#5e4c82","#463663","#2f2347"],foam:"#fff3d0",shadow:"#140c28",plant:"#7d62b8",plant2:"#a88ad4",
+       accent:"#ffd24b",accent2:"#c4961e",top:"#b8a4dc",line:"#201638",moss:"#c4b088",trunk:"#2a1e47",
+       paleHi:"#e2d4f8",paleSh:"#7d68ae",band:"#a894d4",sideTop:"#8a6eb8",sideSh:"#241840",dark:"#140e2a",stoneHi:"#7d6aa3"},
+    ];
+    const areaSceneOf = stage => AREA_SCENES[(areaOf(stage).idx-1)%AREA_SCENES.length];
+    // 每區專屬道具：back=天空/遠景（在岩台後）、front=地面（在神龕前、避開中央水道）
+    function areaSceneProps(idx,T,layer){
+      const a=((idx-1)%10)+1;
+      const star=(x,y,r)=>`<path d="M${x} ${y-r} L${x+r*.28} ${y-r*.28} L${x+r} ${y} L${x+r*.28} ${y+r*.28} L${x} ${y+r} L${x-r*.28} ${y+r*.28} L${x-r} ${y} L${x-r*.28} ${y-r*.28}Z" fill="${T.foam}" opacity=".85"/>`;
+      const pine=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})"><rect x="-4" y="-26" width="8" height="30" fill="${T.trunk}"/><path d="M0-96 L26-44 L12-44 L32-8 L-32-8 L-12-44 L-26-44Z" fill="${T.plant}"/><path d="M0-96 L14-66 L-14-66Z" fill="${T.foam}" opacity=".8"/></g>`;
+      const dead=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})" stroke="${T.dark}" stroke-width="7" fill="none" stroke-linecap="round"><path d="M0 0 Q-4-52 4-96"/><path d="M0-58 Q-34-72-48-100 M2-72 Q30-84 42-112 M0-34 Q-26-40-40-58"/></g>`;
+      const cactus=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})" fill="${T.plant}"><rect x="-11" y="-92" width="22" height="96" rx="11"/><path d="M-11-58 q-24 2-24-22 l0-14 a9 9 0 0 1 18 0 l0 14 q0 8 6 8Z"/><path d="M11-70 q24 2 24-22 l0-12 a9 9 0 0 0-18 0 l0 12 q0 8-6 8Z"/></g>`;
+      const tomb=(x,y,s,r)=>`<g transform="translate(${x},${y}) rotate(${r}) scale(${s})"><path d="M-20 0 L-20-44 Q0-62 20-44 L20 0Z" fill="${T.stone[0]}" stroke="${T.dark}" stroke-width="3"/><path d="M-10-38 h20 M0-48 v22" stroke="${T.dark}" stroke-width="4" opacity=".65"/></g>`;
+      const crystal=(x,y,s,c)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M0-78 L18-18 L8 0 L-14 0 L-20-34Z" fill="${c||T.accent}" opacity=".92"/><path d="M0-78 L6-20 L-2 0 L-14 0 L-20-34Z" fill="#ffffff" opacity=".35"/><path d="M22-44 L36-8 L28 0 L14 0Z" fill="${c||T.accent}" opacity=".65"/></g>`;
+      const web=(x,y,s,fx)=>`<g transform="translate(${x},${y}) scale(${fx*s},${s})" stroke="${T.foam}" stroke-width="2.4" fill="none" opacity=".75"><path d="M0 0 L150 0 M0 0 L106 106 M0 0 L0 150"/><path d="M42 0 Q30 14 30 42 M84 0 Q60 26 58 60 M126 0 Q92 40 88 90"/><path d="M0 42 Q14 30 42 0 M0 84 Q26 60 60 58 M0 126 Q40 92 90 88"/></g>`;
+      if(layer==="back"){
+        switch(a){
+          case 1: return `<g><circle cx="688" cy="86" r="34" fill="#fff3c4"/><circle cx="688" cy="86" r="52" fill="#fff3c4" opacity=".28"/>${star(120,70,10)}${star(210,44,7)}</g>`;
+          case 2: return `<g><circle cx="120" cy="88" r="46" fill="#ffdf8a"/><circle cx="120" cy="88" r="74" fill="#ffdf8a" opacity=".3"/><path d="M560 380 L680 210 L800 380Z" fill="${T.far[1]}" opacity=".8"/><path d="M680 210 L800 380 L680 380Z" fill="${T.line}" opacity=".35"/><path d="M-20 380 L80 262 L180 380Z" fill="${T.far[1]}" opacity=".7"/></g>`;
+          case 3: return `<g><circle cx="692" cy="92" r="42" fill="#e8ecdc"/><circle cx="674" cy="80" r="38" fill="${T.g[0]}" opacity=".55"/><ellipse cx="200" cy="300" rx="300" ry="42" fill="${T.foam}" opacity=".22"/><ellipse cx="620" cy="360" rx="320" ry="48" fill="${T.foam}" opacity=".18"/></g>`;
+          case 4: return `<g><circle cx="672" cy="108" r="62" fill="#c22e3e"/><circle cx="672" cy="108" r="62" fill="none" stroke="#ff6a5a" stroke-width="5" opacity=".7"/><circle cx="648" cy="88" r="12" fill="#8f1e2e" opacity=".7"/><circle cx="696" cy="130" r="9" fill="#8f1e2e" opacity=".6"/><circle cx="120" cy="70" r="26" fill="#8f2e3a" opacity=".8"/></g>`;
+          case 5: return `<g><path d="M-30 390 L110 170 L250 390Z" fill="${T.wall[1]}"/><path d="M82 220 L110 170 L140 222 Q110 206 82 220Z" fill="${T.accent}"/><path d="M570 390 L712 150 L854 390Z" fill="${T.wall[1]}"/><path d="M680 206 L712 150 L746 208 Q712 190 680 206Z" fill="${T.accent}"/><path d="M712 206 q-8 70 6 130" stroke="${T.accent}" stroke-width="9" fill="none" stroke-linecap="round"/></g>`;
+          case 6: return `<g><circle cx="124" cy="84" r="38" fill="#eef6fc"/><circle cx="124" cy="84" r="60" fill="#eef6fc" opacity=".3"/>${[70,180,300,520,650,760].map((x,i)=>`<circle cx="${x}" cy="${50+(i*37)%150}" r="${3+(i%3)}" fill="#ffffff" opacity=".9"/>`).join("")}</g>`;
+          case 7: return `<g>${web(0,0,1.15,1)}${web(820,0,1.15,-1)}<circle cx="672" cy="96" r="34" fill="#cdbcf5" opacity=".85"/><circle cx="656" cy="84" r="30" fill="${T.g[0]}" opacity=".5"/></g>`;
+          case 8: return `<g stroke="${T.foam}" stroke-width="3" opacity=".4" stroke-linecap="round">${Array.from({length:26},(_,i)=>`<path d="M${30+i*31} ${20+(i*53)%170} l-16 44"/>`).join("")}</g><path d="M664 30 L612 128 L652 128 L596 238 L700 104 L656 104 L706 30Z" fill="${T.accent}"/><path d="M150 44 L116 116 L144 116 L104 196 L178 98 L146 98 L182 44Z" fill="${T.accent}" opacity=".85"/>`;
+          case 9: return `<g>${[90,210,610,730,410].map((x,i)=>star(x,52+(i*41)%110,7+(i%3)*3)).join("")}<path d="M96 380 q26-120-8-250" stroke="${T.accent}" stroke-width="7" fill="none" opacity=".8" stroke-linecap="round"/><path d="M724 380 q-26-120 8-250" stroke="${T.accent}" stroke-width="7" fill="none" opacity=".8" stroke-linecap="round"/></g>`;
+          default: return `<g><circle cx="410" cy="300" r="196" fill="none" stroke="${T.accent}" stroke-width="7" opacity=".55"/><circle cx="410" cy="300" r="164" fill="none" stroke="${T.foam}" stroke-width="3" opacity=".5" stroke-dasharray="10 16"/>${Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return `<circle cx="${410+Math.cos(t)*196}" cy="${300+Math.sin(t)*196}" r="7" fill="${T.accent}"/>`;}).join("")}${[90,180,640,740].map((x,i)=>star(x,60+(i*47)%120,9)).join("")}</g>`;
+        }
+      }
+      // front 地面道具
+      switch(a){
+        case 1: return `<g>${[168,652].map(x=>`<g transform="translate(${x},640)"><rect x="-4" y="-120" width="8" height="124" fill="${T.trunk}"/><path d="M4-120 h58 l-14 20 14 20 H4Z" fill="${x<410?"#c22e3e":"#2e7da8"}"/></g>`).join("")}${[150,240,580,676].map((x,i)=>`<g transform="translate(${x},${880+i*86})"><circle r="7" fill="${i%2?"#ff8ac2":"#ffd24b"}"/><circle cx="16" cy="8" r="5" fill="#ffffff"/></g>`).join("")}</g>`;
+        case 2: return `<g>${cactus(168,760,1.05)}${cactus(664,720,.85)}${cactus(212,1040,.8)}${cactus(624,1080,.95)}<g stroke="${T.foam}" stroke-width="4" fill="none" opacity=".55"><path d="M110 920 q70-26 140 0 M580 980 q70-26 140 0 M140 1140 q60-22 120 0"/></g><g transform="translate(648,900)" stroke="#f2e3c2" stroke-width="9" stroke-linecap="round"><path d="M-34 0 h68 M-34 0 l-10-10 M-34 0 l-10 10 M34 0 l10-10 M34 0 l10 10"/></g></g>`;
+        case 3: return `<g>${dead(164,780,1.1)}${dead(664,740,.95)}${dead(210,1100,.8)}${tomb(196,930,1,-6)}${tomb(626,960,1.1,5)}${tomb(158,1140,.85,4)}${tomb(668,1160,.9,-5)}<ellipse cx="410" cy="820" rx="360" ry="40" fill="${T.foam}" opacity=".16"/><ellipse cx="410" cy="1060" rx="380" ry="46" fill="${T.foam}" opacity=".13"/></g>`;
+        case 4: return `<g>${[150,196,624,672].map((x,i)=>`<g transform="translate(${x},${760+i*96})" stroke="${T.plant}" stroke-width="6" fill="none" stroke-linecap="round"><path d="M0 0 q-6-64-18-96 M10 0 q2-72 14-104 M-12 0 q-14-50-30-72"/></g>`).join("")}${[220,600,180,646].map((x,i)=>`<ellipse cx="${x}" cy="${900+i*82}" rx="34" ry="11" fill="${T.plant}" opacity=".9"/>`).join("")}</g>`;
+        case 5: return `<g stroke="${T.accent}" stroke-width="6" fill="none" stroke-linecap="round"><path d="M120 820 l54 30 l-24 42 l62 26"/><path d="M700 800 l-54 34 l26 40 l-64 30"/><path d="M150 1100 l66 22 l-30 44"/><path d="M676 1120 l-66 20 l30 42"/></g>${[180,640,230,600].map((x,i)=>`<circle cx="${x}" cy="${700+i*120}" r="${4+(i%3)*2}" fill="${T.accent}"/>`).join("")}${crystal(196,980,.8,"#3a2a26")}${crystal(632,1020,.9,"#3a2a26")}</g>`;
+        case 6: return `<g>${pine(164,800,1.05)}${pine(664,760,.95)}${pine(208,1080,.85)}${pine(628,1120,.9)}${crystal(238,920,.85)}${crystal(592,900,.75)}<g fill="#ffffff" opacity=".9">${Array.from({length:22},(_,i)=>`<circle cx="${120+(i*67)%580}" cy="${620+(i*89)%560}" r="${2.5+(i%3)}"/>`).join("")}</g></g>`;
+        case 7: return `<g>${web(96,560,.85,1)}${web(724,560,.85,-1)}${[188,640,220,606].map((x,i)=>`<g transform="translate(${x},${860+i*92})"><ellipse rx="30" ry="40" fill="#e6dcff" opacity=".92"/><path d="M-30-12 q30 14 60 0 M-28 14 q28 12 56 0" stroke="${T.plant}" stroke-width="4" fill="none"/></g>`).join("")}<g transform="translate(664,660)"><path d="M0-90 v54" stroke="${T.foam}" stroke-width="3"/><ellipse cy="0" rx="24" ry="30" fill="${T.dark}"/><circle cx="-8" cy="-8" r="4" fill="#ff4a4a"/><circle cx="8" cy="-8" r="4" fill="#ff4a4a"/><g stroke="${T.dark}" stroke-width="6" stroke-linecap="round"><path d="M-20-8 l-34-20 M-22 8 l-36 4 M20-8 l34-20 M22 8 l36 4"/></g></g></g>`;
+        case 8: return `<g>${crystal(178,900,1)}${crystal(646,860,.9)}${crystal(222,1120,.75)}${crystal(606,1140,.8)}<path d="M238 640 L202 730 L232 730 L190 830 L272 706 L238 706 L276 640Z" fill="${T.accent}" opacity=".9"/><path d="M596 660 L566 738 L594 738 L556 828 L630 714 L598 714 L632 660Z" fill="${T.accent}" opacity=".8"/></g>`;
+        case 9: return `<g>${crystal(176,920,1.05)}${crystal(648,880,.95)}${crystal(216,1140,.8)}${crystal(612,1160,.85)}${[150,670,196,628].map((x,i)=>`<path d="M${x} ${700+i*110} l34-18 l22 26 l-30 20 l-30-8Z" fill="${T.wall[0]}" stroke="${T.accent}" stroke-width="3"/>`).join("")}<path d="M120 1240 q30-130-16-230 M700 1240 q-30-130 16-230" stroke="${T.dark}" stroke-width="20" fill="none" stroke-linecap="round" opacity=".85"/></g>`;
+        default: return `<g>${[168,652,216,608].map((x,i)=>`<g transform="translate(${x},${760+i*104})"><path d="M0-42 L26 0 L0 42 L-26 0Z" fill="${T.accent}" opacity=".92"/><path d="M0-42 L12 0 L0 42 L-12 0Z" fill="#ffffff" opacity=".4"/></g>`).join("")}${[140,260,560,686].map((x,i)=>star(x,660+i*130,11)).join("")}<path d="M60 620 Q260 560 410 620 T760 620" stroke="${T.accent}" stroke-width="5" fill="none" opacity=".55" stroke-dasharray="4 14" stroke-linecap="round"/></g>`;
+      }
+    }
+    // 地面地標也依區換：不再每區都是珊瑚/貝殼
+    function areaDecorArt(areaIdx,kind){
+      const T=AREA_SCENES[(areaIdx-1)%AREA_SCENES.length], a=((areaIdx-1)%10)+1;
+      const sh=`<ellipse cx="32" cy="46" rx="27" ry="5" fill="${T.shadow}" opacity=".4"/>`;
+      if(kind===0) return `<svg viewBox="0 0 64 52">${sh}<path d="M4 44 Q20 28 42 30 Q60 32 62 42 Q48 50 30 50 Q10 50 4 44Z" fill="${T.side[1]}"/><path d="M4 44 Q20 28 42 30 Q60 32 62 42 Q40 36 20 38 Q8 40 4 44Z" fill="${T.sideTop}"/></svg>`;
+      if(kind===1) return `<svg viewBox="0 0 64 52">${sh}<path d="M6 46 L14 16 Q30 6 46 12 L58 28 L56 46Z" fill="${T.wall[0]}"/><path d="M14 16 Q30 6 46 12 L40 24 Q26 18 16 26Z" fill="${T.top}"/><path d="M40 24 L58 28 L56 46 L38 46Z" fill="${T.wall[2]}"/></svg>`;
+      if(kind===2){
+        if(a===2) return `<svg viewBox="0 0 64 52">${sh}<g fill="${T.plant}"><rect x="26" y="4" width="12" height="44" rx="6"/><path d="M26 24 q-14 0-14-12 v-4 a5 5 0 0 1 10 0 v4 q0 4 4 4Z"/><path d="M38 18 q14 0 14-12 v-3 a5 5 0 0 0-10 0 v3 q0 4-4 4Z"/></g></svg>`;
+        if(a===6) return `<svg viewBox="0 0 64 52">${sh}<rect x="29" y="34" width="6" height="14" fill="${T.trunk}"/><path d="M32 2 L46 24 L38 24 L50 42 L14 42 L26 24 L18 24Z" fill="${T.plant}"/><path d="M32 2 L40 16 L24 16Z" fill="#ffffff"/></svg>`;
+        if(a===3||a===7) return `<svg viewBox="0 0 64 52">${sh}<g stroke="${T.dark}" stroke-width="5" fill="none" stroke-linecap="round"><path d="M32 48 Q29 28 34 8"/><path d="M32 26 Q18 20 12 8 M33 18 Q46 12 52 2"/></g></svg>`;
+        if(a===4) return `<svg viewBox="0 0 64 52">${sh}<g stroke="${T.plant}" stroke-width="4.5" fill="none" stroke-linecap="round"><path d="M22 48 q-3-26-10-38 M32 48 q0-32 6-44 M42 48 q5-24 12-34"/></g><ellipse cx="38" cy="6" rx="5" ry="9" fill="#6b4423"/></svg>`;
+        return `<svg viewBox="0 0 64 52">${sh}<g stroke="${T.plant}" stroke-width="4.5" fill="none" stroke-linecap="round"><path d="M28 48 Q26 28 14 18 M28 36 Q16 34 10 26 M30 32 Q42 24 44 12"/></g><circle cx="14" cy="18" r="4" fill="${T.accent}"/><circle cx="44" cy="12" r="4" fill="${T.plant2}"/></svg>`;
+      }
+      if(kind===3) return `<svg viewBox="0 0 64 52">${sh}<path d="M32 4 L44 30 L38 48 L24 48 L18 26Z" fill="${T.accent}" opacity=".94"/><path d="M32 4 L37 28 L31 48 L24 48 L18 26Z" fill="#ffffff" opacity=".38"/><path d="M46 22 L56 38 L50 48 L40 48Z" fill="${T.accent}" opacity=".6"/></svg>`;
+      // kind 4：每區招牌小物
+      if(a===1) return `<svg viewBox="0 0 64 52">${sh}<rect x="29" y="18" width="6" height="30" fill="${T.trunk}"/><path d="M14 8 h36 l-7 9 7 9 H14Z" fill="#c22e3e"/><circle cx="24" cy="17" r="3.4" fill="#ffd24b"/></svg>`;
+      if(a===2||a===3) return `<svg viewBox="0 0 64 52">${sh}<g stroke="#f2e3c2" stroke-width="7" stroke-linecap="round"><path d="M14 34 h36 M14 34 l-7-7 M14 34 l-7 7 M50 34 l7-7 M50 34 l7 7"/></g><circle cx="24" cy="16" r="9" fill="#f2e3c2"/><circle cx="21" cy="15" r="2.6" fill="${T.dark}"/><circle cx="28" cy="15" r="2.6" fill="${T.dark}"/></svg>`;
+      if(a===4) return `<svg viewBox="0 0 64 52">${sh}<ellipse cx="32" cy="36" rx="26" ry="10" fill="${T.plant}"/><path d="M32 36 L56 30" stroke="${T.shadow}" stroke-width="3"/><circle cx="26" cy="28" r="7" fill="#ff8ac2"/><circle cx="26" cy="28" r="3" fill="#ffd24b"/></svg>`;
+      if(a===5) return `<svg viewBox="0 0 64 52">${sh}<ellipse cx="32" cy="38" rx="27" ry="10" fill="${T.accent}"/><ellipse cx="32" cy="36" rx="17" ry="6" fill="#ffc44d"/><circle cx="24" cy="30" r="3.4" fill="${T.accent}"/><circle cx="42" cy="26" r="2.6" fill="${T.accent}"/></svg>`;
+      if(a===6) return `<svg viewBox="0 0 64 52">${sh}<circle cx="32" cy="36" r="14" fill="#ffffff"/><circle cx="32" cy="16" r="10" fill="#ffffff"/><circle cx="28" cy="14" r="1.8" fill="${T.dark}"/><circle cx="36" cy="14" r="1.8" fill="${T.dark}"/><path d="M32 17 l9 3 l-9 3Z" fill="#ff8a3d"/></svg>`;
+      if(a===7) return `<svg viewBox="0 0 64 52">${sh}<ellipse cx="32" cy="28" rx="20" ry="23" fill="#e6dcff"/><path d="M13 20 q19 9 38 0 M14 34 q18 8 36 0" stroke="${T.plant}" stroke-width="3.4" fill="none"/></svg>`;
+      if(a===8) return `<svg viewBox="0 0 64 52">${sh}<path d="M36 2 L20 28 L30 28 L22 50 L46 20 L34 20 L44 2Z" fill="${T.accent}"/></svg>`;
+      if(a===9) return `<svg viewBox="0 0 64 52">${sh}<path d="M14 38 l14-22 l24 8 l-6 22 l-24 4Z" fill="${T.wall[0]}" stroke="${T.accent}" stroke-width="3"/><path d="M28 16 l4 16 l-10 14" stroke="${T.accent}" stroke-width="3" fill="none"/></svg>`;
+      return `<svg viewBox="0 0 64 52">${sh}<path d="M32 4 L48 26 L32 50 L16 26Z" fill="${T.accent}"/><path d="M32 4 L40 26 L32 50 L24 26Z" fill="#ffffff" opacity=".4"/></svg>`;
+    }
     const PORTAL_X=410, PORTAL_Y=408;
     function sceneWorldHtml(){
       const open=!!stageAnim;
+      const areaIdx=areaOf(st.stage).idx, T=AREA_SCENES[(areaIdx-1)%AREA_SCENES.length]; // 每區場景風格不同
       // 地面水紋/碎石/氣泡：散布競技場下半部（避開左右岩壁），移動時看得出場景在捲
       const speck=Array.from({length:120},(_,i)=>{ const hx=Math.sin(i*91.7)*43758.5, hy=Math.sin(i*47.3)*28001.8;
         const x=130+(hx-Math.floor(hx))*560, y=560+(hy-Math.floor(hy))*640;
-        return `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${3+(i%4)*2.2}" ry="${1.6+(i%3)}" fill="${i%11?"#ffffff2e":"#e88a4d55"}"/>`; }).join("");
+        return `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${3+(i%4)*2.2}" ry="${1.6+(i%3)}" fill="${i%11?"#ffffff2e":"${T.accent}"}"/>`; }).join("");
       const ripples=Array.from({length:36},(_,i)=>{ const hx=Math.sin(i*63.1+9)*43758.5, hy=Math.sin(i*29.7+4)*28001.8;
         const x=140+(hx-Math.floor(hx))*540, y=580+(hy-Math.floor(hy))*620, w=22+(i%4)*9;
-        return `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${w/2} -6 ${w} 0" stroke="#eafff6" stroke-width="2.2" fill="none" opacity=".38" stroke-linecap="round"/>`; }).join("");
+        return `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${w/2} -6 ${w} 0" stroke="${T.foam}" stroke-width="2.2" fill="none" opacity=".38" stroke-linecap="round"/>`; }).join("");
       // 岩壁腳下草叢：把岩壁跟地面接起來，不留硬邊
       const tufts=Array.from({length:30},(_,i)=>{ const left=i%2===0, hy=Math.sin(i*37.7)*28001.8;
         const y=580+(hy-Math.floor(hy))*600, x=left?118+((i*53)%70):632+((i*53)%70);
-        return `<path d="M${x} ${y.toFixed(0)} q-3-16-10-24 M${x+6} ${y.toFixed(0)} q0-18 4-28 M${x+12} ${y.toFixed(0)} q4-14 12-20" stroke="#2e8f76" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".8"/>`; }).join("");
+        return `<path d="M${x} ${y.toFixed(0)} q-3-16-10-24 M${x+6} ${y.toFixed(0)} q0-18 4-28 M${x+12} ${y.toFixed(0)} q4-14 12-20" stroke="${T.plant}" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".8"/>`; }).join("");
       return `<div class="dgSceneWorld${open?" open":""}" aria-hidden="true">
         <svg class="dgSceneBg" viewBox="0 0 820 1240" preserveAspectRatio="none">
           <defs>
             <linearGradient id="dgScWater" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#93c8bd"/><stop offset=".32" stop-color="#63bda9"/>
-              <stop offset=".68" stop-color="#4cab98"/><stop offset="1" stop-color="#3d9687"/></linearGradient>
+              <stop offset="0" stop-color="${T.g[0]}"/><stop offset=".32" stop-color="${T.g[1]}"/>
+              <stop offset=".68" stop-color="${T.g[2]}"/><stop offset="1" stop-color="${T.g[3]}"/></linearGradient>
             <linearGradient id="dgScMesaFar" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#8fb2c0"/><stop offset="1" stop-color="#69909f"/></linearGradient>
+              <stop offset="0" stop-color="${T.far[0]}"/><stop offset="1" stop-color="${T.far[1]}"/></linearGradient>
             <linearGradient id="dgScMesa" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#55768c"/><stop offset=".45" stop-color="#42637a"/><stop offset="1" stop-color="#33536a"/></linearGradient>
+              <stop offset="0" stop-color="${T.wall[0]}"/><stop offset=".45" stop-color="${T.wall[1]}"/><stop offset="1" stop-color="${T.wall[2]}"/></linearGradient>
             <linearGradient id="dgScPale" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#e7dfba"/><stop offset=".52" stop-color="#dcd3a4"/><stop offset="1" stop-color="#c4b183"/></linearGradient>
+              <stop offset="0" stop-color="${T.pale[0]}"/><stop offset=".52" stop-color="${T.pale[1]}"/><stop offset="1" stop-color="${T.pale[2]}"/></linearGradient>
             <linearGradient id="dgScPath" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#c9efe0"/><stop offset="1" stop-color="#8fdcc9"/></linearGradient>
+              <stop offset="0" stop-color="${T.path[0]}"/><stop offset="1" stop-color="${T.path[1]}"/></linearGradient>
             <linearGradient id="dgScCoral" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#d97a6b"/><stop offset=".55" stop-color="#c05a5e"/><stop offset="1" stop-color="#8f3d4c"/></linearGradient>
+              <stop offset="0" stop-color="${T.side[0]}"/><stop offset=".55" stop-color="${T.side[1]}"/><stop offset="1" stop-color="${T.side[2]}"/></linearGradient>
             <linearGradient id="dgScStone" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#5a6d7d"/><stop offset=".5" stop-color="#3d4f61"/><stop offset="1" stop-color="#2b3a4a"/></linearGradient>
+              <stop offset="0" stop-color="${T.stone[0]}"/><stop offset=".5" stop-color="${T.stone[1]}"/><stop offset="1" stop-color="${T.stone[2]}"/></linearGradient>
             <radialGradient id="dgScCore" cx=".5" cy=".42" r=".68">
               <stop offset="0" stop-color="#fff6d8"/><stop offset=".3" stop-color="#ffc44d"/>
               <stop offset=".62" stop-color="#ff7a26"/><stop offset=".88" stop-color="#e83e1e"/><stop offset="1" stop-color="#a81f14"/></radialGradient>
@@ -1060,12 +1180,13 @@ const dungeonGame = {
               <stop offset="0" stop-color="#ffb35c" stop-opacity=".85"/><stop offset=".55" stop-color="#ff7a26" stop-opacity=".38"/>
               <stop offset="1" stop-color="#ff7a26" stop-opacity="0"/></radialGradient>
             <radialGradient id="dgScVin" cx=".5" cy=".46" r=".78">
-              <stop offset=".62" stop-color="#0a322d" stop-opacity="0"/><stop offset="1" stop-color="#0a322d" stop-opacity=".3"/></radialGradient>
+              <stop offset=".62" stop-color="${T.shadow}" stop-opacity="0"/><stop offset="1" stop-color="${T.shadow}" stop-opacity=".3"/></radialGradient>
             <linearGradient id="dgScMist" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#eafff6" stop-opacity=".5"/><stop offset="1" stop-color="#eafff6" stop-opacity="0"/></linearGradient>
+              <stop offset="0" stop-color="${T.foam}" stop-opacity=".5"/><stop offset="1" stop-color="${T.foam}" stop-opacity="0"/></linearGradient>
           </defs>
           <!-- 全世界底：水面/地面一體漸層，沒有水平接縫線 -->
           <rect width="820" height="1240" fill="url(#dgScWater)"/>
+          ${areaSceneProps(areaIdx,T,"back")}
           <!-- 遠層岩台：橫貫整個上方（超出左右邊界），平頂懸挑、頂緣受光、岩層紋 -->
           <g fill="url(#dgScMesaFar)">
             <path d="M-40 380 L-24 150 Q30 112 110 120 Q180 126 205 162 L218 380Z"/>
@@ -1073,19 +1194,19 @@ const dungeonGame = {
             <path d="M400 380 L424 128 Q488 92 568 102 Q636 110 656 146 L666 380Z"/>
             <path d="M620 380 L642 158 Q700 122 778 130 Q838 136 856 168 L862 380Z"/>
           </g>
-          <g fill="#c3d9dd" opacity=".8">
+          <g fill="${T.top}" opacity=".8">
             <path d="M-24 150 Q30 112 110 120 Q180 126 205 162 L192 184 Q96 156 -12 176Z"/>
             <path d="M196 112 Q258 76 340 86 Q410 94 432 132 L418 154 Q312 124 208 140Z"/>
             <path d="M424 128 Q488 92 568 102 Q636 110 656 146 L642 168 Q538 140 436 154Z"/>
             <path d="M642 158 Q700 122 778 130 Q838 136 856 168 L842 188 Q746 164 654 180Z"/>
           </g>
-          <g stroke="#557d8f" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round">
+          <g stroke="${T.line}" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round">
             <path d="M-10 240 Q90 222 196 242"/><path d="M190 210 Q310 192 424 212"/>
             <path d="M420 226 Q540 208 648 228"/><path d="M640 248 Q750 232 850 250"/>
             <path d="M70 180 l-8 44 l12 30"/><path d="M300 150 l-8 48 l12 34"/>
             <path d="M540 162 l8 46 l-12 32"/><path d="M740 190 l8 42 l-12 30"/>
           </g>
-          <g fill="#d8e29a" opacity=".42">
+          <g fill="${T.moss}" opacity=".42">
             <ellipse cx="96" cy="150" rx="26" ry="7" transform="rotate(-12 96 150)"/>
             <ellipse cx="300" cy="118" rx="30" ry="8" transform="rotate(-11 300 118)"/>
             <ellipse cx="356" cy="136" rx="22" ry="6" transform="rotate(-14 356 136)"/>
@@ -1094,40 +1215,40 @@ const dungeonGame = {
           </g>
           <!-- 岩台頂小樹叢 -->
           <g>
-            <path d="M132 128 q4-26-6-40 M134 112 q-18-6-26-20 M136 108 q16-10 20-26" stroke="#3d5a4a" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <g fill="#5da271"><circle cx="126" cy="82" r="17"/><circle cx="106" cy="94" r="13"/><circle cx="158" cy="80" r="14"/><circle cx="140" cy="66" r="12"/></g>
-            <path d="M690 140 q4-24-6-38 M692 124 q-16-6-24-18 M694 120 q15-9 19-24" stroke="#3d5a4a" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <g fill="#5da271"><circle cx="684" cy="96" r="16"/><circle cx="666" cy="108" r="12"/><circle cx="714" cy="94" r="13"/></g>
+            <path d="M132 128 q4-26-6-40 M134 112 q-18-6-26-20 M136 108 q16-10 20-26" stroke="${T.trunk}" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <g fill="${T.plant2}"><circle cx="126" cy="82" r="17"/><circle cx="106" cy="94" r="13"/><circle cx="158" cy="80" r="14"/><circle cx="140" cy="66" r="12"/></g>
+            <path d="M690 140 q4-24-6-38 M692 124 q-16-6-24-18 M694 120 q15-9 19-24" stroke="${T.trunk}" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <g fill="${T.plant2}"><circle cx="684" cy="96" r="16"/><circle cx="666" cy="108" r="12"/><circle cx="714" cy="94" r="13"/></g>
           </g>
-          <g stroke="#2b4356" stroke-width="2.6" fill="none" opacity=".55" stroke-linecap="round">
+          <g stroke="${T.line}" stroke-width="2.6" fill="none" opacity=".55" stroke-linecap="round">
             <path d="M238 66 q8-8 16 0 q8-8 16 0"/><path d="M560 52 q7-7 14 0 q7-7 14 0"/>
           </g>
           <!-- 中央淺色岩壁：襯出神龕剪影，底部泡進水裡（泡沫邊銜接） -->
           <path d="M248 536 L282 322 Q300 252 352 234 L468 234 Q520 252 538 322 L572 536 Q492 562 410 562 Q328 562 248 536Z" fill="url(#dgScPale)"/>
-          <path d="M282 322 Q300 252 352 234 L410 234 L410 562 Q328 562 248 536Z" fill="#efe8c8" opacity=".65"/>
-          <path d="M410 234 L468 234 Q520 252 538 322 L572 536 Q492 562 410 562Z" fill="#b7a276" opacity=".55"/>
-          <path d="M352 234 L468 234 L482 262 L338 262Z" fill="#f4eed2" opacity=".8"/>
-          <g stroke="#a08c5e" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"><path d="M338 262 L322 420"/><path d="M482 262 L498 420"/><path d="M410 262 L410 330"/></g>
-          <path d="M292 392 Q350 368 410 370 Q472 368 528 394 L534 426 Q468 402 410 404 Q350 402 286 424Z" fill="#d9b8a0" opacity=".6"/>
-          <g stroke="#a08c5e" stroke-width="3" fill="none" opacity=".5" stroke-linecap="round">
+          <path d="M282 322 Q300 252 352 234 L410 234 L410 562 Q328 562 248 536Z" fill="${T.paleHi}" opacity=".65"/>
+          <path d="M410 234 L468 234 Q520 252 538 322 L572 536 Q492 562 410 562Z" fill="${T.paleSh}" opacity=".55"/>
+          <path d="M352 234 L468 234 L482 262 L338 262Z" fill="${T.paleHi}" opacity=".8"/>
+          <g stroke="${T.line}" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"><path d="M338 262 L322 420"/><path d="M482 262 L498 420"/><path d="M410 262 L410 330"/></g>
+          <path d="M292 392 Q350 368 410 370 Q472 368 528 394 L534 426 Q468 402 410 404 Q350 402 286 424Z" fill="${T.band}" opacity=".6"/>
+          <g stroke="${T.line}" stroke-width="3" fill="none" opacity=".5" stroke-linecap="round">
             <path d="M286 470 Q350 448 410 450 Q474 448 534 472"/>
             <path d="M330 300 l-8 40 l12 30"/><path d="M492 296 l8 42 l-12 30"/>
           </g>
-          <g fill="#7fae7a" opacity=".7">
+          <g fill="${T.moss}" opacity=".7">
             <ellipse cx="300" cy="520" rx="30" ry="10"/><ellipse cx="522" cy="518" rx="28" ry="10"/>
             <circle cx="330" cy="330" r="6"/><circle cx="496" cy="342" r="5"/>
           </g>
           <!-- 霧帶：把遠岩台、岩壁跟水面溶在一起 -->
           <rect y="300" width="820" height="150" fill="url(#dgScMist)" opacity=".38"/>
-          <ellipse cx="410" cy="452" rx="470" ry="54" fill="#eafff6" opacity=".1"/>
+          <ellipse cx="410" cy="452" rx="470" ry="54" fill="${T.foam}" opacity=".1"/>
           <!-- 淺色水道：從神龕腳下連到競技場底部，多層柔邊＋泡沫邊＋核心倒影 -->
           <path d="M332 516 L488 516 L612 1240 L208 1240Z" fill="url(#dgScPath)" opacity=".34"/>
           <path d="M352 516 L468 516 L572 1240 L248 1240Z" fill="url(#dgScPath)" opacity=".52"/>
-          <path d="M352 516 L392 516 L340 1240 L248 1240Z" fill="#e6f7ec" opacity=".32"/>
-          <g stroke="#eafff6" stroke-width="2.6" fill="none" opacity=".42" stroke-linecap="round" stroke-dasharray="7 19">
+          <path d="M352 516 L392 516 L340 1240 L248 1240Z" fill="${T.foam}" opacity=".32"/>
+          <g stroke="${T.foam}" stroke-width="2.6" fill="none" opacity=".42" stroke-linecap="round" stroke-dasharray="7 19">
             <path d="M352 524 Q300 880 252 1232"/><path d="M468 524 Q520 880 568 1232"/>
           </g>
-          <g class="dgPathGlow" fill="#ff9a3d">
+          <g class="dgPathGlow" fill="${T.accent}">
             <ellipse cx="410" cy="560" rx="36" ry="6" opacity=".36"/><ellipse cx="406" cy="640" rx="47" ry="7" opacity=".28"/>
             <ellipse cx="414" cy="740" rx="58" ry="8" opacity=".22"/><ellipse cx="405" cy="860" rx="70" ry="9" opacity=".16"/>
             <ellipse cx="415" cy="1000" rx="84" ry="10" opacity=".12"/><ellipse cx="408" cy="1150" rx="98" ry="11" opacity=".09"/>
@@ -1135,114 +1256,114 @@ const dungeonGame = {
           <!-- 左右岩壁：從上方岩台一路連到兩側與底部，有邊界不超出 -->
           <path d="M0 1240 L0 306 Q38 242 112 236 Q168 232 188 302 L170 524 Q122 564 110 724 Q98 924 130 1084 Q144 1164 172 1240Z" fill="url(#dgScMesa)"/>
           <path d="M820 1240 L820 306 Q782 242 708 236 Q652 232 632 302 L650 524 Q698 564 710 724 Q722 924 690 1084 Q676 1164 648 1240Z" fill="url(#dgScMesa)"/>
-          <path d="M0 306 Q38 242 112 236 Q168 232 188 302 L172 332 Q88 300 0 344Z" fill="#7d9dab"/>
-          <path d="M820 306 Q782 242 708 236 Q652 232 632 302 L648 332 Q732 300 820 344Z" fill="#7d9dab"/>
-          <path d="M0 344 Q88 300 172 332 L166 362 Q80 330 0 374Z" fill="#2b4356" opacity=".75"/>
-          <path d="M820 344 Q732 300 648 332 L654 362 Q740 330 820 374Z" fill="#2b4356" opacity=".75"/>
-          <g stroke="#a9c6d4" stroke-width="5" fill="none" opacity=".45" stroke-linecap="round">
+          <path d="M0 306 Q38 242 112 236 Q168 232 188 302 L172 332 Q88 300 0 344Z" fill="${T.top}"/>
+          <path d="M820 306 Q782 242 708 236 Q652 232 632 302 L648 332 Q732 300 820 344Z" fill="${T.top}"/>
+          <path d="M0 344 Q88 300 172 332 L166 362 Q80 330 0 374Z" fill="${T.line}" opacity=".75"/>
+          <path d="M820 344 Q732 300 648 332 L654 362 Q740 330 820 374Z" fill="${T.line}" opacity=".75"/>
+          <g stroke="${T.top}" stroke-width="5" fill="none" opacity=".45" stroke-linecap="round">
             <path d="M186 310 L168 520 Q122 562 110 722 Q99 920 130 1082"/>
             <path d="M634 310 L652 520 Q698 562 710 722 Q721 920 690 1082"/>
           </g>
-          <g stroke="#2b4356" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round">
+          <g stroke="${T.line}" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round">
             <path d="M4 470 Q76 448 158 472"/><path d="M2 660 Q62 638 106 668"/>
             <path d="M10 880 Q66 858 108 888"/><path d="M24 1090 Q80 1070 126 1096"/>
             <path d="M816 470 Q744 448 662 472"/><path d="M818 660 Q758 638 714 668"/>
             <path d="M810 880 Q754 858 712 888"/><path d="M796 1090 Q740 1070 694 1096"/>
             <path d="M84 400 l-8 38 l12 28"/><path d="M736 400 l8 38 l-12 28"/>
           </g>
-          <g fill="#d8e29a" opacity=".32">
+          <g fill="${T.moss}" opacity=".32">
             <ellipse cx="76" cy="290" rx="26" ry="7" transform="rotate(-12 76 290)"/>
             <ellipse cx="744" cy="290" rx="26" ry="7" transform="rotate(-12 744 290)"/>
             <ellipse cx="56" cy="790" rx="20" ry="6" transform="rotate(-10 56 790)"/>
             <ellipse cx="764" cy="790" rx="20" ry="6" transform="rotate(-10 764 790)"/>
           </g>
           <!-- 岩壁垂藤：把岩壁頂跟下方接起來 -->
-          <g stroke="#2e8f76" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85">
+          <g stroke="${T.plant}" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85">
             <path d="M150 320 q6 44-4 84"/><path d="M120 306 q8 36 0 70"/>
             <path d="M670 320 q-6 44 4 84"/><path d="M700 306 q-8 36 0 70"/>
           </g>
-          <g fill="#57b98a">
+          <g fill="${T.plant2}">
             <circle cx="146" cy="356" r="7"/><circle cx="150" cy="392" r="6"/><circle cx="118" cy="340" r="6"/>
             <circle cx="674" cy="356" r="7"/><circle cx="670" cy="392" r="6"/><circle cx="702" cy="340" r="6"/>
           </g>
           <!-- 左右珊瑚台：前景框景，台緣壓住神龕基座兩側、台身連回左右岩壁，水下有陰影與泡沫 -->
-          <ellipse cx="168" cy="572" rx="185" ry="27" fill="#1d5a4e" opacity=".3"/>
-          <ellipse cx="652" cy="572" rx="185" ry="27" fill="#1d5a4e" opacity=".3"/>
-          <g fill="#a8c69a">
+          <ellipse cx="168" cy="572" rx="185" ry="27" fill="${T.shadow}" opacity=".3"/>
+          <ellipse cx="652" cy="572" rx="185" ry="27" fill="${T.shadow}" opacity=".3"/>
+          <g fill="${T.pale[1]}">
             <path d="M-10 470 Q30 408 110 400 Q196 392 232 434 Q244 464 210 478 L-10 478Z"/>
             <path d="M830 470 Q790 408 710 400 Q624 392 588 434 Q576 464 610 478 L830 478Z"/>
           </g>
-          <g fill="#bcd3a4" opacity=".85">
+          <g fill="${T.paleHi}" opacity=".85">
             <ellipse cx="92" cy="428" rx="52" ry="20"/><ellipse cx="728" cy="428" rx="52" ry="20"/>
           </g>
           <path d="M-14 512 Q60 452 188 450 Q300 452 348 492 Q356 528 292 548 Q160 576 34 560 Q-14 552 -14 512Z" fill="url(#dgScCoral)"/>
           <path d="M834 512 Q760 452 632 450 Q520 452 472 492 Q464 528 528 548 Q660 576 786 560 Q834 552 834 512Z" fill="url(#dgScCoral)"/>
-          <path d="M-14 512 Q60 452 188 450 Q300 452 348 492 Q260 474 150 476 Q40 478 -14 512Z" fill="#e58a76"/>
-          <path d="M834 512 Q760 452 632 450 Q520 452 472 492 Q560 474 670 476 Q780 478 834 512Z" fill="#e58a76"/>
-          <path d="M16 534 Q130 572 276 544 Q210 578 96 570Z" fill="#7c3244" opacity=".85"/>
-          <path d="M804 534 Q690 572 544 544 Q610 578 724 570Z" fill="#7c3244" opacity=".85"/>
-          <g stroke="#eafff6" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round" stroke-dasharray="15 12">
+          <path d="M-14 512 Q60 452 188 450 Q300 452 348 492 Q260 474 150 476 Q40 478 -14 512Z" fill="${T.sideTop}"/>
+          <path d="M834 512 Q760 452 632 450 Q520 452 472 492 Q560 474 670 476 Q780 478 834 512Z" fill="${T.sideTop}"/>
+          <path d="M16 534 Q130 572 276 544 Q210 578 96 570Z" fill="${T.sideSh}" opacity=".85"/>
+          <path d="M804 534 Q690 572 544 544 Q610 578 724 570Z" fill="${T.sideSh}" opacity=".85"/>
+          <g stroke="${T.foam}" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round" stroke-dasharray="15 12">
             <path d="M-6 548 Q140 584 300 552"/><path d="M826 548 Q680 584 520 552"/>
           </g>
-          <g fill="#f2b39a" opacity=".8">
+          <g fill="${T.sideTop}" opacity=".8">
             <circle cx="86" cy="486" r="5"/><circle cx="176" cy="476" r="4"/><circle cx="252" cy="490" r="4.6"/>
             <circle cx="734" cy="486" r="5"/><circle cx="644" cy="476" r="4"/><circle cx="568" cy="490" r="4.6"/>
           </g>
-          <g stroke="#1f7a76" fill="none" stroke-linecap="round">
+          <g stroke="${T.plant}" fill="none" stroke-linecap="round">
             <path d="M118 516 Q112 466 84 436 M112 482 Q80 474 62 450 M116 472 Q140 454 144 426 M108 498 Q84 500 66 488" stroke-width="8"/>
             <path d="M84 436 q-14-6-20-20 M144 426 q4-16 16-26 M62 450 q-15-2-24-12" stroke-width="5.4"/>
             <path d="M702 516 Q708 466 736 436 M708 482 Q740 474 758 450 M704 472 Q680 454 676 426 M712 498 Q736 500 754 488" stroke-width="8"/>
             <path d="M736 436 q14-6 20-20 M676 426 q-4-16-16-26 M758 450 q15-2 24-12" stroke-width="5.4"/>
           </g>
-          <g fill="#2b9a92">
+          <g fill="${T.plant2}">
             <circle cx="64" cy="416" r="5.4"/><circle cx="160" cy="400" r="5.4"/><circle cx="38" cy="438" r="4.8"/>
             <circle cx="756" cy="416" r="5.4"/><circle cx="660" cy="400" r="5.4"/><circle cx="782" cy="438" r="4.8"/>
           </g>
-          <g stroke="#8f3d4c" stroke-width="3" fill="none" opacity=".5" stroke-linecap="round">
+          <g stroke="${T.side[2]}" stroke-width="3" fill="none" opacity=".5" stroke-linecap="round">
             <path d="M30 520 Q150 548 300 528"/><path d="M790 520 Q670 548 520 528"/>
             <path d="M60 496 Q170 476 290 492"/><path d="M760 496 Q650 476 530 492"/>
           </g>
-          <g stroke="#1f7a76" fill="none" stroke-linecap="round" stroke-width="7">
+          <g stroke="${T.plant}" fill="none" stroke-linecap="round" stroke-width="7">
             <path d="M262 500 Q258 464 238 444 M260 478 Q238 472 226 456"/>
             <path d="M558 500 Q562 464 582 444 M560 478 Q582 472 594 456"/>
           </g>
-          <g fill="#2b9a92"><circle cx="238" cy="444" r="5"/><circle cx="582" cy="444" r="5"/></g>
+          <g fill="${T.plant2}"><circle cx="238" cy="444" r="5"/><circle cx="582" cy="444" r="5"/></g>
           <g>
-            <path d="M212 500 q16-16 32-3 q-3 16-18 17 q-16 0-14-14Z" fill="#f2a65a"/>
-            <path d="M220 500 q9-8 18-1 q-3 9-10 9" stroke="#b85a2e" stroke-width="2.6" fill="none"/>
-            <path d="M576 500 q16-16 32-3 q-3 16-18 17 q-16 0-14-14Z" fill="#f2a65a"/>
-            <path d="M584 500 q9-8 18-1 q-3 9-10 9" stroke="#b85a2e" stroke-width="2.6" fill="none"/>
+            <path d="M212 500 q16-16 32-3 q-3 16-18 17 q-16 0-14-14Z" fill="${T.accent}"/>
+            <path d="M220 500 q9-8 18-1 q-3 9-10 9" stroke="${T.accent2}" stroke-width="2.6" fill="none"/>
+            <path d="M576 500 q16-16 32-3 q-3 16-18 17 q-16 0-14-14Z" fill="${T.accent}"/>
+            <path d="M584 500 q9-8 18-1 q-3 9-10 9" stroke="${T.accent2}" stroke-width="2.6" fill="none"/>
           </g>
           <!-- 神龕石像：坐在水道盡頭，胸口核心即傳送門，基座泡在水裡 -->
-          <ellipse cx="410" cy="534" rx="104" ry="16" fill="#1d5a4e" opacity=".45"/>
-          <g stroke="#eafff6" fill="none" opacity=".55">
+          <ellipse cx="410" cy="534" rx="104" ry="16" fill="${T.shadow}" opacity=".45"/>
+          <g stroke="${T.foam}" fill="none" opacity=".55">
             <ellipse cx="410" cy="534" rx="118" ry="18" stroke-width="2.6"/>
             <ellipse cx="410" cy="534" rx="148" ry="23" stroke-width="2" opacity=".6"/>
           </g>
-          <path d="M318 532 L336 502 L484 502 L502 532Z" fill="#46586a"/>
-          <path d="M336 502 L484 502 L476 516 L344 516Z" fill="#5d7184"/>
+          <path d="M318 532 L336 502 L484 502 L502 532Z" fill="${T.stone[1]}"/>
+          <path d="M336 502 L484 502 L476 516 L344 516Z" fill="${T.stoneHi}"/>
           <path d="M330 506 Q334 448 368 430 L452 430 Q486 448 490 506Z" fill="url(#dgScStone)"/>
-          <path d="M330 506 Q334 448 368 430 L390 430 Q366 462 362 506Z" fill="#677c8f" opacity=".8"/>
-          <path d="M452 430 Q486 448 490 506 L460 506 Q456 462 438 430Z" fill="#22303f" opacity=".85"/>
-          <ellipse cx="334" cy="494" rx="24" ry="18" fill="#33465a"/>
-          <ellipse cx="486" cy="494" rx="24" ry="18" fill="#2b3d4f"/>
-          <g stroke="#16222e" stroke-width="3.4" stroke-linecap="round">
+          <path d="M330 506 Q334 448 368 430 L390 430 Q366 462 362 506Z" fill="${T.stoneHi}" opacity=".8"/>
+          <path d="M452 430 Q486 448 490 506 L460 506 Q456 462 438 430Z" fill="${T.dark}" opacity=".85"/>
+          <ellipse cx="334" cy="494" rx="24" ry="18" fill="${T.stone[2]}"/>
+          <ellipse cx="486" cy="494" rx="24" ry="18" fill="${T.stone[2]}"/>
+          <g stroke="${T.dark}" stroke-width="3.4" stroke-linecap="round">
             <path d="M320 504 l-5 10 M334 508 l-2 10 M348 504 l3 10"/>
             <path d="M472 504 l-3 10 M486 508 l2 10 M500 504 l5 10"/>
           </g>
           <path d="M356 436 L346 362 L370 332 L382 306 L398 330 Q410 322 422 330 L438 304 L450 332 L474 360 L464 436 Q410 452 356 436Z" fill="url(#dgScStone)"/>
-          <path d="M356 436 L346 362 L370 332 L384 342 L374 438Z" fill="#677c8f" opacity=".85"/>
-          <path d="M450 332 L474 360 L464 436 L442 442 L446 348Z" fill="#22303f" opacity=".9"/>
-          <path d="M398 330 Q410 302 420 286 Q428 308 422 330Z" fill="#22303f"/>
-          <path d="M362 374 Q386 358 410 360 Q434 358 458 374 L450 390 Q428 378 410 379 Q392 378 370 390Z" fill="#22303f"/>
+          <path d="M356 436 L346 362 L370 332 L384 342 L374 438Z" fill="${T.stoneHi}" opacity=".85"/>
+          <path d="M450 332 L474 360 L464 436 L442 442 L446 348Z" fill="${T.dark}" opacity=".9"/>
+          <path d="M398 330 Q410 302 420 286 Q428 308 422 330Z" fill="${T.dark}"/>
+          <path d="M362 374 Q386 358 410 360 Q434 358 458 374 L450 390 Q428 378 410 379 Q392 378 370 390Z" fill="${T.dark}"/>
           <g class="dgShrineEyes" fill="#ffcf5c">
             <path d="M376 388 l20-5 -5 10 -16 2Z"/><path d="M444 388 l-20-5 5 10 16 2Z"/>
           </g>
-          <path d="M398 412 q12 8 24 0 l-5 13 q-7 5-14 0Z" fill="#22303f"/>
-          <g stroke="#16222e" stroke-width="2.8" fill="none" opacity=".55" stroke-linecap="round">
+          <path d="M398 412 q12 8 24 0 l-5 13 q-7 5-14 0Z" fill="${T.dark}"/>
+          <g stroke="${T.dark}" stroke-width="2.8" fill="none" opacity=".55" stroke-linecap="round">
             <path d="M364 418 l10 20 l-7 18"/><path d="M458 412 l-9 24 l10 20"/><path d="M382 340 l7 17"/>
           </g>
-          <g fill="#3f9c8e">
+          <g fill="${T.plant}">
             <circle cx="360" cy="352" r="6"/><circle cx="462" cy="372" r="5"/><circle cx="346" cy="472" r="6.4"/>
             <circle cx="478" cy="458" r="5.4"/><circle cx="380" cy="322" r="4.4"/>
           </g>
@@ -1262,20 +1383,20 @@ const dungeonGame = {
             </g>
             <ellipse cx="410" cy="408" rx="10" ry="14" fill="#fffbe8"/>
           </g>
-          ${speck}${ripples}${tufts}
+          ${areaSceneProps(areaIdx,T,"front")}${speck}${ripples}${tufts}
           <!-- 底部珊瑚岸：連回左右岩壁，水道從中間流出競技場 -->
           <path d="M-14 1240 L-14 1142 Q70 1092 190 1104 Q296 1116 332 1240Z" fill="url(#dgScCoral)"/>
           <path d="M834 1240 L834 1142 Q750 1092 630 1104 Q524 1116 488 1240Z" fill="url(#dgScCoral)"/>
-          <path d="M-14 1142 Q70 1092 190 1104 Q296 1116 332 1240 L250 1240 Q210 1150 96 1146 Q20 1144 -14 1170Z" fill="#e58a76"/>
-          <path d="M834 1142 Q750 1092 630 1104 Q524 1116 488 1240 L570 1240 Q610 1150 724 1146 Q800 1144 834 1170Z" fill="#e58a76"/>
-          <g stroke="#eafff6" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round" stroke-dasharray="15 12">
+          <path d="M-14 1142 Q70 1092 190 1104 Q296 1116 332 1240 L250 1240 Q210 1150 96 1146 Q20 1144 -14 1170Z" fill="${T.sideTop}"/>
+          <path d="M834 1142 Q750 1092 630 1104 Q524 1116 488 1240 L570 1240 Q610 1150 724 1146 Q800 1144 834 1170Z" fill="${T.sideTop}"/>
+          <g stroke="${T.foam}" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round" stroke-dasharray="15 12">
             <path d="M-6 1136 Q110 1088 226 1110"/><path d="M826 1136 Q710 1088 594 1110"/>
           </g>
-          <g stroke="#1f7a76" fill="none" stroke-linecap="round" stroke-width="9">
+          <g stroke="${T.plant}" fill="none" stroke-linecap="round" stroke-width="9">
             <path d="M110 1218 Q104 1168 74 1142 M106 1188 Q76 1180 58 1160"/>
             <path d="M710 1218 Q716 1168 746 1142 M714 1188 Q744 1180 762 1160"/>
           </g>
-          <g fill="#2b9a92"><circle cx="74" cy="1142" r="6"/><circle cx="746" cy="1142" r="6"/></g>
+          <g fill="${T.plant2}"><circle cx="74" cy="1142" r="6"/><circle cx="746" cy="1142" r="6"/></g>
           <rect width="820" height="1240" fill="url(#dgScVin)"/>
         </svg>
         ${open?`<div class="dgPortalFxWorld" style="left:${PORTAL_X}px;top:${PORTAL_Y}px">
@@ -2241,11 +2362,7 @@ const dungeonGame = {
           const x=150+(hx-Math.floor(hx))*(WORLD_W-300);
           const y=560+(hy-Math.floor(hy))*(WORLD_H-720); // 地標在神龕下方地面，不疊到傳送門場景上
           const kind=i%5, sz=30+((i*29)%42);
-          const art=kind===0?`<svg viewBox="0 0 70 56"><ellipse cx="35" cy="50" rx="30" ry="6" fill="#1d5a4e" opacity=".35"/><path d="M4 42 Q22 28 44 30 Q62 32 66 40 Q54 50 32 50 Q10 50 4 42Z" fill="#c05a5e"/><path d="M4 42 Q22 28 44 30 Q62 32 66 40 Q44 36 22 37 Q8 38 4 42Z" fill="#e58a76"/><path d="M34 44 Q32 28 22 18 M33 34 Q22 32 16 24 M35 32 Q44 24 45 14" stroke="#1f7a76" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="22" cy="18" r="3" fill="#2b9a92"/><circle cx="45" cy="14" r="3" fill="#2b9a92"/></svg>`
-            :kind===1?`<svg viewBox="0 0 64 48"><ellipse cx="32" cy="43" rx="27" ry="5" fill="#1d5a4e" opacity=".35"/><path d="M6 42 L14 16 Q30 6 46 12 L58 28 L56 42Z" fill="#55768c"/><path d="M14 16 Q30 6 46 12 L40 22 Q26 16 16 24Z" fill="#8fb2c0"/><path d="M40 22 L58 28 L56 42 L38 42Z" fill="#33536a"/><path d="M20 30 q12-4 24 0" stroke="#2b4356" stroke-width="2.2" fill="none" opacity=".6"/></svg>`
-            :kind===2?`<svg viewBox="0 0 56 52"><ellipse cx="28" cy="48" rx="22" ry="4.5" fill="#1d5a4e" opacity=".3"/><path d="M28 48 Q26 30 14 20 M28 38 Q16 36 10 28 M29 34 Q40 26 42 14 M27 44 Q18 46 12 40" stroke="#1f7a76" stroke-width="4.2" fill="none" stroke-linecap="round"/><circle cx="14" cy="20" r="3.2" fill="#d97a6b"/><circle cx="42" cy="14" r="3.2" fill="#d97a6b"/><circle cx="10" cy="28" r="2.6" fill="#2b9a92"/></svg>`
-            :kind===3?`<svg viewBox="0 0 60 44"><ellipse cx="30" cy="40" rx="26" ry="5" fill="#1d5a4e" opacity=".35"/><path d="M8 38 L16 20 L30 14 L44 22 L52 38Z" fill="#46586a"/><path d="M16 20 L30 14 L34 26 L20 30Z" fill="#677c8f"/><path d="M34 26 L44 22 L52 38 L32 38Z" fill="#2b3d4f"/><circle cx="24" cy="20" r="2.6" fill="#3f9c8e"/><circle cx="42" cy="30" r="2.2" fill="#3f9c8e"/></svg>`
-            :`<svg viewBox="0 0 60 40"><ellipse cx="30" cy="34" rx="25" ry="5" fill="#1d5a4e" opacity=".3"/><path d="M14 30 q10-16 26-12 q12 4 8 14 q-6 10-20 8 q-14-2-14-10Z" fill="#e88a4d"/><path d="M22 28 q8-9 18-6 q6 3 3 9 q-5 6-13 4" stroke="#b85a2e" stroke-width="2.4" fill="none"/><ellipse cx="46" cy="34" rx="8" ry="4" fill="#d97a6b" opacity=".85"/></svg>`;
+          const art=areaDecorArt(st.area,kind); // 地標依區換風格
           const near=Math.abs(x-camX)<420&&Math.abs(y-camY)<650;
           return `<div class="dgDecor" data-x="${Math.round(x)}" data-y="${Math.round(y)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${sz}px;z-index:${Math.max(1,Math.min(17,5+Math.round((y-camY)/40)))}${near?"":";display:none"}">${art}</div>`; }).join("");
         body = `<div class="dgStage full${stageAnim?" portalGo":""}" id="dgStage">
