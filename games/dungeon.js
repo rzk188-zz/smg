@@ -597,7 +597,7 @@ const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +9%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
 const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
-  Math.round(ilvl*ilvl*0.5*(rar+1)*(1+enh*0.35+enh*enh*0.02))); // 例 Lv.19 稀有 +0=542金、+10約3,520金、+20約8,664金
+  Math.round(ilvl*ilvl*0.5*(rar+1)*3*(1+enh*0.3)*Math.pow(1.18,enh))); // 指數成長：例 Lv.7 稀有 +0=220金、+10=4,616金、+20=42,281金、+80約31億金，不再便宜刷到+80
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
