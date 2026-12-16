@@ -22,7 +22,9 @@ App.registerGame({
   mount(el, ctx){
     document.body.classList.add("elOn"); // 全屏：上方成員列與聊天浮動鈕隱藏，離開恢復
     let alive = true;
-    this._stop = () => { alive = false; window.removeEventListener("message", onMsg); };
+    let cleanupLayout = null;
+    this._stop = () => { alive = false; window.removeEventListener("message", onMsg);
+      if(cleanupLayout) cleanupLayout(); };
     const onMsg = async e => {
       if(e.origin !== location.origin || !e.data || e.data.type !== "tidewater-sell") return;
       const total = Math.floor(+e.data.total || 0), tx = String(e.data.tx || "");
@@ -44,7 +46,7 @@ App.registerGame({
       <div style="text-align:center;font-size:44px">🎣</div>
       <h2 style="text-align:center;margin:4px 0">喵喵海島釣魚</h2>
       <p style="text-align:center">這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <p class="muted" style="text-align:center">海島釣魚・開船出海・賣魚換貓幣（賣魚金額一半換貓幣）<br>手機請橫向玩，第一次載入可能要一分鐘</p>
+      <p class="muted" style="text-align:center">海島釣魚・開船出海・賣魚換貓幣（賣魚金額一半換貓幣）<br>手機會自動橫向，第一次載入可能要一分鐘</p>
       <input id="twPw" type="password" placeholder="輸入密碼" autocomplete="off"
         style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
       <div id="twPwErr" style="color:#d33;min-height:20px;text-align:center"></div>
@@ -57,8 +59,55 @@ App.registerGame({
         try{ ctx.SFX.select(); }catch(e){}
         const mobile = matchMedia("(pointer:coarse)").matches;
         const q = mobile ? "?noClouds&noCaustics" : "";
-        el.innerHTML = `<iframe id="twFrame" src="games/tidewater/index.html${q}" allow="fullscreen"
-          style="width:100%;height:calc(100dvh - 64px);border:0;display:block;background:#000"></iframe>`;
+        // 強制橫向：支援的瀏覽器全螢幕+orientation.lock；不支援（iOS Safari）把 iframe 容器旋轉 90 度，
+        // iframe 內部視窗本身是橫向尺寸，載入/HUD/商店/釣獲卡全部一起橫，觸控座標由瀏覽器換算進 iframe。
+        el.innerHTML = `<style>#twWrap:fullscreen{width:100%!important;height:100%!important}</style>
+          <div id="twWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#000;overflow:hidden">
+          <iframe id="twFrame" src="games/tidewater/index.html${q}" allow="fullscreen"
+            style="position:absolute;border:0;display:block;background:#000;transform-origin:center center"></iframe></div>`;
+        const wrap = el.querySelector("#twWrap"), frame = el.querySelector("#twFrame");
+        const insets = () => { // 安全區（瀏海/Home 條）
+          const p = document.createElement("div");
+          p.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+          document.body.appendChild(p);
+          const s = getComputedStyle(p);
+          const v = { t: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0,
+                      b: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
+          p.remove(); return v;
+        };
+        const layout = () => {
+          if(!alive) return;
+          const W = wrap.clientWidth, H = wrap.clientHeight, ins = insets();
+          const portrait = mobile && window.innerHeight > window.innerWidth;
+          if(portrait){
+            // 直拿手機：iframe 版面用橫向尺寸（寬=可用高、高=可用寬），旋轉 90 度塞滿容器
+            const fw = Math.max(1, H - ins.t - ins.b), fh = Math.max(1, W - ins.l - ins.r);
+            frame.style.width = fw + "px"; frame.style.height = fh + "px";
+            frame.style.left = ((W - fw) / 2) + "px"; frame.style.top = ((H - fh) / 2) + "px";
+            frame.style.transform = "rotate(90deg)";
+          } else {
+            frame.style.width = Math.max(1, W - ins.l - ins.r) + "px";
+            frame.style.height = Math.max(1, H - ins.t - ins.b) + "px";
+            frame.style.left = ins.l + "px"; frame.style.top = ins.t + "px";
+            frame.style.transform = "";
+          }
+        };
+        layout();
+        window.addEventListener("resize", layout);
+        window.addEventListener("orientationchange", layout);
+        cleanupLayout = () => {
+          window.removeEventListener("resize", layout);
+          window.removeEventListener("orientationchange", layout);
+          try{ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }catch(e){}
+          if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        };
+        if(mobile){ // 使用者手勢內嘗試全螢幕鎖橫向；失敗就靠上面的 CSS 旋轉
+          (async () => {
+            try{ if(wrap.requestFullscreen) await wrap.requestFullscreen(); }catch(e){}
+            try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape"); }catch(e){}
+            layout();
+          })();
+        }
       } else {
         el.querySelector("#twPwErr").textContent = "密碼不對喔 🐾";
         try{ ctx.SFX.tap(); }catch(e){}
