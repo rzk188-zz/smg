@@ -1,5 +1,6 @@
 // 遊戲：喵喵切水果（原創素材與玩法實作）
 // 水果從下方拋上來，手指滑動切開；連切有連擊加分，切到炸彈、漏接水果扣一顆心，3 顆心用完結束。
+// 切開的半顆還能再切好幾刀切爛（越切越小塊、最後爆成果汁），後續刀只有效果、不加分也不算連切。
 // 密碼鎖：沿用未公開遊戲的同一組密碼（只存 SHA-256 雜湊，每次進入都要輸入、不記住解鎖），公開前不要移除。
 (function(){
 "use strict";
@@ -78,7 +79,7 @@ App.registerGame({
       if(playing || !alive) return;
       el.innerHTML = `<div class="box skLobby">
         <div class="fnHero"><i>${fruitSVG(FRUITS[0],72)}</i><i>${fruitSVG(FRUITS[1],60)}</i><i>${fruitSVG(FRUITS[6],56)}</i><i>${fruitSVG(GOLD,60)}</i></div>
-        <p class="skIntro">水果拋上來就<b>滑動切開</b>！🍉<br>一次切越多顆，<b>連擊加分</b>越多<br><b>星星果 +5 分</b>，小心<b>炸彈</b>💣<br>切到炸彈或漏接水果扣一顆心，3 顆心用完結束</p>
+        <p class="skIntro">水果拋上來就<b>滑動切開</b>！🍉<br>一次切越多顆，<b>連擊加分</b>越多<br><b>星星果 +5 分</b>，小心<b>炸彈</b>💣<br>切開的還能再切好幾刀<b>切爛</b>（不加分）<br>切到炸彈或漏接水果扣一顆心，3 顆心用完結束</p>
         ${K.bestRows(ctx, s, v => `${v} 分`)}
         <button class="btn" id="fnGo">🔪 開始切！</button>
         <div class="k" style="text-align:center">每 20 分得 1 個貓幣 🪙</div></div>`;
@@ -96,7 +97,7 @@ App.registerGame({
         <div class="m3T"><span>最高連擊</span><b id="fnCb">0</b></div></div>
         <div class="fnWrap" id="fnWrap"><canvas id="fnCv"></canvas>
         <div class="fnHint" id="fnHint">滑動切水果！</div></div>
-        <div class="k" style="text-align:center;margin-top:6px">別切到炸彈，水果掉下去會扣心喔</div></div>`;
+        <div class="k" style="text-align:center;margin-top:6px">別切到炸彈，水果掉下去會扣心喔・切開的可以再切爛（不加分）</div></div>`;
       const wrap = el.querySelector("#fnWrap"), cv = el.querySelector("#fnCv"), g = cv.getContext("2d");
       let W = 360, H = 520;
       const resize = () => { const r = wrap.getBoundingClientRect(); W = Math.max(280, r.width); H = Math.max(420, Math.min(540, window.innerHeight * .56));
@@ -153,11 +154,31 @@ App.registerGame({
         else pop(it.x, it.y - it.r - 8, "+" + pts, it.f.gold ? "#ffd60a" : "#ffffff", it.f.gold);
         const px = Math.cos(ang + Math.PI / 2), py = Math.sin(ang + Math.PI / 2);
         [-1, 1].forEach(side => halves.push({ f: it.f, x: it.x + px * side * 4, y: it.y + py * side * 4,
-          vx: it.vx + px * side * 130, vy: it.vy * .55 + py * side * 130 - 40, r: it.r, rot: it.rot, vr: it.vr + side * 2.6, ang, side }));
+          vx: it.vx + px * side * 130, vy: it.vy * .55 + py * side * 130 - 40, r: it.r, rot: it.rot, vr: it.vr + side * 2.6, ang, side,
+          depth: 1, bornAt: now, dead: false }));
         juice(it.x, it.y, it.f.juice, it.f.gold ? 34 : 22, 1);
         for(let i=0;i<5;i++) parts.push({x:it.x+(Math.random()-.5)*it.r*1.7,y:it.y+(Math.random()-.5)*it.r*1.7,r:8+Math.random()*20,color:it.f.juice,life:2.6,t:0,stain:true});
         hud();
         const hint = el.querySelector("#fnHint"); if(hint) hint.style.opacity = "0";
+      }
+      // 切爛：半顆／小塊再被切到就裂成更小的兩塊，純效果——不加分、不算連切、不算切了幾顆
+      function slicePiece(h, ang){
+        h.dead = true; snd("splat");
+        const now = performance.now();
+        if(h.r <= 15 || h.depth >= 4){ // 切到夠爛了：整塊爆成果汁
+          juice(h.x, h.y, h.f.juice, 26, 1.15);
+          for(let i = 0; i < 3; i++) parts.push({ x: h.x + (Math.random() - .5) * h.r * 2, y: h.y + (Math.random() - .5) * h.r * 2,
+            r: 6 + Math.random() * 14, color: h.f.juice, life: 2.2, t: 0, stain: true });
+          return;
+        }
+        const px = Math.cos(ang + Math.PI / 2), py = Math.sin(ang + Math.PI / 2);
+        [-1, 1].forEach(side => halves.push({ f: h.f,
+          x: h.x + px * side * h.r * .34, y: h.y + py * side * h.r * .34,
+          vx: h.vx + px * side * 105, vy: h.vy * .7 + py * side * 105 - 25,
+          r: h.r * (side < 0 ? .74 : .66), rot: h.rot, vr: h.vr + side * 3.2, ang, side,
+          depth: h.depth + 1, bornAt: now, dead: false }));
+        juice(h.x, h.y, h.f.juice, 14, .9);
+        parts.push({ x: h.x, y: h.y, r: 6 + Math.random() * 14, color: h.f.juice, life: 2.2, t: 0, stain: true });
       }
       // ---- 刀光輸入 ----
       let pointer = null, lastPt = null;
@@ -173,7 +194,9 @@ App.registerGame({
         if(dist > 6){
           if(p.t - lastSwoosh > 190 && dist / dt > .55){ snd("swoosh"); lastSwoosh = p.t; }
           if(dist / dt > .12){ const ang = Math.atan2(p.y - lastPt.y, p.x - lastPt.x);
-            items.forEach(it => { if(!it.dead && segDist(it, lastPt, p) < it.r * .92) sliceItem(it, ang); }); }
+            items.forEach(it => { if(!it.dead && segDist(it, lastPt, p) < it.r * .92) sliceItem(it, ang); });
+            // 切開的半顆／小塊也能再切爛；剛裂開的塊有 130ms 冷卻，避免同一刀瞬間切成渣，要再揮一刀才繼續爛
+            halves.slice().forEach(h => { if(!h.dead && p.t - h.bornAt > 130 && segDist(h, lastPt, p) < h.r * .92) slicePiece(h, ang); }); }
         }
         lastPt = p; });
       const endPointer = e => { if(pointer === e.pointerId){ pointer = null; lastPt = null; swipeCount = 0; } }; // 一次滑動結束就結算連切，下一刀重新算
@@ -202,8 +225,8 @@ App.registerGame({
           fg.addColorStop(0, f.flesh2); fg.addColorStop(1, f.flesh);
           g.fillStyle = fg; g.beginPath(); g.ellipse(0, 0, r * .96, r * .34, 0, 0, 6.29); g.fill();
           g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 2; g.stroke();
-          g.fillStyle = f.seed;
-          for(let i = -2; i <= 2; i++){ g.beginPath(); g.ellipse(i * r * .34, (i % 2 ? 1 : -1) * r * .1, r * .07, r * .11, i * .4, 0, 6.29); g.fill(); }
+          if(r >= 18){ g.fillStyle = f.seed; // 切爛的小塊就不畫籽了
+            for(let i = -2; i <= 2; i++){ g.beginPath(); g.ellipse(i * r * .34, (i % 2 ? 1 : -1) * r * .1, r * .07, r * .11, i * .4, 0, 6.29); g.fill(); } }
           g.restore(); }
         else { // 葉子＋蒂＋高光
           g.fillStyle = "#2e9e57"; g.beginPath(); g.moveTo(0, -r * .92);
@@ -261,7 +284,8 @@ App.registerGame({
             if(!it.bomb && lives > 0) loseLife(it.x, H - 60, "漏接了 -1 ❤️"); } });
         items = items.filter(it => !it.dead);
         halves.forEach(h => { h.vy += grav * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; });
-        halves = halves.filter(h => h.y - h.r < H + 40);
+        halves = halves.filter(h => !h.dead && h.y - h.r < H + 40);
+        if(halves.length > 70) halves = halves.slice(-70); // 切太爛時保效能，丟最舊的碎塊
         parts.forEach(p => { p.t += dt; if(!p.stain){ p.vy += grav * .55 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } });
         parts = parts.filter(p => p.t < p.life);
         pops.forEach(p => { p.t += dt; p.y -= 46 * dt; }); pops = pops.filter(p => p.t < .95);
