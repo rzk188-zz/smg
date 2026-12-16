@@ -350,7 +350,7 @@ const DG_RAR_MULT = [0.70, 1.0, 1.45, 2.0, 2.45];
 const DG_RAR_AFF = [0, 2, 4, 5, 5];
 const DG_AFFIX: [string, number, string][] = [["atk", .55, "+"], ["hp", 3.2, "+"], ["crit", .045, "%"], ["critd", .16, "%"], ["spd", .05, "%"], ["gold", .09, "%"], ["exp", .07, "%"], ["luck", .08, "%"]];
 const DG_SKILLS = ["whirl", "flame", "frost", "poison", "thunder", "moon", "meteor", "holy", "shadow", "quake", "tornado", "judge"];
-const DG_TITLES = ["novice", "traveler", "hunter", "collector", "scrapper", "summoner", "trainee", "famous", "supernova", "wanderer", "ghost", "rough", "sturdy", "guide", "persistent", "tamer", "adventurer", "nightmare", "strong", "boss", "lava", "social", "animallover", "veteran", "fallen", "sage", "bloodmoon", "solver", "general", "master", "realman", "dreamer", "demonhunter", "abysswalker", "voidlord", "worldend", "ascendant", "centurion"];
+const DG_TITLES = ["novice", "traveler", "hunter", "collector", "scrapper", "summoner", "trainee", "famous", "supernova", "wanderer", "ghost", "rough", "sturdy", "guide", "persistent", "tamer", "adventurer", "nightmare", "strong", "boss", "lava", "social", "animallover", "veteran", "fallen", "sage", "bloodmoon", "solver", "general", "master", "realman", "dreamer", "demonhunter", "abysswalker", "voidlord", "worldend", "ascendant", "centurion","transcendent","bicentennial","gearhead","recycler","summonadept","grinder","ascend120","deepwalker","lootking","salvagemaster","summonmaster","trainmaster","ascend130","abyssconqueror","slayer500k","treasurelord","salvagelord","summonlord","trainlord","ascend180","gate4000","gate5000","genesis6000","slayer1m","treasuregod","salvagegod","summongod","traingod"];
 const DG_FRAMES = ["basic", "wood", "gold", "leaf", "lava", "ice", "candy", "sakura", "ocean", "shadow", "rose", "angel", "void", "steam", "archer", "mage", "swordsman", "violet", "sunrise", "waterfall", "flame", "mythic"];
 const DG_THEMES = ["original", "sakura", "star", "ocean", "emerald", "flame", "gold", "void", "angelclaw"];
 const dgKey = (uid: string) => "dg:" + String(uid || "").replace(/-/g, "").slice(0, 16);
@@ -383,7 +383,7 @@ function dungeonView(st0: any) {
     profileTitle: DG_TITLES.includes(st.profileTitle) ? st.profileTitle : "novice",
     avatarFrame: DG_FRAMES.includes(st.avatarFrame) ? st.avatarFrame : "basic",
     weaponTheme: DG_THEMES.includes(st.weaponSkin?.theme) ? st.weaponSkin.theme : "original",
-    trainLv: st.train && typeof st.train === "object" ? Object.values(st.train).reduce((a: number, v: any) => a + dgNum(v, 2500), 0) : 0,
+    trainLv: st.train && typeof st.train === "object" ? Object.values(st.train).reduce((a: number, v: any) => a + dgNum(v, 10000), 0) : 0,
     equip, inv, invCount: inv.length, lastSettle: dgNum(st.lastSettle, 9999999999999),
   };
 }

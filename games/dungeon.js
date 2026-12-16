@@ -300,7 +300,11 @@ const TRAIN_STAGES = [
   {cap:1000, stats:{atk:36, hp:36, hit:90, critd:24}},
   {cap:1500, stats:{atk:45, hp:45, spd:12, crit:6, critd:30}},
   {cap:2500, stats:{atk:60, hp:60, hit:120, gold:30, luck:20}},
-];
+  {cap:3500, stats:{atk:75, hp:75, spd:15, crit:7.5, critd:36}},
+  {cap:5000, stats:{atk:90, hp:90, hit:150, crit:9, gold:40, luck:25}},
+  {cap:7000, stats:{atk:110, hp:110, spd:18, critd:48, gold:50, luck:30}},
+  {cap:10000, stats:{atk:140, hp:140, hit:200, spd:21, crit:12, critd:60, gold:60, luck:40}},
+]; // 訓練10階：前一階練滿解鎖下一階，已練滿6階直接解鎖第7階
 const trainKey = (stage,k) => stage+":"+k;
 const trainLv = (st,stage,k) => Math.max(0, Math.min(TRAIN_STAGES[stage-1].cap, (st.train&&st.train[trainKey(stage,k)])|0));
 const trainStageDone = (st,stage) => Object.keys(TRAIN_STAGES[stage-1].stats).every(k=>trainLv(st,stage,k)>=TRAIN_STAGES[stage-1].cap);
@@ -311,7 +315,9 @@ function trainBonus(st){
     b[k]+= total * trainLv(st,i+1,k) / sg.cap; }); });
   return b;
 }
-const trainCost1 = (stage,lv) => Math.round(16*Math.pow(1.8,stage-1)*(1+lv/50)*(1+lv/600)); // B中度農裝備：訓練費×2（第1階首級16金、第6階首級302金）
+const trainCost1 = (stage,lv) => stage<=6
+  ? Math.round(16*Math.pow(1.8,stage-1)*(1+lv/50)*(1+lv/600)) // B中度農裝備：訓練費×2（第1階首級16金、第6階首級302金）
+  : Math.round(16*Math.pow(1.8,5)*Math.pow(1.45,stage-6)*(1+lv/80)*(1+lv/1000)); // 第7-10階費用放緩：第7階練滿約5.8億、第8階約26.5億、第9階約97.7億、第10階約518.7億
 function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買多少買多少）
   const cap=TRAIN_STAGES[stage-1].cap, cur=trainLv(st,stage,k);
   let n=0,cost=0; const limit = want===0? cap-cur : Math.min(want,cap-cur);
