@@ -683,7 +683,10 @@ async function loadDungeonDetail(uid, box) {
       <span class="small">訓練總等級 ${v.trainLv}</span>
     </div>
     <div class="row" style="margin-top:6px">
-      ${sel("profileTitle","稱號",DG_TITLES)}${sel("avatarFrame","邊框",DG_FRAMES)}${sel("weaponTheme","武器光效",DG_THEMES)}${sel("skillEq","上場技能",DG_SKILLS)}
+      ${sel("profileTitle","稱號",DG_TITLES)}${sel("avatarFrame","邊框",DG_FRAMES)}${sel("weaponTheme","武器光效",DG_THEMES)}
+    </div>
+    <div class="row" style="margin-top:6px"><span class="small">🎒 技能欄位（每100級多一招，500級6招封頂；目前 Lv.${v.lv} 可裝 ${Math.min(6,1+Math.floor(Math.max(1,v.lv)/100))} 招）</span>
+      ${[0,1,2,3,4,5].map(i=>`<label class="small">欄位${i+1}${i?"（Lv."+(i*100)+"）":""} <select data-dg-skillslot="${i}" style="width:auto;padding:4px 6px"><option value="">（空）</option>${DG_SKILLS.map(([id,n])=>`<option value="${id}" ${(v.skillEqs||[])[i]===id?"selected":""}>${n}</option>`).join("")}</select></label>`).join("")}
     </div>
     <div style="margin-top:8px"><b class="small">✨ 技能等級（0＝沒擁有，最高 Lv.10）／碎片</b><div class="qgrid">
       ${DG_SKILLS.map(([k,n]) => `<div class="small">${n}<div class="row"><label>Lv <input data-dg-skill="${k}" type="number" min="0" max="10" value="${(v.skills || {})[k] || 0}" style="width:56px;padding:4px 6px"></label><label>🧩 <input data-dg-frag="${k}" type="number" min="0" value="${(v.skillFrag || {})[k] || 0}" style="width:70px;padding:4px 6px"></label></div></div>`).join("")}
@@ -720,7 +723,8 @@ async function loadDungeonDetail(uid, box) {
       kills: +g("kills").value || 0, loot: +g("loot").value || 0, salvage: +g("salvage").value || 0,
       summons: +g("summons").value || 0, summonPity: +g("summonPity").value || 0,
       autoSalvage: +g("autoSalvage").value, profileTitle: g("profileTitle").value,
-      avatarFrame: g("avatarFrame").value, weaponTheme: g("weaponTheme").value, skillEq: g("skillEq").value,
+      avatarFrame: g("avatarFrame").value, weaponTheme: g("weaponTheme").value,
+      skillEqs: [0,1,2,3,4,5].map(i => box.querySelector(`[data-dg-skillslot="${i}"]`).value || null),
       skills: Object.fromEntries(DG_SKILLS.map(([k]) => [k, +box.querySelector(`[data-dg-skill="${k}"]`).value || 0])),
       skillFrag: Object.fromEntries(DG_SKILLS.map(([k]) => [k, +box.querySelector(`[data-dg-frag="${k}"]`).value || 0])),
     };

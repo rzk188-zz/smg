@@ -379,7 +379,11 @@ function dungeonView(st0: any) {
     salvage: dgNum(st.salvage), summons: dgNum(st.summons), trainCount: dgNum(st.trainCount),
     summonPity: Math.min(99, dgNum(st.summonPity, 99)),
     autoSalvage: Math.max(-1, Math.min(3, Math.floor(+st.autoSalvage ?? -1) || (st.autoSalvage === 0 ? 0 : -1))),
-    skillEq: DG_SKILLS.includes(st.skillEq) ? st.skillEq : "whirl", skills, skillFrag,
+    skillEq: DG_SKILLS.includes(st.skillEq) ? st.skillEq : "whirl",
+    skillEqs: (() => { const eqs: (string|null)[] = Array(6).fill(null);
+      if (Array.isArray(st.skillEqs)) st.skillEqs.slice(0,6).forEach((k: any, i: number) => { if (DG_SKILLS.includes(k) && !eqs.includes(k)) eqs[i] = k; });
+      if (!eqs.some(Boolean)) eqs[0] = DG_SKILLS.includes(st.skillEq) ? st.skillEq : "whirl";
+      return eqs; })(), skills, skillFrag,
     profileTitle: DG_TITLES.includes(st.profileTitle) ? st.profileTitle : "novice",
     avatarFrame: DG_FRAMES.includes(st.avatarFrame) ? st.avatarFrame : "basic",
     weaponTheme: DG_THEMES.includes(st.weaponSkin?.theme) ? st.weaponSkin.theme : "original",
@@ -928,8 +932,14 @@ Deno.serve(async (req) => {
           if (v > 0) cur.skillFrag[k] = v; else delete cur.skillFrag[k];
         }
       }
-      if (DG_SKILLS.includes(body.skillEq) && (cur.skills?.[body.skillEq] || 0) > 0) cur.skillEq = body.skillEq;
+      if (Array.isArray(body.skillEqs)) { // 多技能欄位：6欄、null=空、不可重複、只能裝已擁有技能
+        const eqs: (string|null)[] = Array(6).fill(null);
+        body.skillEqs.slice(0,6).forEach((k: any, i: number) => { if (DG_SKILLS.includes(k) && (cur.skills?.[k] || 0) > 0 && !eqs.includes(k)) eqs[i] = k; });
+        if (!eqs.some(Boolean)) eqs[0] = Object.keys(cur.skills || { whirl: 1 })[0] || "whirl";
+        cur.skillEqs = eqs; cur.skillEq = eqs.find(Boolean);
+      } else if (DG_SKILLS.includes(body.skillEq) && (cur.skills?.[body.skillEq] || 0) > 0) cur.skillEq = body.skillEq;
       if (!(cur.skills?.[cur.skillEq] > 0)) cur.skillEq = Object.keys(cur.skills || { whirl: 1 })[0] || "whirl";
+      if (!Array.isArray(cur.skillEqs) || !cur.skillEqs.some((k: any) => k && (cur.skills?.[k] || 0) > 0)) cur.skillEqs = [cur.skillEq, null, null, null, null, null];
       if (body.clearInv) cur.inv = [];
       if (body.clearEquip) cur.equip = {};
       if (body.clearTrain) { cur.train = {}; cur.trainCount = 0; }

@@ -399,6 +399,8 @@ const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
 const skillMultOf = (sk,lv) => sk.mult*(1+Math.max(0,(lv||1)-1)*.05); // 技能每級 +5%（滿級 +45%），不會越升越秒
 const skillCapOf = sk => sk.g==="S" ? .55 : sk.g==="A" ? .40 : .30; // 單招對同一隻怪上限：B 怪血30%/A40%/S55%，滿血不被一招秒
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
+const skillSlotsOf = lv => Math.min(6, 1+Math.floor(Math.max(1,lv|0)/100)); // 每100級多裝備一招：Lv1-99裝1招、100級2招、200級3招、300級4招、400級5招、500級6招封頂
+const skillSlotReqLv = i => i<=0 ? 1 : i*100; // 欄位 i（0起）需求等級
 const skillFragOf = (st,k) => Math.max(0, (st.skillFrag&&st.skillFrag[k])|0);
 const SKILL_SYNTH_COSTS=[0,5,10,18,30,48,75,115,170,250]; const skillSynthCost = lv => lv>=10 ? 0 : SKILL_SYNTH_COSTS[lv]; // 合成碎片越高等越多：Lv1→2要5、2→3要10、3→4要18、4→5要30、5→6要48、6→7要75、7→8要115、8→9要170、9→10要250（滿級共721片）
 // 任務：每日（台灣日期）/每週（週一）重複，進度用累計數差值算，重置時拍快照；獎勵金幣＋召喚券
@@ -511,10 +513,14 @@ function norm(st){
   let maxStage0=Math.min(STAGE_MAX,Math.max(stage0, st.maxStage|0 || legacyMax));
   // 卡關修復：被舊版預設丟到 20 關 BOSS 的新玩家（等級低、擊殺少，不可能真的打到 20 關）送回第 1 關
   if(stage0===20 && maxStage0===20 && (st.lv|0)<=3 && (st.kills|0)<100){ stage0=1; maxStage0=1; }
+  // 多技能欄位：skillEqs 長度6（null=空欄位）；舊存檔只有 skillEq 自動遷移進欄位1，skillEq 保留為第一招鏡像相容後台/舊版
+  const skillEqs=Array(6).fill(null);
+  if(Array.isArray(st.skillEqs)) st.skillEqs.slice(0,6).forEach((k,i)=>{ if(skills[k]&&!skillEqs.includes(k)) skillEqs[i]=k; });
+  if(!skillEqs.some(Boolean)) skillEqs[0]=skills[st.skillEq]?st.skillEq:"whirl";
   return { v:7, train, skills, skillFrag, dex, weaponSkin:weaponSkinOf(st),
     profileTitle: PROFILE_TITLE_BY[st.profileTitle] ? st.profileTitle : (TITLE_ALIAS[st.profileTitle]||"novice"),
     avatarFrame: AVATAR_FRAME_BY[st.avatarFrame] ? st.avatarFrame : "basic",
-    skillEq: skills[st.skillEq] ? st.skillEq : "whirl",
+    skillEqs, skillEq: skillEqs.find(Boolean)||"whirl",
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
     summonDay: typeof st.summonDay==="string" ? st.summonDay : "",
@@ -726,7 +732,7 @@ const dungeonGame = {
     el.addEventListener("pointerdown",()=>{ lastInteract=Date.now(); },true);
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
-    let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
+    let trainMult=1, trainStageView=0, summonResult=null, skillSlotPick=0, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
     // 真實擊殺即時掉落：每隻獨立 4% 判定、40 隻保底一件，掉到立刻入包＋提示，不等時間結算。
     // 舊版只靠結算估算擊殺掉落：高關卡結算擊殺常=0（15秒結算、每隻估16秒），lastSettle 又一直往前推，永遠不掉。
     let killsSinceDrop=null, pendingDrops=[], dropFlushTimer=null, realDropsSinceSettle=0;
@@ -2018,9 +2024,14 @@ const dungeonGame = {
         </div>`:""}
       </div>`;
     }
-    const curSkill=()=>SKILL_BY[st.skillEq]||SKILL_POOL[0]; // 裝備中的技能（技能召喚抽到後可換）
-    let skillReadyAt=0, mobSlowUntil=0; // 真冷卻：依技能 cd（自動/手動共用，連點不能繞過）；霜凍/地裂讓怪變慢
-    const skillCdLeft=()=>Math.max(0,skillReadyAt-Date.now());
+    const activeSkills=()=>{ const keys=(st.skillEqs||[]).slice(0,skillSlotsOf(st.lv)).filter(k=>k&&skillLvOf(st,k)>0);
+      return (keys.length?keys:[st.skillEq]).map(k=>SKILL_BY[k]).filter(Boolean); }; // 已解鎖欄位內的技能（舊存檔遷移後至少一招）
+    const curSkill=()=>activeSkills()[0]||SKILL_POOL[0];
+    let skillReadyBy={}, mobSlowUntil=0; // 每招獨立真冷卻（自動/手動共用，連點不能繞過）；霜凍/地裂讓怪變慢
+    const skillCdLeft=sk=>Math.max(0,(skillReadyBy[sk.k]||0)-Date.now());
+    const pickSkill=manualKey=>{ const list=activeSkills();
+      if(manualKey){ const m=list.find(x=>x.k===manualKey); if(m&&skillCdLeft(m)<=0) return m; }
+      return list.find(x=>skillCdLeft(x)<=0)||null; }; // 每擊最多放一招就緒技能，其餘下一擊接著放，不一次全爆
     function dispLvExp(){ let lv=st.lv, exp=(st.exp||0)+pendExp;
       while(exp>=expNeed(lv)){ exp-=expNeed(lv); lv++; }
       return {lv, exp}; }
@@ -2040,7 +2051,7 @@ const dungeonGame = {
         hudGold:el.querySelector("#dgHudGold"),stagePill:el.querySelector("#dgStagePillTxt"),
         stageKill:el.querySelector("#dgStageKillTxt"),hudExpTxt:el.querySelector("#dgHudExpTxt"),
         hudExpBar:el.querySelector("#dgHudExpBar"),
-        skillCdI:[...el.querySelectorAll(".dgSkillSlot i")],cdTxt:[...el.querySelectorAll(".dgCdTxt")],
+        skillSlots:[...el.querySelectorAll(".dgSkillSlot")],
         skillBtns:[...el.querySelectorAll(".dgSkillBtn")],fx:el.querySelector("#dgFx"),
         sw:stage?stage.clientWidth:400,sh:stage?stage.clientHeight:660,sizeAt:performance.now()};
       domCache.mobSpans=domCache.mobs.map(n=>n.querySelector("span"));
@@ -2179,11 +2190,16 @@ const dungeonGame = {
       paintHudGain(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
-    function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
-      const D=dom(), sk=curSkill(), left=skillCdLeft(), pct=left?Math.round((1-left/sk.cd)*100):100;
-      D.skillCdI.forEach(i=>{ if(i._dgCd!==pct){ i._dgCd=pct; i.style.setProperty("--cd",pct+"%"); } });
-      D.cdTxt.forEach(t=>setTxt(t,left?(left/1000).toFixed(1):""));
-      D.skillBtns.forEach(b=>{ if(b._dgCdOn!==!!left){ b._dgCdOn=!!left; b.classList.toggle("cd",!!left); }
+    function paintSkillCd(){ // 每招 CD 遮罩＋秒數跟各自真冷卻同步
+      const D=dom();
+      (D.skillSlots||[]).forEach(b=>{ const sk=SKILL_BY[b.dataset.skill]; if(!sk)return;
+        const left=skillCdLeft(sk), pct=left?Math.round((1-left/sk.cd)*100):100;
+        const i=b.querySelector("i"), t=b.querySelector(".dgCdTxt");
+        if(i&&i._dgCd!==pct){ i._dgCd=pct; i.style.setProperty("--cd",pct+"%"); }
+        if(t) setTxt(t,left?(left/1000).toFixed(1):""); });
+      D.skillBtns.forEach(b=>{ const sk=SKILL_BY[b.dataset.skill]; if(!sk)return;
+        const left=skillCdLeft(sk);
+        if(b._dgCdOn!==!!left){ b._dgCdOn=!!left; b.classList.toggle("cd",!!left); }
         setTxt(b,left?`${sk.icon} ${sk.n}・CD ${(left/1000).toFixed(1)}s`:`${sk.icon} ${sk.n}`); });
     }
     let monHpNow=0, hitCount=0, lastTapAt=0, lastSkillTapAt=0, monDead=false;
@@ -3012,15 +3028,15 @@ const dungeonGame = {
         [420,900].forEach(ms=>later(()=>{ if(mw.dead)return; const pp=screenPos(mw.x,mw.y);
           spawnFx(dotIcon+"-"+fmt(Math.round(base*.15)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
     }
-    function doHit(manual){
+    function doHit(manual,manualKey){
       if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim) return; // 選關背景照常自動攻擊/放技能
       const D=dom(), stage=D.stage, cat=D.cat;
       const mobs=D.mobs;
       if(!stage||!cat||!mobs.length) return;
       const s2=statsOf(st); hitCount++;
-      const sk=curSkill(), skLv=skillLvOf(st,sk.k)||1;
-      const ult=false, skill = skillCdLeft()<=0; // 冷卻好了下一擊自動施放；手動點也受同一冷卻限制
-      if(skill){ skillReadyAt=Date.now()+sk.cd; paintSkillCd(); }
+      const castSk=pickSkill(manualKey), sk=castSk||curSkill(), skLv=skillLvOf(st,sk.k)||1;
+      const ult=false, skill = !!castSk; // 任一招冷卻好下一擊自動施放；點哪招優先放哪招，手動也受各自冷卻限制
+      if(skill){ skillReadyBy[sk.k]=Date.now()+sk.cd; paintSkillCd(); }
       const crit = Math.random()*100 < s2.crit;
       const base = Math.max(1, Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)*(manual?.7:1)));
       cat.classList.remove("lunge","skill","swinging"); void cat.offsetWidth;
@@ -3071,7 +3087,7 @@ const dungeonGame = {
           skillSfx(sk); // 依屬性專屬音效
           skillFxCast(sk,targets);
           skillSideEffect(sk,targets.map(m=>mobsW[+m.dataset.i]),base,true); // 回血/變慢/吸怪/擊退/持續傷害（BOSS 站定不被吸推）
-          const bar=dom().skillCdI.map(i=>i.parentElement).filter(Boolean); bar.forEach(b=>b.classList.add("firing"));
+          const bar=(dom().skillSlots||[]).filter(b=>b.dataset.skill===sk.k); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
           // 爆炸聲已含在各屬性音效裡，不再統一 boom
@@ -3126,8 +3142,8 @@ const dungeonGame = {
       aliveMobs=mobsW.filter(m=>!m.dead)
         .sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
       if(!aliveMobs.length){ paintHudGain(); return; }
-      const sk=curSkill(), skLv=skillLvOf(st,sk.k)||1, skill=skillCdLeft()<=0;
-      if(skill) skillReadyAt=now+sk.cd;
+      const castSk=pickSkill(), sk=castSk||curSkill(), skLv=skillLvOf(st,sk.k)||1, skill=!!castSk;
+      if(skill) skillReadyBy[sk.k]=now+sk.cd;
       const crit=Math.random()*100<s2.crit;
       const base=Math.max(1,Math.round(s2.dps*.85*(.85+Math.random()*.3)*(crit?1+s2.critd/100:1)));
       const near=aliveMobs.filter(m=>Math.hypot(m.x-player.x,m.y-player.y)<(skill?380:210));
@@ -3257,8 +3273,8 @@ const dungeonGame = {
           ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${profileOpen?profileHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
-          <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
-          <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
+          <div class="dgSkillBar hex">${activeSkills().map(sk=>`<button class="dgSkillSlot" data-skill="${sk.k}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i><em class="dgCdTxt"></em></button>`).join("")}</div>
+          <div class="dgAutoRow">${activeSkills().map(sk=>`<button type="button" class="dgSkillBtn" data-skill="${sk.k}" aria-label="施放${sk.n}">${sk.icon} ${sk.n}</button>`).join("")}</div>
         </div>
 `;
       } else if(tab==="equip"){
@@ -3325,14 +3341,19 @@ const dungeonGame = {
             ${summonResult.map(r=>{const sk=SKILL_BY[r.k];return `<div class="dgSkillCard g${sk.g}" style="--skc:${sk.c}">
               <i>${sk.g}</i><span>${sk.icon}</span><b>${sk.n}</b><small>${r.isNew?"NEW! Lv.1":"🧩 碎片 +1（"+r.frag+"/"+r.cost+"）"}</small></div>`;}).join("")}
             </div><button class="dgWoodBtn" data-closesummon>確認</button></div>`:""}
+          <h4 class="dgH">🎒 技能欄位 ${skillSlotsOf(st.lv)}/6</h4>
+          <p class="dgHint">每 100 級多裝備一招，500 級 6 招封頂。目前 Lv.${st.lv} 可裝備 ${skillSlotsOf(st.lv)} 招${skillSlotsOf(st.lv)<6?`，下一欄 Lv.${skillSlotReqLv(skillSlotsOf(st.lv))} 解鎖`:"（已封頂）"}。點欄位選取，再點下方技能裝備到該欄位；每招各自冷卻自動施放，也可點技能立刻放。</p>
+          <div class="dgSkillSlots">${[0,1,2,3,4,5].map(i=>{ const k=(st.skillEqs||[])[i], sk=k?SKILL_BY[k]:null, locked=i>=skillSlotsOf(st.lv);
+            return `<button type="button" class="dgSkillSlotCard${skillSlotPick===i?" sel":""}${locked?" locked":""}" data-skillslot="${i}" ${locked?"disabled":""} style="--skc:${sk?sk.c:"#8a7a68"}">
+              <small>欄位 ${i+1}</small><span>${locked?"🔒":sk?sk.icon:"＋"}</span><b>${locked?`Lv.${skillSlotReqLv(i)} 解鎖`:sk?sk.n:"空欄位"}</b></button>`; }).join("")}</div>
           <h4 class="dgH">🎒 我的技能</h4>
-          ${SKILL_POOL.map(sk=>{ const lv=skillLvOf(st,sk.k), eq=st.skillEq===sk.k,
+          ${SKILL_POOL.map(sk=>{ const lv=skillLvOf(st,sk.k), eqIdx=(st.skillEqs||[]).indexOf(sk.k), eq=eqIdx>=0,
               frag=skillFragOf(st,sk.k), cost=skillSynthCost(lv);
             return `<div class="dgSkillRow${lv?"":" locked"}" style="--skc:${sk.c}">
               <span class="dgSkillHex">${sk.icon}<i style="background:${gradeC[sk.g]}">${sk.g}</i></span>
               <div><b>${sk.n}${lv?` Lv.${lv}`:""}</b><small>${sk.desc}・CD ${(sk.cd/1000).toFixed(1)} 秒・傷害 x${skillMultOf(sk,lv||1).toFixed(2)}${lv?`<br>🧩 碎片 ${frag}${lv>=10?"（已滿級）":"／合成需要 "+cost}`:""}</small></div>
               ${lv?`<span class="dgSkillBtns">
-                <button data-equipskill="${sk.k}" ${eq?"disabled":""}>${eq?"使用中":"裝備"}</button>
+                <button data-equipskill="${sk.k}">${eq?(eqIdx===skillSlotPick?((st.skillEqs||[]).filter(Boolean).length>1?"卸下":"使用中"):`欄位 ${eqIdx+1}・移到欄位 ${skillSlotPick+1}`):`裝備到欄位 ${skillSlotPick+1}`}</button>
                 <button class="synth" data-synthskill="${sk.k}" ${lv>=10||frag<cost?"disabled":""}>${lv>=10?"已滿級":"🧩 合成 Lv."+(lv+1)}</button>
               </span>`:`<em>未擁有</em>`}
             </div>`; }).join("")}
@@ -3660,7 +3681,7 @@ const dungeonGame = {
       if(po&&!po.dataset.dgBound){ po.dataset.dgBound="1"; po.addEventListener("click",e=>{
         e.stopPropagation(); if(profileOpen)return; profileOpen=true; profileView="info"; render(); }); }
       el.querySelectorAll("[data-skill]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
-        b.addEventListener("pointerdown",e=>{ e.stopPropagation(); doHit(true); }); });
+        b.addEventListener("pointerdown",e=>{ e.stopPropagation(); doHit(true,b.dataset.skill); }); });
       const cr=el.querySelector("[data-close-report]");
       if(cr&&!cr.dataset.dgBound){ cr.dataset.dgBound="1"; cr.addEventListener("click",()=>{
         lastReport=null; reportShown=false; saveReport(); render(); }); }
@@ -3684,7 +3705,7 @@ const dungeonGame = {
       paintSkillCd();
       el.querySelectorAll("[data-skill]").forEach(b=>{b.dataset.dgBound="1";b.addEventListener("pointerdown",e=>{
         e.stopPropagation(); const now=Date.now(); if(now-lastSkillTapAt<260) return; lastSkillTapAt=now;
-        doHit(true); });}); // 不疊通用 tap 聲，普攻/技能專屬音效才聽得清楚；冷卻中點了只是普攻
+        doHit(true,b.dataset.skill); });}); // 不疊通用 tap 聲，普攻/技能專屬音效才聽得清楚；冷卻中點了只是普攻
       const mask=el.querySelector(".dgReportMask");
       if(mask)mask.addEventListener("pointerdown",e=>e.stopPropagation());
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
@@ -3880,10 +3901,21 @@ const dungeonGame = {
         trainUpPopup=0; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-closesummon]").forEach(b=>b.addEventListener("click",()=>{
         summonResult=null; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-skillslot]").forEach(b=>b.addEventListener("click",()=>{
+        skillSlotPick=+b.dataset.skillslot; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-equipskill]").forEach(b=>b.addEventListener("click",async()=>{
-        await mutate(cur=>{ if(!cur.skills[b.dataset.equipskill]) return false;
-          cur.skillEq=b.dataset.equipskill; }, "已裝備技能 "+SKILL_BY[b.dataset.equipskill].icon+" "+SKILL_BY[b.dataset.equipskill].n);
-        skillReadyAt=0; dgUi("select"); }));
+        const k=b.dataset.equipskill, pick=Math.min(skillSlotPick,skillSlotsOf(st.lv)-1);
+        let msg="";
+        await mutate(cur=>{ if(!cur.skills[k]) return false;
+          const eqs=Array(6).fill(null); (cur.skillEqs||[]).slice(0,6).forEach((x,i)=>{ if(x&&cur.skills[x]&&!eqs.includes(x)) eqs[i]=x; });
+          const at=eqs.indexOf(k);
+          if(at===pick){ if(eqs.filter(Boolean).length<=1) return false; eqs[pick]=null; msg="已卸下 "+SKILL_BY[k].icon+" "+SKILL_BY[k].n; }
+          else if(at>=0){ eqs[at]=eqs[pick]; eqs[pick]=k; msg="已移到欄位 "+(pick+1)+" "+SKILL_BY[k].icon+" "+SKILL_BY[k].n; }
+          else { eqs[pick]=k; msg="已裝備到欄位 "+(pick+1)+" "+SKILL_BY[k].icon+" "+SKILL_BY[k].n; }
+          cur.skillEqs=eqs; cur.skillEq=eqs.find(Boolean)||k; }, msg||undefined);
+        delete skillReadyBy[k]; dgUi("select");
+        const nextEmpty=(st.skillEqs||[]).findIndex((x,i)=>i<skillSlotsOf(st.lv)&&!x);
+        if(nextEmpty>=0) skillSlotPick=nextEmpty; }));
       el.querySelectorAll("[data-synthskill]").forEach(b=>b.addEventListener("click",async()=>{
         const k=b.dataset.synthskill; let doneLv=0, spent=0;
         await mutate(cur=>{ const lv=skillLvOf(cur,k), cost=skillSynthCost(lv);

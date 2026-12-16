@@ -7814,3 +7814,15 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 .dgBottomNav{position:sticky;bottom:0;z-index:90!important;pointer-events:auto!important}
 .dgBottomNav button{pointer-events:auto!important;touch-action:manipulation}
 .dgDexGroup{margin:10px 2px 6px;font-size:14px;font-weight:900;letter-spacing:.04em;text-shadow:0 1px 2px #0009}
+.dgSkillSlots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+.dgSkillSlotCard{background:#fff8ec;border:2.5px solid var(--skc,#d8c49a);border-radius:13px;padding:8px 4px;text-align:center;cursor:pointer;font:inherit;color:#4a3421;min-width:0}
+.dgSkillSlotCard small{display:block;font-size:11px;font-weight:800;color:#8a6f4d}
+.dgSkillSlotCard span{display:block;font-size:30px;line-height:1.3}
+.dgSkillSlotCard b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgSkillSlotCard.sel{box-shadow:0 0 0 3px #ffb020,0 4px 10px #0005}
+.dgSkillSlotCard.locked{opacity:.55;filter:grayscale(.7);cursor:default}
+.dgSkillBar.hex{gap:4px}
+.dgSkillBar.hex .dgSkillSlot{width:min(72px,15vw);height:min(80px,16.7vw)}
+.dgSkillBar.hex .dgSkillSlot span{font-size:min(36px,7.5vw)}
+.dgAutoRow{flex-wrap:wrap;gap:6px;padding:0 6px}
+.dgSkillBtn{min-width:0;padding:7px 12px;font-size:12px}
