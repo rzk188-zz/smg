@@ -6065,7 +6065,7 @@ const App = (function(){
       const fab=document.createElement("button"); fab.id="fab"; fab.className="fab"; fab.innerHTML=`${icon("chat")}<b id="fabBadge" class="hidden">0</b>`; fab.addEventListener("click", openSheet); document.body.appendChild(fab); if(!curGame || curGame.id !== "notes") stkFab();
     } else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true, "nest"); // 主頁（遊戲左側）：只顯示主頁，不含遊戲頁
     } else if(route==="games"){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true, "games"); // 遊戲：只顯示遊戲頁，不含主頁
-      if(isSolo()) v.insertAdjacentHTML("afterbegin", `<div class="box banner admGamesTip"><span class="bi">👑</span><div style="flex:1">負責人測試區：你的小窩是單人模式，這裡只看得到單人也能玩的遊戲。<br>雙人遊戲要用另一支手機開一個雙人小窩、兩個人一起測。</div></div>`); }
+      }
     else { if(r==="home") lastGame = null; if(isAdmin) viewHome(v); else { hPage = 0; viewHome(v, true, "nest"); } }
     renderHeader(); renderBadge();
     window.scrollTo(0,0);

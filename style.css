@@ -2552,7 +2552,6 @@ input,textarea,[contenteditable]{user-select:text;-webkit-user-select:text}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 /* 底部固定四顆：主頁｜遊戲｜聊天｜設定（後台入口在設定裡，只有負責人看得到） */
 #nav button{white-space:nowrap}
-.admGamesTip{font-size:13px;line-height:1.6}
 .waitWarn{margin-top:4px;font-size:13px;line-height:1.6;color:#b3264a}.waitWarn b{font-weight:400;text-decoration:underline}
 body[data-theme="night"] .waitWarn{color:#ff9db2}
 .gcard.wip{cursor:pointer}.gcard.wip .gi{filter:grayscale(.7);opacity:.6}
