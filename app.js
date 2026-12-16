@@ -1109,9 +1109,6 @@ const App = (function(){
     // 置頂（每個人存在自己的手機）：照置頂的先後排在最前面
     const pins = gPins(); gl.sort((a,b)=>{ const x = pins.indexOf(a.id), y = pins.indexOf(b.id); return (x<0?1e9:x) - (y<0?1e9:y); });
     const gCards = gl.map(g=>g.wip && !isAdmin ? `<div class="gcard soon wip" data-wip="1"><span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span><span class="gn">${esc(g.name)}</span><span class="gd">🚧 待開發中</span></div>` : `<button class="gcard${waitingTa && !canAlone(g) ? " needTa" : ""}${pins.includes(g.id) ? " pinned" : ""}" data-g="${g.id}">${pins.includes(g.id) || pinEdit ? `<span class="gPin">${pins.includes(g.id) ? "置頂" : "＋置頂"}</span>` : ""}<span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span>${isNewG(g) ? `<span class="gNew">NEW</span>` : ""}<span class="gn">${esc(g.name)}</span><span class="gd">${esc(g.desc)}</span>${waitingTa && !canAlone(g) ? `<span class="gb gWait">等 ta 加入</span>` : g.wip?`<span class="gb">🚧 測試中</span>`:g.badge&&g.badge()?`<span class="gb">${esc(g.badge())}</span>`:""}</button>`).concat(`<div class="gcard soon"><span class="gi">${sprite("gray","sleep",{soft:true})}</span><span class="gn">新遊戲</span><span class="gd">敬請期待…</span></div>`);
-    // 定位入口卡：不是遊戲，但放在遊戲第 1 頁最前面（有置頂的遊戲時排在置頂後面），佔兩格
-    const nPin = gl.filter(g => pins.includes(g.id)).length;
-    gCards.splice(nPin, 0, locGameCard());
     const gNote = `<p class="gNote">本站遊戲純屬娛樂，不是賭博。貓幣、股市資金等都是虛擬的，不能儲值、不能換成現金或獎品。</p>`;
     if(fbUnread > 0) html = html.replace('<div id="truceHome">', `<div class="box banner fbBan" id="fbBan"><span class="bi">📮</span><div style="flex:1">負責人回覆你的回報了！</div><button class="btn" id="bFbH">看看</button></div><div id="truceHome">`);
     // 第 1 頁最下面：大大的「去玩遊戲」卡片（新來的人才找得到遊戲在第 2 頁），3 個遊戲的小圖＋有幾個遊戲；還沒翻過遊戲頁的人箭頭會跳
@@ -1125,7 +1122,6 @@ const App = (function(){
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
-    const glc = $("gLoc"); if(glc) glc.addEventListener("click", () => { SFX.tap(); if(pinEdit){ toast("定位卡一直都在最前面，不用置頂喔"); return; } locGameTap(); });
     ptEntryBind(); homePagesBind(v, section); bindMiss();
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
@@ -1246,33 +1242,7 @@ const App = (function(){
     return `<div class="box locCard" id="locCard">${body}</div>`;
   }
 
-  // 遊戲頁第 1 頁最前面的定位入口寬卡
-  function locGameSub(){
-    const p = partner();
-    if(isSolo() || !p) return "單人模式沒有對方可以分享定位";
-    if(!LOC.ok) return "定位功能準備中";
-    const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
-    if(pr && pr.sharing && pr.lat != null){
-      const dist = (mineOn && LOC.myPos) ? `距離 ${locDistTxt(locDistM(LOC.myPos, pr))}・` : "";
-      return `${dist}${locAgoTxt(pr.updated_at)}更新，點我看地圖`;
-    }
-    if(!mineOn) return "開啟定位分享，互相看位置";
-    return `${p.name} 還沒開啟定位分享`;
-  }
-  function locGameCard(){
-    const art = `<svg viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true"><rect width="120" height="64" fill="#dff3e4"/><rect y="26" width="120" height="10" fill="#fff6d6"/><rect x="52" width="12" height="64" fill="#fff6d6"/><rect y="30" width="120" height="2" fill="#e8b84a"/><rect x="57" width="2" height="64" fill="#e8b84a"/><rect x="6" y="6" width="16" height="12" fill="#b5e3a8"/><rect x="92" y="8" width="18" height="12" fill="#ffd6e3"/><rect x="10" y="44" width="18" height="12" fill="#d6e9ff"/><rect x="94" y="44" width="16" height="12" fill="#ead9ff"/><g class="locPin"><path d="M58 8h8v2h2v8h-2v2h-2v3h-1v3h-2v-3h-1v-3h-2v-2h-2V10h2z" fill="#e2574c"/><rect x="60" y="12" width="4" height="4" fill="#fff"/></g></svg>`;
-    return `<button class="gcard gWide" id="gLoc"><span class="locGw"><span class="locGa">${art}<span class="locGcat">${sprite(me.cat||"orange","wave")}</span></span><span class="locGt"><span class="locGtag">定位</span><b class="gn">我們在哪 📍</b><span class="gd" id="locGSub">${esc(locGameSub())}</span></span></span></button>`;
-  }
-  function locGameTap(){
-    const p = partner();
-    if(isSolo() || !p){ toast("單人模式沒有對方可以分享定位"); return; }
-    if(!LOC.ok){ toast("定位功能準備中"); return; }
-    const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
-    if(mineOn || (pr && pr.sharing && pr.lat != null)){ go("locmap"); return; }
-    locEnable();
-  }
   function locPaint(){
-    const gs = $("locGSub"); if(gs) gs.textContent = locGameSub();
     const w = $("locCardW"); if(w){ w.innerHTML = locCardHtml();
       const b = $("locOnB"); if(b) b.addEventListener("click", async ()=>{ SFX.tap(); b.disabled = true; await locEnable(); });
       const mb = $("locMapB"); if(mb) mb.addEventListener("click", ()=>{ SFX.tap(); go("locmap"); }); }
