@@ -2924,7 +2924,7 @@ const dungeonGame = {
             <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-frame-icon="${avatarFrameOf(st).icon}" data-profile-open aria-label="個人資訊">${myFace()}</button>
               <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt" title="點看完整數字"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
               <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${dispLvExp().lv<LV_MAX?Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv)):1})"></i></div>
-              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b> <small style="opacity:.55">v836</small></div>
+              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
