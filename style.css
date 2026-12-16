@@ -7725,8 +7725,8 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgTrailPath{stroke-dasharray:100;stroke-dashoffset:100;animation:dgTrailDraw .6s cubic-bezier(.25,.8,.3,1) forwards}
 .dgTrailPath.t1{animation-delay:.02s}.dgTrailPath.t2{animation-delay:.045s}.dgTrailPath.t3{animation-delay:.07s}
 .dgTrailPath.t4{animation-delay:.09s}.dgTrailPath.t5{animation-delay:.11s}
-.dgTrailSpark{opacity:0;transform-box:fill-box;transform-origin:center;animation:dgTrailSpark .62s ease-out forwards}
+.dgTrailSpark{opacity:0;filter:drop-shadow(0 0 6px #bfe9ff) drop-shadow(0 0 14px rgba(127,208,255,.8));transform-box:fill-box;transform-origin:center;animation:dgTrailSpark .62s ease-out forwards}
 @keyframes dgAngelTrail{0%{transform:scaleX(var(--dgface,1)) rotate(-42deg) scale(.74);opacity:0}16%{opacity:1}68%{opacity:1}100%{transform:scaleX(var(--dgface,1)) rotate(30deg) scale(1.1);opacity:0}}
 @keyframes dgTrailDraw{0%{stroke-dashoffset:100}48%{stroke-dashoffset:0}100%{stroke-dashoffset:-10}}
-@keyframes dgTrailSpark{0%{opacity:0;transform:scale(.3)}35%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(.6) translateY(-7px)}}
+@keyframes dgTrailSpark{0%{opacity:0;transform:scale(.2) rotate(-30deg)}35%{opacity:1;transform:scale(1.35) rotate(12deg)}70%{opacity:1;transform:scale(1.05) rotate(28deg)}100%{opacity:0;transform:scale(.5) rotate(48deg) translateY(-9px)}}
 @media (prefers-reduced-motion:reduce){.dgSwingArc.angelTrail,.dgTrailPath,.dgTrailSpark{animation:none}.dgTrailPath{stroke-dashoffset:0}}

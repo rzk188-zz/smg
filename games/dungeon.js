@@ -1064,8 +1064,8 @@ const dungeonGame = {
     // 天使聖爪揮動拖尾光弧（照使用者參考圖：寬幅月牙緞帶繞身掃過、多層冰藍光帶＋星塵、尾端漸淡）
     function angelTrailSvg(){
       const arc=(r,y)=>`M${170-r} ${y} A${r} ${r} 0 1 0 ${170+r} ${y}`;
-      const spark=[[52,96,5],[38,168,4],[66,238,5.5],[128,292,4],[214,294,5],[282,238,4.5],[304,164,5],[288,92,4],[96,272,3.4],[248,272,3.4]]
-        .map((d,i)=>`<path class="dgTrailSpark" style="animation-delay:${(i*.045).toFixed(3)}s" d="M${d[0]} ${d[1]-d[2]*2} Q${d[0]+d[2]*.35} ${d[1]-d[2]*.35} ${d[0]+d[2]*2} ${d[1]} Q${d[0]+d[2]*.35} ${d[1]+d[2]*.35} ${d[0]} ${d[1]+d[2]*2} Q${d[0]-d[2]*.35} ${d[1]+d[2]*.35} ${d[0]-d[2]*2} ${d[1]} Q${d[0]-d[2]*.35} ${d[1]-d[2]*.35} ${d[0]} ${d[1]-d[2]*2}Z" fill="${i%2?"#bfe9ff":"#ffffff"}"/>`).join("");
+      const spark=[[52,96,10],[38,168,8],[66,238,11],[128,292,8.5],[214,294,10],[282,238,9],[304,164,10],[288,92,8],[96,272,7],[248,272,7],[44,128,6.5],[86,262,6],[170,308,7.5],[262,262,6],[298,128,6.5],[120,300,5.5],[226,300,5.5]]
+        .map((d,i)=>{const pts=[];for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?d[2]*.48:d[2]*1.25;pts.push(`${(d[0]+Math.cos(a)*rr).toFixed(1)},${(d[1]+Math.sin(a)*rr).toFixed(1)}`);}return `<polygon class="dgTrailSpark" style="animation-delay:${(i*.045).toFixed(3)}s" points="${pts.join(" ")}" fill="${i%3===0?"#ffffff":i%3===1?"#bfe9ff":"#ffe9a8"}"/>`;}).join("");
       const dots=[[70,128,3.2],[48,205,2.6],[92,262,3],[170,306,2.8],[252,260,3.2],[296,202,2.6],[272,126,3],[120,288,2.4],[222,288,2.4]]
         .map((d,i)=>`<circle class="dgTrailSpark" style="animation-delay:${(.03+i*.04).toFixed(3)}s" cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${i%2?"#7fd0ff":"#ffffff"}"/>`).join("");
       return `<svg viewBox="0 0 340 340" aria-hidden="true"><defs>
