@@ -3125,6 +3125,7 @@ const dungeonGame = {
       if(settling || !loaded) return; settling=true;
       const prevStage=st.stage;
       const gapSec=st.lastSettle?Math.max(0,(Date.now()-st.lastSettle)/1000):0; // 結算前先記離線秒數，避免短結算/伺服器report.sec吃掉木牌
+      const prevLv=st.lv, prevExp=st.exp||0; // 結算前等級/經驗，用來偵測舊伺服器結算夾等級/清經驗
       const rdAtSettle=realDropsSinceSettle; realDropsSinceSettle=0; // 本期真實擊殺已即時掉的件數，結算掉落要扣掉避免重複
       const op = "dg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
@@ -3156,6 +3157,18 @@ const dungeonGame = {
           });
           if(ns) st=norm(ns);
           done=out;
+        }
+        // 舊伺服器結算（SQL186未部署）等級上限舊值會把Lv60+夾回/經驗清零：偵測到就前端補回並改走前端結算，Lv60玩家順利升61+
+        if(done && serverMode===true && prevLv>=60 && ((done.exp||0)+(done.bossExp||0))>0 && st.lv<=prevLv && (st.exp||0)===0){
+          serverMode=false;
+          const restoreLv=Math.max(prevLv,st.lv), addExp=(done.exp||0)+(done.bossExp||0);
+          const nsR=await ctx.update(DG_KEY,sR=>{ const cur=norm(sR);
+            if(cur.lv<restoreLv) cur.lv=restoreLv;
+            cur.exp=Math.max(cur.exp||0, prevExp+addExp);
+            while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
+            if(cur.lv>=LV_MAX) cur.exp=0;
+            return cur; });
+          if(nsR) st=norm(nsR);
         }
         // SQL 160 還沒部署時，舊伺服器結算不給經驗：前端依擊殺數補經驗/升級/進關，不用等部署
         if(done && done.kills>0 && done.exp==null){
