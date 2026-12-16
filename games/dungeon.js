@@ -718,6 +718,9 @@ const dungeonGame = {
     // 換裝/抽獎/選關/任務全失敗。改短 key dg:+uid前16碼（19字）；舊長 key 進度載入時搬過來。
     const DG_UID=String(ctx.me&&ctx.me.uid||"me");
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
+    const REPORT_KEY="dg:report:"+DG_KEY; // 離線木牌未領取先存本機，重開回來必跳（獎勵已入帳，木牌只顯示不重複給）
+    try{ const savedReport=JSON.parse(localStorage.getItem(REPORT_KEY)||"null"); if(savedReport&&savedReport.sec>=60) lastReport=savedReport; }catch(e){}
+    function saveReport(){ try{ if(lastReport) localStorage.setItem(REPORT_KEY,JSON.stringify(lastReport)); else localStorage.removeItem(REPORT_KEY); }catch(e){} }
     const DG_OLD_KEY="dungeon:"+DG_UID;
     // 限定外觀贊助獲得：贊助任一級距（99/299/599 任一發放過）就擁有；負責人/測試模式自動擁有。
     // 還沒確認贊助狀態前先照存檔顯示，確認未贊助後自動恢復原本光效（不改存檔，之後贊助了自動回來）。
@@ -3085,7 +3088,7 @@ const dungeonGame = {
           <p data-rt="bgstage">⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}</p></div>
           <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span></div></div>
         <div class="dgExp"><i data-rt="expbar" style="transform:scaleX(${expPct/100})"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
-        ${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${nav}
+        ${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${lastReport?reportHtml(lastReport):""}${nav}
       </div>`;
       bind();
       if(keepScroll) window.scrollTo(0,keepScroll); // 換裝/抽獎/領任務後不要跳回頁面最上面
@@ -3115,6 +3118,7 @@ const dungeonGame = {
     async function settleRaw(reason){
       if(settling || !loaded) return; settling=true;
       const prevStage=st.stage;
+      const gapSec=st.lastSettle?Math.max(0,(Date.now()-st.lastSettle)/1000):0; // 結算前先記離線秒數，避免短結算/伺服器report.sec吃掉木牌
       const rdAtSettle=realDropsSinceSettle; realDropsSinceSettle=0; // 本期真實擊殺已即時掉的件數，結算掉落要扣掉避免重複
       const op = "dg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
@@ -3181,8 +3185,11 @@ const dungeonGame = {
               cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0))); });
             return cur; });
             if(ns4) st=norm(ns4); } }
-        if(done && done.kills>0){
-          if(done.sec>=60) lastReport=done; // 不滿 1 分鐘不跳（不要「放置 0 分鐘」）
+        if(done && ((done.sec||0)>=60 || gapSec>=60)){
+          // 離線≥60秒必跳木牌：不看擊殺數（打不過0擊殺也跳）、sec以實際離線秒數為準（上限8小時）
+          lastReport={...done, sec:Math.min(OFFLINE_CAP,Math.max(done.sec||0,Math.floor(gapSec))),
+            kills:done.kills||0, gold:done.gold||0, exp:done.exp||0, items:done.items||[]};
+          saveReport();
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ dgUi("coin"); }
         }
         // 擊殺數同步真實：戰鬥中短結算不准依時間估算推進關卡（舊版伺服器結算也擋下），打完由 quotaDone 直接下一關
@@ -3223,7 +3230,7 @@ const dungeonGame = {
     }
     function bind(){
       const closeReport=el.querySelector("[data-close-report]");
-      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; dgUi("coin"); render(); });
+      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; saveReport(); dgUi("coin"); render(); });
       const stageEl=el.querySelector("#dgStage");
       paintSkillCd();
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
