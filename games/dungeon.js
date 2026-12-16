@@ -241,9 +241,9 @@ function areaOf(stage){ let start=1;
   return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
 const effOf = stage => 1+(stage-1)/18;              // 怪物強度換算（關卡難度調高：強度隨關卡長得更快）
 const isBossStage = stage => stage%10===0;
-const stageQuota = stage => isBossStage(stage) ? 1 : 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2); // 每關怪物量不同：普通關約12~40隻輪替、越後面越多；BOSS關只有BOSS一隻
-const bossHpMult = stage => stage===areaOf(stage).end ? 36 : 22; // BOSS血量：普通BOSS22倍、區尾大BOSS36倍
-const bossDpsMult = stage => stage===areaOf(stage).end ? 5 : 3.6; // BOSS傷害：普通BOSS3.6倍、區尾大BOSS5倍
+const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
+const bossHpMult = stage => stage===areaOf(stage).end ? 10 : 8; // BOSS血量：普通BOSS8倍、區尾大BOSS10倍（舊22/36倍連第10關都打不完就先被打死）
+const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
 const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/9)); // 進下一關等級門檻提高
 const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 升下一級經驗：Lv14 約 4.1k、Lv30 約 1.4 萬、Lv50 約 3.1 萬（約放置 5-8 分鐘一級）
 const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 每隻怪經驗隨區數成長，金幣另外算、只拿來訓練
@@ -463,39 +463,39 @@ function statsOf(st){
     spd:+spd.toFixed(1), gold:Math.round(gold), luck:Math.round(luck), exp:Math.round(exp), hit:Math.round(tb.hit),
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6), atkUp:Math.round(tb.atk+titleB.atk), hpUp:Math.round(tb.hp+titleB.hp), titleAtk:titleB.atk, titleHp:titleB.hp };
 }
-// 怪物強度隨區數成長；擊殺時間 = 怪血量 / DPS（放置自動打，不用操作）
-const monHp = z => Math.round(30*Math.pow(1.27,z-1) + z*16); // 怪血調高：後期關卡要靠訓練/裝備才推得動
+// 關卡難度平衡（1~720 關逐關驗證）：舊怪血/怪傷是指數成長（1.27^區數），玩家等級上限60、
+// 裝備/訓練是多項式成長，後期怪物強到不可能打贏；第1關新玩家清完20隻要約59秒、約38秒就先被打死。
+// 新曲線改多項式跟玩家成長走：一般進度玩家每關約40秒清完、掉約1/3血；弱一截的玩家普通關都過得了，
+// 只有區尾BOSS（140/210關）需要先刷裝備/訓練。到下一關回滿血量是既有規則。
+// monHp 就是畫面上怪物的實際血量（舊版畫面另外乘4、塔樓顯示又沒乘，數字對不上，一併統一）。
+const monHp = stage => Math.round(70 + 4.3*Math.pow(stage,1.2) + 0.032*stage*stage);
 const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z);
 function killSeconds(st){ return stageKillSeconds(st, st.stage); }
-const stageMonHp = stage => Math.round(monHp(effOf(stage)) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻但血量超高
-const stageMonDps = stage => monDps(effOf(stage)) * (isBossStage(stage)?bossDpsMult(stage):1); // BOSS傷害也高
-function stageKillSeconds(st, stage){ const s=statsOf(st); return Math.max(1.05, Math.min(isBossStage(stage)?90:16, stageMonHp(stage)/Math.max(1,s.dps))); }
-// 玩家血條：怪物圍上來真的扣血。舊版回血 1.2%/秒常比怪傷還高，血條永遠滿格看起來不會扣血；
-// 現在戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒），怪傷另有最大生命比例下限，
-// 血量堆再高也會被打掉（普通約 1.2%/秒起、BOSS 約 2.2%/秒起，再乘圍攻隻數）；到下一關回滿是既有規則。
-const monDps = z => 3.2*Math.pow(1.23,z-1) + z*1.2; // 怪傷調高：圍攻扣血更有感
+const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
+const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
+function stageKillSeconds(st, stage){ const s=statsOf(st);
+  // 普通關普攻打2隻＋技能打一波，總輸出約2.3倍DPS；BOSS單挑約1.05倍。離線結算與畫面同口徑。
+  return Math.max(.6, Math.min(isBossStage(stage)?90:16, stageMonHp(stage)/(Math.max(1,s.dps)*(isBossStage(stage)?1.05:2.3)))); }
+// 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
+// 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
+//（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
+const monDps = stage => 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage;
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
-  const floor = maxHp * (isBossStage(stage) ? .022 : .012);
+  const floor = maxHp * (isBossStage(stage) ? .010 : .0055);
   const base = Math.max(stageMonDps(stage), floor);
   return base * (isBossStage(stage) ? 1 : Math.min(1.6, .55 + Math.max(1,nearN||1)*.16));
 }
-function killsBeforeDeath(st, z){
-  const s=statsOf(st), net=Math.max(monDps(z), s.hp*.012)*1.19 - s.hp*COMBAT_REGEN; // 典型 4 隻圍攻
-  if(net<=0) return Infinity;
-  const ks=Math.max(1.05, Math.min(16, monHp(z)/Math.max(1,s.dps)));
-  return s.hp/(net*ks);
-}
 function killsBeforeDeathStage(st, stage){
-  const s=statsOf(st), net=incomingDps(stage, s.hp, 4) - s.hp*COMBAT_REGEN; // 與戰鬥畫面同公式
+  const s=statsOf(st), net=incomingDps(stage, s.hp, 5) - s.hp*COMBAT_REGEN; // 典型一波5隻圍攻，與戰鬥畫面同公式
   if(net<=0) return Infinity;
   return s.hp/(net*stageKillSeconds(st,stage));
 }
 function canClearStage(st, stage){ // 能不能一命打完這一關：等級夠、打得夠快、活著殺滿本關需求（BOSS要活著單挑贏）
   if(st.lv<stageLvReq(stage)) return false;
   const ks=stageKillSeconds(st,stage);
-  if(isBossStage(stage) ? ks>35 : ks>=1.55) return false;
+  if(isBossStage(stage) ? ks>45 : ks>2.6) return false; // 打太慢（普通每隻>2.6秒/BOSS>45秒）就先刷變強，離線不硬推
   return killsBeforeDeathStage(st,stage) >= stageQuota(stage);
 }
 function canAdvanceStage(st, next){ return canClearStage(st,next); }
@@ -2274,7 +2274,7 @@ const dungeonGame = {
         node.style.setProperty("--ms",bossStage?2.15:.95+((i*37)%36)/82);
         node.innerHTML=(bossStage?'<em class="dgBossTag">👑 BOSS</em>':"")
           +"<span>"+monsterSvg(st.area+i,Math.floor(i/6))+"</span>"
-          +'<div class="dgMobHp"><i style="transform:scaleX('+(mobHp[i]==null?1:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)))+')"></i></div>';
+          +'<div class="dgMobHp"><i style="transform:scaleX('+(mobHp[i]==null?1:Math.max(0,mobHp[i]/(stageMonHp(st.stage))))+')"></i></div>';
       });
       if(domCache) domCache.mobSpans=domCache.mobs.map(n=>n.querySelector("span"));
       paintHudGain();
@@ -2488,12 +2488,12 @@ const dungeonGame = {
         targets.forEach((m,ti)=>{
           const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
           let dmg=Math.round(base*(ult?3.2:skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
-          if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*4*skillCapOf(sk)))); // 技能單招上限，滿血怪不被秒
+          if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*skillCapOf(sk)))); // 技能單招上限，滿血怪不被秒
           if(!skill&&!ult&&effSkinTheme()!=="angelclaw") spawnFx("", "dgSlash"+(crit?" crit":""), x, y); // 天使聖爪改拖尾光弧，不再疊舊細環；技能命中改 Canvas 屬性爆發
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
-          mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg*(ult?2:1);
-          const f=m.querySelector("i"); if(f)setBar(f,mobHp[i]/(stageMonHp(st.stage)*4));
+          mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg*(ult?2:1);
+          const f=m.querySelector("i"); if(f)setBar(f,mobHp[i]/(stageMonHp(st.stage)));
           if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true; mw.dead=true;
             { const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100); }
             paintHudGain(); // 擊殺數/金幣/經驗跟真實死亡同步跳
@@ -2585,8 +2585,8 @@ const dungeonGame = {
       let killedAny=false;
       targets.forEach(mw=>{
         const i=mw.slot; let dmg=Math.round(base*(skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
-        if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*4*skillCapOf(sk)))); // 背景戰鬥同上限
-        mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg;
+        if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*skillCapOf(sk)))); // 背景戰鬥同上限
+        mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg;
         if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
           mw.dead=true; mw.gone=true;
           const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100);
@@ -2656,7 +2656,7 @@ const dungeonGame = {
             <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
         </div>
-        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,4)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
+        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
         <div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage||sel>maxSt?"disabled":""}>${sel===st.stage?"目前在這一關":sel>maxSt?"🔒 還沒解鎖到 "+sel+" 關":"關卡移動 → "+sel+"關"}</button>
@@ -2678,7 +2678,7 @@ const dungeonGame = {
         ensureWorld();
         const bossStage=isBossStage(st.stage);
         const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?2.15:.95+((i*37)%36)/82;
-          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="transform:translate3d(${mw.x}px,${mw.y}px,0) translate(-50%,-78%) scale(${sc});--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="transform:scaleX(${mobHp[i]==null?1:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4))})"></i></div></div>`; }).join("");
+          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="transform:translate3d(${mw.x}px,${mw.y}px,0) translate(-50%,-78%) scale(${sc});--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="transform:scaleX(${mobHp[i]==null?1:Math.max(0,mobHp[i]/(stageMonHp(st.stage)))})"></i></div></div>`; }).join("");
         const decor=Array.from({length:30},(_,i)=>{ // 地標散布整個競技場（數量減半保流暢，場景本身已有水紋碎石），移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
           const hx=Math.sin(i*127.1+st.area*311.7)*43758.5453, hy=Math.sin(i*269.5+st.area*183.3)*28001.8384;
           const x=150+(hx-Math.floor(hx))*(WORLD_W-300);
