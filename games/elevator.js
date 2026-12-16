@@ -28,7 +28,7 @@ App.registerGame({
     function boot(){
     const { esc, SFX } = ctx, K = window.MiniKit;
     let s = null, playing = false, soundOn = true;
-    // ---- 音效（合成，不用外部檔案）：鈴聲、門滑動、腳步、心跳、低鳴（無跳嚇尖叫） ----
+    // ---- 音效（合成，不用外部檔案）：鈴聲、門滑動、腳步、心跳、跳嚇尖叫 ----
     let AC = null, NB = null, master = null;
     const audio = () => { try{ if(!AC){ AC = new (window.AudioContext || window.webkitAudioContext)();
         master = AC.createGain(); master.gain.value = soundOn ? .9 : 0; master.connect(AC.destination); }
@@ -67,6 +67,10 @@ App.registerGame({
       else if(kind === "whisper"){ hiss(1800, 2600, .7, .05); hiss(1200, 700, .6, .04, "bandpass", .25); }
       else if(kind === "dread"){ tone("sine", 82, 34, 1.6, .42); tone("triangle", 123, 61, 1.5, .16, .08);
         hiss(420, 90, 1.5, .14, "lowpass"); }
+      else if(kind === "scream"){ // 跳嚇尖叫：高頻滑音＋噪聲爆發＋低頻重擊
+        tone("sawtooth", 2400, 420, 1.1, .34); tone("square", 1800, 300, 1.0, .20, .03);
+        tone("sawtooth", 3200, 900, .7, .16, .05); hiss(5000, 700, 1.0, .30);
+        tone("sine", 110, 28, 1.2, .65); hiss(900, 80, .9, .4, "lowpass"); }
       else if(kind === "win"){ [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, .5, .14, i * .16)); }
       else if(kind === "hum"){ tone("sine", 50, 50, 2.2, .05); hiss(160, 120, 2.2, .05, "lowpass"); }
     };
@@ -79,7 +83,7 @@ App.registerGame({
         門打開後看走廊：<b>人類走進來，等人數 +1 再關門</b><br>
         臉變形、或後面有東西追上來——<b>立刻按 CLOSE！</b><br>
         空走廊也別急著關，先看天花板和兩側的門…<br>
-        ⚠️ 恐怖氣氛、沒有跳嚇，建議開聲音 🔊</p>
+        ⚠️ 恐怖遊戲、有跳嚇，建議開聲音 🔊</p>
         ${K.bestRows(ctx, s, v => `救出 ${v} 人`)}
         <button class="btn" id="elGo">🛗 進入電梯</button>
         <div class="k" style="text-align:center">按鈕只有一個：CLOSE 關門（鍵盤空白鍵）・每救 1 人得 2 貓幣</div></div>`;
@@ -164,7 +168,7 @@ App.registerGame({
       let stopIdx = -1, floor = 50, displayFloor = 50, rescued = 0, missed = 0;
       let phase = "travel"; // travel -> opening -> open -> closing -> travel ... / dead / win
       let phaseT = 0, doorOpen = 0, ents = [], boarded = [], shake = 0, flash = 0, flicker = 0;
-      let ended = false, deadT = 0, stepAcc = 0, heartAcc = 0, hintTxt = "", popTxt = "", popT = 0;
+      let ended = false, deadT = 0, killer = null, stepAcc = 0, heartAcc = 0, hintTxt = "", popTxt = "", popT = 0;
       let sideOpened = false, ambushFired = false, curStop = null, travelFrom = 50, travelTo = 48, travelDur = 2;
       el.innerHTML = `<div class="box elBox">
         <div class="m3Hud"><div><span>樓層</span><b id="elFloor">50</b></div>
@@ -230,10 +234,13 @@ App.registerGame({
         } else die(e);
       }
       function die(e){
-        if(ended) return; ended = true; phase = "dead"; deadT = 0; shake = 0; flash = 0;
-        snd("dread"); refreshCat("surprised");
-        setHint("牠進來了…"); closeBtn.classList.add("off");
-        setTimeout(() => finish(false), 2200);
+        if(ended) return; ended = true; phase = "dead"; deadT = 0; killer = e || null;
+        shake = 26; flash = .55; // 跳嚇：全屏大臉＋尖叫＋紅閃＋震屏＋震動
+        snd("scream"); setTimeout(() => { if(alive) snd("dread"); }, 350);
+        if(navigator.vibrate) try{ navigator.vibrate([120, 40, 220]); }catch(err){}
+        refreshCat("surprised");
+        setHint("牠進來了！！"); closeBtn.classList.add("off");
+        setTimeout(() => finish(false), 2600);
       }
       function winGame(){
         if(ended) return; ended = true; phase = "win"; snd("win"); refreshCat("love"); setHint("");
@@ -627,14 +634,70 @@ App.registerGame({
           g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,.8)"; g.strokeText(popTxt, cx, H * .16);
           g.fillStyle = "#b8f1cc"; g.fillText(popTxt, cx, H * .16); g.globalAlpha = 1; }
       }
-      function drawDeadFade(now){
-        // 死亡：不跳嚇——畫面慢慢暗下來，只留電梯門縫的一線光
+      function drawJumpscare(now){
+        // 死亡跳嚇：怪物大臉瞬間撲滿全屏（用更恐怖版臉）＋紅閃，之後才暗下來
         drawElevator(now);
-        const a = Math.min(.92, deadT * .55);
-        g.fillStyle = `rgba(2,1,2,${a})`; g.fillRect(0, 0, W, H);
-        if(deadT > .7){ g.globalAlpha = Math.min(1, (deadT - .7) * 1.4);
-          g.font = "bold 22px sans-serif"; g.textAlign = "center";
+        const lunge = Math.min(1, deadT * 7); // 0.15 秒內撲到鏡頭前
+        const fade = deadT > 1.5 ? Math.min(1, (deadT - 1.5) * 1.6) : 0;
+        g.fillStyle = `rgba(5,0,0,${.35 + lunge * .45})`; g.fillRect(-40, -40, W + 80, H + 80);
+        if(flash > 0){ g.fillStyle = `rgba(190,10,18,${Math.min(.5, flash)})`;
+          g.fillRect(-40, -40, W + 80, H + 80); }
+        // 大臉：沿用 drawPerson/drawMonster 的恐怖臉，放大到全屏
+        const fake = killer && killer.kind === "monster"
+          ? { kind:"monster", variant:killer.variant, speed:.4, phase:0 }
+          : { kind:"mimic", look:(killer && killer.look) || PEOPLE[0], morph:1,
+              deform:(killer && killer.deform) || 1, speed:.4, phase:0 };
+        const u = (Math.min(W, H) / 56) * (.55 + lunge * .75); // 臉寬約撐滿畫面
+        const shade = hex => hex;
+        g.save();
+        g.translate(W / 2 + (Math.random() - .5) * 10, H * .40 + (Math.random() - .5) * 10);
+        g.rotate((Math.random() - .5) * .05);
+        g.globalAlpha = 1 - fade * .85;
+        if(fake.kind === "monster"){ g.save(); g.translate(0, 98 * u); drawMonster(fake, u, 0, shade, now); g.restore(); }
+        else { // mimic：只畫頭部恐怖臉（歪脖＋黑洞嘴＋尖牙）
+          g.save(); g.translate(0, 92 * u); drawPersonHeadOnly(fake, u, now); g.restore(); }
+        g.restore(); g.globalAlpha = 1;
+        if(fade > 0){ g.fillStyle = `rgba(2,1,2,${fade * .94})`; g.fillRect(-40, -40, W + 80, H + 80);
+          g.globalAlpha = fade; g.font = "bold 22px sans-serif"; g.textAlign = "center";
           g.fillStyle = "#cbb9a0"; g.fillText("牠進來了…", W / 2, H * .46); g.globalAlpha = 1; }
+      }
+      function drawPersonHeadOnly(e, u, now){
+        // 跳嚇用：變形者頭部放大版（與遊戲內更恐怖臉同一套畫法）
+        const L = e.look, morph = 1, headY = -92 * u, headR = 12.5 * u * 1.12;
+        g.save(); g.translate(0, headY); g.rotate(.22); g.translate(0, -headY);
+        g.fillStyle = "#d8cbb2";
+        g.beginPath(); g.ellipse(0, headY, headR, headR * 1.12, 0, 0, 6.29); g.fill();
+        g.fillStyle = L.hair;
+        g.beginPath(); g.ellipse(0, headY - 7 * u, headR, headR * .55, 0, Math.PI, 6.29); g.fill();
+        g.fillRect(-headR, headY - 6 * u, 3.5 * u, 20 * u); g.fillRect(headR - 3.5 * u, headY - 6 * u, 3.5 * u, 20 * u);
+        const eyeY = headY + 1 * u, er = 3.1 * u;
+        g.fillStyle = "#050202";
+        g.beginPath(); g.ellipse(-5.2 * u, eyeY + 1.6 * u, er * 1.35, er * 2.25, .18, 0, 6.29); g.fill();
+        g.beginPath(); g.ellipse(5.2 * u, eyeY - .8 * u, er * .82, er * 2.5, -.22, 0, 6.29); g.fill();
+        g.fillStyle = "rgba(88,8,14,.9)";
+        g.fillRect(-6.1 * u, eyeY + er * .7, 1.7 * u, 16 * u);
+        g.fillRect(4.6 * u, eyeY + er * .8, 1.2 * u, 12 * u);
+        g.fillStyle = "#ff2020";
+        g.beginPath(); g.arc(-4.2 * u, eyeY + 2.4 * u, 1.15 * u, 0, 6.29); g.fill();
+        g.beginPath(); g.arc(6.1 * u, eyeY - .2 * u, .95 * u, 0, 6.29); g.fill();
+        g.strokeStyle = "rgba(42,18,16,.85)"; g.lineWidth = 1.1 * u;
+        g.beginPath(); g.moveTo(-9 * u, eyeY + 3 * u); g.lineTo(-6.5 * u, eyeY + 8 * u); g.lineTo(-8.5 * u, eyeY + 12 * u); g.stroke();
+        g.beginPath(); g.moveTo(9 * u, eyeY + 2 * u); g.lineTo(7 * u, eyeY + 7 * u); g.lineTo(9.5 * u, eyeY + 11 * u); g.stroke();
+        const jaw = 36;
+        g.fillStyle = "#030101"; g.beginPath();
+        g.ellipse(0, headY + (8 + jaw * .34) * u, 8.2 * u, (3.5 + jaw * .38) * u, 0, 0, 6.29); g.fill();
+        g.strokeStyle = "rgba(58,10,14,.9)"; g.lineWidth = 1.8 * u;
+        g.beginPath(); g.moveTo(-9 * u, headY + 8 * u); g.lineTo(-13 * u, headY + 3 * u); g.stroke();
+        g.beginPath(); g.moveTo(9 * u, headY + 8 * u); g.lineTo(13 * u, headY + 2 * u); g.stroke();
+        g.fillStyle = "rgba(232,222,198,.95)";
+        for(let i = -3; i <= 3; i++){ const tl = (4.5 + ((i * 37) % 3 + 3) % 3 * 2.2) * u;
+          g.beginPath();
+          g.moveTo(i * 2.5 * u - 1.15 * u, headY + 8.4 * u); g.lineTo(i * 2.5 * u + 1.15 * u, headY + 8.4 * u);
+          g.lineTo(i * 2.5 * u, headY + 8.4 * u + tl); g.closePath(); g.fill();
+          g.beginPath();
+          g.moveTo(i * 2.5 * u - 1 * u, headY + 33 * u); g.lineTo(i * 2.5 * u + 1 * u, headY + 33 * u);
+          g.lineTo(i * 2.5 * u, headY + 33 * u - tl * .8); g.closePath(); g.fill(); }
+        g.restore();
       }
 
       let last = performance.now(), raf = 0, elapsed = 0;
@@ -705,12 +768,12 @@ App.registerGame({
             if(heartAcc > .62){ heartAcc = 0; snd("heart", 1 - nearestThreat); refreshCat("surprised"); } }
           else if(phase === "open" && catFace === "surprised" && nearestThreat > .8) refreshCat("happy");
           if(phase === "open" && Math.random() < dt * .05) snd("whisper");
-        } else if(phase === "dead"){ deadT += dt; }
+        } else if(phase === "dead"){ deadT += dt; if(deadT < 1.3) shake = Math.max(shake, 14); }
         else if(phase === "win"){ doorOpen = Math.min(1, doorOpen + dt * .8); }
 
         g.save();
         if(shake > 0) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
-        if(phase === "dead") drawDeadFade(now); else drawElevator(now);
+        if(phase === "dead") drawJumpscare(now); else drawElevator(now);
         g.restore();
         raf = requestAnimationFrame(tick);
       }
