@@ -30,7 +30,7 @@ const SLOTS = [
 ];
 const SLOT_BY = Object.fromEntries(SLOTS.map(s=>[s.k,s]));
 const PREFIX = ["","魔力","黃金","傳奇","套裝"];
-// 武器外觀系統：只改造型與光效配色，不影響攻擊/詞綴/強化；form=-1 跟隨目前裝備武器種類
+// 武器外觀系統：只能變更目前裝備武器的光效配色，造型固定為該武器原造型，不影響攻擊/詞綴/強化
 const WEAPON_THEMES = [
   {k:"original", n:"原本光效", desc:"跟隨武器稀有度顏色", glow:null, blade:"#e8f1f8", grip:"#6b4423", accent:"#ffb020", metal:"#5b6b7d"},
   {k:"sakura", n:"櫻花粉", desc:"粉嫩櫻色光暈", glow:"#ff8ac2", blade:"#ffe3f0", grip:"#8a4a62", accent:"#ffd1e8", metal:"#b87a94"},
@@ -44,8 +44,8 @@ const WEAPON_THEMES = [
 const WEAPON_THEME_BY = Object.fromEntries(WEAPON_THEMES.map(t=>[t.k,t]));
 function weaponSkinOf(st){
   const raw = st && st.weaponSkin && typeof st.weaponSkin==="object" ? st.weaponSkin : {};
-  return { form: Math.max(-1,Math.min(5, raw.form==null?-1:raw.form|0)),
-    theme: WEAPON_THEME_BY[raw.theme] ? raw.theme : "original" };
+  // 舊存檔可能有 form（把裝備武器換成其他造型）；現在一律忽略，只保留光效配色
+  return { theme: WEAPON_THEME_BY[raw.theme] ? raw.theme : "original" };
 }
 // 詞綴表：[key, 名稱, 每 ilvl 基礎值, 顯示格式]；數值隨裝備等級放大
 const AFFIX = [
@@ -614,7 +614,7 @@ const dungeonGame = {
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
     function weaponSvg(it, skinOpt){
       const skin = skinOpt || weaponSkinOf(st);
-      const tier = skin.form>=0 ? skin.form : (it ? itemKind(it) : 0); // 外觀造型優先；form=-1 跟隨裝備武器種類
+      const tier = it ? itemKind(it) : 0; // 造型永遠是這把武器本身，外觀只能改光效配色
       const theme = WEAPON_THEME_BY[skin.theme] || WEAPON_THEMES[0];
       const glow = theme.glow || (it ? RAR[it.rar].c : "#b7a888");
       const o='stroke="#241a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
@@ -659,9 +659,8 @@ const dungeonGame = {
     }
     function skinGlow(it){ const th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
       return th.glow || (it?RAR[it.rar].c:"#b7a888"); }
-    function skinName(){ const sk=weaponSkinOf(st), th=WEAPON_THEME_BY[sk.theme];
-      const form=sk.form>=0?SLOT_BY.weapon.names[sk.form]:"跟隨裝備";
-      return th.k==="original" ? form : `${form}・${th.n}`; }
+    function skinName(){ const eq=st.equip.weapon, th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
+      return eq ? `${SLOT_BY.weapon.names[itemKind(eq)]}・${th.n}` : th.n; }
     function weaponHtml(){
       const it=st.equip.weapon;
       const sc=it? (0.94+Math.min(.26,it.ilvl/260)).toFixed(2) : "0.9";
@@ -674,7 +673,7 @@ const dungeonGame = {
       if(it && it.slot==="weapon"){
         const worn = st.equip.weapon && st.equip.weapon.id===it.id; // 穿著中的武器圖示跟貓手上同一外觀；背包/圖鑑顯示實際造型
         if(worn) return `<span class="${cls} weapon shiny" style="--wgc:${skinGlow(it)}" title="${esc(itemName(it))} Lv.${it.ilvl}（外觀：${esc(skinName())}）">${weaponSvg(it)}</span>`;
-        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{form:itemKind(it),theme:"original"})}</span>`;
+        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{theme:"original"})}</span>`;
       }
       return `<span class="${cls}">${SLOT_BY[it?it.slot:"weapon"].icon}</span>`;
     }
@@ -1877,35 +1876,24 @@ const dungeonGame = {
         </div>`;
       } else if(tab==="skin"){
         const sk=weaponSkinOf(st), eq=st.equip.weapon;
-        const fake={slot:"weapon",rar:eq?eq.rar:2,ilvl:eq?eq.ilvl:1,kind:eq?itemKind(eq):0,base:1,aff:[],id:"skin-preview"};
-        const formCard=(form,n,desc)=>{
-          const on=sk.form===form;
-          return `<button class="dgSkinCard${on?" on":""}" data-skinform="${form}">
-            <span class="dgSkinArt">${weaponSvg(fake,{form,theme:sk.theme})}</span>
-            <b>${n}</b><small>${desc}</small>${on?'<em>使用中</em>':""}</button>`; };
         body=`<div class="dgSkin">
-          <div class="dgSkinSign"><b>🎨 武器外觀</b><small>只改造型與光效，不影響攻擊、詞綴與強化</small></div>
+          <div class="dgSkinSign"><b>🎨 武器外觀</b><small>只能變更目前裝備武器的光效，造型維持原武器</small></div>
           <div class="dgSkinPreview">
             <div class="dgSkinStage"><span class="dgSkinCat">${myFace()}</span>
               <span class="dgSkinWeapon" style="--wgc:${skinGlow(eq)}">${weaponSvg(eq)}</span></div>
             <div class="dgSkinInfo"><small>目前外觀</small><b>${esc(skinName())}</b>
-              <p>${eq?`裝備武器：<span style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}<br>換武器不會換掉外觀；選「跟隨裝備」才會跟著新武器變。`
-                :"還沒裝備武器，先選好外觀，撿到武器就會套用。"}</p>
-              <button class="dgSkinReset" data-skinreset>↩️ 恢復原本外觀</button></div>
+              <p>${eq?`裝備武器：<span style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}<br>只能改這把裝備武器的光效配色，不能換成其他武器造型；背包與圖鑑維持原樣。`
+                :"還沒裝備武器，請先裝備武器，才能變更它的外觀。"}</p>
+              <button class="dgSkinReset" data-skinreset ${eq?"":"disabled"}>↩️ 恢復原本外觀</button></div>
           </div>
-          <h4 class="dgH">🗡️ 武器造型</h4>
-          <div class="dgSkinGrid">
-            ${formCard(-1,"跟隨裝備","拿什麼武器就顯示什麼")}
-            ${SLOT_BY.weapon.names.map((n,i)=>formCard(i,n,["俐落短刃","遠程獵弓","星星法杖","彎月鐮刀","雷電重錘","暗影匕首"][i])).join("")}
-          </div>
-          <h4 class="dgH">✨ 光效配色</h4>
+          <h4 class="dgH">✨ 裝備武器光效</h4>
           <div class="dgSkinThemes">
-            ${WEAPON_THEMES.map(t=>`<button class="dgSkinTheme${sk.theme===t.k?" on":""}" data-skintheme="${t.k}">
-              <span class="dgSkinThemeArt">${weaponSvg(fake,{form:sk.form,theme:t.k})}</span>
+            ${WEAPON_THEMES.map(t=>`<button class="dgSkinTheme${sk.theme===t.k?" on":""}" data-skintheme="${t.k}" ${eq?"":"disabled"}>
+              <span class="dgSkinThemeArt">${eq?weaponSvg(eq,{theme:t.k}):""}</span>
               <i style="background:${t.glow||(eq?RAR[eq.rar].c:"#cfd3d8")}"></i><b>${t.n}</b><small>${t.desc}</small>
               ${sk.theme===t.k?'<em>使用中</em>':""}</button>`).join("")}
           </div>
-          <div class="dgSkinSoon"><b>🔒 限定外觀</b><span>節日、活動與特殊造型之後會放在這裡，先把造型與光效頁面設置好。</span></div>
+          <div class="dgSkinSoon"><b>🔒 限定外觀</b><span>之後的限定光效也只會套用在目前裝備的武器上。</span></div>
         </div>`;
       } else if(tab==="task"){
         const questSection=(title,scope,tasks,resetTxt)=>`
@@ -2160,18 +2148,15 @@ const dungeonGame = {
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
           settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
-      el.querySelectorAll("[data-skinform]").forEach(b=>b.addEventListener("click",async()=>{
-        const form=+b.dataset.skinform;
-        await mutate(cur=>{ cur.weaponSkin={...weaponSkinOf(cur),form}; },
-          form<0?"武器外觀改為跟隨裝備 🎨":"已換上「"+SLOT_BY.weapon.names[form]+"」外觀 🎨");
-        SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-skintheme]").forEach(b=>b.addEventListener("click",async()=>{
+        if(!st.equip.weapon) return;
         const theme=b.dataset.skintheme;
-        await mutate(cur=>{ cur.weaponSkin={...weaponSkinOf(cur),theme}; },
-          "武器光效改為「"+WEAPON_THEME_BY[theme].n+"」✨");
+        await mutate(cur=>{ if(cur.equip.weapon) cur.weaponSkin={theme}; },
+          "裝備武器光效改為「"+WEAPON_THEME_BY[theme].n+"」✨");
         SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-skinreset]").forEach(b=>b.addEventListener("click",async()=>{
-        await mutate(cur=>{ cur.weaponSkin={form:-1,theme:"original"}; },"已恢復原本武器外觀 ↩️");
+        if(!st.equip.weapon) return;
+        await mutate(cur=>{ if(cur.equip.weapon) cur.weaponSkin={theme:"original"}; },"已恢復裝備武器原本外觀 ↩️");
         SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
