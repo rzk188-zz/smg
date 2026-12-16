@@ -7788,3 +7788,43 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 .elEndBox .k{color:#9aa2ae}
 .elLobby .tsBest>div{background:#23262f;border-color:#4a505c;color:#e8e2d4}.elLobby .tsBest b{color:#ffd9a0}.elLobby .tsBest em{color:#9aa2ae}.elLobby .skIntro b{color:#ffb59a}
 
+
+/* 喵喵暗黑刷寶 */
+body.dlOn #fab,body.dlOn .stkFab{display:none!important}
+body.dlOn #top{display:none!important}
+.dlWrap{position:relative;height:calc(100dvh - 118px);min-height:520px;background:#120c18;border-radius:18px;overflow:hidden;color:#f0e6d8}
+.dlWrap canvas{position:absolute;inset:0;touch-action:none}
+.dlLock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 30%,#3a2438,#120c18 70%)}
+.dlLock input{width:min(280px,80%);padding:13px 16px;border-radius:12px;border:2px solid #6b4a7a;background:#1e1428;color:#fff;font-size:17px;text-align:center}
+.dlErr{color:#ff8a9a;min-height:20px}
+.dlBtn{display:block;width:100%;margin:8px 0;padding:13px;border:0;border-radius:13px;background:linear-gradient(180deg,#b04a3a,#7a2c22);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.dlHud{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;justify-content:space-between;gap:10px;padding:10px 12px;background:linear-gradient(180deg,rgba(10,6,16,.82),transparent);pointer-events:none}
+.dlHudL{flex:1;max-width:330px}.dlHudR{text-align:right;font-weight:700;color:#ffd24b;text-shadow:0 1px 3px #000}
+.dlBar{position:relative;height:16px;border-radius:8px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.3);overflow:hidden;margin-top:4px}
+.dlBar i{display:block;height:100%;background:linear-gradient(90deg,#c22e3e,#ff5a6e);transition:width .2s}
+.dlBar.xp{height:8px}.dlBar.xp i{background:linear-gradient(90deg,#7a3cff,#c77dff)}
+.dlBar span{position:absolute;inset:0;font-size:11px;line-height:16px;text-align:center;color:#fff;text-shadow:0 1px 2px #000}
+.dlQuest{position:absolute;top:86px;left:12px;z-index:6;background:rgba(16,10,24,.78);border:1px solid #6b4a7a;border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.5;pointer-events:none;max-width:62%}
+.dlSkills{position:absolute;right:12px;bottom:86px;z-index:7;display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.dlSkill{position:relative;width:58px;height:58px;border-radius:50%;border:2px solid #ffb03a;background:rgba(30,18,40,.85);font-size:25px;cursor:pointer}
+.dlSkill em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;color:#fff;text-shadow:0 1px 3px #000}
+.dlSkill.cd{filter:grayscale(.8) brightness(.6)}
+.dlPotion{position:absolute;left:12px;bottom:86px;z-index:7;min-width:58px;height:58px;border-radius:50%;border:2px solid #ff5a6e;background:rgba(40,14,22,.88);color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+.dlNav{position:absolute;left:0;right:0;bottom:0;z-index:8;display:flex;background:rgba(14,9,20,.94);border-top:1px solid #4a3260}
+.dlNav button{flex:1;padding:13px 2px;border:0;background:none;color:#cbb8dd;font-size:14px;font-weight:700;cursor:pointer}
+.dlNav button.on{color:#ffd24b;background:rgba(255,176,58,.12)}
+.dlPanel{position:absolute;inset:0;z-index:9;overflow-y:auto;padding:16px 14px 84px;background:rgba(12,8,18,.96)}
+.dlPanel.hidden{display:none}
+.dlCard{max-width:560px;margin:0 auto}.dlCard h3{margin:4px 0 12px;font-size:22px;color:#ffb59a}
+.dlCard h4{margin:18px 0 8px;color:#ffd9a0}.dlStory{line-height:1.8;background:#241631;border-left:4px solid #ff5a3c;border-radius:10px;padding:12px 14px}
+.dlGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlPick{display:flex;flex-direction:column;gap:5px;text-align:left;padding:13px;border-radius:14px;border:2px solid #4a3260;background:#1e1428;color:#f0e6d8;cursor:pointer;font-size:14px;line-height:1.45}
+.dlPick.sm{align-items:center;font-weight:700}
+.dlRow{display:flex;align-items:center;gap:10px;padding:11px 12px;margin:7px 0;border-radius:12px;background:#1e1428;border:1px solid #3a274c}
+.dlRow b{flex:1}.dlRow span{color:#cbb8dd;font-size:13px}.dlRow.done{opacity:.55}.dlRow.cur{border-color:#ffb03a}
+.dlItem{display:flex;flex-direction:column;gap:3px;padding:11px 12px;margin:7px 0;border-radius:12px;background:#1e1428;border:2px solid #444;font-size:14px;line-height:1.45}
+.dlItem span{color:#d8c8e8}
+.dlMini{padding:7px 13px;margin-right:7px;border:0;border-radius:9px;background:#6b3a8a;color:#fff;font-weight:700;cursor:pointer}
+.dlMini:disabled{opacity:.35}
+.dlAuto{display:flex;gap:9px;align-items:center;margin:14px 0;font-size:16px;font-weight:700}
+.dlAuto input{width:22px;height:22px}.dlHint{color:#b8a4cc;font-size:13px;line-height:1.6}
