@@ -661,53 +661,68 @@ const dungeonGame = {
         if(crit) T(4600,.16,{to:2300,vol:.14,type:"sine",lp:10000,delay:.10});
       }catch(e){}
     }
-    // 每招技能依屬性不同音效（合成）：旋風/火/冰/毒/雷/月/星/聖光/影/地裂/龍捲/審判各有音色
+    // 每招技能專屬大招音效（合成）：蓄力→爆發→收尾三層疊加，S 級更重更長，
+    // 12 招節奏/音色/走向全不同，一聽就知道放了哪招。
     function skillSfx(sk){
       if(!alive) return;
       const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f,d,o||{}); }catch(e){} };
-      const B=big=>{ try{ SFX.boom&&SFX.boom(!!big); }catch(e){} };
+      const B=(big,delay)=>{ if(delay) later(()=>{ try{ SFX.boom&&SFX.boom(!!big); }catch(e){} },delay);
+        else try{ SFX.boom&&SFX.boom(!!big); }catch(e){} };
+      const sub=(d,delay,vol)=>T(120,.55,{to:34,vol:vol||.7,type:"sine",delay:delay||0});
       switch(sk.fx){
-        case "spin": // 旋風：破風下掃＋旋轉脈衝
-          T(1700,.42,{to:340,vol:.24,type:"sawtooth",lp:4600});
-          [0,.09,.18,.27].forEach((d,i)=>T(900-i*130,.09,{to:520,vol:.13,type:"triangle",lp:3200,delay:d})); break;
-        case "fire": // 火：低吼＋爆裂噼啪
-          B(false); T(240,.5,{to:70,vol:.30,type:"sawtooth",lp:1100});
-          for(let i=0;i<7;i++) T(700+Math.random()*1500,.05,{to:300,vol:.10,type:"square",lp:3600,delay:i*.055}); break;
-        case "frost": // 冰：高頻水晶鈴聲下行
-          [2637,2093,1568,2093,3136].forEach((f,i)=>T(f,.22,{vol:.15,type:"sine",lp:8200,delay:i*.07}));
-          T(4200,.3,{to:1800,vol:.08,type:"triangle",lp:9000,delay:.1}); break;
-        case "poison": // 毒：冒泡低頻搖晃
-          for(let i=0;i<6;i++) T(190+i*36,.16,{to:90+i*20,vol:.20,type:"sine",lp:800,delay:i*.09});
-          T(880,.34,{to:440,vol:.08,type:"triangle",lp:1800,delay:.08}); break;
-        case "bolt": // 雷：電流滋滋＋霹靂
-          for(let i=0;i<5;i++) T(3400-i*420,.07,{to:900,vol:.16,type:"square",lp:7600,delay:i*.045});
-          B(false); T(150,.34,{to:45,vol:.34,type:"sawtooth",lp:900,delay:.05}); break;
-        case "moon": // 月：清亮劍氣上揚再落
-          T(740,.34,{to:2217,vol:.18,type:"triangle",lp:6200});
-          T(2217,.3,{to:880,vol:.14,type:"sine",lp:7000,delay:.16});
-          T(1568,.22,{vol:.10,type:"sine",delay:.3}); break;
-        case "meteor": // 星隕：流星墜落呼嘯＋落地爆炸
-          [0,.09,.18].forEach(d=>T(1900,.34,{to:260,vol:.16,type:"sawtooth",lp:4200,delay:d}));
-          later(()=>B(true),300); T(110,.55,{to:38,vol:.36,type:"sine",delay:.3}); break;
-        case "holy": // 聖光：大調琶音＋鐘聲
-          [784,988,1175,1568,2093].forEach((f,i)=>T(f,.42,{vol:.16,type:"triangle",lp:5600,delay:i*.085}));
-          T(2637,.5,{vol:.10,type:"sine",delay:.42}); break;
-        case "shadow": // 影：三段瞬移斬擊
-          [0,.11,.22].forEach((d,i)=>{ T(2200-i*260,.13,{to:420,vol:.20,type:"sawtooth",lp:5600,delay:d});
-            T(320,.1,{to:120,vol:.18,type:"square",lp:1000,delay:d+.03}); }); break;
-        case "quake": // 地裂：大爆炸＋低頻隆隆
-          B(true); T(72,.85,{to:34,vol:.44,type:"sine"});
-          [0,.14,.28].forEach(d=>T(130,.3,{to:55,vol:.26,type:"sawtooth",lp:650,delay:d})); break;
-        case "tornado": // 龍捲：風聲上下盤旋
-          T(420,.7,{to:1500,vol:.20,type:"sawtooth",lp:2600});
-          T(1500,.55,{to:520,vol:.16,type:"triangle",lp:3400,delay:.28});
-          [0,.16,.32].forEach(d=>T(980,.12,{to:620,vol:.10,type:"sine",lp:3000,delay:d})); break;
-        case "judge": // 審判：鐘聲＋合唱式和弦＋大爆炸
-          T(523,.8,{vol:.22,type:"triangle",lp:4200}); T(659,.8,{vol:.18,type:"triangle",delay:.06});
-          T(784,.85,{vol:.18,type:"sine",delay:.12}); T(1047,.9,{vol:.16,type:"sine",delay:.18});
-          later(()=>B(true),260); T(98,.8,{to:40,vol:.40,type:"sine",delay:.26});
-          T(3600,.35,{to:1500,vol:.12,type:"square",lp:8000,delay:.26}); break;
-        default: B(sk.g==="S");
+        case "spin": // 肉球旋風：越轉越快的破風脈衝＋最後一掃
+          [0,.10,.18,.24,.29].forEach((d,i)=>T(700+i*420,.14,{to:2400+i*500,vol:.30,type:"sawtooth",lp:6000,delay:d}));
+          T(3400,.45,{to:300,vol:.42,type:"sawtooth",lp:7000,delay:.34}); sub(0,.38,.55); break;
+        case "fire": // 烈焰爪：火焰低吼蓄力→爆燃→餘燼噼啪
+          T(160,.45,{to:520,vol:.38,type:"sawtooth",lp:1400});
+          B(true,320); T(300,.65,{to:55,vol:.55,type:"sawtooth",lp:1100,delay:.30}); sub(0,.30,.8);
+          for(let i=0;i<10;i++) T(900+Math.random()*2200,.05,{to:350,vol:.16,type:"square",lp:5000,delay:.36+i*.055}); break;
+        case "frost": // 霜凍爪：冰晶凝結鈴聲→凍結碎裂→深鐘
+          [1568,2093,2637,3136,4186].forEach((f,i)=>T(f,.30,{vol:.26,type:"sine",lp:10000,delay:i*.06}));
+          [0,.05,.10,.16].forEach((d,i)=>T(5200-i*700,.09,{to:1800,vol:.24,type:"square",lp:11000,delay:.32+d}));
+          T(392,.80,{vol:.34,type:"triangle",lp:3000,delay:.42}); T(1175,.6,{vol:.16,type:"sine",delay:.42}); break;
+        case "poison": // 毒霧爆：毒泡越冒越快→毒霧噴發→腐蝕嘶聲
+          for(let i=0;i<9;i++) T(150+i*55,.15,{to:70+i*25,vol:.32,type:"sine",lp:900,delay:i*i*.006});
+          B(false,380); T(1100,.55,{to:180,vol:.30,type:"sawtooth",lp:2400,delay:.36}); sub(0,.36,.6);
+          for(let i=0;i<7;i++) T(2600+Math.random()*1600,.06,{to:900,vol:.10,type:"square",lp:8000,delay:.45+i*.07}); break;
+        case "bolt": // 雷霆爪：電流蓄滿→霹靂落雷→連鎖電擊跳怪
+          for(let i=0;i<7;i++) T(1400+i*420,.08,{to:3200+i*300,vol:.22,type:"square",lp:9000,delay:i*.045});
+          B(true,300); sub(0,.30,.9); T(4200,.20,{to:700,vol:.34,type:"square",lp:10000,delay:.30});
+          [0,.09,.18,.27].forEach((d,i)=>T(3400-i*350,.08,{to:800,vol:.24,type:"square",lp:9000,delay:.48+d})); break;
+        case "moon": // 月牙斬：劍鳴蓄力→月牙劍氣飛出→月光鐘聲
+          T(880,.38,{to:2640,vol:.28,type:"triangle",lp:7000});
+          T(3200,.42,{to:520,vol:.40,type:"sawtooth",lp:8000,delay:.34});
+          T(1568,.65,{vol:.24,type:"sine",delay:.55}); T(2349,.55,{vol:.15,type:"sine",delay:.63}); sub(0,.36,.45); break;
+        case "meteor": // 星隕擊：三顆流星尖嘯墜落→砸地大爆炸→碎石落下
+          [0,.12,.24].forEach((d,i)=>T(2600-i*300,.42,{to:220,vol:.30,type:"sawtooth",lp:6000,delay:d}));
+          B(true,520); sub(0,.52,1); T(700,.5,{to:80,vol:.45,type:"sawtooth",lp:1200,delay:.52});
+          for(let i=0;i<8;i++) T(500+Math.random()*900,.07,{to:180,vol:.14,type:"square",lp:3000,delay:.68+i*.06}); break;
+        case "holy": // 聖光治癒：聖歌和弦層層升起→大鐘→光雨灑落
+          [523,659,784,1047,1319,1568].forEach((f,i)=>T(f,.85,{vol:.24,type:"triangle",lp:6000,delay:i*.09}));
+          T(2093,.9,{vol:.20,type:"sine",delay:.55}); T(2637,.8,{vol:.14,type:"sine",delay:.68});
+          [0,.08,.16,.24].forEach((d,i)=>T(3136-i*300,.3,{vol:.12,type:"sine",delay:.8+d})); break;
+        case "shadow": // 影分身斬：瞬移殘影三連斬→暗影收尾
+          [0,.13,.26].forEach((d,i)=>{ T(900+i*500,.12,{to:3600,vol:.24,type:"sine",lp:8000,delay:d});
+            T(3600-i*400,.16,{to:380,vol:.38,type:"sawtooth",lp:8000,delay:d+.07});
+            T(280,.14,{to:80,vol:.30,type:"square",lp:900,delay:d+.10}); });
+          sub(0,.48,.65); T(140,.6,{to:45,vol:.4,type:"triangle",lp:600,delay:.48}); break;
+        case "quake": // 地裂震：地面龜裂→大地震隆隆→岩石崩落
+          for(let i=0;i<6;i++) T(700-i*70,.07,{to:220,vol:.24,type:"square",lp:3500,delay:i*.05});
+          B(true,300); T(64,1.05,{to:30,vol:.95,type:"sine",delay:.28});
+          [0,.16,.32,.48].forEach(d=>T(150,.4,{to:48,vol:.42,type:"sawtooth",lp:700,delay:.30+d}));
+          for(let i=0;i<8;i++) T(350+Math.random()*650,.08,{to:140,vol:.15,type:"square",lp:2500,delay:.55+i*.07}); break;
+        case "tornado": // 龍捲風暴：風勢盤旋上升→絞殺呼嘯→碎片亂飛
+          T(300,.75,{to:1900,vol:.36,type:"sawtooth",lp:3200});
+          T(1900,.65,{to:420,vol:.34,type:"triangle",lp:4200,delay:.42});
+          [0,.12,.24,.36,.48].forEach((d,i)=>T(800+i*260,.14,{to:1500+i*200,vol:.20,type:"sine",lp:5000,delay:.15+d}));
+          sub(0,.45,.55); break;
+        case "judge": // 終焉審判：審判鐘聲→聖歌壓頂→天罰落下大爆炸
+          T(392,1.0,{vol:.42,type:"triangle",lp:4000}); T(1175,.9,{vol:.16,type:"sine",delay:.02});
+          [523,659,784,1047].forEach((f,i)=>T(f,.95,{vol:.26,type:"triangle",lp:5500,delay:.18+i*.10}));
+          T(4400,.45,{to:900,vol:.30,type:"square",lp:10000,delay:.62});
+          B(true,760); sub(0,.76,1); T(820,.65,{to:70,vol:.5,type:"sawtooth",lp:1400,delay:.76});
+          T(3600,.4,{to:1200,vol:.20,type:"square",lp:9000,delay:.80}); break;
+        default: B(sk.g==="S"); sub(0,0,.6);
       }
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
