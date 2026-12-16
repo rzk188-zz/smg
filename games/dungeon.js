@@ -355,7 +355,7 @@ const fmt = n => { const v=Math.floor(n||0), a=Math.abs(v), sign=v<0?"-":""; // 
   return sign+(a/10000000000000000).toFixed(2)+"京"; };
 const fmtGold = fmt;
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
+// 技能召喚：36 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
   {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:.70, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
@@ -370,6 +370,30 @@ const SKILL_POOL = [
   {k:"quake", n:"地裂震",   icon:"🌋", g:"S", c:"#ff9a3c", cd:4800, mult:1.30, targets:12, fx:"quake",   desc:"地面裂開震波，怪群被震暈變慢"},
   {k:"tornado",n:"龍捲風暴",icon:"🌪️", g:"S", c:"#3fd8c8", cd:4600, mult:1.15, targets:14, fx:"tornado", desc:"龍捲風把怪群吸過來絞殺"},
   {k:"judge", n:"終焉審判", icon:"👑", g:"S", c:"#ff2d55", cd:5500, mult:1.65, targets:16, fx:"judge",   desc:"紅色 X 斬全場，最高傷害"},
+  {k:"sakura",n:"櫻花飛爪", icon:"🌸", g:"B", c:"#ff9ec7", cd:3100, mult:.60, targets:7,  fx:"sakura",  desc:"櫻花爪風橫掃，附帶流血持續傷害"},
+  {k:"bubble",n:"泡泡爆裂", icon:"🫧", g:"B", c:"#7ad7ff", cd:3300, mult:.58, targets:8,  fx:"bubble",  desc:"泡泡連環爆裂，把怪群擊退"},
+  {k:"vine",  n:"藤蔓纏繞", icon:"🌿", g:"B", c:"#4ecb71", cd:3600, mult:.56, targets:8,  fx:"vine",    desc:"藤蔓破土纏住怪群，定身變慢"},
+  {k:"roar",  n:"音波喵吼", icon:"📣", g:"B", c:"#ffb84d", cd:3500, mult:.62, targets:9,  fx:"roar",    desc:"音波環震暈怪群，移動變慢"},
+  {k:"sand",  n:"沙塵旋風", icon:"🏜️", g:"B", c:"#e0b96a", cd:3400, mult:.60, targets:8,  fx:"sand",    desc:"沙塵捲起致盲怪群，移動變慢"},
+  {k:"splash",n:"水花濺射", icon:"💦", g:"B", c:"#4db8ff", cd:3000, mult:.57, targets:8,  fx:"splash",  desc:"水花四濺，怪群被淋濕變慢"},
+  {k:"bee",   n:"蜂群突襲", icon:"🐝", g:"B", c:"#ffd94d", cd:3200, mult:.61, targets:9,  fx:"bee",     desc:"蜂群俯衝螫刺，附帶中毒持續傷害"},
+  {k:"magnet",n:"磁力拉扯", icon:"🧲", g:"B", c:"#ff6b6b", cd:3800, mult:.55, targets:10, fx:"magnet",  desc:"磁力把怪群吸聚攏再打"},
+  {k:"magma", n:"熔岩噴泉", icon:"🌋", g:"A", c:"#ff5a1f", cd:4100, mult:.95, targets:8,  fx:"magma",   desc:"熔岩柱噴發，附帶燃燒持續傷害"},
+  {k:"icefield",n:"冰封領域",icon:"🧊", g:"A", c:"#a8e6ff", cd:4400, mult:.82, targets:10, fx:"icefield",desc:"冰封領域凍結怪群，大幅變慢"},
+  {k:"stormcloud",n:"雷雲風暴",icon:"⛈️",g:"A",c:"#b8a8ff", cd:4000, mult:.94, targets:10, fx:"stormcloud",desc:"雷雲連環落雷，麻痺變慢"},
+  {k:"chain", n:"暗影鎖鏈", icon:"⛓️", g:"A", c:"#8a6bff", cd:3900, mult:.90, targets:9,  fx:"chain",   desc:"暗影鎖鏈串打怪群並吸血回復"},
+  {k:"holysword",n:"聖劍墜落",icon:"🗡️",g:"A", c:"#ffe98a", cd:4300, mult:.98, targets:7,  fx:"holysword",desc:"聖劍從天墜落，同時回復 12% 生命"},
+  {k:"swamp", n:"毒沼擴散", icon:"🟢", g:"A", c:"#7ee06b", cd:4200, mult:.85, targets:10, fx:"swamp",   desc:"毒沼擴散中毒，怪群變慢"},
+  {k:"mirror",n:"鏡像反擊", icon:"🪞", g:"A", c:"#c8f2ff", cd:3700, mult:.88, targets:8,  fx:"mirror",  desc:"鏡像分身反擊斬，回復 6% 生命"},
+  {k:"rift",  n:"時空裂隙", icon:"🌀", g:"A", c:"#c77dff", cd:3800, mult:.96, targets:9,  fx:"rift",    desc:"時空裂隙瞬移斬擊怪群"},
+  {k:"phoenix",n:"鳳凰涅槃斬",icon:"🔥",g:"S", c:"#ff8a3c", cd:5200, mult:1.45, targets:13, fx:"phoenix", desc:"鳳凰展翼斬全場，回復 15% 生命"},
+  {k:"blackhole",n:"黑洞吞噬",icon:"🕳️",g:"S", c:"#9d6bff", cd:5400, mult:1.40, targets:15, fx:"blackhole",desc:"黑洞吸聚怪群大爆發"},
+  {k:"galaxy",n:"星河墜落", icon:"🌌", g:"S", c:"#7a9bff", cd:5000, mult:1.50, targets:14, fx:"galaxy",  desc:"星河傾瀉墜落砸擊怪群"},
+  {k:"dragon",n:"龍魂覺醒", icon:"🐉", g:"S", c:"#ff4d6d", cd:5300, mult:1.55, targets:14, fx:"dragon",  desc:"龍魂覺醒，全場龍息橫掃"},
+  {k:"voidjudge",n:"虛空審判",icon:"⚖️",g:"S",c:"#b44dff", cd:5500, mult:1.60, targets:15, fx:"voidjudge",desc:"虛空 X 斬審判全場"},
+  {k:"genesis",n:"創世之光",icon:"☀️", g:"S", c:"#fff3c4", cd:5600, mult:1.25, targets:13, fx:"genesis", desc:"創世之光淨化全場，回復 25% 生命"},
+  {k:"rose",  n:"終焉薔薇", icon:"🌹", g:"S", c:"#ff2d6d", cd:5100, mult:1.42, targets:14, fx:"rose",    desc:"薔薇花瓣全場流血斬"},
+  {k:"ninelives",n:"九命貓神降臨",icon:"🐱",g:"S",c:"#ffd24b",cd:5800,mult:1.58,targets:16,fx:"ninelives",desc:"九命貓神九連斬，回復 10% 生命"},
 ];
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
 const skillMultOf = (sk,lv) => sk.mult*(1+Math.max(0,(lv||1)-1)*.05); // 技能每級 +5%（滿級 +45%），不會越升越秒
@@ -1044,7 +1068,7 @@ const dungeonGame = {
         if(crit) dgSparkle(.12,.12,8200,3,.06);
       }catch(e){}
     }
-    // 12 招技能（D 日系動漫風）：開頭就各招不同，不再共用蓄力掃頻。
+    // 36 招技能（D 日系動漫風）：開頭就各招不同，不再共用蓄力掃頻。
     // 以前每招都先播同一段 2400→7200 上揚＋5200 閃爍，使用者聽到開頭都一樣；
     // 現在第一個聲音就是該招自己的材質（旋風破風/火焰低吼/冰裂/毒泡/落雷…），
     // 爆發點也依招式不同（落雷幾乎立刻、星隕先墜落、審判先敲鐘）。
@@ -1052,7 +1076,7 @@ const dungeonGame = {
       if(!alive) return;
       const pw=sk.g==="S"?1.28:sk.g==="A"?1.08:.92;
       try{
-        const B={spin:.16,fire:.20,frost:.14,poison:.30,bolt:.06,moon:.18,meteor:.48,holy:.10,shadow:.08,quake:.16,tornado:.34,judge:.38}[sk.fx]?? .22; // 各招爆發點
+        const B={spin:.16,fire:.20,frost:.14,poison:.30,bolt:.06,moon:.18,meteor:.48,holy:.10,shadow:.08,quake:.16,tornado:.34,judge:.38,sakura:.12,bubble:.22,vine:.26,roar:.08,sand:.28,splash:.14,bee:.18,magnet:.32,magma:.30,icefield:.24,stormcloud:.10,chain:.16,holysword:.42,swamp:.34,mirror:.12,rift:.10,phoenix:.36,blackhole:.44,galaxy:.40,dragon:.34,voidjudge:.40,genesis:.30,rose:.20,ninelives:.16}[sk.fx]?? .22; // 各招爆發點
         // 各招專屬開頭（t=0 就不同：方向/節奏/材質全分開）
         switch(sk.fx){
           case "spin": // 旋風：左右來回破風，先左後右
@@ -1092,6 +1116,30 @@ const dungeonGame = {
           case "judge": // 終焉：低沉巨鐘先敲，壓迫感開場
             dgMetal(880,.24*pw,0,1.6);
             dgThump(.26*pw,.02,52); break;
+          case "sakura": dgSparkle(.08*pw,0,7200,4,.06); dgWhoosh(.28,.22*pw,0,4200,9000,1.0); break;
+          case "bubble": for(let j=0;j<5;j++) dgSweep(900+j*260,1500+j*340,.14,.11*pw,j*.06,j%2?-.5:.5); break;
+          case "vine": dgN({kind:"brown",dur:.34,vol:.30*pw,lp:520,lpTo:1200,attack:.12}); dgCrackles(7,.06,.2,.11*pw,1400,7000); break;
+          case "roar": dgSweep(620,1240,.22,.20*pw,0); dgP(310,.28,.16*pw,0,1200); break;
+          case "sand": dgN({kind:"white",dur:.42,vol:.24*pw,hp:1800,lp:9000,attack:.18}); break;
+          case "splash": dgCrackles(12,0,.2,.16*pw,2600,13000); dgSweep(2400,1200,.2,.10*pw,.02); break;
+          case "bee": for(let j=0;j<6;j++) dgSweep(680+j*90,980+j*90,.09,.09*pw,j*.055,j%2?-.7:.7); break;
+          case "magnet": dgSweep(320,1900,.4,.15*pw,0); dgMetal(2100,.08*pw,.18,.5); break;
+          case "magma": dgN({kind:"brown",dur:.46,vol:.42*pw,lp:420,lpTo:1500,attack:.14}); dgCrackles(9,.08,.3,.13*pw,900,6000); break;
+          case "icefield": dgCrackles(14,0,.3,.20*pw,6000,17000); dgMetal(6200,.11*pw,.05,1.0); break;
+          case "stormcloud": dgN({kind:"brown",dur:.36,vol:.34*pw,lp:600,lpTo:240,attack:.1}); dgCrackles(10,.05,.18,.18*pw,3000,16000); break;
+          case "chain": [-.7,0,.7].forEach((pan,j)=>dgMetal(2600+j*500,.13*pw,j*.07,.45)); break;
+          case "holysword": dgSweep(11000,2400,.48,.13*pw,0); dgMetal(1760,.16*pw,0,1.2); break;
+          case "swamp": for(let j=0;j<4;j++) dgSweep(300+j*110,520+j*150,.2,.12*pw,j*.1,j%2?-.4:.4); break;
+          case "mirror": dgMetal(4700,.15*pw,0,.8); dgMetal(4700,.11*pw,.12,.8); break;
+          case "rift": dgSweep(9000,900,.3,.16*pw,0); dgSweep(700,5200,.3,.10*pw,.08); break;
+          case "phoenix": dgWhoosh(.5,.30*pw,0,900,5200,.9); dgCrackles(10,.12,.3,.13*pw,2000,10000); break;
+          case "blackhole": dgSweep(2600,180,.55,.18*pw,0); dgN({kind:"brown",dur:.55,vol:.34*pw,lp:800,lpTo:120,attack:.2}); break;
+          case "galaxy": dgSparkle(.09*pw,0,5800,6,.07); dgSweep(9800,2100,.45,.12*pw,.05); break;
+          case "dragon": dgP(196,.6,.22*pw,0,900); dgN({kind:"brown",dur:.5,vol:.40*pw,lp:700,lpTo:1800,attack:.16}); break;
+          case "voidjudge": dgMetal(740,.22*pw,0,1.5); dgSweep(5200,1100,.4,.12*pw,.04); break;
+          case "genesis": dgMetal(1319,.18*pw,0,1.5); dgMetal(1976,.13*pw,.14,1.3); dgSparkle(.08*pw,.1,5000,5,.1); break;
+          case "rose": dgWhoosh(.34,.26*pw,0,3600,9600,1.0); dgSparkle(.07*pw,.06,7800,3,.06); break;
+          case "ninelives": for(let j=0;j<3;j++) dgMetal(3300+j*440,.13*pw,j*.06,.5); dgP(880,.3,.10*pw,0,3000); break;
           default: dgMetal(3200,.14*pw,0,.7);
         }
         switch(sk.fx){
@@ -1162,6 +1210,30 @@ const dungeonGame = {
             dgThump(.46*pw,B+.65,58);
             dgMetal(2800,.18*pw,B+.65,1.0);
             dgSparkle(.11*pw,B+.70,6000,6,.07); break;
+          case "sakura": [-.6,.6,-.3,.3].forEach((pan,j)=>{ dgN({kind:"white",dur:.26,delay:B+j*.12,vol:.28*pw,lp:15000,bp:5200,bpTo:11000,q:1.0,attack:.05,pan}); dgSweep(6800+j*400,10200+j*400,.3,.11*pw,B+j*.12,pan); }); dgSparkle(.09*pw,B+.5,8200,4,.06); break;
+          case "bubble": for(let j=0;j<8;j++){ dgSweep(1000+j*220,1900+j*300,.15,.11*pw,B+j*.07,j%2?-.55:.55); dgCrackles(2,B+j*.07,.05,.09*pw,3200,12000); } dgMetal(3600,.10*pw,B+.55,.5); break;
+          case "vine": dgWhoosh(.55,.26*pw,B,700,3600,.95); dgCrackles(12,B+.1,.6,.13*pw,1200,7000); dgWood(.20*pw,B+.3,520); dgSparkle(.06*pw,B+.5,4800,3,.08); break;
+          case "roar": [0,.16,.32].forEach((d,j)=>{ dgSweep(560+j*160,1500+j*260,.24,.17*pw,B+d); dgP(280+j*70,.3,.15*pw,B+d,1000); }); dgThump(.24*pw,B+.34,64); break;
+          case "sand": for(let j=0;j<4;j++) dgN({kind:"white",dur:.42,delay:B+j*.13,vol:.26*pw,hp:1600,lp:9500,attack:.14,pan:Math.sin(j*1.8)*.7}); dgSparkle(.05*pw,B+.55,5400,2,.07); break;
+          case "splash": dgWhoosh(.5,.28*pw,B,1600,7200,.95); dgCrackles(18,B+.05,.65,.15*pw,2800,14000); for(let j=0;j<5;j++) dgSweep(2100-j*240,1100-j*120,.18,.08*pw,B+.08+j*.09,j%2?-.5:.5); break;
+          case "bee": for(let j=0;j<10;j++) dgSweep(720+(j%3)*130,1120+(j%3)*150,.08,.09*pw,B+j*.06,j%2?-.75:.75); dgCrackles(8,B+.15,.5,.08*pw,4200,13000); break;
+          case "magnet": dgSweep(420,2600,.5,.16*pw,B); [-.6,.6,0].forEach((pan,j)=>dgMetal(2300+j*600,.13*pw,B+.42+j*.09,.55)); dgThump(.26*pw,B+.5,72); break;
+          case "magma": dgThump(.44*pw,B,58); dgN({kind:"brown",dur:1.0,delay:B,vol:.44*pw,lp:1200,lpTo:220,attack:.08}); dgCrackles(16,B+.08,.85,.15*pw,1600,9000); dgMetal(2200,.13*pw,B+.3,.7); break;
+          case "icefield": dgN({kind:"white",dur:.55,delay:B,vol:.26*pw,lp:15000,bp:6200,bpTo:12000,q:1.0,attack:.12}); dgCrackles(20,B+.08,.85,.19*pw,5200,17000); [8600,7200,5900].forEach((f,j)=>dgSweep(f,f*.75,.5,.08*pw,B+.2+j*.11)); dgMetal(4800,.14*pw,B+.35,1.0); break;
+          case "stormcloud": for(let j=0;j<5;j++){ dgCrackles(7,B+j*.13,.12,.18*pw,2600,16000); dgSweep(9200-j*700,1900,.3,.13*pw,B+j*.13,j%2?-.5:.5); } dgThump(.36*pw,B+.55,66); dgSparkle(.08*pw,B+.6,7200,4,.06); break;
+          case "chain": [-.75,-.35,.35,.75,0].forEach((pan,j)=>{ dgMetal(2400+j*420,.14*pw,B+j*.1,.5); dgN({kind:"white",dur:.18,delay:B+j*.1,vol:.20*pw,lp:14000,bp:4800,bpTo:10000,q:1.0,attack:.04,pan}); }); dgSweep(1800,4200,.4,.10*pw,B+.45); break;
+          case "holysword": dgThump(.42*pw,B,60); dgMetal(1568,.20*pw,B,1.3); dgMetal(3136,.12*pw,B+.06,1.0); dgSparkle(.10*pw,B+.12,5400,6,.08); dgWhoosh(.7,.16*pw,B+.05,2000,7600,.9); break;
+          case "swamp": dgWhoosh(.6,.24*pw,B,800,4200,.95); for(let j=0;j<8;j++) dgSweep(420+j*95,760+j*130,.18,.10*pw,B+.05+j*.1,j%2?-.45:.45); dgCrackles(7,B+.2,.6,.09*pw,2400,9000); break;
+          case "mirror": [-.65,.65].forEach((pan,j)=>{ dgN({kind:"white",dur:.3,delay:B+j*.15,vol:.30*pw,lp:15000,bp:5800,bpTo:11800,q:1.0,attack:.05,pan}); dgMetal(4900,.14*pw,B+j*.15+.1,.7); }); dgSparkle(.09*pw,B+.42,8400,4,.05); break;
+          case "rift": dgSweep(7600,700,.36,.16*pw,B,-.4); dgSweep(640,6800,.36,.13*pw,B+.16,.4); dgMetal(3900,.15*pw,B+.4,.8); dgThump(.28*pw,B+.42,68); break;
+          case "phoenix": dgWhoosh(.8,.34*pw,B,1100,6800,.95); dgN({kind:"brown",dur:.9,delay:B+.1,vol:.40*pw,lp:1300,lpTo:280,attack:.12}); dgCrackles(16,B+.15,.8,.15*pw,2400,12000); dgMetal(1760,.17*pw,B+.45,1.1); dgSparkle(.10*pw,B+.5,6200,5,.07); break;
+          case "blackhole": dgSweep(3400,140,.75,.18*pw,B); dgN({kind:"brown",dur:.9,delay:B,vol:.42*pw,lp:900,lpTo:70,attack:.18}); dgThump(.50*pw,B+.68,50); dgCrackles(12,B+.6,.3,.16*pw,1800,11000); dgSparkle(.08*pw,B+.75,5600,4,.06); break;
+          case "galaxy": for(let j=0;j<6;j++){ dgSweep(10200-j*800,2200,.42,.11*pw,B+j*.1,j%2?-.5:.5); dgThump(.26*pw,B+.36+j*.1,62); } dgSparkle(.11*pw,B+.55,6800,7,.07); dgMetal(2640,.14*pw,B+.6,1.0); break;
+          case "dragon": dgP(147,.9,.24*pw,B,800); dgWhoosh(.9,.36*pw,B+.05,800,5600,.9); dgN({kind:"brown",dur:1.0,delay:B+.08,vol:.44*pw,lp:1500,lpTo:240,attack:.1}); dgCrackles(14,B+.2,.8,.14*pw,1800,10000); dgThump(.42*pw,B+.55,54); break;
+          case "voidjudge": dgMetal(988,.20*pw,B+.04,1.4); [-.6,.6].forEach((pan,j)=>{ dgN({kind:"white",dur:.42,delay:B+.24+j*.15,vol:.34*pw,lp:15000,bp:3400,bpTo:9800,q:.95,attack:.1,pan}); dgSweep(4400,9200,.46,.15*pw,B+.28+j*.15,pan); }); dgThump(.48*pw,B+.66,52); dgSparkle(.09*pw,B+.72,5800,5,.07); break;
+          case "genesis": [1319,1568,1976,2637].forEach((f,j)=>dgMetal(f,.17*pw,B+j*.13,1.4)); dgWhoosh(1.0,.16*pw,B+.05,1700,7200,.85); dgSparkle(.11*pw,B+.25,5000,7,.1); break;
+          case "rose": [-.65,.65,-.35,.35,0].forEach((pan,j)=>{ dgN({kind:"white",dur:.28,delay:B+j*.11,vol:.30*pw,lp:15000,bp:5600,bpTo:11600,q:1.0,attack:.05,pan}); dgSweep(7200+j*350,10800+j*350,.32,.12*pw,B+j*.11,pan); }); dgMetal(3700,.14*pw,B+.58,.8); dgSparkle(.09*pw,B+.62,8600,4,.05); break;
+          case "ninelives": for(let j=0;j<9;j++){ const pan=Math.sin(j*1.25)*.75; dgN({kind:"white",dur:.2,delay:B+j*.09,vol:.28*pw,lp:15000,bp:5400+j*320,bpTo:11200,q:1.0,attack:.04,pan}); dgMetal(3000+j*300,.10*pw,B+j*.09+.07,.45); } dgSparkle(.11*pw,B+.85,7600,5,.06); break;
           default: dgMetal(3200,.16*pw,B,.8); dgSparkle(.10*pw,B+.05,6600,3,.07);
         }
       }catch(e){}
@@ -2125,7 +2197,7 @@ const dungeonGame = {
     }
     // ===== 技能特效引擎（Canvas 粒子重製版）=====
     // 高品質做法：加色混合輝光精靈＋拖尾火花＋衝擊波環＋碎片/光束/閃電折線，
-    // 12 招各有專屬編排（依屬性），不再用 emoji 粒子與 CSS 基本形狀。
+    // 36 招各有專屬編排（依屬性），不再用 emoji 粒子與 CSS 基本形狀。
     const FXC={cv:null,ctx:null,parts:[],raf:0,W:0,H:0,sprites:{},quality:1,lastFxTs:0,
       reduced:!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)};
     const fxRgba=(hex,a)=>{ const n=parseInt(hex.slice(1),16);
@@ -2301,7 +2373,7 @@ const dungeonGame = {
       fxAdd({t:"arc",x:fxX(x),y:fxY(y),r:34*fxU(),w:3.4,a0:fxRnd(-2.6,-1.2),sweep:2.6,
         flat:.8,c:sk.c,life:340,delay});
     }
-    function skillFxCast(sk,targets){ // 12 招專屬編排
+    function skillFxCast(sk,targets){ // 36 招專屬編排
       if(!fxCanvas()) return;
       const u=fxU(), cx=50, cy=44, gs=sk.g==="S"?1.35:sk.g==="A"?1.15:1, face=player.face;
       const N=n=>Math.ceil(n*(FXC.reduced?.4:FXC.quality));
@@ -2445,6 +2517,185 @@ const dungeonGame = {
         fxRing(cx,cy+15,"#ffd24b",138,{w:3.6,life:700,delay:140});
         fxBurst(cx,cy,sk.c,42,420,{up:40});
         fxBurst(cx,cy,"#ffd24b",24,300,{delay:180,up:30});
+      }
+      else if(F==="sakura"||F==="rose"){
+        const rose=F==="rose";
+        for(let i=0;i<N(rose?44:34);i++) fxAdd({t:"petal",x:fxX(cx+fxRnd(-38,38)),y:fxY(cy-fxRnd(10,30)),
+          vx:face*fxRnd(30,110)*u,vy:fxRnd(40,120)*u,w:fxRnd(2.6,4.6),rot:fxRnd(0,6),ph:fxRnd(0,6),
+          c:rose?(Math.random()<.5?"#ff2d6d":"#ff7aa8"):(Math.random()<.5?"#ffb7d5":"#fff0f6"),
+          life:fxRnd(800,1300),delay:Math.random()*300});
+        for(let i=0;i<(rose?5:3);i++) fxAdd({t:"slashbeam",x:fxX(cx+face*(i*7-10)),y:fxY(cy-4+i*4),
+          len:(240+i*36)*u,w:13-i,rot:face*(-.7+i*.28),c:sk.c,life:540,delay:i*95});
+        fxRing(cx,cy+14,sk.c,rose?168:138,{w:5,life:760});
+      }
+      else if(F==="bubble"||F==="splash"){
+        const splash=F==="splash";
+        for(let i=0;i<N(38);i++) fxAdd({t:"bubble",x:fxX(cx+fxRnd(-36,36)),y:fxY(cy+(splash?-16:16)),
+          vx:fxRnd(-50,50)*u,vy:(splash?fxRnd(50,150):fxRnd(-170,-80))*u,gy:splash?180*u:-30*u,
+          r:fxRnd(3.5,9.5),c:sk.c,ph:fxRnd(0,6),life:fxRnd(700,1200),delay:Math.random()*300});
+        for(let i=0;i<3;i++) fxRing(cx,cy+14,sk.c,86+i*38,{w:3.4,life:640,delay:i*120});
+        if(splash) for(let i=0;i<N(28);i++) fxAdd({t:"spark",x:fxX(cx+fxRnd(-30,30)),y:fxY(cy+12),
+          vx:fxRnd(-130,130)*u,vy:fxRnd(-280,-140)*u,gy:520*u,w:fxRnd(1.4,2.4),c:"#bdeaff",
+          life:fxRnd(520,880),delay:Math.random()*200});
+      }
+      else if(F==="vine"||F==="swamp"){
+        const swamp=F==="swamp";
+        fxAdd({t:"glow",x:fxX(cx),y:fxY(cy+16),r:136*u,c:sk.c,life:820,grow:true,a:.65});
+        fxRing(cx,cy+16,sk.c,164,{w:5.5,life:820});
+        for(let i=0;i<N(swamp?22:30);i++){ const gx=cx+fxRnd(-34,34);
+          if(swamp) fxAdd({t:"bubble",x:fxX(gx),y:fxY(cy+16),vy:fxRnd(-110,-50)*u,r:fxRnd(4,10),
+            c:sk.c,ph:fxRnd(0,6),life:fxRnd(800,1300),delay:Math.random()*340});
+          else fxAdd({t:"shard",x:fxX(gx),y:fxY(cy+16),vx:fxRnd(-24,24)*u,vy:fxRnd(-230,-120)*u,gy:300*u,
+            w:fxRnd(3,5.5),h:fxRnd(20,44),rot:fxRnd(-.45,.45),vr:fxRnd(-2,2),
+            c:Math.random()<.4?"#8affa8":sk.c,life:fxRnd(700,1050),delay:Math.random()*260}); }
+        for(let i=0;i<N(20);i++) fxAdd({t:"petal",x:fxX(cx+fxRnd(-36,36)),y:fxY(cy+fxRnd(-6,14)),
+          vx:fxRnd(-40,40)*u,vy:fxRnd(-90,-30)*u,w:fxRnd(2.2,3.8),rot:fxRnd(0,6),ph:fxRnd(0,6),
+          c:swamp?"#b8ffc8":"#5ee07a",life:fxRnd(760,1200),delay:Math.random()*280});
+      }
+      else if(F==="roar"){
+        for(let i=0;i<5;i++) fxRing(cx,cy+2,sk.c,62+i*34,{w:5-i*.6,flat:.72,life:680,delay:i*95});
+        for(let i=0;i<3;i++) fxAdd({t:"arc",x:fxX(cx),y:fxY(cy),r:(86+i*36)*u,w:5-i,
+          a0:-2.5,sweep:5.0,flat:.74,c:i?"#ffd9a0":sk.c,life:620,delay:i*110});
+        fxBurst(cx,cy,sk.c,26,360,{up:20});
+      }
+      else if(F==="sand"){
+        for(let i=0;i<N(58);i++) fxAdd({t:"orbit",x:fxX(cx),y:fxY(cy+8),r:fxRnd(40,126)*u,
+          a0:Math.random()*Math.PI*2,spin:face*fxRnd(6,10),rise:fxRnd(30,120)*u,w:fxRnd(1.6,2.8),
+          c:Math.random()<.4?"#f2d492":sk.c,life:fxRnd(700,1100),delay:Math.random()*220});
+        for(let i=0;i<N(18);i++) fxAdd({t:"glow",x:fxX(cx+fxRnd(-38,38)),y:fxY(cy+fxRnd(-4,16)),
+          vx:face*fxRnd(40,110)*u,vy:fxRnd(-50,-10)*u,r:fxRnd(24,52)*u,c:"#d9b878",
+          life:fxRnd(760,1200),grow:true,a:.42,delay:Math.random()*260});
+        fxRing(cx,cy+15,sk.c,156,{w:5,life:760});
+      }
+      else if(F==="bee"){
+        for(let i=0;i<N(42);i++) fxAdd({t:"orbit",x:fxX(cx+fxRnd(-16,16)),y:fxY(cy+fxRnd(-12,6)),
+          r:fxRnd(34,112)*u,a0:Math.random()*Math.PI*2,spin:(Math.random()<.5?-1:1)*fxRnd(8,13),
+          rise:fxRnd(-10,50)*u,w:fxRnd(1.5,2.4),c:Math.random()<.45?"#3a2c10":sk.c,
+          life:fxRnd(700,1150),delay:Math.random()*300});
+        targets.slice(0,9).forEach((m,ti)=>{ const mw=mobsW[+m.dataset.i]; if(!mw)return;
+          const pp=screenPos(mw.x,mw.y); fxBurst(pp.x,pp.y,"#ffd94d",8,210,{delay:ti*55,grav:120}); });
+        fxRing(cx,cy+14,sk.c,140,{w:4.4,life:720});
+      }
+      else if(F==="magnet"||F==="blackhole"){
+        const bh=F==="blackhole";
+        fxAdd({t:"glow",x:fxX(cx),y:fxY(cy),r:(bh?92:66)*u,c:bh?"#2a1450":sk.c,life:900,grow:true,a:.95});
+        fxAdd({t:"rune",x:fxX(cx),y:fxY(cy+10),r:(bh?132:104)*u,c:sk.c,life:920,spin:-face*2.2});
+        for(let i=0;i<N(bh?72:48);i++) fxAdd({t:"orbit",x:fxX(cx),y:fxY(cy+4),r:fxRnd(58,bh?168:132)*u,
+          a0:Math.random()*Math.PI*2,spin:face*fxRnd(8,13),rise:fxRnd(-16,26)*u,w:fxRnd(1.6,2.9),
+          c:Math.random()<.3?"#ffffff":sk.c,life:fxRnd(720,1150),delay:Math.random()*240});
+        for(let i=0;i<3;i++) fxRing(cx,cy+8,sk.c,(bh?196:158)-i*34,{w:5-i,flat:.5,life:780,delay:i*130});
+        if(bh) fxBurst(cx,cy,sk.c,38,460,{delay:520,up:30});
+      }
+      else if(F==="magma"||F==="phoenix"||F==="dragon"){
+        const ph=F==="phoenix", dr=F==="dragon";
+        for(let i=0;i<N(dr?34:28);i++){ const gx=cx+fxRnd(-32,32);
+          fxAdd({t:"flame",x:fxX(gx),y:fxY(cy+16),w:fxRnd(11,24),h:fxRnd(80,dr?190:150),
+            c:sk.c,ph:fxRnd(0,6),life:fxRnd(620,980),delay:Math.random()*260}); }
+        if(F==="magma"){ const lines=[]; for(let i=0;i<8;i++){ const t=i/8*Math.PI*2,line=[];
+            for(let s2=0;s2<=4;s2++){ const d=s2/4*fxRnd(110,180)*u;
+              line.push([fxX(cx)+Math.cos(t)*d,fxY(cy+16)+Math.sin(t)*d*.38]); } lines.push(line); }
+          fxAdd({t:"crack",lines,c:"#ff7a1a",life:920}); }
+        if(ph||dr) [-1,1].forEach(side=>{ for(let i=0;i<3;i++)
+          fxAdd({t:"arc",x:fxX(cx+side*16),y:fxY(cy-2),r:(92+i*34)*u,w:6-i*1.2,
+            a0:side>0?-2.2:-.95,sweep:side*2.5,flat:.82,c:i?"#ffd24b":sk.c,life:720,delay:i*105}); });
+        for(let i=0;i<N(32);i++) fxAdd({t:"spark",x:fxX(cx+fxRnd(-34,34)),y:fxY(cy+14),
+          vx:fxRnd(-90,90)*u,vy:fxRnd(-320,-150)*u,gy:-30*u,w:fxRnd(1.5,2.7),
+          c:Math.random()<.45?"#ffd24b":sk.c,life:fxRnd(620,1050),delay:Math.random()*260});
+        fxRing(cx,cy+16,sk.c,dr?188:168,{w:6,life:820});
+      }
+      else if(F==="icefield"){
+        fxAdd({t:"glow",x:fxX(cx),y:fxY(cy+14),r:150*u,c:sk.c,life:900,grow:true,a:.6});
+        for(let i=0;i<3;i++) fxRing(cx,cy+15,i?"#ffffff":sk.c,168-i*36,{w:5-i,life:840,delay:i*130});
+        for(let i=0;i<N(42);i++){ const gx=cx+fxRnd(-40,40);
+          fxAdd({t:"shard",x:fxX(gx),y:fxY(cy+16),vx:fxRnd(-20,20)*u,vy:fxRnd(-260,-130)*u,gy:360*u,
+            w:fxRnd(3.5,7),h:fxRnd(24,58),rot:fxRnd(-.35,.35),vr:fxRnd(-2.4,2.4),
+            c:Math.random()<.4?"#ffffff":sk.c,life:fxRnd(760,1150),delay:Math.random()*300}); }
+        for(let i=0;i<N(36);i++) fxAdd({t:"glow",x:fxX(cx+fxRnd(-46,46)),y:fxY(cy-fxRnd(8,34)),
+          vy:fxRnd(30,86)*u,r:fxRnd(5,13)*u,c:"#dff6ff",life:fxRnd(900,1400),delay:Math.random()*360});
+      }
+      else if(F==="stormcloud"){
+        fxAdd({t:"glow",x:fxX(cx),y:fxY(cy-24),r:128*u,c:"#4a3f7a",life:900,grow:true,a:.72});
+        const pts=targets.slice(0,9).map(m=>mobsW[+m.dataset.i]).filter(Boolean).map(mw=>screenPos(mw.x,mw.y));
+        while(pts.length<7) pts.push({x:cx+fxRnd(-36,36),y:cy+fxRnd(-6,14)});
+        pts.forEach((pp,i)=>{ fxAdd({t:"bolt",c:sk.c,life:440,delay:i*72,
+            pts:fxBoltPts(fxX(pp.x)+fxRnd(-24,24)*u,fxY(cy-34),fxX(pp.x),fxY(pp.y),16*u),
+            br:fxBoltPts(fxX(pp.x),fxY(pp.y)-fxRnd(50,110)*u,fxX(pp.x)+fxRnd(-58,58)*u,fxY(pp.y)-fxRnd(8,42)*u,10*u)});
+          fxRing(pp.x,pp.y+4,sk.c,50,{w:2.6,life:460,delay:i*72}); });
+        fxRing(cx,cy+15,sk.c,162,{w:5,life:780});
+      }
+      else if(F==="chain"){
+        const pts=targets.slice(0,9).map(m=>mobsW[+m.dataset.i]).filter(Boolean).map(mw=>screenPos(mw.x,mw.y));
+        if(!pts.length) pts.push({x:cx+18,y:cy});
+        let prev={x:cx,y:cy};
+        pts.forEach((pp,i)=>{ fxAdd({t:"bolt",c:sk.c,life:620,delay:i*70,
+            pts:fxBoltPts(fxX(prev.x),fxY(prev.y),fxX(pp.x),fxY(pp.y),9*u)});
+          fxRing(pp.x,pp.y,sk.c,42,{w:3,flat:.72,life:560,delay:i*70}); prev=pp; });
+        for(let i=0;i<N(26);i++) fxAdd({t:"glow",x:fxX(cx+fxRnd(-34,34)),y:fxY(cy+fxRnd(-14,14)),
+          vy:fxRnd(-70,-24)*u,r:fxRnd(10,26)*u,c:"#4a2a7a",life:fxRnd(680,1050),grow:true,a:.62,delay:Math.random()*260});
+      }
+      else if(F==="holysword"||F==="genesis"){
+        const gen=F==="genesis";
+        fxAdd({t:"beam",x:fxX(cx),y:fxY(cy+16),w:gen?34:24,h:(gen?520:460)*u,c:"#ffe98a",life:900});
+        fxAdd({t:"slashbeam",x:fxX(cx),y:fxY(cy-2),len:(gen?430:380)*u,w:gen?20:15,rot:Math.PI/2,c:sk.c,life:760});
+        for(let i=0;i<(gen?9:5);i++) fxAdd({t:"beam",x:fxX(cx-36+i*9),y:fxY(cy+16),w:fxRnd(8,15),
+          h:fxRnd(320,470)*u,c:gen?"#c8ffd8":"#ffe98a",life:860,delay:i*48});
+        fxRing(cx,cy+15,"#ffe98a",gen?196:164,{w:6,life:880});
+        fxRing(cx,cy+15,gen?"#8affc1":"#ffffff",gen?140:112,{w:3.4,life:720,delay:140});
+        for(let i=0;i<N(gen?40:26);i++) fxAdd({t:"petal",x:fxX(cx+fxRnd(-42,42)),y:fxY(cy-fxRnd(16,36)),
+          vy:fxRnd(46,104)*u,w:fxRnd(2.2,4),rot:fxRnd(0,6),ph:fxRnd(0,6),
+          c:Math.random()<.5?"#ffffff":(gen?"#b8ffc8":"#ffe98a"),life:fxRnd(950,1450),delay:Math.random()*340});
+      }
+      else if(F==="mirror"){
+        [-1,1].forEach(side=>{ const gx=cx+side*17;
+          fxAdd({t:"glow",x:fxX(gx),y:fxY(cy),r:56*u,c:sk.c,life:680,grow:true,a:.75});
+          fxAdd({t:"arc",x:fxX(gx),y:fxY(cy),r:82*u,w:5,a0:side>0?-2.7:-.45,sweep:side*3.4,flat:.8,c:sk.c,life:600});
+          fxAdd({t:"slashbeam",x:fxX(gx),y:fxY(cy),len:210*u,w:11,rot:side*.72,c:"#ffffff",life:540,delay:90});
+          for(let i=0;i<N(14);i++) fxAdd({t:"shard",x:fxX(gx+fxRnd(-12,12)),y:fxY(cy+fxRnd(-14,12)),
+            vx:side*fxRnd(40,130)*u,vy:fxRnd(-90,30)*u,gy:220*u,w:fxRnd(2.5,5),h:fxRnd(10,24),
+            rot:fxRnd(0,6),vr:fxRnd(-6,6),c:"#dff8ff",life:fxRnd(620,980),delay:Math.random()*220}); });
+        fxRing(cx,cy+14,sk.c,158,{w:5,life:760});
+      }
+      else if(F==="rift"){
+        fxAdd({t:"glow",x:fxX(cx),y:fxY(cy),r:84*u,c:"#3a1450",life:840,grow:true,a:.9});
+        fxAdd({t:"rune",x:fxX(cx),y:fxY(cy+6),r:118*u,c:sk.c,life:880,spin:face*2.6});
+        [-19,0,19].forEach((dx,i)=>{ fxAdd({t:"slashbeam",x:fxX(cx+dx),y:fxY(cy),len:250*u,w:13,
+            rot:-.78+i*.78,c:i===1?"#ffffff":sk.c,life:560,delay:i*105});
+          fxAdd({t:"arc",x:fxX(cx+dx),y:fxY(cy),r:76*u,w:4.4,a0:-2.8,sweep:3.6,flat:.8,c:sk.c,life:580,delay:i*105}); });
+        fxRing(cx,cy+14,sk.c,172,{w:5.5,life:800});
+      }
+      else if(F==="galaxy"){
+        const pts=targets.slice(0,8).map(m=>mobsW[+m.dataset.i]).filter(Boolean).map(mw=>screenPos(mw.x,mw.y));
+        while(pts.length<9) pts.push({x:cx+fxRnd(-40,40),y:cy+fxRnd(-8,15)});
+        pts.forEach((pp,i)=>{ const delay=i*82,sx=pp.x+fxRnd(18,30),sy=pp.y-fxRnd(50,66);
+          fxAdd({t:"spark",x:fxX(sx),y:fxY(sy),vx:(pp.x-sx)/100*FXC.W/.42,vy:(pp.y-sy)/100*FXC.H/.42,
+            gy:0,w:5.6,c:"#b8ccff",life:440,delay});
+          fxAdd({t:"glow",x:fxX(sx),y:fxY(sy),vx:(pp.x-sx)/100*FXC.W/.42,vy:(pp.y-sy)/100*FXC.H/.42,
+            r:34*u,c:sk.c,life:440,delay});
+          fxRing(pp.x,pp.y+4,sk.c,72,{w:4.2,life:580,delay:delay+400});
+          fxBurst(pp.x,pp.y,sk.c,16,290,{delay:delay+400,up:54}); });
+        for(let i=0;i<N(42);i++) fxAdd({t:"glow",x:fxX(cx+fxRnd(-48,48)),y:fxY(cy-fxRnd(6,40)),
+          vy:fxRnd(24,70)*u,r:fxRnd(5,14)*u,c:Math.random()<.5?"#ffffff":sk.c,
+          life:fxRnd(900,1400),delay:Math.random()*380});
+      }
+      else if(F==="voidjudge"){
+        fxAdd({t:"glow",x:fxX(cx),y:fxY(cy),r:104*u,c:"#2a0a45",life:920,grow:true,a:.92});
+        fxAdd({t:"slashbeam",x:fxX(cx),y:fxY(cy),len:590*u,w:26,rot:.72,c:sk.c,life:720});
+        fxAdd({t:"slashbeam",x:fxX(cx),y:fxY(cy),len:590*u,w:26,rot:-.72,c:sk.c,life:720,delay:140});
+        fxAdd({t:"slashbeam",x:fxX(cx),y:fxY(cy),len:450*u,w:13,rot:.72,c:"#e3ccff",life:640,delay:280});
+        fxAdd({t:"slashbeam",x:fxX(cx),y:fxY(cy),len:450*u,w:13,rot:-.72,c:"#e3ccff",life:640,delay:380});
+        fxAdd({t:"rune",x:fxX(cx),y:fxY(cy+13),r:132*u,c:sk.c,life:940,spin:-face*2.0});
+        fxRing(cx,cy+15,sk.c,202,{w:7,life:900});
+        fxBurst(cx,cy,sk.c,42,450,{up:36});
+      }
+      else if(F==="ninelives"){
+        for(let i=0;i<9;i++){ const dx=(i%3-1)*17, dy=(Math.floor(i/3)-1)*7;
+          fxAdd({t:"arc",x:fxX(cx+dx),y:fxY(cy+dy),r:(72+i*7)*u,w:5.2-i*.28,
+            a0:-2.8+(i%3)*.5,sweep:(i%2?-1:1)*3.6,flat:.8,c:i%3?"#ffd24b":sk.c,life:620,delay:i*88});
+          fxAdd({t:"slashbeam",x:fxX(cx+dx),y:fxY(cy+dy),len:(215+i*14)*u,w:11,
+            rot:-.85+i*.21,c:i%2?"#ffffff":sk.c,life:540,delay:i*88+40}); }
+        fxAdd({t:"rune",x:fxX(cx),y:fxY(cy+13),r:138*u,c:sk.c,life:980,spin:face*2.4});
+        fxRing(cx,cy+15,sk.c,198,{w:6.5,life:900});
+        fxBurst(cx,cy,"#ffd24b",36,430,{delay:420,up:34});
       }
       fxBurst(cx,cy,sk.c,Math.round(20*gs),330*gs,{up:26});
     }
@@ -2742,6 +2993,25 @@ const dungeonGame = {
       rafId=requestAnimationFrame(worldLoop);
     }
     function startWorldLoop(){ if(!rafId && alive && tab==="battle") rafId=requestAnimationFrame(worldLoop); }
+    function skillSideEffect(sk,mwTargets,base,showFx){
+      const F=sk.fx, now=Date.now(), maxHp=statsOf(st).hp;
+      const healPct={holy:.18,chain:.08,holysword:.12,mirror:.06,phoenix:.15,genesis:.25,ninelives:.10}[F]||0;
+      if(healPct){ playerHp=Math.min(maxHp,(playerHp==null?maxHp:playerHp)+maxHp*healPct);
+        if(showFx) spawnFx("💚 +"+fmt(Math.round(maxHp*healPct)),"dgDmg heal",50,26); }
+      const slowMs={frost:2600,quake:2000,vine:2800,roar:2200,sand:2400,splash:2600,icefield:3400,stormcloud:2600,swamp:3000,blackhole:2000}[F]||0;
+      if(slowMs) mobSlowUntil=now+slowMs;
+      const pull={tornado:.45,magnet:.55,blackhole:.65}[F]||0;
+      if(pull && !isBossStage(st.stage)) mobsW.forEach(m=>{ if(m.dead||m.boss)return;
+        m.x+=(player.x-m.x)*pull; m.y+=(player.y-m.y)*pull; });
+      if(F==="bubble" && !isBossStage(st.stage)) mwTargets.forEach(mw=>{ if(!mw||mw.dead||mw.boss)return;
+        const dx=mw.x-player.x, dy=mw.y-player.y, d=Math.hypot(dx,dy)||1;
+        mw.x=Math.max(70,Math.min(WORLD_W-70,mw.x+dx/d*130));
+        mw.y=Math.max(578,Math.min(WORLD_H-70,mw.y+dy/d*130)); });
+      const dotIcon={fire:"🔥",poison:"☠️",sakura:"🌸",bee:"🐝",magma:"🌋",swamp:"🟢",rose:"🌹"}[F];
+      if(dotIcon && showFx) mwTargets.forEach(mw=>{ if(!mw)return;
+        [420,900].forEach(ms=>later(()=>{ if(mw.dead)return; const pp=screenPos(mw.x,mw.y);
+          spawnFx(dotIcon+"-"+fmt(Math.round(base*.15)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
+    }
     function doHit(manual){
       if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim) return; // 選關背景照常自動攻擊/放技能
       const D=dom(), stage=D.stage, cat=D.cat;
@@ -2797,19 +3067,10 @@ const dungeonGame = {
           }
         });
         if(skill||ult){
-          // 技能特效重製：Canvas 粒子引擎，12 招各有專屬編排（skillFxCast）
+          // 技能特效重製：Canvas 粒子引擎，36 招各有專屬編排（skillFxCast）
           skillSfx(sk); // 依屬性專屬音效
           skillFxCast(sk,targets);
-          if(sk.fx==="holy"){ const maxHp=statsOf(st).hp;
-            playerHp=Math.min(maxHp,(playerHp==null?maxHp:playerHp)+maxHp*.18);
-            spawnFx("💚 +"+fmt(Math.round(maxHp*.18)),"dgDmg heal",50,26); }
-          if(sk.fx==="frost"||sk.fx==="quake") mobSlowUntil=Date.now()+(sk.fx==="frost"?2600:2000);
-          if(sk.fx==="tornado" && !isBossStage(st.stage)) mobsW.forEach(m=>{ if(m.dead||m.boss)return;
-            m.x+=(player.x-m.x)*.45; m.y+=(player.y-m.y)*.45; }); // 吸過來絞殺（BOSS 站定不被吸）
-          if(sk.fx==="fire"||sk.fx==="poison") targets.forEach(m=>{ // 燃燒/中毒：兩段持續傷害字
-            const mw=mobsW[+m.dataset.i];
-            [420,900].forEach((ms,ti)=>later(()=>{ if(mw.dead)return; const pp=screenPos(mw.x,mw.y);
-              spawnFx((sk.fx==="fire"?"🔥":"☠️")+"-"+fmt(Math.round(base*.15)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
+          skillSideEffect(sk,targets.map(m=>mobsW[+m.dataset.i]),base,true); // 回血/變慢/吸怪/擊退/持續傷害（BOSS 站定不被吸推）
           const bar=dom().skillCdI.map(i=>i.parentElement).filter(Boolean); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
@@ -2883,12 +3144,7 @@ const dungeonGame = {
           if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關
           else if(!mobsW.some(m=>!m.dead)) scheduleNextWave(300); }
       });
-      if(skill){
-        if(sk.fx==="holy") playerHp=Math.min(maxHp,playerHp+maxHp*.18);
-        if(sk.fx==="frost"||sk.fx==="quake") mobSlowUntil=now+(sk.fx==="frost"?2600:2000);
-        if(sk.fx==="tornado" && !isBossStage(st.stage)) mobsW.forEach(m=>{ if(m.dead||m.boss)return;
-          m.x+=(player.x-m.x)*.45; m.y+=(player.y-m.y)*.45; });
-      }
+      if(skill) skillSideEffect(sk,targets,base,false); // 背景戰鬥同效果（不播特效字）
       if(killedAny || targets.length) paintHudGain(); // 其他介面數字即時跳
     }
 
