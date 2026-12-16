@@ -110,5 +110,23 @@
       }
       window.addEventListener('error', lcFailed, true);
     </script>
+    <style>
+      /* 喵喵小窩：移除分享/明信片/小鎮資料/新內容/咖啡/GitHub 介面項目 */
+      .lc-github,.lc-coffee,.lc-whatsnew,.lc-stats{display:none!important}
+    </style>
+    <script>
+      (function(){
+        var labels=['分享連結','明信片','小鎮資料','新內容','請我喝杯咖啡','在 GitHub 上開源',
+          'Share link','Postcard','Town stats',"What's new",'What’s new','Buy me a coffee','Open source on GitHub'];
+        function clean(){
+          document.querySelectorAll('.lc-menu-item').forEach(function(el){
+            var t=(el.innerText||'').trim();
+            for(var i=0;i<labels.length;i++){ if(t===labels[i]||t.indexOf(labels[i]+'：')===0||t.indexOf(labels[i]+':')===0){ el.style.display='none'; break; } }
+          });
+        }
+        new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});
+        document.addEventListener('DOMContentLoaded',clean);
+      })();
+    </script>
   </body>
 </html>
