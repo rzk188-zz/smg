@@ -244,7 +244,7 @@ begin
       v_st := jsonb_set(v_st, '{loot}', to_jsonb(coalesce((v_st->>'loot')::int,0) + 1));
       v_salvage_gold := round((3 + (it->>'ilvl')::int*1.6) * salvage_mult[(it->>'rar')::int+1])::int;
       if (v_auto >= 0 and (it->>'rar')::int <= v_auto)
-         or jsonb_array_length(coalesce(v_st->'inv','[]'::jsonb)) >= 60 then
+         or jsonb_array_length(coalesce(v_st->'inv','[]'::jsonb)) >= 90 then
         v_autogold := v_autogold + v_salvage_gold;
         v_st := jsonb_set(v_st, '{salvage}', to_jsonb(coalesce((v_st->>'salvage')::int,0) + 1));
       else

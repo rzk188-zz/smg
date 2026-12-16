@@ -9,7 +9,7 @@
 const LV_MAX = 100;                // 滿級 100（舊60），打怪經驗升級；已滿60老玩家經驗保留直接繼續升
 const STAGE_MAX = 3000;            // 關卡上限 3000，破完停在3000不無限輪迴
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
-const INV_MAX = 60;
+const INV_MAX = 90;                // 背包上限 90（舊60常滿，掉落被默默分解像沒掉；伺服器 SQL185 同步）
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
 // 稀有度倍率拉開：普通武器傷害太高（舊普通1.0、魔法1.18，隨機±15%時普通甚至贏魔法）。
 // 新倍率普通0.70/魔法1.0/稀有1.45/傳奇2.0/神話2.45，每階差約40%＋詞綴條數差，
@@ -432,6 +432,7 @@ function norm(st){
     kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0),
     equip, inv:inv.slice(0,INV_MAX),
     autoSalvage:Math.max(-1,Math.min(3, st.autoSalvage==null?-1:st.autoSalvage|0)), // -1 不自動分解，0..3 分解該稀有度以下
+    dropPity:Math.max(0,Math.min(999, st.dropPity|0)), // 距上次真實擊殺掉落的擊殺數（40隻保底掉一件）
     lastSettle:Math.max(0,+st.lastSettle||0), ops:Array.isArray(st.ops)?st.ops.slice(-24):[],
     log:Array.isArray(st.log)?st.log.slice(0,12).map(x=>String(x).replaceAll("套裝","神話")):[] }; // 舊存檔/伺服器日誌的「套裝」一律顯示神話
 }
@@ -633,6 +634,41 @@ const dungeonGame = {
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
     let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
+    // 真實擊殺即時掉落：每隻獨立 4% 判定、40 隻保底一件，掉到立刻入包＋提示，不等時間結算。
+    // 舊版只靠結算估算擊殺掉落：高關卡結算擊殺常=0（15秒結算、每隻估16秒），lastSettle 又一直往前推，永遠不掉。
+    let killsSinceDrop=null, pendingDrops=[], dropFlushTimer=null, realDropsSinceSettle=0;
+    function onRealKill(x,y){
+      if(killsSinceDrop==null) killsSinceDrop=st.dropPity|0;
+      killsSinceDrop++;
+      if(Math.random()>=.04 && killsSinceDrop<40) return;
+      killsSinceDrop=0;
+      const it=rollItem(st); pendingDrops.push(it);
+      if(tab==="battle" && x!=null) spawnFx(`🗡️ 掉落 ${RAR[it.rar].n}「${itemName(it)}」`,"dgSkillTxt",50,18);
+      if(!dropFlushTimer) dropFlushTimer=setTimeout(flushDrops,700);
+    }
+    function flushDrops(){
+      dropFlushTimer=null;
+      if(!pendingDrops.length) return;
+      const batch=pendingDrops; pendingDrops=[];
+      const pity=killsSinceDrop|0;
+      mutate(cur=>{ const got=[]; let salvagedGold=0, salvagedN=0, fullN=0;
+        batch.forEach(it=>{ cur.loot++;
+          const dk=dexItemKey(it); cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
+          if(cur.autoSalvage>=0 && it.rar<=cur.autoSalvage){ salvagedGold+=salvageGold(it); cur.salvage++; salvagedN++; }
+          else if(cur.inv.length>=INV_MAX){ salvagedGold+=salvageGold(it); cur.salvage++; fullN++; }
+          else { cur.inv.push(it); got.push(it); } });
+        cur.gold+=salvagedGold; cur.dropPity=pity;
+        realDropsSinceSettle+=got.length;
+        const best=(got.length?got:batch).slice().sort((a,b)=>b.rar-a.rar)[0];
+        if(best) cur.log=[`${best.rar>=3?"✨":"🗡️"} 掉落 ${RAR[best.rar].n}「${itemName(best)}」（裝備等級 ${best.ilvl}）${fullN?"・背包滿自動分解":""}`].concat(cur.log).slice(0,12);
+        setTimeout(()=>{ if(!alive) return;
+          if(got.length){ const b=got.slice().sort((a,b)=>b.rar-a.rar)[0];
+            ctx.toast(`🗡️ 掉落 ${RAR[b.rar].n}「${itemName(b)}」（裝備等級 ${b.ilvl}）已放進背包 🎒`); dgUi("coin"); }
+          else if(fullN) ctx.toast(`🎒 背包滿了（${INV_MAX}/${INV_MAX}），掉落自動分解 +${fmtGold(salvagedGold)} 金，先分解弱裝清空間`);
+          else if(salvagedN) ctx.toast(`🗡️ 掉落裝備已依自動分解設定分解 +${fmtGold(salvagedGold)} 金`);
+        },0);
+      }, null, {soft:true});
+    }
     let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0, profileOpen=false, profileView="info", profileTab="title", profileRar="rare", profileFramePick=null; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     let towerScrollTop=null, towerCenterNext=false, pendingStageAnim=null, quotaDeferred=false; // 選關期間：保留塔樓捲動、進關/傳送延後到關閉選關才播，畫面不跳
     // 單人遊玩：進度分開不共用（每人自己的 dungeon:uid），不要雙人/多人一起同關
@@ -2564,6 +2600,7 @@ const dungeonGame = {
           const f=m.querySelector("i"); if(f)setBar(f,mobHp[i]/(stageMonHp(st.stage)));
           if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true; mw.dead=true;
             { const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100); }
+            onRealKill(x,y); // 真實擊殺即時 4% 掉裝備入包
             paintHudGain(); // 擊殺數/金幣/經驗跟真實死亡同步跳
             if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關，不等估算
             for(let k=0;k<6;k++) spawnFx(["✨","💀","⭐","🪙"][k%4],"dgParticle p"+k,x,y);
@@ -2656,7 +2693,7 @@ const dungeonGame = {
         if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*skillCapOf(sk)))); // 背景戰鬥同上限
         mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg;
         if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
-          mw.dead=true; mw.gone=true;
+          mw.dead=true; mw.gone=true; onRealKill(); // 背景戰鬥真實擊殺也即時掉裝備
           const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100);
           if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關
           else if(!mobsW.some(m=>!m.dead)) scheduleNextWave(300); }
@@ -3025,6 +3062,7 @@ const dungeonGame = {
     async function settleRaw(reason){
       if(settling || !loaded) return; settling=true;
       const prevStage=st.stage;
+      const rdAtSettle=realDropsSinceSettle; realDropsSinceSettle=0; // 本期真實擊殺已即時掉的件數，結算掉落要扣掉避免重複
       const op = "dg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let done=null;
@@ -3103,21 +3141,15 @@ const dungeonGame = {
               cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; });
           }
         }
-        // 720關後掉裝備修復：掉落原本只靠時間結算擊殺，後期打太慢時結算擊殺=0、真實打死也不掉。
-        // 真實擊殺超過結算擊殺的差額，照4%補掉裝備（戰鬥/背景都算，離線結算擊殺已涵蓋不重複）。
-        const realExtra = done ? Math.max(0, pendKills - (done.kills|0)) : 0;
-        if(realExtra>0){
-          const expectD = realExtra*.04;
-          let nd = Math.floor(expectD) + (Math.random() < expectD%1 ? 1 : 0);
-          if(nd>0){ nd=Math.min(nd,12);
-            await mutateRaw(cur=>{ const got=[];
-              for(let i=0;i<nd;i++){ const it=rollItem(cur); got.push(it); cur.loot++;
-                const dk=dexItemKey(it); cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
-                if((cur.autoSalvage>=0 && it.rar<=cur.autoSalvage) || cur.inv.length>=INV_MAX){ cur.gold+=salvageGold(it); cur.salvage++; }
-                else cur.inv.push(it); }
-              const best=got.slice().sort((a,b)=>b.rar-a.rar)[0];
-              if(best) cur.log=[`${best.rar>=3?"✨":"🗡️"} 掉落 ${RAR[best.rar].n}「${itemName(best)}」（裝備等級 ${best.ilvl}）`].concat(cur.log).slice(0,12);
-            }, null, {soft:true}); }
+        // 掉落去重：真實擊殺已即時 4% 掉裝備入包；時間結算（伺服器/前端）對同一段時間也會估算掉落，
+        // 把結算多給的同件數（取稀有度最低的）移除，避免線上雙倍掉。離線結算沒有真實擊殺、不受影響。
+        // 舊伺服器未部署 update_185 也一樣：前端掉落走 CAS 排隊寫入，結算後不會被舊公式洗掉。
+        if(rdAtSettle>0 && done && done.items && done.items.length){
+          const dupIds=done.items.map(normItem).filter(Boolean)
+            .sort((a,b)=>a.rar-b.rar).slice(0,rdAtSettle).map(it=>it.id);
+          if(dupIds.length) await mutateRaw(cur=>{
+            cur.inv=cur.inv.filter(it=>!dupIds.includes(it.id));
+          }, null, {soft:true});
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; pendGold=0; pendExp=0; pendKills=0; renderSoft();
@@ -3390,7 +3422,7 @@ const dungeonGame = {
       timers.forEach(clearTimeout); timers.clear();
       ivs.forEach(clearInterval); ivs.clear();
       off&&off();
-      cleanup&&cleanup(); settle("leave");
+      cleanup&&cleanup(); flushDrops(); settle("leave");
       if(dgAC){ try{ dgAC.close(); }catch(e){} dgAC=null; dgMaster=null; dgWet=null; dgNoise={}; } };
     dungeonGame._stop=stop;
     return stop;
