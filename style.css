@@ -2550,7 +2550,7 @@ input,textarea,[contenteditable]{user-select:text;-webkit-user-select:text}
 .gsPad button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}.gsPad button.ok{background:var(--pink);color:var(--onPink);font-size:18px}
 .gsBtns{display:flex;gap:8px;justify-content:center}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-body:not(.admin) #nav [data-go=games],body:not(.admin) #nav [data-go=nest]{display:none!important} /* 小窩主頁按鈕在遊戲左側（負責人畫面：後台｜小窩主頁｜遊戲） */
+body:not(.admin) #nav [data-go=home]{display:none!important} /* 主頁在遊戲左側；後台只給負責人（後台｜主頁｜遊戲｜聊天｜設定） */
 #nav button{white-space:nowrap}
 body.admin #nav button{font-size:12.5px;gap:3px;padding:5px 2px}
 body.admin #nav .ni svg{width:19px;height:19px}
@@ -7316,6 +7316,14 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgAngelP{transform-box:fill-box;transform-origin:center;opacity:1;filter:drop-shadow(0 0 5px #8fd8ff) drop-shadow(0 0 10px #dff4ff);animation:dgAngelParticle 2.2s ease-in-out infinite}
 .dgAngelStar{filter:drop-shadow(0 0 6px #bfe9ff) drop-shadow(0 0 12px #7fd0ff)}
 @keyframes dgAngelParticle{0%,100%{transform:translateY(3px) scale(.75) rotate(0deg);opacity:.55}45%{transform:translateY(-4px) scale(1.35) rotate(28deg);opacity:1}72%{transform:translateY(-1px) scale(1.05) rotate(12deg);opacity:.9}}
+/* 天使聖爪流動特效：光帶沿劍身流動＋粒子沿軌道流動（不是原地閃爍） */
+.dgAngelFlow{fill:none;stroke-linecap:round;pointer-events:none;filter:drop-shadow(0 0 5px #8fd8ff) drop-shadow(0 0 11px #dff4ff)}
+.dgAngelFlow.f1{stroke:#ffffff;stroke-width:2;stroke-dasharray:11 15;animation:dgAngelFlowDash 1.15s linear infinite}
+.dgAngelFlow.f2{stroke:#7fd0ff;stroke-width:2.8;opacity:.65;stroke-dasharray:8 20;animation:dgAngelFlowDash 1.7s linear infinite reverse}
+.dgAngelFlow.f3{stroke:#bfe9ff;stroke-width:1.5;opacity:.85;stroke-dasharray:5 13;animation:dgAngelFlowDash .85s linear infinite}
+@keyframes dgAngelFlowDash{to{stroke-dashoffset:-52}}
+.dgAngelStream{pointer-events:none;filter:drop-shadow(0 0 6px #8fd8ff) drop-shadow(0 0 12px #dff4ff)}
+@media (prefers-reduced-motion:reduce){.dgAngelFlow,.dgAngelStream{animation:none}}
 .dgWeapon.angelclaw{filter:drop-shadow(0 0 10px #a8dcff) drop-shadow(0 0 22px rgba(127,208,255,.75)) drop-shadow(0 5px 4px rgba(0,0,0,.5))}
 @media (prefers-reduced-motion:reduce){.dgAngelP{animation:none;opacity:.9}}
 .dgSkinLimiteds{display:grid;gap:8px;margin-bottom:8px}

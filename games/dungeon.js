@@ -1052,7 +1052,14 @@ const dungeonGame = {
       const stars=[[10,34,8],[90,24,9.5],[94,56,7.5],[72,92,8.5],[22,84,7],[4,58,6.5],[50,0,7],[30,18,5.5],[82,74,6]];
       const dot=(d,i)=>`<circle class="dgAngelP" cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${cols[i%3]}" style="animation-delay:${(-i*.37).toFixed(2)}s;animation-duration:${(2.4+(i%4)*.35).toFixed(2)}s"/>`;
       const star=(d,i)=>{const[x,y,r]=d;return `<path class="dgAngelP dgAngelStar" d="M${x} ${y-r} Q${x+r*.18} ${y-r*.18} ${x+r} ${y} Q${x+r*.18} ${y+r*.18} ${x} ${y+r} Q${x-r*.18} ${y+r*.18} ${x-r} ${y} Q${x-r*.18} ${y-r*.18} ${x} ${y-r}Z" fill="${cols[(i+1)%3]}" style="animation-delay:${(-i*.53).toFixed(2)}s;animation-duration:${(2.8+(i%3)*.4).toFixed(2)}s"/>`;};
-      return `<g class="dgAngelParticles" aria-hidden="true">${dots.map(dot).join("")}${stars.map(star).join("")}</g><image href="${ANGELCLAW_IMG}" x="7" y="0" width="86" height="100" preserveAspectRatio="xMidYMid meet"/><g class="dgAngelParticles" aria-hidden="true">${dots.slice(0,8).map((d,i)=>dot([Math.min(97,d[0]+5),Math.max(3,d[1]-4),Math.max(1.6,d[2]*.75)],i+7)).join("")}${stars.slice(0,4).map((d,i)=>star([Math.max(3,d[0]-6),Math.min(96,d[1]+7),d[2]*.72],i+5)).join("")}</g>`;
+      // 流動特效：光帶沿劍身/環繞軌道持續流動（dashoffset）＋粒子沿軌道移動（animateMotion），不是原地閃爍
+      const orbit="M6 64 C10 26 38 4 66 8 C90 12 100 34 94 58 C88 84 62 100 36 94 C14 89 3 82 6 64 Z";
+      const bladeFlow="M14 88 C30 62 52 38 86 10";
+      const stream=(path,dur,begin,r,col)=>`<circle class="dgAngelStream" r="${r}" fill="${col}"><animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${path}"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></circle>`;
+      const streams=[0,1,2,3,4,5].map(i=>stream(orbit,3.2,(-i*.53).toFixed(2),i%2?2.2:3.1,cols[i%3])).join("")
+        +[0,1,2,3].map(i=>stream(bladeFlow,1.7,(-i*.42).toFixed(2),i%2?1.9:2.7,cols[(i+1)%3])).join("");
+      const flows=`<path class="dgAngelFlow f2" d="${orbit}"/><path class="dgAngelFlow f1" d="${bladeFlow}"/><path class="dgAngelFlow f3" d="M10 78 C34 88 72 82 94 44"/>`;
+      return `<g aria-hidden="true">${flows}${streams}</g><image href="${ANGELCLAW_IMG}" x="7" y="0" width="86" height="100" preserveAspectRatio="xMidYMid meet"/><g aria-hidden="true"><path class="dgAngelFlow f1" d="M20 92 C40 66 62 42 90 20"/>${[0,1,2].map(i=>stream(bladeFlow,1.7,(-.21-i*.42).toFixed(2),2.3,cols[i%3])).join("")}${stars.slice(0,3).map(star).join("")}</g>`;
     }
     function weaponSvg(it, skinOpt){
       const skin = skinOpt || weaponSkinOf(st);
