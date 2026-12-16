@@ -1818,19 +1818,19 @@ const dungeonGame = {
             <div><small>金幣</small><b data-rt="gold">🪙 ${fmtGold(st.gold)}</b></div>
             <div><small>背包</small><b data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</b></div>
           </div>
-          <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN} 件可換）`:""}</button>
-            <label class="dgAutoLab">自動分解（背包＋新掉落）<select id="dgAuto">
+          <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN}）`:""}</button>
+            <label class="dgAutoLab">自動分解<select id="dgAuto">
               <option value="-1" ${st.autoSalvage<0?"selected":""}>關閉</option>
               ${[0,1,2,3].map(i=>`<option value="${i}" ${st.autoSalvage===i?"selected":""}>${RAR[i].n}以下</option>`).join("")}
             </select></label></div>
-          <h4 class="dgH">🐾 ${esc(myName())} 身上穿的（點部位看背包同部位）</h4>
+          <h4 class="dgH">🐾 ${esc(myName())} 身上穿的</h4>
           <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
             return `<button class="dgWorn ${it?"rar"+it.rar:""} ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
               ${it?itemIconHtml(it,"dgWornIcon"):`<span class="dgWornIcon">${sl.icon}</span>`}<small>${sl.n}</small>
-              ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}${enhOf(it)?` +${enhOf(it)}`:""}・戰力 ${fmt(itemPower(it))}</em>`
+              ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}${enhOf(it)?` +${enhOf(it)}`:""}</em><em>戰力 ${fmt(itemPower(it))}</em>`
                   :`<b class="dgWornEmpty">還沒裝備</b><em>去背包挑一件</em>`}</button>`; }).join("")}</div>
-          ${equipFilter!=="all"&&st.equip[equipFilter]?`<p class="dgHint">目前穿著（強化不管等級、沒上限，每次傷害/屬性提升、越強化越貴）：</p>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
-          ${equipFilter!=="weapon"&&st.equip.weapon?`<p class="dgHint">🗡️ 所有裝備都可強化（不管等級、沒上限；只加傷害/屬性、不改裝備等級，越強化越貴）；目前武器：</p>${itemHtml(st.equip.weapon,{actions:true})}`:""}
+          ${equipFilter!=="all"&&st.equip[equipFilter]?`<h4 class="dgH">目前穿著</h4>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
+          ${equipFilter!=="weapon"&&st.equip.weapon?`<h4 class="dgH">🗡️ 目前武器</h4>${itemHtml(st.equip.weapon,{actions:true})}`:""}
           <h4 class="dgH">🎒 背包</h4>
           <div class="dgFilterRow">
             <button data-slotfilter="all" class="${equipFilter==="all"?"on":""}">全部 ${st.inv.length}</button>
@@ -1844,7 +1844,7 @@ const dungeonGame = {
             </select></label>
             <button id="dgStronger" class="${equipStronger?"on":""}">▲ 只看比身上強</button>
           </div>
-          <p class="dgHint dgEquipCount">顯示 ${inv.length} 件${equipFilter!=="all"?"（"+SLOT_BY[equipFilter].n+"）":""}，▲▼ 是和身上同部位比戰力。</p>
+          <p class="dgHint dgEquipCount">顯示 ${inv.length} 件${equipFilter!=="all"?"（"+SLOT_BY[equipFilter].n+"）":""}</p>
           ${inv.length?inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true})).join("")
             :`<p class="dgHint">${st.inv.length?"這個篩選下沒有裝備，換個部位看看 🐾":"背包空空的，回去放置打怪就會掉裝備 🗡️"}</p>`}`;
       } else if(tab==="summon"){
@@ -1853,7 +1853,7 @@ const dungeonGame = {
         body = `<div class="dgSummon">
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
-            <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
+            <span>保底 <b>${st.summonPity}/30</b>・必出 S</span></div>
           <p class="dgHint">S 3%・A 17%・B 80%・30 抽保底 S<br>
             重複給碎片，集滿合成升級<br>
             召喚券：擊殺 150 隻 1 張・BOSS 2 張・任務・每日免費 1 抽</p>
@@ -1866,7 +1866,7 @@ const dungeonGame = {
             ${summonResult.map(r=>{const sk=SKILL_BY[r.k];return `<div class="dgSkillCard g${sk.g}" style="--skc:${sk.c}">
               <i>${sk.g}</i><span>${sk.icon}</span><b>${sk.n}</b><small>${r.isNew?"NEW! Lv.1":"🧩 碎片 +1（"+r.frag+"/"+r.cost+"）"}</small></div>`;}).join("")}
             </div><button class="dgWoodBtn" data-closesummon>確認</button></div>`:""}
-          <h4 class="dgH">🎒 我的技能（裝備換上場・碎片合成升級）</h4>
+          <h4 class="dgH">🎒 我的技能</h4>
           ${SKILL_POOL.map(sk=>{ const lv=skillLvOf(st,sk.k), eq=st.skillEq===sk.k,
               frag=skillFragOf(st,sk.k), cost=skillSynthCost(lv);
             return `<div class="dgSkillRow${lv?"":" locked"}" style="--skc:${sk.c}">
@@ -1881,28 +1881,28 @@ const dungeonGame = {
       } else if(tab==="skin"){
         const sk=weaponSkinOf(st), eq=st.equip.weapon;
         body=`<div class="dgSkin">
-          <div class="dgSkinSign"><b>🎨 武器外觀</b><small>只能變更目前裝備武器的光效，造型維持原武器</small></div>
+          <div class="dgSkinSign"><b>🎨 武器外觀</b></div>
           <div class="dgSkinPreview">
             <div class="dgSkinStage"><span class="dgSkinCat">${myFace()}</span>
               <span class="dgSkinWeapon${eq&&eq.rar===4&&sk.theme==="original"?" mythic":""}" style="--wgc:${skinGlow(eq)}">${weaponSvg(eq)}</span></div>
             <div class="dgSkinInfo"><small>目前外觀</small><b>${esc(skinName())}</b>
-              <p>${eq?`裝備武器：<span class="${eq.rar===4?"dgMythicTxt":""}" style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}<br>只能改這把裝備武器的光效配色，不能換成其他武器造型；背包與圖鑑維持原樣。`
-                :"還沒裝備武器，請先裝備武器，才能變更它的外觀。"}</p>
+              <p>${eq?`裝備武器：<span class="${eq.rar===4?"dgMythicTxt":""}" style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}`
+                :"還沒裝備武器"}</p>
               <button class="dgSkinReset" data-skinreset ${eq?"":"disabled"}>↩️ 恢復原本外觀</button></div>
           </div>
           <h4 class="dgH">✨ 裝備武器光效</h4>
           <div class="dgSkinThemes">
             ${WEAPON_THEMES.map(t=>`<button class="dgSkinTheme${sk.theme===t.k?" on":""}" data-skintheme="${t.k}" ${eq?"":"disabled"}>
               <span class="dgSkinThemeArt">${eq?weaponSvg(eq,{theme:t.k}):""}</span>
-              <i style="background:${t.glow||(eq?RAR[eq.rar].c:"#cfd3d8")}"></i><b>${t.n}</b><small>${t.desc}</small>
+              <i style="background:${t.glow||(eq?RAR[eq.rar].c:"#cfd3d8")}"></i><b>${t.n}</b>
               ${sk.theme===t.k?'<em>使用中</em>':""}</button>`).join("")}
           </div>
-          <div class="dgSkinSoon"><b>🔒 限定外觀</b><span>之後的限定光效也只會套用在目前裝備的武器上。</span></div>
+          <div class="dgSkinSoon"><b>🔒 限定外觀</b><span>敬請期待</span></div>
         </div>`;
       } else if(tab==="task"){
         const questSection=(title,scope,tasks,resetTxt)=>`
           <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">${title}</h4>
-          <p class="dgHint">${resetTxt}</p>
+          ${resetTxt?`<p class="dgHint">${resetTxt}</p>`:""}
           ${tasks.map(t=>{ const cur=questProgress(st,scope,t), done=cur>=t.goal,
               claimed=!!(st.quest[scope]&&st.quest[scope].claimed&&st.quest[scope].claimed[t.k]);
             return `<div class="dgTask"><div><b>${esc(t.n)}</b>
@@ -1910,7 +1910,7 @@ const dungeonGame = {
               <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
               <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
           </div>`;
-        body = questSection("📅 每日任務","day",DAILY_TASKS,"每天台灣時間 00:00 重置，獎勵金幣＋召喚券。")
+        body = questSection("📅 每日任務","day",DAILY_TASKS,"")
           + questSection("🗓️ 每週任務","week",WEEKLY_TASKS,"每週一台灣時間 00:00 重置，獎勵更豐厚。");
       } else if(tab==="dex"){
         const monDesc=["彎角獠牙，臉上有傷疤","豎耳利齒，荒原獵手","八腳多眼，毒牙滴液","裂紋頭骨，發光眼窩","龍角鱗片，口吐毒煙","膨脹蛇頸，蛇信嘶嘶"];
@@ -1936,8 +1936,8 @@ const dungeonGame = {
             ${SKILL_POOL.map(sk=>{const lv=skillLvOf(st,sk.k);return `<div class="dgDexCard skill${lv?"":" locked"}" style="--skc:${sk.c}">
               <i style="background:${gradeC[sk.g]}">${sk.g}</i><span class="dgDexIcon">${lv?sk.icon:"❔"}</span>
               <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・🧩碎片 ${skillFragOf(st,sk.k)}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`:""}
-          ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑（稀有度分開收集，撿過就記錄、分解也不消失）</h4>
-            <p class="dgHint">${RAR.map((r,i)=>`<span class="${i===4?"dgMythicTxt":""}" style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}（每種裝備五種稀有度各自一格）</p>
+          ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑</h4>
+            <p class="dgHint">${RAR.map((r,i)=>`<span class="${i===4?"dgMythicTxt":""}" style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}</p>
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
               const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
               return `<div class="dgDexCard equip rar${c.rar}${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
@@ -2009,7 +2009,7 @@ const dungeonGame = {
         : `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
           <p data-rt="lv">狩獵 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p></div>
-          <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span><small>金幣（訓練用）</small></div></div>
+          <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span></div></div>
         <div class="dgExp"><i data-rt="expbar" style="width:${expPct}%"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
         ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
       </div>`;

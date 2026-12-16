@@ -7344,3 +7344,153 @@ body.dgOn #fab,body.dgOn .stkFab{display:none!important}
   .dgItem.rar4 .dgItemMain b,.dgWorn.rar4 b,.dgDexCard.rar4:not(.locked) b,.dgWeaponTag.mythic,
   .dgItemIcon.weapon.mythic,.dgWornIcon.weapon.mythic,.dgDexWeapon.mythic{animation:none}
   .dgWeapon.mythic,.dgSkinWeapon.mythic{animation:none}}
+
+/* 喵喵地牢介面排版整理：統一間距、對齊與按鈕高度，避免文字擠壓重疊 */
+.dgWrap{padding:10px 10px 86px}
+.dgWrap.full{padding:0}
+.dgHead{align-items:center;padding:10px 12px;border-radius:14px}
+.dgHead h3{font-size:19px;line-height:1.2;white-space:nowrap}
+.dgHead p{margin-top:2px;font-size:12.5px}
+.dgGold{font-size:16px;line-height:1.2}
+.dgExp{min-height:36px;margin-top:8px;border-radius:10px}
+.dgExp>span{font-size:12px;line-height:1.35;padding:4px 8px}
+.dgH{margin:16px 2px 8px;font-size:15.5px;line-height:1.3}
+.dgHint{margin:8px 2px;line-height:1.55}
+.dgPanel{padding:12px;border-radius:14px}
+.dgSummonSign,.dgDexSign,.dgSkinSign{padding:10px 12px;margin-bottom:10px}
+.dgSummonSign b,.dgDexSign b,.dgSkinSign b{font-size:20px;line-height:1.25}
+.dgBottomNav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:5px 6px calc(5px + env(safe-area-inset-bottom))}
+.dgBottomNav button{min-width:0;padding:5px 0 4px;border-radius:10px;font-size:11.5px;line-height:1.15}
+.dgBottomNav button span{font-size:20px;line-height:1.1}
+.dgBottomNav button.on{background:rgba(255,176,32,.14)}
+/* 狩獵 HUD：左側資訊成卡、右側貨幣直排，關卡與波次分開不重疊 */
+.dgHudTop{padding:8px;gap:8px}
+.dgHudMe{align-items:flex-start;gap:7px;max-width:62%;background:rgba(10,18,20,.58);border:1px solid rgba(255,233,168,.28);border-radius:14px;padding:7px 9px 7px 7px;backdrop-filter:blur(3px)}
+.dgHudFace{flex:none;width:42px;height:42px;border-radius:10px}
+.dgHudFace svg{width:38px;height:38px}
+.dgHudMe>div{min-width:0}
+.dgHudMe b{font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dgHudExpTxt{display:block;font-size:10.5px;line-height:1.3;color:#ffe9a8}
+#dgHudExpTxt span{display:block;white-space:nowrap}
+#dgHudExpTxt span:first-child{display:inline;margin-right:5px;color:#fff}
+#dgHudExpTxt span:nth-child(2){display:inline}
+.dgHudExp{width:132px;max-width:100%;margin-top:4px}
+.dgHudPower{margin-top:5px;padding:2px 8px;font-size:11.5px}
+.dgHudHp{width:132px;max-width:100%;margin-top:5px}
+#dgHudHpTxt{display:block;margin-top:2px;font-size:10.5px;line-height:1.2}
+.dgHudCurr{flex:none;display:grid;gap:5px;justify-items:end}
+.dgHudCurr span{min-width:82px;text-align:center;padding:4px 8px;font-size:12px;line-height:1.2;background:rgba(10,18,20,.68)}
+.dgStagePillC{top:154px;max-width:94%;padding:5px 9px;font-size:12.5px;gap:6px}
+.dgStageBtnHint,.dgStageKill{padding:1px 7px;font-size:11.5px}
+.dgWaveTxt{top:190px;left:10px;padding:3px 11px;font-size:12px}
+.dgCatEl.center>small{display:inline-block;max-width:150px;padding:1px 8px;border-radius:999px;background:rgba(10,18,20,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.dgWeaponTag{max-width:170px;margin:2px auto 0;padding:1px 8px;border-radius:999px;background:rgba(10,18,20,.55);overflow:hidden;text-overflow:ellipsis}
+.dgSkillBar.hex{bottom:52px;padding:8px}
+.dgAutoRow{bottom:10px}
+.dgSkillBtn{min-width:154px;padding:9px 18px;text-align:center}
+/* 裝備 */
+.dgEquipTop{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+.dgEquipTop>div{min-width:0;padding:8px 5px;border-radius:12px}
+.dgEquipTop small{font-size:11px;line-height:1.2}
+.dgEquipTop b{display:block;margin-top:2px;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgEquipActions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.dgEquipActions #dgBest{min-height:52px;padding:8px 6px;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgAutoLab{gap:4px;font-size:11.5px;line-height:1.2}
+.dgAutoLab select{width:100%;min-height:34px;padding:7px 8px}
+.dgWornGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.dgWorn{min-height:112px;padding:8px 4px;align-content:start;border-radius:12px}
+.dgWornIcon{font-size:22px}
+.dgWornIcon.weapon{width:46px;height:46px}
+.dgWorn small{line-height:1.2}
+.dgWorn b{font-size:12px;line-height:1.25}
+.dgWorn em{font-size:10px;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dgFilterRow{gap:6px;padding:1px 1px 7px;scrollbar-width:none}
+.dgFilterRow::-webkit-scrollbar{display:none}
+.dgFilterRow button{padding:7px 11px;font-size:12px;line-height:1.2}
+.dgSortRow{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px}
+.dgSortRow label{min-width:0}
+.dgSortRow select{min-width:0;width:100%;min-height:38px}
+.dgSortRow #dgStronger{min-height:38px;padding:8px 4px;white-space:nowrap}
+.dgEquipCount{margin:7px 2px 2px;font-size:12.5px}
+.dgItem{padding:10px;margin-top:8px;border-radius:13px}
+.dgItemHd{gap:9px}
+.dgItemIcon.weapon{width:44px;height:44px}
+.dgItemMain b{font-size:14.5px;line-height:1.25}
+.dgItemHd small{font-size:11px;line-height:1.3}
+.dgItemBase{margin-top:7px;font-size:13px}
+.dgAffFold{margin-top:4px}
+.dgItemBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+.dgItemBtns button{min-height:40px;padding:8px 6px;font-size:12.5px;line-height:1.3;white-space:normal}
+.dgItemBtns button.primary{grid-column:1/-1}
+/* 外觀 */
+.dgSkinPreview{align-items:center;gap:11px;padding:11px;margin-bottom:2px}
+.dgSkinInfo{display:grid;align-content:center;justify-items:start;gap:3px}
+.dgSkinInfo>b{margin:0;font-size:19px;line-height:1.25}
+.dgSkinInfo p{margin:0 0 7px;font-size:12.5px;line-height:1.45}
+.dgSkinThemes{gap:7px;margin-bottom:10px}
+.dgSkinTheme{min-height:104px;padding:8px 3px 7px;display:grid;align-content:start;justify-items:center}
+.dgSkinThemeArt{width:50px;height:50px}
+.dgSkinTheme b{font-size:12.5px;line-height:1.25}
+.dgSkinSoon{justify-content:center;padding:10px 12px;margin-bottom:4px;text-align:center}
+/* 召喚 */
+.dgSummonTop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:7px;margin-bottom:8px}
+.dgSummonTop span{text-align:center;padding:6px 7px;font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgSummon .dgHint{margin:0 0 10px;padding:9px 11px;background:#241a2e;border:1px solid #453355;border-radius:12px;font-size:12.5px}
+.dgSummonBtns{gap:7px;margin:0 0 4px}
+.dgSummonBtn{min-height:64px;padding:10px 3px;font-size:15px;line-height:1.25}
+.dgSkillRow{display:grid;grid-template-columns:52px minmax(0,1fr) 92px;gap:9px;padding:10px;margin-top:8px;border-radius:13px}
+.dgSkillRow b{font-size:14.5px;line-height:1.3}
+.dgSkillRow small{display:block;font-size:11.5px;line-height:1.45}
+.dgSkillBtns{gap:6px}
+.dgSkillRow button{width:100%;min-height:36px;padding:7px 4px;font-size:12.5px;line-height:1.25;white-space:nowrap}
+/* 圖鑑與任務 */
+.dgDexFilter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:4px}
+.dgDexFilter button{padding:7px 3px;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgDexGrid{gap:7px;margin-bottom:10px}
+.dgDexCard{padding:8px 4px 7px;border-radius:12px}
+.dgDexCard b{font-size:12.5px}
+.dgDexCard small{font-size:10.5px}
+.dgTask{gap:9px;padding:10px;margin-top:8px;border-radius:12px}
+.dgTask b{font-size:14px;line-height:1.3}
+.dgTask small{line-height:1.4}
+.dgTask button{min-width:72px;min-height:38px;padding:8px 10px}
+.dgBar2{width:100%;max-width:none;margin-top:6px}
+/* 訓練與數值 */
+.dgTrain{margin-top:30px;padding:54px 11px 12px}
+.dgTrainGold{margin:0 0 8px auto;padding:5px 12px}
+.dgTrainMult{margin-bottom:9px}
+.dgTrainMult button{padding:9px 0;font-size:15px}
+.dgTrainRow{gap:9px;padding:9px;margin-top:8px}
+.dgTrainIcon{width:48px;height:48px;font-size:27px}
+.dgTrainTop b{font-size:15.5px}
+.dgTrainTop em{font-size:15px;white-space:nowrap}
+.dgTrainBtn{min-width:94px;min-height:52px;padding:8px 6px}
+.dgTrainHint{margin-top:10px;font-size:12.5px;line-height:1.55}
+.dgStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dgStats span{text-align:center;padding:6px 3px;font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 塔樓選關 */
+.dgTowerMask{padding:8px}
+.dgTowerSign{margin:12px 10px 0;padding:8px 4px}
+.dgTowerInfo{gap:7px;padding:8px 9px 0}
+.dgTowerReward{padding:7px 5px}
+.dgTowerDiff{margin:8px 9px 0;padding:7px 8px;font-size:12.5px;line-height:1.45}
+.dgTowerMons{padding:8px 10px 0}
+.dgTowerFoot{gap:8px;padding:10px;margin-top:8px}
+.dgTowerGo{min-height:52px;padding:10px 6px;font-size:16px}
+.dgTowerMax{width:82px;min-height:52px}
+@media (max-width:380px){
+ .dgHudCurr span{min-width:74px;font-size:11.5px}
+ .dgHudExp,.dgHudHp{width:118px}
+ .dgStagePillC{font-size:11.5px}
+ .dgSkillRow{grid-template-columns:48px minmax(0,1fr) 84px}
+ .dgStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.dgEquipTop b{font-size:13px;letter-spacing:-.2px}
+.dgWorn{min-height:124px}
+.dgSkinInfo>b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dgSummonTop{grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr)}
+.dgSummonTop span{font-size:12.5px}
+.dgDexFilter{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dgDexFilter button{grid-column:span 2}
+.dgDexFilter button:nth-child(4),.dgDexFilter button:nth-child(5){grid-column:span 3}
+.dgTrain{padding-top:62px}
