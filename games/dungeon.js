@@ -2217,6 +2217,12 @@ const dungeonGame = {
     }
     let waveNo=0, waveSpawning=false, wavePending=false, waveEpoch=0;
     let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
+    function healFullNextStage(){ // 到下一關自動回滿血量：血條與 HUD 立刻滿格
+      playerHp=null; // null=滿血，戰鬥迴圈會換算成目前最大生命（進關升級/換裝後也正確）
+      const D=dom(), maxHp=statsOf(st).hp;
+      setBar(D.hpBar,1); setBar(D.hudHpBar,1);
+      setTxt(D.hudHpTxt,`❤️ ${fmt(maxHp)}/${fmt(maxHp)}`);
+    }
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
     // 每關怪物數量依本關需求（普通關12~40隻、BOSS關只有BOSS一隻）達標就不再出現，殺完不刷新
     let capStage=0, stageSpawnCap=1, stageSpawned=0, stageVisualKills=0, baseStageKills=0, quotaBlocked=false, quotaAdvancing=false, bossRewardPaidStage=0;
@@ -2286,6 +2292,7 @@ const dungeonGame = {
       if(quotaAdvancing) return; // 其他介面持續戰鬥：打完照常進下一關
       quotaAdvancing=true; manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
       const from=st.stage;
+      healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
       showStageAnim(from,from+1,false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
       if(alive) await mutate(cur=>{ if(cur.stage!==from) return false;
         if(isBossStage(from) && bossRewardPaidStage!==from){ // BOSS真實打完直接給獎勵（戰鬥結算不再依時間推進）
@@ -3023,6 +3030,7 @@ const dungeonGame = {
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; pendGold=0; pendExp=0; pendKills=0; renderSoft();
+      if(st.stage>prevStage) healFullNextStage(); // 離線結算推進到下一關也自動回滿血量（退關/同關不回）
       if(st.stage!==prevStage){
         if(st.stage>lastAnimStage) showStageAnim(prevStage,st.stage,false); }
     }
