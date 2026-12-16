@@ -374,7 +374,7 @@ function dungeonView(st0: any) {
   return {
     lv: Math.min(200, Math.max(1, dgNum(st.lv, 200) || 1)), exp: dgNum(st.exp),
     gold: dgNum(st.gold), tickets: dgNum(st.tickets, 999999),
-    stage: Math.min(3000, Math.max(1, dgNum(st.stage) || 1)), maxStage: Math.min(3000, Math.max(1, dgNum(st.maxStage) || dgNum(st.stage) || 1)),
+    stage: Math.min(6000, Math.max(1, dgNum(st.stage) || 1)), maxStage: Math.min(6000, Math.max(1, dgNum(st.maxStage) || dgNum(st.stage) || 1)),
     stageKills: dgNum(st.stageKills), kills: dgNum(st.kills), loot: dgNum(st.loot),
     salvage: dgNum(st.salvage), summons: dgNum(st.summons), trainCount: dgNum(st.trainCount),
     summonPity: Math.min(99, dgNum(st.summonPity, 99)),
@@ -904,10 +904,10 @@ Deno.serve(async (req) => {
       setNum("exp"); setNum("gold"); setNum("tickets", 999999); setNum("stageKills");
       setNum("kills"); setNum("loot"); setNum("salvage"); setNum("summons"); setNum("trainCount");
       if (body.summonPity !== undefined) cur.summonPity = Math.min(99, dgNum(body.summonPity, 99));
-      if (body.stage !== undefined) cur.stage = Math.min(3000, Math.max(1, dgNum(body.stage) || 1));
-      if (body.maxStage !== undefined) cur.maxStage = Math.min(3000, Math.max(1, dgNum(body.maxStage) || 1));
-      cur.stage = Math.min(3000, Math.max(1, dgNum(cur.stage) || 1));
-      cur.maxStage = Math.min(3000, Math.max(cur.stage, dgNum(cur.maxStage) || cur.stage));
+      if (body.stage !== undefined) cur.stage = Math.min(6000, Math.max(1, dgNum(body.stage) || 1));
+      if (body.maxStage !== undefined) cur.maxStage = Math.min(6000, Math.max(1, dgNum(body.maxStage) || 1));
+      cur.stage = Math.min(6000, Math.max(1, dgNum(cur.stage) || 1));
+      cur.maxStage = Math.min(6000, Math.max(cur.stage, dgNum(cur.maxStage) || cur.stage));
       cur.zone = Math.max(1, Math.ceil(cur.stage / 20)); // 與遊戲 effOf 近似，進遊戲 norm 會重算
       if (body.autoSalvage !== undefined) cur.autoSalvage = Math.max(-1, Math.min(3, Math.floor(+body.autoSalvage)));
       if (DG_TITLES.includes(body.profileTitle)) cur.profileTitle = body.profileTitle;

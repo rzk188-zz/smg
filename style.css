@@ -7784,3 +7784,9 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 
 /* 深淵 HUD 金錢/經驗可點看完整數字（數字改萬/億縮寫） */
 #dgHudGold,#dgHudExpTxt{pointer-events:auto;cursor:pointer}
+/* 深淵新邊框：4000/5000/6000關、Lv150/200 */
+.dgHudFace.frame-gate4000,.dgProfileAvatar.frame-gate4000,.dgProfileFramePrev.frame-gate4000{border:3px solid transparent;background:linear-gradient(#101826,#101826) padding-box,linear-gradient(120deg,#38c8f0,#7c3aed,#e879f9) border-box;box-shadow:0 0 18px #38c8f0aa}
+.dgHudFace.frame-gate5000,.dgProfileAvatar.frame-gate5000,.dgProfileFramePrev.frame-gate5000{border:3px solid transparent;background:linear-gradient(#1a1026,#1a1026) padding-box,linear-gradient(120deg,#ffd24b,#7c3aed,#2a1a4a) border-box;box-shadow:0 0 20px #7c3aedbb}
+.dgHudFace.frame-genesis,.dgProfileAvatar.frame-genesis,.dgProfileFramePrev.frame-genesis{border:3px solid transparent;background:linear-gradient(#171020,#171020) padding-box,linear-gradient(120deg,#ff5a5a,#ffb35c,#ffe95c,#5aff8a,#5ac8ff,#b45aff,#ff5ad4) border-box;box-shadow:0 0 24px #ffb35ccc}
+.dgHudFace.frame-lv150,.dgProfileAvatar.frame-lv150,.dgProfileFramePrev.frame-lv150{border:3px solid transparent;background:linear-gradient(#201808,#201808) padding-box,linear-gradient(120deg,#ffe95c,#ffb35c,#ff8a3d) border-box;box-shadow:0 0 18px #ffb35caa}
+.dgHudFace.frame-lv200,.dgProfileAvatar.frame-lv200,.dgProfileFramePrev.frame-lv200{border:3px solid transparent;background:linear-gradient(#171020,#171020) padding-box,linear-gradient(120deg,#ffffff,#ffd24b,#e879f9,#38c8f0,#ffffff) border-box;box-shadow:0 0 26px #ffd24bcc}

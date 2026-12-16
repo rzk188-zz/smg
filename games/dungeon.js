@@ -7,7 +7,7 @@
 (function(){
 
 const LV_MAX = 200;                // 滿級 200（舊100），打怪經驗升級；已滿100老玩家經驗保留直接繼續升
-const STAGE_MAX = 3000;            // 關卡上限 3000，破完停在3000不無限輪迴
+const STAGE_MAX = 6000;            // 關卡上限 6000，破完停在6000不無限輪迴（已破3000直接接3001）
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
 const INV_MAX = 90;                // 背包上限 90（舊60常滿，掉落被默默分解像沒掉；伺服器 SQL185 同步）
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
@@ -90,6 +90,21 @@ const PROFILE_TITLES = [
   ["voidlord","虛空君王","mythic","stage",2000,"hp"],["worldend","世界盡頭的","mythic","stage",3000,"atk"],
   ["ascendant","昇華者","mythic","lv",80,"hp"],["centurion","百級傳說","mythic","lv",100,"atk"],
   ["transcendent","超凡入聖","mythic","lv",150,"hp"],["bicentennial","二百級神話","mythic","lv",200,"atk"],
+  // Lv200/6000關新稱號批次（效果不累計、裝備才有效）
+  ["gearhead","裝備控","rare","loot",500,"atk"],["recycler","回收達人","rare","salvage",200,"hp"],
+  ["summonadept","召喚熟手","rare","summons",100,"atk"],["grinder","苦練者","rare","train",1000,"hp"],
+  ["ascend120","百二昇華","hero","lv",120,"atk"],["deepwalker","深淵漫步者","hero","stage",750,"hp"],
+  ["lootking","拾荒之王","hero","loot",2000,"atk"],["salvagemaster","分解大師","hero","salvage",1000,"hp"],
+  ["summonmaster","召喚大師","hero","summons",500,"atk"],["trainmaster","訓練大師","hero","train",3000,"hp"],
+  ["ascend130","百三超凡","legend","lv",130,"hp"],["abyssconqueror","深淵征服者","legend","stage",1500,"atk"],
+  ["slayer500k","五十萬斬","legend","kills",500000,"atk"],["treasurelord","寶物領主","legend","loot",5000,"hp"],
+  ["salvagelord","分解領主","legend","salvage",3000,"atk"],["summonlord","召喚領主","legend","summons",1000,"hp"],
+  ["trainlord","訓練領主","legend","train",6000,"atk"],
+  ["ascend180","百八神話","mythic","lv",180,"atk"],["gate4000","四千關守門人","mythic","stage",4000,"hp"],
+  ["gate5000","五千關霸主","mythic","stage",5000,"atk"],["genesis6000","創世之門開啟者","mythic","stage",6000,"hp"],
+  ["slayer1m","百萬斬","mythic","kills",1000000,"atk"],["treasuregod","寶物之神","mythic","loot",20000,"hp"],
+  ["salvagegod","分解之神","mythic","salvage",10000,"atk"],["summongod","召喚之神","mythic","summons",3000,"hp"],
+  ["traingod","訓練之神","mythic","train",10000,"atk"],
 ].map(([k,n,rar,m,need,eff])=>({k,n,rar,m,need,eff,c:TITLE_RAR_BY[rar].c,pct:TITLE_RAR_BY[rar].pct,
   req:`${TITLE_METRIC_N[m]} ${need.toLocaleString()}`, ok:st=>titleMetric(st||{},m)>=need}));
 const PROFILE_TITLE_BY = Object.fromEntries(PROFILE_TITLES.map(t=>[t.k,t]));
@@ -122,6 +137,11 @@ const AVATAR_FRAMES = [
   {k:"waterfall", n:"瀑布邊框", desc:"瀑布飛濺的邊框", icon:"💧", req:"最高關卡 210", m:"stage", need:210, ok:st=>(st.maxStage||st.stage||1)>=210},
   {k:"flame", n:"熾焰邊框", desc:"火焰燃燒的邊框", icon:"🔥", req:"累計擊殺 100,000", m:"kills", need:100000, ok:st=>(st.kills||0)>=100000},
   {k:"mythic", n:"神話極光邊框", desc:"極光稜彩流光的邊框", icon:"✨", req:"等級 Lv.60", m:"lv", need:60, ok:st=>(st.lv||1)>=60},
+  {k:"gate4000", n:"星界邊框", desc:"星界邊境的流光邊框", icon:"🌌", req:"最高關卡 4000", m:"stage", need:4000, ok:st=>(st.maxStage||st.stage||1)>=4000},
+  {k:"gate5000", n:"虛空王庭邊框", desc:"虛空王庭的紫金邊框", icon:"👁️", req:"最高關卡 5000", m:"stage", need:5000, ok:st=>(st.maxStage||st.stage||1)>=5000},
+  {k:"genesis", n:"創世之門邊框", desc:"創世之門的彩虹邊框", icon:"🌈", req:"最高關卡 6000", m:"stage", need:6000, ok:st=>(st.maxStage||st.stage||1)>=6000},
+  {k:"lv150", n:"超凡邊框", desc:"超凡入聖的金光邊框", icon:"🏆", req:"等級 Lv.150", m:"lv", need:150, ok:st=>(st.lv||1)>=150},
+  {k:"lv200", n:"二百級神話邊框", desc:"滿級神話的極光邊框", icon:"👑", req:"等級 Lv.200", m:"lv", need:200, ok:st=>(st.lv||1)>=200},
 ];
 const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
 const FRAME_METRIC_N = {stage:"最高關卡", lv:"等級", kills:"累計擊殺", salvage:"累計分解", summons:"技能召喚"};
@@ -241,17 +261,20 @@ function monsterSvg(kind, variant){
 const AREAS = [["塔樓起點",20],["沙漠",50],["霧墓原野",90],["血月沼澤",140],["熔火洞窟",210],
   ["霜凍墓穴",290],["影蛛巢穴",380],["雷霆峽谷",480],["深淵裂口",590],["命運終焉",720],
   ["星骸荒原",880],["幽冥墓園",1050],["猩紅深淵",1230],["熔核地心",1420],["永凍極地",1620],
-  ["萬蛛母巢",1830],["雷霆天穹",2050],["虛空裂隙",2280],["命運迴廊",2520],["終焉王座",2770],["世界盡頭",3000]];
+  ["萬蛛母巢",1830],["雷霆天穹",2050],["虛空裂隙",2280],["命運迴廊",2520],["終焉王座",2770],["世界盡頭",3000],
+  ["星界邊境",3250],["隕星平原",3500],["幽藍深海",3750],["熔金礦脈",4000],["霜語高原",4250],
+  ["蛛后巢心",4500],["雷神祭壇",4750],["虛空王庭",5000],["命運星盤",5250],["終焉裂界",5500],
+  ["世界樹根",5750],["創世之門",6000]];
 function areaOf(stage){ stage=Math.max(1,Math.min(STAGE_MAX,stage|0||1)); let start=1;
   for(let i=0;i<AREAS.length;i++){ if(stage<=AREAS[i][1]) return {idx:i+1,name:AREAS[i][0],start,end:AREAS[i][1]}; start=AREAS[i][1]+1; }
-  return {idx:AREAS.length,name:AREAS[AREAS.length-1][0],start:2771,end:STAGE_MAX}; }
+  return {idx:AREAS.length,name:AREAS[AREAS.length-1][0],start:5751,end:STAGE_MAX}; }
 // 強度換算：720關前照舊，之後放緩避免經驗/金幣指數爆表（3000關 eff≈81）
 const effOf = stage => stage<=720 ? 1+(stage-1)/18 : 1+719/18+(stage-720)/57;
 const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
 const bossHpMult = stage => stage===areaOf(stage).end ? 12 : 10; // B中度農裝備：BOSS血普通10倍、區尾12倍（舊8/10）
 const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
-const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : Math.min(188,80+Math.floor((stage-720)/21)); // 建議等級：720關Lv60、1500關Lv117、3000關Lv188
+const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : stage<=3000 ? Math.min(188,80+Math.floor((stage-720)/21)) : Math.min(200,188+Math.floor((stage-3000)/250)); // 建議等級：720關Lv60、3000關Lv188、6000關Lv200
 // 經驗曲線越來越陡：每級所需成長率 61-100級 +3%/級、101-150級 +4%/級、151-199級 +5%/級（舊版61級後1.17倍率太陡，延伸到200級永遠升不到，故整段重校準；等級保留、經驗進度夾在新需求內不跳級）
 // Lv60→61需259,529、Lv100→101需854,813、Lv150→151需6,133,299、Lv199→200需63,794,091，後期升一級明顯比前期久
 const expNeed = lv => lv>=LV_MAX ? Infinity
@@ -1504,6 +1527,15 @@ const dungeonGame = {
        accent:"#ff8ad4",accent2:"#c44a9e",top:"#c2bce2",line:"#181638",moss:"#a89ac8",trunk:"#242147",
        paleHi:"#c8c2e8",paleSh:"#7d76ae",band:"#a49ed4",sideTop:"#5c5896",sideSh:"#2e2c56",dark:"#181638",stoneHi:"#4e4c78"},
     ];
+    // 22-33區（3001-6000關）專屬配色：以11-21、1區為底色相旋轉產生，每區不同色
+    { const rot=(hex,deg)=>{ const n=parseInt(hex.slice(1),16); let r=(n>>16)/255,g=((n>>8)&255)/255,b=(n&255)/255;
+        const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2; let h=0,sat=mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1));
+        if(mx!==mn){ if(mx===r)h=((g-b)/(mx-mn))%6; else if(mx===g)h=(b-r)/(mx-mn)+2; else h=(r-g)/(mx-mn)+4; h*=60; if(h<0)h+=360; }
+        h=(h+deg)%360; const c=(1-Math.abs(2*l-1))*sat,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+        const rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+        return "#"+rgb.map(v=>Math.round((v+m)*255).toString(16).padStart(2,"0")).join(""); };
+      const shift=(o,deg)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,Array.isArray(v)?v.map(c=>rot(c,deg)):rot(v,deg)]));
+      [40,80,120,160,200,240,280,320,60,100,140,180].forEach((deg,i)=>AREA_SCENES.push(shift(AREA_SCENES[10+i%11],deg))); }
     const areaSceneOf = stage => AREA_SCENES[(areaOf(stage).idx-1)%AREA_SCENES.length];
     // 每區專屬道具：back=天空/遠景（在岩台後）、front=地面（在神龕前、避開中央水道）
     function areaSceneProps(idx,T,layer){

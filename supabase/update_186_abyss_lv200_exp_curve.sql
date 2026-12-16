@@ -1,5 +1,5 @@
 -- ======================== update_186 深淵等級上限200＋經驗曲線遞增陡峭 ========================
--- 經驗需求每級成長率：61-100級+3%/級、101-150級+4%/級、151-199級+5%/級；720關後經驗倍率線性升至3000關x3。
+-- 關卡上限6000（22-33區）；經驗需求每級成長率：61-100級+3%/級、101-150級+4%/級、151-199級+5%/級；720關後經驗倍率線性升至3000關x3。
 -- 前端已先行（未跑此SQL時前端備援結算同公式）；跑完伺服器結算同步。不重置任何玩家進度。
 create or replace function public.dungeon_owncat_settle_v3(p_op text)
 returns json
@@ -67,10 +67,10 @@ begin
 
   v_sec := least(8*3600, greatest(0, floor(extract(epoch from v_now) - v_last/1000.0)::int));
   v_lv := least(200, greatest(1, coalesce((v_st->>'lv')::int, 1)));
-  v_stage := least(3000, greatest(1, coalesce(nullif((v_st->>'stage')::int,0),
+  v_stage := least(6000, greatest(1, coalesce(nullif((v_st->>'stage')::int,0),
     case when coalesce((v_st->>'zone')::int,1)>1 or coalesce((v_st->>'kills')::int,0)>0 or v_lv>1
       then greatest(1,coalesce((v_st->>'zone')::int,1))*20 else 1 end)));
-  v_maxstage := least(3000, greatest(v_stage, coalesce(nullif((v_st->>'maxStage')::int,0), v_stage)));
+  v_maxstage := least(6000, greatest(v_stage, coalesce(nullif((v_st->>'maxStage')::int,0), v_stage)));
   -- 卡關修復：被舊版預設丟到 20 關 BOSS 的新玩家送回第 1 關（真的打到 20 關擊殺一定超過 100）
   if v_stage=20 and v_maxstage=20 and v_lv<=3 and coalesce((v_st->>'kills')::int,0)<100 then
     v_stage := 1; v_maxstage := 1;
@@ -173,8 +173,8 @@ begin
   v_crit := least(75, v_crit);
   v_dps := greatest(1, v_atk*(1+v_spd/100)*(1+v_crit/100*v_critd/100));
   -- BOSS關只有BOSS一隻：血量8倍（區尾10倍）、傷害1.9倍（區尾2.1倍）
-  v_bosshp := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000) then 12 else 10 end;
-  v_bossdps := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000) then 2.1 else 1.9 end;
+  v_bosshp := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000,3250,3500,3750,4000,4250,4500,4750,5000,5250,5500,5750,6000) then 12 else 10 end;
+  v_bossdps := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000,3250,3500,3750,4000,4250,4500,4750,5000,5250,5500,5750,6000) then 2.1 else 1.9 end;
   v_stagehp := (case when v_stage<=720 then 70 + 4.3*power(v_stage,1.25) + 0.045*v_stage*v_stage else 39373 + (v_stage-720)*55 end) * v_bosshp;
   v_stagedps := (case when v_stage<=720 then 2.3 + 0.12*power(v_stage,1.15) + 0.00013*v_stage*v_stage else 299 + (v_stage-720)*0.35 end) * v_bossdps;
   v_ks := greatest(.6, least(case when v_stage % 10 = 0 then 90 else 16 end, v_stagehp / (v_dps * case when v_stage % 10 = 0 then 1.05 else 2.3 end)));
@@ -274,8 +274,8 @@ begin
         else least(32, 12 + ((v_stage*7) % 5)*4 + least(12, ((v_stage-1)/60)*2)) end;
       v_need := greatest(0, v_quota - v_stagekills);
       v_zone := case when v_stage<=720 then 1 + (v_stage-1)/18.0 else 1 + 719/18.0 + (v_stage-720)/57.0 end;
-      v_bosshp := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000) then 12 else 10 end;
-      v_bossdps := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000) then 2.1 else 1.9 end;
+      v_bosshp := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000,3250,3500,3750,4000,4250,4500,4750,5000,5250,5500,5750,6000) then 12 else 10 end;
+      v_bossdps := case when v_stage % 10 <> 0 then 1 when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000,3250,3500,3750,4000,4250,4500,4750,5000,5250,5500,5750,6000) then 2.1 else 1.9 end;
       v_stagehp := (case when v_stage<=720 then 70 + 4.3*power(v_stage,1.25) + 0.045*v_stage*v_stage else 39373 + (v_stage-720)*55 end) * v_bosshp;
       v_stagedps := (case when v_stage<=720 then 2.3 + 0.12*power(v_stage,1.15) + 0.00013*v_stage*v_stage else 299 + (v_stage-720)*0.35 end) * v_bossdps;
       v_stageks := greatest(.6, least(case when v_stage % 10 = 0 then 90 else 16 end, v_stagehp / (v_dps * case when v_stage % 10 = 0 then 1.05 else 2.3 end)));
@@ -283,7 +283,7 @@ begin
                * (case when v_stage % 10 = 0 then 1 else 1.35 end) - v_hp*.004;
       v_kbd := case when v_net <= 0 then 1e9 else v_hp / (v_net * v_stageks) end;
       v_deathcycle := floor(v_kbd)::int;
-      v_canclear := (v_lv >= (case when v_stage<=720 then least(60, 1 + v_stage/9) else least(188, 80 + (v_stage-720)/21) end) or v_stage <= v_maxstage)
+      v_canclear := (v_lv >= (case when v_stage<=720 then least(60, 1 + v_stage/9) else case when v_stage<=3000 then least(188, 80 + (v_stage-720)/21) else least(200, 188 + (v_stage-3000)/250) end end) or v_stage <= v_maxstage)
         and (case when v_stage % 10 = 0 then v_stageks <= 65 else v_stageks <= 3.2 end)
         and v_kbd >= v_quota;
       if not v_canclear then
@@ -301,14 +301,14 @@ begin
       if v_remain < v_need then v_stagekills := v_stagekills + v_remain; exit; end if;
       v_remain := v_remain - v_need;
       if v_stage % 10 = 0 then
-        v_areaend := case when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000) then 300 else 120 end;
+        v_areaend := case when v_stage in (20,50,90,140,210,290,380,480,590,720,880,1050,1230,1420,1620,1830,2050,2280,2520,2770,3000,3250,3500,3750,4000,4250,4500,4750,5000,5250,5500,5750,6000) then 300 else 120 end;
         v_bossgold := v_bossgold + round((4*power(1.27, least(v_zone,41)-1) + greatest(0,v_zone-41)*900 + v_zone) * v_areaend)::bigint;
         v_bossexp := v_bossexp + round(round(5*power(1.18, least(v_zone,41)-1) + greatest(0,v_zone-41)*60 + v_zone) * (case when v_stage<=720 then 1 else least(3,1+(v_stage-720)/1140.0) end) * (case when v_areaend=300 then 75 else 30 end))::bigint;
         v_bosses := v_bosses + 1;
       end if;
-      if v_stage >= 3000 then v_stage := 3000; v_stagekills := v_quota; v_maxstage := 3000; exit; end if;
+      if v_stage >= 6000 then v_stage := 6000; v_stagekills := v_quota; v_maxstage := 6000; exit; end if;
       v_stage := v_stage + 1; v_stagekills := 0;
-      v_maxstage := least(3000, greatest(v_maxstage, v_stage));
+      v_maxstage := least(6000, greatest(v_maxstage, v_stage));
       v_zone := case when v_stage<=720 then 1 + (v_stage-1)/18.0 else 1 + 719/18.0 + (v_stage-720)/57.0 end;
     end loop;
     if v_bossgold > 0 then
