@@ -17,7 +17,7 @@ const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http:
 App.registerGame({
   id: "tidewater", added: "2026-12-16", solo: true,
   name: "喵喵海島釣魚",
-  desc: "開船出海釣魚，賣魚換貓幣！（Tidewater）",
+  desc: "開船出海釣魚，賣魚換貓幣！",
   icon: ICON,
   mount(el, ctx){
     document.body.classList.add("elOn", "twOn"); // 全屏：上方成員列與聊天浮動鈕隱藏；twOn 讓桌機版容器放寬 16:9 橫式，離開恢復
