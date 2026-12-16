@@ -1813,6 +1813,8 @@ const dungeonGame = {
           : equipSort==="rar"? b.rar-a.rar||itemPower(b)-itemPower(a)
           : itemPower(b)-itemPower(a));
         const strongerN=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return !cur||itemPower(it)>itemPower(cur); }).length;
+        const weakerItems=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return cur&&itemPower(it)<itemPower(cur); });
+        const weakerGold=weakerItems.reduce((sum,it)=>sum+salvageGold(it),0);
         body = `<div class="dgEquipTop">
             <div><small>總戰力</small><b data-rt="power">⚔️ ${fmt(s.power)}</b></div>
             <div><small>金幣</small><b data-rt="gold">🪙 ${fmtGold(st.gold)}</b></div>
@@ -1822,7 +1824,8 @@ const dungeonGame = {
             <label class="dgAutoLab">自動分解<select id="dgAuto">
               <option value="-1" ${st.autoSalvage<0?"selected":""}>關閉</option>
               ${[0,1,2,3].map(i=>`<option value="${i}" ${st.autoSalvage===i?"selected":""}>${RAR[i].n}以下</option>`).join("")}
-            </select></label></div>
+            </select></label>
+            <button id="dgSalvageWeak" class="dgSalvageWeak" ${weakerItems.length?"":"disabled"}>🧹 一鍵分解弱裝${weakerItems.length?`（${weakerItems.length} 件・+${fmtGold(weakerGold)} 金）`:"（沒有弱裝）"}</button></div>
           <h4 class="dgH">🐾 ${esc(myName())} 身上穿的</h4>
           <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
             return `<button class="dgWorn ${it?"rar"+it.rar:""} ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
@@ -2234,6 +2237,17 @@ const dungeonGame = {
           cur.inv.forEach((it,i)=>{ if(it.slot===sl.k&&itemPower(it)>bp){bp=itemPower(it);bi=i;} });
           if(bi>=0){ const it=cur.inv.splice(bi,1)[0], old=cur.equip[sl.k]; cur.equip[sl.k]=it; if(old)cur.inv.push(old); } });
       },"已穿上最強裝備 ✨"); SFX.select&&SFX.select(); });
+      const salvageWeak=el.querySelector("#dgSalvageWeak");
+      if(salvageWeak)salvageWeak.addEventListener("click",async()=>{
+        let n=0, gold=0;
+        await mutate(cur=>{ const keep=[];
+          cur.inv.forEach(it=>{ const worn=cur.equip[it.slot];
+            if(worn&&itemPower(it)<itemPower(worn)){ n++; gold+=salvageGold(it); }
+            else keep.push(it); });
+          if(!n)return false;
+          cur.inv=keep; cur.gold+=gold; cur.salvage+=n; });
+        if(n){ ctx.toast(`🧹 已一鍵分解 ${n} 件弱裝，+${fmtGold(gold)} 金 🪙`); SFX.coin&&SFX.coin(); }
+        else ctx.toast("背包沒有比身上弱的裝備 🐾"); });
       const auto=el.querySelector("#dgAuto");
       if(auto)auto.addEventListener("change",async()=>{
         const v=+auto.value; let n=0, gold=0;

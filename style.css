@@ -7494,3 +7494,6 @@ body.dgOn #fab,body.dgOn .stkFab{display:none!important}
 .dgDexFilter button{grid-column:span 2}
 .dgDexFilter button:nth-child(4),.dgDexFilter button:nth-child(5){grid-column:span 3}
 .dgTrain{padding-top:62px}
+
+.dgEquipActions .dgSalvageWeak{grid-column:1/-1;min-height:46px;padding:10px 8px;border-radius:12px;border:1px solid #7a2438;background:linear-gradient(160deg,#3a1622,#24101a);color:#ffb3bd;font-weight:900;font-size:14px}
+.dgEquipActions .dgSalvageWeak:disabled{opacity:.45}
