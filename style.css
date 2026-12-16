@@ -6479,13 +6479,6 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSub{width:100%;margin-top:12px}
 .dgBar2{height:8px;background:#241a2e;border-radius:6px;overflow:hidden;margin-top:6px;width:200px;max-width:55vw}
 .dgBar2 i{display:block;height:100%;background:linear-gradient(90deg,#57d977,#ffd24b)}
-.dgLock{text-align:center;background:radial-gradient(120% 90% at 50% 0%,#33224a,#171020 70%);border:1px solid #5a3b2e;border-radius:18px;padding:34px 20px;margin-top:26px}
-.dgLockIcon{font-size:52px}
-.dgLock h3{color:#ffb86b;margin:8px 0 4px}
-.dgLock p{color:#cbb99a;font-size:14px}
-.dgLock input{width:100%;max-width:280px;padding:12px;border-radius:12px;border:1px solid #5a3b2e;background:#120c1a;color:#ffe9c4;font-size:16px;text-align:center;margin-top:10px}
-.dgLock .err{color:#ff6b7a;min-height:20px;font-size:13px;margin-top:6px}
-.dgLock button{padding:12px 26px;border-radius:12px;border:1px solid #ff8a2a;background:linear-gradient(160deg,#6b2d1a,#4a1e10);color:#ffd9a8;font-size:16px;font-weight:800}
 @media (prefers-reduced-motion:reduce){.dgMon>span,.dgMonHp i{animation:none}}
 /* 喵喵深淵：切換英雄放置 RPG */
 .dgActive svg{width:118px;height:118px}

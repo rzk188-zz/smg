@@ -3,11 +3,8 @@
 // 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
 // 裝備等級跟角色等級走：掉落 ilvl ≈ 角色等級（±2，深入地圖再加成），等級越高武器裝備等級越高。
-// 密碼鎖：沿用之前未公開遊戲的同一組密碼（只存 SHA-256 雜湊，每次進入都要輸入、不記住解鎖），公開前不要移除。
+// 2026-12-16 已公開：密碼鎖移除，點進來直接開始（公告草稿待負責人批准才發布）。
 (function(){
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 進入密碼的 SHA-256（沿用便利商店/抽卡未公開期密碼，不明文存放）
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 
 const LV_MAX = 60;                 // 滿級 60，打怪經驗升級（金幣只訓練/強化，沒有巔峰等級）
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
@@ -3297,18 +3294,8 @@ const dungeonGame = {
       later(()=>{},0);
       return ()=>document.removeEventListener("visibilitychange",vis);
     }
-    // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入（不記住解鎖）
-    let cleanup=null;
-    el.innerHTML = `<div class="dgWrap"><div class="dgLock">
-      <div class="dgLockIcon">🕯️</div><h3>🔒 喵喵深淵</h3>
-      <p>這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <input id="dgPw" type="password" placeholder="輸入密碼" autocomplete="off">
-      <div class="err" id="dgPwErr"></div><button id="dgPwGo">進入戰鬥 ⚔️</button></div></div>`;
-    const tryPw = async () => { const v = el.querySelector("#dgPw").value;
-      if(await sha256(v) === LOCK_HASH){ dgUi("select"); cleanup=startGame(); }
-      else { el.querySelector("#dgPwErr").textContent = "密碼不對喔 🐾"; dgUi("tap"); } };
-    el.querySelector("#dgPwGo").addEventListener("click", tryPw);
-    el.querySelector("#dgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
+    // 已公開：不用密碼，進來直接開始戰鬥
+    let cleanup=startGame();
     const stop=()=>{ document.body.classList.remove("dgOn"); if(!alive) return; alive=false;
       if(rafId)cancelAnimationFrame(rafId); rafId=0;
       timers.forEach(clearTimeout); timers.clear();
