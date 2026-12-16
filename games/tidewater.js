@@ -20,7 +20,7 @@ App.registerGame({
   desc: "開船出海釣魚，賣魚換貓幣！（Tidewater）",
   icon: ICON,
   mount(el, ctx){
-    document.body.classList.add("elOn"); // 全屏：上方成員列與聊天浮動鈕隱藏，離開恢復
+    document.body.classList.add("elOn", "twOn"); // 全屏：上方成員列與聊天浮動鈕隱藏；twOn 讓桌機版容器放寬 16:9 橫式，離開恢復
     let alive = true;
     let cleanupLayout = null;
     this._stop = () => { alive = false; window.removeEventListener("message", onMsg);
@@ -116,6 +116,6 @@ App.registerGame({
     el.querySelector("#twGo").onclick = go;
     el.querySelector("#twPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
   },
-  unmount(){ document.body.classList.remove("elOn"); if(this._stop) this._stop(); },
+  unmount(){ document.body.classList.remove("elOn", "twOn"); if(this._stop) this._stop(); },
 });
 })();

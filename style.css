@@ -7790,3 +7790,11 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 .dgHudFace.frame-genesis,.dgProfileAvatar.frame-genesis,.dgProfileFramePrev.frame-genesis{border:3px solid transparent;background:linear-gradient(#171020,#171020) padding-box,linear-gradient(120deg,#ff5a5a,#ffb35c,#ffe95c,#5aff8a,#5ac8ff,#b45aff,#ff5ad4) border-box;box-shadow:0 0 24px #ffb35ccc}
 .dgHudFace.frame-lv150,.dgProfileAvatar.frame-lv150,.dgProfileFramePrev.frame-lv150{border:3px solid transparent;background:linear-gradient(#201808,#201808) padding-box,linear-gradient(120deg,#ffe95c,#ffb35c,#ff8a3d) border-box;box-shadow:0 0 18px #ffb35caa}
 .dgHudFace.frame-lv200,.dgProfileAvatar.frame-lv200,.dgProfileFramePrev.frame-lv200{border:3px solid transparent;background:linear-gradient(#171020,#171020) padding-box,linear-gradient(120deg,#ffffff,#ffd24b,#e879f9,#38c8f0,#ffffff) border-box;box-shadow:0 0 26px #ffd24bcc}
+
+/* 喵喵海島釣魚桌機橫式：寬螢幕非觸控時容器放寬接近全視窗寬、16:9；手機版強制橫向與 HUD 不變 */
+@media (min-width:900px) and (pointer:fine){
+  body.twOn{padding-bottom:84px}
+  body.twOn #app{max-width:min(96vw,calc((100dvh - 150px)*16/9))}
+  body.twOn #twWrap{height:auto!important;aspect-ratio:16/9;max-height:calc(100dvh - 150px);margin:0 auto}
+  body.twOn .skLobby{max-width:460px;width:100%;margin:0 auto}
+}
