@@ -2161,8 +2161,8 @@ const dungeonGame = {
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
               const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
               return `<div class="dgDexCard equip rar${c.rar}${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
-              ${c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${c.sl.icon}</span>`}
-              <b>${(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n}</b><small>${c.sl.n}・<span class="${c.rar===4?"dgMythicTxt":""}" style="color:${RAR[c.rar].c};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
+              ${on?(c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${c.sl.icon}</span>`):`<span class="dgDexIcon">❔</span>`}
+              <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span class="${on&&c.rar===4?"dgMythicTxt":""}" style="color:${on?RAR[c.rar].c:"#8a7a68"};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
           ${dexFilter==="all"||dexFilter==="area"?`<h4 class="dgH">🗼 區域圖鑑</h4><div class="dgDexAreas">
             ${areaCards.map(a=>{const on=(st.maxStage||st.stage)>=a.start, cur=areaOf(st.stage).idx===a.idx;
               return `<div class="dgDexArea${on?"":" locked"}${cur?" cur":""}">
