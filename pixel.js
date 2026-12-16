@@ -724,7 +724,7 @@ const OUTFITS = {
     pajama: { name:"睡衣", w:16, pal:{O:'#4a4a63',B:'#a9c6f2',Y:'#ffe27a',W:'#ffffff',A:'#a9c6f2',a:'#8fb2e8',C:'#ffffff',D:'#ffe27a'}, rows:[
       ".OOOOOOOOOOOOOO.","OBBBYBBBBBBYBBBO","OBBBBBBBBBBBBBBO","OBBYBBBOOBBYBBBO","OBBBBBBBBBBBBBBO",".OOOOOOOOOOOOOO."],
       lie:LIE_CLOTHES },
-    xmas: { name:"聖誕毛衣", price:50, w:16, pal:{O:'#4a3428',A:'#d94f4f',a:'#b8323f',C:'#fffaf2',D:'#2e9e5b',G:'#2e9e5b',Y:'#ffd36b',N:'#8a5a2e'}, rows:[
+    xmas: { name:"聖誕毛衣", price:100, w:16, pal:{O:'#4a3428',A:'#d94f4f',a:'#b8323f',C:'#fffaf2',D:'#2e9e5b',G:'#2e9e5b',Y:'#ffd36b',N:'#8a5a2e'}, rows:[
       ".OOOOOOOOOOOOOO.","OAAaAAaCCCCaAAaO","OCCCCCCCYCCCCCCO","OAAAAAAGGGaAAAAO","OAaAGGGNNGGGaAaO",".OOOOOOOOOOOOOO."],
       lie:LIE_CLOTHES },
   },
