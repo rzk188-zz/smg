@@ -103,27 +103,31 @@ const AVATAR_FRAMES = [
   {k:"basic", n:"基本邊框", desc:"最基本且整潔的邊框", icon:"", req:"預設邊框", ok:()=>true},
   {k:"wood", n:"原木邊框", desc:"森林小屋的木頭邊框", icon:"🌿", req:"預設邊框", ok:()=>true},
   {k:"gold", n:"黃金邊框", desc:"金光閃閃的邊框", icon:"👑", req:"預設邊框", ok:()=>true},
-  {k:"leaf", n:"綠葉邊框", desc:"葉子環繞的邊框", icon:"🍃", req:"最高關卡 10", ok:st=>(st.maxStage||st.stage||1)>=10},
-  {k:"lava", n:"熔岩邊框", desc:"岩漿裂紋的邊框", icon:"🌋", req:"最高關卡 20", ok:st=>(st.maxStage||st.stage||1)>=20},
-  {k:"ice", n:"冰晶邊框", desc:"冰晶凝結的邊框", icon:"❄️", req:"等級 Lv.15", ok:st=>(st.lv||1)>=15},
-  {k:"candy", n:"糖果邊框", desc:"彩虹糖果的邊框", icon:"🍭", req:"累計擊殺 3,000", ok:st=>(st.kills||0)>=3000},
-  {k:"sakura", n:"櫻花邊框", desc:"櫻花紛飛的邊框", icon:"🌸", req:"最高關卡 30", ok:st=>(st.maxStage||st.stage||1)>=30},
-  {k:"ocean", n:"海洋邊框", desc:"海浪拍打的邊框", icon:"🌊", req:"等級 Lv.20", ok:st=>(st.lv||1)>=20},
-  {k:"shadow", n:"影傘邊框", desc:"暗影與紅傘的邊框", icon:"☂️", req:"累計擊殺 10,000", ok:st=>(st.kills||0)>=10000},
-  {k:"rose", n:"玫瑰邊框", desc:"玫瑰與黑羽的邊框", icon:"🌹", req:"最高關卡 50", ok:st=>(st.maxStage||st.stage||1)>=50},
-  {k:"angel", n:"天使邊框", desc:"翅膀與雲朵的邊框", icon:"🪽", req:"等級 Lv.30", ok:st=>(st.lv||1)>=30},
-  {k:"void", n:"虛空之眼邊框", desc:"虛空眼睛凝視的邊框", icon:"👁️", req:"累計擊殺 30,000", ok:st=>(st.kills||0)>=30000},
-  {k:"steam", n:"蒸汽邊框", desc:"齒輪與寶石的邊框", icon:"⚙️", req:"累計分解 500 件", ok:st=>(st.salvage||0)>=500},
-  {k:"archer", n:"弓手邊框", desc:"箭與箭袋的邊框", icon:"🏹", req:"最高關卡 90", ok:st=>(st.maxStage||st.stage||1)>=90},
-  {k:"mage", n:"法師邊框", desc:"魔法書與法陣的邊框", icon:"📖", req:"技能召喚 300 次", ok:st=>(st.summons||0)>=300},
-  {k:"swordsman", n:"劍客邊框", desc:"墨痕與長劍的邊框", icon:"🗡️", req:"等級 Lv.40", ok:st=>(st.lv||1)>=40},
-  {k:"violet", n:"星空邊框", desc:"星雲流轉的邊框", icon:"⭐", req:"最高關卡 140", ok:st=>(st.maxStage||st.stage||1)>=140},
-  {k:"sunrise", n:"日出邊框", desc:"朝陽升起的邊框", icon:"🌅", req:"等級 Lv.50", ok:st=>(st.lv||1)>=50},
-  {k:"waterfall", n:"瀑布邊框", desc:"瀑布飛濺的邊框", icon:"💧", req:"最高關卡 210", ok:st=>(st.maxStage||st.stage||1)>=210},
-  {k:"flame", n:"熾焰邊框", desc:"火焰燃燒的邊框", icon:"🔥", req:"累計擊殺 100,000", ok:st=>(st.kills||0)>=100000},
-  {k:"mythic", n:"神話極光邊框", desc:"極光稜彩流光的邊框", icon:"✨", req:"等級 Lv.60", ok:st=>(st.lv||1)>=60},
+  {k:"leaf", n:"綠葉邊框", desc:"葉子環繞的邊框", icon:"🍃", req:"最高關卡 10", m:"stage", need:10, ok:st=>(st.maxStage||st.stage||1)>=10},
+  {k:"lava", n:"熔岩邊框", desc:"岩漿裂紋的邊框", icon:"🌋", req:"最高關卡 20", m:"stage", need:20, ok:st=>(st.maxStage||st.stage||1)>=20},
+  {k:"ice", n:"冰晶邊框", desc:"冰晶凝結的邊框", icon:"❄️", req:"等級 Lv.15", m:"lv", need:15, ok:st=>(st.lv||1)>=15},
+  {k:"candy", n:"糖果邊框", desc:"彩虹糖果的邊框", icon:"🍭", req:"累計擊殺 3,000", m:"kills", need:3000, ok:st=>(st.kills||0)>=3000},
+  {k:"sakura", n:"櫻花邊框", desc:"櫻花紛飛的邊框", icon:"🌸", req:"最高關卡 30", m:"stage", need:30, ok:st=>(st.maxStage||st.stage||1)>=30},
+  {k:"ocean", n:"海洋邊框", desc:"海浪拍打的邊框", icon:"🌊", req:"等級 Lv.20", m:"lv", need:20, ok:st=>(st.lv||1)>=20},
+  {k:"shadow", n:"影傘邊框", desc:"暗影與紅傘的邊框", icon:"☂️", req:"累計擊殺 10,000", m:"kills", need:10000, ok:st=>(st.kills||0)>=10000},
+  {k:"rose", n:"玫瑰邊框", desc:"玫瑰與黑羽的邊框", icon:"🌹", req:"最高關卡 50", m:"stage", need:50, ok:st=>(st.maxStage||st.stage||1)>=50},
+  {k:"angel", n:"天使邊框", desc:"翅膀與雲朵的邊框", icon:"🪽", req:"等級 Lv.30", m:"lv", need:30, ok:st=>(st.lv||1)>=30},
+  {k:"void", n:"虛空之眼邊框", desc:"虛空眼睛凝視的邊框", icon:"👁️", req:"累計擊殺 30,000", m:"kills", need:30000, ok:st=>(st.kills||0)>=30000},
+  {k:"steam", n:"蒸汽邊框", desc:"齒輪與寶石的邊框", icon:"⚙️", req:"累計分解 500 件", m:"salvage", need:500, ok:st=>(st.salvage||0)>=500},
+  {k:"archer", n:"弓手邊框", desc:"箭與箭袋的邊框", icon:"🏹", req:"最高關卡 90", m:"stage", need:90, ok:st=>(st.maxStage||st.stage||1)>=90},
+  {k:"mage", n:"法師邊框", desc:"魔法書與法陣的邊框", icon:"📖", req:"技能召喚 300 次", m:"summons", need:300, ok:st=>(st.summons||0)>=300},
+  {k:"swordsman", n:"劍客邊框", desc:"墨痕與長劍的邊框", icon:"🗡️", req:"等級 Lv.40", m:"lv", need:40, ok:st=>(st.lv||1)>=40},
+  {k:"violet", n:"星空邊框", desc:"星雲流轉的邊框", icon:"⭐", req:"最高關卡 140", m:"stage", need:140, ok:st=>(st.maxStage||st.stage||1)>=140},
+  {k:"sunrise", n:"日出邊框", desc:"朝陽升起的邊框", icon:"🌅", req:"等級 Lv.50", m:"lv", need:50, ok:st=>(st.lv||1)>=50},
+  {k:"waterfall", n:"瀑布邊框", desc:"瀑布飛濺的邊框", icon:"💧", req:"最高關卡 210", m:"stage", need:210, ok:st=>(st.maxStage||st.stage||1)>=210},
+  {k:"flame", n:"熾焰邊框", desc:"火焰燃燒的邊框", icon:"🔥", req:"累計擊殺 100,000", m:"kills", need:100000, ok:st=>(st.kills||0)>=100000},
+  {k:"mythic", n:"神話極光邊框", desc:"極光稜彩流光的邊框", icon:"✨", req:"等級 Lv.60", m:"lv", need:60, ok:st=>(st.lv||1)>=60},
 ];
 const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
+const FRAME_METRIC_N = {stage:"最高關卡", lv:"等級", kills:"累計擊殺", salvage:"累計分解", summons:"技能召喚"};
+function frameProgress(f,st){ if(!f.m) return null;
+  const cur=f.m==="stage"?(st.maxStage||st.stage||1):f.m==="lv"?(st.lv||1):(st[f.m]||0);
+  return {cur:Math.min(cur,f.need), need:f.need, label:FRAME_METRIC_N[f.m]}; }
 function profileTitleOf(st){ const t=PROFILE_TITLE_BY[st&&st.profileTitle]||PROFILE_TITLE_BY[TITLE_ALIAS[st&&st.profileTitle]];
   return t&&t.ok(st||{}) ? t : PROFILE_TITLES[0]; }
 function avatarFrameOf(st){ const f=AVATAR_FRAME_BY[st&&st.avatarFrame]; return f&&f.ok(st||{}) ? f : AVATAR_FRAMES[0]; }
@@ -1962,8 +1966,10 @@ const dungeonGame = {
             <span class="dgProfileAvatar frame-${pick.k}" data-frame-icon="${pick.icon}">${myFace()}</span>
             <div><b>${esc(pick.n)}</b><small>${esc(pick.desc)}</small></div>
           </div>
-          <div class="dgEditBar"><b>擁有效果</b></div>
-          <p class="dgEditFx">${pickOk?"—":`🔒 ${esc(pick.req)}`}</p>
+          <div class="dgEditBar"><b>獲得需求</b></div>
+          <p class="dgEditFx">${(()=>{ const fp=frameProgress(pick,st);
+            if(pickOk) return `✅ 已獲得（${esc(pick.req)}）`;
+            return fp?`🔒 ${esc(pick.req)}（目前 ${fp.label} ${fmt(fp.cur)}／${fmt(fp.need)}）`:`🔒 ${esc(pick.req)}`; })()}</p>
           <div class="dgEditBar"><b>請選擇邊框</b></div>
           <div class="dgFrameGrid">${cells}</div>
           <div class="dgFrameFoot">
