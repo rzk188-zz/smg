@@ -1062,27 +1062,86 @@ const dungeonGame = {
       const streamsFront=[0,1,2,3].map(i=>stream(goldFront,2.6,(-.43-i*.65).toFixed(2),i%2?2.1:3,goldCols[(i+1)%3])).join("");
       return `<g aria-hidden="true"><path class="dgAngelGold gBack" d="${goldBack}"/>${streamsBack}</g><image href="${ANGELCLAW_IMG}" x="7" y="0" width="86" height="100" preserveAspectRatio="xMidYMid meet"/><g aria-hidden="true"><path class="dgAngelGold g1" d="${goldFront}"/><path class="dgAngelGold g2" d="${goldFront2}"/>${streamsFront}${stars.slice(0,3).map(star).join("")}</g>`;
     }
-    // 天使聖爪揮動拖尾光弧（照使用者參考圖：寬幅月牙緞帶繞身掃過、多層冰藍光帶＋星塵、尾端漸淡）
-    function angelTrailSvg(){
-      const arc=(r,y)=>`M${170-r} ${y} A${r} ${r} 0 1 0 ${170+r} ${y}`;
-      const spark=[[52,96,10],[38,168,8],[66,238,11],[128,292,8.5],[214,294,10],[282,238,9],[304,164,10],[288,92,8],[96,272,7],[248,272,7],[44,128,6.5],[86,262,6],[170,308,7.5],[262,262,6],[298,128,6.5],[120,300,5.5],[226,300,5.5]]
-        .map((d,i)=>{const pts=[];for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?d[2]*.48:d[2]*1.25;pts.push(`${(d[0]+Math.cos(a)*rr).toFixed(1)},${(d[1]+Math.sin(a)*rr).toFixed(1)}`);}return `<polygon class="dgTrailSpark" style="animation-delay:${(i*.045).toFixed(3)}s" points="${pts.join(" ")}" fill="${i%3===0?"#ffffff":i%3===1?"#bfe9ff":"#ffe9a8"}"/>`;}).join("");
-      const dots=[[70,128,3.2],[48,205,2.6],[92,262,3],[170,306,2.8],[252,260,3.2],[296,202,2.6],[272,126,3],[120,288,2.4],[222,288,2.4]]
-        .map((d,i)=>`<circle class="dgTrailSpark" style="animation-delay:${(.03+i*.04).toFixed(3)}s" cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${i%2?"#7fd0ff":"#ffffff"}"/>`).join("");
-      return `<svg viewBox="0 0 340 340" aria-hidden="true"><defs>
-        <linearGradient id="dgAngelTrailG" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#38c8f0" stop-opacity="0"/><stop offset=".18" stop-color="#7fd0ff" stop-opacity=".75"/>
-          <stop offset=".5" stop-color="#ffffff"/><stop offset=".82" stop-color="#a8dcff" stop-opacity=".8"/>
-          <stop offset="1" stop-color="#38c8f0" stop-opacity="0"/></linearGradient>
-        <filter id="dgAngelTrailBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs>
-        <g fill="none" stroke-linecap="round">
-          <path class="dgTrailPath t0" pathLength="100" d="${arc(126,74)}" stroke="url(#dgAngelTrailG)" stroke-width="66" opacity=".42" filter="url(#dgAngelTrailBlur)"/>
-          <path class="dgTrailPath t1" pathLength="100" d="${arc(126,74)}" stroke="url(#dgAngelTrailG)" stroke-width="44" opacity=".6"/>
-          <path class="dgTrailPath t2" pathLength="100" d="${arc(126,74)}" stroke="#eaf7ff" stroke-width="20" opacity=".95"/>
-          <path class="dgTrailPath t3" pathLength="100" d="${arc(104,92)}" stroke="url(#dgAngelTrailG)" stroke-width="11" opacity=".85"/>
-          <path class="dgTrailPath t4" pathLength="100" d="${arc(146,58)}" stroke="url(#dgAngelTrailG)" stroke-width="6" opacity=".65"/>
-          <path class="dgTrailPath t5" pathLength="100" d="${arc(88,108)}" stroke="#ffffff" stroke-width="4" opacity=".75"/>
-        </g>${spark}${dots}</svg>`;
+    // 天使聖爪揮動拖尾（照使用者參考圖重做）：不是實心光環/星星，是寬幅月牙緞帶——
+    // 上方細尖、沿左側垂下、底部最寬掃向右側收尖；薄荷白外層＋橘色內層絲帶、
+    // 多層半透明絲線疊出流動感、邊緣電弧細絲與火花。Canvas 預渲染後扇形掃出。
+    function angelTrailHtml(){ return `<canvas class="dgAngelTrailCv" width="640" height="640" aria-hidden="true"></canvas>`; }
+    function paintAngelTrail(el){
+      const cv=el&&el.querySelector(".dgAngelTrailCv"); if(!cv) return;
+      const W=640,CX=348,CY=292,RX=222,RY=238,A0=-2.25,SWEEP=4.35; // 起點左上，逆時針掃到底部再到右側
+      const pt=(t,off)=>{ const a=A0-SWEEP*t;
+        return [CX+Math.cos(a)*(RX+off), CY+Math.sin(a)*(RY+off*1.05)]; };
+      const prof=t=>Math.pow(Math.max(0,Math.sin(Math.PI*(.02+.80*t))),1.15)*Math.min(1,t*7,(1-t)*6+.12);
+      const rnd=(a,b)=>a+Math.random()*(b-a);
+      // 預渲染整條拖尾：輝光底＋幾十條絲帶＋電弧細絲＋火花（每刀隨機，活的）
+      const off=document.createElement("canvas"); off.width=off.height=W;
+      const g=off.getContext("2d"); g.globalCompositeOperation="lighter"; g.lineCap="round";
+      const strand=(o,w,col,alpha,blur)=>{
+        g.save(); if(blur){ g.shadowBlur=blur; g.shadowColor=col; }
+        const ph=rnd(0,6.28), fq=rnd(5,11), amp=rnd(2,9);
+        let prev=null;
+        for(let i=0;i<=56;i++){ const t=i/56, pr=prof(t);
+          const oo=o*66*pr+Math.sin(ph+t*fq)*amp*pr;
+          const p=pt(t,oo);
+          if(prev){ g.strokeStyle=col; g.globalAlpha=alpha*Math.min(1,pr*1.6+.08);
+            g.lineWidth=Math.max(.6,w*(.3+.85*pr));
+            g.beginPath(); g.moveTo(prev[0],prev[1]); g.lineTo(p[0],p[1]); g.stroke(); }
+          prev=p; }
+        g.restore(); };
+      // 輝光底：薄荷白為主，底部透橘
+      strand(0,78,"#6fd8c0",.045,42); strand(-.3,52,"#ff9a52",.05,36); strand(.35,44,"#a8ecd8",.045,32);
+      // 絲帶本體：外層薄荷/青白、內層橘桃、中層白
+      g.globalCompositeOperation="source-over"; // 絲帶用一般疊色，才看得出分層、不會爆成實心白
+      for(let i=0;i<64;i++){
+        const o=(Math.random()+Math.random()+Math.random())/1.5-1; // 集中中間
+        let col;
+        if(o<-0.12) col=["#ff8a4a","#ffa25e","#ffb37a","#f97b3c","#ffc79a"][i%5];
+        else if(o>0.22) col=["#6fc9b4","#8fd8c4","#a8e6d4","#5fbfa9"][i%4];
+        else col=["#cdeee2","#e6f7ee","#ffd9b8","#b9e8d8"][i%4];
+        strand(o,rnd(1.4,6.2),col,rnd(.06,.17),0);
+      }
+      // 白熱細絲（流動高光）
+      for(let i=0;i<12;i++) strand(rnd(-.9,.9),rnd(7,13),i%2?"#eaf7f0":"#ffd9b8",rnd(.04,.08),0); // 柔霧層
+      g.globalCompositeOperation="lighter";
+      for(let i=0;i<7;i++) strand(rnd(-.7,.7),rnd(.8,1.6),"#ffffff",rnd(.14,.28),6);
+      // 電弧細絲：沿拖尾邊緣跳動的折線
+      for(let i=0;i<16;i++){
+        const t0=rnd(.02,.8), len=rnd(.06,.2), o=rnd(-1.15,1.15);
+        g.strokeStyle=i%3?"rgba(255,255,255,.75)":"rgba(255,170,100,.8)";
+        g.globalAlpha=rnd(.3,.7); g.lineWidth=rnd(.7,1.4); g.shadowBlur=5; g.shadowColor="#c9f2e4";
+        g.beginPath();
+        for(let k=0;k<=7;k++){ const t=t0+len*k/7, p=pt(t,o*66*prof(t)+rnd(-8,8));
+          k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); }
+        g.stroke(); g.shadowBlur=0;
+      }
+      // 火花餘燼
+      for(let i=0;i<80;i++){ const t=Math.random(), p=pt(t,rnd(-1.25,1.25)*66*prof(t));
+        g.globalAlpha=rnd(.25,.9); g.fillStyle=i%3?"#ffffff":"#ffb37a";
+        g.beginPath(); g.arc(p[0]+rnd(-8,8),p[1]+rnd(-8,8),rnd(.7,2.4),0,6.29); g.fill(); }
+      g.globalAlpha=1;
+      const ctx=cv.getContext("2d");
+      const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const t0=performance.now(), DUR=700;
+      const frame=now=>{
+        if(!cv.isConnected) return;
+        const k=reduced?1:Math.min(1,(now-t0)/DUR);
+        const head=Math.min(1,k*1.85), he=1-Math.pow(1-head,3); // 掃出快、停留淡出
+        const fade=k<.52?1:Math.max(0,1-(k-.52)/.48);
+        ctx.clearRect(0,0,W,W); ctx.save();
+        ctx.translate(CX,CY); ctx.rotate(-.05+.09*he); const sc=.95+.07*he; ctx.scale(sc,sc); ctx.translate(-CX,-CY);
+        ctx.globalAlpha=fade;
+        ctx.beginPath(); ctx.moveTo(CX,CY);
+        ctx.ellipse(CX,CY,RX+150,RY+150,0,A0,A0-SWEEP*Math.max(.001,he),true);
+        ctx.closePath(); ctx.clip();
+        ctx.drawImage(off,0,0);
+        ctx.restore();
+        // 刀尖亮點（掃動前緣）
+        if(head<1){ const p=pt(he,0), gr=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],44);
+          gr.addColorStop(0,"rgba(255,255,255,.95)"); gr.addColorStop(.35,"rgba(185,240,221,.55)"); gr.addColorStop(1,"rgba(185,240,221,0)");
+          ctx.globalAlpha=fade; ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(p[0],p[1],44,0,6.29); ctx.fill(); ctx.globalAlpha=1; }
+        if(k<1) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
     }
     function weaponSvg(it, skinOpt){
       const skin = skinOpt || weaponSkinOf(st);
@@ -2362,9 +2421,9 @@ const dungeonGame = {
       if(!skill) weaponSfx(crit); // 普攻依裝備武器種類播專屬聲；技能用各招專屬音效
       const wIt=st.equip.weapon;
       const angelTrail=weaponSkinOf(st).theme==="angelclaw";
-      const arc=spawnFx(angelTrail?angelTrailSvg():"","dgSwingArc"+(angelTrail?" angelTrail":"")+(skill||ult?" big":crit?" crit":""),50+player.face*(angelTrail?4:7),angelTrail?44:42);
+      const arc=spawnFx(angelTrail?angelTrailHtml():"","dgSwingArc"+(angelTrail?" angelTrail":"")+(skill||ult?" big":crit?" crit":""),50+player.face*(angelTrail?4:7),angelTrail?44:42);
       if(arc){ arc.style.setProperty("--dgface",player.face);
-        arc.style.setProperty("--wgc", angelTrail?"#7fd0ff":ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
+        if(angelTrail) paintAngelTrail(arc); arc.style.setProperty("--wgc", angelTrail?"#7fd0ff":ult?"#ff2d55":skill?sk.c:(wIt?RAR[wIt.rar].c:"#ffd24b")); }
       later(()=>{
         if(!alive) return;
         stage.style.setProperty("--skc", ult?"#ff2d55":sk.c);

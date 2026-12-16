@@ -7723,16 +7723,8 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgCatEl.skill:has(.dgWeapon.angelclaw) .dgCatRig{filter:drop-shadow(0 0 16px #7fd0ff)}
 .dgSlash.angel{border-top-color:#ffffff;border-right-color:#7fd0ff;filter:drop-shadow(0 0 9px #7fd0ff)}
 .dgSlash.angel.crit{border-top-color:#bfe9ff;border-right-color:#38c8f0}
-/* 天使聖爪揮動：寬幅拖尾光弧（多層月牙緞帶掃過＋星塵，尾端漸淡；照使用者參考圖） */
-.dgSwingArc.angelTrail{width:264px;height:264px;margin:-132px 0 0 -132px;border:0;border-radius:0;filter:drop-shadow(0 0 12px rgba(127,208,255,.85)) drop-shadow(0 0 28px rgba(56,200,240,.5));animation:dgAngelTrail .64s cubic-bezier(.2,.8,.3,1) forwards}
+/* 天使聖爪揮動：Canvas 寬幅月牙緞帶拖尾（薄荷白＋橘內層，照參考圖；不用星星/實心光環） */
+.dgSwingArc.angelTrail{width:264px;height:264px;margin:-132px 0 0 -132px;border:0;border-radius:0;filter:none;animation:none;transform:scaleX(var(--dgface,1));opacity:1}
 .dgSwingArc.angelTrail.crit{width:312px;height:312px;margin:-156px 0 0 -156px;border-width:0}
 .dgSwingArc.angelTrail.big{width:348px;height:348px;margin:-174px 0 0 -174px;border-width:0}
-.dgSwingArc.angelTrail svg{width:100%;height:100%;display:block;overflow:visible}
-.dgTrailPath{stroke-dasharray:100;stroke-dashoffset:100;animation:dgTrailDraw .6s cubic-bezier(.25,.8,.3,1) forwards}
-.dgTrailPath.t1{animation-delay:.02s}.dgTrailPath.t2{animation-delay:.045s}.dgTrailPath.t3{animation-delay:.07s}
-.dgTrailPath.t4{animation-delay:.09s}.dgTrailPath.t5{animation-delay:.11s}
-.dgTrailSpark{opacity:0;filter:drop-shadow(0 0 6px #bfe9ff) drop-shadow(0 0 14px rgba(127,208,255,.8));transform-box:fill-box;transform-origin:center;animation:dgTrailSpark .62s ease-out forwards}
-@keyframes dgAngelTrail{0%{transform:scaleX(var(--dgface,1)) rotate(-42deg) scale(.74);opacity:0}16%{opacity:1}68%{opacity:1}100%{transform:scaleX(var(--dgface,1)) rotate(30deg) scale(1.1);opacity:0}}
-@keyframes dgTrailDraw{0%{stroke-dashoffset:100}48%{stroke-dashoffset:0}100%{stroke-dashoffset:-10}}
-@keyframes dgTrailSpark{0%{opacity:0;transform:scale(.2) rotate(-30deg)}35%{opacity:1;transform:scale(1.35) rotate(12deg)}70%{opacity:1;transform:scale(1.05) rotate(28deg)}100%{opacity:0;transform:scale(.5) rotate(48deg) translateY(-9px)}}
-@media (prefers-reduced-motion:reduce){.dgSwingArc.angelTrail,.dgTrailPath,.dgTrailSpark{animation:none}.dgTrailPath{stroke-dashoffset:0}}
+.dgAngelTrailCv{width:100%;height:100%;display:block}
