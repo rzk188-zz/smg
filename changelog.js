@@ -12,6 +12,7 @@
 // 批准發布的公告會同步到 Discord #公告；小修小改不發。
 // icon 用 Pix.icon 的名字；items 是一行一行的重點；img 可選填參考圖路徑（放 news/，彈窗與 Discord 公告都會顯示）。
 window.CHANGELOG = [
+{ id:"tidewater1217", img:"news/news-tidewater1217.svg", date:"2026/12/17", icon:"star", title:"🎣 新遊戲：喵喵海島釣魚", items:["開船出海釣魚，賣魚換貓幣！"] },
 { id:"abyss1216", img:"news/news-abyss1216.svg", date:"2026/12/16", icon:"star", title:"⚔️ 新遊戲：喵喵深淵", items:["放置刷寶，離線也會變強"] },
 { id:"elevator1216", img:"news/news-elevator1216.svg", date:"2026/12/16", icon:"star", title:"🛗 新遊戲：喵喵最後電梯", items:["50 樓降到 1 樓，救出 15 人","臉一變形，立刻按 CLOSE！","每救 1 人得 2 貓幣"] },
 { id:"chalk1216", img:"news/news-chalk1216.svg", date:"2026/12/16", icon:"star", title:"🖍️ 新遊戲：喵喵粉筆躲避", items:["左右傾身・上滑趴桌，躲開老師丟來的粉筆！","躲越多，老師越多，每躲 5 支得 1 個貓幣"] },
