@@ -1,5 +1,5 @@
 // 遊戲：喵喵擠粉刺（原創 3D 素材與玩法實作）
-// 3D 臉部近距離擠粉刺：設定客人→熱毛巾蒸敷→七種工具清除→化妝水面膜保養→結算。
+// 3D 臉部近距離擠粉刺：設定客人→熱毛巾蒸敷→五種工具清除→化妝水面膜保養→結算。
 // 密碼鎖：沿用未公開遊戲同一組密碼（只存 SHA-256 雜湊，每次進入都要輸入、不記住解鎖），公開前不要移除。
 (function(){
 "use strict";
@@ -22,18 +22,16 @@ const GUESTS = [
 ];
 const TOOLS = [
   { id:"stick", icon:"🥄", name:"粉刺棒", hint:"在粉刺下方長壓，圓圈在手指上方對準毛孔" },
-  { id:"tweezer", icon:"🥢", name:"鑷子", hint:"夾住粉刺，往上慢慢拉出來" },
-  { id:"wipe", icon:"🧻", name:"濕紙巾", hint:"擦掉擠出來留在皮膚上的粉刺" },
-  { id:"patch", icon:"🩹", name:"粉刺貼", hint:"貼在鼻子上等一下，再撕下來" },
-  { id:"scraper", icon:"🔪", name:"刮板", hint:"貼著皮膚滑動刮出粉刺" },
-  { id:"vacuum", icon:"🌀", name:"吸引器", hint:"按住吸出粉刺，杯子滿了要清理" },
-  { id:"finger", icon:"🤏", name:"手指", hint:"按住夾擠，快但皮膚容易紅" },
+  { id:"wipe", icon:"🧻", name:"濕紙巾", hint:"在擠出的粉刺下方長壓，濕紙巾在手指上方擦掉它" },
+  { id:"patch", icon:"🩹", name:"粉刺貼", hint:"在想貼的位置下方長壓，粉刺貼在手指上方貼上" },
+  { id:"scraper", icon:"🔪", name:"刮板", hint:"在粉刺下方長壓，刮板在手指上方刮出粉刺" },
+  { id:"vacuum", icon:"🌀", name:"吸引器", hint:"在粉刺下方長壓，吸引器在手指上方吸出粉刺" },
 ];
 
 App.registerGame({
   id:"nose", added:"2026-12-16", solo:true,
   name:"喵喵擠粉刺",
-  desc:"3D 近距離擠粉刺，七種工具慢慢清乾淨！",
+  desc:"3D 近距離擠粉刺，五種工具慢慢清乾淨！",
   icon:ICON,
   mount(el, ctx){
     document.body.classList.add("nsOn");
@@ -49,7 +47,7 @@ App.registerGame({
     const noiseBuf = () => { const ac = audio(); if(!ac) return null;
       if(!NB){ NB = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate);
         const d = NB.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; } return NB; };
-    const snd = kind => { const ac = audio(); if(!ac) return; const t = ac.currentTime;
+    const snd = (kind, prog) => { prog = prog||0; const ac = audio(); if(!ac) return; const t = ac.currentTime;
       const tone=(type,f0,f1,dur,vol,delay)=>{ const o=ac.createOscillator(),g=ac.createGain();
         o.type=type; o.frequency.setValueAtTime(f0,t+(delay||0));
         o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+(delay||0)+dur);
@@ -63,10 +61,11 @@ App.registerGame({
         g.gain.exponentialRampToValueAtTime(.001,t+dur); src.connect(bp).connect(g).connect(ac.destination);
         src.start(t); src.stop(t+dur+.03); };
       if(kind==="pop"){ tone("sine",520,180,.16,.35); hiss(2400,700,.12,.18); }
-      else if(kind==="squeeze") hiss(500,1200,.25,.07);
+      else if(kind==="squeeze") hiss(500+prog*650,1200+prog*850,.25,.07+prog*.04);
+      else if(kind==="scrape") hiss(1500+prog*500,750,.18,.09);
       else if(kind==="wipe") hiss(1800,900,.2,.10);
       else if(kind==="peel"){ hiss(900,2600,.45,.16); tone("triangle",700,1200,.3,.05); }
-      else if(kind==="vac") hiss(300,900,.4,.12);
+      else if(kind==="vac") hiss(300+prog*450,900+prog*650,.4,.12);
       else if(kind==="break") tone("square",900,300,.12,.12);
       else if(kind==="steam") hiss(4000,2500,.8,.06);
       else if(kind==="done"){ tone("triangle",659,659,.16,.14); tone("triangle",880,880,.22,.14,.14); }
@@ -79,8 +78,8 @@ App.registerGame({
       el.innerHTML = `<div class="box skLobby nsLobby">
         <div class="ckHero">${ICON()}</div>
         <p class="skIntro">客人躺好了，鼻子交給你 👃<br>
-        <b>熱毛巾</b>蒸敷後，用粉刺棒、鑷子、吸引器等<br>
-        <b>七種工具</b>把粉刺一根一根清出來<br>
+        <b>熱毛巾</b>蒸敷後，用粉刺棒、刮板、吸引器等<br>
+        <b>五種工具</b>把粉刺一根一根清出來<br>
         清完再敷<b>化妝水面膜</b>保養，看前後對照！</p>
         ${K.bestRows(ctx, s, v => `${v} 根`)}
         <button class="btn" id="nsGo">👃 開始接待客人</button>
@@ -237,9 +236,6 @@ App.registerGame({
         if(id==="stick"){
           add(new THREE.TorusGeometry(.11,.018,10,28), metal, 0,0,0);
           add(new THREE.CylinderGeometry(.025,.025,.85,10), metal, .3,.42,-.12, 0,0,-.65);
-        }else if(id==="tweezer"){
-          add(new THREE.BoxGeometry(.035,.8,.02), metal, -.05,.36,-.05, 0,0,.1);
-          add(new THREE.BoxGeometry(.035,.8,.02), metal, .05,.36,-.05, 0,0,-.1);
         }else if(id==="wipe"){
           add(new THREE.SphereGeometry(.3,20,14),
             new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}), 0,0,.02).scale.set(1.25,.8,.35);
@@ -254,15 +250,11 @@ App.registerGame({
             new THREE.MeshStandardMaterial({color:0xdff2f5,roughness:.2,transparent:true,opacity:.75}), 0,.18,0);
           add(new THREE.CylinderGeometry(.05,.05,.55,12),
             new THREE.MeshStandardMaterial({color:0x7fb6c9,roughness:.4}), 0,.58,-.05, .25,0,0);
-        }else if(id==="finger"){
-          const fm = new THREE.MeshStandardMaterial({ color:0xf0bd94, roughness:.6 });
-          add(new THREE.CapsuleGeometry(.11,.5,6,14), fm, -.17,.3,0, 0,0,.32);
-          add(new THREE.CapsuleGeometry(.11,.5,6,14), fm, .17,.3,0, 0,0,-.32);
         }
       }
 
       let tool = "stick", rotateMode = false, extracted = 0, broken = 0, longest = 0,
-          cup = 0, patches = 3, patchBusy = null, startedAt = Date.now(), careDone = false,
+          cup = 0, patches = 3, patchBusy = null, patchAim = null, startedAt = Date.now(), careDone = false,
           beforeImg = "", finished = false;
       const hud = () => {
         const left = pores.filter(p=>p.state==="in"||p.state==="out").length;
@@ -326,15 +318,13 @@ App.registerGame({
 
       const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
       const pointers = new Map();
-      let active=null, dragStart=null, lastPt=null, pinchD=0, holding=false, holdT=0, moved=0;
+      let active=null, dragStart=null, lastPt=null, pinchD=0, holding=false, holdT=0, holdSndT=0, moved=0;
       const cv = renderer.domElement;
       cv.style.touchAction="none"; cv.style.webkitTouchCallout="none"; cv.style.userSelect="none";
       cv.addEventListener("contextmenu",e=>e.preventDefault());
-      // 粉刺棒瞄準點在手指上方，長壓時圓圈與擠出的粉刺不會被手指擋住
-      const STICK_OFFSET_Y = 104;
-      const aimPoint = e => tool==="stick"
-        ? { x:e.clientX, y:e.clientY-STICK_OFFSET_Y }
-        : { x:e.clientX, y:e.clientY };
+      // 所有工具瞄準點都在手指上方，長壓時工具與擠出的粉刺不會被手指擋住
+      const TOOL_OFFSET_Y = 104;
+      const aimPoint = e => ({ x:e.clientX, y:e.clientY-TOOL_OFFSET_Y });
       function setPtr(e){ const r=cv.getBoundingClientRect(), a=aimPoint(e);
         ptr.x=((a.x-r.left)/r.width)*2-1; ptr.y=-((a.y-r.top)/r.height)*2+1; return {r,a}; }
       function pick(e){
@@ -344,10 +334,9 @@ App.registerGame({
         const want = tool==="wipe" ? "out" : "in";
         const pref = hits.find(x=>x.object.userData.pore.state===want);
         if(pref) return pref.object.userData.pore;
-        if(tool!=="stick") return hits.length?hits[0].object.userData.pore:null;
-        // 長壓吸附：圓圈附近的粉刺自動對準，不用手指正壓在粉刺上
+        // 長壓吸附：工具附近的粉刺自動對準，不用手指正壓在粉刺上
         let best=null,bestD=82;
-        pores.forEach(p=>{ if(p.state!=="in")return;
+        pores.forEach(p=>{ if(p.state!==want)return;
           const w=face.localToWorld(p.pos.clone()).project(camera);
           if(w.z>1)return;
           const sx=r.left+(w.x+1)/2*r.width, sy=r.top+(1-w.y)/2*r.height;
@@ -371,7 +360,7 @@ App.registerGame({
       }
       function moveTool(e){
         if(rotateMode||phase!=="play"){ toolG.visible=false; return; }
-        if(tool==="stick"&&holding&&active){ placeToolAtPore(active); return; }
+        if(holding&&active&&tool!=="wipe"){ placeToolAtPore(active); return; }
         const h=facePoint(e);
         if(!h){ toolG.visible=false; return; }
         toolG.visible=true;
@@ -384,30 +373,32 @@ App.registerGame({
         try{cv.setPointerCapture(e.pointerId);}catch(err){}
         pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
         if(pointers.size===2){ const a=[...pointers.values()];
-          pinchD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); active=null; holding=false; return; }
-        dragStart={x:e.clientX,y:e.clientY}; lastPt={x:e.clientX,y:e.clientY}; moved=0; holdT=0;
+          pinchD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); active=null; holding=false; patchAim=null; return; }
+        dragStart={x:e.clientX,y:e.clientY}; lastPt={x:e.clientX,y:e.clientY}; moved=0; holdT=0; holdSndT=0;
         moveTool(e);
         if(rotateMode) return;
         const p=pick(e);
         if(tool==="patch"){
           if(patches<=0){ hint.textContent="粉刺貼用完了"; return; }
           if(patchBusy){ hint.textContent="等這張撕下來再貼"; return; }
-          const h=facePoint(e); if(!h)return;
-          patches--; const pn=el.querySelector("#nsPatchN"); if(pn)pn.textContent="×"+patches;
-          const disc=new THREE.Mesh(new THREE.CircleGeometry(.58,32),
-            new THREE.MeshStandardMaterial({color:0xf3e3cf,roughness:.85,side:THREE.DoubleSide}));
-          const local=face.worldToLocal(h.point.clone());
-          disc.position.copy(local).add(new THREE.Vector3(0,0,.06));
-          face.add(disc); snd("wipe");
-          patchBusy={disc,at:local,t:0};
-          hint.textContent="粉刺貼貼好了，等它乾…"; return;
+          const h=facePoint(e); if(!h){ hint.textContent="把手指放在想貼的位置下方長壓，粉刺貼會在手指上方貼上"; return; }
+          holding=true;
+          patchAim={ local:face.worldToLocal(h.point.clone()), t:0 };
+          hint.textContent="長壓中…粉刺貼在手指上方，別放開就會貼上"; return;
         }
-        if(!p){ if(tool==="stick") hint.textContent="把手指放在粉刺下方長壓，圓圈會在手指上方對準它"; return; }
+        if(!p){ hint.textContent=tool==="wipe"
+          ? "把手指放在擠出的粉刺下方長壓，濕紙巾會在手指上方擦掉它"
+          : "把手指放在粉刺下方長壓，工具會在手指上方對準它"; return; }
         active=p; holding=true;
-        if(tool==="stick"){ placeToolAtPore(p); hint.textContent="長壓中…看圓圈裡的粉刺慢慢擠出來，別放開"; }
+        placeToolAtPore(p);
+        const holdHint={ stick:"長壓中…看圓圈裡的粉刺慢慢擠出來，別放開",
+          wipe:"長壓中…濕紙巾在手指上方擦掉粉刺",
+          scraper:"長壓中…刮板在手指上方慢慢刮出粉刺，別放開",
+          vacuum:"長壓中…吸引器在手指上方吸出粉刺，別放開" };
+        if(holdHint[tool]) hint.textContent=holdHint[tool];
         if(tool==="wipe"&&p.state==="out") wipePore(p);
         else if(tool==="vacuum"&&cup>=5){ hint.textContent="杯子滿了，先按「清理杯子」"; holding=false; active=null; }
-        else if((tool==="stick"||tool==="finger"||tool==="vacuum")&&p.state==="in") snd(tool==="vacuum"?"vac":"squeeze");
+        else if(p.state==="in") snd(tool==="vacuum"?"vac":tool==="scraper"?"scrape":"squeeze",p.progress);
       });
       cv.addEventListener("pointermove",e=>{
         if(phase!=="play")return;
@@ -417,6 +408,9 @@ App.registerGame({
           if(pinchD) camZ=Math.max(4.2,Math.min(10.5,camZ*pinchD/Math.max(20,d)));
           pinchD=d; return; }
         moveTool(e);
+        if(tool==="patch"&&patchAim&&holding){
+          const h=facePoint(e); if(h) patchAim.local=face.worldToLocal(h.point.clone());
+        }
         if(!dragStart||!lastPt)return;
         const dx=e.clientX-lastPt.x, dy=e.clientY-lastPt.y;
         moved+=Math.abs(dx)+Math.abs(dy); lastPt={x:e.clientX,y:e.clientY};
@@ -428,28 +422,15 @@ App.registerGame({
         if(tool==="scraper"||tool==="wipe"){
           const p=pick(e);
           if(p&&tool==="wipe"&&p.state==="out") wipePore(p);
-          if(p&&tool==="scraper"&&p.state==="in"){
+          if(p&&tool==="scraper"&&p.state==="in"&&!(holding&&active===p)){
             p.progress+=.34; p.worm.visible=true; p.worm.scale.y=Math.max(.02,p.progress*(.12+p.lenMm*.045));
             if(p.progress>=1) popOut(p,"scraper");
-          }
-        }
-        if(tool==="tweezer"&&active&&active.state==="in"){
-          const pull=dragStart.y-e.clientY;
-          active.progress=Math.max(0,Math.min(1,pull/130));
-          active.worm.visible=active.progress>0;
-          active.worm.scale.y=Math.max(.01,active.progress*(.12+active.lenMm*.045));
-          if(active.progress>=1){
-            if(Math.random()<.07) breakPore(active); else popOut(active,"tweezer");
-            active=null; holding=false;
           }
         }
       });
       const endPtr=e=>{
         pointers.delete(e.pointerId);
-        if(active&&tool==="tweezer"&&active.state==="in"&&active.progress>0&&active.progress<1){
-          if(active.progress>.75&&Math.random()<.3) breakPore(active);
-          else { active.progress=0; active.worm.visible=false; hint.textContent="差一點，夾住往上拉到底"; }
-        }
+        if(patchAim){ patchAim=null; hint.textContent="要長壓一下，粉刺貼才會在手指上方貼上喔"; }
         active=null; holding=false; dragStart=null; lastPt=null; toolG.scale.setScalar(1);
       };
       cv.addEventListener("pointerup",endPtr); cv.addEventListener("pointercancel",endPtr);
@@ -524,17 +505,33 @@ App.registerGame({
         camera.position.z+=(camZ-camera.position.z)*Math.min(1,dt*8);
         camera.lookAt(0,-.25,1.2);
         face.position.y=Math.sin(now*.0007)*.025;
+        if(holding&&patchAim&&phase==="play"){
+          patchAim.t+=dt; holdSndT+=dt;
+          if(holdSndT>=.3){ holdSndT=0; snd("wipe"); }
+          toolG.scale.setScalar(1-Math.min(1,patchAim.t/.55)*.15);
+          if(patchAim.t>=.55){
+            const local=patchAim.local; patchAim=null; holding=false; toolG.scale.setScalar(1);
+            patches--; const pn=el.querySelector("#nsPatchN"); if(pn)pn.textContent="×"+patches;
+            const disc=new THREE.Mesh(new THREE.CircleGeometry(.58,32),
+              new THREE.MeshStandardMaterial({color:0xf3e3cf,roughness:.85,side:THREE.DoubleSide}));
+            disc.position.copy(local).add(new THREE.Vector3(0,0,.06));
+            face.add(disc); snd("wipe");
+            patchBusy={disc,at:local,t:0};
+            hint.textContent="粉刺貼貼好了，等它乾…";
+          }
+        }
         if(holding&&active&&active.state==="in"&&phase==="play"){
-          holdT+=dt;
-          const speed=tool==="finger"?.9:tool==="vacuum"?.75:.6;
-          if(tool==="stick"){ placeToolAtPore(active); toolG.scale.setScalar(1-active.progress*.18); }
+          holdT+=dt; holdSndT+=dt;
+          if(holdSndT>=(tool==="vacuum"?.35:tool==="scraper"?.24:.3)){ holdSndT=0;
+            snd(tool==="vacuum"?"vac":tool==="scraper"?"scrape":"squeeze",active.progress); }
+          const speed={vacuum:.75,scraper:.7,stick:.6}[tool]||.6;
+          placeToolAtPore(active); toolG.scale.setScalar(1-active.progress*.18);
           active.progress=Math.min(1,active.progress+dt*speed*(guest.id==="new"?.9:1));
-          active.redness=Math.min(1,active.redness+dt*(tool==="finger"?.55:.28));
+          active.redness=Math.min(1,active.redness+dt*(tool==="scraper"?.35:.28));
           active.worm.visible=active.progress>.02;
           active.worm.scale.y=Math.max(.01,active.progress*(.12+active.lenMm*.045));
           if(active.progress>=1){
-            if(tool==="finger"&&Math.random()<.06) breakPore(active);
-            else popOut(active,tool);
+            popOut(active,tool);
             active=null; holding=false; toolG.scale.setScalar(1);
           }
         }
