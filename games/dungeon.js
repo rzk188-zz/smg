@@ -282,6 +282,8 @@ const expNeed = lv => lv>=LV_MAX ? Infinity
   : lv<=100 ? Math.round(259529*Math.pow(1.03,lv-61))
   : lv<=150 ? Math.round(821936*Math.pow(1.04,lv-100))
   : Math.round(5841237*Math.pow(1.05,lv-150));
+const EXP_CUM=(()=>{const a=[0,0];for(let l=1;l<LV_MAX;l++)a[l+1]=a[l]+expNeed(l);return a;})();
+const totalExpOf=(lv,exp)=> (EXP_CUM[Math.max(1,Math.min(LV_MAX,lv|0||1))]||0)+Math.max(0,exp||0); // 等級+經驗換算總經驗，保證不倒退用
 const expMultOf = stage => stage<=720 ? 1 : Math.min(3,1+(stage-720)/1140); // 720後經驗倍率線性升至3000關x3，配合陡峭曲線仍升得到200
 const monExpStage = stage => Math.round(monExp(effOf(stage))*expMultOf(stage));
 const monExp = z => Math.round(5*Math.pow(1.18,Math.min(z,41)-1) + Math.max(0,z-41)*60 + z); // 720後經驗線性延伸不爆表
@@ -685,6 +687,35 @@ const dungeonGame = {
     // 真實擊殺即時掉落：每隻獨立 4% 判定、40 隻保底一件，掉到立刻入包＋提示，不等時間結算。
     // 舊版只靠結算估算擊殺掉落：高關卡結算擊殺常=0（15秒結算、每隻估16秒），lastSettle 又一直往前推，永遠不掉。
     let killsSinceDrop=null, pendingDrops=[], dropFlushTimer=null, realDropsSinceSettle=0;
+    // 真實擊殺即時入帳（等級卡住真修）：經驗/金幣/擊殺打死當下就進 st 並排隊寫存檔，
+    // 不再只放 pendExp 顯示、等15秒時間結算（高關卡結算估算擊殺常=0，pend 被清零永遠不升級）。
+    let realDelta={kills:0,gold:0,exp:0,tickets:0}, realFlushTimer=null;
+    function creditRealKill(){
+      const sg=statsOf(st);
+      const g=Math.round(monGold(st.zone)*(1+sg.gold/100)), e=Math.round(monExpStage(st.stage)*(1+sg.exp/100));
+      st.kills=(st.kills|0)+1; st.gold+=g; st.exp=(st.exp||0)+e;
+      while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; }
+      if(st.lv>=LV_MAX) st.exp=0;
+      realDelta.kills++; realDelta.gold+=g; realDelta.exp+=e;
+      if(st.kills%150===0){ st.tickets=(st.tickets|0)+1; realDelta.tickets++; }
+      if(!realFlushTimer) realFlushTimer=setTimeout(()=>{ realFlushTimer=null; flushReal(); },1500);
+    }
+    function flushReal(){
+      if(!realDelta.kills) return Promise.resolve();
+      const d=realDelta; realDelta={kills:0,gold:0,exp:0,tickets:0};
+      return mutate(cur=>{ cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
+        cur.exp=(cur.exp||0)+d.exp;
+        while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
+        if(cur.lv>=LV_MAX) cur.exp=0; }, null, {soft:true}).catch(()=>{ // 寫失敗把 delta 放回去下次再寫，不遺失
+        realDelta.kills+=d.kills; realDelta.gold+=d.gold; realDelta.exp+=d.exp; realDelta.tickets+=d.tickets; });
+    }
+    // 等級/經驗/擊殺不倒退守衛：任何伺服器回傳/同步狀態總經驗比本地低，一律保留本地（取 max）
+    function guardLvExp(ns){
+      if(!ns) return ns;
+      if(totalExpOf(ns.lv,ns.exp) < totalExpOf(st.lv,st.exp)){ ns.lv=st.lv; ns.exp=st.exp; }
+      if((ns.kills|0) < (st.kills|0)) ns.kills=st.kills;
+      return ns;
+    }
     function onRealKill(x,y){
       if(killsSinceDrop==null) killsSinceDrop=st.dropPity|0;
       killsSinceDrop++;
@@ -725,6 +756,7 @@ const dungeonGame = {
     const DG_UID=String(ctx.me&&ctx.me.uid||"me");
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
     const REPORT_KEY="dg:report:"+DG_KEY; // 離線木牌未領取先存本機，重開回來必跳（獎勵已入帳，木牌只顯示不重複給）
+    const AWAY_KEY="dg:away:"+DG_KEY; // 離開時間戳：回來時離開>=60秒必結算必跳木牌，不只靠 lastSettle
     try{ const savedReport=JSON.parse(localStorage.getItem(REPORT_KEY)||"null"); if(savedReport&&savedReport.sec>=60) lastReport=savedReport; }catch(e){}
     function saveReport(){ try{ if(lastReport) localStorage.setItem(REPORT_KEY,JSON.stringify(lastReport)); else localStorage.removeItem(REPORT_KEY); }catch(e){} }
     const DG_OLD_KEY="dungeon:"+DG_UID;
@@ -2664,7 +2696,7 @@ const dungeonGame = {
           mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg*(ult?2:1);
           const f=m.querySelector("i"); if(f)setBar(f,mobHp[i]/(stageMonHp(st.stage)));
           if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true; mw.dead=true;
-            { const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExpStage(st.stage)*(1+sg.exp/100); }
+            creditRealKill();
             onRealKill(x,y); // 真實擊殺即時 4% 掉裝備入包
             paintHudGain(); // 擊殺數/金幣/經驗跟真實死亡同步跳
             if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關，不等估算
@@ -2759,7 +2791,7 @@ const dungeonGame = {
         mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg;
         if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
           mw.dead=true; mw.gone=true; onRealKill(); // 背景戰鬥真實擊殺也即時掉裝備
-          const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExpStage(st.stage)*(1+sg.exp/100);
+          creditRealKill();
           if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關
           else if(!mobsW.some(m=>!m.dead)) scheduleNextWave(300); }
       });
@@ -2865,7 +2897,7 @@ const dungeonGame = {
             <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-frame-icon="${avatarFrameOf(st).icon}" data-profile-open aria-label="個人資訊">${myFace()}</button>
               <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt" title="點看完整數字"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
               <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${dispLvExp().lv<LV_MAX?Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv)):1})"></i></div>
-              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
+              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b> <small style="opacity:.55">v835</small></div>
               <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
@@ -3126,8 +3158,12 @@ const dungeonGame = {
       return enqueue(()=>settleRaw(reason)); }
     async function settleRaw(reason){
       if(settling || !loaded) return; settling=true;
+      await flushReal(); // 真實擊殺先入帳，結算只處理離線時間，不重複給線上收益
       const prevStage=st.stage;
-      const gapSec=st.lastSettle?Math.max(0,(Date.now()-st.lastSettle)/1000):0; // 結算前先記離線秒數，避免短結算/伺服器report.sec吃掉木牌
+      if(reason==="tick"){ // 線上即時入帳已處理收益；tick 不再跑時間結算（避免舊伺服器夾等級/重複給/推進 lastSettle 吃掉離線）
+        settling=false; renderSoft(); return; }
+      let awaySec=0; try{ const aw=+localStorage.getItem(AWAY_KEY)||0; if(aw) awaySec=Math.max(0,(Date.now()-aw)/1000); }catch(e){}
+      const gapSec=Math.max(st.lastSettle?Math.max(0,(Date.now()-st.lastSettle)/1000):0, awaySec); // 離線秒數取 lastSettle 與離開時間戳較大者
       const prevLv=st.lv, prevExp=st.exp||0; // 結算前等級/經驗，用來偵測舊伺服器結算夾等級/清經驗
       const rdAtSettle=realDropsSinceSettle; realDropsSinceSettle=0; // 本期真實擊殺已即時掉的件數，結算掉落要扣掉避免重複
       const op = "dg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -3137,12 +3173,11 @@ const dungeonGame = {
           try{
             const r = await ctx.rpc("dungeon_owncat_settle_v3",{p_op:op}); // v3=短存檔key結算（SQL170；未部署自動前端結算，舊v2寫長key會洗掉操作所以不再呼叫）
             const j = typeof r==="string"?JSON.parse(r):r;
-            if(j && j.ok){ serverMode=true; st=norm(j.state); done=j.report||{};
+            if(j && j.ok){ serverMode=true; st=guardLvExp(norm(j.state)); done=j.report||{};
               // 伺服器存檔還沒有任務進度快照：補存一次，不然任務進度每次結算都被歸零、永遠讀不到
               if(questStale(j.state)) mutate(()=>{},null,{soft:true}); }
             else if(j && j.err) throw new Error(j.err);
-          }catch(e){ const m=String(e&&e.message||e);
-            if(/dungeon_owncat_settle|function|schema cache|404|PGRST202/i.test(m)) serverMode=false; else throw e; }
+          }catch(e){ serverMode=false; done=null; } // 伺服器結算任何失敗都退回前端結算（舊版夾等級/報錯曾讓經驗與木牌一起卡死）
         }
         if(!done){
           let out=null;
@@ -3158,11 +3193,11 @@ const dungeonGame = {
             cur.ops=cur.ops.concat(op).slice(-24);
             return cur;
           });
-          if(ns) st=norm(ns);
+          if(ns) st=guardLvExp(norm(ns));
           done=out;
         }
         // 舊伺服器結算（SQL186未部署）等級上限舊值會把Lv60+夾回/經驗清零：偵測到就前端補回並改走前端結算，Lv60玩家順利升61+
-        if(done && serverMode===true && prevLv>=60 && ((done.exp||0)+(done.bossExp||0))>0 && st.lv<=prevLv && (st.exp||0)===0){
+        if(done && serverMode===true && totalExpOf(st.lv,st.exp) < totalExpOf(prevLv,prevExp)+((done.exp||0)+(done.bossExp||0))){
           serverMode=false;
           const restoreLv=Math.max(prevLv,st.lv), addExp=(done.exp||0)+(done.bossExp||0);
           const nsR=await ctx.update(DG_KEY,sR=>{ const cur=norm(sR);
@@ -3171,7 +3206,7 @@ const dungeonGame = {
             while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
             if(cur.lv>=LV_MAX) cur.exp=0;
             return cur; });
-          if(nsR) st=norm(nsR);
+          if(nsR) st=guardLvExp(norm(nsR));
         }
         // SQL 160 還沒部署時，舊伺服器結算不給經驗：前端依擊殺數補經驗/升級/進關，不用等部署
         if(done && done.kills>0 && done.exp==null){
@@ -3187,7 +3222,7 @@ const dungeonGame = {
             if(cur.lv>=LV_MAX) cur.exp=0;
             done.bossGold=tmp.bossGold; done.bossExp=tmp.bossExp; done.bosses=tmp.bosses;
             return cur; });
-          if(ns2) st=norm(ns2);
+          if(ns2) st=guardLvExp(norm(ns2));
           done.exp=gainExp; done.levels=gainedLv;
         }
         if(done && done.kills>0 && done.tickets==null){
@@ -3195,7 +3230,7 @@ const dungeonGame = {
           const gain=Math.floor(done.kills/150)+(done.bosses||0)*2;
           if(gain>0){ const ns3=await ctx.update(DG_KEY, s3=>{ const cur=norm(s3);
             cur.tickets=(cur.tickets|0)+gain; return cur; });
-            if(ns3) st=norm(ns3); }
+            if(ns3) st=guardLvExp(norm(ns3)); }
           done.tickets=gain;
         }
         if(done && done.items && done.items.length){ // 伺服器掉落也記進圖鑑（分解後不消失）
@@ -3206,12 +3241,12 @@ const dungeonGame = {
             fresh.forEach(it=>{ const dk=dexItemKey(it);
               cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0))); });
             return cur; });
-            if(ns4) st=norm(ns4); } }
+            if(ns4) st=guardLvExp(norm(ns4)); } }
         if(done && ((done.sec||0)>=60 || gapSec>=60)){
           // 離線≥60秒必跳木牌：不看擊殺數（打不過0擊殺也跳）、sec以實際離線秒數為準（上限8小時）
           lastReport={...done, sec:Math.min(OFFLINE_CAP,Math.max(done.sec||0,Math.floor(gapSec))),
             kills:done.kills||0, gold:done.gold||0, exp:done.exp||0, items:done.items||[]};
-          reportShown=false; saveReport();
+          reportShown=false; saveReport(); try{ localStorage.removeItem(AWAY_KEY); }catch(e){}
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ dgUi("coin"); }
         }
         // 擊殺數同步真實：戰鬥中短結算不准依時間估算推進關卡（舊版伺服器結算也擋下），打完由 quotaDone 直接下一關
@@ -3246,7 +3281,7 @@ const dungeonGame = {
         const r=fn(cur); if(r===false) return undefined;
         return cur; }); }
       catch(e){ ctx.toast("存檔失敗，再試一次 🐾"); }
-      if(ns){ st=norm(ns); if(msg)ctx.toast(msg); }
+      if(ns){ st=guardLvExp(norm(ns)); if(msg)ctx.toast(msg); }
       if(opts&&opts.soft) renderSoft(); else render();
       return ns;
     }
@@ -3478,7 +3513,7 @@ const dungeonGame = {
     function startGame(){
       loadSponsorSkin();
       off=ctx.onState(DG_KEY,s=>{ if(!s||busyWrites>0) return; // 自己寫入中不要用同步回來的舊狀態洗畫面，寫完會自己更新
-        st=norm(s); loaded=true; renderSoft(); });
+        st=guardLvExp(norm(s)); loaded=true; renderSoft(); });
       (async()=>{
         let rawState=null;
         try{
@@ -3499,7 +3534,7 @@ const dungeonGame = {
       every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
       every(tickHudGain, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
-      const vis=()=>{ if(document.hidden) settle("hide"); else { settle("show"); startWorldLoop(); } };
+      const vis=()=>{ if(document.hidden){ try{ localStorage.setItem(AWAY_KEY,String(Date.now())); }catch(e){} flushReal(); settle("hide"); } else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
       later(()=>{},0);
       return ()=>document.removeEventListener("visibilitychange",vis);
@@ -3511,7 +3546,7 @@ const dungeonGame = {
       timers.forEach(clearTimeout); timers.clear();
       ivs.forEach(clearInterval); ivs.clear();
       off&&off();
-      cleanup&&cleanup(); flushDrops(); settle("leave");
+      cleanup&&cleanup(); flushDrops(); try{ localStorage.setItem(AWAY_KEY,String(Date.now())); }catch(e){} flushReal(); settle("leave");
       if(dgAC){ try{ dgAC.close(); }catch(e){} dgAC=null; dgMaster=null; dgWet=null; dgNoise={}; } };
     dungeonGame._stop=stop;
     return stop;
