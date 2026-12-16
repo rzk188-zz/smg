@@ -945,7 +945,9 @@ Deno.serve(async (req) => {
         const pool = DG_AFFIX.slice(), aff: [string, number][] = [];
         for (let i = 0; i < DG_RAR_AFF[rar] && pool.length; i++) {
           const x = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-          const v = x[1] * ilvl * (.7 + Math.random() * .6);
+          const v = (x[0] === "atk" || x[0] === "hp")
+            ? x[1] * ilvl * DG_RAR_MULT[rar] * (.92 + Math.random() * .16) // +攻擊／+生命乘階級倍率、隨機±8%
+            : x[1] * ilvl * (.7 + Math.random() * .6);
           aff.push([x[0], x[2] === "%" ? +v.toFixed(1) : Math.max(1, Math.round(v))]);
         }
         const item = { id: "adm" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),

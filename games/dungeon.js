@@ -16,6 +16,7 @@ const INV_MAX = 60;
 // 稀有度倍率拉開：普通武器傷害太高（舊普通1.0、魔法1.18，隨機±15%時普通甚至贏魔法）。
 // 新倍率普通0.70/魔法1.0/稀有1.45/傳奇2.0/神話2.45，每階差約40%＋詞綴條數差，
 // 同 ilvl 普通最高也贏不了魔法最低（隨機改±8%）。舊裝備載入時 normItem 會夾回新範圍。
+// 詞綴的 +攻擊／+生命也乘同一個階級倍率、隨機±8%（攻擊和血量都看階級＋等級）；%詞綴維持原範圍。
 const RAR = [
   {k:"white", n:"普通", c:"#cfd3d8", aff:0, mult:0.70},
   {k:"blue",  n:"魔法", c:"#5aa9e6", aff:2, mult:1.0},
@@ -119,7 +120,7 @@ const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
 function profileTitleOf(st){ const t=PROFILE_TITLE_BY[st&&st.profileTitle]||PROFILE_TITLE_BY[TITLE_ALIAS[st&&st.profileTitle]];
   return t&&t.ok(st||{}) ? t : PROFILE_TITLES[0]; }
 function avatarFrameOf(st){ const f=AVATAR_FRAME_BY[st&&st.avatarFrame]; return f&&f.ok(st||{}) ? f : AVATAR_FRAMES[0]; }
-// 詞綴表：[key, 名稱, 每 ilvl 基礎值, 顯示格式]；數值隨裝備等級放大
+// 詞綴表：[key, 名稱, 每 ilvl 基礎值, 顯示格式]；數值隨裝備等級放大，atk/hp 再乘階級倍率
 const AFFIX = [
   ["atk","攻擊",.55,"+"],["hp","生命",3.2,"+"],["crit","暴擊率",.045,"%"],["critd","暴擊傷害",.16,"%"],
   ["spd","攻擊速度",.05,"%"],["gold","金幣加成",.09,"%"],["exp","經驗加成",.07,"%"],["luck","掉寶幸運",.08,"%"], // exp 是舊詞綴 key，改算金幣加成（升級用金幣）
@@ -336,8 +337,14 @@ function rollSkill(st){ // 回傳技能物件；保底計數寫回 st.summonPity
 function normItem(it){
   if(!it || typeof it!=="object" || !SLOT_BY[it.slot]) return null;
   const rar = Math.max(0,Math.min(4,it.rar|0)), ilvl = Math.max(1,Math.min(999,it.ilvl|0||1));
-  const aff = Array.isArray(it.aff) ? it.aff.filter(a=>Array.isArray(a)&&AFF_BY[a[0]]).slice(0,6).map(a=>[a[0],+a[1]||0]) : [];
   const enh=Math.max(0,Math.min(999,it.enh|0)); // 強化次數：只加傷害/屬性，不改裝備等級
+  // +攻擊／+生命詞綴乘階級倍率：舊裝備夾回 基礎值×ilvl×階級倍率×強化成長 的 ±8% 範圍
+  const aff = Array.isArray(it.aff) ? it.aff.filter(a=>Array.isArray(a)&&AFF_BY[a[0]]).slice(0,6).map(a=>{
+    const v=+a[1]||0;
+    if(a[0]!=="atk" && a[0]!=="hp") return [a[0],v];
+    const exp=AFF_BY[a[0]][2]*ilvl*RAR[rar].mult*Math.pow(1.05,enh);
+    return [a[0], Math.max(1,Math.round(Math.min(exp*1.08,Math.max(exp*.92,v||exp))))];
+  }) : [];
   // 稀有度傷害修復：把 base 夾回該稀有度新倍率的 ±8% 範圍（含強化倍率），
   // 舊普通武器太高會自動降下來、舊神話太低會補上；已在範圍內的不動（可重複載入）。
   const expect=itemBaseRaw(it.slot,ilvl)*RAR[rar].mult*Math.pow(1.09,enh);
@@ -520,7 +527,9 @@ function rollItem(st, rng){
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
     const a = pool.splice((rng()*pool.length)|0,1)[0];
-    const v = a[2]*ilvl*(.7+rng()*.6)*(a[3]==="%"?1:1);
+    const v = (a[0]==="atk"||a[0]==="hp")
+      ? a[2]*ilvl*RAR[rar].mult*(.92+rng()*.16) // +攻擊／+生命乘階級倍率、隨機±8%，不跨階
+      : a[2]*ilvl*(.7+rng()*.6);
     aff.push([a[0], a[3]==="%" ? +v.toFixed(1) : Math.max(1,Math.round(v))]);
   }
   const kind = slot==="weapon" ? Math.floor(rng()*6) : Math.min(5,Math.floor(ilvl/12)); // 武器種類全隨機，不受等級限制
