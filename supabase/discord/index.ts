@@ -268,7 +268,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
   };
   const outfitMap = (mood?.state?.outfits && typeof mood.state.outfits === "object")
     ? mood.state.outfits : {};
-  const OUTFIT_IDS: Record<string, string[]> = { neck: ["scarf"], glasses: ["round"], clothes: ["sweater", "pajama"] };
+  const OUTFIT_IDS: Record<string, string[]> = { neck: ["scarf"], glasses: ["round"], clothes: ["sweater", "pajama", "xmas"] };
   // 服飾選擇：{neck,glasses,clothes} 只回合法 id；沒穿回 null
   const outfitFor = (uid: string): Record<string, string> | null => {
     const o = outfitMap[uid] as Record<string, unknown> | null;
