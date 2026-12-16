@@ -611,12 +611,11 @@ const dungeonGame = {
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
     const DG_OLD_KEY="dungeon:"+DG_UID;
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
-    // ===== 逼真音效（物理合成，不用電玩方波/音階）=====
-    // 以前是 square/sawtooth 振盪器＋音階琶音，聽起來就是 8-bit 電玩、小朋友。
-    // 現在全部改成「噪聲＋濾波＋共振」：破風是粉紅噪聲過帶通掃頻、金屬是泛音列
-    // （1 / 2.76 / 5.4…非音階）自然衰減、火焰/雷聲/冰裂/風聲都是不同顏色的噪聲，
-    // 再加一層房間殘響與壓縮，接近真實錄音的質感。每次播放音高/時間都帶隨機微差，
-    // 不會像迴圈取樣一樣每下完全相同。升等不播音效（維持原定案）。
+    // ===== 影片風格音效（密集多層打擊，不取樣影片音檔）=====
+    // 參考影片的聽感不是單一真實錄音，而是放置 RPG 的高密度分層：每下都有
+    // 銳利斬擊瞬態＋金屬鳴響＋低頻重擊，技能再疊魔法閃爍尾音與大殘響，
+    // 整體壓縮得很滿、攻擊間隔短。以下用噪聲/濾波/共振合成同類層次，
+    // 不用方波音階，也不直接使用影片的聲音。升等不播音效（維持原定案）。
     let dgAC=null, dgMaster=null, dgWet=null, dgNoise={};
     function dgAudio(){
       if(!alive || (SFX && SFX.on===false)) return null;
@@ -625,15 +624,15 @@ const dungeonGame = {
           const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
           dgAC=new AC();
           const comp=dgAC.createDynamicsCompressor();
-          comp.threshold.value=-20; comp.ratio.value=6; comp.attack.value=.003; comp.release.value=.18;
+          comp.threshold.value=-15; comp.ratio.value=9; comp.attack.value=.003; comp.release.value=.18;
           comp.connect(dgAC.destination);
-          dgMaster=dgAC.createGain(); dgMaster.gain.value=.85; dgMaster.connect(comp);
+          dgMaster=dgAC.createGain(); dgMaster.gain.value=.96; dgMaster.connect(comp);
           // 殘響：2 秒衰減噪聲脈衝，地牢石牆的空間感（乾聲為主、濕聲約 16%）
           const verb=dgAC.createConvolver(), len=Math.floor(dgAC.sampleRate*1.9);
           const imp=dgAC.createBuffer(2,len,dgAC.sampleRate);
           for(let ch=0;ch<2;ch++){ const d=imp.getChannelData(ch);
             for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6); }
-          verb.buffer=imp; dgWet=dgAC.createGain(); dgWet.gain.value=.16;
+          verb.buffer=imp; dgWet=dgAC.createGain(); dgWet.gain.value=.24;
           dgWet.connect(verb); verb.connect(comp);
           // 三種噪聲母帶：白（脆裂/嘶聲）、粉紅（風/破風）、棕（低頻隆隆/爆炸）
           const mk=kind=>{ const n=dgAC.sampleRate*2, buf=dgAC.createBuffer(1,n,dgAC.sampleRate), d=buf.getChannelData(0);
@@ -731,6 +730,21 @@ const dungeonGame = {
       const n=2+(Math.random()*2|0);
       for(let i=0;i<n;i++) dgMetal(dgRnd(2900,4300),vol*dgRnd(.5,1),(delay||0)+i*dgRnd(.035,.07),.16);
     }
+    // 影片風格三層：斬擊瞬態（高頻掃下）＋魔法閃爍（隨機高共振）＋命中重擊
+    function dgSlash(delay,vol,base,pan){
+      dgN({kind:"white",dur:.16,delay,vol:vol*.85,hp:1800,bp:(base||5200),bpTo:900,q:1.35,lp:12500,attack:.003,pan:pan||0});
+      dgN({kind:"pink",dur:.22,delay,vol:vol*.55,bp:(base||5200)*.55,bpTo:520,q:1.1,lp:8000,attack:.012,pan:pan||0});
+      dgMetal((base||5200)*.42,vol*.30,(delay||0)+.025,.38);
+    }
+    function dgSparkle(delay,vol,n){
+      for(let i=0;i<(n||5);i++)
+        dgMetal(dgRnd(3400,7600),vol*dgRnd(.35,1),(delay||0)+i*dgRnd(.025,.055),dgRnd(.18,.42));
+    }
+    function dgImpact(delay,vol,f){
+      dgThump(vol,delay,f||70);
+      dgN({kind:"white",dur:.055,delay,vol:vol*.55,hp:900,lp:9000,attack:.002});
+      dgN({kind:"brown",dur:.42,delay,vol:vol*.55,lp:520,lpTo:75,attack:.004});
+    }
     // 地牢內 UI：指腹/木質輕觸與金屬扣件，不用電子提示音
     function dgUi(kind){
       if(!alive) return;
@@ -746,11 +760,12 @@ const dungeonGame = {
     let lastKillSfx=0;
     function killSfx(big, skillCast){
       if(!alive) return;
-      const now=Date.now(); if(now-lastKillSfx<130) return; lastKillSfx=now;
+      const now=Date.now(); if(now-lastKillSfx<85) return; lastKillSfx=now;
       try{
-        dgThump(big?.55:.34,.02,big?64:78);
-        dgN({kind:"pink",dur:.22,delay:.03,vol:.13,lp:1100,lpTo:320});
-        if(Math.random()<.75) dgCoins(.10,skillCast?.30:.34);
+        dgImpact(.01,big?.62:.40,big?58:70);
+        dgSlash(.02,big?.34:.22,4600,dgRnd(-.35,.35));
+        dgSparkle(.08,big?.12:.07,big?6:3);
+        if(Math.random()<.8) dgCoins(.11,skillCast?.24:.28);
       }catch(e){}
     }
     // 每種武器專屬普攻：真實材質差異（刃口破風/弓弦箭矢/水晶/重錘/木劍），
@@ -758,7 +773,7 @@ const dungeonGame = {
     let lastSwingSfx=0;
     function weaponSfx(crit){
       if(!alive) return;
-      const now=Date.now(); if(now-lastSwingSfx<140) return; lastSwingSfx=now;
+      const now=Date.now(); if(now-lastSwingSfx<88) return; lastSwingSfx=now;
       const it=st.equip.weapon, kind=it?itemKind(it):-1;
       const bright=it&&it.rar>=3?1.18:1, hit=crit?1.35:1;
       try{
@@ -796,15 +811,24 @@ const dungeonGame = {
             dgWhoosh(.20,.26,0,1250,430,1.0);
             dgWood(.40*hit,.13,610); dgThump(.26*hit,.13,84); break;
         }
-        if(crit) dgMetal(3100,.10,.16,.5);
+        // 每下都補影片式分層：斬擊面＋命中點＋閃爍尾，依武器改變亮度/時機
+        const hitAt=[.11,.40,.28,.35,.27,.08,.13][kind<0?6:kind];
+        const slashBase=[6200,3800,5200,4200,2600,7000,3000][kind<0?6:kind]*bright;
+        dgSlash(0,.30*hit,slashBase,dgRnd(-.28,.28));
+        dgImpact(hitAt,.34*hit,kind===4?56:68);
+        dgSparkle(hitAt+.03,(crit?.16:.09)*hit,crit?7:4);
+        if(crit){ dgMetal(3100,.13,.14,.55); dgSlash(.07,.26,7600,-dgRnd(.1,.4)); }
       }catch(e){}
     }
     // 12 招技能：自然現象本身的聲音（火/冰/雷/風/岩/水/鐘），不用蓄力電子音與合唱墊。
     // S 級只是規模更大、殘響更久，不變成更「電玩」。
     function skillSfx(sk){
       if(!alive) return;
-      const pw=sk.g==="S"?1.18:sk.g==="A"?1:.82;
+      const pw=sk.g==="S"?1.28:sk.g==="A"?1.08:.90;
       try{
+        // 技能開場：魔法掃頻＋閃爍聚能（影片式，不是電子蓄力音階）
+        dgN({kind:"pink",dur:.34,vol:.26*pw,bp:650,bpTo:4200,q:1.25,lp:9000,attack:.16});
+        dgSparkle(.05,.10*pw,sk.g==="S"?8:5);
         switch(sk.fx){
           case "spin": // 旋風：風壓一圈圈掃過＋碎屑
             [0,.16,.30,.42].forEach((d,i)=>dgWhoosh(.30,.30*pw,d,900+i*260,2400-i*200,1.5));
@@ -864,6 +888,11 @@ const dungeonGame = {
             dgBoom(.92*pw,.82,1.5); break;
           default: dgBoom(.55*pw,0,.9);
         }
+        // 技能高潮與尾音：多數招式在 .35~.8 秒爆發，補重擊＋斬擊＋閃爍殘響
+        const climax={spin:.48,fire:.28,frost:.42,poison:.35,bolt:.08,moon:.37,meteor:.68,holy:.12,shadow:.44,quake:.30,tornado:.55,judge:.84}[sk.fx]||.35;
+        dgImpact(climax,.52*pw,sk.g==="S"?52:62);
+        dgSlash(climax,.34*pw,sk.g==="S"?6800:5400,dgRnd(-.3,.3));
+        dgSparkle(climax+.08,.13*pw,sk.g==="S"?9:6);
       }catch(e){}
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
