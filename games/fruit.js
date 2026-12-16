@@ -176,7 +176,7 @@ App.registerGame({
             items.forEach(it => { if(!it.dead && segDist(it, lastPt, p) < it.r * .92) sliceItem(it, ang); }); }
         }
         lastPt = p; });
-      const endPointer = e => { if(pointer === e.pointerId){ pointer = null; lastPt = null; } };
+      const endPointer = e => { if(pointer === e.pointerId){ pointer = null; lastPt = null; swipeCount = 0; } }; // 一次滑動結束就結算連切，下一刀重新算
       cv.addEventListener("pointerup", endPointer); cv.addEventListener("pointercancel", endPointer);
 
       // ---- 繪圖 ----
