@@ -6,7 +6,8 @@
 // 2026-12-16 已公開：密碼鎖移除，點進來直接開始（公告草稿待負責人批准才發布）。
 (function(){
 
-const LV_MAX = 200;                // 滿級 200（舊100），打怪經驗升級；已滿100老玩家經驗保留直接繼續升
+const LV_SOFT = 200;               // 等級不上限（C軟上限）：200後經驗每級+8%、300後+12%，攻防加成遞減（200-300剩1/2、300-500剩1/4、500後剩1/10）；已滿200直接繼續升、不重置
+const ILVL_MAX = 200;              // 裝備掉落等級上限維持200不跟等級漲（防裝備數值無限膨脹）
 const STAGE_MAX = 6000;            // 關卡上限 6000，破完停在6000不無限輪迴（已破3000直接接3001）
 const OFFLINE_CAP = 4*3600;        // 離線收益上限 4 小時（使用者指定，原8小時）
 const INV_MAX = 90;                // 背包上限 90（舊60常滿，掉落被默默分解像沒掉；伺服器 SQL185 同步）
@@ -105,6 +106,7 @@ const PROFILE_TITLES = [
   ["slayer1m","百萬斬","mythic","kills",1000000,"atk"],["treasuregod","寶物之神","mythic","loot",20000,"hp"],
   ["salvagegod","分解之神","mythic","salvage",10000,"atk"],["summongod","召喚之神","mythic","summons",3000,"hp"],
   ["traingod","訓練之神","mythic","train",10000,"atk"],
+  ["lv300immortal","三百級不朽","mythic","lv",300,"atk"],["lv500eternal","五百級永恆","mythic","lv",500,"hp"], // 不上限長期目標
 ].map(([k,n,rar,m,need,eff])=>({k,n,rar,m,need,eff,c:TITLE_RAR_BY[rar].c,pct:TITLE_RAR_BY[rar].pct,
   req:`${TITLE_METRIC_N[m]} ${need.toLocaleString()}`, ok:st=>titleMetric(st||{},m)>=need}));
 const PROFILE_TITLE_BY = Object.fromEntries(PROFILE_TITLES.map(t=>[t.k,t]));
@@ -141,7 +143,9 @@ const AVATAR_FRAMES = [
   {k:"gate5000", n:"虛空王庭邊框", desc:"虛空王庭的紫金邊框", icon:"👁️", req:"最高關卡 5000", m:"stage", need:5000, ok:st=>(st.maxStage||st.stage||1)>=5000},
   {k:"genesis", n:"創世之門邊框", desc:"創世之門的彩虹邊框", icon:"🌈", req:"最高關卡 6000", m:"stage", need:6000, ok:st=>(st.maxStage||st.stage||1)>=6000},
   {k:"lv150", n:"超凡邊框", desc:"超凡入聖的金光邊框", icon:"🏆", req:"等級 Lv.150", m:"lv", need:150, ok:st=>(st.lv||1)>=150},
-  {k:"lv200", n:"二百級神話邊框", desc:"滿級神話的極光邊框", icon:"👑", req:"等級 Lv.200", m:"lv", need:200, ok:st=>(st.lv||1)>=200},
+  {k:"lv200", n:"二百級神話邊框", desc:"二百級神話的極光邊框", icon:"👑", req:"等級 Lv.200", m:"lv", need:200, ok:st=>(st.lv||1)>=200},
+  {k:"lv300", n:"三百級不朽邊框", desc:"三百級不朽的金紅邊框", icon:"🔱", req:"等級 Lv.300", m:"lv", need:300, ok:st=>(st.lv||1)>=300},
+  {k:"lv500", n:"五百級永恆邊框", desc:"五百級永恆的星河邊框", icon:"🌠", req:"等級 Lv.500", m:"lv", need:500, ok:st=>(st.lv||1)>=500},
 ];
 const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
 const FRAME_METRIC_N = {stage:"最高關卡", lv:"等級", kills:"累計擊殺", salvage:"累計分解", summons:"技能召喚"};
@@ -285,13 +289,19 @@ const wallHitCap = stage => isAreaEnd(stage) ? Math.max(1, Math.round(stageMonHp
 const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : stage<=3000 ? Math.min(188,80+Math.floor((stage-720)/21)) : Math.min(200,188+Math.floor((stage-3000)/250)); // 建議等級：720關Lv60、3000關Lv188、6000關Lv200
 // 經驗曲線越來越陡：每級所需成長率 61-100級 +3%/級、101-150級 +4%/級、151-199級 +5%/級（舊版61級後1.17倍率太陡，延伸到200級永遠升不到，故整段重校準；等級保留、經驗進度夾在新需求內不跳級）
 // Lv60→61需259,529、Lv100→101需854,813、Lv150→151需6,133,299、Lv199→200需63,794,091，後期升一級明顯比前期久
-const expNeed = lv => lv>=LV_MAX ? Infinity
-  : lv<=60 ? Math.round(60*Math.pow(lv,1.6))
+// 200後不上限但越來越陡：200-299級每級所需+8%、300級後+12%（Lv200→201需約6,889萬、250→251約34.9億、300→301約1,581億，長期目標不輾關）
+const EXP_NEED_199 = Math.round(5841237*Math.pow(1.05,49)); // Lv199→200
+const EXP_NEED_299 = Math.round(EXP_NEED_199*Math.pow(1.08,100)); // Lv299→300
+const expNeed = lv => lv<=60 ? Math.round(60*Math.pow(lv,1.6))
   : lv<=100 ? Math.round(259529*Math.pow(1.03,lv-61))
   : lv<=150 ? Math.round(821936*Math.pow(1.04,lv-100))
-  : Math.round(5841237*Math.pow(1.05,lv-150));
-const EXP_CUM=(()=>{const a=[0,0];for(let l=1;l<LV_MAX;l++)a[l+1]=a[l]+expNeed(l);return a;})();
-const totalExpOf=(lv,exp)=> (EXP_CUM[Math.max(1,Math.min(LV_MAX,lv|0||1))]||0)+Math.max(0,exp||0); // 等級+經驗換算總經驗，保證不倒退用
+  : lv<=199 ? Math.round(5841237*Math.pow(1.05,lv-150))
+  : lv<=299 ? Math.round(EXP_NEED_199*Math.pow(1.08,lv-199))
+  : Math.round(EXP_NEED_299*Math.pow(1.12,lv-299));
+// 軟上限有效等級：200後每級攻防加成遞減，戰力不無限膨脹（Lv300有效250、Lv500有效300、Lv1000有效350）
+const softLvOf = lv => lv<=200 ? lv : lv<=300 ? 200+(lv-200)/2 : lv<=500 ? 250+(lv-300)/4 : 300+(lv-500)/10;
+const EXP_CUM=(()=>{const a=[0,0];for(let l=1;l<2000;l++){a[l+1]=a[l]+expNeed(l);if(!isFinite(a[l+1]))break;}return a;})();
+const totalExpOf=(lv,exp)=> (EXP_CUM[Math.max(1,Math.min(EXP_CUM.length-1,lv|0||1))]||0)+Math.max(0,exp||0); // 等級+經驗換算總經驗，保證不倒退用
 const expMultOf = stage => stage<=720 ? 1 : Math.min(3,1+(stage-720)/1140); // 720後經驗倍率線性升至3000關x3，配合陡峭曲線仍升得到200
 const monExpStage = stage => Math.round(monExp(effOf(stage))*expMultOf(stage));
 const monExp = z => Math.round(5*Math.pow(1.18,Math.min(z,41)-1) + Math.max(0,z-41)*60 + z); // 720後經驗線性延伸不爆表
@@ -484,7 +494,7 @@ function norm(st){
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
     summonDay: typeof st.summonDay==="string" ? st.summonDay : "",
-    summons: Math.max(0, st.summons|0), trainCount: Math.max(0, st.trainCount|0), quest, exp:(()=>{const _lv=Math.max(1,Math.min(LV_MAX,st.lv|0||1)); return _lv>=LV_MAX?0:Math.min(Math.max(0,Math.floor(+st.exp||0)),expNeed(_lv)-1);})(), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)), // 經驗曲線改版：進度夾在新需求內，不因需求降低瞬間跳級
+    summons: Math.max(0, st.summons|0), trainCount: Math.max(0, st.trainCount|0), quest, exp:(()=>{const _lv=Math.max(1,st.lv|0||1); return Math.min(Math.max(0,Math.floor(+st.exp||0)),expNeed(_lv)-1);})(), lv:Math.max(1,st.lv|0||1), // 等級不上限：已滿200經驗保留直接繼續升，進度夾在需求內不跳級
     gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund,
     stage:stage0, maxStage:maxStage0,
     stageKills:stage0===1&&maxStage0===1&&(st.stage|0)===20 ? 0 : Math.max(0,st.stageKills|0),
@@ -510,7 +520,7 @@ function itemName(it){
 function dexItemKey(it){ return it.slot+":"+itemKind(it); }
 function statsOf(st){
   // 自己的貓：基礎攻擊/生命隨狩獵等級成長，再加身上裝備
-  let atk=16+st.lv*8+Math.max(0,st.lv-100)*10, hp=140+st.lv*55+Math.max(0,st.lv-100)*70, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
+  const _slv=softLvOf(st.lv); let atk=16+_slv*8+Math.max(0,_slv-100)*10, hp=140+_slv*55+Math.max(0,_slv-100)*70, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
   SLOTS.forEach(sl=>{ const it=st.equip[sl.k]; if(!it)return;
     if(sl.k==="weapon")atk+=it.base; else hp+=it.base;
     it.aff.forEach(([k,v])=>{ if(k==="atk")atk+=v; else if(k==="hp")hp+=v; else if(k==="crit")crit+=v;
@@ -598,7 +608,7 @@ function rollItem(st, rng){
   const r = rng()*100, legendP = .45 + luck*.0045, setP = .18 + luck*.002; // B中度農裝備：神話0.18%/傳奇0.45%（舊0.35%/0.8%）
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0; // 稀有9%/魔法25%
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
-  const ilvl = Math.max(1, st.lv - Math.floor(rng()*3)); // 掉落裝備等級照玩家等級掉：lv-2～lv，不掉比玩家更高等的（已有高於玩家等級的裝備不回收）
+  const ilvl = Math.max(1, Math.min(st.lv,ILVL_MAX) - Math.floor(rng()*3)); // 掉落裝備等級照玩家等級掉lv-2～lv，上限200不跟等級漲（已有裝備不回收）
   const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
@@ -641,8 +651,7 @@ function settleLocal(st, seconds){
 function applySettle(st, out, advanceStage){
   st.kills += out.kills; st.gold += out.gold;
   st.exp = (st.exp||0) + (out.exp||0); out.levels = 0;
-  while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels++; }
-  if(st.lv>=LV_MAX) st.exp = 0;
+  while(st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels++; }
   out.items.forEach(it=>{
     st.loot++;
     st.dex=st.dex||{mon:{},skill:{},equip:{}}; st.dex.equip=st.dex.equip||{};
@@ -658,8 +667,7 @@ function applySettle(st, out, advanceStage){
   st.tickets = Math.max(0, st.tickets|0) + out.tickets;
   st.gold += out.bossGold||0;
   st.exp = (st.exp||0) + (out.bossExp||0);
-  while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
-  if(st.lv>=LV_MAX) st.exp=0;
+  while(st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
 }
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
@@ -705,8 +713,7 @@ const dungeonGame = {
       const sg=statsOf(st);
       const g=Math.round(monGold(st.zone)*(1+sg.gold/100)), e=Math.round(monExpStage(st.stage)*(1+sg.exp/100));
       st.kills=(st.kills|0)+1; st.gold+=g; st.exp=(st.exp||0)+e;
-      while(st.lv<LV_MAX && st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; }
-      if(st.lv>=LV_MAX) st.exp=0;
+      while(st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; }
       realDelta.kills++; realDelta.gold+=g; realDelta.exp+=e;
       if(st.kills%150===0){ st.tickets=(st.tickets|0)+1; realDelta.tickets++; }
       if(!realFlushTimer) realFlushTimer=setTimeout(()=>{ realFlushTimer=null; flushReal(); },1500);
@@ -716,8 +723,7 @@ const dungeonGame = {
       const d=realDelta; realDelta={kills:0,gold:0,exp:0,tickets:0}; realInFlight={kills:d.kills,exp:d.exp};
       return (raw?mutateRaw:mutate)(cur=>{ cur.lastSettle=Date.now(); cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
         cur.exp=(cur.exp||0)+d.exp;
-        while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
-        if(cur.lv>=LV_MAX) cur.exp=0; }, null, {soft:true}).then(r=>{ realInFlight={kills:0,exp:0}; return r; })
+        while(cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; } }, null, {soft:true}).then(r=>{ realInFlight={kills:0,exp:0}; return r; })
         .catch(()=>{ realInFlight={kills:0,exp:0}; // 寫失敗把 delta 放回去下次再寫，不遺失
         realDelta.kills+=d.kills; realDelta.gold+=d.gold; realDelta.exp+=d.exp; realDelta.tickets+=d.tickets; });
     }
@@ -740,8 +746,8 @@ const dungeonGame = {
       const floorTotal=totalExpOf(st.lv,st.exp)-realDelta.exp-realInFlight.exp;
       if(totalExpOf(cur.lv,cur.exp) < floorTotal){
         let lv=1, rem=floorTotal;
-        while(lv<LV_MAX && rem>=expNeed(lv)){ rem-=expNeed(lv); lv++; }
-        cur.lv=lv; cur.exp=lv>=LV_MAX?0:rem;
+        while(rem>=expNeed(lv)){ rem-=expNeed(lv); lv++; }
+        cur.lv=lv; cur.exp=rem;
       }
       const floorKills=(st.kills|0)-realDelta.kills-realInFlight.kills;
       if((cur.kills|0) < floorKills) cur.kills=floorKills;
@@ -1944,12 +1950,10 @@ const dungeonGame = {
     let skillReadyAt=0, mobSlowUntil=0; // 真冷卻：依技能 cd（自動/手動共用，連點不能繞過）；霜凍/地裂讓怪變慢
     const skillCdLeft=()=>Math.max(0,skillReadyAt-Date.now());
     function dispLvExp(){ let lv=st.lv, exp=(st.exp||0)+pendExp;
-      while(lv<LV_MAX && exp>=expNeed(lv)){ exp-=expNeed(lv); lv++; }
-      return {lv, exp:lv>=LV_MAX?0:exp}; }
-    function expLinesHtml(lv,exp){ // 等級所需經驗分行：目前經驗一行、升級需要一行
-      return lv<LV_MAX
-        ? `<span>⭐ 目前經驗 ${fmt(exp)}</span><span>升級需要 ${fmt(expNeed(lv))}（還差 ${fmt(Math.max(0,expNeed(lv)-exp))}）</span>`
-        : `<span>⭐ 已滿級</span>`; }
+      while(exp>=expNeed(lv)){ exp-=expNeed(lv); lv++; }
+      return {lv, exp}; }
+    function expLinesHtml(lv,exp){ // 等級所需經驗分行：目前經驗一行、升級需要一行（等級不上限，200後經驗越來越陡）
+      return `<span>⭐ 目前經驗 ${fmt(exp)}</span><span>升級需要 ${fmt(expNeed(lv))}（還差 ${fmt(Math.max(0,expNeed(lv)-exp))}）</span>`; }
     // 流暢度：DOM 節點快取（render 後失效）＋只在文字真的變了才寫入，
     // 避免每秒/每擊殺 querySelectorAll 全掃＋innerHTML 重排，戰鬥畫面不被 HUD 更新拖慢
     let domCache=null;
@@ -1986,17 +1990,17 @@ const dungeonGame = {
       (D.rt.ticketsfull||[]).forEach(n=>setHtml(n,
         "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/150))+"</b>"));
       (D.rt.lv||[]).forEach(n=>setTxt(n,
-        `戰鬥 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`));
+        `戰鬥 Lv.${d.lv}`));
       (D.rt.bgstage||[]).forEach(n=>setTxt(n,
         `⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}`));
       (D.rt.exphead||[]).forEach(n=>setHtml(n,expLinesHtml(d.lv,d.exp)));
-      (D.rt.expbar||[]).forEach(n=>setBar(n,d.lv<LV_MAX?d.exp/expNeed(d.lv):1));
+      (D.rt.expbar||[]).forEach(n=>setBar(n,d.exp/expNeed(d.lv)));
       setTxt(D.hudGold,"🪙 "+goldTxt);
       if(D.stagePill){ // 擊殺數同步真實打死的怪，不用時間估算亂跳；打完由 quotaDone 直接進下一關
         setTxt(D.stagePill,`⚔️ 第${areaOf(st.stage).idx}區 ${areaOf(st.stage).name}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} `);
         setTxt(D.stageKill,`👹 ${realStageKills()}/${stageQuota(st.stage)}`); }
       setHtml(D.hudExpTxt,`<span>Lv.${d.lv}</span>`+expLinesHtml(d.lv,d.exp));
-      setBar(D.hudExpBar,d.lv<LV_MAX?d.exp/expNeed(d.lv):1);
+      setBar(D.hudExpBar,d.exp/expNeed(d.lv));
     }
     let lastFaceHtml="";
     function tickHudGain(){ if(!alive||!loaded||document.hidden) return;
@@ -2547,8 +2551,7 @@ const dungeonGame = {
           const mult=from===areaOf(from).end?300:120;
           cur.gold+=Math.round(monGold(effOf(from))*mult);
           cur.exp=(cur.exp||0)+Math.round(monExpStage(from)*(from===areaOf(from).end?75:30));
-          while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
-          if(cur.lv>=LV_MAX) cur.exp=0;
+          while(cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
           cur.tickets=(cur.tickets|0)+2;
         }
         cur.stage=Math.min(STAGE_MAX,from+1); cur.stageKills=cur.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0;
@@ -2953,7 +2956,7 @@ const dungeonGame = {
       const keepScroll = tab!=="battle" && tab===lastRenderTab ? window.scrollY : 0;
       lastRenderTab=tab;
       const s=statsOf(st), ks=killSeconds(st);
-      const expPct = st.lv<LV_MAX ? Math.min(100,(st.exp||0)/expNeed(st.lv)*100) : 100;
+      const expPct = Math.min(100,(st.exp||0)/expNeed(st.lv)*100);
       let body="";
       if(tab==="battle"){ lastBattleKey=battleKey();
         ensureWorld();
@@ -2975,7 +2978,7 @@ const dungeonGame = {
           <div class="dgHudTop">
             <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-frame-icon="${avatarFrameOf(st).icon}" data-profile-open aria-label="個人資訊">${myFace()}</button>
               <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt" title="點看完整數字"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
-              <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${dispLvExp().lv<LV_MAX?Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv)):1})"></i></div>
+              <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv))})"></i></div>
               <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
@@ -3204,7 +3207,7 @@ const dungeonGame = {
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${nav}</div>`
         : `<div class="dgWrap">
         <div class="dgHead"><div><h3>🕯️ 喵喵深淵</h3>
-          <p data-rt="lv">戰鬥 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p>
+          <p data-rt="lv">戰鬥 Lv.${st.lv}</p>
           <p data-rt="bgstage">⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}</p></div>
           <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span></div></div>
         <div class="dgExp"><i data-rt="expbar" style="transform:scaleX(${expPct/100})"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
@@ -3287,8 +3290,7 @@ const dungeonGame = {
           const nsR=await ctx.update(DG_KEY,sR=>{ const cur=norm(sR);
             if(cur.lv<restoreLv) cur.lv=restoreLv;
             cur.exp=Math.max(cur.exp||0, prevExp+addExp);
-            while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
-            if(cur.lv>=LV_MAX) cur.exp=0;
+            while(cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
             return cur; });
           if(nsR) st=guardLvExp(norm(nsR));
         }
@@ -3298,12 +3300,10 @@ const dungeonGame = {
           let gainedLv = 0;
           const ns2 = await ctx.update(DG_KEY, s2=>{ const cur=norm(s2);
             cur.exp=(cur.exp||0)+gainExp;
-            while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
-            if(cur.lv>=LV_MAX) cur.exp=0;
+            while(cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
             const tmp={}; advanceStages(cur, done.kills, tmp);
             cur.gold+=(tmp.bossGold||0); cur.exp=(cur.exp||0)+(tmp.bossExp||0);
-            while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
-            if(cur.lv>=LV_MAX) cur.exp=0;
+            while(cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; gainedLv++; }
             done.bossGold=tmp.bossGold; done.bossExp=tmp.bossExp; done.bosses=tmp.bosses;
             return cur; });
           if(ns2) st=guardLvExp(norm(ns2));
@@ -3427,7 +3427,7 @@ const dungeonGame = {
         hudGoldEl.addEventListener("pointerdown",showFullGold); hudGoldEl.addEventListener("click",e=>e.stopPropagation()); }
       const hudExpEl=el.querySelector("#dgHudExpTxt"); // 點 HUD 經驗看完整數字
       if(hudExpEl){ const showFullExp=e=>{ e.stopPropagation(); const d=dispLvExp();
-          ctx.toast(d.lv<LV_MAX?`⭐ 經驗 ${fmtFull(d.exp)}／升級需要 ${fmtFull(expNeed(d.lv))}（還差 ${fmtFull(Math.max(0,expNeed(d.lv)-d.exp))}）`:"⭐ 已滿級 Lv.200"); };
+          ctx.toast(`⭐ 經驗 ${fmtFull(d.exp)}／升級需要 ${fmtFull(expNeed(d.lv))}（還差 ${fmtFull(Math.max(0,expNeed(d.lv)-d.exp))}）`); };
         hudExpEl.addEventListener("pointerdown",showFullExp); hudExpEl.addEventListener("click",e=>e.stopPropagation()); }
       const profileMask=el.querySelector("[data-profile-mask]");
       if(profileMask){ profileMask.addEventListener("pointerdown",e=>e.stopPropagation());
