@@ -2059,7 +2059,7 @@ const dungeonGame = {
         stageKill:el.querySelector("#dgStageKillTxt"),hudExpTxt:el.querySelector("#dgHudExpTxt"),
         hudExpBar:el.querySelector("#dgHudExpBar"),
         skillSlots:[...el.querySelectorAll(".dgSkillSlot")],
-        skillBtns:[...el.querySelectorAll(".dgSkillBtn")],fx:el.querySelector("#dgFx"),
+        fx:el.querySelector("#dgFx"),
         sw:stage?stage.clientWidth:400,sh:stage?stage.clientHeight:660,sizeAt:performance.now()};
       domCache.mobSpans=domCache.mobs.map(n=>n.querySelector("span"));
       return domCache; }
@@ -2197,17 +2197,13 @@ const dungeonGame = {
       paintHudGain(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
-    function paintSkillCd(){ // 每招 CD 遮罩＋秒數跟各自真冷卻同步
+    function paintSkillCd(){ // 每招只留圖示，CD 用遮罩 shading 表示（不顯示名稱/秒數）
       const D=dom();
       (D.skillSlots||[]).forEach(b=>{ const sk=SKILL_BY[b.dataset.skill]; if(!sk)return;
         const left=skillCdLeft(sk), pct=left?Math.round((1-left/sk.cd)*100):100;
-        const i=b.querySelector("i"), t=b.querySelector(".dgCdTxt");
+        const i=b.querySelector("i");
         if(i&&i._dgCd!==pct){ i._dgCd=pct; i.style.setProperty("--cd",pct+"%"); }
-        if(t) setTxt(t,left?(left/1000).toFixed(1):""); });
-      D.skillBtns.forEach(b=>{ const sk=SKILL_BY[b.dataset.skill]; if(!sk)return;
-        const left=skillCdLeft(sk);
-        if(b._dgCdOn!==!!left){ b._dgCdOn=!!left; b.classList.toggle("cd",!!left); }
-        setTxt(b,left?`${sk.icon} ${sk.n}・CD ${(left/1000).toFixed(1)}s`:`${sk.icon} ${sk.n}`); });
+        if(b._dgCdOn!==!!left){ b._dgCdOn=!!left; b.classList.toggle("cd",!!left); } });
     }
     let monHpNow=0, hitCount=0, lastTapAt=0, lastSkillTapAt=0, monDead=false;
     function fxEl(){ return dom().fx; }
@@ -3280,8 +3276,7 @@ const dungeonGame = {
           ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${profileOpen?profileHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
-          <div class="dgSkillBar hex">${activeSkills().map(sk=>`<button class="dgSkillSlot" data-skill="${sk.k}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i><em class="dgCdTxt"></em></button>`).join("")}</div>
-          <div class="dgAutoRow">${activeSkills().map(sk=>`<button type="button" class="dgSkillBtn" data-skill="${sk.k}" aria-label="施放${sk.n}">${sk.icon} ${sk.n}</button>`).join("")}</div>
+          <div class="dgSkillBar hex">${activeSkills().map(sk=>`<button class="dgSkillSlot" data-skill="${sk.k}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
         </div>
 `;
       } else if(tab==="equip"){
