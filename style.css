@@ -7798,3 +7798,12 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
   body.twOn #twWrap{height:auto!important;aspect-ratio:16/9;max-height:calc(100dvh - 150px);margin:0 auto}
   body.twOn .skLobby{max-width:460px;width:100%;margin:0 auto}
 }
+
+/* 深淵按鍵硬化：特效/傳送覆蓋層永遠不吃點擊，核心按鈕層級最高 */
+.dgPortalAnim,.dgFx,.dgFxCanvas,.dgCutin,.dgXSlash,.dgAutoRow,.dgWaveTxt,.dgDecor,.dgMob,.dgWorld{pointer-events:none!important}
+.dgHudTop{pointer-events:none!important}
+.dgHudFace,#dgHudGold,#dgHudExpTxt{pointer-events:auto!important}
+.dgStageBtn{pointer-events:auto!important;z-index:30!important}
+.dgSkillBar{z-index:30!important}
+.dgBottomNav{position:sticky;bottom:0;z-index:90!important;pointer-events:auto!important}
+.dgBottomNav button{pointer-events:auto!important;touch-action:manipulation}

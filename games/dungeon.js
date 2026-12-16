@@ -2584,7 +2584,9 @@ const dungeonGame = {
       const D=dom(), w=D.sw||400, h=D.sh||660;
       return { x:((wx-camX)*CAM_ZOOM+w/2)/w*100, y:((wy-camY)*CAM_ZOOM+h/2)/h*100 };
     }
-    function worldLoop(ts){
+    function worldLoop(ts){ try{ worldLoopInner(ts); }catch(e){ /* 單幀錯誤不凍結場景/按鍵 */ }
+      if(alive && tab==="battle" && !rafId && !document.hidden) rafId=requestAnimationFrame(worldLoop); }
+    function worldLoopInner(ts){
       rafId=0;
       if(!alive || tab!=="battle" || document.hidden) { lastFrame=0; return; }
       const D=dom(), stage=D.stage, world=D.world;
@@ -3196,7 +3198,7 @@ const dungeonGame = {
         <div class="dgExp"><i data-rt="expbar" style="transform:scaleX(${expPct/100})"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
         ${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${lastReport?reportHtml(lastReport):""}${nav}
       </div>`;
-      bind();
+      try{ bind(); }catch(e){ try{ bindCore(); }catch(e2){} } // bind 中途錯誤不能讓全部按鍵死掉
       if(keepScroll) window.scrollTo(0,keepScroll); // 換裝/抽獎/領任務後不要跳回頁面最上面
     }
     // 離線收益：木牌獎勵版（獎勵已入帳，只有一顆領取按鈕、沒有額外/加倍獎勵按鈕）
@@ -3352,25 +3354,52 @@ const dungeonGame = {
       if(opts&&opts.soft) renderSoft(); else render();
       return ns;
     }
+    function bindCore(){ // 核心按鍵備援：bind 中途出錯時，底部七頁/查看關卡/頭像/技能/領獎至少能按
+      el.querySelectorAll("[data-tab]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; render(); }); });
+      const os=el.querySelector("[data-openstage]");
+      if(os&&!os.dataset.dgBound){ os.dataset.dgBound="1"; os.addEventListener("click",()=>{
+        stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; render(); }); }
+      const po=el.querySelector("[data-profile-open]");
+      if(po&&!po.dataset.dgBound){ po.dataset.dgBound="1"; po.addEventListener("click",e=>{
+        e.stopPropagation(); if(profileOpen)return; profileOpen=true; profileView="info"; render(); }); }
+      el.querySelectorAll("[data-skill]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("pointerdown",e=>{ e.stopPropagation(); doHit(true); }); });
+      const cr=el.querySelector("[data-close-report]");
+      if(cr&&!cr.dataset.dgBound){ cr.dataset.dgBound="1"; cr.addEventListener("click",()=>{
+        lastReport=null; reportShown=false; saveReport(); render(); }); }
+      el.querySelectorAll("[data-closestage]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>{ stagePick=false; render(); }); });
+    }
+    // 事件委派備援（只綁一次在 el 上，整頁重繪換節點也不失效）：核心按鈕若沒被 bind 綁到，這裡接手
+    el.addEventListener("click",e=>{
+      const b=e.target.closest&&e.target.closest("[data-tab],[data-openstage],[data-profile-open],[data-close-report],[data-closestage]");
+      if(!b||b.dataset.dgBound||!alive) return;
+      if(b.dataset.tab){ tab=b.dataset.tab; stagePick=false; render(); }
+      else if(b.hasAttribute("data-openstage")){ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; render(); }
+      else if(b.hasAttribute("data-profile-open")){ if(!profileOpen){ profileOpen=true; profileView="info"; render(); } }
+      else if(b.hasAttribute("data-close-report")){ lastReport=null; reportShown=false; saveReport(); render(); }
+      else if(b.hasAttribute("data-closestage")){ stagePick=false; render(); }
+    });
     function bind(){
       const closeReport=el.querySelector("[data-close-report]");
-      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; reportShown=false; saveReport(); dgUi("coin"); render(); });
+      if(closeReport){closeReport.dataset.dgBound="1";closeReport.addEventListener("click",()=>{ lastReport=null; reportShown=false; saveReport(); dgUi("coin"); render(); });}
       const stageEl=el.querySelector("#dgStage");
       paintSkillCd();
-      el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
+      el.querySelectorAll("[data-skill]").forEach(b=>{b.dataset.dgBound="1";b.addEventListener("pointerdown",e=>{
         e.stopPropagation(); const now=Date.now(); if(now-lastSkillTapAt<260) return; lastSkillTapAt=now;
-        doHit(true); })); // 不疊通用 tap 聲，普攻/技能專屬音效才聽得清楚；冷卻中點了只是普攻
+        doHit(true); });}); // 不疊通用 tap 聲，普攻/技能專屬音效才聽得清楚；冷卻中點了只是普攻
       const mask=el.querySelector(".dgReportMask");
       if(mask)mask.addEventListener("pointerdown",e=>e.stopPropagation());
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         doHit(true); });
-      el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; dgUi("tap"); render();
+      el.querySelectorAll("[data-tab]").forEach(b=>{b.dataset.dgBound="1";b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; dgUi("tap"); render();
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
-          settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
+          settle("tick"); } });}); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
       const profileOpenBtn=el.querySelector("[data-profile-open]");
-      if(profileOpenBtn){ const openProfile=e=>{ e.stopPropagation(); if(profileOpen) return;
+      if(profileOpenBtn){ profileOpenBtn.dataset.dgBound="1"; const openProfile=e=>{ e.stopPropagation(); if(profileOpen) return;
           profileOpen=true; profileView="info"; dgUi("tap"); render(); };
         // HUD 整層 pointer-events:none，頭像在 CSS 單獨恢復 auto；按下就開，避免戰鬥重繪換掉按鈕讓 click 遺失
         profileOpenBtn.addEventListener("pointerdown",openProfile);
@@ -3427,7 +3456,7 @@ const dungeonGame = {
           towerScrollTop=sc.scrollTop; } }
       const openStage=el.querySelector("[data-openstage]");
       if(openStage)openStage.addEventListener("pointerdown",e=>e.stopPropagation());
-      if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; dgUi("tap"); render(); });
+      if(openStage){openStage.dataset.dgBound="1";openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; dgUi("tap"); render(); });}
       el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; dgUi("tap"); render();
         // 關閉選關才處理選關期間延後的進關/傳送/結算，戰鬥恢復
         if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
@@ -3599,7 +3628,10 @@ const dungeonGame = {
       })();
       every(()=>{ if(!loaded) return; if(tab==="battle") doHit(false); else bgBattleTick(); }, 850); // 其他介面持續戰鬥
       every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
-      every(tickHudGain, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
+      every(()=>{ tickHudGain();
+        if(stageAnim && Date.now()-(stageAnim.at||0)>3000){ stageAnim=null; // 傳送動畫鎖看門狗：超過3秒強制解除，按鍵/攻擊恢復
+          player.x=WORLD_W/2; player.y=WORLD_H-340; waypoint=null; if(alive&&tab==="battle") render(); }
+        quotaWatchdog(); }, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
       every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
       const vis=()=>{ if(document.hidden){ try{ localStorage.setItem(AWAY_KEY,String(Date.now())); }catch(e){} flushReal(); settle("hide"); } else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
