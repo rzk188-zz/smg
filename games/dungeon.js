@@ -12,13 +12,13 @@ async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new Te
 const LV_MAX = 60;                 // 滿級 60，打怪經驗升級（金幣只訓練/強化，沒有巔峰等級）
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
 const INV_MAX = 60;
-// C 裝備詞綴：白／藍／黃／傳奇橘／套裝綠
+// C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
 const RAR = [
   {k:"white", n:"普通", c:"#cfd3d8", aff:0, mult:1.0},
   {k:"blue",  n:"魔法", c:"#5aa9e6", aff:2, mult:1.18},
   {k:"yellow",n:"稀有", c:"#f2d24b", aff:4, mult:1.42},
   {k:"legend",n:"傳奇", c:"#ff8a2a", aff:5, mult:1.85},
-  {k:"set",   n:"套裝", c:"#57d977", aff:5, mult:2.05},
+  {k:"set",   n:"神話", c:"#e879f9", aff:5, mult:2.05}, // 神話：紫粉→青藍極光稜彩流光（CSS rar4），比傳奇橘更醒目
 ];
 const SLOTS = [
   {k:"weapon", n:"武器", icon:"🗡️", names:["短爪刃","獵手弓","星塵法杖","月牙鐮","雷霆錘","影爪匕首"]},
@@ -29,7 +29,7 @@ const SLOTS = [
   {k:"amulet", n:"護符", icon:"🔮", names:["木符","水晶符","月光符","烈焰符","星核符","命運護符"]},
 ];
 const SLOT_BY = Object.fromEntries(SLOTS.map(s=>[s.k,s]));
-const PREFIX = ["","魔力","黃金","傳奇","套裝"];
+const PREFIX = ["","魔力","黃金","傳奇","神話"];
 // 武器外觀系統：只能變更目前裝備武器的光效配色，造型固定為該武器原造型，不影響攻擊/詞綴/強化
 const WEAPON_THEMES = [
   {k:"original", n:"原本光效", desc:"跟隨武器稀有度顏色", glow:null, blade:"#e8f1f8", grip:"#6b4423", accent:"#ffb020", metal:"#5b6b7d"},
@@ -337,7 +337,7 @@ function norm(st){
     equip, inv:inv.slice(0,INV_MAX),
     autoSalvage:Math.max(-1,Math.min(3, st.autoSalvage==null?-1:st.autoSalvage|0)), // -1 不自動分解，0..3 分解該稀有度以下
     lastSettle:Math.max(0,+st.lastSettle||0), ops:Array.isArray(st.ops)?st.ops.slice(-24):[],
-    log:Array.isArray(st.log)?st.log.slice(0,12):[] };
+    log:Array.isArray(st.log)?st.log.slice(0,12).map(x=>String(x).replaceAll("套裝","神話")):[] }; // 舊存檔/伺服器日誌的「套裝」一律顯示神話
 }
 function itemPower(it){
   if(!it) return 0;
@@ -666,15 +666,15 @@ const dungeonGame = {
       const it=st.equip.weapon;
       const sc=it? (0.94+Math.min(.26,it.ilvl/260)).toFixed(2) : "0.9";
       const label=(it? `${itemName(it)} Lv.${it.ilvl}` : "新手木劍")+"（外觀："+skinName()+"）";
-      return `<span class="dgWeapon shiny" style="--wgc:${skinGlow(it)};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
+      return `<span class="dgWeapon shiny${it&&it.rar===4&&weaponSkinOf(st).theme==="original"?" mythic":""}" style="--wgc:${skinGlow(it)};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
     }
     // 裝備圖示與貓手上武器同一渲染：武器一律用 weaponSvg(it)（同種類/稀有度光暈/星芒），
     // 裝備頁看到的那把跟貓手上拿的一模一樣；其他部位維持 emoji 圖示
     function itemIconHtml(it, cls){
       if(it && it.slot==="weapon"){
         const worn = st.equip.weapon && st.equip.weapon.id===it.id; // 穿著中的武器圖示跟貓手上同一外觀；背包/圖鑑顯示實際造型
-        if(worn) return `<span class="${cls} weapon shiny" style="--wgc:${skinGlow(it)}" title="${esc(itemName(it))} Lv.${it.ilvl}（外觀：${esc(skinName())}）">${weaponSvg(it)}</span>`;
-        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{theme:"original"})}</span>`;
+        if(worn) return `<span class="${cls} weapon shiny${it.rar===4&&weaponSkinOf(st).theme==="original"?" mythic":""}" style="--wgc:${skinGlow(it)}" title="${esc(itemName(it))} Lv.${it.ilvl}（外觀：${esc(skinName())}）">${weaponSvg(it)}</span>`;
+        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}${it.rar===4?" mythic":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{theme:"original"})}</span>`;
       }
       return `<span class="${cls}">${SLOT_BY[it?it.slot:"weapon"].icon}</span>`;
     }
@@ -1785,7 +1785,7 @@ const dungeonGame = {
           return `<div class="dgDecor" data-x="${Math.round(x)}" data-y="${Math.round(y)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${sz}px;z-index:${Math.max(1,Math.min(17,5+Math.round((y-camY)/40)))}${near?"":";display:none"}">${art}</div>`; }).join("");
         body = `<div class="dgStage full${stageAnim?" portalGo":""}" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${sceneWorldHtml()}${decor}${mobs}
-            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
+            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag${st.equip.weapon.rar===4?" mythic":""}" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
@@ -1825,7 +1825,7 @@ const dungeonGame = {
             </select></label></div>
           <h4 class="dgH">🐾 ${esc(myName())} 身上穿的（點部位看背包同部位）</h4>
           <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
-            return `<button class="dgWorn ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
+            return `<button class="dgWorn ${it?"rar"+it.rar:""} ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
               ${it?itemIconHtml(it,"dgWornIcon"):`<span class="dgWornIcon">${sl.icon}</span>`}<small>${sl.n}</small>
               ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}${enhOf(it)?` +${enhOf(it)}`:""}・戰力 ${fmt(itemPower(it))}</em>`
                   :`<b class="dgWornEmpty">還沒裝備</b><em>去背包挑一件</em>`}</button>`; }).join("")}</div>
@@ -1884,9 +1884,9 @@ const dungeonGame = {
           <div class="dgSkinSign"><b>🎨 武器外觀</b><small>只能變更目前裝備武器的光效，造型維持原武器</small></div>
           <div class="dgSkinPreview">
             <div class="dgSkinStage"><span class="dgSkinCat">${myFace()}</span>
-              <span class="dgSkinWeapon" style="--wgc:${skinGlow(eq)}">${weaponSvg(eq)}</span></div>
+              <span class="dgSkinWeapon${eq&&eq.rar===4&&sk.theme==="original"?" mythic":""}" style="--wgc:${skinGlow(eq)}">${weaponSvg(eq)}</span></div>
             <div class="dgSkinInfo"><small>目前外觀</small><b>${esc(skinName())}</b>
-              <p>${eq?`裝備武器：<span style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}<br>只能改這把裝備武器的光效配色，不能換成其他武器造型；背包與圖鑑維持原樣。`
+              <p>${eq?`裝備武器：<span class="${eq.rar===4?"dgMythicTxt":""}" style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}<br>只能改這把裝備武器的光效配色，不能換成其他武器造型；背包與圖鑑維持原樣。`
                 :"還沒裝備武器，請先裝備武器，才能變更它的外觀。"}</p>
               <button class="dgSkinReset" data-skinreset ${eq?"":"disabled"}>↩️ 恢復原本外觀</button></div>
           </div>
@@ -1937,12 +1937,12 @@ const dungeonGame = {
               <i style="background:${gradeC[sk.g]}">${sk.g}</i><span class="dgDexIcon">${lv?sk.icon:"❔"}</span>
               <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・🧩碎片 ${skillFragOf(st,sk.k)}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`:""}
           ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑（稀有度分開收集，撿過就記錄、分解也不消失）</h4>
-            <p class="dgHint">${RAR.map(r=>`<span style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}（每種裝備五種稀有度各自一格）</p>
+            <p class="dgHint">${RAR.map((r,i)=>`<span class="${i===4?"dgMythicTxt":""}" style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}（每種裝備五種稀有度各自一格）</p>
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
               const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
-              return `<div class="dgDexCard equip${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
+              return `<div class="dgDexCard equip rar${c.rar}${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
               ${c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${on?c.sl.icon:"❔"}</span>`}
-              <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span style="color:${RAR[c.rar].c};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
+              <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span class="${c.rar===4?"dgMythicTxt":""}" style="color:${RAR[c.rar].c};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
           ${dexFilter==="all"||dexFilter==="area"?`<h4 class="dgH">🗼 區域圖鑑</h4><div class="dgDexAreas">
             ${areaCards.map(a=>{const on=(st.maxStage||st.stage)>=a.start, cur=areaOf(st.stage).idx===a.idx;
               return `<div class="dgDexArea${on?"":" locked"}${cur?" cur":""}">

@@ -7311,3 +7311,36 @@ body.dgOn #fab,body.dgOn .stkFab{display:none!important}
 .dgBottomNav button{padding:4px 3px;font-size:11.5px}
 @media (max-width:420px){.dgSkinPreview{gap:9px;padding:10px}.dgSkinStage{width:128px;height:138px}.dgSkinCat{width:84px;height:84px;left:10px}.dgSkinWeapon{width:92px;height:92px}.dgSkinInfo>b{font-size:18px}}
 @media (prefers-reduced-motion:reduce){.dgSkinWeapon{animation:none}}
+
+/* 喵喵地牢：神話稀有度（最高階）極光稜彩流光，名稱與顏色都壓過傳奇橘 */
+.dgMythicTxt,.dgItem.rar4 .dgItemMain b,.dgWorn.rar4 b,.dgDexCard.rar4:not(.locked) b,.dgWeaponTag.mythic{
+  background:linear-gradient(90deg,#ff5ee1,#c084fc,#818cf8,#22d3ee,#5eead4,#f0abfc,#ff5ee1);
+  background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  animation:dgMythicFlow 2.6s linear infinite;filter:drop-shadow(0 0 7px rgba(217,70,239,.65)) drop-shadow(0 1px 2px rgba(0,0,0,.65))}
+@keyframes dgMythicFlow{to{background-position:220% 0}}
+.dgItem.rar4,.dgWorn.rar4{
+  border:1.5px solid transparent;
+  background:linear-gradient(160deg,#2a1542,#180d2b 58%,#0d2133) padding-box,
+    linear-gradient(120deg,#ff5ee1,#a78bfa,#22d3ee,#5eead4,#f0abfc,#ff5ee1) border-box;
+  background-size:100% 100%,220% 100%;animation:dgMythicBorder 3s linear infinite;
+  box-shadow:0 0 18px rgba(217,70,239,.48),0 0 36px rgba(34,211,238,.28),inset 0 0 22px rgba(168,85,247,.20)}
+@keyframes dgMythicBorder{to{background-position:0 0,220% 0}}
+.dgItem.rar4 .dgItemHd small{color:#f5d0fe;font-weight:900;text-shadow:0 0 9px rgba(232,121,249,.8)}
+.dgDexCard.rar4:not(.locked){
+  border:2.5px solid transparent;
+  background:linear-gradient(160deg,#2a1542,#180d2b 58%,#0d2133) padding-box,
+    linear-gradient(120deg,#ff5ee1,#a78bfa,#22d3ee,#5eead4,#f0abfc,#ff5ee1) border-box;
+  background-size:100% 100%,220% 100%;animation:dgMythicBorder 3s linear infinite;
+  box-shadow:0 0 16px rgba(217,70,239,.45),0 0 30px rgba(34,211,238,.25)}
+.dgDexCard.rar4:not(.locked) small{color:#e9d5ff}
+.dgWeapon.mythic{animation:dgWeaponIdle 1s ease-in-out infinite alternate,dgMythicHue 2.8s linear infinite}
+.dgSkinWeapon.mythic{animation:dgWeaponIdle 1s ease-in-out infinite alternate,dgMythicHue 2.8s linear infinite}
+.dgItemIcon.weapon.mythic,.dgWornIcon.weapon.mythic,.dgDexWeapon.mythic{animation:dgMythicHue 2.8s linear infinite}
+@keyframes dgMythicHue{
+  from{filter:drop-shadow(0 0 13px #e879f9) drop-shadow(0 0 28px rgba(34,211,238,.75)) drop-shadow(0 5px 4px rgba(0,0,0,.5)) hue-rotate(0deg)}
+  to{filter:drop-shadow(0 0 13px #e879f9) drop-shadow(0 0 28px rgba(34,211,238,.75)) drop-shadow(0 5px 4px rgba(0,0,0,.5)) hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  .dgMythicTxt,.dgItem.rar4,.dgWorn.rar4,.dgDexCard.rar4:not(.locked),
+  .dgItem.rar4 .dgItemMain b,.dgWorn.rar4 b,.dgDexCard.rar4:not(.locked) b,.dgWeaponTag.mythic,
+  .dgItemIcon.weapon.mythic,.dgWornIcon.weapon.mythic,.dgDexWeapon.mythic{animation:none}
+  .dgWeapon.mythic,.dgSkinWeapon.mythic{animation:none}}
