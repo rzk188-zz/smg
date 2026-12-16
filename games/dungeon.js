@@ -272,21 +272,21 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
 const fmt = n => Math.floor(n||0).toLocaleString("zh-TW"); // 戰力/血量一律完整數字，不縮成萬/億
 const fmtGold = n => Math.floor(n||0).toLocaleString("zh-TW"); // 金幣一律完整數字，不縮成萬/億
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +12%，上限 10 級）
+// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；技能傷害倍率已整體調低約 35%（B x1.3~1.6、A x1.6~2.3、S x2.7~3.9）；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +12%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
-  {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:2.4, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
-  {k:"flame", n:"烈焰爪",   icon:"🔥", g:"B", c:"#ff7a1a", cd:3000, mult:2.2, targets:6,  fx:"fire",    desc:"火焰爪痕，附帶燃燒持續傷害"},
-  {k:"frost", n:"霜凍爪",   icon:"❄️", g:"B", c:"#5ac8fa", cd:3600, mult:2.0, targets:8,  fx:"frost",   desc:"冰晶爆裂，怪群移動變慢"},
-  {k:"poison",n:"毒霧爆",   icon:"☠️", g:"B", c:"#57d977", cd:3200, mult:2.1, targets:8,  fx:"poison",  desc:"毒霧擴散，附帶中毒持續傷害"},
-  {k:"thunder",n:"雷霆爪",  icon:"⚡", g:"A", c:"#ffe14d", cd:3800, mult:3.0, targets:10, fx:"bolt",    desc:"閃電連鎖，跳打 10 隻怪"},
-  {k:"moon",  n:"月牙斬",   icon:"🌙", g:"A", c:"#7ae0ff", cd:3400, mult:3.2, targets:6,  fx:"moon",    desc:"月牙劍氣橫掃前方"},
-  {k:"meteor",n:"星隕擊",   icon:"☄️", g:"A", c:"#ff8ac2", cd:4200, mult:3.6, targets:8,  fx:"meteor",  desc:"流星雨砸落怪群"},
-  {k:"holy",  n:"聖光治癒", icon:"✨", g:"A", c:"#fff3c4", cd:5000, mult:2.4, targets:8,  fx:"holy",    desc:"聖光打怪，同時回復 18% 生命"},
-  {k:"shadow",n:"影分身斬", icon:"🥷", g:"S", c:"#9d6bff", cd:4500, mult:4.4, targets:12, fx:"shadow",  desc:"三個分身同時斬擊 12 隻怪"},
-  {k:"quake", n:"地裂震",   icon:"🌋", g:"S", c:"#ff9a3c", cd:4800, mult:4.6, targets:12, fx:"quake",   desc:"地面裂開震波，怪群被震暈變慢"},
-  {k:"tornado",n:"龍捲風暴",icon:"🌪️", g:"S", c:"#3fd8c8", cd:4600, mult:4.2, targets:14, fx:"tornado", desc:"龍捲風把怪群吸過來絞殺"},
-  {k:"judge", n:"終焉審判", icon:"👑", g:"S", c:"#ff2d55", cd:5500, mult:6.0, targets:16, fx:"judge",   desc:"紅色 X 斬全場，最高傷害"},
+  {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:1.6, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
+  {k:"flame", n:"烈焰爪",   icon:"🔥", g:"B", c:"#ff7a1a", cd:3000, mult:1.4, targets:6,  fx:"fire",    desc:"火焰爪痕，附帶燃燒持續傷害"},
+  {k:"frost", n:"霜凍爪",   icon:"❄️", g:"B", c:"#5ac8fa", cd:3600, mult:1.3, targets:8,  fx:"frost",   desc:"冰晶爆裂，怪群移動變慢"},
+  {k:"poison",n:"毒霧爆",   icon:"☠️", g:"B", c:"#57d977", cd:3200, mult:1.4, targets:8,  fx:"poison",  desc:"毒霧擴散，附帶中毒持續傷害"},
+  {k:"thunder",n:"雷霆爪",  icon:"⚡", g:"A", c:"#ffe14d", cd:3800, mult:2.0, targets:10, fx:"bolt",    desc:"閃電連鎖，跳打 10 隻怪"},
+  {k:"moon",  n:"月牙斬",   icon:"🌙", g:"A", c:"#7ae0ff", cd:3400, mult:2.1, targets:6,  fx:"moon",    desc:"月牙劍氣橫掃前方"},
+  {k:"meteor",n:"星隕擊",   icon:"☄️", g:"A", c:"#ff8ac2", cd:4200, mult:2.3, targets:8,  fx:"meteor",  desc:"流星雨砸落怪群"},
+  {k:"holy",  n:"聖光治癒", icon:"✨", g:"A", c:"#fff3c4", cd:5000, mult:1.6, targets:8,  fx:"holy",    desc:"聖光打怪，同時回復 18% 生命"},
+  {k:"shadow",n:"影分身斬", icon:"🥷", g:"S", c:"#9d6bff", cd:4500, mult:2.9, targets:12, fx:"shadow",  desc:"三個分身同時斬擊 12 隻怪"},
+  {k:"quake", n:"地裂震",   icon:"🌋", g:"S", c:"#ff9a3c", cd:4800, mult:3.0, targets:12, fx:"quake",   desc:"地面裂開震波，怪群被震暈變慢"},
+  {k:"tornado",n:"龍捲風暴",icon:"🌪️", g:"S", c:"#3fd8c8", cd:4600, mult:2.7, targets:14, fx:"tornado", desc:"龍捲風把怪群吸過來絞殺"},
+  {k:"judge", n:"終焉審判", icon:"👑", g:"S", c:"#ff2d55", cd:5500, mult:3.9, targets:16, fx:"judge",   desc:"紅色 X 斬全場，最高傷害"},
 ];
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
@@ -608,29 +608,62 @@ const dungeonGame = {
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
     const DG_OLD_KEY="dungeon:"+DG_UID;
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
-    // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效
+    // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效。
+    // 技能擊殺只留金幣聲，不再疊通用爆炸，免得 12 招聽起來都被 boom 蓋成同一種。
     let lastKillSfx=0;
-    function killSfx(big){
+    function killSfx(big, skillCast){
       if(!alive) return;
       const now=Date.now(); if(now-lastKillSfx<110) return; lastKillSfx=now;
       try{
-        SFX.boom&&SFX.boom(!!big);
-        SFX.tone&&SFX.tone(big?220:300,.16,{to:55,vol:.42,type:"sawtooth",lp:900});
-        SFX.tone&&SFX.tone(1200,.05,{to:500,vol:.14,type:"square",lp:2600,delay:.02});
-        SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },70);
+        if(!skillCast){
+          SFX.boom&&SFX.boom(!!big);
+          SFX.tone&&SFX.tone(big?220:300,.16,{to:55,vol:.42,type:"sawtooth",lp:900});
+          SFX.tone&&SFX.tone(1200,.05,{to:500,vol:.14,type:"square",lp:2600,delay:.02});
+        }
+        SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },skillCast?180:70);
       }catch(e){}
     }
-    // 揮劍音效（合成破風聲：高頻滑音下掃＋金屬泛音，技能/大招更厚）；節流避免連打太吵
+    // 每種武器專屬普攻音效（合成）：新手木劍＋六種武器各有完全不同的起手/飛行/命中聲，
+    // 不再全部共用同一聲揮劍。稀有度只讓音高微微上升，保留武器辨識；暴擊只加一小段亮邊。
     let lastSwingSfx=0;
-    function swingSfx(big, crit){
+    function weaponSfx(crit){
       if(!alive) return;
       const now=Date.now(); if(now-lastSwingSfx<130) return; lastSwingSfx=now;
+      const it=st.equip.weapon, kind=it?itemKind(it):-1;
+      const p=it?1+it.rar*.035:1; // 普通→神話音高 +0~14%，同武器仍聽得出是同一把
+      const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f*p,d,o||{}); }catch(e){} };
       try{
-        const f=big?1500:1900+Math.random()*500;
-        SFX.tone&&SFX.tone(f,big?.30:.18,{to:big?260:420,vol:big?.30:.20,type:"sawtooth",lp:5200});
-        SFX.tone&&SFX.tone(f*1.7,.10,{to:f*.55,vol:.10,type:"triangle",lp:6800,delay:.015});
-        if(crit||big) SFX.tone&&SFX.tone(3200,.16,{to:1500,vol:.12,type:"square",lp:7600,delay:.05});
-        if(big) SFX.tone&&SFX.tone(520,.34,{to:130,vol:.22,type:"sawtooth",lp:1400,delay:.03});
+        switch(kind){
+          case 0: // 短爪刃：短促雙段金屬爪擊（唰—鏘）
+            T(2600,.09,{to:720,vol:.20,type:"sawtooth",lp:7200});
+            T(3400,.07,{to:1100,vol:.13,type:"square",lp:8200,delay:.055});
+            T(1180,.10,{to:620,vol:.12,type:"triangle",lp:4200,delay:.09}); break;
+          case 1: // 獵手弓：弓弦彈響→箭矢呼嘯→遠處命中
+            T(196,.16,{to:392,vol:.24,type:"triangle",lp:1800});
+            T(880,.07,{to:1760,vol:.10,type:"square",lp:3600,delay:.015});
+            T(1500,.24,{to:2900,vol:.10,type:"sine",lp:7600,delay:.05});
+            T(720,.06,{to:240,vol:.16,type:"square",lp:2200,delay:.24}); break;
+          case 2: // 星塵法杖：星星琶音＋魔法鈴，不做刀劍破風
+            [1568,2093,2637,3136].forEach((f,i)=>T(f,.24,{vol:.15-i*.018,type:"sine",lp:8600,delay:i*.055}));
+            T(784,.30,{to:1568,vol:.10,type:"triangle",lp:5200,delay:.04}); break;
+          case 3: // 月牙鐮：寬幅低沉大弧破風＋月光泛音
+            T(980,.38,{to:180,vol:.24,type:"sawtooth",lp:3000});
+            T(490,.34,{to:130,vol:.18,type:"triangle",lp:1600,delay:.025});
+            T(2349,.28,{to:1175,vol:.09,type:"sine",lp:8000,delay:.16}); break;
+          case 4: // 雷霆錘：先舉錘電流滋滋，落地重擊＋雷裂
+            [0,.045,.09].forEach((d,i)=>T(3000-i*650,.055,{to:950,vol:.11,type:"square",lp:7600,delay:d}));
+            T(150,.34,{to:42,vol:.42,type:"sine",delay:.13});
+            T(620,.16,{to:110,vol:.26,type:"sawtooth",lp:1200,delay:.13});
+            T(2500,.10,{to:700,vol:.12,type:"square",lp:7000,delay:.16}); break;
+          case 5: // 影爪匕首：三下極快暗影切聲，低頻收尾
+            [0,.065,.13].forEach((d,i)=>T(3100-i*420,.075,{to:520-i*90,vol:.16,type:"sawtooth",lp:6400,delay:d}));
+            T(260,.16,{to:90,vol:.16,type:"triangle",lp:900,delay:.17}); break;
+          default: // 新手木劍：木頭敲擊＋鈍鈍的木質揮動
+            T(430,.13,{to:170,vol:.24,type:"triangle",lp:1100});
+            T(190,.09,{to:95,vol:.22,type:"square",lp:650,delay:.045});
+            T(760,.06,{to:420,vol:.07,type:"triangle",lp:1800,delay:.02}); break;
+        }
+        if(crit) T(4200,.13,{to:2100,vol:.07,type:"sine",lp:9000,delay:.08});
       }catch(e){}
     }
     // 每招技能依屬性不同音效（合成）：旋風/火/冰/毒/雷/月/星/聖光/影/地裂/龍捲/審判各有音色
@@ -1814,7 +1847,7 @@ const dungeonGame = {
       cat.classList.remove("lunge","skill","swinging"); void cat.offsetWidth;
       cat.classList.add(skill||ult?"skill":"lunge","swinging");
       later(()=>cat.classList.remove("swinging"),460);
-      if(!skill) swingSfx(false, crit); // 技能用各屬性專屬音效，不用一般揮劍聲
+      if(!skill) weaponSfx(crit); // 普攻依裝備武器種類播專屬聲；技能用各招專屬音效
       const wIt=st.equip.weapon;
       const arc=spawnFx("","dgSwingArc"+(skill||ult?" big":crit?" crit":""),50+player.face*7,42);
       if(arc){ arc.style.setProperty("--dgface",player.face);
@@ -1870,7 +1903,7 @@ const dungeonGame = {
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
           // 爆炸聲已含在各屬性音效裡，不再統一 boom
         }
-        if(killedAny) killSfx(ult||skill);
+        if(killedAny) killSfx(ult||skill, skill||ult);
         if(ult){
           const cut=spawnFx(`<span class="dgCutFace">${myFace("happy")}</span><b>${sk.icon} ${sk.n}・肉球奧義！</b>`,"dgCutin",50,13);
           spawnFx("","dgXSlash x1",50,46); spawnFx("","dgXSlash x2",50,46);
@@ -2046,7 +2079,7 @@ const dungeonGame = {
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
-          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="選擇關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 選關</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${realStageKills()}/${stageQuota(st.stage)}</span></button>
+          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="查看關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 查看關卡</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${realStageKills()}/${stageQuota(st.stage)}</span></button>
           <div class="dgWaveTxt" id="dgWaveTxt">${isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${Math.max(1,waveNo)}波・剩 ${mobsW.filter(m=>!m.dead).length} 隻`}</div>
           ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
@@ -2392,12 +2425,12 @@ const dungeonGame = {
       paintSkillCd();
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
         e.stopPropagation(); const now=Date.now(); if(now-lastSkillTapAt<260) return; lastSkillTapAt=now;
-        SFX.tap&&SFX.tap(); doHit(true); })); // 冷卻中點了只是普攻，技能不會被連點刷出來
+        doHit(true); })); // 不疊通用 tap 聲，普攻/技能專屬音效才聽得清楚；冷卻中點了只是普攻
       const mask=el.querySelector(".dgReportMask");
       if(mask)mask.addEventListener("pointerdown",e=>e.stopPropagation());
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
-        SFX.tap&&SFX.tap(); doHit(true); });
+        doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; SFX.tap&&SFX.tap(); render();
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
