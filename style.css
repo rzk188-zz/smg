@@ -7813,3 +7813,4 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 .dgSkillBar{z-index:30!important}
 .dgBottomNav{position:sticky;bottom:0;z-index:90!important;pointer-events:auto!important}
 .dgBottomNav button{pointer-events:auto!important;touch-action:manipulation}
+.dgDexGroup{margin:10px 2px 6px;font-size:14px;font-weight:900;letter-spacing:.04em;text-shadow:0 1px 2px #0009}

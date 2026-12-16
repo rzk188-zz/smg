@@ -3386,10 +3386,13 @@ const dungeonGame = {
       } else if(tab==="dex"){
         if(dexFilter==="mon") dexFilter="all"; // 怪物圖鑑已移除
         const skillOwned=SKILL_POOL.filter(sk=>skillLvOf(st,sk.k)>0).length;
-        const equipCards=SLOTS.map(sl=>sl.names.map((n,tier)=>RAR.map((rr,rar)=>({sl,n,tier,rar,
-          on:!!(((st.dex&&st.dex.equip?st.dex.equip[sl.k+":"+tier]:0)|0)&(1<<rar))})))).flat(2);
+        // 圖鑑順序固定：技能 S→A→B（組內原有在前、新24招照A-X，即 SKILL_POOL 原順序）；裝備神話→普通、組內依部位→種類；區域依關卡
+        const skillDex=SKILL_POOL.map((sk,i)=>({sk,i})).sort((a,b)=>({S:0,A:1,B:2}[a.sk.g]-{S:0,A:1,B:2}[b.sk.g])||a.i-b.i).map(x=>x.sk);
+        const equipCards=SLOTS.map((sl,si)=>sl.names.map((n,tier)=>RAR.map((rr,rar)=>({sl,si,n,tier,rar,
+          on:!!(((st.dex&&st.dex.equip?st.dex.equip[sl.k+":"+tier]:0)|0)&(1<<rar))})))).flat(2)
+          .sort((a,b)=>b.rar-a.rar||a.si-b.si||a.tier-b.tier);
         const equipOwned=equipCards.filter(c=>c.on).length;
-        const areaCards=AREAS.map((a,i)=>({idx:i+1,name:a[0],start:i?AREAS[i-1][1]+1:1,end:a[1]}));
+        const areaCards=AREAS.map((a,i)=>({idx:i+1,name:a[0],start:i?AREAS[i-1][1]+1:1,end:a[1]})).sort((a,b)=>a.start-b.start);
         const areaOwned=areaCards.filter(a=>(st.maxStage||st.stage)>=a.start).length;
         const total=SKILL_POOL.length+equipCards.length+areaCards.length;
         const got=skillOwned+equipOwned+areaOwned;
@@ -3399,17 +3402,20 @@ const dungeonGame = {
           <div class="dgDexSign"><b>📖 喵喵圖鑑</b><small>收集 ${got}／${total}・${Math.round(got/total*100)}%</small>
             <div class="dgDexBar"><i style="width:${got/total*100}%"></i></div></div>
           <div class="dgDexFilter">${dexBtn("all","全部")}${dexBtn("skill",`✨ 技能 ${skillOwned}/${SKILL_POOL.length}`)}${dexBtn("equip",`🎒 裝備 ${equipOwned}/${equipCards.length}`)}${dexBtn("area",`🗼 區域 ${areaOwned}/${areaCards.length}`)}</div>
-          ${dexFilter==="all"||dexFilter==="skill"?`<h4 class="dgH">✨ 技能圖鑑</h4><div class="dgDexGrid">
-            ${SKILL_POOL.map(sk=>{const lv=skillLvOf(st,sk.k);return `<div class="dgDexCard skill${lv?"":" locked"}" style="--skc:${sk.c}">
+          ${dexFilter==="all"||dexFilter==="skill"?`<h4 class="dgH">✨ 技能圖鑑</h4>
+            ${["S","A","B"].map(g=>{const list=skillDex.filter(sk=>sk.g===g), gotG=list.filter(sk=>skillLvOf(st,sk.k)>0).length;
+              return `<h5 class="dgDexGroup" style="color:${gradeC[g]}">${g} 級技能 ${gotG}/${list.length}</h5><div class="dgDexGrid">
+              ${list.map(sk=>{const lv=skillLvOf(st,sk.k);return `<div class="dgDexCard skill${lv?"":" locked"}" style="--skc:${sk.c}">
               <i style="background:${gradeC[sk.g]}">${sk.g}</i><span class="dgDexIcon">${lv?sk.icon:"❔"}</span>
-              <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・🧩碎片 ${skillFragOf(st,sk.k)}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`:""}
+              <b>${lv?sk.n:"？？？"}</b><small>${lv?`Lv.${lv}・🧩碎片 ${skillFragOf(st,sk.k)}・${sk.desc}`:"技能召喚抽到解鎖"}</small></div>`;}).join("")}</div>`;}).join("")}`:""}
           ${dexFilter==="all"||dexFilter==="equip"?`<h4 class="dgH">🎒 裝備圖鑑</h4>
-            <p class="dgHint">${RAR.map((r,i)=>`<span class="${i===4?"dgMythicTxt":""}" style="color:${r.c};font-weight:900">■ ${r.n}</span>`).join("　")}</p>
-            <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
+            ${[4,3,2,1,0].map(rar=>{const list=equipCards.filter(c=>c.rar===rar), gotR=list.filter(c=>c.on).length;
+              return `<h5 class="dgDexGroup ${rar===4?"dgMythicTxt":""}" style="color:${RAR[rar].c}">■ ${RAR[rar].n} ${gotR}/${list.length}</h5>
+            <div class="dgDexGrid">${list.map(c=>{const on=c.on;
               const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
               return `<div class="dgDexCard equip rar${c.rar}${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
               ${on?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">❔</span>`}
-              <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span class="${on&&c.rar===4?"dgMythicTxt":""}" style="color:${on?RAR[c.rar].c:"#8a7a68"};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
+              <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span class="${on&&c.rar===4?"dgMythicTxt":""}" style="color:${on?RAR[c.rar].c:"#8a7a68"};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`;}).join("")}`:""}
           ${dexFilter==="all"||dexFilter==="area"?`<h4 class="dgH">🗼 區域圖鑑</h4><div class="dgDexAreas">
             ${areaCards.map(a=>{const on=(st.maxStage||st.stage)>=a.start, cur=areaOf(st.stage).idx===a.idx;
               return `<div class="dgDexArea${on?"":" locked"}${cur?" cur":""}">
