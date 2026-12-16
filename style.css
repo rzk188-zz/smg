@@ -7272,3 +7272,41 @@ body.dgOn #fab,body.dgOn .stkFab{display:none!important}
 .dgPortalSparksW i:nth-child(9){--sx:-30px;--sy:120px;animation-delay:.4s}.dgPortalSparksW i:nth-child(10){--sx:40px;--sy:130px;animation-delay:.46s}
 .dgPortalFlash{background:radial-gradient(circle at 50% 32%,#ffffff 0,rgba(255,220,160,.9) 18%,rgba(255,170,90,.45) 34%,transparent 62%)}
 @media (prefers-reduced-motion:reduce){.dgSceneWorld.open .dgShrineCore,.dgSceneWorld.open .dgShrineGlow,.dgSceneWorld.open .dgShrineRays,.dgPortalRingW,.dgPortalBeamW,.dgPortalSparksW i{animation:none}}
+
+/* 喵喵地牢武器外觀系統：造型＋光效配色，只改造型不影響數值 */
+.dgSkinSign{background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #4a2c14;border-radius:12px;color:#fff3d6;text-align:center;padding:12px;margin-bottom:10px;box-shadow:0 4px 0 #4a2c14}
+.dgSkinSign b{font-size:22px;display:block}.dgSkinSign small{font-weight:800;color:#ffd9a8}
+.dgSkinPreview{display:flex;gap:12px;align-items:stretch;background:radial-gradient(120% 100% at 30% 0%,#3d2a58,#1c1228 72%);border:2.5px solid #6b4a8e;border-radius:16px;padding:12px;margin-bottom:6px}
+.dgSkinStage{position:relative;flex:none;width:148px;height:148px;border-radius:14px;background:radial-gradient(circle at 50% 78%,#57bda9 0 34%,#3d9687 58%,#2e6b63);overflow:hidden;box-shadow:inset 0 0 0 2px #ffffff2e,inset 0 -18px 24px #0003}
+.dgSkinStage:after{content:"";position:absolute;left:18%;right:18%;bottom:13px;height:16px;border-radius:50%;background:#123f38;opacity:.42;filter:blur(2px)}
+.dgSkinCat{position:absolute;left:16px;bottom:16px;width:96px;height:96px;z-index:2;filter:drop-shadow(0 7px 7px #0006)}
+.dgSkinCat svg{width:100%;height:100%;display:block}
+.dgSkinWeapon{position:absolute;right:2px;top:4px;width:104px;height:104px;z-index:3;pointer-events:none;filter:drop-shadow(0 0 13px var(--wgc)) drop-shadow(0 6px 5px #0008);animation:dgWeaponIdle 1s ease-in-out infinite alternate;--wsc:1}
+.dgSkinWeapon svg{width:100%;height:100%;display:block}
+.dgSkinInfo{flex:1;min-width:0;color:#e8dcc8}
+.dgSkinInfo small{color:#cbb99a;font-weight:800}
+.dgSkinInfo>b{display:block;color:#ffd24b;font-size:20px;margin:2px 0 6px}
+.dgSkinInfo p{margin:0 0 10px;font-size:13px;line-height:1.65;color:#d8c9ae}
+.dgSkinReset{border:2px solid #8a5a34;background:linear-gradient(180deg,#fff3d6,#f3dfae);color:#5a3a1a;border-radius:10px;padding:8px 12px;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 3px 0 #8a5a34}
+.dgSkinReset:active{transform:translateY(2px);box-shadow:0 1px 0 #8a5a34}
+.dgSkinGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.dgSkinCard{position:relative;background:#fff8ec;border:2.5px solid #d8c49a;border-radius:14px;padding:9px 5px 8px;text-align:center;font:inherit;cursor:pointer;color:#4a3421;min-width:0}
+.dgSkinCard.on{border-color:#ffb020;background:#fff3d6;box-shadow:0 0 0 2px #ffb02066,0 5px 12px #0003}
+.dgSkinCard b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgSkinCard small{display:block;color:#8a6f4d;font-weight:700;font-size:11px;line-height:1.35;margin-top:2px}
+.dgSkinCard em,.dgSkinTheme em{position:absolute;right:5px;top:5px;font-style:normal;background:#f06a1a;color:#fff;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:900}
+.dgSkinArt{display:block;width:72px;height:72px;margin:0 auto 2px}
+.dgSkinArt svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 4px #0003)}
+.dgSkinThemes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.dgSkinTheme{position:relative;background:#fff8ec;border:2.5px solid #d8c49a;border-radius:14px;padding:8px 4px;text-align:center;font:inherit;cursor:pointer;color:#4a3421;min-width:0}
+.dgSkinTheme.on{border-color:#c77dff;background:#f6ecff;box-shadow:0 0 0 2px #c77dff55,0 5px 12px #0003}
+.dgSkinThemeArt{display:block;width:54px;height:54px;margin:0 auto}
+.dgSkinThemeArt svg{width:100%;height:100%;display:block}
+.dgSkinTheme i{display:block;width:18px;height:18px;border-radius:50%;margin:1px auto 3px;border:2px solid #fff;box-shadow:0 2px 5px #0005}
+.dgSkinTheme b{display:block;font-size:13px;white-space:nowrap}
+.dgSkinTheme small{display:block;color:#8a6f4d;font-weight:700;font-size:10.5px;line-height:1.3;margin-top:2px}
+.dgSkinSoon{display:flex;gap:10px;align-items:center;background:#241a2e;border:2px dashed #6b4a8e;border-radius:14px;padding:12px;color:#cbb99a;font-size:13px;line-height:1.55;margin-bottom:14px}
+.dgSkinSoon b{flex:none;color:#ffd9a8}
+.dgBottomNav button{padding:4px 3px;font-size:11.5px}
+@media (max-width:420px){.dgSkinPreview{gap:9px;padding:10px}.dgSkinStage{width:128px;height:138px}.dgSkinCat{width:84px;height:84px;left:10px}.dgSkinWeapon{width:92px;height:92px}.dgSkinInfo>b{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.dgSkinWeapon{animation:none}}

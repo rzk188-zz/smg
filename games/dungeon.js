@@ -30,6 +30,23 @@ const SLOTS = [
 ];
 const SLOT_BY = Object.fromEntries(SLOTS.map(s=>[s.k,s]));
 const PREFIX = ["","魔力","黃金","傳奇","套裝"];
+// 武器外觀系統：只改造型與光效配色，不影響攻擊/詞綴/強化；form=-1 跟隨目前裝備武器種類
+const WEAPON_THEMES = [
+  {k:"original", n:"原本光效", desc:"跟隨武器稀有度顏色", glow:null, blade:"#e8f1f8", grip:"#6b4423", accent:"#ffb020", metal:"#5b6b7d"},
+  {k:"sakura", n:"櫻花粉", desc:"粉嫩櫻色光暈", glow:"#ff8ac2", blade:"#ffe3f0", grip:"#8a4a62", accent:"#ffd1e8", metal:"#b87a94"},
+  {k:"star", n:"星空紫", desc:"紫色星塵流光", glow:"#9d6bff", blade:"#e2dcff", grip:"#4a356e", accent:"#cdbcf5", metal:"#6e5a9e"},
+  {k:"ocean", n:"海洋藍", desc:"清透海水藍光", glow:"#38c8f0", blade:"#d8f4ff", grip:"#2e5a74", accent:"#a8ecff", metal:"#4a7d9e"},
+  {k:"emerald", n:"翡翠綠", desc:"翠綠寶石光澤", glow:"#2ee6a8", blade:"#dcffe8", grip:"#2e5a44", accent:"#a8ffd8", metal:"#4a8a6e"},
+  {k:"flame", n:"熾焰橘", desc:"燃燒火焰光暈", glow:"#ff7a26", blade:"#ffe0c2", grip:"#6e3420", accent:"#ffc44d", metal:"#8a5a44"},
+  {k:"gold", n:"黃金", desc:"金光閃閃", glow:"#ffd24b", blade:"#fff0b3", grip:"#7a5a20", accent:"#ffe95a", metal:"#a8842e"},
+  {k:"void", n:"虛空黑紫", desc:"深邃暗紫光芒", glow:"#7a3cff", blade:"#cfc2f5", grip:"#241a3a", accent:"#b49aff", metal:"#45335e"},
+];
+const WEAPON_THEME_BY = Object.fromEntries(WEAPON_THEMES.map(t=>[t.k,t]));
+function weaponSkinOf(st){
+  const raw = st && st.weaponSkin && typeof st.weaponSkin==="object" ? st.weaponSkin : {};
+  return { form: Math.max(-1,Math.min(5, raw.form==null?-1:raw.form|0)),
+    theme: WEAPON_THEME_BY[raw.theme] ? raw.theme : "original" };
+}
 // 詞綴表：[key, 名稱, 每 ilvl 基礎值, 顯示格式]；數值隨裝備等級放大
 const AFFIX = [
   ["atk","攻擊",.55,"+"],["hp","生命",3.2,"+"],["crit","暴擊率",.045,"%"],["critd","暴擊傷害",.16,"%"],
@@ -305,7 +322,7 @@ function norm(st){
   let maxStage0=Math.max(stage0, st.maxStage|0 || legacyMax);
   // 卡關修復：被舊版預設丟到 20 關 BOSS 的新玩家（等級低、擊殺少，不可能真的打到 20 關）送回第 1 關
   if(stage0===20 && maxStage0===20 && (st.lv|0)<=3 && (st.kills|0)<100){ stage0=1; maxStage0=1; }
-  return { v:7, train, skills, skillFrag, dex,
+  return { v:7, train, skills, skillFrag, dex, weaponSkin:weaponSkinOf(st),
     skillEq: skills[st.skillEq] ? st.skillEq : "whirl",
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
@@ -595,60 +612,70 @@ const dungeonGame = {
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
-    function weaponSvg(it){
-      const tier = it ? itemKind(it) : 0; // 圖示跟實際武器種類走（貓手上與裝備頁同一把）
-      const glow = it ? RAR[it.rar].c : "#b7a888";
+    function weaponSvg(it, skinOpt){
+      const skin = skinOpt || weaponSkinOf(st);
+      const tier = skin.form>=0 ? skin.form : (it ? itemKind(it) : 0); // 外觀造型優先；form=-1 跟隨裝備武器種類
+      const theme = WEAPON_THEME_BY[skin.theme] || WEAPON_THEMES[0];
+      const glow = theme.glow || (it ? RAR[it.rar].c : "#b7a888");
       const o='stroke="#241a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
-      const blade=`fill="#e8f1f8" ${o}`, grip=`fill="#6b4423" ${o}`, gold=`fill="#ffb020" ${o}`;
+      const blade=`fill="${theme.blade}" ${o}`, gold=`fill="${theme.accent}" ${o}`;
       const arts=[
         // 短爪刃
         `<path d="M24 76 L78 16 Q88 6 90 4 Q88 26 76 44 L40 84Z" ${blade}/>
-         <path d="M34 70 L76 24" stroke="#9fb6c9" stroke-width="3" fill="none"/>
+         <path d="M34 70 L76 24" stroke="${theme.metal}" stroke-width="3" fill="none"/>
          <path d="M20 66 L42 88" stroke="${glow}" stroke-width="7" stroke-linecap="round"/>
-         <path d="M16 78 L30 92" stroke="#6b4423" stroke-width="9" stroke-linecap="round"/><circle cx="14" cy="94" r="6" ${gold}/>`,
+         <path d="M16 78 L30 92" stroke="${theme.grip}" stroke-width="9" stroke-linecap="round"/><circle cx="14" cy="94" r="6" ${gold}/>`,
         // 獵手弓
-        `<path d="M34 6 Q86 34 78 88" fill="none" stroke="#7a4a26" stroke-width="8" stroke-linecap="round"/>
+        `<path d="M34 6 Q86 34 78 88" fill="none" stroke="${theme.grip}" stroke-width="8" stroke-linecap="round"/>
          <path d="M34 6 Q86 34 78 88" fill="none" stroke="${glow}" stroke-width="2.6" stroke-linecap="round"/>
          <path d="M34 6 L78 88" stroke="#f3e8d2" stroke-width="2"/>
          <path d="M22 82 L84 22" stroke="#c9a86a" stroke-width="4" stroke-linecap="round"/>
          <path d="M84 22 l-14 1 7 10Z" ${blade}/><path d="M22 82 l-8 10 12-3Z" fill="${glow}" ${o}/>`,
         // 星塵法杖
-        `<path d="M18 94 L66 34" stroke="#5a3a6e" stroke-width="8" stroke-linecap="round"/>
+        `<path d="M18 94 L66 34" stroke="${theme.grip}" stroke-width="8" stroke-linecap="round"/>
          <path d="M18 94 L66 34" stroke="${glow}" stroke-width="2.4" stroke-linecap="round"/>
          <circle cx="74" cy="24" r="15" fill="${glow}" opacity=".35"/>
          <path d="M74 4 l4.5 12 12 1-9.5 8 3 12.5L74 30l-10 7.5 3-12.5L57.5 17l12-1Z" ${gold}/>
          <circle cx="74" cy="21" r="4.5" fill="#fff3c4"/>`,
         // 月牙鐮
-        `<path d="M16 96 L58 30" stroke="#4a3428" stroke-width="8" stroke-linecap="round"/>
+        `<path d="M16 96 L58 30" stroke="${theme.grip}" stroke-width="8" stroke-linecap="round"/>
         <path d="M58 30 Q96 22 94 58 Q80 34 52 40 Q44 34 58 30Z" ${blade}/>
          <path d="M60 36 Q84 32 88 50" stroke="${glow}" stroke-width="3" fill="none"/>
          <circle cx="54" cy="36" r="6" ${gold}/>`,
         // 雷霆錘
-        `<path d="M16 96 L56 48" stroke="#6b4423" stroke-width="9" stroke-linecap="round"/>
-         <path d="M38 22 L82 8 L92 34 L50 52 Q36 40 38 22Z" fill="#5b6b7d" ${o}/>
-         <path d="M46 26 L80 15" stroke="#aebfd2" stroke-width="5" stroke-linecap="round"/>
-         <path d="M66 14 L56 34 h9 L54 52 L76 28 h-10 L74 12Z" fill="#ffe95a" ${o}/>
+        `<path d="M16 96 L56 48" stroke="${theme.grip}" stroke-width="9" stroke-linecap="round"/>
+         <path d="M38 22 L82 8 L92 34 L50 52 Q36 40 38 22Z" fill="${theme.metal}" ${o}/>
+         <path d="M46 26 L80 15" stroke="${theme.blade}" stroke-width="5" stroke-linecap="round"/>
+         <path d="M66 14 L56 34 h9 L54 52 L76 28 h-10 L74 12Z" fill="${theme.accent}" ${o}/>
          <path d="M40 44 L88 28" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>`,
         // 影爪匕首
-        `<path d="M22 78 Q60 74 88 22 Q92 12 90 4 Q70 44 34 62 Q24 68 22 78Z" fill="#cdbcf5" ${o}/>
+        `<path d="M22 78 Q60 74 88 22 Q92 12 90 4 Q70 44 34 62 Q24 68 22 78Z" fill="${theme.blade}" ${o}/>
          <path d="M36 64 Q66 54 84 24" stroke="${glow}" stroke-width="3.4" fill="none"/>
          <path d="M16 66 L38 88" stroke="${glow}" stroke-width="7" stroke-linecap="round"/>
-         <path d="M14 80 L28 94" stroke="#33241a" stroke-width="9" stroke-linecap="round"/><circle cx="12" cy="96" r="5.5" fill="${glow}" ${o}/>`,
+         <path d="M14 80 L28 94" stroke="${theme.grip}" stroke-width="9" stroke-linecap="round"/><circle cx="12" cy="96" r="5.5" fill="${glow}" ${o}/>`,
       ];
-      const spark = it&&it.rar>=3 ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
+      const spark = (theme.k!=="original" || (it&&it.rar>=3)) ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
       return `<svg viewBox="0 0 100 100" aria-hidden="true">${arts[tier]}${spark}</svg>`;
     }
+    function skinGlow(it){ const th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
+      return th.glow || (it?RAR[it.rar].c:"#b7a888"); }
+    function skinName(){ const sk=weaponSkinOf(st), th=WEAPON_THEME_BY[sk.theme];
+      const form=sk.form>=0?SLOT_BY.weapon.names[sk.form]:"跟隨裝備";
+      return th.k==="original" ? form : `${form}・${th.n}`; }
     function weaponHtml(){
       const it=st.equip.weapon;
       const sc=it? (0.94+Math.min(.26,it.ilvl/260)).toFixed(2) : "0.9";
-      const label=it? `${itemName(it)} Lv.${it.ilvl}` : "新手木劍";
-      return `<span class="dgWeapon${it&&it.rar>=3?" shiny":""}" style="--wgc:${it?RAR[it.rar].c:"#b7a888"};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
+      const label=(it? `${itemName(it)} Lv.${it.ilvl}` : "新手木劍")+"（外觀："+skinName()+"）";
+      return `<span class="dgWeapon shiny" style="--wgc:${skinGlow(it)};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
     }
     // 裝備圖示與貓手上武器同一渲染：武器一律用 weaponSvg(it)（同種類/稀有度光暈/星芒），
     // 裝備頁看到的那把跟貓手上拿的一模一樣；其他部位維持 emoji 圖示
     function itemIconHtml(it, cls){
-      if(it && it.slot==="weapon")
-        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it)}</span>`;
+      if(it && it.slot==="weapon"){
+        const worn = st.equip.weapon && st.equip.weapon.id===it.id; // 穿著中的武器圖示跟貓手上同一外觀；背包/圖鑑顯示實際造型
+        if(worn) return `<span class="${cls} weapon shiny" style="--wgc:${skinGlow(it)}" title="${esc(itemName(it))} Lv.${it.ilvl}（外觀：${esc(skinName())}）">${weaponSvg(it)}</span>`;
+        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{form:itemKind(it),theme:"original"})}</span>`;
+      }
       return `<span class="${cls}">${SLOT_BY[it?it.slot:"weapon"].icon}</span>`;
     }
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
@@ -689,7 +716,7 @@ const dungeonGame = {
       const speck=Array.from({length:70},(_,i)=>`<ellipse cx="${(i*53+zone*17)%400}" cy="${150+(i*37)%300}" rx="${3+(i%4)*2}" ry="${1.6+(i%3)}" fill="${i%5?"#00000022":"#e88a4d88"}"/>`).join("");
       const tufts=Array.from({length:36},(_,i)=>{const x=(i*61+zone*23)%400,y=170+(i*43)%270;return `<path d="M${x} ${y} q2-9 5-12 M${x+4} ${y} q0-10-3-14 M${x+8} ${y} q3-8 7-10" stroke="#2e7d6b" stroke-width="1.8" fill="none" opacity=".55"/>`;}).join("");
       const trees=[[36,150],[118,138],[292,142],[362,156],[196,132]].map(([x,y],i)=>
-        `<g><path d="M${x} ${y} q3-22-4-34 M${x} ${y} q-2-20 8-30" stroke="#4a3428" stroke-width="4" fill="none" stroke-linecap="round"/>
+        `<g><path d="M${x} ${y} q3-22-4-34 M${x} ${y} q-2-20 8-30" stroke="${theme.grip}" stroke-width="4" fill="none" stroke-linecap="round"/>
          <ellipse cx="${x-14}" cy="${y-38}" rx="30" ry="11" fill="#c45a4a" opacity=".9"/><ellipse cx="${x+16}" cy="${y-34}" rx="26" ry="10" fill="#d8765a" opacity=".9"/>
          <ellipse cx="${x}" cy="${y-48}" rx="24" ry="10" fill="#b84a52" opacity=".92"/></g>`).join("");
       const shrine=`<g transform="translate(200,118)"><path d="M-16 26 L-10-16 Q0-26 10-16 L16 26Z" fill="#3d4a56"/><path d="M-7 26 L-4-8 Q0-14 4-8 L7 26Z" fill="#2b353f"/><circle cx="0" cy="2" r="6" fill="#ff7a1a"/><circle cx="0" cy="2" r="11" fill="#ff7a1a" opacity=".25"/></g>`;
@@ -1776,7 +1803,7 @@ const dungeonGame = {
             <div><small>金幣</small><b data-rt="gold">🪙 ${fmt(st.gold)}</b></div>
             <div><small>背包</small><b data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</b></div>
           </div>
-          <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN} 件可換）`:""}</button>
+          <div class="dgEquipActions"><button data-tab="skin">🎨 武器外觀</button><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN} 件可換）`:""}</button>
             <label class="dgAutoLab">自動分解（背包＋新掉落）<select id="dgAuto">
               <option value="-1" ${st.autoSalvage<0?"selected":""}>關閉</option>
               ${[0,1,2,3].map(i=>`<option value="${i}" ${st.autoSalvage===i?"selected":""}>${RAR[i].n}以下</option>`).join("")}
@@ -1834,6 +1861,38 @@ const dungeonGame = {
                 <button class="synth" data-synthskill="${sk.k}" ${lv>=10||frag<cost?"disabled":""}>${lv>=10?"已滿級":"🧩 合成 Lv."+(lv+1)}</button>
               </span>`:`<em>未擁有</em>`}
             </div>`; }).join("")}
+        </div>`;
+      } else if(tab==="skin"){
+        const sk=weaponSkinOf(st), eq=st.equip.weapon;
+        const fake={slot:"weapon",rar:eq?eq.rar:2,ilvl:eq?eq.ilvl:1,kind:eq?itemKind(eq):0,base:1,aff:[],id:"skin-preview"};
+        const formCard=(form,n,desc)=>{
+          const on=sk.form===form;
+          return `<button class="dgSkinCard${on?" on":""}" data-skinform="${form}">
+            <span class="dgSkinArt">${weaponSvg(fake,{form,theme:sk.theme})}</span>
+            <b>${n}</b><small>${desc}</small>${on?'<em>使用中</em>':""}</button>`; };
+        body=`<div class="dgSkin">
+          <div class="dgSkinSign"><b>🎨 武器外觀</b><small>只改造型與光效，不影響攻擊、詞綴與強化</small></div>
+          <div class="dgSkinPreview">
+            <div class="dgSkinStage"><span class="dgSkinCat">${myFace()}</span>
+              <span class="dgSkinWeapon" style="--wgc:${skinGlow(eq)}">${weaponSvg(eq)}</span></div>
+            <div class="dgSkinInfo"><small>目前外觀</small><b>${esc(skinName())}</b>
+              <p>${eq?`裝備武器：<span style="color:${RAR[eq.rar].c};font-weight:900">${esc(itemName(eq))}</span> Lv.${eq.ilvl}${enhOf(eq)?`・強化 +${enhOf(eq)}`:""}<br>換武器不會換掉外觀；選「跟隨裝備」才會跟著新武器變。`
+                :"還沒裝備武器，先選好外觀，撿到武器就會套用。"}</p>
+              <button class="dgSkinReset" data-skinreset>↩️ 恢復原本外觀</button></div>
+          </div>
+          <h4 class="dgH">🗡️ 武器造型</h4>
+          <div class="dgSkinGrid">
+            ${formCard(-1,"跟隨裝備","拿什麼武器就顯示什麼")}
+            ${SLOT_BY.weapon.names.map((n,i)=>formCard(i,n,["俐落短刃","遠程獵弓","星星法杖","彎月鐮刀","雷電重錘","暗影匕首"][i])).join("")}
+          </div>
+          <h4 class="dgH">✨ 光效配色</h4>
+          <div class="dgSkinThemes">
+            ${WEAPON_THEMES.map(t=>`<button class="dgSkinTheme${sk.theme===t.k?" on":""}" data-skintheme="${t.k}">
+              <span class="dgSkinThemeArt">${weaponSvg(fake,{form:sk.form,theme:t.k})}</span>
+              <i style="background:${t.glow||(eq?RAR[eq.rar].c:"#cfd3d8")}"></i><b>${t.n}</b><small>${t.desc}</small>
+              ${sk.theme===t.k?'<em>使用中</em>':""}</button>`).join("")}
+          </div>
+          <div class="dgSkinSoon"><b>🔒 限定外觀</b><span>節日、活動與特殊造型之後會放在這裡，先把造型與光效頁面設置好。</span></div>
         </div>`;
       } else if(tab==="task"){
         const questSection=(title,scope,tasks,resetTxt)=>`
@@ -1938,7 +1997,7 @@ const dungeonGame = {
           </div></div>
 `;
       }
-      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
+      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","狩獵"],["equip","🎒","裝備"],["skin","🎨","外觀"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
       el.innerHTML = tab==="battle"
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
@@ -2088,6 +2147,19 @@ const dungeonGame = {
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
           settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
+      el.querySelectorAll("[data-skinform]").forEach(b=>b.addEventListener("click",async()=>{
+        const form=+b.dataset.skinform;
+        await mutate(cur=>{ cur.weaponSkin={...weaponSkinOf(cur),form}; },
+          form<0?"武器外觀改為跟隨裝備 🎨":"已換上「"+SLOT_BY.weapon.names[form]+"」外觀 🎨");
+        SFX.select&&SFX.select(); }));
+      el.querySelectorAll("[data-skintheme]").forEach(b=>b.addEventListener("click",async()=>{
+        const theme=b.dataset.skintheme;
+        await mutate(cur=>{ cur.weaponSkin={...weaponSkinOf(cur),theme}; },
+          "武器光效改為「"+WEAPON_THEME_BY[theme].n+"」✨");
+        SFX.select&&SFX.select(); }));
+      el.querySelectorAll("[data-skinreset]").forEach(b=>b.addEventListener("click",async()=>{
+        await mutate(cur=>{ cur.weaponSkin={form:-1,theme:"original"}; },"已恢復原本武器外觀 ↩️");
+        SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
       if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
