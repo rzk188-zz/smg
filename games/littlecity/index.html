@@ -111,7 +111,7 @@
       window.addEventListener('error', lcFailed, true);
     </script>
     <style>
-      /* 喵喵小窩：移除分享/明信片/小鎮資料/新內容/咖啡/GitHub 介面項目 */
+      /* 喵喵小窩：移除分享/明信片/小鎮資料/新內容/咖啡/GitHub/音樂 介面項目（只留音效） */
       .lc-github,.lc-coffee,.lc-whatsnew,.lc-stats{display:none!important}
     </style>
     <script>
@@ -119,6 +119,10 @@
         var labels=['分享連結','明信片','小鎮資料','新內容','請我喝杯咖啡','在 GitHub 上開源',
           'Share link','Postcard','Town stats',"What's new",'What’s new','Buy me a coffee','Open source on GitHub'];
         function clean(){
+          document.querySelectorAll('.lc-menu-volume').forEach(function(el){
+            var t=(el.innerText||'').trim();
+            if(t==='音樂'||t==='Music') el.style.display='none';
+          });
           document.querySelectorAll('.lc-menu-item').forEach(function(el){
             var t=(el.innerText||'').trim();
             for(var i=0;i<labels.length;i++){ if(t===labels[i]||t.indexOf(labels[i]+'：')===0||t.indexOf(labels[i]+':')===0){ el.style.display='none'; break; } }
