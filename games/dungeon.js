@@ -840,16 +840,56 @@ const dungeonGame = {
         if(crit) dgSparkle(.12,.12,8200,3,.06);
       }catch(e){}
     }
-    // 12 招技能（D 日系動漫風）：蓄力閃爍上升＋各招元素聲（明亮版）＋亮金屬爆發＋閃爍尾音。
-    // S 級規模最大、閃爍最多；每招元素與節奏不同，不會聽起來都一樣。
+    // 12 招技能（D 日系動漫風）：開頭就各招不同，不再共用蓄力掃頻。
+    // 以前每招都先播同一段 2400→7200 上揚＋5200 閃爍，使用者聽到開頭都一樣；
+    // 現在第一個聲音就是該招自己的材質（旋風破風/火焰低吼/冰裂/毒泡/落雷…），
+    // 爆發點也依招式不同（落雷幾乎立刻、星隕先墜落、審判先敲鐘）。
     function skillSfx(sk){
       if(!alive) return;
       const pw=sk.g==="S"?1.28:sk.g==="A"?1.08:.92;
       try{
-        // 蓄力：上揚掃頻＋閃爍聚能（D 風格開場）
-        dgSweep(2400,7200,.4,.11*pw,0);
-        dgSparkle(.07*pw,.05,5200,3,.08);
-        const B=.30; // 爆發點
+        const B={spin:.16,fire:.20,frost:.14,poison:.30,bolt:.06,moon:.18,meteor:.48,holy:.10,shadow:.08,quake:.16,tornado:.34,judge:.38}[sk.fx]?? .22; // 各招爆發點
+        // 各招專屬開頭（t=0 就不同：方向/節奏/材質全分開）
+        switch(sk.fx){
+          case "spin": // 旋風：左右來回破風，先左後右
+            dgN({kind:"white",dur:.20,vol:.30*pw,lp:14000,bp:3000,bpTo:9000,q:1.0,attack:.06,pan:-.8});
+            dgN({kind:"white",dur:.20,delay:.10,vol:.30*pw,lp:14000,bp:3800,bpTo:9800,q:1.0,attack:.06,pan:.8}); break;
+          case "fire": // 烈焰：低吼悶燃＋餘燼噼啪，沒有高音掃頻
+            dgN({kind:"brown",dur:.42,vol:.40*pw,lp:750,lpTo:1800,attack:.10});
+            dgCrackles(8,.04,.28,.13*pw,2200,10000); break;
+          case "frost": // 霜凍：冰晶脆裂開場，最高最脆
+            dgCrackles(10,0,.24,.22*pw,5200,17000);
+            dgMetal(5200,.13*pw,.06,.8); break;
+          case "poison": // 毒霧：低音毒泡啵啵，由低往上冒
+            for(let j=0;j<4;j++){ const f=380*Math.pow(1.42,j);
+              dgSweep(f,f*1.7,.15,.13*pw,j*.085,j%2?-.45:.45); }
+            dgN({kind:"white",dur:.34,delay:.05,vol:.14*pw,hp:3500,lp:11000,attack:.12}); break;
+          case "bolt": // 雷霆：劈啪電火花＋下劈，幾乎立刻爆發
+            dgCrackles(12,0,.14,.24*pw,2800,17000);
+            dgSweep(11000,2600,.18,.14*pw,0); break;
+          case "moon": // 月牙：一道寬幅大破風橫掃左→右
+            dgN({kind:"white",dur:.34,vol:.36*pw,lp:15000,bp:2400,bpTo:9500,q:.95,attack:.14,pan:-.5});
+            dgSweep(3800,8600,.36,.15*pw,.04,.3); break;
+          case "meteor": // 星隕：高空墜落呼嘯下墜（最長開頭）
+            dgSweep(12500,1700,.55,.16*pw,0);
+            dgWhoosh(.55,.26*pw,0,3400,10000,1.1); break;
+          case "holy": // 聖光：亮鐘先鳴，溫暖不尖
+            dgMetal(1319,.20*pw,0,1.4);
+            dgSparkle(.07*pw,.06,4400,3,.11); break;
+          case "shadow": // 影分身：三下超快短刺，左右右左
+            [-.8,.8,-.3].forEach((pan,j)=>{
+              dgN({kind:"white",dur:.13,delay:j*.07,vol:.28*pw,lp:15000,bp:6400,bpTo:12000,q:1.0,attack:.03,pan}); }); break;
+          case "quake": // 地裂：深層隆隆由遠而近
+            dgN({kind:"brown",dur:.42,vol:.42*pw,lp:260,lpTo:650,attack:.16});
+            dgCrackles(6,.10,.24,.13*pw,900,6000); break;
+          case "tornado": // 龍捲：盤旋破風一圈圈加速
+            for(let j=0;j<3;j++){ const pan=Math.sin(j*2.1)*.8;
+              dgN({kind:"white",dur:.30,delay:j*.13,vol:(.22+j*.06)*pw,lp:14000,bp:2600+j*900,bpTo:9500,q:1.0,attack:.10,pan}); } break;
+          case "judge": // 終焉：低沉巨鐘先敲，壓迫感開場
+            dgMetal(880,.24*pw,0,1.6);
+            dgThump(.26*pw,.02,52); break;
+          default: dgMetal(3200,.14*pw,0,.7);
+        }
         switch(sk.fx){
           case "spin": // 肉球旋風：四圈明亮破風左右掃＋鏘
             [0,.14,.28,.42].forEach((d,i)=>{
@@ -883,13 +923,11 @@ const dungeonGame = {
             dgSweep(4600,9400,.65,.20*pw,B+.06);
             dgMetal(3000,.17*pw,B+.42,.9);
             dgSparkle(.10*pw,B+.46,6400,4,.07); break;
-          case "meteor": // 星隕擊：墜落呼嘯下墜＋砸擊＋星塵閃爍雨
-            dgSweep(9800,1400,.65,.15*pw,B);
-            dgWhoosh(.65,.28*pw,B,2600,9000,1.1);
-            dgThump(.44*pw,B+.62,62);
-            dgMetal(2600,.16*pw,B+.62,.9);
-            dgCrackles(10,B+.65,.7,.13*pw,2000,10000);
-            dgSparkle(.10*pw,B+.70,6600,5,.07); break;
+          case "meteor": // 星隕擊：開頭已墜落，B 點直接砸擊＋星塵閃爍雨
+            dgThump(.46*pw,B,62);
+            dgMetal(2600,.16*pw,B,.9);
+            dgCrackles(10,B+.03,.7,.13*pw,2000,10000);
+            dgSparkle(.10*pw,B+.08,6600,5,.07); break;
           case "holy": // 聖光治癒：亮鐘雙鳴＋閃爍瀑布
             dgMetal(1568,.20*pw,B+.05,1.3);
             dgMetal(2352,.13*pw,B+.08,1.1);
