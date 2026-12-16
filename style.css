@@ -7729,3 +7729,18 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgSwingArc.angelTrail.crit{width:312px;height:312px;margin:-156px 0 0 -156px;border-width:0}
 .dgSwingArc.angelTrail.big{width:348px;height:348px;margin:-174px 0 0 -174px;border-width:0}
 .dgAngelTrailCv{width:100%;height:100%;display:block}
+
+/* 喵喵深淵關卡圖異常修復：塔樓樓層怪物在 iOS 捲動時消失/被切成碎片
+   真因：每層怪物疊了 drop-shadow＋grayscale＋SVG 內 hue-rotate＋scale 多層濾鏡/變形，
+   20 層在捲動容器裡 iOS 繪圖磚塊重繪不及，怪物會消失或只剩碎片。
+   修法：塔樓內怪物一律不用濾鏡與縮放變形、固定尺寸不被 flex 壓扁；鎖定改用透明度區分。
+   同時塔樓改固定蓋滿畫面（底部留導覽列高度），「關卡移動」按鈕不再被底部導覽切掉。 */
+.dgStage.full:has(.dgTowerMask){contain:none}
+.dgTowerMask{position:fixed;inset:0;z-index:95;padding:10px 10px calc(76px + env(safe-area-inset-bottom))}
+.dgTowerSign{z-index:2}
+.dgTowerScroll{position:relative;z-index:1;overscroll-behavior:contain}
+.dgFloorMon{flex:none;filter:none}
+.dgFloorMon svg{display:block;width:56px;height:56px;filter:none!important;transform:none!important}
+.dgFloor.locked .dgFloorMon{filter:none;opacity:.72}
+.dgFloor.on .dgFloorMon{transform:none}
+.dgTowerMons>span svg{display:block;filter:none!important;transform:none!important}
