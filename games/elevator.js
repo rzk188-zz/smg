@@ -28,7 +28,7 @@ App.registerGame({
     function boot(){
     const { esc, SFX } = ctx, K = window.MiniKit;
     let s = null, playing = false, soundOn = true;
-    // ---- 音效（合成，不用外部檔案）：鈴聲、門滑動、腳步、心跳、尖叫 ----
+    // ---- 音效（合成，不用外部檔案）：鈴聲、門滑動、腳步、心跳、低鳴（無跳嚇尖叫） ----
     let AC = null, NB = null, master = null;
     const audio = () => { try{ if(!AC){ AC = new (window.AudioContext || window.webkitAudioContext)();
         master = AC.createGain(); master.gain.value = soundOn ? .9 : 0; master.connect(AC.destination); }
@@ -65,8 +65,8 @@ App.registerGame({
       else if(kind === "crash"){ hiss(900, 80, .8, .55, "lowpass"); tone("sine", 90, 30, .8, .6); }
       else if(kind === "heart"){ tone("sine", 58, 38, .16, .55); tone("sine", 52, 36, .14, .4, .18); }
       else if(kind === "whisper"){ hiss(1800, 2600, .7, .05); hiss(1200, 700, .6, .04, "bandpass", .25); }
-      else if(kind === "scream"){ tone("sawtooth", 1400, 240, 1.1, .30); tone("sawtooth", 1870, 310, 1.0, .22, .05);
-        tone("square", 920, 130, 1.2, .16, .02); hiss(3200, 500, 1.1, .35); tone("sine", 70, 28, 1.2, .7); }
+      else if(kind === "dread"){ tone("sine", 82, 34, 1.6, .42); tone("triangle", 123, 61, 1.5, .16, .08);
+        hiss(420, 90, 1.5, .14, "lowpass"); }
       else if(kind === "win"){ [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, .5, .14, i * .16)); }
       else if(kind === "hum"){ tone("sine", 50, 50, 2.2, .05); hiss(160, 120, 2.2, .05, "lowpass"); }
     };
@@ -79,7 +79,7 @@ App.registerGame({
         門打開後看走廊：<b>人類走進來，等人數 +1 再關門</b><br>
         臉變形、或後面有東西追上來——<b>立刻按 CLOSE！</b><br>
         空走廊也別急著關，先看天花板和兩側的門…<br>
-        ⚠️ 恐怖遊戲，有跳嚇和尖叫，建議開聲音 🔊</p>
+        ⚠️ 恐怖氣氛、沒有跳嚇，建議開聲音 🔊</p>
         ${K.bestRows(ctx, s, v => `救出 ${v} 人`)}
         <button class="btn" id="elGo">🛗 進入電梯</button>
         <div class="k" style="text-align:center">按鈕只有一個：CLOSE 關門（鍵盤空白鍵）・每救 1 人得 2 貓幣</div></div>`;
@@ -230,11 +230,10 @@ App.registerGame({
         } else die(e);
       }
       function die(e){
-        if(ended) return; ended = true; phase = "dead"; deadT = 0; shake = 22; flash = .8;
-        snd("scream"); refreshCat("surprised");
-        if(navigator.vibrate) try{ navigator.vibrate([120, 60, 200]); }catch(err){}
-        setHint(""); closeBtn.classList.add("off");
-        setTimeout(() => finish(false), 1700);
+        if(ended) return; ended = true; phase = "dead"; deadT = 0; shake = 0; flash = 0;
+        snd("dread"); refreshCat("surprised");
+        setHint("牠進來了…"); closeBtn.classList.add("off");
+        setTimeout(() => finish(false), 2200);
       }
       function winGame(){
         if(ended) return; ended = true; phase = "win"; snd("win"); refreshCat("love"); setHint("");
@@ -364,7 +363,7 @@ App.registerGame({
         if(L.style === "guard"){ g.fillStyle = shade("#d8c26a"); g.fillRect(-10 * u, -72 * u, 7 * u, 5 * u); }
         if(L.style === "nurse"){ g.fillStyle = shade("#c33"); g.fillRect(-1.5 * u, -74 * u, 3 * u, 10 * u); g.fillRect(-5 * u, -70.5 * u, 10 * u, 3 * u); }
         // 手臂（變形時拉長）
-        const armLen = 34 + morph * 30;
+        const armLen = 34 + morph * 38;
         g.strokeStyle = shade(L.suit); g.lineWidth = 7.5 * u;
         g.beginPath(); g.moveTo(-13 * u, -74 * u); g.lineTo((-17 - walk * 6) * u, (-74 + armLen) * u); g.stroke();
         g.beginPath(); g.moveTo(13 * u, -74 * u); g.lineTo((17 + walk * 6) * u, (-74 + armLen) * u); g.stroke();
@@ -372,11 +371,11 @@ App.registerGame({
         g.beginPath(); g.arc((-17 - walk * 6) * u, (-72 + armLen) * u, 4 * u, 0, 6.29); g.fill();
         g.beginPath(); g.arc((17 + walk * 6) * u, (-72 + armLen) * u, 4 * u, 0, 6.29); g.fill();
         // 頭（變形：歪脖／下巴拉長成黑洞／螺旋眼／頭部變形）
-        const neckStretch = morph * (e.deform === 1 ? 16 : 5);
-        const headY = (-92 - neckStretch) * u, tilt = morph * (e.deform === 0 ? .62 : .18);
+        const neckStretch = morph * (e.deform === 1 ? 22 : 8);
+        const headY = (-92 - neckStretch) * u, tilt = morph * (e.deform === 0 ? .85 : .28);
         g.save(); g.translate(0, -80 * u); g.rotate(tilt); g.translate(0, 80 * u);
-        g.fillStyle = shade(morph > .3 ? "#d8cbb2" : L.skin);
-        const headR = 12.5 * u * (1 + morph * (e.deform === 3 ? .35 : .08));
+        g.fillStyle = shade(morph > .3 ? "#b8b0a0" : L.skin);
+        const headR = 12.5 * u * (1 + morph * (e.deform === 3 ? .42 : .12));
         g.beginPath(); g.ellipse(0, headY, headR * (e.deform === 3 ? 1 + morph * .4 : 1), headR * 1.12, 0, 0, 6.29); g.fill();
         // 頭髮
         g.fillStyle = shade(L.hair);
@@ -392,23 +391,42 @@ App.registerGame({
               const px2 = ex * u + Math.cos(a + now * 3) * r, py2 = eyeY + Math.sin(a + now * 3) * r;
               a === 0 ? g.moveTo(px2, py2) : g.lineTo(px2, py2); } g.stroke(); });
         } else {
-          g.fillStyle = morph > .4 ? "#0a0505" : "#241a14";
-          const er = (1.7 + morph * 2.6) * u;
-          g.beginPath(); g.ellipse(-5 * u, eyeY, er, er * (1 + morph * .8), 0, 0, 6.29); g.fill();
-          g.beginPath(); g.ellipse(5 * u, eyeY, er, er * (1 + morph * .8), 0, 0, 6.29); g.fill();
-          if(morph > .5){ g.fillStyle = "#ff2a2a";
-            g.beginPath(); g.arc(-5 * u, eyeY, 1.1 * u, 0, 6.29); g.fill();
-            g.beginPath(); g.arc(5 * u, eyeY, 1.1 * u, 0, 6.29); g.fill(); }
+          g.fillStyle = morph > .25 ? "#050202" : "#241a14";
+          const er = (1.7 + morph * 3.4) * u;
+          // 不對稱凹陷黑眼窩：左眼更大更低、右眼拉長
+          g.beginPath(); g.ellipse(-5.2 * u, eyeY + morph * 1.6 * u, er * (1 + morph * .35), er * (1.15 + morph * 1.1), .18 * morph, 0, 6.29); g.fill();
+          g.beginPath(); g.ellipse(5.2 * u, eyeY - morph * .8 * u, er * .82, er * (1 + morph * 1.5), -.22 * morph, 0, 6.29); g.fill();
+          if(morph > .35){ // 眼窩流下的暗紅痕＋細小紅瞳偏一邊
+            g.fillStyle = "rgba(88,8,14,.85)";
+            g.fillRect(-6.1 * u, eyeY + er * .7, 1.7 * u, (7 + morph * 9) * u);
+            g.fillRect(4.6 * u, eyeY + er * .8, 1.2 * u, (5 + morph * 7) * u);
+            g.fillStyle = "#ff2020";
+            g.beginPath(); g.arc(-4.2 * u, eyeY + morph * 2.4 * u, 1.15 * u, 0, 6.29); g.fill();
+            g.beginPath(); g.arc(6.1 * u, eyeY - morph * .2 * u, .95 * u, 0, 6.29); g.fill();
+            // 臉頰裂紋
+            g.strokeStyle = "rgba(42,18,16,.8)"; g.lineWidth = 1.1 * u;
+            g.beginPath(); g.moveTo(-9 * u, eyeY + 3 * u); g.lineTo(-6.5 * u, eyeY + 8 * u); g.lineTo(-8.5 * u, eyeY + 12 * u); g.stroke();
+            g.beginPath(); g.moveTo(9 * u, eyeY + 2 * u); g.lineTo(7 * u, eyeY + 7 * u); g.lineTo(9.5 * u, eyeY + 11 * u); g.stroke(); }
         }
         // 嘴：變形時下巴拉長成黑洞
-        if(morph > .2){ const jaw = morph * (e.deform === 1 ? 26 : 13);
-          g.fillStyle = "#070303"; g.beginPath();
-          g.ellipse(0, headY + (8 + jaw * .45) * u, (4.5 + morph * 3) * u, (3 + jaw * .55) * u, 0, 0, 6.29); g.fill();
-          g.fillStyle = "rgba(230,220,200,.9)";
-          for(let i = -2; i <= 2; i++){ g.beginPath();
-            g.moveTo(i * 2.6 * u - 1.1 * u, headY + (6 + jaw * .1) * u);
-            g.lineTo(i * 2.6 * u + 1.1 * u, headY + (6 + jaw * .1) * u);
-            g.lineTo(i * 2.6 * u, headY + (10 + jaw * .1) * u); g.closePath(); g.fill(); }
+        if(morph > .15){ const jaw = morph * (e.deform === 1 ? 36 : 20);
+          // 拉長下巴的黑洞嘴，嘴角撕裂到臉頰
+          g.fillStyle = "#030101"; g.beginPath();
+          g.ellipse(0, headY + (8 + jaw * .48) * u, (5 + morph * 4.2) * u, (3.5 + jaw * .62) * u, 0, 0, 6.29); g.fill();
+          g.strokeStyle = "rgba(58,10,14,.9)"; g.lineWidth = 1.8 * u;
+          g.beginPath(); g.moveTo(-(5 + morph * 4) * u, headY + 8 * u); g.lineTo(-(10 + morph * 3) * u, headY + (5 - morph * 2) * u); g.stroke();
+          g.beginPath(); g.moveTo((5 + morph * 4) * u, headY + 8 * u); g.lineTo((10 + morph * 3) * u, headY + (4 - morph * 2) * u); g.stroke();
+          // 上下兩排不整齊尖牙
+          g.fillStyle = "rgba(232,222,198,.95)";
+          for(let i = -3; i <= 3; i++){ const tl = (4.5 + ((i * 37) % 3 + 3) % 3 * 2.2) * u;
+            g.beginPath();
+            g.moveTo(i * 2.5 * u - 1.15 * u, headY + (5.5 + jaw * .08) * u);
+            g.lineTo(i * 2.5 * u + 1.15 * u, headY + (5.5 + jaw * .08) * u);
+            g.lineTo(i * 2.5 * u, headY + (5.5 + jaw * .08) * u + tl); g.closePath(); g.fill();
+            g.beginPath();
+            g.moveTo(i * 2.5 * u - 1 * u, headY + (11 + jaw * .88) * u);
+            g.lineTo(i * 2.5 * u + 1 * u, headY + (11 + jaw * .88) * u);
+            g.lineTo(i * 2.5 * u, headY + (11 + jaw * .88) * u - tl * .8); g.closePath(); g.fill(); }
         } else { g.strokeStyle = "rgba(90,50,40,.85)"; g.lineWidth = 1.6 * u;
           g.beginPath(); g.moveTo(-3 * u, headY + 7.5 * u); g.lineTo(3 * u, headY + 7.5 * u); g.stroke(); }
         if(morph < .25){ // 眼袋＋鼻影：疲憊真人感，不要可愛笑臉
@@ -484,23 +502,39 @@ App.registerGame({
           g.fillStyle = "#0a0505";
           g.beginPath(); g.ellipse(-5.5 * u, headY - 3 * u, 3 * u, 4.6 * u, 0, 0, 6.29); g.fill();
           g.beginPath(); g.ellipse(5.5 * u, headY - 3 * u, 3 * u, 4.6 * u, 0, 0, 6.29); g.fill();
-          g.beginPath(); g.ellipse(0, headY + 9 * u, 4 * u, 6.5 * u, 0, 0, 6.29); g.fill(); return; }
+          g.beginPath(); g.ellipse(0, headY + 10 * u, 5 * u, 8.5 * u, 0, 0, 6.29); g.fill();
+          g.fillStyle = "rgba(88,8,14,.85)"; g.fillRect(-6.4 * u, headY + 1 * u, 1.8 * u, 12 * u);
+          g.fillRect(4.8 * u, headY + 1 * u, 1.3 * u, 9 * u); return; }
         if(v === "eyes"){ g.fillStyle = "#0d0a08";
           [[-6, -6], [6, -7], [0, 0], [-8, 3], [8, 2], [-3, 8], [4, 9], [0, -12]].forEach(([ex, ey]) => {
             g.beginPath(); g.ellipse(ex * u, headY + ey * u, 2.6 * u, 3.6 * u, 0, 0, 6.29); g.fill();
             g.fillStyle = "#e8e2d4"; g.beginPath(); g.arc(ex * u, headY + ey * u, .9 * u, 0, 6.29); g.fill(); g.fillStyle = "#0d0a08"; });
           return; }
-        // 一般怪物臉：黑眼＋裂嘴
-        g.fillStyle = "#0a0505";
-        g.beginPath(); g.ellipse(-5.5 * u, headY - 2 * u, 3.2 * u, 5 * u, 0, 0, 6.29); g.fill();
-        g.beginPath(); g.ellipse(5.5 * u, headY - 2 * u, 3.2 * u, 5 * u, 0, 0, 6.29); g.fill();
+        // 一般怪物臉：凹陷流血黑眼窩＋裂嘴（更恐怖版）
+        g.fillStyle = "#030101";
+        g.beginPath(); g.ellipse(-5.8 * u, headY - 1 * u, 4.1 * u, 6.6 * u, .16, 0, 6.29); g.fill();
+        g.beginPath(); g.ellipse(5.8 * u, headY - 3 * u, 3.4 * u, 7.4 * u, -.2, 0, 6.29); g.fill();
+        g.fillStyle = "rgba(88,8,14,.9)";
+        g.fillRect(-6.7 * u, headY + 4.5 * u, 1.9 * u, 11 * u);
+        g.fillRect(5.1 * u, headY + 3.5 * u, 1.4 * u, 9 * u);
+        g.fillStyle = "#ff2020";
+        g.beginPath(); g.arc(-4.7 * u, headY + .6 * u, 1.25 * u, 0, 6.29); g.fill();
+        g.beginPath(); g.arc(6.7 * u, headY - 2.2 * u, 1.05 * u, 0, 6.29); g.fill();
+        g.strokeStyle = "rgba(42,18,16,.85)"; g.lineWidth = 1.2 * u;
+        g.beginPath(); g.moveTo(-11 * u, headY + 2 * u); g.lineTo(-8 * u, headY + 8 * u); g.lineTo(-10.5 * u, headY + 13 * u); g.stroke();
+        g.beginPath(); g.moveTo(11 * u, headY); g.lineTo(8.5 * u, headY + 7 * u); g.lineTo(11.5 * u, headY + 12 * u); g.stroke();
+        g.fillStyle = "#030101";
         if(v === "split"){ g.strokeStyle = "#3a0d12"; g.lineWidth = 2.6 * u;
           g.beginPath(); g.moveTo(0, headY - 15 * u); g.lineTo(-2 * u, headY); g.lineTo(1 * u, headY + 14 * u); g.stroke(); }
-        g.beginPath(); g.ellipse(0, headY + 9 * u, 5.5 * u, 8 * u, 0, 0, 6.29); g.fill();
-        g.fillStyle = "rgba(230,220,200,.92)";
-        for(let i = -2; i <= 2; i++){ g.beginPath();
-          g.moveTo(i * 2.8 * u - 1.2 * u, headY + 3.5 * u); g.lineTo(i * 2.8 * u + 1.2 * u, headY + 3.5 * u);
-          g.lineTo(i * 2.8 * u, headY + 8 * u); g.closePath(); g.fill(); }
+        g.beginPath(); g.ellipse(0, headY + 10 * u, 7 * u, 10.5 * u, 0, 0, 6.29); g.fill();
+        g.fillStyle = "rgba(232,222,198,.95)";
+        for(let i = -3; i <= 3; i++){ const tl = (5.5 + ((i * 41) % 3 + 3) % 3 * 2.4) * u;
+          g.beginPath();
+          g.moveTo(i * 2.7 * u - 1.25 * u, headY + 2.5 * u); g.lineTo(i * 2.7 * u + 1.25 * u, headY + 2.5 * u);
+          g.lineTo(i * 2.7 * u, headY + 2.5 * u + tl); g.closePath(); g.fill();
+          g.beginPath();
+          g.moveTo(i * 2.7 * u - 1.05 * u, headY + 18.5 * u); g.lineTo(i * 2.7 * u + 1.05 * u, headY + 18.5 * u);
+          g.lineTo(i * 2.7 * u, headY + 18.5 * u - tl * .75); g.closePath(); g.fill(); }
       }
       function drawElevator(now){
         const { dw, dx, dy, dh, cx } = doorGeom();
@@ -593,28 +627,14 @@ App.registerGame({
           g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,.8)"; g.strokeText(popTxt, cx, H * .16);
           g.fillStyle = "#b8f1cc"; g.fillText(popTxt, cx, H * .16); g.globalAlpha = 1; }
       }
-      function drawJumpscare(now){
-        const cx = W / 2, cy = H * .46, s = 1 + Math.min(1, deadT * 2.2) * .55;
-        g.fillStyle = "#050203"; g.fillRect(0, 0, W, H);
-        g.save(); g.translate(cx + (Math.random() - .5) * 14, cy + (Math.random() - .5) * 14);
-        g.scale(s, s); g.rotate((Math.random() - .5) * .07);
-        g.fillStyle = "#d8cbb2"; g.beginPath(); g.ellipse(0, 0, W * .34, H * .34, 0, 0, 6.29); g.fill();
-        g.fillStyle = "#14100e";
-        g.beginPath(); g.ellipse(0, -H * .20, W * .35, H * .18, 0, Math.PI, 6.29); g.fill();
-        g.fillRect(-W * .36, -H * .22, W * .10, H * .5); g.fillRect(W * .26, -H * .22, W * .10, H * .5);
-        g.fillStyle = "#050203";
-        g.beginPath(); g.ellipse(-W * .13, -H * .05, W * .055, H * .085, .15, 0, 6.29); g.fill();
-        g.beginPath(); g.ellipse(W * .13, -H * .05, W * .055, H * .085, -.15, 0, 6.29); g.fill();
-        g.fillStyle = "#ff2020";
-        g.beginPath(); g.arc(-W * .13, -H * .05, 3.4, 0, 6.29); g.fill();
-        g.beginPath(); g.arc(W * .13, -H * .05, 3.4, 0, 6.29); g.fill();
-        g.fillStyle = "#070303"; g.beginPath(); g.ellipse(0, H * .17, W * .13, H * .16, 0, 0, 6.29); g.fill();
-        g.fillStyle = "rgba(235,226,205,.95)";
-        for(let i = -3; i <= 3; i++){ g.beginPath();
-          g.moveTo(i * W * .032 - 6, H * .045); g.lineTo(i * W * .032 + 6, H * .045);
-          g.lineTo(i * W * .032, H * .115); g.closePath(); g.fill(); }
-        g.restore();
-        g.fillStyle = `rgba(160,10,20,${Math.max(0, .35 - deadT * .25)})`; g.fillRect(0, 0, W, H);
+      function drawDeadFade(now){
+        // 死亡：不跳嚇——畫面慢慢暗下來，只留電梯門縫的一線光
+        drawElevator(now);
+        const a = Math.min(.92, deadT * .55);
+        g.fillStyle = `rgba(2,1,2,${a})`; g.fillRect(0, 0, W, H);
+        if(deadT > .7){ g.globalAlpha = Math.min(1, (deadT - .7) * 1.4);
+          g.font = "bold 22px sans-serif"; g.textAlign = "center";
+          g.fillStyle = "#cbb9a0"; g.fillText("牠進來了…", W / 2, H * .46); g.globalAlpha = 1; }
       }
 
       let last = performance.now(), raf = 0, elapsed = 0;
@@ -653,7 +673,7 @@ App.registerGame({
           if(curStop.side === "left" && !sideOpened && phase === "open" && phaseT > 2.0){
             sideOpened = true; snd("latch"); setHint("左邊有聲音…"); }
           if(curStop.ambush && !ambushFired && phase === "open" && phaseT > (curStop.ambush === "ceiling" ? 1.2 : 1.5)){
-            ambushFired = true; snd("crash"); shake = Math.max(shake, 13); setHint("關門！！"); }
+            ambushFired = true; snd("crash"); shake = Math.max(shake, 5); setHint("關門！！"); }
           // 乘客移動
           let nearestThreat = 9;
           ents.forEach(e => {
@@ -690,9 +710,8 @@ App.registerGame({
 
         g.save();
         if(shake > 0) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
-        if(phase === "dead") drawJumpscare(now); else drawElevator(now);
+        if(phase === "dead") drawDeadFade(now); else drawElevator(now);
         g.restore();
-        if(flash > 0){ g.fillStyle = `rgba(190,16,28,${Math.min(.5, flash)})`; g.fillRect(0, 0, W, H); }
         raf = requestAnimationFrame(tick);
       }
       nextStop();
