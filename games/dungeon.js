@@ -6,7 +6,8 @@
 // 2026-12-16 已公開：密碼鎖移除，點進來直接開始（公告草稿待負責人批准才發布）。
 (function(){
 
-const LV_MAX = 60;                 // 滿級 60，打怪經驗升級（金幣只訓練/強化，沒有巔峰等級）
+const LV_MAX = 100;                // 滿級 100（舊60），打怪經驗升級；已滿60老玩家經驗保留直接繼續升
+const STAGE_MAX = 3000;            // 關卡上限 3000，破完停在3000不無限輪迴
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
 const INV_MAX = 60;
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
@@ -85,7 +86,9 @@ const PROFILE_TITLES = [
   ["bloodmoon","血月","mythic","stage",300,"atk"],["solver","解決者","mythic","summons",1000,"hp"],
   ["general","先鋒大將","mythic","stage",400,"hp"],["master","老練的","mythic","train",5000,"hp"],
   ["realman","純爺們","mythic","salvage",5000,"atk"],["dreamer","逐夢者","mythic","loot",10000,"hp"],
-  ["demonhunter","惡魔獵人","mythic","lv",60,"atk"],
+  ["demonhunter","惡魔獵人","mythic","lv",60,"atk"],["abysswalker","深淵行者","mythic","stage",1000,"atk"],
+  ["voidlord","虛空君王","mythic","stage",2000,"hp"],["worldend","世界盡頭的","mythic","stage",3000,"atk"],
+  ["ascendant","昇華者","mythic","lv",80,"hp"],["centurion","百級傳說","mythic","lv",100,"atk"],
 ].map(([k,n,rar,m,need,eff])=>({k,n,rar,m,need,eff,c:TITLE_RAR_BY[rar].c,pct:TITLE_RAR_BY[rar].pct,
   req:`${TITLE_METRIC_N[m]} ${need.toLocaleString()}`, ok:st=>titleMetric(st||{},m)>=need}));
 const PROFILE_TITLE_BY = Object.fromEntries(PROFILE_TITLES.map(t=>[t.k,t]));
@@ -231,19 +234,21 @@ function monsterSvg(kind, variant){
 }
 // 塔樓分區：1區塔樓起點1-20、2區沙漠21-50，之後每區關卡數遞增；每10關BOSS關、區尾大BOSS
 const AREAS = [["塔樓起點",20],["沙漠",50],["霧墓原野",90],["血月沼澤",140],["熔火洞窟",210],
-  ["霜凍墓穴",290],["影蛛巢穴",380],["雷霆峽谷",480],["深淵裂口",590],["命運終焉",720]];
-function areaOf(stage){ let start=1;
+  ["霜凍墓穴",290],["影蛛巢穴",380],["雷霆峽谷",480],["深淵裂口",590],["命運終焉",720],
+  ["星骸荒原",880],["幽冥墓園",1050],["猩紅深淵",1230],["熔核地心",1420],["永凍極地",1620],
+  ["萬蛛母巢",1830],["雷霆天穹",2050],["虛空裂隙",2280],["命運迴廊",2520],["終焉王座",2770],["世界盡頭",3000]];
+function areaOf(stage){ stage=Math.max(1,Math.min(STAGE_MAX,stage|0||1)); let start=1;
   for(let i=0;i<AREAS.length;i++){ if(stage<=AREAS[i][1]) return {idx:i+1,name:AREAS[i][0],start,end:AREAS[i][1]}; start=AREAS[i][1]+1; }
-  const extra=Math.floor((stage-721)/150), st0=721+extra*150;
-  return {idx:11+extra,name:"命運終焉・"+(extra+2)+"週目",start:st0,end:st0+149}; }
-const effOf = stage => 1+(stage-1)/18;              // 上一版怪物強度換算（難度調高）
+  return {idx:AREAS.length,name:AREAS[AREAS.length-1][0],start:2771,end:STAGE_MAX}; }
+// 強度換算：720關前照舊，之後放緩避免經驗/金幣指數爆表（3000關 eff≈81）
+const effOf = stage => stage<=720 ? 1+(stage-1)/18 : 1+719/18+(stage-720)/57;
 const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
-const bossHpMult = stage => stage===areaOf(stage).end ? 10 : 8; // BOSS血量：普通BOSS8倍、區尾大BOSS10倍（舊22/36倍連第10關都打不完就先被打死）
+const bossHpMult = stage => stage===areaOf(stage).end ? 12 : 10; // B中度農裝備：BOSS血普通10倍、區尾12倍（舊8/10）
 const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
-const stageLvReq = stage => Math.min(LV_MAX, 1+Math.floor(stage/9)); // 上一版建議等級：1+關卡/9
-const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)); // 上一版升級經驗
-const monExp = z => Math.round(5*Math.pow(1.18,z-1) + z); // 上一版怪物經驗
+const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : Math.min(LV_MAX,60+Math.floor((stage-720)/57)); // 建議等級延伸：720關Lv60、3000關Lv100
+const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)*(lv>60?Math.pow(1.17,lv-60):1)); // Lv60後經驗曲線加陡，約2000-3000關滿100
+const monExp = z => Math.round(5*Math.pow(1.18,Math.min(z,41)-1) + Math.max(0,z-41)*60 + z); // 720後經驗線性延伸不爆表
 // 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
 const TRAIN_STATS = {
   atk:{n:"攻擊力提升", icon:"🗡️", pct:true}, hp:{n:"體力提升", icon:"❤️", pct:true},
@@ -270,7 +275,7 @@ function trainBonus(st){
     b[k]+= total * trainLv(st,i+1,k) / sg.cap; }); });
   return b;
 }
-const trainCost1 = (stage,lv) => Math.round(8*Math.pow(1.8,stage-1)*(1+lv/50)*(1+lv/600)); // 訓練費用調降：例第1階首級8金/滿階前40金、第6階首級151金/滿階前39,804金（舊25起跳、第6階滿階前1,213,625金）
+const trainCost1 = (stage,lv) => Math.round(16*Math.pow(1.8,stage-1)*(1+lv/50)*(1+lv/600)); // B中度農裝備：訓練費×2（第1階首級16金、第6階首級302金）
 function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買多少買多少）
   const cap=TRAIN_STAGES[stage-1].cap, cur=trainLv(st,stage,k);
   let n=0,cost=0; const limit = want===0? cap-cur : Math.min(want,cap-cur);
@@ -408,8 +413,8 @@ function norm(st){
   // 關卡預設：只有真的舊版存檔（有 zone 進度/擊殺/等級）才用 zone*20 換算，新存檔從第 1 關開始
   const legacyStage=((st.zone|0)>1||(st.kills|0)>0||(st.lv|0)>1) ? Math.max(1,st.zone|0||1)*20 : 1;
   const legacyMax=((st.maxZone|0)>1||(st.kills|0)>0||(st.lv|0)>1) ? Math.max(1,st.maxZone|0||st.zone|0||1)*20 : 1;
-  let stage0=Math.max(1, st.stage|0 || legacyStage);
-  let maxStage0=Math.max(stage0, st.maxStage|0 || legacyMax);
+  let stage0=Math.min(STAGE_MAX,Math.max(1, st.stage|0 || legacyStage));
+  let maxStage0=Math.min(STAGE_MAX,Math.max(stage0, st.maxStage|0 || legacyMax));
   // 卡關修復：被舊版預設丟到 20 關 BOSS 的新玩家（等級低、擊殺少，不可能真的打到 20 關）送回第 1 關
   if(stage0===20 && maxStage0===20 && (st.lv|0)<=3 && (st.kills|0)<100){ stage0=1; maxStage0=1; }
   return { v:7, train, skills, skillFrag, dex, weaponSkin:weaponSkinOf(st),
@@ -461,10 +466,10 @@ function statsOf(st){
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6), atkUp:Math.round(tb.atk+titleB.atk), hpUp:Math.round(tb.hp+titleB.hp), titleAtk:titleB.atk, titleHp:titleB.hp };
 }
 // 上一版核心數值：怪血/怪傷用多項式平衡曲線（全關卡逐關模擬可過）。
-const monHp = stage => Math.round(70 + 4.3*Math.pow(stage,1.2) + 0.032*stage*stage);
-const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z); // 上一版怪物金幣
+const monHp = stage => stage<=720 ? Math.round(70 + 4.3*Math.pow(stage,1.25) + 0.045*stage*stage) : Math.round(39373 + (stage-720)*55); // B版後期加陡（720關+40%），720後線性延伸到3000關約164,773
+const monGold = z => Math.round(4*Math.pow(1.27,Math.min(z,41)-1) + Math.max(0,z-41)*900 + z); // B版金幣成長放慢1.30→1.27，720後線性不爆表
 // 任務金幣依最高關卡怪物金幣放大（每日/每週同口徑）：第1關倍率1，139關約3.9倍（800→3,120），後期不會變零錢；召喚任務也給金幣
-const questGold = (st,t) => !t.gold ? 0 : Math.round(t.gold*Math.max(1,monGold(effOf(Math.max(1,(st&&st.maxStage)||(st&&st.stage)||1)))/10)/10)*10;
+const questGold = (st,t) => !t.gold ? 0 : Math.round(t.gold*Math.min(600,Math.max(1,monGold(effOf(Math.max(1,Math.min(STAGE_MAX,(st&&st.maxStage)||(st&&st.stage)||1))))/10))/10)*10; // 任務金幣放大倍率上限600，3000關不爆表
 function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
@@ -474,7 +479,7 @@ function stageKillSeconds(st, stage){ const s=statsOf(st);
 // 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
 // 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
 //（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
-const monDps = stage => 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage; // 上一版怪物傷害
+const monDps = stage => stage<=720 ? 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage : 299 + (stage-720)*0.35; // 720後線性延伸
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
@@ -513,9 +518,10 @@ function advanceStages(st, kills, out){
     if(isBossStage(st.stage)){
       const areaEnd = st.stage===areaOf(st.stage).end;
       out.bossGold += Math.round(monGold(st.zone)*(areaEnd?300:120)); // 改回最一開始設定
-      out.bossExp  += Math.round(monExp(st.zone)*(areaEnd?300:120));
+      out.bossExp  += Math.round(monExp(st.zone)*(areaEnd?75:30)); // B版BOSS經驗下修，Lv100約2500關
       out.bosses++;
     }
+    if(st.stage>=STAGE_MAX){ st.stage=STAGE_MAX; st.stageKills=quota; st.maxStage=STAGE_MAX; break; } // 破3000停在3000不輪迴
     st.stage++; st.stageKills=0;
     st.maxStage=Math.max(st.maxStage||1, st.stage);
   }
@@ -527,10 +533,10 @@ function advanceStages(st, kills, out){
 function rollItem(st, rng){
   rng = rng || Math.random;
   const luck = statsOf(st).luck;
-  const r = rng()*100, legendP = .8 + luck*.008, setP = .35 + luck*.004; // 上一版掉落機率：神話0.35%/傳奇0.8%
+  const r = rng()*100, legendP = .45 + luck*.0045, setP = .18 + luck*.002; // B中度農裝備：神話0.18%/傳奇0.45%（舊0.35%/0.8%）
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0; // 稀有9%/魔法25%
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
-  const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100)); // 上一版深入加成：每 100 關裝備等級 +1
+  const ilvl = Math.max(1, Math.min(130, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100))); // 裝備等級跟角色等級走+深入加成，上限130（3000關）
   const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
@@ -552,6 +558,7 @@ function settleLocal(st, seconds){
   const kbd = killsBeforeDeathStage(st, st.stage);
   // 會死亡就扣復活時間：每殺 kbd 隻死一次、復活 10 秒，放置收益跟著變慢
   out.kills = Math.floor(sec/(ks + (isFinite(kbd)? REVIVE_SEC/Math.max(.2,kbd) : 0)));
+  if(sec>=60) out.kills = Math.floor(out.kills*.62); // B版離線推進62%，戰鬥即時結算不打折
   out.deaths = isFinite(kbd)? Math.floor(out.kills/Math.max(.2,kbd)) : 0;
   if(out.kills<=0) return out;
   const s = statsOf(st);
@@ -559,7 +566,7 @@ function settleLocal(st, seconds){
   out.exp = Math.round(out.kills * monExp(st.zone) * (1+s.exp/100));
   // 掉落：每隻怪約 6% 掉裝備（改回最一開始設定），離線一次最多帶回 12 件
   const drops = [];
-  const expect = out.kills*.06;
+  const expect = out.kills*.04; // B中度農裝備掉寶4%（舊6%）
   let n = Math.floor(expect) + (Math.random() < expect%1 ? 1 : 0);
   n = Math.min(n, 40);
   for(let i=0;i<n;i++) drops.push(rollItem(st));
@@ -596,7 +603,7 @@ const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +9%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
 const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
-  Math.round(ilvl*ilvl*1.2*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))); // 強化費用再貴平衡：例 Lv.7 稀有 +0=176金、+10=2,191金、+20=11,911金、+80=38,183,910金（約上一版8倍，不回舊版+80約31億金）
+  Math.round(ilvl*ilvl*3.6*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // B中度農裝備強化費×3; // 強化費用再貴平衡：例 Lv.7 稀有 +0=176金、+10=2,191金、+20=11,911金、+80=38,183,910金（約上一版8倍，不回舊版+80約31億金）
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
@@ -1375,6 +1382,72 @@ const dungeonGame = {
        stone:["#5e4c82","#463663","#2f2347"],foam:"#fff3d0",shadow:"#140c28",plant:"#7d62b8",plant2:"#a88ad4",
        accent:"#ffd24b",accent2:"#c4961e",top:"#b8a4dc",line:"#201638",moss:"#c4b088",trunk:"#2a1e47",
        paleHi:"#e2d4f8",paleSh:"#7d68ae",band:"#a894d4",sideTop:"#8a6eb8",sideSh:"#241840",dark:"#140e2a",stoneHi:"#7d6aa3"},
+      // 11 星骸荒原：紫沙星骸
+      {g:["#6e5570", "#57435e", "#40304c", "#2a1e38"],far:["#7d6482", "#5c4866"],wall:["#4c3a5c", "#382a4c", "#261c38"],
+       pale:["#c8b0c8", "#a88cae", "#846a8e"],path:["#e8d8f0", "#b894c8"],side:["#6e5278", "#523d63", "#382a4c"],
+       stone:["#5c4a6b", "#453654", "#2e2338"],foam:"#f2e6ff",shadow:"#1e1430",plant:"#8a6a9e",plant2:"#a888bc",
+       accent:"#c89aff",accent2:"#7d4ab8",top:"#d8c2e8",line:"#241838",moss:"#b89ac0",trunk:"#382a42",
+       paleHi:"#c8b0c8",paleSh:"#846a8e",band:"#a88cae",sideTop:"#6e5278",sideSh:"#382a4c",dark:"#241838",stoneHi:"#5c4a6b"},
+      // 12 幽冥墓園：青灰幽火
+      {g:["#4c5e5a", "#3a4c48", "#2a3836", "#1a2624"],far:["#5c706a", "#445852"],wall:["#3c4e4a", "#2c3c38", "#1e2a28"],
+       pale:["#a8bcb2", "#88a094", "#647a70"],path:["#9fe8d8", "#4a9a8a"],side:["#4e6e64", "#3a544c", "#283c36"],
+       stone:["#46585a", "#344446", "#22302e"],foam:"#d8fff2",shadow:"#101e1c",plant:"#4a7d6e",plant2:"#67a894",
+       accent:"#5affd2",accent2:"#1e9a7d",top:"#b8d4c8",line:"#162624",moss:"#8aa89a",trunk:"#26332e",
+       paleHi:"#a8bcb2",paleSh:"#647a70",band:"#88a094",sideTop:"#4e6e64",sideSh:"#283c36",dark:"#162624",stoneHi:"#46585a"},
+      // 13 猩紅深淵：血紅裂谷
+      {g:["#6e2430", "#551a28", "#3e1220", "#2a0a16"],far:["#7d2e3c", "#5c202e"],wall:["#4c1a28", "#381220", "#26101c"],
+       pale:["#c88a92", "#a86a72", "#84606a"],path:["#ff5a4a", "#c22e2e"],side:["#7d2a36", "#5e1e2a", "#3f141e"],
+       stone:["#5e3642", "#462832", "#2e1a22"],foam:"#ffd8d2",shadow:"#1c0810",plant:"#7d3a44",plant2:"#9a525e",
+       accent:"#ff3a3a",accent2:"#a8121e",top:"#d8a4ac",line:"#200a12",moss:"#a87d84",trunk:"#2e141c",
+       paleHi:"#c88a92",paleSh:"#84606a",band:"#a86a72",sideTop:"#7d2a36",sideSh:"#3f141e",dark:"#200a12",stoneHi:"#5e3642"},
+      // 14 熔核地心：白熱熔核
+      {g:["#4c2a1e", "#3a1e16", "#28140e", "#180a08"],far:["#5e3828", "#46281c"],wall:["#3e241a", "#2e1810", "#1e100a"],
+       pale:["#b88a6e", "#966e52", "#74523c"],path:["#ffd24b", "#ff8a1e"],side:["#6e3e28", "#52301e", "#382014"],
+       stone:["#543a30", "#3e2a22", "#2a1a14"],foam:"#fff0d0",shadow:"#120806",plant:"#a85a2e",plant2:"#c47a42",
+       accent:"#ffb020",accent2:"#c45a0e",top:"#d8b094",line:"#180c08",moss:"#c49a6a",trunk:"#2a1810",
+       paleHi:"#b88a6e",paleSh:"#74523c",band:"#966e52",sideTop:"#6e3e28",sideSh:"#382014",dark:"#180c08",stoneHi:"#543a30"},
+      // 15 永凍極地：極光冰原
+      {g:["#b8d8ec", "#8ab8d8", "#5e94bc", "#3e729e"],far:["#a8cce6", "#7aa8cc"],wall:["#5e88ae", "#466e94", "#325274"],
+       pale:["#eef6fc", "#cfe4f2", "#a8c8de"],path:["#ffffff", "#b8e8ff"],side:["#7aaed2", "#5a8eb8", "#3e6e96"],
+       stone:["#5c7a94", "#446078", "#2e4458"],foam:"#ffffff",shadow:"#2e4c6e",plant:"#2e7d8a",plant2:"#45a8b8",
+       accent:"#5affc8",accent2:"#1e9a7d",top:"#e2f2fc",line:"#24425e",moss:"#c8e2f0",trunk:"#2e424e",
+       paleHi:"#eef6fc",paleSh:"#a8c8de",band:"#cfe4f2",sideTop:"#7aaed2",sideSh:"#3e6e96",dark:"#24425e",stoneHi:"#5c7a94"},
+      // 16 萬蛛母巢：毒綠蛛巢
+      {g:["#3e4c2e", "#2e3c22", "#1e2a16", "#121c0e"],far:["#4c5e38", "#38482a"],wall:["#344228", "#26321c", "#182212"],
+       pale:["#a8bc8a", "#88a06a", "#64784c"],path:["#b8e85a", "#6ea82e"],side:["#4e6636", "#3a4e28", "#28381c"],
+       stone:["#46543c", "#34402c", "#22301c"],foam:"#eaffd2",shadow:"#0e180a",plant:"#5a8a3a",plant2:"#7aa852",
+       accent:"#a8ff3a",accent2:"#5a9a12",top:"#c2d8a4",line:"#14200e",moss:"#9ab87d",trunk:"#222e1a",
+       paleHi:"#a8bc8a",paleSh:"#64784c",band:"#88a06a",sideTop:"#4e6636",sideSh:"#28381c",dark:"#14200e",stoneHi:"#46543c"},
+      // 17 雷霆天穹：天穹電雲
+      {g:["#546a8a", "#405674", "#2e425e", "#1e2e46"],far:["#647c9c", "#4c6482"],wall:["#3e5474", "#2e425e", "#1e2e46"],
+       pale:["#c2d4e8", "#9eb4cc", "#7a92ae"],path:["#ffe98a", "#e8c44d"],side:["#546e92", "#3e5674", "#2a3e56"],
+       stone:["#4c6076", "#384a5e", "#263444"],foam:"#f2f8ff",shadow:"#142236",plant:"#4a8a9e",plant2:"#67a8bc",
+       accent:"#ffe14d",accent2:"#c4a51e",top:"#d2e2f2",line:"#1a2c42",moss:"#a8c0b8",trunk:"#2a3846",
+       paleHi:"#c2d4e8",paleSh:"#7a92ae",band:"#9eb4cc",sideTop:"#546e92",sideSh:"#2a3e56",dark:"#1a2c42",stoneHi:"#4c6076"},
+      // 18 虛空裂隙：虛空紫黑
+      {g:["#2e2448", "#211a38", "#16102a", "#0c081c"],far:["#3a2e5c", "#2a2147"],wall:["#2a2147", "#1e1838", "#120e26"],
+       pale:["#8a7ab8", "#6e5e9e", "#523f7d"],path:["#c89aff", "#7d4ae8"],side:["#46366e", "#342653", "#221a3d"],
+       stone:["#3e335e", "#2e2647", "#1e1833"],foam:"#eedeff",shadow:"#08051a",plant:"#6a52b8",plant2:"#8a6ed4",
+       accent:"#b45aff",accent2:"#6e1ec4",top:"#a894d4",line:"#120c28",moss:"#8a7ab0",trunk:"#1c1433",
+       paleHi:"#8a7ab8",paleSh:"#523f7d",band:"#6e5e9e",sideTop:"#46366e",sideSh:"#221a3d",dark:"#120c28",stoneHi:"#3e335e"},
+      // 19 命運迴廊：金白迴廊
+      {g:["#7d6e52", "#63563e", "#4c4230", "#332c1e"],far:["#8f7f5e", "#6e6046"],wall:["#5c5040", "#463c2e", "#30281e"],
+       pale:["#e8dcbc", "#cbb98e", "#a89468"],path:["#fff3c4", "#e8c46e"],side:["#8a7852", "#6b5c3e", "#4c402c"],
+       stone:["#6b5e4a", "#504636", "#38301f"],foam:"#fff8e0",shadow:"#241c10",plant:"#8a7d4a",plant2:"#a89a5e",
+       accent:"#ffd24b",accent2:"#b8860e",top:"#e2d4ae",line:"#2a2214",moss:"#c4b088",trunk:"#3a3222",
+       paleHi:"#e8dcbc",paleSh:"#a89468",band:"#cbb98e",sideTop:"#8a7852",sideSh:"#4c402c",dark:"#2a2214",stoneHi:"#6b5e4a"},
+      // 20 終焉王座：黑金王座
+      {g:["#3a3226", "#2c261c", "#1e1a12", "#120e0a"],far:["#4c4232", "#382f22"],wall:["#332c20", "#262016", "#18140e"],
+       pale:["#c8b88a", "#a89468", "#84744c"],path:["#ffd24b", "#c4961e"],side:["#5c5040", "#463c2e", "#2e261c"],
+       stone:["#4e4436", "#3a3328", "#28221a"],foam:"#fff3d0",shadow:"#0e0a06",plant:"#7d6e42",plant2:"#9a8852",
+       accent:"#ffcf3a",accent2:"#b8860e",top:"#d8c8a0",line:"#1a140c",moss:"#b8a678",trunk:"#262014",
+       paleHi:"#c8b88a",paleSh:"#84744c",band:"#a89468",sideTop:"#5c5040",sideSh:"#2e261c",dark:"#1a140c",stoneHi:"#4e4436"},
+      // 21 世界盡頭：彩虹盡頭
+      {g:["#4c4a6e", "#3a3860", "#2a284c", "#1a1836"],far:["#5c5a82", "#44426b"],wall:["#3e3c63", "#2e2c4c", "#1e1c36"],
+       pale:["#c8c2e8", "#a49ed4", "#7d76ae"],path:["#ffb8e8", "#8ac2ff"],side:["#5c5896", "#444278", "#2e2c56"],
+       stone:["#4e4c78", "#3a3860", "#262446"],foam:"#ffffff",shadow:"#100e28",plant:"#7d62b8",plant2:"#9a7ed4",
+       accent:"#ff8ad4",accent2:"#c44a9e",top:"#c2bce2",line:"#181638",moss:"#a89ac8",trunk:"#242147",
+       paleHi:"#c8c2e8",paleSh:"#7d76ae",band:"#a49ed4",sideTop:"#5c5896",sideSh:"#2e2c56",dark:"#181638",stoneHi:"#4e4c78"},
     ];
     const areaSceneOf = stage => AREA_SCENES[(areaOf(stage).idx-1)%AREA_SCENES.length];
     // 每區專屬道具：back=天空/遠景（在岩台後）、front=地面（在神龕前、避開中央水道）
@@ -2295,17 +2368,17 @@ const dungeonGame = {
       quotaAdvancing=true; manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
       const from=st.stage;
       healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
-      showStageAnim(from,from+1,false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
+      showStageAnim(from,Math.min(STAGE_MAX,from+1),false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
       if(alive) await mutate(cur=>{ if(cur.stage!==from) return false;
         if(isBossStage(from) && bossRewardPaidStage!==from){ // BOSS真實打完直接給獎勵（戰鬥結算不再依時間推進）
           const mult=from===areaOf(from).end?300:120; // BOSS獎勵倍率改回最一開始設定
           cur.gold+=Math.round(monGold(effOf(from))*mult);
-          cur.exp=(cur.exp||0)+Math.round(monExp(effOf(from))*mult);
+          cur.exp=(cur.exp||0)+Math.round(monExp(effOf(from))*(from===areaOf(from).end?75:30));
           while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
           if(cur.lv>=LV_MAX) cur.exp=0;
           cur.tickets=(cur.tickets|0)+2;
         }
-        cur.stage=from+1; cur.stageKills=0; cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
+        cur.stage=Math.min(STAGE_MAX,from+1); cur.stageKills=cur.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0; cur.maxStage=Math.min(STAGE_MAX,Math.max(cur.maxStage||1,cur.stage)); // 破3000停在3000
         cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }, null, (stagePick||tab!=="battle")?{soft:true}:undefined);
       ensureWorld(); // 背景已進下一關就直接出新關的怪，其他介面繼續打
       if(stagePick) refreshMobDom(); else if(tab!=="battle") paintHudGain();
@@ -2623,7 +2696,7 @@ const dungeonGame = {
     function stagePickHtml(){
       const maxSt=ownCap(); // 單人：未解鎖不能去高關，上限是自己最高關卡
       const areaIdx = pickArea || areaOf(st.stage).idx;
-      const a = areaOf(areaIdx<=AREAS.length ? AREAS[areaIdx-1][1] : 721+(areaIdx-11)*150);
+      const a = areaOf(AREAS[Math.max(0,Math.min(AREAS.length-1,areaIdx-1))][1]);
       const sel = pickStage || st.stage;
       const inArea = sel>=a.start && sel<=a.end;
       const eff=effOf(sel), boss=isBossStage(sel), areaEnd=sel===a.end;
@@ -2649,7 +2722,7 @@ const dungeonGame = {
             <span>🪙 ${fmtGold(monGold(eff))}</span><span>⭐ ${fmt(monExp(eff))}</span><span>🎒 裝備</span></div>
           <div class="dgTowerReward boss"><small>BOSS 通關獎勵${boss?"":"（每10關）"}</small>
             <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
-            <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
+            <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?75:30))}</span></div>
         </div>
         <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
@@ -3030,6 +3103,22 @@ const dungeonGame = {
               cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; });
           }
         }
+        // 720關後掉裝備修復：掉落原本只靠時間結算擊殺，後期打太慢時結算擊殺=0、真實打死也不掉。
+        // 真實擊殺超過結算擊殺的差額，照4%補掉裝備（戰鬥/背景都算，離線結算擊殺已涵蓋不重複）。
+        const realExtra = done ? Math.max(0, pendKills - (done.kills|0)) : 0;
+        if(realExtra>0){
+          const expectD = realExtra*.04;
+          let nd = Math.floor(expectD) + (Math.random() < expectD%1 ? 1 : 0);
+          if(nd>0){ nd=Math.min(nd,12);
+            await mutateRaw(cur=>{ const got=[];
+              for(let i=0;i<nd;i++){ const it=rollItem(cur); got.push(it); cur.loot++;
+                const dk=dexItemKey(it); cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
+                if((cur.autoSalvage>=0 && it.rar<=cur.autoSalvage) || cur.inv.length>=INV_MAX){ cur.gold+=salvageGold(it); cur.salvage++; }
+                else cur.inv.push(it); }
+              const best=got.slice().sort((a,b)=>b.rar-a.rar)[0];
+              if(best) cur.log=[`${best.rar>=3?"✨":"🗡️"} 掉落 ${RAR[best.rar].n}「${itemName(best)}」（裝備等級 ${best.ilvl}）`].concat(cur.log).slice(0,12);
+            }, null, {soft:true}); }
+        }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       settling=false; pendGold=0; pendExp=0; pendKills=0; renderSoft();
       if(st.stage>prevStage) healFullNextStage(); // 離線結算推進到下一關也自動回滿血量（退關/同關不回）
@@ -3123,7 +3212,7 @@ const dungeonGame = {
         settle("tick"); }));
       el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
         const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
-        pickArea=nx; const a=areaOf(nx<=AREAS.length?AREAS[nx-1][1]:721+(nx-11)*150);
+        pickArea=Math.min(AREAS.length,nx); const a=areaOf(AREAS[pickArea-1][1]);
         pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; dgUi("tap"); render(); }));
       const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; dgUi("select");
