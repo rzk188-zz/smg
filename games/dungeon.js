@@ -325,9 +325,11 @@ function trainBonus(st){
     b[k]+= total * trainLv(st,i+1,k) / sg.cap; }); });
   return b;
 }
+const TRAIN_COST_MULT=[1,1.5,2,3,4,5]; // 1-6階重校準倍率（對照各階解鎖時金幣收入）
+const TRAIN_LATE_BASE=[1000000,1600000,2600000,4500000]; // 7-10階首級費用：百萬級起跳
 const trainCost1 = (stage,lv) => stage<=6
-  ? Math.round(16*Math.pow(1.8,stage-1)*(1+lv/50)*(1+lv/600)) // B中度農裝備：訓練費×2（第1階首級16金、第6階首級302金）
-  : Math.round(16*Math.pow(1.8,5)*Math.pow(1.45,stage-6)*(1+lv/80)*(1+lv/1000)); // 第7-10階費用放緩：第7階練滿約5.8億、第8階約26.5億、第9階約97.7億、第10階約518.7億
+  ? Math.round(16*Math.pow(1.8,stage-1)*TRAIN_COST_MULT[stage-1]*(1+lv/50)*(1+lv/600))
+  : Math.round(TRAIN_LATE_BASE[stage-7]*(1+lv/20000)); // 7階首級100萬、練滿約190億；8階約540億、9階約1283億、10階約4500億；已練等級不重置
 function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買多少買多少）
   const cap=TRAIN_STAGES[stage-1].cap, cur=trainLv(st,stage,k);
   let n=0,cost=0; const limit = want===0? cap-cur : Math.min(want,cap-cur);
@@ -663,7 +665,7 @@ const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +9%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
 const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
-  Math.round(ilvl*ilvl*3.6*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // B中度農裝備強化費×3; // 強化費用再貴平衡：例 Lv.7 稀有 +0=176金、+10=2,191金、+20=11,911金、+80=38,183,910金（約上一版8倍，不回舊版+80約31億金）
+  Math.round(Math.pow(ilvl,3)*0.08*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 後期強化重校準 ilvl^3：Lv149神話+0約132萬、+30約3.96億、+40約16億、+50約61億
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
