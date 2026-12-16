@@ -7621,3 +7621,47 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgItem.compact .dgItemPower{width:100%;display:flex;justify-content:flex-end;align-items:baseline;gap:6px}
 .dgItem.compact .dgItemBase{font-size:11.5px}
 .dgItem.compact .dgAffCount{white-space:nowrap}
+
+/* 喵喵地牢流暢度修復：transform 合成移動、減少濾鏡/模糊、血條 scaleX、覆蓋介面時暫停場景裝飾動畫 */
+.dgStage.full{contain:layout paint}
+.dgWorld{backface-visibility:hidden}
+.dgStage.full .dgWorld .dgMob,.dgStage.full .dgWorld .dgCatEl.center{left:0;top:0;bottom:auto;will-change:transform}
+.dgDecor{filter:none}
+.dgMob>span{filter:drop-shadow(0 5px 4px rgba(0,0,0,.45))}
+.dgMob.boss>span{filter:drop-shadow(0 0 14px rgba(255,45,85,.8))}
+.dgCatEl .dgCatSprite svg{filter:drop-shadow(0 6px 5px rgba(0,0,0,.5))}
+.dgWeapon.shiny{filter:drop-shadow(0 0 16px var(--wgc)) drop-shadow(0 5px 4px rgba(0,0,0,.5))}
+.dgSwingArc{filter:drop-shadow(0 0 18px var(--wgc,#ffb020))}
+.dgHudMe{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,18,20,.72)}
+.dgExp i,.dgHudExp i,.dgPlayerHp i,.dgHudHp i,.dgMobHp i{width:100%;transform-origin:left center;transition:transform .18s linear}
+.dgExp i{transition:transform .5s}
+@keyframes dgMobBob{from{translate:0 0}to{translate:0 -8px}}
+@keyframes dgWalk{from{translate:0 0}to{translate:0 -9px}}
+@keyframes dgWalk2{from{translate:0 0}to{translate:0 -9px}}
+.dgStage.full:has(.dgTowerMask,.dgProfileMask,.dgReportMask) .dgShrineCore,
+.dgStage.full:has(.dgTowerMask,.dgProfileMask,.dgReportMask) .dgShrineSwirl,
+.dgStage.full:has(.dgTowerMask,.dgProfileMask,.dgReportMask) .dgShrineGlow,
+.dgStage.full:has(.dgTowerMask,.dgProfileMask,.dgReportMask) .dgPathGlow{animation-play-state:paused}
+
+/* 喵喵地牢 HUD 排版：左上資訊卡壓縮不撞關卡牌，右側貨幣直排對齊，波次在關卡牌下方 */
+.dgHudTop{padding:7px 8px;gap:6px}
+.dgHudMe{max-width:64%;padding:6px 8px 6px 6px;gap:6px;border-radius:12px}
+.dgHudFace{width:38px;height:38px;border-radius:9px}
+.dgHudFace svg{width:34px;height:34px}
+.dgHudMe b{display:inline-block;max-width:86px;font-size:13px;vertical-align:middle}
+.dgHudTitle{display:inline-block;margin-left:4px;font-size:10.5px;vertical-align:middle}
+#dgHudExpTxt{margin-top:1px;font-size:10px;line-height:1.25}
+.dgHudExp{width:150px;height:5px;margin-top:3px}
+.dgHudPower{margin-top:4px;padding:1px 7px;font-size:11px}
+.dgHudHp{width:150px;height:6px;margin-top:4px}
+#dgHudHpTxt{font-size:10px;margin-top:1px}
+.dgHudCurr{gap:4px}
+.dgHudCurr span{min-width:76px;padding:3px 7px;font-size:11.5px}
+.dgStagePillC{top:150px}
+.dgWaveTxt{top:184px;left:8px}
+@media (max-width:380px){
+  .dgHudMe{max-width:62%}
+  .dgHudExp,.dgHudHp{width:126px}
+  .dgHudCurr span{min-width:68px;font-size:11px}
+  .dgStagePillC{top:150px;font-size:11.5px}
+}

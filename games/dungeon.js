@@ -1082,35 +1082,53 @@ const dungeonGame = {
       return lv<LV_MAX
         ? `<span>⭐ 目前經驗 ${fmt(exp)}</span><span>升級需要 ${fmt(expNeed(lv))}（還差 ${fmt(Math.max(0,expNeed(lv)-exp))}）</span>`
         : `<span>⭐ 已滿級</span>`; }
+    // 流暢度：DOM 節點快取（render 後失效）＋只在文字真的變了才寫入，
+    // 避免每秒/每擊殺 querySelectorAll 全掃＋innerHTML 重排，戰鬥畫面不被 HUD 更新拖慢
+    let domCache=null;
+    function dom(){ if(domCache && domCache.root===el && domCache.stage && domCache.stage.isConnected) return domCache;
+      if(domCache && domCache.root===el && tab!=="battle" && domCache.rt) return domCache;
+      const rt={}; el.querySelectorAll("[data-rt]").forEach(n=>{ (rt[n.dataset.rt]=rt[n.dataset.rt]||[]).push(n); });
+      const stage=el.querySelector("#dgStage");
+      domCache={root:el,rt,stage,world:el.querySelector("#dgWorld"),cat:el.querySelector("#dgCatEl"),
+        mobs:[...el.querySelectorAll(".dgMob")],decor:[...el.querySelectorAll(".dgDecor")],
+        wave:el.querySelector("#dgWaveTxt"),hpBar:el.querySelector("#dgPlayerHp i"),
+        hudHpBar:el.querySelector("#dgHudHp i"),hudHpTxt:el.querySelector("#dgHudHpTxt"),
+        hudGold:el.querySelector("#dgHudGold"),stagePill:el.querySelector("#dgStagePillTxt"),
+        stageKill:el.querySelector("#dgStageKillTxt"),hudExpTxt:el.querySelector("#dgHudExpTxt"),
+        hudExpBar:el.querySelector("#dgHudExpBar"),
+        skillCdI:[...el.querySelectorAll(".dgSkillSlot i")],cdTxt:[...el.querySelectorAll(".dgCdTxt")],
+        skillBtns:[...el.querySelectorAll(".dgSkillBtn")],fx:el.querySelector("#dgFx"),
+        sw:stage?stage.clientWidth:400,sh:stage?stage.clientHeight:660,sizeAt:performance.now()};
+      domCache.mobSpans=domCache.mobs.map(n=>n.querySelector("span"));
+      return domCache; }
+    const setTxt=(n,t)=>{ if(n&&n._dgTxt!==t){ n._dgTxt=t; n.textContent=t; } };
+    const setHtml=(n,t)=>{ if(n&&n._dgHtml!==t){ n._dgHtml=t; n.innerHTML=t; } };
+    const setBar=(n,k)=>{ if(n){ const v="scaleX("+Math.max(0,Math.min(1,k)).toFixed(4)+")";
+      if(n._dgBar!==v){ n._dgBar=v; n.style.transform=v; } } };
     function paintHudGain(){ // 所有數值即時更新：獲得就跳，不等 15 秒結算
-      const d=dispLvExp(), s2=statsOf({...st,lv:d.lv});
+      const D=dom(), d=dispLvExp(), s2=statsOf({...st,lv:d.lv});
       const goldTxt=Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
-      el.querySelectorAll('[data-rt="gold"]').forEach(n=>n.textContent="🪙 "+goldTxt);
-      el.querySelectorAll('[data-rt="power"]').forEach(n=>n.textContent="⚔️ "+fmt(s2.power));
-      el.querySelectorAll('[data-rt="powernum"]').forEach(n=>n.textContent=fmt(s2.power));
-      el.querySelectorAll('[data-rt="inv"]').forEach(n=>n.textContent=
-        `🎒 ${Math.min(INV_MAX,st.inv.length+Math.floor(pendKills*.06))}/${INV_MAX}`);
-      el.querySelectorAll('[data-rt="tickets"]').forEach(n=>n.textContent=
-        "🎟️ "+fmt(st.tickets+Math.floor(pendKills/150)));
-      el.querySelectorAll('[data-rt="ticketsfull"]').forEach(n=>n.innerHTML=
-        "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/150))+"</b>");
-      el.querySelectorAll('[data-rt="lv"]').forEach(n=>n.textContent=
-        `戰鬥 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`);
-      el.querySelectorAll('[data-rt="bgstage"]').forEach(n=>n.textContent=
-        `⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}`);
-      el.querySelectorAll('[data-rt="exphead"]').forEach(n=>n.innerHTML=expLinesHtml(d.lv,d.exp));
-      el.querySelectorAll('[data-rt="expbar"]').forEach(n=>n.style.width=
-        (d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%");
-      const g=el.querySelector("#dgHudGold"); if(g)g.textContent="🪙 "+Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
-      const sp=el.querySelector("#dgStagePillTxt");
-      if(sp){ // 擊殺數同步真實打死的怪，不用時間估算亂跳；打完由 quotaDone 直接進下一關
-        sp.textContent=`⚔️ 第${areaOf(st.stage).idx}區 ${areaOf(st.stage).name}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} `;
-        const sk2=el.querySelector("#dgStageKillTxt");
-        if(sk2) sk2.textContent=`👹 ${realStageKills()}/${stageQuota(st.stage)}`; }
-      const t=el.querySelector("#dgHudExpTxt");
-      if(t)t.innerHTML=`<span>Lv.${d.lv}</span>`+expLinesHtml(d.lv,d.exp);
-      const bar=el.querySelector("#dgHudExpBar");
-      if(bar)bar.style.width=(d.lv<LV_MAX?Math.min(100,d.exp/expNeed(d.lv)*100):100)+"%";
+      (D.rt.gold||[]).forEach(n=>setTxt(n,"🪙 "+goldTxt));
+      (D.rt.power||[]).forEach(n=>setTxt(n,"⚔️ "+fmt(s2.power)));
+      (D.rt.powernum||[]).forEach(n=>setTxt(n,fmt(s2.power)));
+      (D.rt.inv||[]).forEach(n=>setTxt(n,
+        `🎒 ${Math.min(INV_MAX,st.inv.length+Math.floor(pendKills*.06))}/${INV_MAX}`));
+      (D.rt.tickets||[]).forEach(n=>setTxt(n,
+        "🎟️ "+fmt(st.tickets+Math.floor(pendKills/150))));
+      (D.rt.ticketsfull||[]).forEach(n=>setHtml(n,
+        "🎟️ 召喚券 <b>"+fmt(st.tickets+Math.floor(pendKills/150))+"</b>"));
+      (D.rt.lv||[]).forEach(n=>setTxt(n,
+        `戰鬥 Lv.${d.lv}${d.lv>=LV_MAX?"（滿級）":""}`));
+      (D.rt.bgstage||[]).forEach(n=>setTxt(n,
+        `⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}`));
+      (D.rt.exphead||[]).forEach(n=>setHtml(n,expLinesHtml(d.lv,d.exp)));
+      (D.rt.expbar||[]).forEach(n=>setBar(n,d.lv<LV_MAX?d.exp/expNeed(d.lv):1));
+      setTxt(D.hudGold,"🪙 "+goldTxt);
+      if(D.stagePill){ // 擊殺數同步真實打死的怪，不用時間估算亂跳；打完由 quotaDone 直接進下一關
+        setTxt(D.stagePill,`⚔️ 第${areaOf(st.stage).idx}區 ${areaOf(st.stage).name}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} `);
+        setTxt(D.stageKill,`👹 ${realStageKills()}/${stageQuota(st.stage)}`); }
+      setHtml(D.hudExpTxt,`<span>Lv.${d.lv}</span>`+expLinesHtml(d.lv,d.exp));
+      setBar(D.hudExpBar,d.lv<LV_MAX?d.exp/expNeed(d.lv):1);
     }
     function tickHudGain(){ if(!alive||!loaded||document.hidden) return;
       paintHudGain(); } // 金幣/經驗/擊殺只在真實打死怪時增加（doHit），不用估算亂數
@@ -1200,16 +1218,17 @@ const dungeonGame = {
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
     function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
-      const sk=curSkill(), left=skillCdLeft(), pct=left?Math.round((1-left/sk.cd)*100):100;
-      el.querySelectorAll(".dgSkillSlot i").forEach(i=>i.style.setProperty("--cd",pct+"%"));
-      el.querySelectorAll(".dgCdTxt").forEach(t=>t.textContent=left?(left/1000).toFixed(1):"");
-      el.querySelectorAll(".dgSkillBtn").forEach(b=>{ b.classList.toggle("cd",!!left);
-        b.textContent=left?`${sk.icon} ${sk.n}・CD ${(left/1000).toFixed(1)}s`:`${sk.icon} ${sk.n}`; });
+      const D=dom(), sk=curSkill(), left=skillCdLeft(), pct=left?Math.round((1-left/sk.cd)*100):100;
+      D.skillCdI.forEach(i=>{ if(i._dgCd!==pct){ i._dgCd=pct; i.style.setProperty("--cd",pct+"%"); } });
+      D.cdTxt.forEach(t=>setTxt(t,left?(left/1000).toFixed(1):""));
+      D.skillBtns.forEach(b=>{ if(b._dgCdOn!==!!left){ b._dgCdOn=!!left; b.classList.toggle("cd",!!left); }
+        setTxt(b,left?`${sk.icon} ${sk.n}・CD ${(left/1000).toFixed(1)}s`:`${sk.icon} ${sk.n}`); });
     }
     let monHpNow=0, hitCount=0, lastTapAt=0, lastSkillTapAt=0, monDead=false;
-    function fxEl(){ return el.querySelector("#dgFx"); }
+    function fxEl(){ return dom().fx; }
     function spawnFx(html, cls, x, y){
       const fx=fxEl(); if(!fx) return null;
+      while(fx.childElementCount>72) fx.firstElementChild.remove(); // 特效節點封頂，不堆積拖慢畫面
       const d=document.createElement("div"); d.className=cls; d.innerHTML=html;
       d.style.left=x+"%"; d.style.top=y+"%"; fx.appendChild(d);
       later(()=>d.remove(), 1300); return d;
@@ -1217,7 +1236,7 @@ const dungeonGame = {
     // ===== 技能特效引擎（Canvas 粒子重製版）=====
     // 高品質做法：加色混合輝光精靈＋拖尾火花＋衝擊波環＋碎片/光束/閃電折線，
     // 12 招各有專屬編排（依屬性），不再用 emoji 粒子與 CSS 基本形狀。
-    const FXC={cv:null,ctx:null,parts:[],raf:0,W:0,H:0,sprites:{},
+    const FXC={cv:null,ctx:null,parts:[],raf:0,W:0,H:0,sprites:{},quality:1,lastFxTs:0,
       reduced:!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)};
     const fxRgba=(hex,a)=>{ const n=parseInt(hex.slice(1),16);
       return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
@@ -1235,17 +1254,22 @@ const dungeonGame = {
       const fx=fxEl(); if(!fx) return null;
       let cv=fx.querySelector("canvas.dgFxCanvas");
       if(!cv){ cv=document.createElement("canvas"); cv.className="dgFxCanvas"; fx.appendChild(cv); }
-      const r=fx.getBoundingClientRect(), dpr=Math.min(1.75,window.devicePixelRatio||1);
+      const r=fx.getBoundingClientRect(), dpr=Math.min(1.5,window.devicePixelRatio||1); // 特效畫布解析度封頂，手機不被粒子拖慢
       const W=Math.max(2,Math.round(r.width*dpr)), H=Math.max(2,Math.round(r.height*dpr));
       if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
       FXC.cv=cv; FXC.ctx=cv.getContext("2d"); FXC.W=W; FXC.H=H;
       return FXC.ctx;
     }
     const fxX=p=>p/100*FXC.W, fxY=p=>p/100*FXC.H, fxU=()=>FXC.W/402; // 座標%→px，尺寸以 402 寬為基準縮放
-    function fxAdd(p){ if(FXC.parts.length>480) FXC.parts.splice(0,FXC.parts.length-480);
+    function fxAdd(p){ if(FXC.parts.length>360) FXC.parts.splice(0,FXC.parts.length-360);
       p.t0=performance.now()+(p.delay||0); FXC.parts.push(p); fxRun(); }
     function fxRun(){ if(FXC.raf) return;
       const step=now=>{ FXC.raf=0; const ctx=FXC.ctx;
+        // 自適應粒子量：幀時間太長就自動減量、順暢再慢慢恢復，特效不拖慢戰鬥
+        if(FXC.lastFxTs){ const fd=now-FXC.lastFxTs;
+          if(fd>27) FXC.quality=Math.max(.45,FXC.quality-.12);
+          else if(fd<19) FXC.quality=Math.min(1,FXC.quality+.03); }
+        FXC.lastFxTs=now;
         if(!ctx||!FXC.cv||!FXC.cv.isConnected){ FXC.parts.length=0; return; }
         ctx.clearRect(0,0,FXC.W,FXC.H);
         FXC.parts=FXC.parts.filter(p=>now-p.t0<p.life);
@@ -1365,7 +1389,7 @@ const dungeonGame = {
       ctx.globalAlpha=1;
     }
     // ---- 發射器（座標用 %，速度/尺寸自動縮放）----
-    function fxBurst(x,y,color,n,spd,opt){ opt=opt||{}; const u=fxU(), N=FXC.reduced?Math.ceil(n*.4):n;
+    function fxBurst(x,y,color,n,spd,opt){ opt=opt||{}; const u=fxU(), N=Math.ceil(n*(FXC.reduced?.4:FXC.quality));
       for(let i=0;i<N;i++){ const t=Math.random()*Math.PI*2, v=fxRnd(.35,1)*spd*u;
         fxAdd({t:"spark",x:fxX(x),y:fxY(y),vx:Math.cos(t)*v,vy:Math.sin(t)*v*.8-(opt.up||0)*u,
           gy:(opt.grav==null?260:opt.grav)*u,w:fxRnd(1.4,2.6),c:Math.random()<.3?"#ffffff":color,
@@ -1390,7 +1414,7 @@ const dungeonGame = {
     function skillFxCast(sk,targets){ // 12 招專屬編排
       if(!fxCanvas()) return;
       const u=fxU(), cx=50, cy=44, gs=sk.g==="S"?1.35:sk.g==="A"?1.15:1, face=player.face;
-      const N=n=>FXC.reduced?Math.ceil(n*.4):n;
+      const N=n=>Math.ceil(n*(FXC.reduced?.4:FXC.quality));
       fxAdd({t:"flash",x:fxX(cx),y:fxY(cy),c:sk.c,life:380,a:sk.g==="S"?.9:.55});
       fxAdd({t:"rune",x:fxX(cx),y:fxY(cy+13),r:86*u*gs,c:sk.c,life:760,spin:face*1.6});
       fxAdd({t:"glow",x:fxX(cx),y:fxY(cy),r:64*u*gs,c:sk.c,life:520,grow:true});
@@ -1586,18 +1610,19 @@ const dungeonGame = {
         return {x:px,y:py,face:px<player.x?1:-1,dead:i>=n,gone:i>=n,slot:i,boss:isBossStage(st.stage),
           speed:78+((i*23)%38),orbit:118+(i%3)*24}; }); // 各自圍攻站位拉開，不黏一坨；BOSS 站在原地不移動
       waveSpawning=false;
-      const wt=el.querySelector("#dgWaveTxt");
-      if(wt) wt.textContent=isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${waveNo}波・本波 ${n} 隻`;
+      const wt=dom().wave;
+      if(wt) setTxt(wt,isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${waveNo}波・本波 ${n} 隻`);
     }
     function refreshMobDom(){ // 選關中背景出新波/進下一關：只更新怪節點，不整頁重繪塔樓（捲動與選中樓層不跳）
       const bossStage=isBossStage(st.stage);
-      el.querySelectorAll(".dgMob").forEach(node=>{ const i=+node.dataset.i, mw=mobsW[i]; if(!mw)return;
+      dom().mobs.forEach(node=>{ const i=+node.dataset.i, mw=mobsW[i]; if(!mw)return;
         node.className="dgMob"+(bossStage?" boss":"")+(mw.dead?" die":"")+(mw.gone?" gone":"");
         node.style.setProperty("--ms",bossStage?2.15:.95+((i*37)%36)/82);
         node.innerHTML=(bossStage?'<em class="dgBossTag">👑 BOSS</em>':"")
           +"<span>"+monsterSvg(st.area+i,Math.floor(i/6))+"</span>"
-          +'<div class="dgMobHp"><i style="width:'+(mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100))+'%"></i></div>';
+          +'<div class="dgMobHp"><i style="transform:scaleX('+(mobHp[i]==null?1:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)))+')"></i></div>';
       });
+      if(domCache) domCache.mobSpans=domCache.mobs.map(n=>n.querySelector("span"));
       paintHudGain();
     }
     function scheduleNextWave(delay){ // 下一波只排一次：同波多隻同時死亡也不能重複排程吃掉後面的波
@@ -1636,16 +1661,16 @@ const dungeonGame = {
       if(stagePick) refreshMobDom(); else if(tab!=="battle") paintHudGain();
       quotaAdvancing=false;
     }
-    function screenPos(wx,wy){ // 世界座標→畫面百分比（依鏡頭位置）
-      const stage=el.querySelector("#dgStage");
-      const w=stage?stage.clientWidth:400, h=stage?stage.clientHeight:660;
+    function screenPos(wx,wy){ // 世界座標→畫面百分比（依鏡頭位置；尺寸用快取，不每擊讀 layout）
+      const D=dom(), w=D.sw||400, h=D.sh||660;
       return { x:((wx-camX)*CAM_ZOOM+w/2)/w*100, y:((wy-camY)*CAM_ZOOM+h/2)/h*100 };
     }
     function worldLoop(ts){
       rafId=0;
       if(!alive || tab!=="battle" || document.hidden) { lastFrame=0; return; }
-      const stage=el.querySelector("#dgStage"), world=el.querySelector("#dgWorld");
+      const D=dom(), stage=D.stage, world=D.world;
       if(!stage||!world){ lastFrame=0; return; }
+      if(ts-D.sizeAt>500){ D.sizeAt=ts; D.sw=stage.clientWidth; D.sh=stage.clientHeight; } // 尺寸半秒才量一次，不每幀讀 layout
       // 選關背景戰鬥不暫停：貓照常移動、怪照常靠近與扣血，塔樓只是蓋在上面選關
       const dt=Math.min(.05, lastFrame? (ts-lastFrame)/1000 : .016); lastFrame=ts;
       ensureWorld();
@@ -1653,7 +1678,8 @@ const dungeonGame = {
       if(!deadUntil && stageSpawnCap>0 && stageVisualKills<stageSpawnCap && !mobsW.some(m=>!m.dead)) scheduleNextWave(700);
       if(!deadUntil && loaded && stageSpawnCap===0 && capStage===st.stage && !quotaAdvancing && !stageAnim) quotaDone(); // 已達標卻沒進關（切頁錯過觸發）補進下一關
       // 玩家血條：怪圍上來就扣血、平時慢慢回血；血空死亡，3 秒後滿血復活停在這一關
-      { const sHp=statsOf(st), maxHp=sHp.hp;
+      { if(!worldLoop._statsAt||ts-worldLoop._statsAt>250){ worldLoop._statsAt=ts; worldLoop._maxHp=statsOf(st).hp; }
+        const maxHp=worldLoop._maxHp;
         if(playerHp==null || playerHp>maxHp) playerHp=maxHp;
         const nowMs=Date.now();
         if(deadUntil && nowMs>=deadUntil){ deadUntil=0; playerHp=maxHp;
@@ -1677,13 +1703,12 @@ const dungeonGame = {
               else if(cur.stage===st.stage) cur.stageKills=0; }, null, stagePick?{soft:true}:undefined);
           }
         }
-        const pct=Math.max(0,playerHp/maxHp*100);
-        const bar=el.querySelector("#dgPlayerHp i"); if(bar)bar.style.width=pct+"%";
-        const bar2=el.querySelector("#dgHudHp i"); if(bar2)bar2.style.width=pct+"%";
-        const txt=el.querySelector("#dgHudHpTxt"); if(txt)txt.textContent=`❤️ ${fmt(Math.ceil(playerHp))}/${fmt(maxHp)}`;
-        const catEl=el.querySelector("#dgCatEl"); if(catEl)catEl.classList.toggle("dead",!!deadUntil);
+        if(ts-(worldLoop._hpAt||0)>100){ worldLoop._hpAt=ts; // 血條 10fps 更新就夠，不每幀寫 DOM
+          setBar(D.hpBar,playerHp/maxHp); setBar(D.hudHpBar,playerHp/maxHp);
+          setTxt(D.hudHpTxt,`❤️ ${fmt(Math.ceil(playerHp))}/${fmt(maxHp)}`); }
+        if(D.cat&&D.cat._dgDead!==!!deadUntil){ D.cat._dgDead=!!deadUntil; D.cat.classList.toggle("dead",!!deadUntil); }
       }
-      const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced=FXC.reduced;
       if(!reduced){
         // 玩家：走向最近的活怪，進攻擊距離就停下打
         let nearest=null, nd=1e9;
@@ -1735,7 +1760,7 @@ const dungeonGame = {
         }
       }
       // 鏡頭平滑跟隨玩家＋移動方向前視：玩家維持畫面中心附近，場景跟著移動（無右上角小地圖）
-      const sw=stage.clientWidth, sh=stage.clientHeight;
+      const sw=D.sw, sh=D.sh;
       const lookX=player.x+Math.cos(player.heading)*26, lookY=player.y+Math.sin(player.heading)*18;
       camX+=(lookX-camX)*Math.min(1,dt*4.2); camY+=(lookY-camY)*Math.min(1,dt*4.2);
       // 鏡頭不超出競技場邊界太多：看得到場景邊框，不會像無限大的世界
@@ -1745,37 +1770,40 @@ const dungeonGame = {
       world.style.transform=`translate3d(${Math.round(sw/2-camX*CAM_ZOOM)}px,${Math.round(sh/2-camY*CAM_ZOOM)}px,0) scale(${CAM_ZOOM})`;
       // 遠處地標隱藏不卡：只顯示鏡頭附近的地標（每 180ms 才掃一次，不要每幀掃 DOM 卡點擊）
       if(ts-(worldLoop._decorAt||0)>180){ worldLoop._decorAt=ts;
-        el.querySelectorAll(".dgDecor").forEach(node=>{
+        D.decor.forEach(node=>{
           const dx=+node.dataset.x-camX, dy=+node.dataset.y-camY;
-          const vis=Math.abs(dx)<vw/2+140&&Math.abs(dy)<vh/2+140;
+          const vis=Math.abs(dx)<vw/2+90&&Math.abs(dy)<vh/2+90;
           if((node.style.display!=="none")!==vis) node.style.display=vis?"":"none";
         }); }
-      const wt=el.querySelector("#dgWaveTxt");
-      if(wt && !isBossStage(st.stage)){ const aliveN=mobsW.filter(m=>!m.dead).length;
-        wt.textContent=`🌊 第${Math.max(1,waveNo)}波・剩 ${aliveN} 隻`; }
-      const cat=el.querySelector("#dgCatEl");
-      if(cat){ cat.style.left=player.x+"px"; cat.style.top=player.y+"px";
+      if(D.wave && !isBossStage(st.stage)){ const aliveN=mobsW.filter(m=>!m.dead).length;
+        setTxt(D.wave,`🌊 第${Math.max(1,waveNo)}波・剩 ${aliveN} 隻`); }
+      const cat=D.cat;
+      if(cat){ // 位置全走 transform（GPU 合成），不用 left/top 每幀觸發排版
+        let sc=1.2;
         if(stageAnim){ const pr=Math.min(1,(Date.now()-(stageAnim.at||Date.now()))/1900);
-          const sc=(pr<.55?1:Math.max(.06,1-(pr-.55)/.3*.94))*1.2; // 跑到核心前縮小進傳送門（1.2 補償鏡頭拉遠）
-          cat.style.transform=`translate(-50%,-78%) scale(${sc.toFixed(3)})`;
+          sc=(pr<.55?1:Math.max(.06,1-(pr-.55)/.3*.94))*1.2; // 跑到核心前縮小進傳送門（1.2 補償鏡頭拉遠）
           cat.style.opacity=pr>.82?String(Math.max(0,1-(pr-.82)/.14)):"1"; }
-        else { cat.style.transform="translate(-50%,-78%) scale(1.2)"; cat.style.opacity=""; }
-        cat.style.zIndex=Math.max(2,Math.min(18,10+Math.round((player.y-camY)/40)));
-        cat.classList.toggle("walking",player.moving);
-        cat.style.setProperty("--dgface",player.face); }
-      el.querySelectorAll(".dgMob").forEach(node=>{
+        else if(cat.style.opacity) cat.style.opacity="";
+        cat.style.transform=`translate3d(${player.x.toFixed(1)}px,${player.y.toFixed(1)}px,0) translate(-50%,-78%) scale(${sc.toFixed(3)})`;
+        const cz=Math.max(2,Math.min(18,10+Math.round((player.y-camY)/40)));
+        if(cat._dgZ!==cz){ cat._dgZ=cz; cat.style.zIndex=cz; }
+        if(cat._dgWalk!==player.moving){ cat._dgWalk=player.moving; cat.classList.toggle("walking",player.moving); }
+        if(cat._dgFace!==player.face){ cat._dgFace=player.face; cat.style.setProperty("--dgface",player.face); } }
+      D.mobs.forEach((node,idx)=>{
         const m=mobsW[+node.dataset.i]; if(!m)return;
-        node.style.left=m.x+"px"; node.style.top=m.y+"px";
-        node.style.zIndex=Math.max(2,Math.min(18,10+Math.round((m.y-camY)/40)));
-        const sp=node.querySelector("span"); if(sp) sp.style.transform=m.face<0?"scaleX(-1)":"";
+        node.style.transform=`translate3d(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px,0) translate(-50%,-78%) scale(var(--ms,1))`;
+        const mz=Math.max(2,Math.min(18,10+Math.round((m.y-camY)/40)));
+        if(node._dgZ!==mz){ node._dgZ=mz; node.style.zIndex=mz; }
+        const sp=D.mobSpans[idx];
+        if(sp&&sp._dgFace!==m.face){ sp._dgFace=m.face; sp.style.transform=m.face<0?"scaleX(-1)":""; }
       });
       rafId=requestAnimationFrame(worldLoop);
     }
     function startWorldLoop(){ if(!rafId && alive && tab==="battle") rafId=requestAnimationFrame(worldLoop); }
     function doHit(manual){
       if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim) return; // 選關背景照常自動攻擊/放技能
-      const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl");
-      const mobs=[...el.querySelectorAll(".dgMob")];
+      const D=dom(), stage=D.stage, cat=D.cat;
+      const mobs=D.mobs;
       if(!stage||!cat||!mobs.length) return;
       const s2=statsOf(st); hitCount++;
       const sk=curSkill(), skLv=skillLvOf(st,sk.k)||1;
@@ -1808,7 +1836,7 @@ const dungeonGame = {
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
           mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg*(ult?2:1);
-          const f=m.querySelector("i"); if(f)f.style.width=Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)+"%";
+          const f=m.querySelector("i"); if(f)setBar(f,mobHp[i]/(stageMonHp(st.stage)*4));
           if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true; mw.dead=true;
             { const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100); }
             paintHudGain(); // 擊殺數/金幣/經驗跟真實死亡同步跳
@@ -1837,7 +1865,7 @@ const dungeonGame = {
             const mw=mobsW[+m.dataset.i];
             [420,900].forEach((ms,ti)=>later(()=>{ if(mw.dead)return; const pp=screenPos(mw.x,mw.y);
               spawnFx((sk.fx==="fire"?"🔥":"☠️")+"-"+fmt(Math.round(base*.5)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
-          const bar=el.querySelectorAll(".dgSkillSlot"); bar.forEach(b=>b.classList.add("firing"));
+          const bar=dom().skillCdI.map(i=>i.parentElement).filter(Boolean); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
           // 爆炸聲已含在各屬性音效裡，不再統一 boom
@@ -1980,6 +2008,7 @@ const dungeonGame = {
     }
     function render(){
       if(!alive) return;
+      domCache=null; // 整頁重繪後舊節點失效，dom() 會重新快取
       if(stagePick && !towerCenterNext){ const oldSc=el.querySelector("#dgTowerScroll");
         if(oldSc) towerScrollTop=oldSc.scrollTop; } // 重繪前記住塔樓捲動，選樓層/背景更新都不跳
       const keepScroll = tab!=="battle" && tab===lastRenderTab ? window.scrollY : 0;
@@ -1991,8 +2020,8 @@ const dungeonGame = {
         ensureWorld();
         const bossStage=isBossStage(st.stage);
         const mobs=mobsW.map((mw,i)=>{ const sc=bossStage?2.15:.95+((i*37)%36)/82;
-          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="left:${mw.x}px;top:${mw.y}px;--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="width:${mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100)}%"></i></div></div>`; }).join("");
-        const decor=Array.from({length:62},(_,i)=>{ // 地標散布整個競技場，移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
+          return `<div class="dgMob${bossStage?" boss":""}${mw.dead?" die":""}${mw.gone?" gone":""}" data-i="${i}" style="transform:translate3d(${mw.x}px,${mw.y}px,0) translate(-50%,-78%) scale(${sc});--ms:${sc};animation-delay:${(i%7)*.18}s">${bossStage?`<em class="dgBossTag">👑 BOSS</em>`:""}<span>${monsterSvg(st.area+i, Math.floor(i/6))}</span><div class="dgMobHp"><i style="transform:scaleX(${mobHp[i]==null?1:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4))})"></i></div></div>`; }).join("");
+        const decor=Array.from({length:30},(_,i)=>{ // 地標散布整個競技場（數量減半保流暢，場景本身已有水紋碎石），移動時場景跟著捲（遠處由鏡頭邏輯隱藏）
           const hx=Math.sin(i*127.1+st.area*311.7)*43758.5453, hy=Math.sin(i*269.5+st.area*183.3)*28001.8384;
           const x=150+(hx-Math.floor(hx))*(WORLD_W-300);
           const y=560+(hy-Math.floor(hy))*(WORLD_H-720); // 地標在神龕下方地面，不疊到傳送門場景上
@@ -2002,18 +2031,18 @@ const dungeonGame = {
             :kind===2?`<svg viewBox="0 0 56 52"><ellipse cx="28" cy="48" rx="22" ry="4.5" fill="#1d5a4e" opacity=".3"/><path d="M28 48 Q26 30 14 20 M28 38 Q16 36 10 28 M29 34 Q40 26 42 14 M27 44 Q18 46 12 40" stroke="#1f7a76" stroke-width="4.2" fill="none" stroke-linecap="round"/><circle cx="14" cy="20" r="3.2" fill="#d97a6b"/><circle cx="42" cy="14" r="3.2" fill="#d97a6b"/><circle cx="10" cy="28" r="2.6" fill="#2b9a92"/></svg>`
             :kind===3?`<svg viewBox="0 0 60 44"><ellipse cx="30" cy="40" rx="26" ry="5" fill="#1d5a4e" opacity=".35"/><path d="M8 38 L16 20 L30 14 L44 22 L52 38Z" fill="#46586a"/><path d="M16 20 L30 14 L34 26 L20 30Z" fill="#677c8f"/><path d="M34 26 L44 22 L52 38 L32 38Z" fill="#2b3d4f"/><circle cx="24" cy="20" r="2.6" fill="#3f9c8e"/><circle cx="42" cy="30" r="2.2" fill="#3f9c8e"/></svg>`
             :`<svg viewBox="0 0 60 40"><ellipse cx="30" cy="34" rx="25" ry="5" fill="#1d5a4e" opacity=".3"/><path d="M14 30 q10-16 26-12 q12 4 8 14 q-6 10-20 8 q-14-2-14-10Z" fill="#e88a4d"/><path d="M22 28 q8-9 18-6 q6 3 3 9 q-5 6-13 4" stroke="#b85a2e" stroke-width="2.4" fill="none"/><ellipse cx="46" cy="34" rx="8" ry="4" fill="#d97a6b" opacity=".85"/></svg>`;
-          const near=Math.abs(x-camX)<780&&Math.abs(y-camY)<1020;
+          const near=Math.abs(x-camX)<420&&Math.abs(y-camY)<650;
           return `<div class="dgDecor" data-x="${Math.round(x)}" data-y="${Math.round(y)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${sz}px;z-index:${Math.max(1,Math.min(17,5+Math.round((y-camY)/40)))}${near?"":";display:none"}">${art}</div>`; }).join("");
         body = `<div class="dgStage full${stageAnim?" portalGo":""}" id="dgStage">
           <div class="dgWorld" id="dgWorld" style="width:${WORLD_W}px;height:${WORLD_H}px">${sceneWorldHtml()}${decor}${mobs}
-            <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag${st.equip.weapon.rar===4?" mythic":""}" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
+            <div class="dgFighter dgCatEl center" id="dgCatEl" style="transform:translate3d(${player.x}px,${player.y}px,0) translate(-50%,-78%) scale(1.2);--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag${st.equip.weapon.rar===4?" mythic":""}" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-frame-icon="${avatarFrameOf(st).icon}" data-profile-open aria-label="個人資訊">${myFace()}</button>
               <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
-              <div class="dgHudExp"><i id="dgHudExpBar" style="width:${dispLvExp().lv<LV_MAX?Math.min(100,dispLvExp().exp/expNeed(dispLvExp().lv)*100):100}%"></i></div>
+              <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${dispLvExp().lv<LV_MAX?Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv)):1})"></i></div>
               <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
-              <div class="dgHudHp" id="dgHudHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div>
+              <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
@@ -2231,7 +2260,7 @@ const dungeonGame = {
           <p data-rt="lv">戰鬥 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p>
           <p data-rt="bgstage">⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}</p></div>
           <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span></div></div>
-        <div class="dgExp"><i data-rt="expbar" style="width:${expPct}%"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
+        <div class="dgExp"><i data-rt="expbar" style="transform:scaleX(${expPct/100})"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
         ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
       </div>`;
       bind();
