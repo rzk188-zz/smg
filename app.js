@@ -2090,7 +2090,7 @@ const App = (function(){
     return xmOn() ? "santa" : null; };
   const outfitOf = uid => Pix.validOutfit(moodSt && moodSt.outfits && moodSt.outfits[uid]);
   const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: hatOf(uid, c), outfit: outfitOf(uid) }));
-  ctx.hatSprite = hatSprite; // 遊戲裡的自己的貓也套用小窩服飾（帽子＋圍巾/眼鏡/衣服），例如喵喵地牢
+  ctx.hatSprite = hatSprite; // 遊戲裡的自己的貓也套用小窩服飾（帽子＋圍巾/眼鏡/衣服），例如喵喵深淵
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
   const moodFaceOf = uid => { const m = moodOf(uid); return m ? m[3] : null; };   // 場景用：心情只換臉，狀態姿勢/道具不動（36 小時過期自動消失）
@@ -3589,9 +3589,9 @@ const App = (function(){
   // ---- 贊助（update_128）：收款方式後台設定、回饋後台發放；沒設定顯示「即將開放」 ----
   const SPON = { tier: 0, tiers: [], amount: 0, ok: false, badges: {} };   // tiers＝已發放累積擁有的全部級距；tier＝其中最高（相容舊顯示）
   const SP_TIERS = [
-    { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名＋地牢限定外觀「天使聖爪」", badge:"🐟 支持者徽章" },
-    { tier:2, amt:299, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名＋地牢限定外觀「天使聖爪」" },
-    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", desc:"鳳凰喵六款全解鎖任選＋贊助名單留名＋地牢限定外觀「天使聖爪」" },
+    { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名＋喵喵深淵限定外觀「天使聖爪」", badge:"🐟 支持者徽章" },
+    { tier:2, amt:299, icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」＋贊助名單留名＋喵喵深淵限定外觀「天使聖爪」" },
+    { tier:3, amt:599, icon:"🔥", name:"鳳凰守護者", desc:"鳳凰喵六款全解鎖任選＋贊助名單留名＋喵喵深淵限定外觀「天使聖爪」" },
   ];
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。

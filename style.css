@@ -6411,7 +6411,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.75),rgba(255,190,235,.30) 32%,transparent 62%)}
 @media (prefers-reduced-motion:reduce){.cgCard.pearlShiny .cgHolo,.cgCard.pearlShiny .cgSparkle,.cgCard.pearlShiny .cgSheen{animation:none}}
 
-/* 喵喵地牢（暗黑風放置刷寶） */
+/* 喵喵深淵（暗黑風放置刷寶） */
 .dgWrap{padding:12px 12px 28px;max-width:640px;margin:0 auto;color:#e8dcc8}
 .dgWrap *{box-sizing:border-box}
 .dgHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:linear-gradient(160deg,#241a2e,#171020);border:1px solid #5a3b2e;border-radius:16px;padding:12px 14px}
@@ -6487,7 +6487,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgLock .err{color:#ff6b7a;min-height:20px;font-size:13px;margin-top:6px}
 .dgLock button{padding:12px 26px;border-radius:12px;border:1px solid #ff8a2a;background:linear-gradient(160deg,#6b2d1a,#4a1e10);color:#ffd9a8;font-size:16px;font-weight:800}
 @media (prefers-reduced-motion:reduce){.dgMon>span,.dgMonHp i{animation:none}}
-/* 喵喵地牢：切換英雄放置 RPG */
+/* 喵喵深淵：切換英雄放置 RPG */
 .dgActive svg{width:118px;height:118px}
 .dgBurst{background:linear-gradient(90deg,#4a1e10,#6b2d1a);border:1px solid #ffb020;border-radius:12px;padding:10px 12px;text-align:center;font-weight:800;color:#ffd9a8;margin-top:8px}
 .dgSwitch{margin-top:12px;text-align:center}.dgSwitch>small{color:#cbb99a;font-size:12.5px}
@@ -6516,7 +6516,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgHeroPick svg{width:44px;height:44px}.dgHeroPick span{font-size:11.5px;font-weight:700}
 .dgTabs button{font-size:12.5px;padding:10px 1px}
 
-/* 喵喵地牢：關卡場景＋攻擊特效（自己的貓打怪） */
+/* 喵喵深淵：關卡場景＋攻擊特效（自己的貓打怪） */
 .dgStage{position:relative;height:248px;border-radius:14px;overflow:hidden;border:1px solid #5a3b2e;margin-top:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .dgBg{position:absolute;inset:0;width:100%;height:100%}
 .dgStage.shake{animation:dgShake .32s ease}
@@ -6561,7 +6561,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgParticle.p5{--px:54px}.dgParticle.p6{--px:-48px}.dgParticle.p7{--px:44px}.dgParticle.p8{--px:-6px}.dgParticle.p9{--px:64px}
 @media (prefers-reduced-motion:reduce){.dgCatEl svg,.dgMonEl>span,.dgTorch,.dgDust,.dgStage.shake{animation:none}}
 
-/* 喵喵地牢：橫向地獄場景＋技能大爆發＋底部技能欄（原創） */
+/* 喵喵深淵：橫向地獄場景＋技能大爆發＋底部技能欄（原創） */
 .dgStage.hell{height:372px;border-color:#7a3a1e;box-shadow:inset 0 0 60px rgba(255,90,0,.18),0 8px 24px rgba(0,0,0,.35)}
 .dgStageTop{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;z-index:6;pointer-events:none}
 .dgStagePill{background:rgba(20,8,6,.72);border:1px solid rgba(255,138,42,.55);color:#ffd9a8;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;text-shadow:0 1px 2px #000}
@@ -6610,7 +6610,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 @media (max-width:430px){.dgStage.hell{height:348px}.dgSkillSlot{width:50px;height:50px}.dgStage.hell .dgCatEl svg{width:104px;height:104px}.dgStage.hell .dgMonEl>span{font-size:82px}}
 @media (prefers-reduced-motion:reduce){.dgEmber,.dgBurstFx,.dgPillar,.dgSpark,.dgSkillSlot i{animation:none}}
 
-/* 喵喵地牢：技能特效加強（衝擊波＋光束＋地面爆裂＋二次爆發） */
+/* 喵喵深淵：技能特效加強（衝擊波＋光束＋地面爆裂＋二次爆發） */
 .dgStatsPage{margin-top:0}
 .dgStage.hell.shake{animation:dgShakeBig .5s ease}
 @keyframes dgShakeBig{0%,100%{transform:translate(0)}18%{transform:translate(-8px,4px) rotate(-.5deg)}38%{transform:translate(8px,-5px) rotate(.5deg)}58%{transform:translate(-6px,-3px)}78%{transform:translate(5px,3px)}}
@@ -6636,7 +6636,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 @keyframes dgSkillFireBig{0%{transform:rotate(45deg) scale(1)}35%{transform:rotate(45deg) scale(1.38);box-shadow:0 0 44px 8px var(--skc)}100%{transform:rotate(45deg) scale(1)}}
 @media (prefers-reduced-motion:reduce){.dgRing,.dgBeam,.dgGroundBlast,.dgStage.hell.shake{animation:none}}
 
-/* 喵喵地牢：全屏怪群圍攻（照影片版式，原創） */
+/* 喵喵深淵：全屏怪群圍攻（照影片版式，原創） */
 .dgWrap.full{padding:0;max-width:none}
 .dgStage.full{height:min(80dvh,760px);min-height:560px;margin:0;border:0;border-radius:0}
 .dgHudTop{position:absolute;top:0;left:0;right:0;z-index:9;display:flex;justify-content:space-between;align-items:flex-start;padding:8px 10px;background:linear-gradient(180deg,rgba(10,16,18,.72),transparent);pointer-events:none}
@@ -6695,7 +6695,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgWrap.full{width:100%;margin:0;align-self:stretch}
 .dgWrap.full{width:calc(100% + 28px);margin:0 -14px}
 
-/* 喵喵地牢：大場景鏡頭跟隨（玩家置中、世界移動）＋裝備介面整理 */
+/* 喵喵深淵：大場景鏡頭跟隨（玩家置中、世界移動）＋裝備介面整理 */
 .dgStage.full{background:linear-gradient(180deg,#9fd8cf 0,#6fc4b8 18%,#4ea89b 42%,#439a90 100%)}
 .dgWorld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;
   background:
@@ -6755,7 +6755,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgItem.worn{outline:1px solid rgba(255,176,32,.55)}
 @media (prefers-reduced-motion:reduce){.dgCatEl.walking svg{animation:none}}
 
-/* 喵喵地牢：貓拿裝備武器＋揮劍劍光弧（武器依種類/稀有度/等級換造型） */
+/* 喵喵深淵：貓拿裝備武器＋揮劍劍光弧（武器依種類/稀有度/等級換造型） */
 .dgCatRig{position:relative;width:104px;height:104px;margin:0 auto;transform:scaleX(var(--dgface,1));animation:dgBob2 1s ease-in-out infinite alternate}
 @keyframes dgBob2{from{transform:scaleX(var(--dgface,1)) translateY(0)}to{transform:scaleX(var(--dgface,1)) translateY(-7px)}}
 .dgCatSprite{display:block}
@@ -6785,7 +6785,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 @keyframes dgSwingArc{0%{transform:scaleX(var(--dgface,1)) rotate(-105deg) scale(.55);opacity:0}30%{opacity:1}100%{transform:scaleX(var(--dgface,1)) rotate(62deg) scale(1.22);opacity:0}}
 @media (prefers-reduced-motion:reduce){.dgCatRig,.dgWeapon,.dgCatEl.swinging .dgWeapon,.dgSwingArc{animation:none}}
 
-/* 喵喵地牢：裝備頁武器圖示與貓手上同一張 SVG（weaponSvg），尺寸放大看得清、一模一樣 */
+/* 喵喵深淵：裝備頁武器圖示與貓手上同一張 SVG（weaponSvg），尺寸放大看得清、一模一樣 */
 .dgItemIcon.weapon,.dgWornIcon.weapon{display:inline-block;flex:none;line-height:0;
   filter:drop-shadow(0 0 6px var(--wgc,#ffd24b)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
 .dgItemIcon.weapon{width:46px;height:46px}
@@ -6793,7 +6793,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgItemIcon.weapon.shiny,.dgWornIcon.weapon.shiny{filter:drop-shadow(0 0 10px var(--wgc)) drop-shadow(0 0 18px var(--wgc)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
 .dgItemIcon.weapon svg,.dgWornIcon.weapon svg{width:100%;height:100%;display:block}
 
-/* 喵喵地牢：玩家血條（貓頭上＋左上 HUD）與死亡提示 */
+/* 喵喵深淵：玩家血條（貓頭上＋左上 HUD）與死亡提示 */
 .dgPlayerHp{width:96px;height:10px;margin:2px auto 0;background:#3a1220;border:1.5px solid #7a2438;border-radius:6px;overflow:hidden;box-shadow:0 2px 5px rgba(0,0,0,.5)}
 .dgPlayerHp i{display:block;height:100%;background:linear-gradient(90deg,#ff2d55,#ff7a5c);transition:width .18s linear}
 .dgHudHp{width:104px;height:8px;margin-top:3px;background:#3a1220;border:1px solid #7a2438;border-radius:5px;overflow:hidden}
@@ -6803,11 +6803,11 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
   border:1.5px solid #ff2d55;color:#ffd7de;font-weight:900;font-size:16px;padding:10px 16px;border-radius:14px;pointer-events:none;white-space:nowrap}
 .dgSkillTxt.dead{color:#ff8fa3;text-shadow:0 2px 10px #000}
 
-/* 喵喵地牢：技能只有一個（肉球旋風），置中放大 */
+/* 喵喵深淵：技能只有一個（肉球旋風），置中放大 */
 .dgSkillBar.hex .dgSkillSlot{width:72px;height:80px}
 .dgSkillBar.hex .dgSkillSlot span{font-size:36px}
 @media (max-width:430px){.dgSkillBar.hex .dgSkillSlot{width:66px;height:74px}}
-/* 喵喵地牢：底部肉球旋風是可點擊按鈕（點了立刻施放） */
+/* 喵喵深淵：底部肉球旋風是可點擊按鈕（點了立刻施放） */
 .dgAutoRow{pointer-events:none}
 .dgSkillBtn{pointer-events:auto;cursor:pointer;border:1.5px solid rgba(255,233,168,.85);border-radius:999px;
   padding:7px 20px;font:inherit;font-size:13.5px;font-weight:900;letter-spacing:1px;color:#fff3d6;
@@ -6817,7 +6817,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillBtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(43,18,74,.9),0 3px 10px rgba(0,0,0,.45);filter:brightness(1.25)}
 .dgSkillBtn:focus-visible{outline:2px solid #ffe9a8;outline-offset:2px}
 
-/* 喵喵地牢：離線收益木牌獎勵版（只有領取按鈕） */
+/* 喵喵深淵：離線收益木牌獎勵版（只有領取按鈕） */
 .dgReportMask{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:rgba(8,10,14,.58);backdrop-filter:blur(2px)}
 .dgWoodSign{position:relative;width:min(340px,92%);text-align:center;color:#fff3d6;padding:30px 18px 18px;border-radius:16px;
   background:
@@ -6848,7 +6848,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgWoodBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #8a5a10}
 @media (prefers-reduced-motion:reduce){.dgWoodSign{animation:none}}
 
-/* 喵喵地牢：金幣升級按鈕（巔峰已移除） */
+/* 喵喵深淵：金幣升級按鈕（巔峰已移除） */
 .dgLevelBtns{display:flex;gap:10px;margin-top:12px}
 .dgLevelBtns button{flex:1;padding:14px 8px;border-radius:13px;border:1.5px solid #ff8a2a;background:#4a1e10;
   color:#ffd9a8;font-size:15px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -6857,7 +6857,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgLevelBtns button:active:not(:disabled){transform:translateY(2px);filter:brightness(1.15)}
 .dgLevelBtns button:disabled{opacity:.38;cursor:default}
 
-/* 喵喵地牢：訓練階段升級頁（木牌＋奶油卡＋x1/x10/x100/MAX，原創） */
+/* 喵喵深淵：訓練階段升級頁（木牌＋奶油卡＋x1/x10/x100/MAX，原創） */
 .dgTrain{position:relative;margin-top:26px;background:linear-gradient(180deg,#f6ecd8,#efe0c4);border:4px solid #6b4a2e;border-radius:14px;
   padding:44px 12px 12px;color:#4a3421;box-shadow:inset 0 2px 0 #fff8,0 10px 24px rgba(0,0,0,.35)}
 .dgTrainSign{position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:min(300px,86%);
@@ -6898,7 +6898,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgTrainHint{margin:10px 2px 0;font-size:13px;font-weight:700;color:#8a6f4d;text-align:center;line-height:1.6}
 @media (max-width:430px){.dgTrainBtn{min-width:92px;font-size:15px}.dgTrainIcon{width:46px;height:46px;font-size:26px}.dgTrainTop b{font-size:15.5px}}
 
-/* 喵喵地牢塔樓選關：點關卡牌開介面、點樓層選關、關卡移動前往 */
+/* 喵喵深淵塔樓選關：點關卡牌開介面、點樓層選關、關卡移動前往 */
 .dgStageBtn{pointer-events:auto;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .dgStageBtn:active{transform:translateX(-50%) scale(.96);filter:brightness(1.25)}
 .dgStageBtnHint{background:#ffd166;color:#5a2c10;border-radius:999px;padding:1px 8px;font-size:11.5px;text-shadow:none;margin-left:2px}
@@ -6959,12 +6959,12 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgTowerMax:disabled{opacity:.5;cursor:default}
 @media (prefers-reduced-motion:reduce){.dgFloor.on .dgFloorMon{transform:none}}
 
-/* 喵喵地牢技能真冷卻：遮罩＋秒數跟 3.4 秒 CD 同步 */
+/* 喵喵深淵技能真冷卻：遮罩＋秒數跟 3.4 秒 CD 同步 */
 .dgCdTxt{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:19px;font-weight:900;color:#fff;
   text-shadow:0 2px 6px #000;pointer-events:none}
 .dgSkillBtn.cd{filter:grayscale(.45) brightness(.8)}
 
-/* 喵喵地牢技能召喚＋任務 */
+/* 喵喵深淵技能召喚＋任務 */
 .dgBottomNav button{padding:4px 8px}
 .dgSummonSign{background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #4a2c14;border-radius:12px;
   color:#fff3d6;text-align:center;padding:12px;margin-bottom:10px;box-shadow:0 4px 0 #4a2c14}
@@ -7047,7 +7047,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgDmg.heal{color:#7dff9a}
 @media (prefers-reduced-motion:reduce){.dgSkillCard,.dgTornadoFx,.dgFrostShard,.dgBoltFx,.dgMoonWave,.dgMeteorFx,.dgCloneFx{animation:none}}
 
-/* 喵喵地牢：關卡牌擊殺數 0/30、圖鑑、前往下一關動畫 */
+/* 喵喵深淵：關卡牌擊殺數 0/30、圖鑑、前往下一關動畫 */
 .dgStageBtn{display:flex;align-items:center;gap:7px;pointer-events:auto;cursor:pointer;font:inherit;max-width:96%}
 .dgStageBtnHint{flex:none;background:#ffd98a;color:#6b2d1a;border-radius:999px;padding:1px 8px;font-size:11.5px}
 .dgStageKill{flex:none;background:#fff3d6;color:#a31621;border:2px solid #ffb020;border-radius:999px;padding:1px 9px;font-size:13px;box-shadow:0 0 10px #ffb02088}
@@ -7120,7 +7120,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 @keyframes dgStageDot{from{transform:translateY(0);opacity:.45}to{transform:translateY(-11px);opacity:1}}
 @media (prefers-reduced-motion:reduce){.dgStageAnim,.dgStageAnimCat,.dgStageAnimBanner,.dgStageAnimLines i,.dgStageAnimDots i{animation:none}}
 
-/* 喵喵地牢：技能屬性爆發、怪物達標不再出現 */
+/* 喵喵深淵：技能屬性爆發、怪物達標不再出現 */
 .dgElementBurst{position:absolute;transform:translate(-50%,-50%);z-index:8;pointer-events:none;font-size:74px;
   filter:drop-shadow(0 0 22px var(--skc)) drop-shadow(0 4px 8px #0009);animation:dgElementBurst .72s cubic-bezier(.2,1.4,.4,1) forwards}
 @keyframes dgElementBurst{0%{transform:translate(-50%,-50%) scale(.3) rotate(-14deg);opacity:0}
@@ -7134,7 +7134,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillRow button.synth{background:linear-gradient(180deg,#9d6bff,#6d3fd4);border-color:#4a2a8a}
 .dgSkillRow button.synth:disabled{opacity:.45}
 
-/* 喵喵地牢：BOSS關只有BOSS一隻（放大、紅金標籤、寬血條） */
+/* 喵喵深淵：BOSS關只有BOSS一隻（放大、紅金標籤、寬血條） */
 .dgMob.boss{z-index:12}
 .dgMob.boss>span{filter:drop-shadow(0 0 18px rgba(255,45,85,.85)) drop-shadow(0 10px 8px rgba(0,0,0,.6))}
 .dgMob.boss .dgMobHp{width:120px;height:11px;border:1.5px solid #ff2d55;background:#2a0510}
@@ -7142,11 +7142,11 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgTowerMons em{font-style:normal;color:#ff8fa3;font-weight:900;font-size:12px}
 
 
-/* 喵喵地牢：一波波出怪（清完一波才出下一波）、大世界移動鏡頭跟隨（無右上角小地圖） */
+/* 喵喵深淵：一波波出怪（清完一波才出下一波）、大世界移動鏡頭跟隨（無右上角小地圖） */
 .dgWaveTxt{position:absolute;top:168px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(10,40,52,.82);border:1.5px solid #57d9ff;color:#d8f6ff;border-radius:999px;padding:3px 14px;font-size:12.5px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .dgMob.spawn>span{animation:dgSpawn .42s ease}
 
-/* 喵喵地牢：雙人各自進度／一起同關切換＋雙貓同步顯示 */
+/* 喵喵深淵：雙人各自進度／一起同關切換＋雙貓同步顯示 */
 .dgDuoBar{position:absolute;top:196px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:6px;align-items:center;white-space:nowrap}
 .dgDuoBtn{cursor:pointer;border:1.5px solid rgba(255,233,168,.85);border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;font-weight:900;color:#fff3d6;background:linear-gradient(180deg,rgba(70,90,110,.92),rgba(40,55,75,.94));box-shadow:0 3px 10px rgba(0,0,0,.4);-webkit-tap-highlight-color:transparent}
 .dgDuoBtn.on{background:linear-gradient(180deg,rgba(214,90,140,.95),rgba(150,45,95,.95));border-color:#ffd7ea}
@@ -7156,7 +7156,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgCatEl.partner .dgCatSprite svg{width:88px;height:88px}
 .dgCatEl.partner small{display:block;color:#ffd7ea;font-weight:900;font-size:11.5px;text-shadow:0 1px 3px #000}
 
-/* 喵喵地牢點擊修復：世界/怪/貓/地標永遠不擋按鈕，HUD容器不吃點擊、只有按鈕本身可點，底部導覽在最上層 */
+/* 喵喵深淵點擊修復：世界/怪/貓/地標永遠不擋按鈕，HUD容器不吃點擊、只有按鈕本身可點，底部導覽在最上層 */
 .dgWorld,.dgWorld .dgMob,.dgWorld .dgCatEl,.dgWorld .dgDecor{pointer-events:none!important}
 .dgSkillBar{pointer-events:none}.dgSkillBar .dgSkillSlot{pointer-events:auto}
 .dgDuoBar{pointer-events:none}.dgDuoBtn{pointer-events:auto}
@@ -7164,14 +7164,14 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgStagePillC{max-width:97%;overflow:hidden;text-overflow:ellipsis}
 body.dgOn #fab,body.dgOn .stkFab{display:none!important}
 body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地牢不顯示小窩成員列 */
-/* 喵喵地牢家庭模式全部人一起：成員晶片可換行不擋點擊 */
+/* 喵喵深淵家庭模式全部人一起：成員晶片可換行不擋點擊 */
 .dgDuoBar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:97%}
 .dgDuoChip{pointer-events:none}
 
-/* 喵喵地牢有邊界競技場：看得到場景邊框，不是無限大的世界 */
+/* 喵喵深淵有邊界競技場：看得到場景邊框，不是無限大的世界 */
 .dgWorld{border:6px solid #2e5d54;border-radius:18px;box-shadow:inset 0 0 0 4px rgba(255,233,168,.35),inset 0 0 90px rgba(0,0,0,.28)}
 
-/* 喵喵地牢縱向場景＋上方傳送門（照影片：岩柱遠景/紅色菇台/青綠通道，進下一關貓跑進傳送門、不跳橫幅） */
+/* 喵喵深淵縱向場景＋上方傳送門（照影片：岩柱遠景/紅色菇台/青綠通道，進下一關貓跑進傳送門、不跳橫幅） */
 .dgStage.full{background:linear-gradient(180deg,#8fd0c9 0,#63c8b8 30%,#4ea89b 62%,#439a90 100%)}
 .dgSceneTop{position:absolute;top:0;left:0;right:0;height:332px;z-index:2;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent);mask-image:linear-gradient(180deg,#000 80%,transparent)}
 .dgSceneBg{width:100%;height:100%;display:block}
@@ -7215,7 +7215,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 @media (prefers-reduced-motion:reduce){.dgPortalTop.open,.dgPortalGate,.dgPortalRing,.dgPortalBeam,.dgPortalCat,.dgPortalFlash,.dgPortalSparks i{animation:none}}
 
 
-/* 喵喵地牢傳送門融入場景（照影片：岩台＋珊瑚台＋神龕核心＋水道倒影，一體場景、不另外浮一座門） */
+/* 喵喵深淵傳送門融入場景（照影片：岩台＋珊瑚台＋神龕核心＋水道倒影，一體場景、不另外浮一座門） */
 .dgStage.full{background:linear-gradient(180deg,#6faeac 0,#7fd4c3 34%,#57bda9 62%,#43a894 100%)}
 .dgSceneTop{height:360px;-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}
 .dgShrineCore,.dgShrineGlow,.dgShrineSwirl{transform-box:fill-box;transform-origin:center}
@@ -7252,7 +7252,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
  100%{top:58%;transform:translate(-50%,-50%) scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.dgShrineCore,.dgShrineSwirl,.dgShrineGlow,.dgPathGlow,.dgSceneTop.open .dgShrineCore,.dgSceneTop.open .dgShrineGlow,.dgSceneTop.open .dgShrineRays{animation:none}}
 
-/* 喵喵地牢場景進世界座標：傳送門（神龕核心）跟場景一起捲，不再固定在螢幕上 */
+/* 喵喵深淵場景進世界座標：傳送門（神龕核心）跟場景一起捲，不再固定在螢幕上 */
 .dgSceneWorld{position:absolute;left:0;top:0;width:820px;height:1240px;z-index:0;pointer-events:none;overflow:hidden;border-radius:12px}
 .dgSceneWorld .dgSceneBg{width:100%;height:100%;display:block}
 .dgStage.full.portalGo .dgCatEl{opacity:1}
@@ -7274,7 +7274,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgPortalFlash{background:radial-gradient(circle at 50% 32%,#ffffff 0,rgba(255,220,160,.9) 18%,rgba(255,170,90,.45) 34%,transparent 62%)}
 @media (prefers-reduced-motion:reduce){.dgSceneWorld.open .dgShrineCore,.dgSceneWorld.open .dgShrineGlow,.dgSceneWorld.open .dgShrineRays,.dgPortalRingW,.dgPortalBeamW,.dgPortalSparksW i{animation:none}}
 
-/* 喵喵地牢武器外觀系統：只能改目前裝備武器的光效配色，造型維持原武器 */
+/* 喵喵深淵武器外觀系統：只能改目前裝備武器的光效配色，造型維持原武器 */
 .dgSkinSign{background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #4a2c14;border-radius:12px;color:#fff3d6;text-align:center;padding:12px;margin-bottom:10px;box-shadow:0 4px 0 #4a2c14}
 .dgSkinSign b{font-size:22px;display:block}.dgSkinSign small{font-weight:800;color:#ffd9a8}
 .dgSkinPreview{display:flex;gap:12px;align-items:stretch;background:radial-gradient(120% 100% at 30% 0%,#3d2a58,#1c1228 72%);border:2.5px solid #6b4a8e;border-radius:16px;padding:12px;margin-bottom:6px}
@@ -7347,7 +7347,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 @media (max-width:420px){.dgSkinPreview{gap:9px;padding:10px}.dgSkinStage{width:128px;height:138px}.dgSkinCat{width:84px;height:84px;left:10px}.dgSkinWeapon{width:92px;height:92px}.dgSkinInfo>b{font-size:18px}}
 @media (prefers-reduced-motion:reduce){.dgSkinWeapon{animation:none}}
 
-/* 喵喵地牢：神話稀有度（最高階）極光稜彩流光，名稱與顏色都壓過傳奇橘 */
+/* 喵喵深淵：神話稀有度（最高階）極光稜彩流光，名稱與顏色都壓過傳奇橘 */
 .dgMythicTxt,.dgItem.rar4 .dgItemMain b,.dgWorn.rar4 b,.dgDexCard.rar4:not(.locked) b,.dgWeaponTag.mythic{
   background:linear-gradient(90deg,#ff5ee1,#c084fc,#818cf8,#22d3ee,#5eead4,#f0abfc,#ff5ee1);
   background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
@@ -7380,7 +7380,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
   .dgItemIcon.weapon.mythic,.dgWornIcon.weapon.mythic,.dgDexWeapon.mythic{animation:none}
   .dgWeapon.mythic,.dgSkinWeapon.mythic{animation:none}}
 
-/* 喵喵地牢介面排版整理：統一間距、對齊與按鈕高度，避免文字擠壓重疊 */
+/* 喵喵深淵介面排版整理：統一間距、對齊與按鈕高度，避免文字擠壓重疊 */
 .dgWrap{padding:10px 10px 86px}
 .dgWrap.full{padding:0}
 .dgHead{align-items:center;padding:10px 12px;border-radius:14px}
@@ -7656,7 +7656,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgItem.compact .dgItemBase{font-size:11.5px}
 .dgItem.compact .dgAffCount{white-space:nowrap}
 
-/* 喵喵地牢流暢度修復：transform 合成移動、減少濾鏡/模糊、血條 scaleX、覆蓋介面時暫停場景裝飾動畫 */
+/* 喵喵深淵流暢度修復：transform 合成移動、減少濾鏡/模糊、血條 scaleX、覆蓋介面時暫停場景裝飾動畫 */
 .dgStage.full{contain:layout paint}
 .dgWorld{backface-visibility:hidden}
 .dgStage.full .dgWorld .dgMob,.dgStage.full .dgWorld .dgCatEl.center{left:0;top:0;bottom:auto;will-change:transform}
@@ -7677,7 +7677,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgStage.full:has(.dgTowerMask,.dgProfileMask,.dgReportMask) .dgShrineGlow,
 .dgStage.full:has(.dgTowerMask,.dgProfileMask,.dgReportMask) .dgPathGlow{animation-play-state:paused}
 
-/* 喵喵地牢 HUD 排版：左上資訊卡壓縮不撞關卡牌，右側貨幣直排對齊，波次在關卡牌下方 */
+/* 喵喵深淵 HUD 排版：左上資訊卡壓縮不撞關卡牌，右側貨幣直排對齊，波次在關卡牌下方 */
 .dgHudTop{padding:7px 8px;gap:6px}
 .dgHudMe{max-width:64%;padding:6px 8px 6px 6px;gap:6px;border-radius:12px}
 .dgHudFace{width:38px;height:38px;border-radius:9px}
@@ -7700,7 +7700,7 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
   .dgStagePillC{top:150px;font-size:11.5px}
 }
 
-/* 喵喵地牢：裝備稀有度外觀分階（越高越好看）普通樸素→魔法藍光→稀有金邊→傳奇火焰→神話極光 */
+/* 喵喵深淵：裝備稀有度外觀分階（越高越好看）普通樸素→魔法藍光→稀有金邊→傳奇火焰→神話極光 */
 .dgRarIcon{display:inline-block;flex:none;line-height:0;width:46px;height:46px}
 .dgRarIcon svg{width:100%;height:100%;display:block}
 .dgWornIcon.dgRarIcon{width:52px;height:52px}
