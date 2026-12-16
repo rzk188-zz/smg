@@ -310,14 +310,14 @@ const DAILY_TASKS = [
   {k:"kills", n:"擊殺怪物 500 隻", goal:500, gold:800, tickets:1},
   {k:"loot", n:"拾取裝備 10 件", goal:10, gold:600, tickets:0},
   {k:"salvage", n:"分解裝備 5 件", goal:5, gold:600, tickets:0},
-  {k:"summon", n:"技能召喚 1 次", goal:1, gold:0, tickets:1},
+  {k:"summon", n:"技能召喚 1 次", goal:1, gold:600, tickets:1},
   {k:"train", n:"訓練 10 級", goal:10, gold:800, tickets:0},
 ];
 const WEEKLY_TASKS = [
   {k:"kills", n:"擊殺怪物 5,000 隻", goal:5000, gold:8000, tickets:5},
   {k:"loot", n:"拾取裝備 80 件", goal:80, gold:5000, tickets:3},
   {k:"salvage", n:"分解裝備 40 件", goal:40, gold:5000, tickets:3},
-  {k:"summon", n:"技能召喚 10 次", goal:10, gold:0, tickets:5},
+  {k:"summon", n:"技能召喚 10 次", goal:10, gold:6000, tickets:5},
   {k:"train", n:"訓練 100 級", goal:100, gold:8000, tickets:3},
   {k:"stage", n:"推進 20 關", goal:20, gold:10000, tickets:5},
 ];
@@ -466,6 +466,8 @@ function statsOf(st){
 // 上一版核心數值：怪血/怪傷用多項式平衡曲線（全關卡逐關模擬可過）。
 const monHp = stage => Math.round(70 + 4.3*Math.pow(stage,1.2) + 0.032*stage*stage);
 const monGold = z => Math.round(4*Math.pow(1.30,z-1) + z); // 上一版怪物金幣
+// 任務金幣依最高關卡怪物金幣放大（每日/每週同口徑）：第1關倍率1，139關約3.9倍（800→3,120），後期不會變零錢；召喚任務也給金幣
+const questGold = (st,t) => !t.gold ? 0 : Math.round(t.gold*Math.max(1,monGold(effOf(Math.max(1,(st&&st.maxStage)||(st&&st.stage)||1)))/10)/10)*10;
 function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
@@ -2818,10 +2820,10 @@ const dungeonGame = {
         const questSection=(title,scope,tasks,resetTxt)=>`
           <div class="dgPanel" style="margin-top:10px"><h4 class="dgH">${title}</h4>
           ${resetTxt?`<p class="dgHint">${resetTxt}</p>`:""}
-          ${tasks.map(t=>{ const cur=questProgress(st,scope,t), done=cur>=t.goal,
+          ${tasks.map(t=>{ const cur=questProgress(st,scope,t), done=cur>=t.goal, qGold=questGold(st,t),
               claimed=!!(st.quest[scope]&&st.quest[scope].claimed&&st.quest[scope].claimed[t.k]);
             return `<div class="dgTask"><div><b>${esc(t.n)}</b>
-              <small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${t.gold?fmtGold(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
+              <small>${fmt(Math.min(cur,t.goal))}／${fmt(t.goal)}・獎勵 ${qGold?fmtGold(qGold)+" 金":""}${qGold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""}</small>
               <div class="dgBar2"><i style="width:${Math.min(100,cur/t.goal*100)}%"></i></div></div>
               <button data-quest="${scope}:${t.k}" ${done&&!claimed?"":"disabled"}>${claimed?"已領取":done?"領取":"未完成"}</button></div>`; }).join("")}
           </div>`;
@@ -3259,11 +3261,11 @@ const dungeonGame = {
       el.querySelectorAll("[data-quest]").forEach(b=>b.addEventListener("click",async()=>{
         const [scope,k]=b.dataset.quest.split(":");
         const t=(scope==="day"?DAILY_TASKS:WEEKLY_TASKS).find(x=>x.k===k); if(!t)return;
-        let ok=false;
+        let ok=false, gotGold=0;
         await mutate(cur=>{ if(questProgress(cur,scope,t)<t.goal) return false;
           if(cur.quest[scope].claimed[k]) return false; cur.quest[scope].claimed[k]=1;
-          cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
-        if(ok){ ctx.toast(`任務獎勵：${t.gold?fmtGold(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); dgUi("coin"); } }));
+          gotGold=questGold(cur,t); cur.gold+=gotGold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
+        if(ok){ ctx.toast(`任務獎勵：${gotGold?fmtGold(gotGold)+" 金":""}${gotGold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); dgUi("coin"); } }));
     }
     let off=null;
     function startGame(){
