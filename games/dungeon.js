@@ -622,7 +622,7 @@ const dungeonGame = {
         SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },skillCast?180:260);
       }catch(e){}
     }
-    // 每種武器專屬普攻音效（合成）：新手木劍＋六種武器各有完全不同的起手/飛行/命中聲，
+    // 每種武器專屬普攻音效（震撼版合成）：起手/飛行/命中＋命中瞬間低頻重擊＋金屬餘韻＋回聲，
     // 不再全部共用同一聲揮劍。稀有度只讓音高微微上升，保留武器辨識；暴擊只加一小段亮邊。
     let lastSwingSfx=0;
     function weaponSfx(crit){
@@ -660,10 +660,20 @@ const dungeonGame = {
             T(360,.14,{to:140,vol:.44,type:"triangle",lp:900});
             T(300,.16,{to:110,vol:.40,type:"square",lp:600,delay:.13}); break;
         }
-        if(crit) T(4600,.16,{to:2300,vol:.14,type:"sine",lp:10000,delay:.10});
+        // 震撼層：命中瞬間低頻重擊（胸腔感）＋金屬餘韻＋一道回聲，每把武器命中時間/餘韻音高不同
+        const hitAt=[.21,.42,.40,.30,.20,.23][kind]?? .13;
+        const ringF=[2400,1800,3200,1500,1100,2700][kind]??900;
+        T(150,.42,{to:34,vol:.85,type:"sine",delay:hitAt});
+        T(520,.18,{to:90,vol:.38,type:"sawtooth",lp:1400,delay:hitAt});
+        T(ringF,.55,{vol:.16,type:"triangle",lp:9000,delay:hitAt+.02});
+        T(ringF*1.5,.4,{vol:.09,type:"sine",lp:10000,delay:hitAt+.05});
+        T(ringF*.5,.5,{to:ringF*.25,vol:.12,type:"triangle",lp:5000,delay:hitAt+.16}); // 回聲
+        if(it&&it.rar>=3) T(392,.7,{vol:.14,type:"triangle",lp:4000,delay:hitAt}); // 傳奇/神話多一層低鳴
+        if(crit){ T(4600,.16,{to:2300,vol:.18,type:"sine",lp:10000,delay:.10});
+          T(180,.5,{to:40,vol:.7,type:"sine",delay:hitAt+.03}); }
       }catch(e){}
     }
-    // 每招技能專屬大招音效（合成）：蓄力→爆發→收尾三層疊加，S 級更重更長，
+    // 每招技能專屬大招音效（震撼版合成）：蓄力上升→爆發（爆炸＋低頻下墜＋合唱墊）→餘韻回聲，S 級最重最長，
     // 12 招節奏/音色/走向全不同，一聽就知道放了哪招。
     function skillSfx(sk){
       if(!alive) return;
@@ -671,6 +681,11 @@ const dungeonGame = {
       const B=(big,delay)=>{ if(delay) later(()=>{ try{ SFX.boom&&SFX.boom(!!big); }catch(e){} },delay);
         else try{ SFX.boom&&SFX.boom(!!big); }catch(e){} };
       const sub=(d,delay,vol)=>T(120,.55,{to:34,vol:vol||.7,type:"sine",delay:delay||0});
+      const pw = sk.g==="S" ? 1.2 : sk.g==="A" ? .95 : .75; // 震撼程度依稀有度
+      // 開場蓄力上升（每招音高不同）＋低鳴墊底，先把氣勢拉滿
+      const riseF={spin:500,fire:220,frost:1200,poison:300,bolt:900,moon:700,meteor:600,holy:523,shadow:440,quake:180,tornado:350,judge:392}[sk.fx]||440;
+      T(riseF,.34,{to:riseF*3.2,vol:.20*pw,type:"sawtooth",lp:5200});
+      T(riseF/2,.4,{to:riseF*1.6,vol:.16*pw,type:"triangle",lp:3000,delay:.03});
       switch(sk.fx){
         case "spin": // 肉球旋風：越轉越快的破風脈衝＋最後一掃
           [0,.10,.18,.24,.29].forEach((d,i)=>T(700+i*420,.14,{to:2400+i*500,vol:.30,type:"sawtooth",lp:6000,delay:d}));
@@ -726,6 +741,14 @@ const dungeonGame = {
           T(3600,.4,{to:1200,vol:.20,type:"square",lp:9000,delay:.80}); break;
         default: B(sk.g==="S"); sub(0,0,.6);
       }
+      // 爆發震撼層：高潮點雙重爆炸＋低頻下墜＋合唱墊＋碎片餘韻回聲（依稀有度放大）
+      const climax={spin:.38,fire:.32,frost:.42,poison:.38,bolt:.32,moon:.38,meteor:.54,holy:.60,shadow:.50,quake:.32,tornado:.48,judge:.78}[sk.fx]||.35;
+      B(true,Math.round(climax*1000));
+      if(sk.g!=="B") B(true,Math.round(climax*1000)+190);
+      T(160,.85,{to:30,vol:1.0*pw,type:"sine",delay:climax});
+      T(640,.35,{to:80,vol:.42*pw,type:"sawtooth",lp:1600,delay:climax});
+      [262,392,523].forEach((f,i)=>T(f,.95,{vol:.11*pw,type:"triangle",lp:4200,delay:climax+i*.04})); // 合唱墊
+      for(let i=0;i<6;i++) T(1800+Math.random()*2600,.22,{to:900,vol:.07*pw,type:"sine",lp:10000,delay:climax+.25+i*.09}); // 餘韻
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
