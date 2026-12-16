@@ -4128,7 +4128,8 @@
       // 發熱修復：放置型商店平時 30fps；拖曳/縮放/拖家具時才 60fps。畫面捲出螢幕或切背景不重繪。
       var interacting = dragFurn || Object.keys(pointers).length > 0;
       var minGap = interacting ? 15 : 32;
-      if (!sceneVisible || document.hidden || now - lastRender < minGap) { lastNow = now; return; }
+      if (!sceneVisible || document.hidden) { lastNow = now; return; }
+      if (now - lastRender < minGap) return; // 跳過的幀不要更新 lastNow，否則 dt 只剩一幀、客人/駐店貓變慢動作
       lastRender = now;
       var dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
