@@ -7308,6 +7308,17 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgSkinTheme small{display:block;color:#8a6f4d;font-weight:700;font-size:10.5px;line-height:1.3;margin-top:2px}
 .dgSkinSoon{display:flex;gap:10px;align-items:center;background:#241a2e;border:2px dashed #6b4a8e;border-radius:14px;padding:12px;color:#cbb99a;font-size:13px;line-height:1.55;margin-bottom:14px}
 .dgSkinSoon b{flex:none;color:#ffd9a8}
+.dgSkinLimiteds{display:grid;gap:8px;margin-bottom:8px}
+.dgSkinLimited{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;cursor:pointer;color:#fff3d6;background:radial-gradient(120% 140% at 18% 0%,#4a3a18,#171126 68%);border:2.5px solid #c9a24b;border-radius:16px;padding:10px 14px 10px 10px;box-shadow:0 0 0 2px #ffd76a33,0 6px 14px #0005}
+.dgSkinLimited.on{border-color:#ffe95a;box-shadow:0 0 18px #ffd76a88,0 6px 14px #0005}
+.dgSkinLimited:disabled{cursor:not-allowed}
+.dgSkinLimited:disabled:not(.on){opacity:.72}
+.dgSkinLimitedArt{flex:none;width:92px;height:92px;filter:drop-shadow(0 0 12px #ffd76a)}
+.dgSkinLimitedArt svg{width:100%;height:100%;display:block}
+.dgSkinLimitedInfo{min-width:0}
+.dgSkinLimitedInfo b{display:block;font-size:19px;color:#ffe9a8}
+.dgSkinLimitedInfo small{display:block;color:#d8c9ae;font-weight:700;font-size:12.5px;line-height:1.5;margin:2px 0 6px}
+.dgSkinLimitedInfo em{font-style:normal;display:inline-block;background:linear-gradient(180deg,#ffe95a,#e8b93e);color:#5a3a06;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:900}
 .dgSkinTheme:disabled,.dgSkinReset:disabled{opacity:.45;cursor:not-allowed}
 .dgBottomNav button{padding:4px 3px;font-size:11.5px}
 @media (max-width:420px){.dgSkinPreview{gap:9px;padding:10px}.dgSkinStage{width:128px;height:138px}.dgSkinCat{width:84px;height:84px;left:10px}.dgSkinWeapon{width:92px;height:92px}.dgSkinInfo>b{font-size:18px}}

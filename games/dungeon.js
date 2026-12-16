@@ -46,7 +46,13 @@ const WEAPON_THEMES = [
   {k:"gold", n:"黃金", desc:"金光閃閃", glow:"#ffd24b", blade:"#fff0b3", grip:"#7a5a20", accent:"#ffe95a", metal:"#a8842e"},
   {k:"void", n:"虛空黑紫", desc:"深邃暗紫光芒", glow:"#7a3cff", blade:"#cfc2f5", grip:"#241a3a", accent:"#b49aff", metal:"#45335e"},
 ];
-const WEAPON_THEME_BY = Object.fromEntries(WEAPON_THEMES.map(t=>[t.k,t]));
+// 限定外觀：專屬某一種武器的造型（使用者先選 K 天使聖爪，其餘 A～J、L 未選不要自行加入）。
+// 只有裝備該武器時才顯示，換其他武器自動恢復原本外觀（A 武器不能靠外觀變成 B），換回該武器再顯示。
+const LIMITED_SKINS = [
+  {k:"angelclaw", n:"天使聖爪", weaponKind:5, desc:"白金聖刃・天使翅膀護手・鑽石聖光",
+   glow:"#ffd76a", blade:"#fff8e6", grip:"#f2e7cf", accent:"#ffcf4d", metal:"#c9a24b", limited:true},
+];
+const WEAPON_THEME_BY = Object.fromEntries([...WEAPON_THEMES,...LIMITED_SKINS].map(t=>[t.k,t]));
 function weaponSkinOf(st){
   const raw = st && st.weaponSkin && typeof st.weaponSkin==="object" ? st.weaponSkin : {};
   // 舊存檔可能有 form（把裝備武器換成其他造型）；現在一律忽略，只保留光效配色
@@ -1035,10 +1041,37 @@ const dungeonGame = {
       };
       return `<svg viewBox="0 0 100 100" aria-hidden="true">${rarFxBack(rar,glow)}${arts[it.slot]||arts.armor}${rarFxFront(rar,glow)}</svg>`;
     }
+    // K 天使聖爪限定外觀（照參考圖）：白金彎刃＋金色刃緣、護手兩側白色天使翅膀、
+    // 鑽石寶石、白金纏繞握柄、聖光放射。只給影爪匕首（kind 5）。
+    function angelClawSvg(){
+      const o='stroke="#7a5a14" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+      const feather=(x,y,len,ang,w)=>`<path d="M0 0 Q${len*.55} ${-w} ${len} 0 Q${len*.55} ${w*.8} 0 0Z" fill="#ffffff" stroke="#cbb98a" stroke-width="1.6" transform="translate(${x} ${y}) rotate(${ang})"/>`;
+      const rays=[-52,-34,-16,2,20,38].map(a=>`<path d="M40 62 L98 6 L104 20 L48 66Z" fill="#ffe9a8" opacity=".35" transform="rotate(${a} 42 64)"/>`).join("");
+      const wingL=feather(34,58,34,-138,7)+feather(35,62,38,-118,8)+feather(36,66,36,-98,8)+feather(37,69,30,-80,7);
+      const wingR=feather(46,70,36,18,8)+feather(45,66,40,2,8)+feather(44,62,36,-14,7)+feather(43,59,28,-30,6);
+      return `<circle cx="52" cy="48" r="44" fill="#ffd76a" opacity=".20"/>${rays}
+        ${wingL}
+        <path d="M28 74 Q58 70 86 18 Q94 4 90 0 Q66 38 38 56 Q27 62 28 74Z" fill="#fffdf4" ${o}/>
+        <path d="M40 64 Q66 56 84 22 Q68 50 46 58Z" fill="#ffe9b8" opacity=".8"/>
+        <path d="M32 70 Q62 64 89 8" fill="none" stroke="#e8b93e" stroke-width="3" stroke-linecap="round"/>
+        <path d="M50 46 Q62 42 72 28 Q60 50 46 54Z" fill="#ffffff" opacity=".9"/>
+        ${wingR}
+        <path d="M24 62 L48 84 L40 92 L16 70Z" fill="#d9a92c" ${o}/>
+        <path d="M27 64 L45 82" stroke="#fff3c4" stroke-width="3" stroke-linecap="round"/>
+        <path d="M32 62 L42 72 L32 82 L22 72Z" fill="#bfe8ff" stroke="#7a5a14" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M32 62 L42 72 L32 72Z" fill="#ffffff"/>
+        <path d="M18 80 L30 94" stroke="#f2e7cf" stroke-width="10" stroke-linecap="round"/>
+        <path d="M15 77 L24 86 M20 84 L29 93" stroke="#c9a24b" stroke-width="3" stroke-linecap="round"/>
+        <path d="M11 90 L19 98 L11 104 L3 96Z" fill="#ffe9a8" stroke="#7a5a14" stroke-width="2" stroke-linejoin="round" transform="translate(2 -4)"/>
+        <path d="M84 34 l2.4 7 7 2.4-7 2.4-2.4 7-2.4-7-7-2.4 7-2.4Z" fill="#fff3c4"/>
+        <path d="M18 30 l1.8 5.4 5.4 1.8-5.4 1.8L18 44.4l-1.8-5.4-5.4-1.8 5.4-1.8Z" fill="#ffe9a8"/>
+        <circle cx="70" cy="70" r="2.6" fill="#ffd76a"/><circle cx="26" cy="14" r="2.2" fill="#fff3c4"/>`;
+    }
     function weaponSvg(it, skinOpt){
       const skin = skinOpt || weaponSkinOf(st);
-      const tier = it ? itemKind(it) : 0; // 造型永遠是這把武器本身，外觀只能改光效配色
-      const theme = WEAPON_THEME_BY[skin.theme] || WEAPON_THEMES[0];
+      const tier = it ? itemKind(it) : 0; // 造型永遠是這把武器本身，限定外觀也只給該武器本身
+      let theme = WEAPON_THEME_BY[skin.theme] || WEAPON_THEMES[0];
+      if(theme.limited && tier!==theme.weaponKind) theme = WEAPON_THEMES[0]; // 換其他武器不套限定外觀
       const glow = theme.glow || (it ? RAR[it.rar].c : "#b7a888");
       const o='stroke="#241a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
       const blade=`fill="${theme.blade}" ${o}`, gold=`fill="${theme.accent}" ${o}`;
@@ -1078,13 +1111,17 @@ const dungeonGame = {
          <path d="M14 80 L28 94" stroke="${theme.grip}" stroke-width="9" stroke-linecap="round"/><circle cx="12" cy="96" r="5.5" fill="${glow}" ${o}/>`,
       ];
       const rar=it?it.rar:0;
+      if(theme.k==="angelclaw") return `<svg viewBox="0 0 100 100" aria-hidden="true">${angelClawSvg()}</svg>`;
       const spark = theme.k!=="original" ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
       return `<svg viewBox="0 0 100 100" aria-hidden="true">${rarFxBack(rar,glow)}${arts[tier]}${rarFxFront(rar,glow)}${spark}</svg>`;
     }
     function skinGlow(it){ const th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
+      if(th.limited && (!it || itemKind(it)!==th.weaponKind)) return it?RAR[it.rar].c:"#b7a888";
       return th.glow || (it?RAR[it.rar].c:"#b7a888"); }
     function skinName(){ const eq=st.equip.weapon, th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
-      return eq ? `${SLOT_BY.weapon.names[itemKind(eq)]}・${th.n}` : th.n; }
+      if(th.limited && (!eq || itemKind(eq)!==th.weaponKind))
+        return eq ? `${SLOT_BY.weapon.names[itemKind(eq)]}・原本光效` : "原本光效";
+      return eq ? `${SLOT_BY.weapon.names[itemKind(eq)]}・${th.n}${th.limited?"（限定）":""}` : th.n; }
     function weaponHtml(){
       const it=st.equip.weapon;
       const sc=it? (0.94+Math.min(.26,it.ilvl/260)).toFixed(2) : "0.9";
@@ -2635,7 +2672,18 @@ const dungeonGame = {
               <i style="background:${t.glow||(eq?RAR[eq.rar].c:"#cfd3d8")}"></i><b>${t.n}</b>
               ${sk.theme===t.k?'<em>使用中</em>':""}</button>`).join("")}
           </div>
-          <div class="dgSkinSoon"><b>🔒 限定外觀</b><span>敬請期待</span></div>
+          <h4 class="dgH">👑 限定外觀</h4>
+          <div class="dgSkinLimiteds">
+            ${LIMITED_SKINS.map(t=>{ const isDagger=eq&&itemKind(eq)===t.weaponKind, on=sk.theme===t.k&&isDagger;
+              const fake={slot:"weapon",rar:4,ilvl:60,kind:t.weaponKind,base:1,aff:[],id:"skinpreview"};
+              return `<button class="dgSkinLimited${on?" on":""}" data-skinlimited="${t.k}" ${isDagger&&!on?"":"disabled"}>
+                <span class="dgSkinLimitedArt">${weaponSvg(isDagger?eq:fake,{theme:t.k})}</span>
+                <span class="dgSkinLimitedInfo"><b>👑 ${t.n}</b>
+                <small>${SLOT_BY.weapon.names[t.weaponKind]}限定・${t.desc}</small>
+                <em>${on?"使用中":isDagger?"套用限定外觀":"需裝備"+SLOT_BY.weapon.names[t.weaponKind]}</em></span>
+              </button>`; }).join("")}
+          </div>
+          <p class="dgHint">限定外觀只有裝備該武器時顯示，換其他武器自動恢復原本外觀，換回來再顯示。</p>
         </div>`;
       } else if(tab==="task"){
         const questSection=(title,scope,tasks,resetTxt)=>`
@@ -2915,6 +2963,13 @@ const dungeonGame = {
         const theme=b.dataset.skintheme;
         await mutate(cur=>{ if(cur.equip.weapon) cur.weaponSkin={theme}; },
           "裝備武器光效改為「"+WEAPON_THEME_BY[theme].n+"」✨");
+        dgUi("select"); }));
+      el.querySelectorAll("[data-skinlimited]").forEach(b=>b.addEventListener("click",async()=>{
+        const t=WEAPON_THEME_BY[b.dataset.skinlimited];
+        if(!t||!t.limited||!st.equip.weapon||itemKind(st.equip.weapon)!==t.weaponKind) return;
+        await mutate(cur=>{ if(!cur.equip.weapon||itemKind(cur.equip.weapon)!==t.weaponKind) return false;
+          cur.weaponSkin={theme:t.k}; },
+          "限定外觀「"+t.n+"」套用成功 👑");
         dgUi("select"); }));
       el.querySelectorAll("[data-skinreset]").forEach(b=>b.addEventListener("click",async()=>{
         if(!st.equip.weapon) return;

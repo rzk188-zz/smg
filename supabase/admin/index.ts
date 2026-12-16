@@ -352,7 +352,7 @@ const DG_AFFIX: [string, number, string][] = [["atk", .55, "+"], ["hp", 3.2, "+"
 const DG_SKILLS = ["whirl", "flame", "frost", "poison", "thunder", "moon", "meteor", "holy", "shadow", "quake", "tornado", "judge"];
 const DG_TITLES = ["novice", "traveler", "hunter", "collector", "scrapper", "summoner", "trainee", "famous", "supernova", "wanderer", "ghost", "rough", "sturdy", "guide", "persistent", "tamer", "adventurer", "nightmare", "strong", "boss", "lava", "social", "animallover", "veteran", "fallen", "sage", "bloodmoon", "solver", "general", "master", "realman", "dreamer", "demonhunter"];
 const DG_FRAMES = ["basic", "wood", "gold", "leaf", "lava", "ice", "candy", "sakura", "ocean", "shadow", "rose", "angel", "void", "steam", "archer", "mage", "swordsman", "violet", "sunrise", "waterfall", "flame", "mythic"];
-const DG_THEMES = ["original", "sakura", "star", "ocean", "emerald", "flame", "gold", "void"];
+const DG_THEMES = ["original", "sakura", "star", "ocean", "emerald", "flame", "gold", "void", "angelclaw"];
 const dgKey = (uid: string) => "dg:" + String(uid || "").replace(/-/g, "").slice(0, 16);
 const dgNum = (v: unknown, max = 999999999) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
 function dgItemView(it: any) {
