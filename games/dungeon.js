@@ -2459,6 +2459,7 @@ const dungeonGame = {
     let mobsW=[], mobHp=[], rafId=0, lastFrame=0;
     // 每關怪物數量依本關需求（普通關12~40隻、BOSS關只有BOSS一隻）達標就不再出現，殺完不刷新
     let capStage=0, stageSpawnCap=1, stageSpawned=0, stageVisualKills=0, baseStageKills=0, quotaBlocked=false, quotaAdvancing=false, bossRewardPaidStage=0;
+    let quotaStuckSince=0, quotaAdvanceAt=0; // 清關看門狗：達標無怪超過2秒強制進下一關
     const realStageKills=()=>Math.min(stageQuota(st.stage),baseStageKills+stageVisualKills); // 真實擊殺：進關時已殺＋畫面上真的打死的
     const stageRemaining=()=>Math.max(0,stageQuota(st.stage)-Math.min(stageQuota(st.stage),st.stageKills||0));
     function resetMobField(){
@@ -2520,27 +2521,64 @@ const dungeonGame = {
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
     }
     // 本關需求殺完：前往下一關挑戰；下一關打不贏會死亡、從那一關重新挑戰
-    async function quotaDone(){
-      // 選關背景戰鬥不暫停：打完照常進下一關（傳送動畫延後到關閉選關才播，不蓋住選關畫面）
-      if(quotaAdvancing) return; // 其他介面持續戰鬥：打完照常進下一關
-      quotaAdvancing=true; manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
-      const from=st.stage;
-      healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
-      showStageAnim(from,Math.min(STAGE_MAX,from+1),false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
-      if(alive) await mutate(cur=>{ if(cur.stage!==from) return false;
-        if(isBossStage(from) && bossRewardPaidStage!==from){ // BOSS真實打完直接給獎勵（戰鬥結算不再依時間推進）
-          const mult=from===areaOf(from).end?300:120; // BOSS獎勵倍率改回最一開始設定
+    function advanceLocal(from){ // 存檔寫入失敗/不一致時的樂觀進關：畫面先進下一關，背景再補寫存檔，絕不卡原地
+      if(st.stage!==from) return;
+      st.stage=Math.min(STAGE_MAX,from+1);
+      st.stageKills=st.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0;
+      st.maxStage=Math.min(STAGE_MAX,Math.max(st.maxStage||1,st.stage));
+      st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
+      manualStageAt=Date.now();
+    }
+    function quotaMutateFn(from){ // 冪等進關寫入：存檔已更高就同步回來、等於或低於 from 都推進到 from+1（舊版 cur.stage!==from 直接放棄且無人重試＝打完卡原地）
+      return cur=>{ if(cur.stage>from) return; // 已進更高關：回傳 cur 讓本地同步，不倒退
+        if(isBossStage(from) && cur.stage===from && bossRewardPaidStage!==from){ // BOSS真實打完直接給獎勵，只給一次
+          bossRewardPaidStage=from;
+          const mult=from===areaOf(from).end?300:120;
           cur.gold+=Math.round(monGold(effOf(from))*mult);
           cur.exp=(cur.exp||0)+Math.round(monExpStage(from)*(from===areaOf(from).end?75:30));
           while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
           if(cur.lv>=LV_MAX) cur.exp=0;
           cur.tickets=(cur.tickets|0)+2;
         }
-        cur.stage=Math.min(STAGE_MAX,from+1); cur.stageKills=cur.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0; cur.maxStage=Math.min(STAGE_MAX,Math.max(cur.maxStage||1,cur.stage)); // 破3000停在3000
-        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }, null, (stagePick||tab!=="battle")?{soft:true}:undefined);
-      ensureWorld(); // 背景已進下一關就直接出新關的怪，其他介面繼續打
-      if(stagePick) refreshMobDom(); else if(tab!=="battle") paintHudGain();
-      quotaAdvancing=false;
+        cur.stage=Math.min(STAGE_MAX,from+1); cur.stageKills=cur.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0;
+        cur.maxStage=Math.min(STAGE_MAX,Math.max(cur.maxStage||1,cur.stage));
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; };
+    }
+    async function quotaDone(){
+      // 選關背景戰鬥不暫停：打完照常進下一關（傳送動畫延後到關閉選關才播，不蓋住選關畫面）
+      if(quotaAdvancing) return; // 其他介面持續戰鬥：打完照常進下一關
+      quotaAdvancing=true; quotaAdvanceAt=Date.now(); manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
+      const from=st.stage;
+      try{
+        healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
+        showStageAnim(from,Math.min(STAGE_MAX,from+1),false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
+        if(alive) await mutate(quotaMutateFn(from), null, (stagePick||tab!=="battle")?{soft:true}:undefined);
+        if(st.stage===from){ // 寫入失敗/被結算拉回：本地先進關＋背景補寫重試，不卡在 32/32 原地
+          advanceLocal(from);
+          const persist=tries=>mutate(quotaMutateFn(from), null, {soft:true})
+            .then(ns=>{ if((!ns||ns.stage<=from)&&tries>0&&alive) later(()=>persist(tries-1),1500); })
+            .catch(()=>{ if(tries>0&&alive) later(()=>persist(tries-1),1500); });
+          persist(3);
+        }
+        ensureWorld(); // 背景已進下一關就直接出新關的怪，其他介面繼續打
+        if(stagePick) refreshMobDom(); else if(tab!=="battle") paintHudGain();
+      }catch(e){ advanceLocal(from); ensureWorld(); }
+      finally{ quotaAdvancing=false; quotaStuckSince=0; }
+    }
+    // 清關看門狗：擊殺達標且場上無活怪超過2秒，強制進下一關（戰鬥頁/背景戰鬥/選關介面都跑）。
+    // 舊版看門狗只涵蓋 stageSpawnCap===0；中途進關（cap>0）打完後若 quotaDone 寫入失敗或觸發遺失，就永遠卡在達標原地。
+    function quotaWatchdog(){
+      if(!loaded || deadUntil || st.stage>=STAGE_MAX){ quotaStuckSince=0; return; }
+      const met=capStage===st.stage && !mobsW.some(m=>!m.dead) &&
+        (realStageKills()>=stageQuota(st.stage) || stageSpawnCap===0 ||
+         (stageSpawnCap>0 && stageVisualKills>=stageSpawnCap));
+      if(!met){ quotaStuckSince=0; return; }
+      if(!quotaStuckSince) quotaStuckSince=Date.now();
+      if(stageAnim && Date.now()-(stageAnim.at||0)<2500) return; // 傳送動畫播放中先等它播完
+      if(Date.now()-quotaStuckSince<2000) return;
+      quotaStuckSince=0;
+      if(quotaAdvancing){ if(Date.now()-quotaAdvanceAt>5000){ quotaAdvancing=false; quotaDone(); } } // 進關寫入卡死超過5秒：強制重跑
+      else quotaDone();
     }
     function screenPos(wx,wy){ // 世界座標→畫面百分比（依鏡頭位置；尺寸用快取，不每擊讀 layout）
       const D=dom(), w=D.sw||400, h=D.sh||660;
@@ -2557,7 +2595,7 @@ const dungeonGame = {
       ensureWorld();
       // 波次看門狗：本波清完但排程遺失（切頁/同時死亡競態）時自動補下一波，不會剩0隻卡住
       if(!deadUntil && stageSpawnCap>0 && stageVisualKills<stageSpawnCap && !mobsW.some(m=>!m.dead)) scheduleNextWave(700);
-      if(!deadUntil && loaded && stageSpawnCap===0 && capStage===st.stage && !quotaAdvancing && !stageAnim) quotaDone(); // 已達標卻沒進關（切頁錯過觸發）補進下一關
+      quotaWatchdog(); // 達標無怪>2秒強制下一關（含中途進關 cap>0 打完、寫入失敗、切頁錯過觸發）
       // 玩家血條：怪圍上來就扣血、平時慢慢回血；血空死亡，3 秒後滿血復活停在這一關
       { if(!worldLoop._statsAt||ts-worldLoop._statsAt>250){ worldLoop._statsAt=ts; worldLoop._maxHp=statsOf(st).hp; }
         const maxHp=worldLoop._maxHp;
@@ -2773,7 +2811,7 @@ const dungeonGame = {
       if(playerHp==null || playerHp>maxHp) playerHp=maxHp;
       if(deadUntil){ if(now>=deadUntil){ deadUntil=0; playerHp=maxHp; paintHudGain(); } return; }
       if(stageSpawnCap>0 && stageVisualKills<stageSpawnCap && !mobsW.some(m=>!m.dead)) scheduleNextWave(200);
-      if(stageSpawnCap===0 && capStage===st.stage && !quotaAdvancing){ quotaDone(); return; }
+      quotaWatchdog(); if(quotaAdvancing) return; // 其他介面達標無怪>2秒也強制下一關
       let aliveMobs=mobsW.filter(m=>!m.dead);
       if(aliveMobs.length){
         let nearest=null, nd=1e9;
