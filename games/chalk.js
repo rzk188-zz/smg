@@ -3,10 +3,6 @@
 // 還會出現預判、雙發、連發與趴太久時的拋物線粉筆。被打中一支就結束。
 (function(){
 "use strict";
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06"; // 沿用未公開遊戲密碼的 SHA-256，不明文存放
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
-
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect x="5" y="8" width="54" height="38" rx="4" fill="#27594a" stroke="#8a5a33" stroke-width="4"/>
   <path d="M13 20h18M13 29h26M13 38h14" stroke="#e8f3ec" stroke-width="3" stroke-linecap="round" opacity=".85"/>
@@ -404,17 +400,7 @@ App.registerGame({
     self._u = ctx.onState("chalk", st => { s = st; lobby(); });
     (async () => { const cur = await ctx.getState("chalk").catch(() => null); s = cur ? cur.state : null; lobby(); })();
     };
-    // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入（不記住解鎖，公告未發）
-    el.innerHTML = `<div class="dgWrap"><div class="dgLock">
-      <div class="dgLockIcon">🖍️</div><h3>🔒 喵喵粉筆躲避</h3>
-      <p>這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <input id="ckPw" type="password" placeholder="輸入密碼" autocomplete="off">
-      <div class="err" id="ckPwErr"></div><button id="ckPwGo">進教室 🖍️</button></div></div>`;
-    const tryPw = async () => { const v = el.querySelector("#ckPw").value;
-      if(await sha256(v) === LOCK_HASH) boot();
-      else el.querySelector("#ckPwErr").textContent = "密碼不對喔 🐾"; };
-    el.querySelector("#ckPwGo").addEventListener("click", tryPw);
-    el.querySelector("#ckPw").addEventListener("keydown", e => { if(e.key === "Enter") tryPw(); });
+    boot(); // 已公開：直接進大廳，不用密碼
     self._stop = () => { alive = false; stopFn(); };
   },
   unmount(){ document.body.classList.remove("ckOn"); if(this._u) this._u(); if(this._stop) this._stop(); },
