@@ -272,23 +272,25 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
 const fmt = n => Math.floor(n||0).toLocaleString("zh-TW"); // 戰力/血量一律完整數字，不縮成萬/億
 const fmtGold = n => Math.floor(n||0).toLocaleString("zh-TW"); // 金幣一律完整數字，不縮成萬/億
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；技能傷害倍率已整體調低約 35%（B x1.3~1.6、A x1.6~2.3、S x2.7~3.9）；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +12%，上限 10 級）
+// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
-  {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:1.6, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
-  {k:"flame", n:"烈焰爪",   icon:"🔥", g:"B", c:"#ff7a1a", cd:3000, mult:1.4, targets:6,  fx:"fire",    desc:"火焰爪痕，附帶燃燒持續傷害"},
-  {k:"frost", n:"霜凍爪",   icon:"❄️", g:"B", c:"#5ac8fa", cd:3600, mult:1.3, targets:8,  fx:"frost",   desc:"冰晶爆裂，怪群移動變慢"},
-  {k:"poison",n:"毒霧爆",   icon:"☠️", g:"B", c:"#57d977", cd:3200, mult:1.4, targets:8,  fx:"poison",  desc:"毒霧擴散，附帶中毒持續傷害"},
-  {k:"thunder",n:"雷霆爪",  icon:"⚡", g:"A", c:"#ffe14d", cd:3800, mult:2.0, targets:10, fx:"bolt",    desc:"閃電連鎖，跳打 10 隻怪"},
-  {k:"moon",  n:"月牙斬",   icon:"🌙", g:"A", c:"#7ae0ff", cd:3400, mult:2.1, targets:6,  fx:"moon",    desc:"月牙劍氣橫掃前方"},
-  {k:"meteor",n:"星隕擊",   icon:"☄️", g:"A", c:"#ff8ac2", cd:4200, mult:2.3, targets:8,  fx:"meteor",  desc:"流星雨砸落怪群"},
-  {k:"holy",  n:"聖光治癒", icon:"✨", g:"A", c:"#fff3c4", cd:5000, mult:1.6, targets:8,  fx:"holy",    desc:"聖光打怪，同時回復 18% 生命"},
-  {k:"shadow",n:"影分身斬", icon:"🥷", g:"S", c:"#9d6bff", cd:4500, mult:2.9, targets:12, fx:"shadow",  desc:"三個分身同時斬擊 12 隻怪"},
-  {k:"quake", n:"地裂震",   icon:"🌋", g:"S", c:"#ff9a3c", cd:4800, mult:3.0, targets:12, fx:"quake",   desc:"地面裂開震波，怪群被震暈變慢"},
-  {k:"tornado",n:"龍捲風暴",icon:"🌪️", g:"S", c:"#3fd8c8", cd:4600, mult:2.7, targets:14, fx:"tornado", desc:"龍捲風把怪群吸過來絞殺"},
-  {k:"judge", n:"終焉審判", icon:"👑", g:"S", c:"#ff2d55", cd:5500, mult:3.9, targets:16, fx:"judge",   desc:"紅色 X 斬全場，最高傷害"},
+  {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:.70, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
+  {k:"flame", n:"烈焰爪",   icon:"🔥", g:"B", c:"#ff7a1a", cd:3000, mult:.62, targets:6,  fx:"fire",    desc:"火焰爪痕，附帶燃燒持續傷害"},
+  {k:"frost", n:"霜凍爪",   icon:"❄️", g:"B", c:"#5ac8fa", cd:3600, mult:.55, targets:8,  fx:"frost",   desc:"冰晶爆裂，怪群移動變慢"},
+  {k:"poison",n:"毒霧爆",   icon:"☠️", g:"B", c:"#57d977", cd:3200, mult:.62, targets:8,  fx:"poison",  desc:"毒霧擴散，附帶中毒持續傷害"},
+  {k:"thunder",n:"雷霆爪",  icon:"⚡", g:"A", c:"#ffe14d", cd:3800, mult:.88, targets:10, fx:"bolt",    desc:"閃電連鎖，跳打 10 隻怪"},
+  {k:"moon",  n:"月牙斬",   icon:"🌙", g:"A", c:"#7ae0ff", cd:3400, mult:.92, targets:6,  fx:"moon",    desc:"月牙劍氣橫掃前方"},
+  {k:"meteor",n:"星隕擊",   icon:"☄️", g:"A", c:"#ff8ac2", cd:4200, mult:1.00, targets:8,  fx:"meteor",  desc:"流星雨砸落怪群"},
+  {k:"holy",  n:"聖光治癒", icon:"✨", g:"A", c:"#fff3c4", cd:5000, mult:.70, targets:8,  fx:"holy",    desc:"聖光打怪，同時回復 18% 生命"},
+  {k:"shadow",n:"影分身斬", icon:"🥷", g:"S", c:"#9d6bff", cd:4500, mult:1.25, targets:12, fx:"shadow",  desc:"三個分身同時斬擊 12 隻怪"},
+  {k:"quake", n:"地裂震",   icon:"🌋", g:"S", c:"#ff9a3c", cd:4800, mult:1.30, targets:12, fx:"quake",   desc:"地面裂開震波，怪群被震暈變慢"},
+  {k:"tornado",n:"龍捲風暴",icon:"🌪️", g:"S", c:"#3fd8c8", cd:4600, mult:1.15, targets:14, fx:"tornado", desc:"龍捲風把怪群吸過來絞殺"},
+  {k:"judge", n:"終焉審判", icon:"👑", g:"S", c:"#ff2d55", cd:5500, mult:1.65, targets:16, fx:"judge",   desc:"紅色 X 斬全場，最高傷害"},
 ];
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
+const skillMultOf = (sk,lv) => sk.mult*(1+Math.max(0,(lv||1)-1)*.05); // 技能每級 +5%（滿級 +45%），不會越升越秒
+const skillCapOf = sk => sk.g==="S" ? .55 : sk.g==="A" ? .40 : .30; // 單招對同一隻怪上限：B 怪血30%/A40%/S55%，滿血不被一招秒
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
 const skillFragOf = (st,k) => Math.max(0, (st.skillFrag&&st.skillFrag[k])|0);
 const SKILL_SYNTH_COSTS=[0,5,10,18,30,48,75,115,170,250]; const skillSynthCost = lv => lv>=10 ? 0 : SKILL_SYNTH_COSTS[lv]; // 合成碎片越高等越多：Lv1→2要5、2→3要10、3→4要18、4→5要30、5→6要48、6→7要75、7→8要115、8→9要170、9→10要250（滿級共721片）
@@ -1874,7 +1876,8 @@ const dungeonGame = {
         let killedAny=false;
         targets.forEach((m,ti)=>{
           const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
-          const dmg=Math.round(base*(ult?3.2:skill?sk.mult*(1+(skLv-1)*.12):1)*(.7+Math.random()*.7)); // 技能等級每級 +12%
+          let dmg=Math.round(base*(ult?3.2:skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
+          if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*4*skillCapOf(sk)))); // 技能單招上限，滿血怪不被秒
           if(!skill&&!ult) spawnFx("", "dgSlash"+(crit?" crit":""), x, y); // 技能命中改 Canvas 屬性爆發（skillFxCast 內逐隻）
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
@@ -1900,14 +1903,13 @@ const dungeonGame = {
           if(sk.fx==="holy"){ const maxHp=statsOf(st).hp;
             playerHp=Math.min(maxHp,(playerHp==null?maxHp:playerHp)+maxHp*.18);
             spawnFx("💚 +"+fmt(Math.round(maxHp*.18)),"dgDmg heal",50,26); }
-          for(let i=0;i<6;i++) later(()=>spawnFx("-"+fmt(Math.round(base*(.4+Math.random()))),"dgDmg skill small",18+Math.random()*64,16+Math.random()*44),i*70);
           if(sk.fx==="frost"||sk.fx==="quake") mobSlowUntil=Date.now()+(sk.fx==="frost"?2600:2000);
           if(sk.fx==="tornado" && !isBossStage(st.stage)) mobsW.forEach(m=>{ if(m.dead||m.boss)return;
             m.x+=(player.x-m.x)*.45; m.y+=(player.y-m.y)*.45; }); // 吸過來絞殺（BOSS 站定不被吸）
           if(sk.fx==="fire"||sk.fx==="poison") targets.forEach(m=>{ // 燃燒/中毒：兩段持續傷害字
             const mw=mobsW[+m.dataset.i];
             [420,900].forEach((ms,ti)=>later(()=>{ if(mw.dead)return; const pp=screenPos(mw.x,mw.y);
-              spawnFx((sk.fx==="fire"?"🔥":"☠️")+"-"+fmt(Math.round(base*.5)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
+              spawnFx((sk.fx==="fire"?"🔥":"☠️")+"-"+fmt(Math.round(base*.15)),"dgDmg skill small",pp.x,pp.y-9); },ms)); });
           const bar=dom().skillCdI.map(i=>i.parentElement).filter(Boolean); bar.forEach(b=>b.classList.add("firing"));
           later(()=>bar.forEach(b=>b.classList.remove("firing")),700);
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
@@ -1971,7 +1973,8 @@ const dungeonGame = {
       const targets=skill?near.slice(0,sk.targets):near.slice(0,2);
       let killedAny=false;
       targets.forEach(mw=>{
-        const i=mw.slot, dmg=Math.round(base*(skill?sk.mult*(1+(skLv-1)*.12):1)*(.7+Math.random()*.7));
+        const i=mw.slot; let dmg=Math.round(base*(skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
+        if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*4*skillCapOf(sk)))); // 背景戰鬥同上限
         mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage)*4:mobHp[i])-dmg;
         if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
           mw.dead=true; mw.gone=true;
@@ -2167,7 +2170,7 @@ const dungeonGame = {
               frag=skillFragOf(st,sk.k), cost=skillSynthCost(lv);
             return `<div class="dgSkillRow${lv?"":" locked"}" style="--skc:${sk.c}">
               <span class="dgSkillHex">${sk.icon}<i style="background:${gradeC[sk.g]}">${sk.g}</i></span>
-              <div><b>${sk.n}${lv?` Lv.${lv}`:""}</b><small>${sk.desc}・CD ${(sk.cd/1000).toFixed(1)} 秒・傷害 x${(sk.mult*(1+Math.max(0,lv-1)*.12)).toFixed(1)}${lv?`<br>🧩 碎片 ${frag}${lv>=10?"（已滿級）":"／合成需要 "+cost}`:""}</small></div>
+              <div><b>${sk.n}${lv?` Lv.${lv}`:""}</b><small>${sk.desc}・CD ${(sk.cd/1000).toFixed(1)} 秒・傷害 x${skillMultOf(sk,lv||1).toFixed(2)}${lv?`<br>🧩 碎片 ${frag}${lv>=10?"（已滿級）":"／合成需要 "+cost}`:""}</small></div>
               ${lv?`<span class="dgSkillBtns">
                 <button data-equipskill="${sk.k}" ${eq?"disabled":""}>${eq?"使用中":"裝備"}</button>
                 <button class="synth" data-synthskill="${sk.k}" ${lv>=10||frag<cost?"disabled":""}>${lv>=10?"已滿級":"🧩 合成 Lv."+(lv+1)}</button>
