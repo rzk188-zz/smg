@@ -1434,6 +1434,17 @@ const dungeonGame = {
       const wt=el.querySelector("#dgWaveTxt");
       if(wt) wt.textContent=isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${waveNo}波・本波 ${n} 隻`;
     }
+    function refreshMobDom(){ // 選關中背景出新波/進下一關：只更新怪節點，不整頁重繪塔樓（捲動與選中樓層不跳）
+      const bossStage=isBossStage(st.stage);
+      el.querySelectorAll(".dgMob").forEach(node=>{ const i=+node.dataset.i, mw=mobsW[i]; if(!mw)return;
+        node.className="dgMob"+(bossStage?" boss":"")+(mw.dead?" die":"")+(mw.gone?" gone":"");
+        node.style.setProperty("--ms",bossStage?2.15:.95+((i*37)%36)/82);
+        node.innerHTML=(bossStage?'<em class="dgBossTag">👑 BOSS</em>':"")
+          +"<span>"+monsterSvg(st.area+i,Math.floor(i/6))+"</span>"
+          +'<div class="dgMobHp"><i style="width:'+(mobHp[i]==null?100:Math.max(0,mobHp[i]/(stageMonHp(st.stage)*4)*100))+'%"></i></div>';
+      });
+      paintHudGain();
+    }
     function scheduleNextWave(delay){ // 下一波只排一次：同波多隻同時死亡也不能重複排程吃掉後面的波
       if(wavePending || quotaAdvancing || deadUntil) return;
       if(stageVisualKills>=stageSpawnCap || mobsW.some(m=>!m.dead)) return;
@@ -1442,15 +1453,15 @@ const dungeonGame = {
       const epoch=waveEpoch;
       spawnFx(`🌊 第${waveNo+1}波來了！`,"dgSkillTxt",50,16);
       later(()=>{ if(epoch!==waveEpoch) return; wavePending=false;
-        if(stagePick) return; // 選關中不出新波、不重繪（關閉後看門狗會補）
-        if(alive && tab==="battle" && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave(); render(); } }, delay==null?650:delay);
+        if(alive && tab==="battle" && !deadUntil && !mobsW.some(m=>!m.dead)){ spawnWave();
+          if(stagePick) refreshMobDom(); else render(); } }, delay==null?650:delay); // 選關背景戰鬥不暫停：照常出下一波
     }
     function ensureWorld(){
       if(mobsW.length!==MOB_N || capStage!==st.stage) resetMobField();
     }
     // 本關需求殺完：前往下一關挑戰；下一關打不贏會死亡、從那一關重新挑戰
     async function quotaDone(){
-      if(stagePick){ quotaDeferred=true; return; } // 選關期間打完先不進下一關，關閉選關才前往（不跳畫面）
+      // 選關背景戰鬥不暫停：打完照常進下一關（傳送動畫延後到關閉選關才播，不蓋住選關畫面）
       if(quotaAdvancing || tab!=="battle") return;
       quotaAdvancing=true; manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
       const from=st.stage;
@@ -1465,7 +1476,8 @@ const dungeonGame = {
           cur.tickets=(cur.tickets|0)+2;
         }
         cur.stage=from+1; cur.stageKills=0; cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
-        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; });
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }, null, stagePick?{soft:true}:undefined);
+      if(stagePick){ ensureWorld(); refreshMobDom(); } // 背景已進下一關，塔樓不重繪不跳
       quotaAdvancing=false;
     }
     function screenPos(wx,wy){ // 世界座標→畫面百分比（依鏡頭位置）
@@ -1478,7 +1490,7 @@ const dungeonGame = {
       if(!alive || tab!=="battle" || document.hidden) { lastFrame=0; return; }
       const stage=el.querySelector("#dgStage"), world=el.querySelector("#dgWorld");
       if(!stage||!world){ lastFrame=0; return; }
-      if(stagePick){ lastFrame=0; rafId=requestAnimationFrame(worldLoop); return; } // 選關中凍結戰鬥：怪不打、貓不走、不會在選關時進下一階段
+      // 選關背景戰鬥不暫停：貓照常移動、怪照常靠近與扣血，塔樓只是蓋在上面選關
       const dt=Math.min(.05, lastFrame? (ts-lastFrame)/1000 : .016); lastFrame=ts;
       ensureWorld();
       // 波次看門狗：本波清完但排程遺失（切頁/同時死亡競態）時自動補下一波，不會剩0隻卡住
@@ -1501,12 +1513,12 @@ const dungeonGame = {
             if(retreat){ st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
               manualStageAt=Date.now(); }
             st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
-            resetMobField(); render();
+            resetMobField(); if(stagePick) refreshMobDom(); else render();
             spawnFx(retreat?`💀 BOSS太強・退回 ${st.stage}關刷裝備變強再挑戰`
               :`💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
             mutate(cur=>{ if(cur.stage===diedStage){ cur.stage=st.stage; cur.stageKills=0;
               cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }
-              else if(cur.stage===st.stage) cur.stageKills=0; });
+              else if(cur.stage===st.stage) cur.stageKills=0; }, null, stagePick?{soft:true}:undefined);
           }
         }
         const pct=Math.max(0,playerHp/maxHp*100);
@@ -1605,7 +1617,7 @@ const dungeonGame = {
     }
     function startWorldLoop(){ if(!rafId && alive && tab==="battle") rafId=requestAnimationFrame(worldLoop); }
     function doHit(manual){
-      if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim || stagePick) return; // 選關中不自動攻擊
+      if(!alive || tab!=="battle" || document.hidden || deadUntil || stageAnim) return; // 選關背景照常自動攻擊/放技能
       const stage=el.querySelector("#dgStage"), cat=el.querySelector("#dgCatEl");
       const mobs=[...el.querySelectorAll(".dgMob")];
       if(!stage||!cat||!mobs.length) return;
@@ -2031,7 +2043,7 @@ const dungeonGame = {
           <button class="dgWoodBtn" data-close-report="1">領取獎勵</button>
         </div></div>`;
     }
-    function settle(reason){ if(stagePick && reason==="tick") return Promise.resolve(); // 選關中不跑定期結算（關閉後補結算），不進關不跳畫面
+    function settle(reason){ // 選關背景戰鬥不暫停：定期結算照跑，renderSoft 只更新數字不重繪塔樓
       return enqueue(()=>settleRaw(reason)); }
     async function settleRaw(reason){
       if(settling || !loaded) return; settling=true;
