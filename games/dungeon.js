@@ -980,6 +980,61 @@ const dungeonGame = {
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
+    // 裝備稀有度外觀：階級越高越好看——普通樸素、魔法藍光小寶石、稀有金邊星芒、
+    // 傳奇火焰光環＋冠飾、神話極光光環＋星環。武器與防具共用同一套階級語言。
+    const RAR_ART=[
+      {main:"#9aa3ad",light:"#d7dde3",dark:"#5d666f",gem:"#b8c0c8"},
+      {main:"#3f8fd2",light:"#a8dcff",dark:"#245a86",gem:"#54c8ff"},
+      {main:"#d9a92c",light:"#ffe98a",dark:"#8a6414",gem:"#ffd24b"},
+      {main:"#e06a12",light:"#ffc46b",dark:"#7a3406",gem:"#ff8a2a"},
+      {main:"#a855f7",light:"#f0abfc",dark:"#4c1d95",gem:"#22d3ee"},
+    ];
+    function rarFxBack(rar,glow){
+      if(rar<=0) return "";
+      const halo=rar>=2?`<circle cx="50" cy="50" r="${rar>=4?45:41}" fill="none" stroke="${glow}" stroke-width="${rar>=4?3.4:2.2}" opacity="${rar>=4?.85:.5}" stroke-dasharray="${rar>=3?"7 5":"3 6"}"/>`:"";
+      const aura=`<circle cx="50" cy="52" r="${30+rar*4}" fill="${glow}" opacity="${Math.min(.24,.09+rar*.04)}"/>`;
+      const flames=rar>=3?`<path d="M14 82Q6 58 20 44Q20 62 30 70Q24 50 38 36Q40 56 50 64Q60 54 62 34Q76 50 70 70Q82 60 80 42Q94 58 86 82Q68 94 50 94Q32 94 14 82Z" fill="${rar>=4?"#c084fc":"#ff7a26"}" opacity=".28"/>`:"";
+      return aura+flames+halo;
+    }
+    function rarFxFront(rar,glow){
+      if(rar<=0) return "";
+      const star=(x,y,r,c)=>`<path d="M${x} ${y-r} l${r*.32} ${r*.68} ${r*.68} ${r*.32} -${r*.68} ${r*.32} -${r*.32} ${r*.68} -${r*.32} -${r*.68} -${r*.68} -${r*.32} ${r*.68} -${r*.32}Z" fill="${c}"/>`;
+      let out=star(84,18,rar>=3?9:6,glow);
+      if(rar>=2) out+=star(15,26,6,"#fff3c4")+star(88,72,5,glow);
+      if(rar>=3) out+=star(18,78,7,"#ffe9c4")+`<path d="M34 8l6 8 10-11 10 11 6-8-3 14H37Z" fill="#ffd24b" stroke="#241a12" stroke-width="2.4" stroke-linejoin="round"/>`;
+      if(rar>=4) out+=star(50,10,8,"#5eead4")+star(8,52,5,"#f0abfc")+star(93,46,6,"#22d3ee")
+        +`<circle cx="50" cy="50" r="47" fill="none" stroke="#5eead4" stroke-width="1.6" opacity=".65" stroke-dasharray="2 7"/>`;
+      return out;
+    }
+    // 非武器裝備圖示（原創 SVG，取代 emoji）：同部位同造型，稀有度換材質色、寶石與裝飾
+    function equipSvg(it){
+      const rar=it?it.rar:0, a=RAR_ART[rar], glow=RAR[rar].c;
+      const o='stroke="#241a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+      const gem=(x,y,r)=>rar>=1?`<path d="M${x} ${y-r} L${x+r*.8} ${y} L${x} ${y+r} L${x-r*.8} ${y}Z" fill="${a.gem}" ${o}/><circle cx="${x-r*.25}" cy="${y-r*.3}" r="${r*.22}" fill="#fff" opacity=".9"/>`:"";
+      const trim=rar>=2?` stroke="${a.light}" stroke-width="2.4"`:"";
+      const arts={
+        helm:`<path d="M22 66Q20 30 50 18Q80 30 78 66L86 76H14Z" fill="${a.main}" ${o}/>
+          <path d="M50 18Q62 34 62 66H38Q38 34 50 18Z" fill="${a.light}" opacity=".55"/>
+          <path d="M14 76h72l-4 10H18Z" fill="${a.dark}" ${o}/><path d="M28 66h44" ${trim||'stroke="#241a12" stroke-width="2"'}/>
+          ${rar>=2?`<path d="M50 18Q44 4 30 4Q44 12 44 24Z" fill="${a.gem}" ${o}/><path d="M50 18Q56 4 70 4Q56 12 56 24Z" fill="${a.light}" ${o}/>`:""}${gem(50,52,rar>=3?10:7)}`,
+        armor:`<path d="M32 16h36l14 14-10 12v42H28V42L18 30Z" fill="${a.main}" ${o}/>
+          <path d="M50 16v68M28 44h44M32 62h36" stroke="${a.dark}" stroke-width="3" fill="none"/>
+          <path d="M36 24h28l8 9-6 7H34l-6-7Z" fill="${a.light}" opacity=".6"/>
+          ${rar>=2?`<path d="M18 30l14-14 6 10-12 12Z" fill="${a.light}" ${o}/><path d="M82 30L68 16l-6 10 12 12Z" fill="${a.light}" ${o}/>`:""}${gem(50,54,rar>=3?11:8)}`,
+        boots:`<path d="M28 14h20v42l24 14v14H28Z" fill="${a.main}" ${o}/><path d="M58 14h18v34l16 12v10H58Z" fill="${a.dark}" ${o}/>
+          <path d="M28 70h44v14H24v-8Z" fill="${a.dark}" ${o}/><path d="M30 28h16M30 40h16" stroke="${a.light}" stroke-width="3.4" stroke-linecap="round"/>
+          ${rar>=2?`<path d="M24 14h28l-4 10H28Z" fill="${a.light}" ${o}/>`:""}${gem(38,58,6)}`,
+        ring:`<circle cx="50" cy="62" r="27" fill="none" stroke="${a.main}" stroke-width="11"/>
+          <circle cx="50" cy="62" r="27" fill="none" stroke="${a.light}" stroke-width="3.4" stroke-dasharray="10 14" opacity=".85"/>
+          <path d="M38 40h24l-5-12H43Z" fill="${a.dark}" ${o}/>${gem(50,24,rar>=3?15:11)}
+          ${rar>=2?`<circle cx="27" cy="76" r="4.5" fill="${a.gem}" ${o}/><circle cx="73" cy="76" r="4.5" fill="${a.gem}" ${o}/>`:""}`,
+        amulet:`<path d="M22 8Q50 52 78 8" fill="none" stroke="${a.dark}" stroke-width="4" stroke-dasharray="1 7" stroke-linecap="round"/>
+          <path d="M50 38l20 14-8 34H38l-8-34Z" fill="${a.main}" ${o}/>
+          <path d="M50 46l12 9-5 23H43l-5-23Z" fill="${a.light}" opacity=".55"/>${gem(50,64,rar>=3?12:9)}
+          ${rar>=2?`<circle cx="31" cy="56" r="4" fill="${a.gem}" ${o}/><circle cx="69" cy="56" r="4" fill="${a.gem}" ${o}/>`:""}`,
+      };
+      return `<svg viewBox="0 0 100 100" aria-hidden="true">${rarFxBack(rar,glow)}${arts[it.slot]||arts.armor}${rarFxFront(rar,glow)}</svg>`;
+    }
     function weaponSvg(it, skinOpt){
       const skin = skinOpt || weaponSkinOf(st);
       const tier = it ? itemKind(it) : 0; // 造型永遠是這把武器本身，外觀只能改光效配色
@@ -1022,8 +1077,9 @@ const dungeonGame = {
          <path d="M16 66 L38 88" stroke="${glow}" stroke-width="7" stroke-linecap="round"/>
          <path d="M14 80 L28 94" stroke="${theme.grip}" stroke-width="9" stroke-linecap="round"/><circle cx="12" cy="96" r="5.5" fill="${glow}" ${o}/>`,
       ];
-      const spark = (theme.k!=="original" || (it&&it.rar>=3)) ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
-      return `<svg viewBox="0 0 100 100" aria-hidden="true">${arts[tier]}${spark}</svg>`;
+      const rar=it?it.rar:0;
+      const spark = theme.k!=="original" ? `<path d="M88 62 l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="${glow}"/><circle cx="16" cy="30" r="3" fill="${glow}"/>` : "";
+      return `<svg viewBox="0 0 100 100" aria-hidden="true">${rarFxBack(rar,glow)}${arts[tier]}${rarFxFront(rar,glow)}${spark}</svg>`;
     }
     function skinGlow(it){ const th=WEAPON_THEME_BY[weaponSkinOf(st).theme];
       return th.glow || (it?RAR[it.rar].c:"#b7a888"); }
@@ -1036,14 +1092,16 @@ const dungeonGame = {
       return `<span class="dgWeapon shiny${it&&it.rar===4&&weaponSkinOf(st).theme==="original"?" mythic":""}" style="--wgc:${skinGlow(it)};--wsc:${sc}" title="${esc(label)}">${weaponSvg(it)}</span>`;
     }
     // 裝備圖示與貓手上武器同一渲染：武器一律用 weaponSvg(it)（同種類/稀有度光暈/星芒），
-    // 裝備頁看到的那把跟貓手上拿的一模一樣；其他部位維持 emoji 圖示
+    // 裝備頁看到的那把跟貓手上拿的一模一樣；其他部位用 equipSvg，稀有度越高裝飾越華麗
     function itemIconHtml(it, cls){
-      if(it && it.slot==="weapon"){
+      if(!it) return `<span class="${cls}">${SLOT_BY.weapon.icon}</span>`;
+      const rc=` rar${it.rar}${it.rar>=2?" shiny":""}${it.rar===4?" mythic":""}`;
+      if(it.slot==="weapon"){
         const worn = st.equip.weapon && st.equip.weapon.id===it.id; // 穿著中的武器圖示跟貓手上同一外觀；背包/圖鑑顯示實際造型
-        if(worn) return `<span class="${cls} weapon shiny${it.rar===4&&weaponSkinOf(st).theme==="original"?" mythic":""}" style="--wgc:${skinGlow(it)}" title="${esc(itemName(it))} Lv.${it.ilvl}（外觀：${esc(skinName())}）">${weaponSvg(it)}</span>`;
-        return `<span class="${cls} weapon${it.rar>=3?" shiny":""}${it.rar===4?" mythic":""}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{theme:"original"})}</span>`;
+        if(worn) return `<span class="${cls} weapon dgRarIcon${rc}" style="--wgc:${skinGlow(it)}" title="${esc(itemName(it))} Lv.${it.ilvl}（外觀：${esc(skinName())}）">${weaponSvg(it)}</span>`;
+        return `<span class="${cls} weapon dgRarIcon${rc}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${weaponSvg(it,{theme:"original"})}</span>`;
       }
-      return `<span class="${cls}">${SLOT_BY[it?it.slot:"weapon"].icon}</span>`;
+      return `<span class="${cls} dgRarIcon${rc}" style="--wgc:${RAR[it.rar].c}" title="${esc(itemName(it))} Lv.${it.ilvl}">${equipSvg(it)}</span>`;
     }
     const timers=new Set(); const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t); if(alive)f();},ms); timers.add(t);};
     const ivs=new Set(); const every=(f,ms)=>{const t=setInterval(()=>{if(alive)f();},ms); ivs.add(t);};
@@ -2617,7 +2675,7 @@ const dungeonGame = {
             <div class="dgDexGrid">${equipCards.map(c=>{const on=c.on;
               const fake={slot:c.sl.k,rar:c.rar,ilvl:Math.max(1,c.tier*12),kind:c.tier,base:1,aff:[],id:"dex"};
               return `<div class="dgDexCard equip rar${c.rar}${on?"":" locked"}" style="--dgc:${on?RAR[c.rar].c:"#8a7a68"}">
-              ${on?(c.sl.k==="weapon"?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">${c.sl.icon}</span>`):`<span class="dgDexIcon">❔</span>`}
+              ${on?itemIconHtml(fake,"dgDexWeapon"):`<span class="dgDexIcon">❔</span>`}
               <b>${on?(PREFIX[c.rar]?PREFIX[c.rar]+"・":"")+c.n:"？？？"}</b><small>${c.sl.n}・<span class="${on&&c.rar===4?"dgMythicTxt":""}" style="color:${on?RAR[c.rar].c:"#8a7a68"};font-weight:900">${RAR[c.rar].n}</span>${on?"":"・還沒撿過"}</small></div>`;}).join("")}</div>`:""}
           ${dexFilter==="all"||dexFilter==="area"?`<h4 class="dgH">🗼 區域圖鑑</h4><div class="dgDexAreas">
             ${areaCards.map(a=>{const on=(st.maxStage||st.stage)>=a.start, cur=areaOf(st.stage).idx===a.idx;

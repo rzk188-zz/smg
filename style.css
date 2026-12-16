@@ -7665,3 +7665,23 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
   .dgHudCurr span{min-width:68px;font-size:11px}
   .dgStagePillC{top:150px;font-size:11.5px}
 }
+
+/* 喵喵地牢：裝備稀有度外觀分階（越高越好看）普通樸素→魔法藍光→稀有金邊→傳奇火焰→神話極光 */
+.dgRarIcon{display:inline-block;flex:none;line-height:0;width:46px;height:46px}
+.dgRarIcon svg{width:100%;height:100%;display:block}
+.dgWornIcon.dgRarIcon{width:52px;height:52px}
+.dgItem.compact .dgRarIcon{width:34px;height:34px}
+.dgDexWeapon.dgRarIcon{display:block;width:56px;height:56px;margin:0 auto}
+.dgRarIcon.rar0{filter:saturate(.55) brightness(.92) drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.dgRarIcon.rar1{filter:drop-shadow(0 0 6px rgba(84,200,255,.75)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.dgRarIcon.rar2{filter:drop-shadow(0 0 8px rgba(255,210,75,.85)) drop-shadow(0 0 16px rgba(242,210,75,.45)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.dgRarIcon.rar3{filter:drop-shadow(0 0 10px rgba(255,138,42,.95)) drop-shadow(0 0 22px rgba(255,90,20,.55)) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.dgRarIcon.rar4{animation:dgMythicHue 2.8s linear infinite}
+.dgItem.rar0,.dgWorn.rar0,.dgDexCard.equip.rar0:not(.locked){background:linear-gradient(160deg,#23202a,#17141f);border-color:#5d666f;box-shadow:none}
+.dgItem.rar1,.dgWorn.rar1,.dgDexCard.equip.rar1:not(.locked){background:linear-gradient(160deg,#16283e,#101826 65%,#0d1b2e);border-color:#5aa9e6;box-shadow:0 0 10px rgba(84,200,255,.35),inset 0 0 14px rgba(84,200,255,.10)}
+.dgItem.rar2,.dgWorn.rar2,.dgDexCard.equip.rar2:not(.locked){background:linear-gradient(160deg,#3a2f10,#211a0c 60%,#2e2408);border:1.5px solid #f2d24b;box-shadow:0 0 13px rgba(242,210,75,.45),inset 0 0 16px rgba(255,210,75,.13)}
+.dgItem.rar3,.dgWorn.rar3,.dgDexCard.equip.rar3:not(.locked){background:linear-gradient(160deg,#40200c,#241108 55%,#38160a);border:1.5px solid #ff8a2a;box-shadow:0 0 16px rgba(255,138,42,.55),0 0 30px rgba(255,80,20,.25),inset 0 0 18px rgba(255,120,40,.16)}
+.dgItem.rar2 .dgItemMain b,.dgWorn.rar2 b{text-shadow:0 0 8px rgba(242,210,75,.75)}
+.dgItem.rar3 .dgItemMain b,.dgWorn.rar3 b{text-shadow:0 0 10px rgba(255,138,42,.9),0 1px 2px #000}
+.dgItem.rar1 .dgItemMain b,.dgWorn.rar1 b{text-shadow:0 0 7px rgba(84,200,255,.65)}
+@media (prefers-reduced-motion:reduce){.dgRarIcon.rar4{animation:none}}
