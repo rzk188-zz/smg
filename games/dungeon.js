@@ -615,12 +615,9 @@ const dungeonGame = {
       if(!alive) return;
       const now=Date.now(); if(now-lastKillSfx<110) return; lastKillSfx=now;
       try{
-        if(!skillCast){
-          SFX.boom&&SFX.boom(!!big);
-          SFX.tone&&SFX.tone(big?220:300,.16,{to:55,vol:.42,type:"sawtooth",lp:900});
-          SFX.tone&&SFX.tone(1200,.05,{to:500,vol:.14,type:"square",lp:2600,delay:.02});
-        }
-        SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },skillCast?180:70);
+        // 普攻擊殺不再疊通用 boom：以前每隻怪死都同一聲爆炸＋金幣，把武器專屬聲完全蓋掉，
+        // 玩家聽到的永遠是同一聲。普攻只留延後的金幣聲，武器聲先聽清楚。
+        SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },skillCast?180:260);
       }catch(e){}
     }
     // 每種武器專屬普攻音效（合成）：新手木劍＋六種武器各有完全不同的起手/飛行/命中聲，
@@ -630,40 +627,38 @@ const dungeonGame = {
       if(!alive) return;
       const now=Date.now(); if(now-lastSwingSfx<130) return; lastSwingSfx=now;
       const it=st.equip.weapon, kind=it?itemKind(it):-1;
-      const p=it?1+it.rar*.035:1; // 普通→神話音高 +0~14%，同武器仍聽得出是同一把
-      const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f*p,d,o||{}); }catch(e){} };
+      // 每種武器用完全不同的「節奏＋音高走向＋長度」當簽名，音量拉高到一聽就分得出來，
+      // 不再是幾聲差不多的破風。稀有度不改音高（免得同武器聽起來變別把）。
+      const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f,d,o||{}); }catch(e){} };
       try{
         switch(kind){
-          case 0: // 短爪刃：短促雙段金屬爪擊（唰—鏘）
-            T(2600,.09,{to:720,vol:.20,type:"sawtooth",lp:7200});
-            T(3400,.07,{to:1100,vol:.13,type:"square",lp:8200,delay:.055});
-            T(1180,.10,{to:620,vol:.12,type:"triangle",lp:4200,delay:.09}); break;
-          case 1: // 獵手弓：弓弦彈響→箭矢呼嘯→遠處命中
-            T(196,.16,{to:392,vol:.24,type:"triangle",lp:1800});
-            T(880,.07,{to:1760,vol:.10,type:"square",lp:3600,delay:.015});
-            T(1500,.24,{to:2900,vol:.10,type:"sine",lp:7600,delay:.05});
-            T(720,.06,{to:240,vol:.16,type:"square",lp:2200,delay:.24}); break;
-          case 2: // 星塵法杖：星星琶音＋魔法鈴，不做刀劍破風
-            [1568,2093,2637,3136].forEach((f,i)=>T(f,.24,{vol:.15-i*.018,type:"sine",lp:8600,delay:i*.055}));
-            T(784,.30,{to:1568,vol:.10,type:"triangle",lp:5200,delay:.04}); break;
-          case 3: // 月牙鐮：寬幅低沉大弧破風＋月光泛音
-            T(980,.38,{to:180,vol:.24,type:"sawtooth",lp:3000});
-            T(490,.34,{to:130,vol:.18,type:"triangle",lp:1600,delay:.025});
-            T(2349,.28,{to:1175,vol:.09,type:"sine",lp:8000,delay:.16}); break;
-          case 4: // 雷霆錘：先舉錘電流滋滋，落地重擊＋雷裂
-            [0,.045,.09].forEach((d,i)=>T(3000-i*650,.055,{to:950,vol:.11,type:"square",lp:7600,delay:d}));
-            T(150,.34,{to:42,vol:.42,type:"sine",delay:.13});
-            T(620,.16,{to:110,vol:.26,type:"sawtooth",lp:1200,delay:.13});
-            T(2500,.10,{to:700,vol:.12,type:"square",lp:7000,delay:.16}); break;
-          case 5: // 影爪匕首：三下極快暗影切聲，低頻收尾
-            [0,.065,.13].forEach((d,i)=>T(3100-i*420,.075,{to:520-i*90,vol:.16,type:"sawtooth",lp:6400,delay:d}));
-            T(260,.16,{to:90,vol:.16,type:"triangle",lp:900,delay:.17}); break;
-          default: // 新手木劍：木頭敲擊＋鈍鈍的木質揮動
-            T(430,.13,{to:170,vol:.24,type:"triangle",lp:1100});
-            T(190,.09,{to:95,vol:.22,type:"square",lp:650,delay:.045});
-            T(760,.06,{to:420,vol:.07,type:"triangle",lp:1800,delay:.02}); break;
+          case 0: // 短爪刃：三下極快高音金屬爪擊，唰唰唰往下掉
+            [0,.07,.14].forEach((d,i)=>T(3800-i*700,.08,{to:900-i*150,vol:.34,type:"sawtooth",lp:9000,delay:d}));
+            T(1900,.12,{to:700,vol:.22,type:"square",lp:6000,delay:.21}); break;
+          case 1: // 獵手弓：低沉弓弦彈響 → 箭矢呼嘯往上飛 → 遠處咚一聲命中（最長、最慢）
+            T(140,.22,{to:280,vol:.42,type:"triangle",lp:1200});
+            T(600,.34,{to:2400,vol:.26,type:"sine",lp:8000,delay:.06});
+            T(320,.10,{to:110,vol:.36,type:"square",lp:1500,delay:.42}); break;
+          case 2: // 星塵法杖：五顆星星鈴鐺往上爬，完全沒有刀劍聲
+            [1047,1319,1568,2093,2637].forEach((f,i)=>T(f,.34,{vol:.30,type:"sine",lp:9000,delay:i*.08}));
+            T(523,.45,{to:1047,vol:.16,type:"triangle",lp:4000}); break;
+          case 3: // 月牙鐮：一道又低又長的大弧破風，慢慢掃過去
+            T(520,.55,{to:70,vol:.44,type:"sawtooth",lp:2200});
+            T(260,.55,{to:55,vol:.34,type:"triangle",lp:1000,delay:.03});
+            T(1760,.30,{to:880,vol:.12,type:"sine",lp:8000,delay:.25}); break;
+          case 4: // 雷霆錘：電流滋滋三下 → 落地大重擊（最低、最重）
+            [0,.06,.12].forEach((d,i)=>T(3600-i*800,.06,{to:1100,vol:.26,type:"square",lp:9000,delay:d}));
+            T(110,.50,{to:32,vol:.85,type:"sine",delay:.20});
+            T(480,.22,{to:70,vol:.42,type:"sawtooth",lp:1000,delay:.20});
+            T(2800,.14,{to:600,vol:.20,type:"square",lp:8000,delay:.24}); break;
+          case 5: // 影爪匕首：四下超快暗影連刺，低頻收尾（最密）
+            [0,.055,.11,.165].forEach((d,i)=>T(2400-i*250,.06,{to:420,vol:.30,type:"sawtooth",lp:7000,delay:d}));
+            T(190,.22,{to:60,vol:.30,type:"triangle",lp:700,delay:.23}); break;
+          default: // 新手木劍：兩下木頭敲擊，鈍鈍的
+            T(360,.14,{to:140,vol:.44,type:"triangle",lp:900});
+            T(300,.16,{to:110,vol:.40,type:"square",lp:600,delay:.13}); break;
         }
-        if(crit) T(4200,.13,{to:2100,vol:.07,type:"sine",lp:9000,delay:.08});
+        if(crit) T(4600,.16,{to:2300,vol:.14,type:"sine",lp:10000,delay:.10});
       }catch(e){}
     }
     // 每招技能依屬性不同音效（合成）：旋風/火/冰/毒/雷/月/星/聖光/影/地裂/龍捲/審判各有音色
