@@ -2550,10 +2550,8 @@ input,textarea,[contenteditable]{user-select:text;-webkit-user-select:text}
 .gsPad button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}.gsPad button.ok{background:var(--pink);color:var(--onPink);font-size:18px}
 .gsBtns{display:flex;gap:8px;justify-content:center}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-body:not(.admin) #nav [data-go=home]{display:none!important} /* 主頁在遊戲左側；後台只給負責人（後台｜主頁｜遊戲｜聊天｜設定） */
+/* 底部固定四顆：主頁｜遊戲｜聊天｜設定（後台入口在設定裡，只有負責人看得到） */
 #nav button{white-space:nowrap}
-body.admin #nav button{font-size:12.5px;gap:3px;padding:5px 2px}
-body.admin #nav .ni svg{width:19px;height:19px}
 .admGamesTip{font-size:13px;line-height:1.6}
 .waitWarn{margin-top:4px;font-size:13px;line-height:1.6;color:#b3264a}.waitWarn b{font-weight:400;text-decoration:underline}
 body[data-theme="night"] .waitWarn{color:#ff9db2}
