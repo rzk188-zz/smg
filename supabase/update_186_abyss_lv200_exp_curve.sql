@@ -199,7 +199,7 @@ begin
                     when r < .18 + v_luck*.002 + .45 + v_luck*.0045 + 9 then 2
                     when r < .18 + v_luck*.002 + .45 + v_luck*.0045 + 34 then 1 else 0 end;
       v_slot := slots[1 + floor(random()*6)::int];
-      v_ilvl := greatest(1, least(230, v_lv + floor(random()*5)::int - 2 + v_stage/100));
+      v_ilvl := greatest(1, v_lv - floor(random()*3)::int); -- 掉落裝備等級 lv-2~lv，不超過玩家等級
       v_kind := case when v_slot='weapon' then floor(random()*6)::int else least(5, v_ilvl/12) end; -- 武器種類無等級限制
       v_base := greatest(1, round((case when v_slot='weapon'
           then 4 + power(v_ilvl,1.32)*1.9 else 8 + power(v_ilvl,1.30)*3.4 end)

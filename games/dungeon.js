@@ -556,7 +556,7 @@ function rollItem(st, rng){
   const r = rng()*100, legendP = .45 + luck*.0045, setP = .18 + luck*.002; // B中度農裝備：神話0.18%/傳奇0.45%（舊0.35%/0.8%）
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0; // 稀有9%/魔法25%
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
-  const ilvl = Math.max(1, Math.min(230, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100))); // 裝備等級跟角色等級走+深入加成，上限230（Lv200+3000關）
+  const ilvl = Math.max(1, st.lv - Math.floor(rng()*3)); // 掉落裝備等級照玩家等級掉：lv-2～lv，不掉比玩家更高等的（已有高於玩家等級的裝備不回收）
   const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
