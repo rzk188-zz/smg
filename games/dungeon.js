@@ -47,6 +47,36 @@ function weaponSkinOf(st){
   // 舊存檔可能有 form（把裝備武器換成其他造型）；現在一律忽略，只保留光效配色
   return { theme: WEAPON_THEME_BY[raw.theme] ? raw.theme : "original" };
 }
+// 個人資訊：左上頭像點開編輯稱號＋頭像框；暱稱只顯示、不在地牢裡改
+const PROFILE_TITLES = [
+  {k:"novice", n:"新手獵手", icon:"🐾", c:"#cfd3d8", req:"預設稱號", ok:()=>true},
+  {k:"tower10", n:"塔樓挑戰者", icon:"🗼", c:"#5aa9e6", req:"最高關卡 10", ok:st=>(st.maxStage||st.stage||1)>=10},
+  {k:"tower20", n:"塔樓征服者", icon:"👑", c:"#f2d24b", req:"最高關卡 20", ok:st=>(st.maxStage||st.stage||1)>=20},
+  {k:"lv10", n:"小有名氣", icon:"⭐", c:"#8fd0c9", req:"等級 Lv.10", ok:st=>(st.lv||1)>=10},
+  {k:"lv20", n:"地牢老手", icon:"🕯️", c:"#c77dff", req:"等級 Lv.20", ok:st=>(st.lv||1)>=20},
+  {k:"lv30", n:"暗影獵手", icon:"🌙", c:"#9d6bff", req:"等級 Lv.30", ok:st=>(st.lv||1)>=30},
+  {k:"lv40", n:"傳奇獵手", icon:"🔥", c:"#ff8a2a", req:"等級 Lv.40", ok:st=>(st.lv||1)>=40},
+  {k:"lv50", n:"神話獵手", icon:"✨", c:"#e879f9", req:"等級 Lv.50", ok:st=>(st.lv||1)>=50},
+  {k:"lv60", n:"命運終焉者", icon:"💀", c:"#ff4d6d", req:"等級 Lv.60", ok:st=>(st.lv||1)>=60},
+  {k:"kill1000", n:"千怪斬", icon:"⚔️", c:"#ffb020", req:"累計擊殺 1,000", ok:st=>(st.kills||0)>=1000},
+  {k:"kill10000", n:"萬怪斬", icon:"🩸", c:"#ff3355", req:"累計擊殺 10,000", ok:st=>(st.kills||0)>=10000},
+  {k:"salvage100", n:"分解大師", icon:"🧹", c:"#2ee6a8", req:"累計分解 100 件", ok:st=>(st.salvage||0)>=100},
+  {k:"summon100", n:"技能召喚師", icon:"🔮", c:"#38c8f0", req:"累計召喚 100 次", ok:st=>(st.summons||0)>=100},
+];
+const PROFILE_TITLE_BY = Object.fromEntries(PROFILE_TITLES.map(t=>[t.k,t]));
+const AVATAR_FRAMES = [
+  {k:"gold", n:"黃金框", req:"預設頭像框", ok:()=>true},
+  {k:"wood", n:"原木框", req:"預設頭像框", ok:()=>true},
+  {k:"sakura", n:"櫻花框", req:"最高關卡 20", ok:st=>(st.maxStage||st.stage||1)>=20},
+  {k:"ocean", n:"海洋框", req:"等級 Lv.20", ok:st=>(st.lv||1)>=20},
+  {k:"violet", n:"星空紫框", req:"等級 Lv.30", ok:st=>(st.lv||1)>=30},
+  {k:"flame", n:"熾焰框", req:"最高關卡 50", ok:st=>(st.maxStage||st.stage||1)>=50},
+  {k:"mythic", n:"神話極光框", req:"等級 Lv.40", ok:st=>(st.lv||1)>=40},
+  {k:"void", n:"虛空框", req:"累計擊殺 10,000", ok:st=>(st.kills||0)>=10000},
+];
+const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
+function profileTitleOf(st){ const t=PROFILE_TITLE_BY[st&&st.profileTitle]; return t&&t.ok(st||{}) ? t : PROFILE_TITLES[0]; }
+function avatarFrameOf(st){ const f=AVATAR_FRAME_BY[st&&st.avatarFrame]; return f&&f.ok(st||{}) ? f : AVATAR_FRAMES[0]; }
 // 詞綴表：[key, 名稱, 每 ilvl 基礎值, 顯示格式]；數值隨裝備等級放大
 const AFFIX = [
   ["atk","攻擊",.55,"+"],["hp","生命",3.2,"+"],["crit","暴擊率",.045,"%"],["critd","暴擊傷害",.16,"%"],
@@ -324,6 +354,8 @@ function norm(st){
   // 卡關修復：被舊版預設丟到 20 關 BOSS 的新玩家（等級低、擊殺少，不可能真的打到 20 關）送回第 1 關
   if(stage0===20 && maxStage0===20 && (st.lv|0)<=3 && (st.kills|0)<100){ stage0=1; maxStage0=1; }
   return { v:7, train, skills, skillFrag, dex, weaponSkin:weaponSkinOf(st),
+    profileTitle: PROFILE_TITLE_BY[st.profileTitle] ? st.profileTitle : "novice",
+    avatarFrame: AVATAR_FRAME_BY[st.avatarFrame] ? st.avatarFrame : "gold",
     skillEq: skills[st.skillEq] ? st.skillEq : "whirl",
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
@@ -528,7 +560,7 @@ const dungeonGame = {
     let localKills=0, monIdx=0, lastReport=null;
     let equipFilter="all", equipSort="power", equipStronger=false;
     let trainMult=1, trainStageView=0, summonResult=null, summoning=false, pendGold=0, pendExp=0, pendKills=0, trainUpPopup=0; // 即時收益：結算前先依擊殺速度顯示，結算後校正歸零 // 0=自動停在目前可練的最高階段
-    let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
+    let stagePick=false, pickArea=0, pickStage=0, dexFilter="all", stageAnim=null, lastAnimStage=0, profileOpen=false; // 塔樓選關介面：點關卡牌開啟、點樓層選關、關卡移動前往
     let towerScrollTop=null, towerCenterNext=false, pendingStageAnim=null, quotaDeferred=false; // 選關期間：保留塔樓捲動、進關/傳送延後到關閉選關才播，畫面不跳
     // 單人遊玩：進度分開不共用（每人自己的 dungeon:uid），不要雙人/多人一起同關
     // 存檔 key 必須 <=40 字（cas_state 限制）：舊版 "dungeon:"+完整uid=44字，每次寫入都被資料庫拒絕（bad_game），
@@ -1043,7 +1075,31 @@ const dungeonGame = {
       paintHudGain(); } // 金幣/經驗/擊殺只在真實打死怪時增加（doHit），不用估算亂數
     // 背景結算/同步不要整頁重繪洗掉玩家正在看的裝備/任務/召喚頁（捲動位置和點擊都會被打斷）：
     // 狩獵頁照常重繪；其他頁玩家 4 秒內有操作就只更新數字，閒置才整頁更新（任務進度照樣會跳）
-    function renderSoft(){ if(stagePick){ paintHudGain(); return; } // 選關中背景結算/同步不整頁重繪，塔樓不跳
+    function profileHtml(){
+      const s=statsOf(st), title=profileTitleOf(st), frame=avatarFrameOf(st);
+      const titleBtns=PROFILE_TITLES.map(t=>{ const ok=t.ok(st), on=title.k===t.k;
+        return `<button type="button" class="dgProfileOpt${on?" on":""}${ok?"":" lock"}" data-profile-title="${t.k}" ${ok?"":"disabled"} style="--pc:${t.c}"><span>${t.icon} ${esc(t.n)}</span><small>${on?"使用中":ok?"點選使用":"🔒 "+esc(t.req)}</small></button>`; }).join("");
+      const frameBtns=AVATAR_FRAMES.map(f=>{ const ok=f.ok(st), on=frame.k===f.k;
+        return `<button type="button" class="dgProfileFrameOpt${on?" on":""}${ok?"":" lock"}" data-profile-frame="${f.k}" ${ok?"":"disabled"}><span class="dgProfileFramePrev frame-${f.k}">${myFace()}</span><b>${esc(f.n)}</b><small>${on?"使用中":ok?"點選使用":"🔒 "+esc(f.req)}</small></button>`; }).join("");
+      return `<div class="dgProfileMask" data-profile-mask role="dialog" aria-label="個人資訊">
+        <div class="dgProfileCard">
+          <button type="button" class="dgProfileClose" data-profile-close aria-label="關閉">✕</button>
+          <div class="dgProfileHead">
+            <span class="dgProfileAvatar frame-${frame.k}">${myFace()}</span>
+            <div class="dgProfileName"><small>個人資訊</small><b>${esc(myName())}</b>
+              <span class="dgProfileTitle" style="--pc:${title.c}">${title.icon} ${esc(title.n)}</span></div>
+          </div>
+          <div class="dgProfileStats">
+            <span><small>等級</small><b>Lv.${st.lv}</b></span>
+            <span><small>戰力</small><b>${fmt(s.power)}</b></span>
+            <span><small>最高關卡</small><b>${st.maxStage||st.stage} 關</b></span>
+            <span><small>累計擊殺</small><b>${fmt(st.kills||0)}</b></span>
+          </div>
+          <h4>🏷️ 稱號</h4><div class="dgProfileGrid titles">${titleBtns}</div>
+          <h4>🖼️ 頭像框</h4><div class="dgProfileGrid frames">${frameBtns}</div>
+        </div></div>`;
+    }
+    function renderSoft(){ if(stagePick||profileOpen){ paintHudGain(); return; } // 選關中背景結算/同步不整頁重繪，塔樓不跳
       if(tab==="battle"||lastReport||Date.now()-lastInteract>4000) render(); else paintHudGain(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
@@ -1788,8 +1844,8 @@ const dungeonGame = {
             <div class="dgFighter dgCatEl center" id="dgCatEl" style="left:${player.x}px;top:${player.y}px;--dgface:${player.face}"><div class="dgCatRig"><span class="dgCatSprite">${myFace()}</span>${weaponHtml()}</div><div class="dgPlayerHp" id="dgPlayerHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div><small>${esc(myName())}・Lv.${st.lv}</small>${st.equip.weapon?`<em class="dgWeaponTag${st.equip.weapon.rar===4?" mythic":""}" style="color:${RAR[st.equip.weapon.rar].c}">🗡️ ${esc(itemName(st.equip.weapon))} Lv.${st.equip.weapon.ilvl}</em>`:""}</div>
           </div>
           <div class="dgHudTop">
-            <div class="dgHudMe"><span class="dgHudFace">${myFace()}</span>
-              <div><b>${esc(myName())}</b><small id="dgHudExpTxt"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
+            <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-profile-open aria-label="個人資訊">${myFace()}</button>
+              <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">${profileTitleOf(st).icon} ${esc(profileTitleOf(st).n)}</span><small id="dgHudExpTxt"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
               <div class="dgHudExp"><i id="dgHudExpBar" style="width:${dispLvExp().lv<LV_MAX?Math.min(100,dispLvExp().exp/expNeed(dispLvExp().lv)*100):100}%"></i></div>
               <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="width:${playerHp==null?100:Math.max(0,playerHp/s.hp*100)}%"></i></div>
@@ -1800,7 +1856,7 @@ const dungeonGame = {
           <div class="dgWaveTxt" id="dgWaveTxt">${isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${Math.max(1,waveNo)}波・剩 ${mobsW.filter(m=>!m.dead).length} 隻`}</div>
           ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
-          ${stagePick?stagePickHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
+          ${stagePick?stagePickHtml():""}${profileOpen?profileHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
           <div class="dgSkillBar hex"><button class="dgSkillSlot" data-skill="0" style="--skc:${curSkill().c}" aria-label="${curSkill().n}"><span>${curSkill().icon}</span><i></i><em class="dgCdTxt"></em></button></div>
           <div class="dgAutoRow"><button type="button" class="dgSkillBtn" data-skill="0" aria-label="施放${curSkill().n}">${curSkill().icon} ${curSkill().n}</button></div>
         </div>
@@ -2155,6 +2211,21 @@ const dungeonGame = {
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
           settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
+      const profileOpenBtn=el.querySelector("[data-profile-open]");
+      if(profileOpenBtn){ profileOpenBtn.addEventListener("pointerdown",e=>e.stopPropagation());
+        profileOpenBtn.addEventListener("click",e=>{ e.stopPropagation(); profileOpen=true; SFX.tap&&SFX.tap(); render(); }); }
+      const profileMask=el.querySelector("[data-profile-mask]");
+      if(profileMask){ profileMask.addEventListener("pointerdown",e=>e.stopPropagation());
+        profileMask.addEventListener("click",e=>{ if(e.target===profileMask){ profileOpen=false; render(); } }); }
+      el.querySelectorAll("[data-profile-close]").forEach(b=>b.addEventListener("click",()=>{ profileOpen=false; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-profile-title]").forEach(b=>b.addEventListener("click",async()=>{
+        const t=PROFILE_TITLE_BY[b.dataset.profileTitle]; if(!t||!t.ok(st)) return;
+        await mutate(cur=>{ if(!t.ok(cur)) return false; cur.profileTitle=t.k; },`稱號換成「${t.n}」🏷️`);
+        SFX.select&&SFX.select(); }));
+      el.querySelectorAll("[data-profile-frame]").forEach(b=>b.addEventListener("click",async()=>{
+        const f=AVATAR_FRAME_BY[b.dataset.profileFrame]; if(!f||!f.ok(st)) return;
+        await mutate(cur=>{ if(!f.ok(cur)) return false; cur.avatarFrame=f.k; },`頭像框換成「${f.n}」🖼️`);
+        SFX.select&&SFX.select(); }));
       el.querySelectorAll("[data-skintheme]").forEach(b=>b.addEventListener("click",async()=>{
         if(!st.equip.weapon) return;
         const theme=b.dataset.skintheme;
