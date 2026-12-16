@@ -710,10 +710,10 @@ const dungeonGame = {
       if(st.kills%150===0){ st.tickets=(st.tickets|0)+1; realDelta.tickets++; }
       if(!realFlushTimer) realFlushTimer=setTimeout(()=>{ realFlushTimer=null; flushReal(); },1500);
     }
-    function flushReal(){
+    function flushReal(raw){ // raw=true 時直接寫不排隊：結算本身已在寫入佇列裡，再排隊會死鎖卡死所有進關寫入
       if(!realDelta.kills) return Promise.resolve();
       const d=realDelta; realDelta={kills:0,gold:0,exp:0,tickets:0}; realInFlight={kills:d.kills,exp:d.exp};
-      return mutate(cur=>{ cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
+      return (raw?mutateRaw:mutate)(cur=>{ cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
         cur.exp=(cur.exp||0)+d.exp;
         while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
         if(cur.lv>=LV_MAX) cur.exp=0; }, null, {soft:true}).then(r=>{ realInFlight={kills:0,exp:0}; return r; })
@@ -721,8 +721,14 @@ const dungeonGame = {
         realDelta.kills+=d.kills; realDelta.gold+=d.gold; realDelta.exp+=d.exp; realDelta.tickets+=d.tickets; });
     }
     // 等級/經驗/擊殺不倒退守衛：任何伺服器回傳/同步狀態總經驗比本地低，一律保留本地（取 max）
+    let stageFloor=0, stageDropUntil=0; // 關卡只進不退守衛：同步/寫入/結算把關卡拉回舊值一律擋下（打完又被拉回＝無法下一關真因）
+    const allowStageDrop=to=>{ stageFloor=to; stageDropUntil=Date.now()+30000; }; // 手動選關/BOSS退關才准降
     function guardLvExp(ns){
       if(!ns) return ns;
+      if(ns.stage<stageFloor && Date.now()>stageDropUntil){ ns.stage=stageFloor; ns.stageKills=0;
+        ns.zone=effOf(ns.stage); ns.area=areaOf(ns.stage).idx; guardRestored=true; }
+      if(ns.stage>stageFloor) stageFloor=ns.stage;
+      ns.maxStage=Math.max(ns.maxStage||1, stageFloor);
       if(totalExpOf(ns.lv,ns.exp) < totalExpOf(st.lv,st.exp)){ ns.lv=st.lv; ns.exp=st.exp; guardRestored=true; }
       if((ns.kills|0) < (st.kills|0)){ ns.kills=st.kills; guardRestored=true; }
       return ns;
@@ -738,6 +744,9 @@ const dungeonGame = {
       }
       const floorKills=(st.kills|0)-realDelta.kills-realInFlight.kills;
       if((cur.kills|0) < floorKills) cur.kills=floorKills;
+      if(cur.stage<stageFloor && Date.now()>stageDropUntil){ cur.stage=stageFloor; cur.stageKills=0;
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }
+      cur.maxStage=Math.max(cur.maxStage||1, stageFloor);
     }
     function onRealKill(x,y){
       if(killsSinceDrop==null) killsSinceDrop=st.dropPity|0;
@@ -2549,11 +2558,12 @@ const dungeonGame = {
       // 選關背景戰鬥不暫停：打完照常進下一關（傳送動畫延後到關閉選關才播，不蓋住選關畫面）
       if(quotaAdvancing) return; // 其他介面持續戰鬥：打完照常進下一關
       quotaAdvancing=true; quotaAdvanceAt=Date.now(); manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
-      const from=st.stage;
+      const from=st.stage; stageFloor=Math.max(stageFloor,Math.min(STAGE_MAX,from+1)); // 達標必進下一關：先立下限，任何同步都拉不回
       try{
         healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
         showStageAnim(from,Math.min(STAGE_MAX,from+1),false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
-        if(alive) await mutate(quotaMutateFn(from), null, (stagePick||tab!=="battle")?{soft:true}:undefined);
+        if(alive) await Promise.race([mutate(quotaMutateFn(from), null, (stagePick||tab!=="battle")?{soft:true}:undefined),
+          new Promise(r=>setTimeout(r,3000))]); // 寫入逾時不等了：先本地進關，背景補寫
         if(st.stage===from){ // 寫入失敗/被結算拉回：本地先進關＋背景補寫重試，不卡在 32/32 原地
           advanceLocal(from);
           const persist=tries=>mutate(quotaMutateFn(from), null, {soft:true})
@@ -2614,7 +2624,7 @@ const dungeonGame = {
           if(playerHp<=0){ playerHp=0; deadUntil=nowMs+3000;
             // 死亡：普通關從失敗的這一關重新挑戰；BOSS 打不過退回上一關刷裝備變強再挑戰（最高關卡保留）
             const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
-            if(retreat){ st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
+            if(retreat){ allowStageDrop(diedStage-1); st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
               manualStageAt=Date.now(); }
             st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
             resetMobField(); if(stagePick) refreshMobDom(); else render();
@@ -2834,7 +2844,7 @@ const dungeonGame = {
       playerHp=Math.min(maxHp, playerHp+maxHp*(nearN>0?COMBAT_REGEN:REGEN)*dt);
       if(playerHp<=0){ playerHp=0; deadUntil=now+3000;
         const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
-        if(retreat){ st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx; manualStageAt=now; }
+        if(retreat){ allowStageDrop(diedStage-1); st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx; manualStageAt=now; }
         st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
         resetMobField(); paintHudGain();
         mutate(cur=>{ if(cur.stage===diedStage){ cur.stage=st.stage; cur.stageKills=0;
@@ -3226,7 +3236,7 @@ const dungeonGame = {
       return enqueue(()=>settleRaw(reason)); }
     async function settleRaw(reason){
       if(settling || !loaded) return; settling=true;
-      await flushReal(); // 真實擊殺先入帳，結算只處理離線時間，不重複給線上收益
+      await flushReal(true); // 真實擊殺先入帳（raw 直接寫，避免佇列內再排隊死鎖），結算只處理離線時間，不重複給線上收益
       const prevStage=st.stage;
       if(reason==="tick"){ // 線上即時入帳已處理收益；tick 不再跑時間結算（避免舊伺服器夾等級/重複給/推進 lastSettle 吃掉離線）
         settling=false; renderSoft(); return; }
@@ -3318,7 +3328,7 @@ const dungeonGame = {
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ dgUi("coin"); }
         }
         // 擊殺數同步真實：戰鬥中短結算不准依時間估算推進關卡（舊版伺服器結算也擋下），打完由 quotaDone 直接下一關
-        if(done && done.sec<60 && !quotaAdvancing && Date.now()-manualStageAt>20000){
+        if(done && done.sec<60 && !quotaAdvancing && Date.now()-manualStageAt>20000 && prevStage>=stageFloor){
           const real=realStageKills();
           if(st.stage!==prevStage || (st.stageKills||0)!==real){
             if(done.bosses>0) bossRewardPaidStage=prevStage; // 伺服器已給BOSS獎勵，真實打完不再重複給
@@ -3471,7 +3481,7 @@ const dungeonGame = {
       const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; dgUi("select");
         const dest=Math.max(1,Math.min(ownCap(),target)); // 未解鎖不能去高關
         if(target>dest) ctx.toast(`🔒 ${target} 關還沒解鎖，只能到 ${dest} 關`);
-        manualStageAt=Date.now();
+        manualStageAt=Date.now(); allowStageDrop(dest);
         if(dest!==st.stage) showStageAnim(st.stage,dest,true); // 動畫照播，移動立刻寫入（排隊不被結算洗掉）
         await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
           cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
