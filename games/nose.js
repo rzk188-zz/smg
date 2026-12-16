@@ -21,11 +21,11 @@ const GUESTS = [
   { id:"exec", name:"專務", skin:0xd99e73, hair:0x777777, nose:1.05, lip:0xa85f52, desc:"粉刺又長又頑固" },
 ];
 const TOOLS = [
-  { id:"stick", icon:"🥄", name:"粉刺棒", hint:"在粉刺下方長壓，圓圈在手指上方對準毛孔" },
-  { id:"wipe", icon:"🧻", name:"濕紙巾", hint:"在擠出的粉刺下方長壓，濕紙巾在手指上方擦掉它" },
-  { id:"patch", icon:"🩹", name:"粉刺貼", hint:"在想貼的位置下方長壓，粉刺貼在手指上方貼上" },
-  { id:"scraper", icon:"🔪", name:"刮板", hint:"在粉刺下方長壓，刮板在手指上方刮出粉刺" },
-  { id:"vacuum", icon:"🌀", name:"吸引器", hint:"在粉刺下方長壓，吸引器在手指上方吸出粉刺" },
+  { id:"stick", icon:"🥄", name:"粉刺棒", hint:"長壓拖動，圓圈在手指上方，一次擠好幾根" },
+  { id:"wipe", icon:"🧻", name:"濕紙巾", hint:"長壓拖動，濕紙巾在手指上方，一次擦掉好幾根" },
+  { id:"patch", icon:"🩹", name:"粉刺貼", hint:"長壓拖到想貼的位置，粉刺貼在手指上方貼上" },
+  { id:"scraper", icon:"🔪", name:"刮板", hint:"長壓拖動，刮板在手指上方，一次鏟起好幾根" },
+  { id:"vacuum", icon:"🌀", name:"吸引器", hint:"長壓拖動，吸引器在手指上方，一次吸好幾根" },
 ];
 
 App.registerGame({
@@ -288,6 +288,10 @@ App.registerGame({
         if(via==="vacuum"){ p.state="done"; p.worm.visible=false; extracted++;
           longest=Math.max(longest,p.lenMm); cup++;
           hint.textContent = cup>=5 ? "吸引器杯子滿了，先清理杯子！" : `吸出來了！${p.lenMm.toFixed(1)}mm`; }
+        if(via==="scraper"){ // 刮板直接鏟起清掉，不用再用濕紙巾擦
+          p.state="done"; p.worm.visible=false; extracted++;
+          longest=Math.max(longest,p.lenMm);
+          hint.textContent=`鏟起來了！${p.lenMm.toFixed(1)}mm，繼續拖動鏟其他粉刺`; }
         hud();
       }
       function breakPore(p){
@@ -318,7 +322,7 @@ App.registerGame({
 
       const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
       const pointers = new Map();
-      let active=null, dragStart=null, lastPt=null, pinchD=0, holding=false, holdT=0, holdSndT=0, moved=0;
+      let active=new Set(), dragStart=null, lastPt=null, lastAim=null, pinchD=0, holding=false, holdT=0, holdSndT=0, moved=0;
       const cv = renderer.domElement;
       cv.style.touchAction="none"; cv.style.webkitTouchCallout="none"; cv.style.userSelect="none";
       cv.addEventListener("contextmenu",e=>e.preventDefault());
@@ -344,6 +348,18 @@ App.registerGame({
           if(d<bestD){bestD=d;best=p;} });
         return best;
       }
+      // 長壓拖動：瞄準圈內最近的幾根一起處理，不固定鎖在單一一根
+      const TOOL_RADIUS={stick:62,wipe:82,scraper:88,vacuum:72};
+      function pickMany(e){
+        const {r,a}=setPtr(e), want=tool==="wipe"?"out":"in", radius=TOOL_RADIUS[tool]||64, found=[];
+        pores.forEach(p=>{ if(p.state!==want)return;
+          const w=face.localToWorld(p.pos.clone()).project(camera);
+          if(w.z>1)return;
+          const sx=r.left+(w.x+1)/2*r.width, sy=r.top+(1-w.y)/2*r.height;
+          const d=Math.hypot(sx-a.x,sy-a.y);
+          if(d<=radius) found.push({p,d}); });
+        return found.sort((x,y)=>x.d-y.d).slice(0,tool==="scraper"?8:6).map(x=>x.p);
+      }
       function facePoint(e){
         setPtr(e);
         ray.setFromCamera(ptr,camera);
@@ -360,7 +376,6 @@ App.registerGame({
       }
       function moveTool(e){
         if(rotateMode||phase!=="play"){ toolG.visible=false; return; }
-        if(holding&&active&&tool!=="wipe"){ placeToolAtPore(active); return; }
         const h=facePoint(e);
         if(!h){ toolG.visible=false; return; }
         toolG.visible=true;
@@ -368,12 +383,34 @@ App.registerGame({
         toolG.position.copy(h.point).addScaledVector(n,.16);
         toolG.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
       }
+      // 像刮板一樣：長壓拖過去，沿路圈內的粉刺一起被帶出來，不用停在原地等
+      function applyProgress(targets, amount){
+        let popped=0;
+        targets.forEach(p=>{
+          if(p.state!=="in")return;
+          p.progress=Math.min(1,p.progress+amount);
+          p.redness=Math.min(1,p.redness+amount*.45);
+          p.worm.visible=p.progress>.02;
+          p.worm.scale.y=Math.max(.01,p.progress*(.12+p.lenMm*.045));
+          if(p.progress>=1){
+            if(tool==="vacuum"&&cup>=5){ p.progress=.99; return; }
+            popOut(p,tool); popped++;
+          }
+        });
+        if(popped>1) hint.textContent=tool==="vacuum"
+          ? `一次吸出 ${popped} 根！繼續拖動吸其他粉刺`
+          : tool==="scraper" ? `一次鏟起 ${popped} 根！繼續拖動鏟其他粉刺`
+          : `一次擠出 ${popped} 根！繼續拖動清其他粉刺，用濕紙巾擦掉`;
+        else if(popped===1&&tool==="scraper") hint.textContent="鏟起來了！繼續拖動鏟其他粉刺";
+        else if(popped===1&&tool!=="vacuum") hint.textContent="擠出來了！繼續拖動清其他粉刺，或用濕紙巾擦掉";
+        return popped;
+      }
       cv.addEventListener("pointerdown",e=>{
         if(phase!=="play")return; e.preventDefault(); audio();
         try{cv.setPointerCapture(e.pointerId);}catch(err){}
         pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
         if(pointers.size===2){ const a=[...pointers.values()];
-          pinchD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); active=null; holding=false; patchAim=null; return; }
+          pinchD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); active.clear(); holding=false; patchAim=null; lastAim=null; return; }
         dragStart={x:e.clientX,y:e.clientY}; lastPt={x:e.clientX,y:e.clientY}; moved=0; holdT=0; holdSndT=0;
         moveTool(e);
         if(rotateMode) return;
@@ -386,19 +423,18 @@ App.registerGame({
           patchAim={ local:face.worldToLocal(h.point.clone()), t:0 };
           hint.textContent="長壓中…粉刺貼在手指上方，別放開就會貼上"; return;
         }
-        if(!p){ hint.textContent=tool==="wipe"
-          ? "把手指放在擠出的粉刺下方長壓，濕紙巾會在手指上方擦掉它"
-          : "把手指放在粉刺下方長壓，工具會在手指上方對準它"; return; }
-        active=p; holding=true;
-        placeToolAtPore(p);
-        const holdHint={ stick:"長壓中…看圓圈裡的粉刺慢慢擠出來，別放開",
-          wipe:"長壓中…濕紙巾在手指上方擦掉粉刺",
-          scraper:"長壓中…刮板在手指上方慢慢刮出粉刺，別放開",
-          vacuum:"長壓中…吸引器在手指上方吸出粉刺，別放開" };
+        // 按下就開始長壓，可直接拖動掃過一片；圈內幾根同時處理，不固定在第一根
+        holding=true; lastAim={clientX:e.clientX,clientY:e.clientY};
+        const targets=pickMany(e); active=new Set(targets);
+        const holdHint={ stick:"長壓拖動中…圓圈裡好幾根一起擠出來",
+          wipe:"長壓拖動中…濕紙巾一次擦掉好幾根",
+          scraper:"長壓拖動中…刮板沿路一次鏟起好幾根",
+          vacuum:"長壓拖動中…吸引器一次吸好幾根" };
         if(holdHint[tool]) hint.textContent=holdHint[tool];
-        if(tool==="wipe"&&p.state==="out") wipePore(p);
-        else if(tool==="vacuum"&&cup>=5){ hint.textContent="杯子滿了，先按「清理杯子」"; holding=false; active=null; }
-        else if(p.state==="in") snd(tool==="vacuum"?"vac":tool==="scraper"?"scrape":"squeeze",p.progress);
+        if(tool==="wipe"&&targets.length){ targets.forEach(wipePore);
+          if(targets.length>1) hint.textContent=`一次擦掉 ${targets.length} 根！繼續拖動擦其他粉刺`; }
+        else if(tool==="vacuum"&&cup>=5) hint.textContent="杯子滿了，先按「清理杯子」";
+        else if(targets.length) snd(tool==="vacuum"?"vac":tool==="scraper"?"scrape":"squeeze",Math.max(...targets.map(x=>x.progress)));
       });
       cv.addEventListener("pointermove",e=>{
         if(phase!=="play")return;
@@ -407,6 +443,7 @@ App.registerGame({
           const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
           if(pinchD) camZ=Math.max(4.2,Math.min(10.5,camZ*pinchD/Math.max(20,d)));
           pinchD=d; return; }
+        if(holding) lastAim={clientX:e.clientX,clientY:e.clientY};
         moveTool(e);
         if(tool==="patch"&&patchAim&&holding){
           const h=facePoint(e); if(h) patchAim.local=face.worldToLocal(h.point.clone());
@@ -419,19 +456,24 @@ App.registerGame({
           face.rotation.x=Math.max(-.5,Math.min(.55,face.rotation.x+dy*.006));
           return;
         }
-        if(tool==="scraper"||tool==="wipe"){
-          const p=pick(e);
-          if(p&&tool==="wipe"&&p.state==="out") wipePore(p);
-          if(p&&tool==="scraper"&&p.state==="in"&&!(holding&&active===p)){
-            p.progress+=.34; p.worm.visible=true; p.worm.scale.y=Math.max(.02,p.progress*(.12+p.lenMm*.045));
-            if(p.progress>=1) popOut(p,"scraper");
+        if(holding&&(tool==="stick"||tool==="scraper"||tool==="vacuum")&&!(tool==="vacuum"&&cup>=5)){
+          const dist=Math.hypot(dx,dy);
+          if(dist>0){
+            const targets=pickMany(e); active=new Set(targets);
+            const perPx={stick:.012,scraper:.03,vacuum:.014}[tool]||.012;
+            if(targets.length) applyProgress(targets,dist*perPx);
           }
+        }
+        if(holding&&tool==="wipe"){
+          const targets=pickMany(e); active=new Set(targets);
+          if(targets.length){ targets.forEach(wipePore);
+            hint.textContent=targets.length>1?`一次擦掉 ${targets.length} 根！繼續拖動擦其他粉刺`:"擦掉了！繼續拖動擦其他粉刺"; }
         }
       });
       const endPtr=e=>{
         pointers.delete(e.pointerId);
         if(patchAim){ patchAim=null; hint.textContent="要長壓一下，粉刺貼才會在手指上方貼上喔"; }
-        active=null; holding=false; dragStart=null; lastPt=null; toolG.scale.setScalar(1);
+        active.clear(); holding=false; dragStart=null; lastPt=null; lastAim=null; toolG.scale.setScalar(1);
       };
       cv.addEventListener("pointerup",endPtr); cv.addEventListener("pointercancel",endPtr);
       cv.addEventListener("wheel",e=>{ e.preventDefault();
@@ -520,20 +562,17 @@ App.registerGame({
             hint.textContent="粉刺貼貼好了，等它乾…";
           }
         }
-        if(holding&&active&&active.state==="in"&&phase==="play"){
+        if(holding&&lastAim&&phase==="play"&&(tool==="stick"||tool==="scraper"||tool==="vacuum")){
           holdT+=dt; holdSndT+=dt;
-          if(holdSndT>=(tool==="vacuum"?.35:tool==="scraper"?.24:.3)){ holdSndT=0;
-            snd(tool==="vacuum"?"vac":tool==="scraper"?"scrape":"squeeze",active.progress); }
-          const speed={vacuum:.75,scraper:.7,stick:.6}[tool]||.6;
-          placeToolAtPore(active); toolG.scale.setScalar(1-active.progress*.18);
-          active.progress=Math.min(1,active.progress+dt*speed*(guest.id==="new"?.9:1));
-          active.redness=Math.min(1,active.redness+dt*(tool==="scraper"?.35:.28));
-          active.worm.visible=active.progress>.02;
-          active.worm.scale.y=Math.max(.01,active.progress*(.12+active.lenMm*.045));
-          if(active.progress>=1){
-            popOut(active,tool);
-            active=null; holding=false; toolG.scale.setScalar(1);
-          }
+          // 每幀依目前拖動位置重新找圈內粉刺：拖到哪清到哪，擠完不放開也能繼續掃下一片
+          const targets=(tool==="vacuum"&&cup>=5)?[]:pickMany(lastAim);
+          active=new Set(targets);
+          const maxProg=targets.length?Math.max(...targets.map(p=>p.progress)):0;
+          if(targets.length&&holdSndT>=(tool==="vacuum"?.35:tool==="scraper"?.24:.3)){ holdSndT=0;
+            snd(tool==="vacuum"?"vac":tool==="scraper"?"scrape":"squeeze",maxProg); }
+          const speed=({vacuum:.9,scraper:1.15,stick:.75}[tool]||.75)*(targets.length>1?.9:1);
+          toolG.scale.setScalar(1-maxProg*.18);
+          applyProgress(targets,dt*speed*(guest.id==="new"?.9:1));
         }
         if(patchBusy){ patchBusy.t+=dt;
           patchBusy.disc.material.color.setHSL(.09,.45,.88-patchBusy.t*.07);
@@ -546,7 +585,7 @@ App.registerGame({
             hud();
           } }
         pores.forEach(p=>{ if(p.redness>0){ p.red.material.opacity=p.redness*.4;
-          if(!(holding&&active===p)) p.redness=Math.max(0,p.redness-dt*.05); } });
+          if(!(holding&&active.has(p))) p.redness=Math.max(0,p.redness-dt*.05); } });
         renderer.render(scene,camera);
         raf=requestAnimationFrame(tick);
       };
