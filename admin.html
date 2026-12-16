@@ -671,7 +671,7 @@ async function loadDungeonDetail(uid, box) {
   box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">
     <b class="small">⚔️ ${esc(d.member.name || "")} 的喵喵深淵${d.dungeon ? "" : "（還沒進過喵喵深淵，下面設定後會直接幫他建好存檔）"}</b>
     <div class="row" style="margin-top:6px">
-      ${num("lv","⭐ 等級（1-100）",70)}${num("exp","經驗")}${num("gold","🪙 金幣",120)}${num("tickets","🎟️ 召喚券",80)}
+      ${num("lv","⭐ 等級（1-200）",70)}${num("exp","經驗")}${num("gold","🪙 金幣",120)}${num("tickets","🎟️ 召喚券",80)}
     </div>
     <div class="row" style="margin-top:6px">
       ${num("stage","目前關卡（1-3000）",80)}${num("maxStage","最高關卡（1-3000）",80)}${num("stageKills","本關擊殺",80)}${num("kills","累計擊殺",110)}

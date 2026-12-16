@@ -7781,3 +7781,6 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 .elEndBox{background:#171a21;color:#e8e2d4;border-color:#4a505c}
 .elEndBox .k{color:#9aa2ae}
 .elLobby .tsBest>div{background:#23262f;border-color:#4a505c;color:#e8e2d4}.elLobby .tsBest b{color:#ffd9a0}.elLobby .tsBest em{color:#9aa2ae}.elLobby .skIntro b{color:#ffb59a}
+
+/* 深淵 HUD 金錢/經驗可點看完整數字（數字改萬/億縮寫） */
+#dgHudGold,#dgHudExpTxt{pointer-events:auto;cursor:pointer}

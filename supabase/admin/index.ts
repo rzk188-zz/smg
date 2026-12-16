@@ -372,7 +372,7 @@ function dungeonView(st0: any) {
   const skills: Record<string, number> = {}, skillFrag: Record<string, number> = {};
   for (const k of DG_SKILLS) { skills[k] = Math.min(10, dgNum(st.skills?.[k], 10)); skillFrag[k] = dgNum(st.skillFrag?.[k], 9999); }
   return {
-    lv: Math.min(100, Math.max(1, dgNum(st.lv, 100) || 1)), exp: dgNum(st.exp),
+    lv: Math.min(200, Math.max(1, dgNum(st.lv, 200) || 1)), exp: dgNum(st.exp),
     gold: dgNum(st.gold), tickets: dgNum(st.tickets, 999999),
     stage: Math.min(3000, Math.max(1, dgNum(st.stage) || 1)), maxStage: Math.min(3000, Math.max(1, dgNum(st.maxStage) || dgNum(st.stage) || 1)),
     stageKills: dgNum(st.stageKills), kills: dgNum(st.kills), loot: dgNum(st.loot),
@@ -900,7 +900,7 @@ Deno.serve(async (req) => {
       if (!m) return json({ error: "not_found" }, 404);
       const cur: any = row?.state && typeof row.state === "object" ? { ...row.state } : { v: 7, tickets: 10, skills: { whirl: 1 }, skillEq: "whirl" };
       const setNum = (k: string, max = 999999999) => { if (body[k] !== undefined) cur[k] = dgNum(body[k], max); };
-      if (body.lv !== undefined) cur.lv = Math.min(100, Math.max(1, dgNum(body.lv, 100) || 1));
+      if (body.lv !== undefined) cur.lv = Math.min(200, Math.max(1, dgNum(body.lv, 200) || 1));
       setNum("exp"); setNum("gold"); setNum("tickets", 999999); setNum("stageKills");
       setNum("kills"); setNum("loot"); setNum("salvage"); setNum("summons"); setNum("trainCount");
       if (body.summonPity !== undefined) cur.summonPity = Math.min(99, dgNum(body.summonPity, 99));
@@ -937,7 +937,7 @@ Deno.serve(async (req) => {
         const g = body.giveItem;
         const slot = DG_SLOTS.includes(g.slot) ? g.slot : "weapon";
         const rar = Math.max(0, Math.min(4, Math.floor(+g.rar || 0)));
-        const ilvl = Math.max(1, Math.min(999, dgNum(g.ilvl, 999) || dgNum(cur.lv, 100) || 1));
+        const ilvl = Math.max(1, Math.min(999, dgNum(g.ilvl, 999) || dgNum(cur.lv, 200) || 1));
         const kind = Math.max(0, Math.min(5, Math.floor(+g.kind || 0)));
         cur.inv = Array.isArray(cur.inv) ? cur.inv : [];
         if (cur.inv.length >= 60) return json({ error: "inv_full" }, 400);

@@ -6,7 +6,7 @@
 // 2026-12-16 已公開：密碼鎖移除，點進來直接開始（公告草稿待負責人批准才發布）。
 (function(){
 
-const LV_MAX = 100;                // 滿級 100（舊60），打怪經驗升級；已滿60老玩家經驗保留直接繼續升
+const LV_MAX = 200;                // 滿級 200（舊100），打怪經驗升級；已滿100老玩家經驗保留直接繼續升
 const STAGE_MAX = 3000;            // 關卡上限 3000，破完停在3000不無限輪迴
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
 const INV_MAX = 90;                // 背包上限 90（舊60常滿，掉落被默默分解像沒掉；伺服器 SQL185 同步）
@@ -89,6 +89,7 @@ const PROFILE_TITLES = [
   ["demonhunter","惡魔獵人","mythic","lv",60,"atk"],["abysswalker","深淵行者","mythic","stage",1000,"atk"],
   ["voidlord","虛空君王","mythic","stage",2000,"hp"],["worldend","世界盡頭的","mythic","stage",3000,"atk"],
   ["ascendant","昇華者","mythic","lv",80,"hp"],["centurion","百級傳說","mythic","lv",100,"atk"],
+  ["transcendent","超凡入聖","mythic","lv",150,"hp"],["bicentennial","二百級神話","mythic","lv",200,"atk"],
 ].map(([k,n,rar,m,need,eff])=>({k,n,rar,m,need,eff,c:TITLE_RAR_BY[rar].c,pct:TITLE_RAR_BY[rar].pct,
   req:`${TITLE_METRIC_N[m]} ${need.toLocaleString()}`, ok:st=>titleMetric(st||{},m)>=need}));
 const PROFILE_TITLE_BY = Object.fromEntries(PROFILE_TITLES.map(t=>[t.k,t]));
@@ -246,8 +247,16 @@ const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
 const bossHpMult = stage => stage===areaOf(stage).end ? 12 : 10; // B中度農裝備：BOSS血普通10倍、區尾12倍（舊8/10）
 const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
-const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : Math.min(LV_MAX,60+Math.floor((stage-720)/57)); // 建議等級延伸：720關Lv60、3000關Lv100
-const expNeed = lv => lv>=LV_MAX ? Infinity : Math.round(60*Math.pow(lv,1.6)*(lv>60?Math.pow(1.17,lv-60):1)); // Lv60後經驗曲線加陡，約2000-3000關滿100
+const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : Math.min(188,80+Math.floor((stage-720)/21)); // 建議等級：720關Lv60、1500關Lv117、3000關Lv188
+// 經驗曲線越來越陡：每級所需成長率 61-100級 +3%/級、101-150級 +4%/級、151-199級 +5%/級（舊版61級後1.17倍率太陡，延伸到200級永遠升不到，故整段重校準；等級保留、經驗進度夾在新需求內不跳級）
+// Lv60→61需259,529、Lv100→101需854,813、Lv150→151需6,133,299、Lv199→200需63,794,091，後期升一級明顯比前期久
+const expNeed = lv => lv>=LV_MAX ? Infinity
+  : lv<=60 ? Math.round(60*Math.pow(lv,1.6))
+  : lv<=100 ? Math.round(259529*Math.pow(1.03,lv-61))
+  : lv<=150 ? Math.round(821936*Math.pow(1.04,lv-100))
+  : Math.round(5841237*Math.pow(1.05,lv-150));
+const expMultOf = stage => stage<=720 ? 1 : Math.min(3,1+(stage-720)/1140); // 720後經驗倍率線性升至3000關x3，配合陡峭曲線仍升得到200
+const monExpStage = stage => Math.round(monExp(effOf(stage))*expMultOf(stage));
 const monExp = z => Math.round(5*Math.pow(1.18,Math.min(z,41)-1) + Math.max(0,z-41)*60 + z); // 720後經驗線性延伸不爆表
 // 訓練階段（升級頁）：每階段一組屬性、各自有上限，前一階段全部練滿才解鎖下一階段；花金幣訓練（x1/x10/x100/MAX）
 const TRAIN_STATS = {
@@ -282,8 +291,14 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
   while(n<limit){ const c=trainCost1(stage,cur+n); if(cost+c>st.gold) break; cost+=c; n++; }
   return {n,cost,cur,cap};
 }
-const fmt = n => Math.floor(n||0).toLocaleString("zh-TW"); // 戰力/血量一律完整數字，不縮成萬/億
-const fmtGold = n => Math.floor(n||0).toLocaleString("zh-TW"); // 金幣一律完整數字，不縮成萬/億
+const fmtFull = n => Math.floor(n||0).toLocaleString("zh-TW");
+const fmt = n => { const v=Math.floor(n||0), a=Math.abs(v), sign=v<0?"-":""; // 所有數字統一縮寫：<1萬完整、≥1萬 X.X萬、≥1億 X.XX億、≥1兆 X.XX兆
+  if(a<10000) return fmtFull(v);
+  if(a<100000000) return sign+(a/10000).toFixed(1)+"萬";
+  if(a<1000000000000) return sign+(a/100000000).toFixed(2)+"億";
+  if(a<10000000000000000) return sign+(a/1000000000000).toFixed(2)+"兆";
+  return sign+(a/10000000000000000).toFixed(2)+"京"; };
+const fmtGold = fmt;
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
 // 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
@@ -424,7 +439,7 @@ function norm(st){
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
     summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
     summonDay: typeof st.summonDay==="string" ? st.summonDay : "",
-    summons: Math.max(0, st.summons|0), trainCount: Math.max(0, st.trainCount|0), quest, exp:Math.max(0,Math.floor(+st.exp||0)), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)),
+    summons: Math.max(0, st.summons|0), trainCount: Math.max(0, st.trainCount|0), quest, exp:(()=>{const _lv=Math.max(1,Math.min(LV_MAX,st.lv|0||1)); return _lv>=LV_MAX?0:Math.min(Math.max(0,Math.floor(+st.exp||0)),expNeed(_lv)-1);})(), lv:Math.max(1,Math.min(LV_MAX,st.lv|0||1)), // 經驗曲線改版：進度夾在新需求內，不因需求降低瞬間跳級
     gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund,
     stage:stage0, maxStage:maxStage0,
     stageKills:stage0===1&&maxStage0===1&&(st.stage|0)===20 ? 0 : Math.max(0,st.stageKills|0),
@@ -450,7 +465,7 @@ function itemName(it){
 function dexItemKey(it){ return it.slot+":"+itemKind(it); }
 function statsOf(st){
   // 自己的貓：基礎攻擊/生命隨狩獵等級成長，再加身上裝備
-  let atk=16+st.lv*8, hp=140+st.lv*55, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
+  let atk=16+st.lv*8+Math.max(0,st.lv-100)*10, hp=140+st.lv*55+Math.max(0,st.lv-100)*70, crit=5, critd=50, spd=0, gold=0, luck=0, exp=0;
   SLOTS.forEach(sl=>{ const it=st.equip[sl.k]; if(!it)return;
     if(sl.k==="weapon")atk+=it.base; else hp+=it.base;
     it.aff.forEach(([k,v])=>{ if(k==="atk")atk+=v; else if(k==="hp")hp+=v; else if(k==="crit")crit+=v;
@@ -494,7 +509,7 @@ function killsBeforeDeathStage(st, stage){
   return s.hp/(net*stageKillSeconds(st,stage));
 }
 function canClearStage(st, stage){ // 能不能一命打完這一關：等級夠、打得夠快、活著殺滿本關需求（BOSS要活著單挑贏）
-  if(st.lv<stageLvReq(stage)) return false;
+  if(st.lv<stageLvReq(stage) && stage>(st.maxStage||st.stage||1)) return false; // 已到達過的關卡不因建議等級改版被擋下
   const ks=stageKillSeconds(st,stage);
   if(isBossStage(stage) ? ks>65 : ks>3.2) return false; // 打太慢（普通每隻>3.2秒/BOSS>65秒）就先刷變強，離線不硬推（配合拉長節奏放寬，避免能打贏卻被離線門檻擋住）
   return killsBeforeDeathStage(st,stage) >= stageQuota(stage);
@@ -519,7 +534,7 @@ function advanceStages(st, kills, out){
     if(isBossStage(st.stage)){
       const areaEnd = st.stage===areaOf(st.stage).end;
       out.bossGold += Math.round(monGold(st.zone)*(areaEnd?300:120)); // 改回最一開始設定
-      out.bossExp  += Math.round(monExp(st.zone)*(areaEnd?75:30)); // B版BOSS經驗下修，Lv100約2500關
+      out.bossExp  += Math.round(monExpStage(st.stage)*(areaEnd?75:30)); // BOSS經驗含720後倍率
       out.bosses++;
     }
     if(st.stage>=STAGE_MAX){ st.stage=STAGE_MAX; st.stageKills=quota; st.maxStage=STAGE_MAX; break; } // 破3000停在3000不輪迴
@@ -537,7 +552,7 @@ function rollItem(st, rng){
   const r = rng()*100, legendP = .45 + luck*.0045, setP = .18 + luck*.002; // B中度農裝備：神話0.18%/傳奇0.45%（舊0.35%/0.8%）
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0; // 稀有9%/魔法25%
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
-  const ilvl = Math.max(1, Math.min(130, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100))); // 裝備等級跟角色等級走+深入加成，上限130（3000關）
+  const ilvl = Math.max(1, Math.min(230, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100))); // 裝備等級跟角色等級走+深入加成，上限230（Lv200+3000關）
   const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
@@ -564,7 +579,7 @@ function settleLocal(st, seconds){
   if(out.kills<=0) return out;
   const s = statsOf(st);
   out.gold = Math.round(out.kills * monGold(st.zone) * (1+s.gold/100));
-  out.exp = Math.round(out.kills * monExp(st.zone) * (1+s.exp/100));
+  out.exp = Math.round(out.kills * monExpStage(st.stage) * (1+s.exp/100));
   // 掉落：每隻怪約 6% 掉裝備（改回最一開始設定），離線一次最多帶回 12 件
   const drops = [];
   const expect = out.kills*.04; // B中度農裝備掉寶4%（舊6%）
@@ -1850,7 +1865,7 @@ const dungeonGame = {
       if(n._dgBar!==v){ n._dgBar=v; n.style.transform=v; } } };
     function paintHudGain(){ // 所有數值即時更新：獲得就跳，不等 15 秒結算
       const D=dom(), d=dispLvExp(), s2=statsOf({...st,lv:d.lv});
-      const goldTxt=Math.floor(st.gold+pendGold).toLocaleString("zh-TW");
+      const goldTxt=fmtGold(st.gold+pendGold);
       (D.rt.gold||[]).forEach(n=>setTxt(n,"🪙 "+goldTxt));
       (D.rt.power||[]).forEach(n=>setTxt(n,"⚔️ "+fmt(s2.power)));
       (D.rt.powernum||[]).forEach(n=>setTxt(n,fmt(s2.power)));
@@ -2409,7 +2424,7 @@ const dungeonGame = {
         if(isBossStage(from) && bossRewardPaidStage!==from){ // BOSS真實打完直接給獎勵（戰鬥結算不再依時間推進）
           const mult=from===areaOf(from).end?300:120; // BOSS獎勵倍率改回最一開始設定
           cur.gold+=Math.round(monGold(effOf(from))*mult);
-          cur.exp=(cur.exp||0)+Math.round(monExp(effOf(from))*(from===areaOf(from).end?75:30));
+          cur.exp=(cur.exp||0)+Math.round(monExpStage(from)*(from===areaOf(from).end?75:30));
           while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
           if(cur.lv>=LV_MAX) cur.exp=0;
           cur.tickets=(cur.tickets|0)+2;
@@ -2599,7 +2614,7 @@ const dungeonGame = {
           mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg*(ult?2:1);
           const f=m.querySelector("i"); if(f)setBar(f,mobHp[i]/(stageMonHp(st.stage)));
           if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true; mw.dead=true;
-            { const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100); }
+            { const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExpStage(st.stage)*(1+sg.exp/100); }
             onRealKill(x,y); // 真實擊殺即時 4% 掉裝備入包
             paintHudGain(); // 擊殺數/金幣/經驗跟真實死亡同步跳
             if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關，不等估算
@@ -2694,7 +2709,7 @@ const dungeonGame = {
         mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg;
         if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
           mw.dead=true; mw.gone=true; onRealKill(); // 背景戰鬥真實擊殺也即時掉裝備
-          const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExp(st.zone)*(1+sg.exp/100);
+          const sg=statsOf(st); pendGold+=monGold(st.zone)*(1+sg.gold/100); pendExp+=monExpStage(st.stage)*(1+sg.exp/100);
           if(stageVisualKills>=stageSpawnCap && stageSpawnCap>0) quotaDone(); // 真的打完直接下一關
           else if(!mobsW.some(m=>!m.dead)) scheduleNextWave(300); }
       });
@@ -2756,10 +2771,10 @@ const dungeonGame = {
         </div></div>
         <div class="dgTowerInfo">
           <div class="dgTowerReward"><small>基礎獎勵（每隻）・過關擊殺 0/${stageQuota(sel)}</small>
-            <span>🪙 ${fmtGold(monGold(eff))}</span><span>⭐ ${fmt(monExp(eff))}</span><span>🎒 裝備</span></div>
+            <span>🪙 ${fmtGold(monGold(eff))}</span><span>⭐ ${fmt(monExpStage(sel))}</span><span>🎒 裝備</span></div>
           <div class="dgTowerReward boss"><small>BOSS 通關獎勵${boss?"":"（每10關）"}</small>
             <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
-            <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?75:30))}</span></div>
+            <span>⭐ ${fmt(monExpStage(Math.max(sel,Math.ceil(sel/10)*10))*(areaEnd?75:30))}</span></div>
         </div>
         <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
@@ -2798,12 +2813,12 @@ const dungeonGame = {
           </div>
           <div class="dgHudTop">
             <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-frame-icon="${avatarFrameOf(st).icon}" data-profile-open aria-label="個人資訊">${myFace()}</button>
-              <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
+              <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt" title="點看完整數字"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
               <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${dispLvExp().lv<LV_MAX?Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv)):1})"></i></div>
               <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
-            <div class="dgHudCurr"><span id="dgHudGold">🪙 ${Math.floor(st.gold+pendGold).toLocaleString("zh-TW")}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
+            <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="查看關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 查看關卡</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${realStageKills()}/${stageQuota(st.stage)}</span></button>
           <div class="dgWaveTxt" id="dgWaveTxt">${isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${Math.max(1,waveNo)}波・剩 ${mobsW.filter(m=>!m.dead).length} 隻`}</div>
@@ -3096,7 +3111,7 @@ const dungeonGame = {
         }
         // SQL 160 還沒部署時，舊伺服器結算不給經驗：前端依擊殺數補經驗/升級/進關，不用等部署
         if(done && done.kills>0 && done.exp==null){
-          const gainExp = Math.round(done.kills * monExp(st.zone) * (1+statsOf(st).exp/100));
+          const gainExp = Math.round(done.kills * monExpStage(st.stage) * (1+statsOf(st).exp/100));
           let gainedLv = 0;
           const ns2 = await ctx.update(DG_KEY, s2=>{ const cur=norm(s2);
             cur.exp=(cur.exp||0)+gainExp;
@@ -3191,6 +3206,13 @@ const dungeonGame = {
         // HUD 整層 pointer-events:none，頭像在 CSS 單獨恢復 auto；按下就開，避免戰鬥重繪換掉按鈕讓 click 遺失
         profileOpenBtn.addEventListener("pointerdown",openProfile);
         profileOpenBtn.addEventListener("click",openProfile); }
+      const hudGoldEl=el.querySelector("#dgHudGold"); // 點 HUD 金錢看完整數字
+      if(hudGoldEl){ const showFullGold=e=>{ e.stopPropagation(); ctx.toast("🪙 金幣 "+fmtFull(st.gold+pendGold)); };
+        hudGoldEl.addEventListener("pointerdown",showFullGold); hudGoldEl.addEventListener("click",e=>e.stopPropagation()); }
+      const hudExpEl=el.querySelector("#dgHudExpTxt"); // 點 HUD 經驗看完整數字
+      if(hudExpEl){ const showFullExp=e=>{ e.stopPropagation(); const d=dispLvExp();
+          ctx.toast(d.lv<LV_MAX?`⭐ 經驗 ${fmtFull(d.exp)}／升級需要 ${fmtFull(expNeed(d.lv))}（還差 ${fmtFull(Math.max(0,expNeed(d.lv)-d.exp))}）`:"⭐ 已滿級 Lv.200"); };
+        hudExpEl.addEventListener("pointerdown",showFullExp); hudExpEl.addEventListener("click",e=>e.stopPropagation()); }
       const profileMask=el.querySelector("[data-profile-mask]");
       if(profileMask){ profileMask.addEventListener("pointerdown",e=>e.stopPropagation());
         profileMask.addEventListener("click",e=>{ if(e.target===profileMask){ profileOpen=false, profileView="info", profileTab="title", profileRar="rare", profileFramePick=null; render(); } }); }
