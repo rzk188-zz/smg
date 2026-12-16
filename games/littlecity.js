@@ -1,6 +1,13 @@
 // 遊戲：喵喵小城市（原作 Little City by Derek Yao，MIT，credit 見 games/littlecity/CREDITS.md）
 // 手繪沙盒城市：放積木長小鎮、居民搬入生活。
-// 存檔存本機瀏覽器（每人各自）。已公開（2026-12-17）：移除密碼鎖，直接進遊戲。
+// 小窩共用（2026-12-17）：同一小窩共用同一座城，存檔同步到小窩資料庫 cas_state；
+// 單人小窩自己一份。已公開（2026-12-17）：移除密碼鎖，直接進遊戲。
+//
+// 同步作法：遊戲本體把目前小鎮的 code 存在 localStorage「little-city.town.v1」
+// （iframe 與小窩同源，父頁可直接讀寫）。父頁把 code 切塊存進 cas_state
+// （每塊 < 20KB 上限），最後才 CAS 更新 manifest 指標；每位成員寫自己的槽
+// （lcshared<uid前4碼>_<i>），同時上傳不會互相踩壞對方的塊，manifest 用
+// baseHash 守門：別人先更新就中止上傳、不覆蓋，本地版備份進「我的小鎮」不遺失。
 (function(){
 "use strict";
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -12,17 +19,167 @@ const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http:
   <rect x="20" y="42" width="5" height="6" fill="#ffd166"/><rect x="39" y="34" width="5" height="6" fill="#ffd166"/>
   <circle cx="52" cy="14" r="6" fill="#ffd166"/><path d="M8 52q4-10 8 0" fill="#3f9e63"/></svg>`;
 
+const CODE_KEY = "little-city.town.v1", ID_KEY = "little-city.town.id";
+const MARK_KEY = "lc-meow-shared";           // 本機記住上次同步成功的 hash
+const SHARED_ID = "meow-shared-town";
+const MANIFEST = "lcshared";
+const CHUNK = 15000, MAX_CHUNKS = 16;        // cas_state 每筆上限 20KB
+
+const hashOf = s => { let h1 = 5381, h2 = 52711;
+  for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) >>> 0; h2 = ((h2 << 5) + h2) ^ c; h2 >>>= 0; }
+  return s.length + "-" + h1.toString(36) + h2.toString(36); };
+const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
+const marker = () => { try{ return JSON.parse(lsGet(MARK_KEY) || "null"); }catch(e){ return null; } };
+const setMarker = hash => lsSet(MARK_KEY, JSON.stringify({ hash, at: Date.now() }));
+
+// 把要被共用版取代的本機小鎮備份進遊戲自己的「我的小鎮」清單（IndexedDB），不遺失
+function backupLocalTown(code){
+  return new Promise(resolve => {
+    const id = "meow-local-" + hashOf(code);
+    try{
+      const rq = indexedDB.open("little-city", 1);
+      rq.onupgradeneeded = () => { if(!rq.result.objectStoreNames.contains("towns")) rq.result.createObjectStore("towns", { keyPath: "id" }); };
+      rq.onerror = () => resolve(false);
+      rq.onsuccess = () => {
+        try{
+          const tx = rq.result.transaction("towns", "readwrite");
+          tx.objectStore("towns").put({ id, code, name: "本機小鎮（共用前備份）", created: Date.now(), updated: Date.now() });
+          tx.oncomplete = () => resolve(true); tx.onerror = () => resolve(false);
+        }catch(e){ resolve(false); }
+      };
+    }catch(e){ resolve(false); }
+  });
+}
+
 App.registerGame({
   id: "littlecity", added: "2026-12-17", solo: true,
   name: "喵喵小城市",
-  desc: "放積木長小鎮，居民搬入生活！",
+  desc: "放積木長小鎮，小窩共用同一座城！",
   icon: ICON,
   mount(el, ctx){
     document.body.classList.add("elOn"); // 全屏：上方成員列與聊天浮動鈕隱藏
+    const meUid = (ctx.me && ctx.me.uid) || "solo";
+    const slot = String(meUid).replace(/[^A-Za-z0-9]/g, "").slice(0, 4) || "solo";
+    let alive = true, baseHash = null, uploading = false, pendingUpload = false;
+    let conflict = false, toastedNewer = false, lastSeenLocal = null, changeAt = 0;
+
     el.innerHTML = `<div style="position:relative;width:100%;height:calc(100dvh - 64px);background:#f2ede3;overflow:hidden">
-      <iframe src="games/littlecity/index.html" allow="fullscreen"
-        style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block"></iframe>
-      <div style="position:absolute;left:8px;bottom:6px;z-index:5;color:rgba(60,50,40,.55);font-size:11px;pointer-events:none">Little City by Derek Yao（MIT）</div></div>`;
+      <div id="lcSync" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#6b5a4a;font-size:15px">
+        <div style="font-size:34px">🏙️</div><div>同步小鎮中…</div></div>
+      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe>
+      <div style="position:absolute;left:8px;bottom:6px;z-index:5;color:rgba(60,50,40,.55);font-size:11px;pointer-events:none">Little City by Derek Yao（MIT）・小窩共用</div></div>`;
+    const frame = el.querySelector("iframe"), syncBox = el.querySelector("#lcSync");
+    const startGame = () => { if(!alive) return; syncBox.style.display = "none"; frame.style.display = "block"; frame.src = "games/littlecity/index.html"; };
+
+    const fetchShared = async () => {
+      const r = await ctx.getState(MANIFEST);
+      const m = r && r.state;
+      if(!m || !m.hash || !m.slot || !m.chunks) return null;
+      let code = "";
+      for(let i = 0; i < m.chunks; i++){
+        const cr = await ctx.getState("lcshared" + m.slot + "_" + i);
+        const d = cr && cr.state && cr.state.d;
+        if(typeof d !== "string") return { manifest: m, code: null };
+        code += d;
+      }
+      if(code.length !== m.len || hashOf(code) !== m.hash) return { manifest: m, code: null };
+      return { manifest: m, code };
+    };
+
+    const upload = async (code) => {
+      if(uploading){ pendingUpload = true; return false; }
+      const hash = hashOf(code);
+      if(hash === baseHash) return true;
+      const chunks = Math.ceil(code.length / CHUNK);
+      if(chunks > MAX_CHUNKS){ ctx.toast("小鎮太大了，暫時沒辦法同步到小窩，先存在這支手機", 4200); return false; }
+      uploading = true;
+      try{
+        for(let i = 0; i < chunks; i++){
+          const d = code.slice(i * CHUNK, (i + 1) * CHUNK);
+          const ok = await ctx.update("lcshared" + slot + "_" + i, () => ({ d }));
+          if(!ok) throw new Error("chunk");
+        }
+        let blocked = false;
+        const ok = await ctx.update(MANIFEST, cur => {
+          // 別人先更新了（base 對不上且不是我寫的）：中止，不覆蓋對方
+          if(cur && cur.hash && cur.hash !== baseHash && cur.by !== meUid){ blocked = true; return undefined; }
+          return { v: 1, slot, chunks, len: code.length, hash, at: Date.now(), by: meUid };
+        });
+        if(blocked || !ok){
+          conflict = true;
+          ctx.toast("對方也更新了小鎮，這次先不覆蓋；離開重進會載入共用版，你的版本會備份在「我的小鎮」", 5200);
+          return false;
+        }
+        baseHash = hash; setMarker(hash); conflict = false;
+        return true;
+      }catch(e){ return false; }
+      finally{
+        uploading = false;
+        if(pendingUpload && alive){ pendingUpload = false; const c = lsGet(CODE_KEY); if(c) upload(c); }
+      }
+    };
+
+    // 進遊戲前先對齊：共用版 / 本機版 / 上次同步點三方比對
+    (async () => {
+      let shared = null;
+      try{ shared = await Promise.race([fetchShared(), new Promise(res => setTimeout(() => res(null), 8000))]); }catch(e){}
+      if(!alive) return;
+      const local = lsGet(CODE_KEY);
+      const mark = marker();
+      if(shared && shared.code){
+        baseHash = shared.manifest.hash;
+        if(local === shared.code){ setMarker(baseHash); }
+        else if(local && mark && hashOf(local) !== mark.hash && shared.manifest.hash !== mark.hash){
+          // 兩邊都改過：共用版為主，本機版備份進「我的小鎮」
+          await backupLocalTown(local);
+          lsSet(CODE_KEY, shared.code); lsSet(ID_KEY, SHARED_ID); setMarker(baseHash);
+          ctx.toast("小鎮兩邊都有更新，已載入共用版；你這支手機的版本備份在「我的小鎮」", 5200);
+        }else if(local && mark && hashOf(local) !== mark.hash && shared.manifest.hash === mark.hash){
+          // 只有本機改過：本機為主，進遊戲後上傳（baseHash 已是共用版 hash）
+        }else if(local && !mark && shared.manifest.by === meUid){
+          // 共用版是我自己寫的、本機第一次同步：本機為主，進遊戲後上傳
+        }else{
+          // 本機沒改過（或第一次同步）：載入共用版；第一次同步且本機有舊城先備份
+          if(local && !mark) await backupLocalTown(local);
+          lsSet(CODE_KEY, shared.code); lsSet(ID_KEY, SHARED_ID); setMarker(baseHash);
+        }
+      }else if(shared && !shared.code){
+        // manifest 在但塊讀不到/驗證不過：先用本機，不覆蓋共用版
+        baseHash = shared.manifest.hash; conflict = true;
+      }else{
+        // 小窩還沒有共用城：本機舊城直接遷移成共用城（進遊戲後上傳）
+        baseHash = null;
+        if(local) lsSet(ID_KEY, SHARED_ID);
+      }
+      lastSeenLocal = lsGet(CODE_KEY);
+      startGame();
+      // 本機比共用新（或還沒上傳過）就補上傳
+      const cur = lsGet(CODE_KEY);
+      if(cur && hashOf(cur) !== baseHash && !conflict) upload(cur);
+    })();
+
+    // 遊玩中：本機 code 變了就防抖上傳；對方更新只提示、不中途換城
+    const poll = setInterval(() => {
+      if(!alive) return;
+      const code = lsGet(CODE_KEY);
+      if(code && code !== lastSeenLocal){ lastSeenLocal = code; changeAt = Date.now(); }
+      if(code && changeAt && Date.now() - changeAt > 3000 && hashOf(code) !== baseHash && !conflict){
+        changeAt = 0; upload(code);
+      }
+    }, 1500);
+    const offState = ctx.onState(MANIFEST, s => {
+      if(!alive || !s || !s.hash || s.by === meUid || s.hash === baseHash) return;
+      if(!toastedNewer){ toastedNewer = true; ctx.toast("對方更新了小鎮，離開重進就會看到新版 🏙️", 4200); }
+    });
+    const onHide = () => { const code = lsGet(CODE_KEY); if(code && hashOf(code) !== baseHash && !conflict) upload(code); };
+    document.addEventListener("visibilitychange", onHide);
+
+    this._stop = () => {
+      alive = false; clearInterval(poll); if(offState) offState();
+      document.removeEventListener("visibilitychange", onHide);
+      onHide();
+    };
   },
   unmount(){ document.body.classList.remove("elOn"); if(this._stop) this._stop(); },
 });
