@@ -2305,8 +2305,11 @@ const dungeonGame = {
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
           settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
       const profileOpenBtn=el.querySelector("[data-profile-open]");
-      if(profileOpenBtn){ profileOpenBtn.addEventListener("pointerdown",e=>e.stopPropagation());
-        profileOpenBtn.addEventListener("click",e=>{ e.stopPropagation(); profileOpen=true; SFX.tap&&SFX.tap(); render(); }); }
+      if(profileOpenBtn){ const openProfile=e=>{ e.stopPropagation(); if(profileOpen) return;
+          profileOpen=true; profileView="info"; SFX.tap&&SFX.tap(); render(); };
+        // HUD 整層 pointer-events:none，頭像在 CSS 單獨恢復 auto；按下就開，避免戰鬥重繪換掉按鈕讓 click 遺失
+        profileOpenBtn.addEventListener("pointerdown",openProfile);
+        profileOpenBtn.addEventListener("click",openProfile); }
       const profileMask=el.querySelector("[data-profile-mask]");
       if(profileMask){ profileMask.addEventListener("pointerdown",e=>e.stopPropagation());
         profileMask.addEventListener("click",e=>{ if(e.target===profileMask){ profileOpen=false, profileView="info", profileTab="title", profileRar="rare", profileFramePick=null; render(); } }); }

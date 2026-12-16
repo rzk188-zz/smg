@@ -7499,7 +7499,8 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgEquipActions .dgSalvageWeak{grid-column:1/-1;min-height:46px;padding:10px 8px;border-radius:12px;border:1px solid #7a2438;background:linear-gradient(160deg,#3a1622,#24101a);color:#ffb3bd;font-weight:900;font-size:14px}
 .dgEquipActions .dgSalvageWeak:disabled{opacity:.45}
 /* 地牢個人資訊：左上頭像編輯稱號＋頭像框（暱稱只顯示） */
-.dgHudFace{cursor:pointer;padding:0;color:inherit}
+.dgHudFace{cursor:pointer;padding:0;color:inherit;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;position:relative;z-index:2}
+.dgHudFace svg{pointer-events:none}
 .dgHudTitle{display:inline-block;margin:2px 0 3px;padding:1px 7px;border:1px solid var(--pc,#ffd24b);border-radius:999px;background:rgba(0,0,0,.42);color:var(--pc,#ffd24b);font-size:10.5px;font-weight:900;line-height:1.35;white-space:nowrap}
 .dgHudFace.frame-gold,.dgProfileAvatar.frame-gold,.dgProfileFramePrev.frame-gold{border:3px solid #ffd24b;box-shadow:0 0 0 2px #8a5a12,0 0 14px #ffd24b88}
 .dgHudFace.frame-wood,.dgProfileAvatar.frame-wood,.dgProfileFramePrev.frame-wood{border:3px solid #a9743f;box-shadow:0 0 0 2px #4a2c14,inset 0 0 0 2px #d8a860}
