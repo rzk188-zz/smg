@@ -6812,7 +6812,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgSkillBtn:focus-visible{outline:2px solid #ffe9a8;outline-offset:2px}
 
 /* 喵喵深淵：離線收益木牌獎勵版（只有領取按鈕） */
-.dgReportMask{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:rgba(8,10,14,.58);backdrop-filter:blur(2px)}
+.dgReportMask{position:absolute;inset:0;z-index:96;display:grid;place-items:center;padding:18px;background:rgba(8,10,14,.58);backdrop-filter:blur(2px)}
 .dgWoodSign{position:relative;width:min(340px,92%);text-align:center;color:#fff3d6;padding:30px 18px 18px;border-radius:16px;
   background:
     repeating-linear-gradient(0deg,transparent 0 54px,rgba(43,22,8,.55) 54px 57px),

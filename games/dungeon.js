@@ -8,7 +8,7 @@
 
 const LV_MAX = 200;                // 滿級 200（舊100），打怪經驗升級；已滿100老玩家經驗保留直接繼續升
 const STAGE_MAX = 6000;            // 關卡上限 6000，破完停在6000不無限輪迴（已破3000直接接3001）
-const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
+const OFFLINE_CAP = 4*3600;        // 離線收益上限 4 小時（使用者指定，原8小時）
 const INV_MAX = 90;                // 背包上限 90（舊60常滿，掉落被默默分解像沒掉；伺服器 SQL185 同步）
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
 // 稀有度倍率拉開：普通武器傷害太高（舊普通1.0、魔法1.18，隨機±15%時普通甚至贏魔法）。
@@ -634,6 +634,7 @@ function settleLocal(st, seconds){
   for(let i=0;i<n;i++) drops.push(rollItem(st));
   drops.sort((a,b)=>b.rar-a.rar || itemPower(b)-itemPower(a));
   out.items = drops.slice(0, sec>600?12:8);
+  drops.slice(out.items.length).forEach(it=>{ out.autoGold+=salvageGold(it); }); // 超過攜帶上限的掉落自動分解成金幣，不默默消失（1小時期望掉149件只帶12件）
   applySettle(st, out, sec>=60);
   return out;
 }
@@ -713,7 +714,7 @@ const dungeonGame = {
     function flushReal(raw){ // raw=true 時直接寫不排隊：結算本身已在寫入佇列裡，再排隊會死鎖卡死所有進關寫入
       if(!realDelta.kills) return Promise.resolve();
       const d=realDelta; realDelta={kills:0,gold:0,exp:0,tickets:0}; realInFlight={kills:d.kills,exp:d.exp};
-      return (raw?mutateRaw:mutate)(cur=>{ cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
+      return (raw?mutateRaw:mutate)(cur=>{ cur.lastSettle=Date.now(); cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
         cur.exp=(cur.exp||0)+d.exp;
         while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
         if(cur.lv>=LV_MAX) cur.exp=0; }, null, {soft:true}).then(r=>{ realInFlight={kills:0,exp:0}; return r; })
@@ -3222,9 +3223,9 @@ const dungeonGame = {
         <div class="dgWoodSign">
           <div class="dgWoodRope"></div>
           <h3>🪧 離線收益</h3>
-          <p class="dgWoodSub">${esc(myName())} 戰鬥了 ${dur}</p>
+          <p class="dgWoodSub">${esc(myName())} 戰鬥了 ${dur}（離線收益上限 4 小時）</p>
           <div class="dgRewardGrid">
-            ${tile("🪙","金幣","+"+fmtGold((out.gold||0)+(out.autoGold||0)), out.autoGold?`含自動分解 +${fmtGold(out.autoGold)}`:"")}
+            ${tile("🪙","金幣","+"+fmtGold((out.gold||0)+(out.autoGold||0)+(out.bossGold||0)), [out.bossGold?`含BOSS +${fmtGold(out.bossGold)}`:"",out.autoGold?`自動分解 +${fmtGold(out.autoGold)}`:""].filter(Boolean).join("・"))}
             ${tile("⬆️","等級","Lv."+st.lv, (out.levels?`升了 ${out.levels} 級・`:"")+"⭐ 經驗 +"+fmt((out.exp||0)+(out.bossExp||0))+(out.bosses?`・👹BOSS x${out.bosses}`:""))}
             ${tile("⚔️","擊殺",fmt(out.kills||0),"隻怪物"+(out.tickets?`・🎟️ +${out.tickets} 召喚券`:""))}
             ${tile("🎒","裝備",items.length+" 件", best?`${RAR[best.rar].n}「${esc(itemName(best))}」`:"")}
@@ -3238,7 +3239,12 @@ const dungeonGame = {
       if(settling || !loaded) return; settling=true;
       await flushReal(true); // 真實擊殺先入帳（raw 直接寫，避免佇列內再排隊死鎖），結算只處理離線時間，不重複給線上收益
       const prevStage=st.stage;
-      if(reason==="tick"){ // 線上即時入帳已處理收益；tick 不再跑時間結算（避免舊伺服器夾等級/重複給/推進 lastSettle 吃掉離線）
+      if(reason==="tick"||reason==="hide"||reason==="leave"){
+        // 線上時間已由真實擊殺即時入帳：只推進 lastSettle 心跳、不給時間結算收益。
+        // 舊版 hide/leave 跑完整結算，把整個線上時段再當離線給一次（雙倍收益＋木牌數字錯亂/回來不跳新木牌）。
+        st.lastSettle=Date.now();
+        if(reason!=="tick" || Date.now()-(settleRaw._stampAt||0)>50000){ settleRaw._stampAt=Date.now();
+          await mutateRaw(cur=>{ cur.lastSettle=Date.now(); },null,{soft:true}).catch(()=>{}); }
         settling=false; renderSoft(); return; }
       let awaySec=0; try{ const aw=+localStorage.getItem(AWAY_KEY)||0; if(aw) awaySec=Math.max(0,(Date.now()-aw)/1000); }catch(e){}
       const gapSec=Math.max(st.lastSettle?Math.max(0,(Date.now()-st.lastSettle)/1000):0, awaySec); // 離線秒數取 lastSettle 與離開時間戳較大者
@@ -3321,7 +3327,7 @@ const dungeonGame = {
             return cur; });
             if(ns4) st=guardLvExp(norm(ns4)); } }
         if(done && ((done.sec||0)>=60 || gapSec>=60)){
-          // 離線≥60秒必跳木牌：不看擊殺數（打不過0擊殺也跳）、sec以實際離線秒數為準（上限8小時）
+          // 離線≥60秒必跳木牌：不看擊殺數（打不過0擊殺也跳）、sec以實際離線秒數為準（上限4小時）
           lastReport={...done, sec:Math.min(OFFLINE_CAP,Math.max(done.sec||0,Math.floor(gapSec))),
             kills:done.kills||0, gold:done.gold||0, exp:done.exp||0, items:done.items||[]};
           reportShown=false; saveReport(); try{ localStorage.removeItem(AWAY_KEY); }catch(e){}
@@ -3348,7 +3354,8 @@ const dungeonGame = {
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       if(guardRestored){ guardRestored=false; await mutateRaw(()=>{},null,{soft:true}); } // 守衛補回的經驗寫回存檔，重開不倒退
-      settling=false; pendGold=0; pendExp=0; pendKills=0; renderSoft();
+      settling=false; pendGold=0; pendExp=0; pendKills=0;
+      if(lastReport && !reportShown){ reportShown=true; render(); } else renderSoft(); // 木牌全分頁必跳，不靠戰鬥頁重繪
       if(st.stage>prevStage) healFullNextStage(); // 離線結算推進到下一關也自動回滿血量（退關/同關不回）
       if(st.stage!==prevStage){
         if(st.stage>lastAnimStage) showStageAnim(prevStage,st.stage,false); }
