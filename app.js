@@ -473,7 +473,7 @@ const App = (function(){
   // 遊戲頁（主頁分頁的第 2 頁之後）點頂部雙人場景，快速回到第一頁；聊天等其他頁不動
   document.getElementById("top").addEventListener("click", e => {
     if(isFam() && others().length > 1 && e.target.closest(".famPick")) return;
-    if((route === "home" || route === "games") && hPage > 0 && hGoFirst){ SFX.tap(); hGoFirst(); }
+    if(route === "games" && hGoFirst){ SFX.tap(); hGoFirst(); }
   });
   let lastHdr="", wasOnline=null;
   // 家人模式：最上面一次排出全家的貓（不用選一個人）
@@ -1025,14 +1025,15 @@ const App = (function(){
   const gPins = () => { try{ const a = JSON.parse(localStorage.getItem("mw_pins") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0, 40) : []; }catch(e){ return []; } };
   const gPinToggle = id => { const a = gPins(), k = a.indexOf(id); if(k >= 0) a.splice(k, 1); else a.push(id); try{ localStorage.setItem("mw_pins", JSON.stringify(a)); }catch(e){} };
   let hPage = 0, hGoFirst = null;   // hGoFirst：遊戲頁快速回第一頁（homePagesBind 設定） try{ hPage = +sessionStorage.getItem("mw_hpg") || 0; }catch(e){}
-  function homePagesHtml(top, cards, note){
+  function homePagesHtml(top, cards, note, section){
     // 一頁 G_PER 格；定位卡（.gWide）佔兩格
     const gp = []; let cur = [], used = 0;
     cards.forEach(c => { const w = c.indexOf("gWide") >= 0 ? 2 : 1; if(used + w > G_PER){ gp.push(cur); cur = []; used = 0; } cur.push(c); used += w; });
     if(cur.length) gp.push(cur);
-    const pages = [top].concat(gp.map((pg, k) => `<div class="gHead"><span>遊戲 <b>${k+1}</b> / ${gp.length}</span>${k===0 ? `<button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button>` : ""}</div>${PT.ok ? ptEntryHtml() : ""}<div class="games gPage${pinEdit?" pinEdit":""}">${pg.join("")}</div>${k === gp.length-1 ? note : ""}`));
+    const gamePages = gp.map((pg, k) => `<div class="gHead"><span>遊戲 <b>${k+1}</b> / ${gp.length}</span>${k===0 ? `<button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button>` : ""}</div>${PT.ok ? ptEntryHtml() : ""}<div class="games gPage${pinEdit?" pinEdit":""}">${pg.join("")}</div>${k === gp.length-1 ? note : ""}`);
+    const pages = section==="nest" ? [top] : section==="games" ? gamePages : [top].concat(gamePages);
     return `<div class="hPages" id="hPages">${pages.map((h, k)=>`<section class="hPg${k===0?" first":""}" data-p="${k}">${h}</section>`).join("")}</div>`
-      + `<div class="hPgBar" id="hPgBar"><button class="hArr" id="hPrev" aria-label="上一頁">◀</button><span class="hDots">${pages.map((_, k)=>`<i data-pg="${k}" class="${k===0?"home":""}"></i>`).join("")}</span><button class="hArr" id="hNext" aria-label="下一頁"></button></div>`;
+      + (section==="nest" ? "" : `<div class="hPgBar" id="hPgBar"><button class="hArr" id="hPrev" aria-label="上一頁">◀</button><span class="hDots">${pages.map((_, k)=>`<i data-pg="${section==="games"?k+1:k}" class="${section!=="games"&&k===0?"home":""}"></i>`).join("")}</span><button class="hArr" id="hNext" aria-label="下一頁"></button></div>`);
   }
   // 第 1 頁撐滿一個畫面：內容少（例如已經開通知、沒有提醒）時，各區塊平均拉開，下面不會空一大塊
   function fitFirst(){
@@ -1044,48 +1045,48 @@ const App = (function(){
     if(avail > p.offsetHeight) p.style.minHeight = avail + "px";
   }
   window.addEventListener("resize", ()=>{ if(route === "home") fitFirst(); });
-  function homePagesBind(v){
+  function homePagesBind(v, section){
     const box = $("hPages"); if(!box) return;
-    const pgs = [...box.children], n = pgs.length;
-    if(hPage >= n) hPage = 0;
+    const pgs = [...box.children], n = pgs.length, off = section==="games" ? 1 : 0;
+    if(hPage < off || hPage >= off+n) hPage = off;
     const show = (k, dir) => {
-      k = Math.max(0, Math.min(n - 1, k)); const prev = hPage, changed = k !== prev; hPage = k;
+      k = Math.max(off, Math.min(off+n-1, k)); const prev = hPage, changed = k !== prev; hPage = k; const li = k-off, lp = Math.max(0, Math.min(n-1, prev-off));
       try{ sessionStorage.setItem("mw_hpg", k); }catch(e){}
       const fx = H_FX, anim = changed && dir && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      pgs.forEach((p, i) => { p.classList.toggle("on", i === k); p.classList.remove("fxIn", "fxOut", "fwd", "back"); p.style.top = ""; });
+      pgs.forEach((p, i) => { p.classList.toggle("on", i === li); p.classList.remove("fxIn", "fxOut", "fwd", "back"); p.style.top = ""; });
       box.className = "hPages";
       if(anim){
         // 翻頁動畫：舊的那頁疊在上面播「離開」，新的那頁播「進來」；動畫種類看 H_FX
-        const old = pgs[prev], d = dir > 0 ? "fwd" : "back";
+        const old = pgs[lp], d = dir > 0 ? "fwd" : "back";
         box.classList.add("anim", "fx-" + fx);
         old.classList.add("fxOut", d); old.style.top = "0px";
-        void pgs[k].offsetWidth; pgs[k].classList.add("fxIn", d);
-        clearTimeout(box._t); box._t = setTimeout(()=>{ old.classList.remove("fxOut", "fwd", "back"); old.style.top = ""; pgs[k].classList.remove("fxIn", "fwd", "back"); box.className = "hPages"; }, 560);
+        void pgs[li].offsetWidth; pgs[li].classList.add("fxIn", d);
+        clearTimeout(box._t); box._t = setTimeout(()=>{ old.classList.remove("fxOut", "fwd", "back"); old.style.top = ""; pgs[li].classList.remove("fxIn", "fwd", "back"); box.className = "hPages"; }, 560);
         window.scrollTo(0, 0);
       }
-      document.querySelectorAll("#hPgBar .hDots i").forEach((d, i) => d.classList.toggle("on", i === k));
+      document.querySelectorAll("#hPgBar .hDots i").forEach((d, i) => d.classList.toggle("on", i === li));
       const pv = $("hPrev"), nx = $("hNext");
-      if(pv) pv.disabled = k === 0;
-      if(nx){ nx.disabled = k === n - 1; nx.textContent = k === 0 ? "遊戲 ▶" : "▶"; nx.classList.toggle("wide", k === 0); }
+      if(pv) pv.disabled = k === off;
+      if(nx){ nx.disabled = k === off+n-1; nx.textContent = "▶"; nx.classList.remove("wide"); }
       if(k > 0 && !store.get("mw_gSeen")){ store.set("mw_gSeen", "1"); document.querySelectorAll(".hGoG.fresh,#hNext.fresh").forEach(x => x.classList.remove("fresh")); }
-      if(nx) nx.classList.toggle("fresh", k === 0 && !store.get("mw_gSeen"));
+      if(nx) nx.classList.remove("fresh");
       document.body.classList.toggle("hOnGames", k > 0); document.body.classList.toggle("compact", k > 0);
       fitFirst();
       if(k === 0 && pinEdit){ pinEdit = false; }
     };
-    $("hPrev").addEventListener("click", () => { SFX.tap(); show(hPage - 1, -1); });
-    const gog = $("hGoG"); if(gog) gog.addEventListener("click", () => { SFX.tap(); show(1, 1); });
-    $("hNext").addEventListener("click", () => { SFX.tap(); show(hPage + 1, 1); });
+    if($("hPrev")) $("hPrev").addEventListener("click", () => { SFX.tap(); show(hPage - 1, -1); });
+    const gog = $("hGoG"); if(gog) gog.addEventListener("click", () => { SFX.tap(); if(hPage < 1) hPage = 1; go("games"); });
+    if($("hNext")) $("hNext").addEventListener("click", () => { SFX.tap(); show(hPage + 1, 1); });
     document.querySelectorAll("#hPgBar .hDots i").forEach(d => d.addEventListener("click", () => { SFX.tap(); const k = +d.dataset.pg; show(k, k > hPage ? 1 : -1); }));
     // 手指左右滑：橫向移動夠多、而且比上下移動多才算翻頁（上下滑還是正常捲動）
     let sx = 0, sy = 0, st = 0, ok = false;
     box.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); ok = !e.target.closest("input,textarea,.noSwipe"); }, { passive:true });
     box.addEventListener("touchend", e => { if(!ok) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
       if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st < 800){ show(hPage + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); } }, { passive:true });
-    hGoFirst = () => show(0, -1);
+    hGoFirst = () => { hPage = 0; go("nest"); };
     show(hPage, 0);
   }
-  function viewHome(v, force){
+  function viewHome(v, force, section){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
     let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
@@ -1116,16 +1117,16 @@ const App = (function(){
     // 第 1 頁最下面：大大的「去玩遊戲」卡片（新來的人才找得到遊戲在第 2 頁），3 個遊戲的小圖＋有幾個遊戲；還沒翻過遊戲頁的人箭頭會跳
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
-    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個・往左滑也可以</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
+    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
     html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + xmCardHtml() + '<div id="qsCardW"></div><button class="box hGoG');
-    v.innerHTML = homePagesHtml(html, gCards, gNote);
+    v.innerHTML = homePagesHtml(html, gCards, gNote, section);
     xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
     renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
     const glc = $("gLoc"); if(glc) glc.addEventListener("click", () => { SFX.tap(); if(pinEdit){ toast("定位卡一直都在最前面，不用置頂喔"); return; } locGameTap(); });
-    ptEntryBind(); homePagesBind(v); bindMiss();
+    ptEntryBind(); homePagesBind(v, section); bindMiss();
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
     const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
@@ -6066,7 +6067,7 @@ const App = (function(){
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
     document.body.classList.toggle("compact", route!=="home" && route!=="nest"); document.body.classList.toggle("onHome", route==="home" || route==="nest" || route==="games");
     document.body.classList.toggle("ingame", route==="game");
-    document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go===(isAdmin?"games":"home"))));
+    document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || (route==="home"&&!isAdmin&&b.dataset.go==="nest")));
     const v=$("view");
     if(route==="chat" && isSolo()){ route = "home"; viewHome(v); }
     else if(route==="chat") viewChat(v);
@@ -6090,10 +6091,10 @@ const App = (function(){
       finvWatch(); if(finvCan(g)){ $("gArea").insertAdjacentHTML("beforebegin", `<button class="finvBtn" id="bFinv">${icon("chat")}<span>在聊天室邀請家人一起玩</span></button>`); $("bFinv").addEventListener("click", () => finvSend(g)); }
       g.mount($("gArea"), fAll ? famAllCtx(g.id) : ctx); qsGameStart(g);
       const fab=document.createElement("button"); fab.id="fab"; fab.className="fab"; fab.innerHTML=`${icon("chat")}<b id="fabBadge" class="hidden">0</b>`; fab.addEventListener("click", openSheet); document.body.appendChild(fab); if(!curGame || curGame.id !== "notes") stkFab();
-    } else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true); // 小窩主頁：遊戲按鈕左側，直接回小窩第一頁
-    } else if(route==="games" && isAdmin){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true);
+    } else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true, "nest"); // 主頁（遊戲左側）：只顯示主頁，不含遊戲頁
+    } else if(route==="games"){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true, "games"); // 遊戲：只顯示遊戲頁，不含主頁
       if(isSolo()) v.insertAdjacentHTML("afterbegin", `<div class="box banner admGamesTip"><span class="bi">👑</span><div style="flex:1">負責人測試區：你的小窩是單人模式，這裡只看得到單人也能玩的遊戲。<br>雙人遊戲要用另一支手機開一個雙人小窩、兩個人一起測。</div></div>`); }
-    else { if(r==="home") lastGame = null; viewHome(v); }
+    else { if(r==="home") lastGame = null; if(isAdmin) viewHome(v); else { hPage = 0; viewHome(v, true, "nest"); } }
     renderHeader(); renderBadge();
     window.scrollTo(0,0);
   }
