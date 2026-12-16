@@ -272,8 +272,16 @@ function areaOf(stage){ stage=Math.max(1,Math.min(STAGE_MAX,stage|0||1)); let st
 const effOf = stage => stage<=720 ? 1+(stage-1)/18 : 1+719/18+(stage-720)/57;
 const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
-const bossHpMult = stage => stage===areaOf(stage).end ? 12 : 10; // B中度農裝備：BOSS血普通10倍、區尾12倍（舊8/10）
-const bossDpsMult = stage => stage===areaOf(stage).end ? 2.1 : 1.9; // BOSS傷害：普通BOSS1.9倍、區尾大BOSS2.1倍（舊3.6/5倍太痛）
+const isAreaEnd = stage => stage===areaOf(stage).end;
+// D BOSS關卡牆（使用者選定）：普通關/一般BOSS推進不變，只有每區最後一關大BOSS成牆。
+// 強化每級+9%複利會讓固定倍率被頂尖玩家秒殺，所以區尾三件套：血量隨區數放大＋單擊傷害上限（最短戰鬥時間）＋狂暴比例扣血。
+// 一般進度到區尾要回頭農裝備/強化/升級約30-90分鐘（後期更久）；頂尖玩家也不能無腦輾過後期區尾。倍率字樣不顯示。
+const wallMinFight = stage => Math.min(58, 26 + areaOf(stage).idx); // 區尾最短單挑秒數：720關36秒、3000關47秒、6000關58秒
+const bossHpMult = stage => !isAreaEnd(stage) ? 10
+  : 12 * (areaOf(stage).idx<=9 ? 1.6+0.45*(areaOf(stage).idx-1) : 5.2*Math.pow(1.13, areaOf(stage).idx-10));
+const bossDpsMult = stage => isAreaEnd(stage) ? 2.6 : 1.9;
+const wallFloorPct = stage => Math.min(.0185, .011 + areaOf(stage).idx*.00022); // 區尾狂暴比例扣血下限/秒：720關1.32%、3000關1.56%、6000關1.83%
+const wallHitCap = stage => isAreaEnd(stage) ? Math.max(1, Math.round(stageMonHp(stage)*0.85/wallMinFight(stage))) : Infinity; // 單擊上限，強化再高也要打滿最短時間
 const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : stage<=3000 ? Math.min(188,80+Math.floor((stage-720)/21)) : Math.min(200,188+Math.floor((stage-3000)/250)); // 建議等級：720關Lv60、3000關Lv188、6000關Lv200
 // 經驗曲線越來越陡：每級所需成長率 61-100級 +3%/級、101-150級 +4%/級、151-199級 +5%/級（舊版61級後1.17倍率太陡，延伸到200級永遠升不到，故整段重校準；等級保留、經驗進度夾在新需求內不跳級）
 // Lv60→61需259,529、Lv100→101需854,813、Lv150→151需6,133,299、Lv199→200需63,794,091，後期升一級明顯比前期久
@@ -526,7 +534,8 @@ const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHp
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
 function stageKillSeconds(st, stage){ const s=statsOf(st);
   // 普通關普攻打2隻＋技能打一波，總輸出約2.3倍DPS；BOSS單挑約1.05倍。離線結算與畫面同口徑。
-  return Math.max(.6, Math.min(isBossStage(stage)?90:16, stageMonHp(stage)/(Math.max(1,s.dps)*(isBossStage(stage)?1.05:2.3)))); }
+  const raw=stageMonHp(stage)/(Math.max(1,s.dps)*(isBossStage(stage)?1.05:2.3));
+  return Math.max(.6, Math.min(isBossStage(stage)?180:16, isAreaEnd(stage)?Math.max(raw,wallMinFight(stage)):raw)); }
 // 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
 // 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
 //（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
@@ -534,7 +543,7 @@ const monDps = stage => stage<=720 ? 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*s
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
-  const floor = maxHp * (isBossStage(stage) ? .010 : .0055);
+  const floor = maxHp * (isAreaEnd(stage) ? wallFloorPct(stage) : isBossStage(stage) ? .010 : .0055);
   const base = Math.max(stageMonDps(stage), floor);
   return base * (isBossStage(stage) ? 1 : Math.min(1.6, .55 + Math.max(1,nearN||1)*.16));
 }
@@ -546,7 +555,7 @@ function killsBeforeDeathStage(st, stage){
 function canClearStage(st, stage){ // 能不能一命打完這一關：等級夠、打得夠快、活著殺滿本關需求（BOSS要活著單挑贏）
   if(st.lv<stageLvReq(stage) && stage>(st.maxStage||st.stage||1)) return false; // 已到達過的關卡不因建議等級改版被擋下
   const ks=stageKillSeconds(st,stage);
-  if(isBossStage(stage) ? ks>65 : ks>3.2) return false; // 打太慢（普通每隻>3.2秒/BOSS>65秒）就先刷變強，離線不硬推（配合拉長節奏放寬，避免能打贏卻被離線門檻擋住）
+  if(isBossStage(stage) ? ks>(isAreaEnd(stage)?110:65) : ks>3.2) return false; // 打太慢就先刷變強，離線不硬推；區尾牆允許打到110秒（狂暴扣血會先分勝負）
   return killsBeforeDeathStage(st,stage) >= stageQuota(stage);
 }
 function canAdvanceStage(st, next){ return canClearStage(st,next); }
@@ -689,7 +698,7 @@ const dungeonGame = {
     let killsSinceDrop=null, pendingDrops=[], dropFlushTimer=null, realDropsSinceSettle=0;
     // 真實擊殺即時入帳（等級卡住真修）：經驗/金幣/擊殺打死當下就進 st 並排隊寫存檔，
     // 不再只放 pendExp 顯示、等15秒時間結算（高關卡結算估算擊殺常=0，pend 被清零永遠不升級）。
-    let realDelta={kills:0,gold:0,exp:0,tickets:0}, realFlushTimer=null;
+    let realDelta={kills:0,gold:0,exp:0,tickets:0}, realFlushTimer=null, realInFlight={kills:0,exp:0}, guardRestored=false;
     function creditRealKill(){
       const sg=statsOf(st);
       const g=Math.round(monGold(st.zone)*(1+sg.gold/100)), e=Math.round(monExpStage(st.stage)*(1+sg.exp/100));
@@ -702,19 +711,32 @@ const dungeonGame = {
     }
     function flushReal(){
       if(!realDelta.kills) return Promise.resolve();
-      const d=realDelta; realDelta={kills:0,gold:0,exp:0,tickets:0};
+      const d=realDelta; realDelta={kills:0,gold:0,exp:0,tickets:0}; realInFlight={kills:d.kills,exp:d.exp};
       return mutate(cur=>{ cur.kills=(cur.kills|0)+d.kills; cur.gold+=d.gold; cur.tickets=(cur.tickets|0)+d.tickets;
         cur.exp=(cur.exp||0)+d.exp;
         while(cur.lv<LV_MAX && cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
-        if(cur.lv>=LV_MAX) cur.exp=0; }, null, {soft:true}).catch(()=>{ // 寫失敗把 delta 放回去下次再寫，不遺失
+        if(cur.lv>=LV_MAX) cur.exp=0; }, null, {soft:true}).then(r=>{ realInFlight={kills:0,exp:0}; return r; })
+        .catch(()=>{ realInFlight={kills:0,exp:0}; // 寫失敗把 delta 放回去下次再寫，不遺失
         realDelta.kills+=d.kills; realDelta.gold+=d.gold; realDelta.exp+=d.exp; realDelta.tickets+=d.tickets; });
     }
     // 等級/經驗/擊殺不倒退守衛：任何伺服器回傳/同步狀態總經驗比本地低，一律保留本地（取 max）
     function guardLvExp(ns){
       if(!ns) return ns;
-      if(totalExpOf(ns.lv,ns.exp) < totalExpOf(st.lv,st.exp)){ ns.lv=st.lv; ns.exp=st.exp; }
-      if((ns.kills|0) < (st.kills|0)) ns.kills=st.kills;
+      if(totalExpOf(ns.lv,ns.exp) < totalExpOf(st.lv,st.exp)){ ns.lv=st.lv; ns.exp=st.exp; guardRestored=true; }
+      if((ns.kills|0) < (st.kills|0)){ ns.kills=st.kills; guardRestored=true; }
       return ns;
+    }
+    // 守衛補回的等級/經驗必須真的寫回存檔（舊版只改記憶體，重開/重載就倒退，看起來等級卡住）。
+    // 寫入下限扣掉尚未入帳的 realDelta/在途 delta，避免跟 flushReal 重複加經驗。
+    function raiseToPersistedFloor(cur){
+      const floorTotal=totalExpOf(st.lv,st.exp)-realDelta.exp-realInFlight.exp;
+      if(totalExpOf(cur.lv,cur.exp) < floorTotal){
+        let lv=1, rem=floorTotal;
+        while(lv<LV_MAX && rem>=expNeed(lv)){ rem-=expNeed(lv); lv++; }
+        cur.lv=lv; cur.exp=lv>=LV_MAX?0:rem;
+      }
+      const floorKills=(st.kills|0)-realDelta.kills-realInFlight.kills;
+      if((cur.kills|0) < floorKills) cur.kills=floorKills;
     }
     function onRealKill(x,y){
       if(killsSinceDrop==null) killsSinceDrop=st.dropPity|0;
@@ -2424,7 +2446,10 @@ const dungeonGame = {
       waypointAt=Date.now();
     }
     let waveNo=0, waveSpawning=false, wavePending=false, waveEpoch=0;
-    let playerHp=null, deadUntil=0; // 玩家目前血量（null=滿血）、死亡復活時間
+    let playerHp=null, deadUntil=0, bossFightAt=0, bossFightStage=0; // 玩家血量/死亡復活；區尾牆狂暴計時（進區尾關開始算）
+    const enrageMult=()=>{ if(!isAreaEnd(st.stage)){ bossFightStage=0; return 1; }
+      if(bossFightStage!==st.stage){ bossFightStage=st.stage; bossFightAt=Date.now(); }
+      const t=(Date.now()-bossFightAt)/1000; return t<=40?1:1+(t-40)/30; }; // 40秒後狂暴，傷害每30秒再+100%
     function healFullNextStage(){ // 到下一關自動回滿血量：血條與 HUD 立刻滿格
       playerHp=null; // null=滿血，戰鬥迴圈會換算成目前最大生命（進關升級/換裝後也正確）
       const D=dom(), maxHp=statsOf(st).hp;
@@ -2543,7 +2568,7 @@ const dungeonGame = {
           spawnFx(`✨ 復活・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt",50,16); }
         if(!deadUntil && !stageAnim){
           const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<250).length;
-          if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*dt; // 怪圍上來真的扣血（比例下限，血堆再高也會掉）
+          if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*enrageMult()*dt; // 區尾牆狂暴：拖越久扣越痛
           playerHp=Math.min(maxHp, playerHp+maxHp*(nearN>0?COMBAT_REGEN:REGEN)*dt); // 戰鬥中回血壓低，不再抵銷怪傷
           if(playerHp<=0){ playerHp=0; deadUntil=nowMs+3000;
             // 死亡：普通關從失敗的這一關重新挑戰；BOSS 打不過退回上一關刷裝備變強再挑戰（最高關卡保留）
@@ -2690,6 +2715,7 @@ const dungeonGame = {
           const i=+m.dataset.i, mw=mobsW[i], pos=screenPos(mw.x,mw.y), x=pos.x, y=pos.y;
           let dmg=Math.round(base*(ult?3.2:skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
           if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*skillCapOf(sk)))); // 技能單招上限，滿血怪不被秒
+          dmg=Math.min(dmg, wallHitCap(st.stage)); // 區尾牆單擊上限：強化再高也要打滿最短時間
           if(!skill&&!ult&&effSkinTheme()!=="angelclaw") spawnFx("", "dgSlash"+(crit?" crit":""), x, y); // 天使聖爪改拖尾光弧，不再疊舊細環；技能命中改 Canvas 屬性爆發
           spawnFx((crit&&ti===0?"💥":"")+"-"+fmt(dmg), "dgDmg"+(crit&&ti===0?" crit":skill||ult?" skill":""), x+(Math.random()*6-3), y-7-Math.random()*5);
           m.classList.remove("hit"); void m.offsetWidth; m.classList.add("hit");
@@ -2763,7 +2789,7 @@ const dungeonGame = {
       }
       // 玩家扣血/回血/死亡：跟戰鬥頁同規則（BOSS 打不過退回上一關）
       const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<250).length;
-      if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*dt;
+      if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*enrageMult()*dt;
       playerHp=Math.min(maxHp, playerHp+maxHp*(nearN>0?COMBAT_REGEN:REGEN)*dt);
       if(playerHp<=0){ playerHp=0; deadUntil=now+3000;
         const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
@@ -2788,6 +2814,7 @@ const dungeonGame = {
       targets.forEach(mw=>{
         const i=mw.slot; let dmg=Math.round(base*(skill?skillMultOf(sk,skLv):1)*(.7+Math.random()*.7));
         if(skill) dmg=Math.min(dmg, Math.max(1,Math.round(stageMonHp(st.stage)*skillCapOf(sk)))); // 背景戰鬥同上限
+        dmg=Math.min(dmg, wallHitCap(st.stage));
         mobHp[i]=(mobHp[i]==null?stageMonHp(st.stage):mobHp[i])-dmg;
         if(mobHp[i]<=0 && !mw.dead){ localKills++; stageVisualKills++; pendKills++; killedAny=true;
           mw.dead=true; mw.gone=true; onRealKill(); // 背景戰鬥真實擊殺也即時掉裝備
@@ -2897,7 +2924,7 @@ const dungeonGame = {
             <div class="dgHudMe"><button type="button" class="dgHudFace frame-${avatarFrameOf(st).k}" data-frame-icon="${avatarFrameOf(st).icon}" data-profile-open aria-label="個人資訊">${myFace()}</button>
               <div><b>${esc(myName())}</b><span class="dgHudTitle" style="--pc:${profileTitleOf(st).c}">[${esc(profileTitleOf(st).n)}]</span><small id="dgHudExpTxt" title="點看完整數字"><span>Lv.${dispLvExp().lv}</span>${expLinesHtml(dispLvExp().lv,dispLvExp().exp)}</small>
               <div class="dgHudExp"><i id="dgHudExpBar" style="transform:scaleX(${dispLvExp().lv<LV_MAX?Math.min(1,dispLvExp().exp/expNeed(dispLvExp().lv)):1})"></i></div>
-              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b> <small style="opacity:.55">v835</small></div>
+              <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b> <small style="opacity:.55">v836</small></div>
               <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
@@ -3269,6 +3296,7 @@ const dungeonGame = {
           }, null, {soft:true});
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
+      if(guardRestored){ guardRestored=false; await mutateRaw(()=>{},null,{soft:true}); } // 守衛補回的經驗寫回存檔，重開不倒退
       settling=false; pendGold=0; pendExp=0; pendKills=0; renderSoft();
       if(st.stage>prevStage) healFullNextStage(); // 離線結算推進到下一關也自動回滿血量（退關/同關不回）
       if(st.stage!==prevStage){
@@ -3278,6 +3306,7 @@ const dungeonGame = {
     async function mutateRaw(fn, msg, opts){
       let ns=null;
       try{ ns = await ctx.update(DG_KEY, s=>{ const cur=norm(s);
+        raiseToPersistedFloor(cur); // 任何寫入都先把存檔等級/經驗/擊殺抬到本地已確認下限，伺服器舊結算夾不回去
         const r=fn(cur); if(r===false) return undefined;
         return cur; }); }
       catch(e){ ctx.toast("存檔失敗，再試一次 🐾"); }
