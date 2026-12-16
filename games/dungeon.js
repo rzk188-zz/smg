@@ -1052,14 +1052,15 @@ const dungeonGame = {
       const stars=[[10,34,8],[90,24,9.5],[94,56,7.5],[72,92,8.5],[22,84,7],[4,58,6.5],[50,0,7],[30,18,5.5],[82,74,6]];
       const dot=(d,i)=>`<circle class="dgAngelP" cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${cols[i%3]}" style="animation-delay:${(-i*.37).toFixed(2)}s;animation-duration:${(2.4+(i%4)*.35).toFixed(2)}s"/>`;
       const star=(d,i)=>{const[x,y,r]=d;return `<path class="dgAngelP dgAngelStar" d="M${x} ${y-r} Q${x+r*.18} ${y-r*.18} ${x+r} ${y} Q${x+r*.18} ${y+r*.18} ${x} ${y+r} Q${x-r*.18} ${y+r*.18} ${x-r} ${y} Q${x-r*.18} ${y-r*.18} ${x} ${y-r}Z" fill="${cols[(i+1)%3]}" style="animation-delay:${(-i*.53).toFixed(2)}s;animation-duration:${(2.8+(i%3)*.4).toFixed(2)}s"/>`;};
-      // 流動特效：光帶沿劍身/環繞軌道持續流動（dashoffset）＋粒子沿軌道移動（animateMotion），不是原地閃爍
-      const orbit="M6 64 C10 26 38 4 66 8 C90 12 100 34 94 58 C88 84 62 100 36 94 C14 89 3 82 6 64 Z";
+      // 金光纏繞：金色光帶螺旋纏繞劍身（前後兩層交錯，照參考圖），持續流動；背景不放黃光圈
+      const goldCols=["#ffd24b","#fff3b0","#ffb703"];
+      const spiral=(phase,w)=>{const pts=[];for(let i=0;i<=40;i++){const t=i/40,cx=24+64*t,cy=88-72*t,off=Math.sin(phase+t*Math.PI*5)*w*(.35+.65*Math.sin(t*Math.PI));pts.push(`${i?"L":"M"}${(cx+off*.75).toFixed(1)} ${(cy+off*.667).toFixed(1)}`);}return pts.join(" ");};
+      const goldBack=spiral(Math.PI,10.5),goldFront=spiral(0,10.5),goldFront2=spiral(.7,7.5);
       const bladeFlow="M14 88 C30 62 52 38 86 10";
-      const stream=(path,dur,begin,r,col)=>`<circle class="dgAngelStream" r="${r}" fill="${col}"><animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${path}"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></circle>`;
-      const streams=[0,1,2,3,4,5].map(i=>stream(orbit,3.2,(-i*.53).toFixed(2),i%2?2.2:3.1,cols[i%3])).join("")
-        +[0,1,2,3].map(i=>stream(bladeFlow,1.7,(-i*.42).toFixed(2),i%2?1.9:2.7,cols[(i+1)%3])).join("");
-      const flows=`<path class="dgAngelFlow f2" d="${orbit}"/><path class="dgAngelFlow f1" d="${bladeFlow}"/><path class="dgAngelFlow f3" d="M10 78 C34 88 72 82 94 44"/>`;
-      return `<g aria-hidden="true">${flows}${streams}</g><image href="${ANGELCLAW_IMG}" x="7" y="0" width="86" height="100" preserveAspectRatio="xMidYMid meet"/><g aria-hidden="true"><path class="dgAngelFlow f1" d="M20 92 C40 66 62 42 90 20"/>${[0,1,2].map(i=>stream(bladeFlow,1.7,(-.21-i*.42).toFixed(2),2.3,cols[i%3])).join("")}${stars.slice(0,3).map(star).join("")}</g>`;
+      const stream=(path,dur,begin,r,col)=>`<circle class="dgAngelStream gold" r="${r}" fill="${col}"><animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${path}"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></circle>`;
+      const streamsBack=[0,1,2].map(i=>stream(goldBack,2.6,(-i*.87).toFixed(2),i%2?2:2.8,goldCols[i%3])).join("");
+      const streamsFront=[0,1,2,3].map(i=>stream(goldFront,2.6,(-.43-i*.65).toFixed(2),i%2?2.1:3,goldCols[(i+1)%3])).join("");
+      return `<g aria-hidden="true"><path class="dgAngelGold gBack" d="${goldBack}"/>${streamsBack}</g><image href="${ANGELCLAW_IMG}" x="7" y="0" width="86" height="100" preserveAspectRatio="xMidYMid meet"/><g aria-hidden="true"><path class="dgAngelGold g1" d="${goldFront}"/><path class="dgAngelGold g2" d="${goldFront2}"/>${streamsFront}${stars.slice(0,3).map(star).join("")}</g>`;
     }
     // 天使聖爪揮動拖尾光弧（照使用者參考圖：寬幅月牙緞帶繞身掃過、多層冰藍光帶＋星塵、尾端漸淡）
     function angelTrailSvg(){

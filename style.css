@@ -7321,6 +7321,12 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgAngelFlow.f3{stroke:#bfe9ff;stroke-width:1.5;opacity:.85;stroke-dasharray:5 13;animation:dgAngelFlowDash .85s linear infinite}
 @keyframes dgAngelFlowDash{to{stroke-dashoffset:-52}}
 .dgAngelStream{pointer-events:none;filter:drop-shadow(0 0 6px #8fd8ff) drop-shadow(0 0 12px #dff4ff)}
+/* 天使聖爪金光纏繞：金色光帶螺旋纏劍身流動（前後交錯），不是背景黃光圈 */
+.dgAngelGold{fill:none;stroke-linecap:round;pointer-events:none;filter:drop-shadow(0 0 5px #ffd24b) drop-shadow(0 0 11px rgba(255,183,3,.85))}
+.dgAngelGold.g1{stroke:#ffd24b;stroke-width:2.3;stroke-dasharray:24 7;animation:dgAngelFlowDash 1.05s linear infinite}
+.dgAngelGold.g2{stroke:#fff3b0;stroke-width:1.2;opacity:.9;stroke-dasharray:12 10;animation:dgAngelFlowDash .8s linear infinite}
+.dgAngelGold.gBack{stroke:#ffb703;stroke-width:2;opacity:.5;stroke-dasharray:20 9;animation:dgAngelFlowDash 1.3s linear infinite reverse}
+.dgAngelStream.gold{filter:drop-shadow(0 0 6px #ffd24b) drop-shadow(0 0 12px rgba(255,183,3,.9))}
 @media (prefers-reduced-motion:reduce){.dgAngelFlow,.dgAngelStream{animation:none}}
 .dgWeapon.angelclaw{filter:drop-shadow(0 0 10px #a8dcff) drop-shadow(0 0 22px rgba(127,208,255,.75)) drop-shadow(0 5px 4px rgba(0,0,0,.5))}
 @media (prefers-reduced-motion:reduce){.dgAngelP{animation:none;opacity:.9}}
@@ -7718,9 +7724,9 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .dgSlash.angel{border-top-color:#ffffff;border-right-color:#7fd0ff;filter:drop-shadow(0 0 9px #7fd0ff)}
 .dgSlash.angel.crit{border-top-color:#bfe9ff;border-right-color:#38c8f0}
 /* 天使聖爪揮動：寬幅拖尾光弧（多層月牙緞帶掃過＋星塵，尾端漸淡；照使用者參考圖） */
-.dgSwingArc.angelTrail{width:384px;height:384px;margin:-192px 0 0 -192px;border:0;border-radius:0;filter:drop-shadow(0 0 18px rgba(127,208,255,.85)) drop-shadow(0 0 42px rgba(56,200,240,.5));animation:dgAngelTrail .64s cubic-bezier(.2,.8,.3,1) forwards}
-.dgSwingArc.angelTrail.crit{width:452px;height:452px;margin:-226px 0 0 -226px;border-width:0}
-.dgSwingArc.angelTrail.big{width:500px;height:500px;margin:-250px 0 0 -250px;border-width:0}
+.dgSwingArc.angelTrail{width:264px;height:264px;margin:-132px 0 0 -132px;border:0;border-radius:0;filter:drop-shadow(0 0 12px rgba(127,208,255,.85)) drop-shadow(0 0 28px rgba(56,200,240,.5));animation:dgAngelTrail .64s cubic-bezier(.2,.8,.3,1) forwards}
+.dgSwingArc.angelTrail.crit{width:312px;height:312px;margin:-156px 0 0 -156px;border-width:0}
+.dgSwingArc.angelTrail.big{width:348px;height:348px;margin:-174px 0 0 -174px;border-width:0}
 .dgSwingArc.angelTrail svg{width:100%;height:100%;display:block;overflow:visible}
 .dgTrailPath{stroke-dasharray:100;stroke-dashoffset:100;animation:dgTrailDraw .6s cubic-bezier(.25,.8,.3,1) forwards}
 .dgTrailPath.t1{animation-delay:.02s}.dgTrailPath.t2{animation-delay:.045s}.dgTrailPath.t3{animation-delay:.07s}
