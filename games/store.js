@@ -124,6 +124,11 @@ function recordSale(st, at, earn, prod, n, served){
 const EVENT_TIERS = [ { id:"t1", goal:1000, reward:300, coins:0 }, { id:"t2", goal:3000, reward:800, coins:10 }, { id:"t3", goal:6000, reward:2000, coins:30 } ];
 const PBY = Object.fromEntries(PROD.map(p=>[p.id,p]));
 const EXPAND = [0, 3000, 9000, 22000, 50000];         // 擴店費用越來越貴（index=目前lv，用 EXPAND[lv] 升下一級）
+const GUEST_CAPS = [5, 7, 9, 11, 13];                  // 同時在店客人上限依擴充等級：Lv1 5 位 → Lv5 13 位
+const guestCapOf = st => GUEST_CAPS[Math.min(5, Math.max(1, Math.floor(+st.lv||1)))-1];
+const petSnap = c => (c && typeof c==="object" && c.color) ? { name:String(c.name||"駐店貓").replace(/[<>]/g,"").slice(0,20), color:String(c.color).slice(0,40), born:+c.born||0 } : null;
+const petKey = c => c && +c.born ? "b"+(+c.born) : String(c&&c.name||"")+"|"+String(c&&c.color||"");
+const normPetCats = list => { const seen=new Set(), out=[]; (Array.isArray(list)?list:[]).forEach(c=>{ const x=petSnap(c); if(x && !seen.has(petKey(x))){ seen.add(petKey(x)); out.push(x); } }); return out.slice(0,60); };
 // 兩位可雇用店員（分工，不再有通用自動店員）：小雪自動上架、花花自動結帳；售價故意貴，是中後期目標
 const STAFF_DEFS = [
   { id:"snow",   cat:"white",  n:"小雪", cost:8000,  desc:"去東側卸貨區收貨＋自動上架：倉庫有貨就幫你補上貨架" },
@@ -586,7 +591,7 @@ function norm(st){
   if(!st || typeof st !== "object") st = {};
   const s = Object.assign({ v:1, money:200, total:0, served:0, lv:1, staff:0, petOn:false,
     shelf:{}, shelfStock:null, storage:{}, orders:[], deco:{}, reg:{}, regDone:{}, letters:[], feverUntil:0, staffHire:null,
-    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1, sales:null }, st);
+    lastAt:Date.now(), coinDay:"", coinGot:0, servedMark:0, daily:null, regAff:{}, regOrder:null, event:null, staffLv:{snow:1,flower:1}, recipes:{}, signName:"喵喵便利商店", signStyle:"pink", signStyles:{}, sound:{sfx:true}, ach:{}, layout:null, furnStyles:{}, plants:{}, floorStyle:"classic", wallStyle:"classic", layoutRev:0, opened:false, paused:false, v2empty:0, adminRev:0, resetRev:0, petRev:0, petCat:null, petCats:null, rev:0, vseq:0, writer:"", ops:[], coinGrant:null, adminMoney:0, adminTotal:0, mainLvRewarded:1, sales:null }, st);
   if(!s.shelf || typeof s.shelf !== "object") s.shelf = {};
   if(!s.storage || typeof s.storage !== "object") s.storage = {};
   if(!s.deco || typeof s.deco !== "object") s.deco = {};
@@ -633,8 +638,11 @@ function norm(st){
   s.layoutRev = Math.max(0, +s.layoutRev || 0); s.adminRev = Math.max(0, +s.adminRev || 0); s.resetRev = Math.max(0, +s.resetRev || 0);
   s.petRev = Math.max(0, +s.petRev || 0); s.petOn = !!s.petOn; s.rev = Math.max(0, +s.rev || 0);
   // 駐店寵物快照存進共用存檔：多人看到同一隻（名字/顏色），不各讀各的本機 petCat
-  s.petCat = (s.petCat && typeof s.petCat === "object" && s.petCat.color)
-    ? { name:String(s.petCat.name||"駐店貓").slice(0,20), color:String(s.petCat.color), born:+s.petCat.born||0 } : null;
+  s.petCat = petSnap(s.petCat);
+  s.petCats = normPetCats(s.petCats);
+  if(!s.petCats.length && s.petOn && s.petCat) s.petCats = [s.petCat]; // 舊版單隻駐店自動轉成多選清單
+  s.petOn = s.petCats.length>0;
+  if(s.petCats.length) s.petCat = s.petCats[0]; // 相容舊版/後台只看第一隻
   // 家具風格解鎖：整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
   s.furnStyles = (s.furnStyles && typeof s.furnStyles==="object") ? Object.fromEntries(
     Object.entries(s.furnStyles).filter(([k,v])=>{ if(!v) return false;
@@ -855,8 +863,9 @@ function applyStoreOp(st, op, local){
         st.staff = (st.staffHire.snow?1:0)+(st.staffHire.flower?1:0); return true; } return false; }
     case "deco": { const d = DECO.find(x=>x.id===op.deco);
       if(d && !st.deco[d.id] && st.money>=d.cost){ st.money-=d.cost; st.deco[d.id]=1; return true; } return false; }
-    case "pet": st.petOn = !!op.on; if(op.cat) st.petCat = op.cat; st.petRev = Math.max(st.petRev||0, op.at); return true;
-    case "petCat": if(!st.petCat && op.cat){ st.petCat = op.cat; st.petRev = Math.max(st.petRev||0, op.at); return true; } return false;
+    case "pet": { const cats = Array.isArray(op.cats) ? normPetCats(op.cats) : (op.on && op.cat ? normPetCats([op.cat]) : []);
+      st.petCats = cats; st.petOn = cats.length>0; st.petCat = cats[0] || null; st.petRev = Math.max(st.petRev||0, op.at); return true; }
+    case "petCat": if(!(st.petCats&&st.petCats.length) && op.cat){ st.petCats = normPetCats([op.cat]); st.petCat = st.petCats[0]||null; st.petOn = st.petCats.length>0; st.petRev = Math.max(st.petRev||0, op.at); return true; } return false;
     case "pause": st.paused = !!op.on; return true;
     case "opened": st.opened = !!op.on; if(op.on) st.paused = false; return true;
     case "styleBuy": { const d = SBY[op.style]; if(!d || d.id==="classic") return false;
@@ -1087,6 +1096,13 @@ background:
 .stRow button{padding:7px 12px;border-radius:10px;border:none;background:#f0708d;color:#fff;font-weight:700;cursor:pointer}
 .stRow button:disabled{opacity:.4}
 .stRow button.sub{background:#f6e8ee;color:#a34a63}
+.stPetGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:-1px 0 9px}
+.stPetPick{border:2px solid var(--border,#f0dde4);background:var(--card,#fff);border-radius:12px;padding:6px 3px 5px;color:inherit;font-weight:700;cursor:pointer;min-width:0}
+.stPetPick .pic{display:block;width:46px;height:46px;margin:0 auto}.stPetPick .pic svg{width:100%;height:100%}
+.stPetPick b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stPetPick small{display:block;color:#9a7a84;font-size:11px;margin-top:1px}
+.stPetPick.on{border-color:#f0708d;background:#fff0f5;box-shadow:inset 0 0 0 1px #f0708d}.stPetPick.on small{color:#d84f78}
+.stPetHead{flex-wrap:wrap}.stPetHead .grow{min-width:190px}.stPetBtns{display:flex;gap:6px;flex:none;margin-left:auto}.stPetBtns button{white-space:nowrap}@media(max-width:480px){.stPetBtns{width:calc(100% - 34px);margin-left:34px}.stPetBtns button{flex:1}}
 .stOrderRow{align-items:stretch;gap:10px;padding:10px}
 .stOrderRow .e{flex:none;width:34px;display:flex;align-items:center;justify-content:center}
 .stOrderRow .grow{flex:1;min-width:0;align-self:center}
@@ -1386,13 +1402,16 @@ App.registerGame({
     const me = () => ctx.me.uid;
     const $ = q => el.querySelector(q);
     const fever = () => s && s.feverUntil > Date.now();
-    const spawnMs = () => Math.max(3200, (7800 - s.lv*550 - (s.deco.sign?500:0) - (s.petOn?400:0)) / (fever()?2.2:1));
+    const spawnMs = () => Math.max(2400, (8600 - s.lv*900 - (s.deco.sign?500:0) - Math.min(1400,((s.petCats&&s.petCats.length)||(s.petOn?1:0))*350)) / (fever()?2.2:1)); // 擴充後客人來得更快：Lv1 約7.7秒一位、Lv5 約4.1秒一位（狂熱再加速）
     const patience = () => 26000 + (s.deco.plant?12000:0);
     // 駐店寵物：優先用共用存檔快照（多人同一隻）；養貓那邊改名/換色時 petCat 已同步更新，名字顏色跟著新
-    const storePet = () => { if(!s) return petCat;
-      if(s.petCat){ const fresh = petCats.find(c=>s.petCat.born && c.born===s.petCat.born);
-        return fresh ? { name:fresh.name, color:fresh.color, born:fresh.born||0 } : s.petCat; }
-      return petCat; };
+    const storePets = () => { if(!s) return petCat ? [petSnap(petCat)] : [];
+      const fresh = new Map(normPetCats(petCats).map(c=>[petKey(c),c]));
+      return normPetCats(s.petCats).map(c=>fresh.get(petKey(c)) || c); };
+    const storePet = () => storePets()[0] || petCat;
+    const availablePets = () => { const out=[], seen=new Set();
+      normPetCats(petCats).concat(storePets()).forEach(c=>{ if(c && !seen.has(petKey(c))){ seen.add(petKey(c)); out.push(c); } });
+      return out; };
 
     function floatTxt(txt, x){
       const sc = $("#stScene"); if(!sc) return;
@@ -1493,7 +1512,7 @@ App.registerGame({
     }
     // ----------客人模擬 ----------
     function spawnGuest(){
-      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= 5) return;
+      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= guestCapOf(s)) return;
       const pool = unlocked(s).filter(p=>s.shelf[p.id]>0);
       const reg = REGULARS.find(r=>!s.regDone[r.id] && (s.reg[r.id]||0) < r.goal && PBY[r.want].lv<=s.lv && Math.random()<.16);
       const partner = ctx.partner && ctx.partner();
@@ -1568,7 +1587,7 @@ App.registerGame({
       const p = PBY[g.want];
       let earn = Math.round(p.price * (fever()?1.5:1));
       if(s.deco.music && Math.random()<.2) earn += Math.ceil(p.price*.3);
-      if(s.petOn && Math.random()<.15) earn += 3;
+      if(s.petOn && Math.random()<.12+Math.min(.18,((s.petCats&&s.petCats.length)||1)*.03)) earn += 3;
       // 熟客獎勵/字母/狂熱/貓幣都在 checkout 操作裡以伺服器存檔結算，這裡只先算提示文字
       let reward = 0;
       if(g.reg){ const r = REGULARS.find(x=>x.id===g.reg);
@@ -1699,11 +1718,12 @@ App.registerGame({
           bubble: i===0 ? (s.paused ? "暫停營業中 ⏸" : "歡迎光臨！") : null, name:c.name });
       });
       const shelfF = s.layout.filter(i=>SHELF_TYPES.includes(i.type));
-      const sp = storePet();
-      if(s.petOn && sp){ const rug = s.layout.find(i=>i.type==="rug");
-        // 駐店寵物隨意走動：地毯是出發/休息點，3D 層自己挑目的地走來走去、停留趴下（走動姿勢與休息姿勢分開給）
-        cats.push({ key:"pet", svg:sprite(sp.color,"loaf"), svgWalk:sprite(sp.color,"happy"), wander:true,
-          x:rug?rug.x:46, y:rug?rug.y:84, size:1.25, name:sp.name }); }
+      const rug = s.layout.find(i=>i.type==="rug");
+      storePets().forEach((sp,i)=>{ // 全部駐店：每隻各自在店裡走動，起點散開不疊在一起
+        const col=i%5, row=Math.floor(i/5);
+        cats.push({ key:"pet-"+petKey(sp), svg:sprite(sp.color,"loaf"), svgWalk:sprite(sp.color,"happy"), wander:true,
+          x:Math.min(92,Math.max(8,(rug?rug.x:46)+(col-2)*7)), y:Math.min(94,Math.max(18,(rug?rug.y:84)+(row%3-1)*6)),
+          size:1.25, name:sp.name }); });
       (s.paused ? [] : guests).forEach((g,i)=>{ // 暫停營業不顯示客人
         let pos = guestPos(g, Date.now());
         if(g.stage==="queue" && counter){ // 排隊往前補位：站收銀台正面，依排隊順序往後排
@@ -2076,11 +2096,13 @@ App.registerGame({
           ctx.toast(`📦 已訂 ${p.n} ×${n}，貨車出發！`); }));
       } else if(tab==="up"){
         const expCost = s.lv<5 ? EXPAND[s.lv] : null;
+        const pets = availablePets(), selectedPets = new Set(storePets().map(petKey)), allPetsOn = pets.length>0 && pets.every(c=>selectedPets.has(petKey(c)));
         box.innerHTML =
-          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`擴充等級與主等級（目前主 Lv${mainLvOf(s)}）分開：只影響空間、家具+裝飾上限 ${furnCapOf(s)}→${FURN_CAPS[s.lv]} 件、商品解鎖與貨架容量`:`已經是旗艦店了（主等級目前 Lv${mainLvOf(s)}，依客人經驗另外提升）`}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
+          `<div class="stRow"><span class="e">🏪</span><div class="grow"><b>擴充店面 Lv${s.lv}${s.lv<5?" → Lv"+(s.lv+1):"（最大）"}</b><small>${s.lv<5?`擴充等級與主等級（目前主 Lv${mainLvOf(s)}）分開：空間變大、同時客人 ${guestCapOf(s)}→${GUEST_CAPS[s.lv]} 位且來得更快、家具+裝飾上限 ${furnCapOf(s)}→${FURN_CAPS[s.lv]} 件、商品解鎖與貨架容量`:`已經是旗艦店了（主等級目前 Lv${mainLvOf(s)}，依客人經驗另外提升）`}</small></div>${expCost?`<button data-up="expand" ${s.money<expCost?"disabled":""}>$${expCost.toLocaleString()}</button>`:""}</div>`
           + STAFF_DEFS.map(d=>`<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>店員 ${d.n}</b><small>${s.staffHire[d.id]?"已雇用："+d.desc:d.desc}</small></div>${s.staffHire[d.id]?"✅ 已雇用":`<button data-up="staff:${d.id}" ${s.money<d.cost?"disabled":""}>雇用 $${d.cost.toLocaleString()}</button>`}</div>`).join("")
           + DECO.map(d=>`<div class="stRow"><span class="e">${d.e}</span><div class="grow"><b>${d.n}</b><small>${d.desc}</small></div>${s.deco[d.id]?"✅":`<button data-up="deco:${d.id}" ${s.money<d.cost?"disabled":""}>$${d.cost.toLocaleString()}</button>`}</div>`).join("")
-          + `<div class="stRow"><span class="e">🐾</span><div class="grow"><b>寵物駐店</b><small>${storePet()?`讓 ${esc(storePet().name)} 在店裡走來走去招呼客人，客人更多、還有小費`:"先去養貓領養一隻貓"}</small></div><button class="sub" data-up="pet" ${storePet()?"":"disabled"}>${s.petOn?"駐店中・關閉":"開啟駐店"}</button></div>`;
+          + `<div class="stRow stPetHead"><span class="e">🐾</span><div class="grow"><b>寵物駐店 ${selectedPets.size}/${pets.length}</b><small>${pets.length?"點貓咪逐隻選擇，或一次全部駐店；駐店貓越多，客人來得越快、小費機率越高":"先去養貓領養一隻貓"}</small></div><div class="stPetBtns"><button data-pet-all ${pets.length&&!allPetsOn?"":"disabled"}>全部駐店</button><button class="sub" data-pet-none ${selectedPets.size?"":"disabled"}>全部休息</button></div></div>`
+          + (pets.length ? `<div class="stPetGrid">${pets.map((c,i)=>`<button class="stPetPick ${selectedPets.has(petKey(c))?"on":""}" data-pet-toggle="${i}"><span class="pic">${sprite(c.color,selectedPets.has(petKey(c))?"happy":"loaf")}</span><b>${esc(c.name)}</b><small>${selectedPets.has(petKey(c))?"✓ 駐店中":"點我駐店"}</small></button>`).join("")}</div>` : "");
         box.innerHTML += `<div class="stDexHd">⬆️ 店員升級（速度變快）</div>`
           + STAFF_DEFS.map(d=>{ const lv = (s.staffLv&&s.staffLv[d.id])||1, cost = staffUpCost(lv);
               return `<div class="stRow"><span class="e" style="width:38px">${sprite(d.cat,"happy")}</span><div class="grow"><b>${d.n} Lv${lv}${lv>=5?"（最大）":""}</b><small>${d.id==="snow"?"一次補貨 "+(1+lv)+" 件，升級後 "+(2+lv)+" 件":"結帳速度提升，升級後更快"}</small></div>${!s.staffHire[d.id]?"先雇用":lv>=5?"✅ 滿級":`<button data-staffup="${d.id}" ${s.money<cost?"disabled":""}>升級 $${cost.toLocaleString()}</button>`}</div>`; }).join("")
@@ -2088,16 +2110,22 @@ App.registerGame({
         box.querySelectorAll("[data-staffup]").forEach(b=>b.addEventListener("click", ()=>{
           dispatch({ t:"staffUp", staff:b.dataset.staffup }, true);
           ctx.toast("⬆️ 店員升級了，工作更快！"); sfx().level && sfx().level(); paint(); }));
+        const setPets = (cats,msg) => { dispatch({ t:"pet", on:cats.length>0, cats:normPetCats(cats) }, true);
+          ctx.toast(msg); sfx().level && sfx().level(); paint(); };
+        box.querySelectorAll("[data-pet-toggle]").forEach(b=>b.addEventListener("click", ()=>{
+          const c = pets[+b.dataset.petToggle]; if(!c) return;
+          const cur = storePets(), on = cur.some(x=>petKey(x)===petKey(c));
+          setPets(on ? cur.filter(x=>petKey(x)!==petKey(c)) : cur.concat(c), on ? `🐾 ${c.name} 休息去了` : `🐾 ${c.name} 來駐店了！`); }));
+        { const allBtn=box.querySelector("[data-pet-all]"), noneBtn=box.querySelector("[data-pet-none]");
+          if(allBtn) allBtn.addEventListener("click", ()=>setPets(pets,`🐾 全部 ${pets.length} 隻貓都來駐店了！`));
+          if(noneBtn) noneBtn.addEventListener("click", ()=>setPets([],"🐾 駐店貓全部休息去了")); }
         box.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click", ()=>{
           const k = b.dataset.up;
           if(k==="expand"){ const c = EXPAND[s.lv]; if(s.money<c) return;
-            dispatch({ t:"expand", fromLv:s.lv }, true); ctx.toast(`🎉 店面擴充到 Lv${s.lv}！空間變大了，新商品解鎖`, 4200); }
+            dispatch({ t:"expand", fromLv:s.lv }, true); ctx.toast(`🎉 店面擴充到 Lv${s.lv}！空間變大、同時最多 ${guestCapOf(s)} 位客人，新商品解鎖`, 4200); }
           else if(k.startsWith("staff:")){ const d = STAFF_DEFS.find(x=>x.id===k.slice(6)); if(!d || s.staffHire[d.id] || s.money<d.cost) return;
             dispatch({ t:"hire", staff:d.id }, true);
             ctx.toast(`🐱 ${d.n} 來上班了！${d.desc}`, 4200); }
-          else if(k==="pet"){ const on = !s.petOn;
-            dispatch({ t:"pet", on, cat:(on && petCat) ? { name:petCat.name, color:petCat.color, born:petCat.born||0 } : null }, true);
-            ctx.toast(on ? `🐾 ${storePet()?storePet().name:"寵物"} 來駐店了！` : "🐾 駐店寵物休息去了"); }
           else if(k.startsWith("deco:")){ const d = DECO.find(x=>x.id===k.slice(5)); if(s.money<d.cost) return;
             dispatch({ t:"deco", deco:d.id }, true); ctx.toast(`${d.e} ${d.n} 裝好了！`); }
           sfx().level && sfx().level(); ctx.burst && ctx.burst(); paint(); })); // 擴店/雇用/裝飾/駐店操作立即同步
@@ -2334,8 +2362,8 @@ App.registerGame({
       if(wasAbsurd){ offlineMsg = `🛠️ 偵測到異常存檔，已自動修正：金錢 $${s.money.toLocaleString()}、累計營收 $${s.total.toLocaleString()}，布置與進度保留`;
         repairedToast = true;
         dispatch({ t:"repair", money:s.money, total:s.total, served:s.served, storage:clone(s.storage), reg:clone(s.reg), coinGot:s.coinGot, servedMark:s.servedMark }, true); }
-      if(s.petOn && !s.petCat && petCat)
-        dispatch({ t:"petCat", cat:{ name:petCat.name, color:petCat.color, born:petCat.born||0 } }, true); // 舊存檔補快照，讓其他人也看到同一隻
+      if(s.petOn && !(s.petCats&&s.petCats.length) && petCat)
+        dispatch({ t:"petCat", cat:petSnap(petCat) }, true); // 舊存檔補快照，讓其他人也看到同一隻
       if(mainLvOf(s) > (s.mainLvRewarded||1)){ const r = mainLvRewardSum(s.mainLvRewarded||1, mainLvOf(s));
         dispatch({ t:"mainLvClaim" }, true); // 補領之前已升主等級的獎勵（伺服器結算，只領一次）
         offlineMsg = `🎉 主等級 Lv${mainLvOf(s)} 獎勵補領：$${r.money.toLocaleString()} + ${r.coins} 貓幣！` + (offlineMsg ? "\n"+offlineMsg : ""); }
@@ -2345,7 +2373,7 @@ App.registerGame({
       if(st && !wasAbsurd && !s.paused && away > 10*60e3){
         const hours = Math.min(4, away/3600e3);
         const stockRatio = unlocked(s).filter(p=>s.shelf[p.id]>0).length / Math.max(1, unlocked(s).length);
-        const rate = ((s.staffHire.flower?60:0) + (s.staffHire.snow?25:0) + s.lv*12) * stockRatio * (s.petOn?1.15:1);
+        const rate = ((s.staffHire.flower?60:0) + (s.staffHire.snow?25:0) + s.lv*12) * stockRatio * (1+Math.min(.45,((s.petCats&&s.petCats.length)||(s.petOn?1:0))*.15));
         const earn = Math.floor(rate*hours);
         if(earn>0){ dispatch({ t:"offline", fromAt:s.lastAt, earn, decay:Math.floor(hours*3) }, true);
           offlineMsg = (offlineMsg ? offlineMsg+"\n" : "") + `🌙 你不在的時候，店裡賣了 $${earn}！`; }
@@ -2362,7 +2390,7 @@ App.registerGame({
         unBc = ctx.onBroadcast(m => { if(!alive || !m || m.g!=="store" || !m.sid || m.sid===session) return;
           peers.set(m.sid, Date.now());
           if(m.k==="guests" && !isLeader() && Array.isArray(m.guests)){
-            guests = m.guests.slice(0,8).filter(g=>g && PBY[g.want]);
+            guests = m.guests.slice(0,GUEST_CAPS[4]).filter(g=>g && PBY[g.want]);
             gid = Math.max(gid, ...guests.map(g=>+g.id||0), 0);
             if(s && $("#stScene")) paintGuests();
           }
@@ -2398,7 +2426,7 @@ App.registerGame({
     }
     const un = ctx.onState ? ctx.onState("store", handleRemote) : null;
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
-      if(st.cats && st.cats.length){ petCats = st.cats; petCat = st.cats[0]; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
+      if(Array.isArray(st.cats)){ petCats = st.cats; petCat = st.cats[0] || null; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
     this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
       alive = false;
       if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer); if(deliveryTimer) clearInterval(deliveryTimer);
