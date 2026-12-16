@@ -677,7 +677,7 @@ async function loadDungeonDetail(uid, box) {
       ${num("stage","目前關卡",80)}${num("maxStage","最高關卡",80)}${num("stageKills","本關擊殺",80)}${num("kills","累計擊殺",110)}
     </div>
     <div class="row" style="margin-top:6px">
-      ${num("loot","拾取裝備",80)}${num("salvage","累計分解",80)}${num("summons","累計召喚",80)}${num("summonPity","S 保底進度（0-29）",70)}
+      ${num("loot","拾取裝備",80)}${num("salvage","累計分解",80)}${num("summons","累計召喚",80)}${num("summonPity","S 保底進度（0-99）",70)}
       <label class="small">自動分解 <select data-dg="autoSalvage" style="width:auto;padding:4px 6px">
         ${[[-1,"不自動分解"],[0,"普通以下"],[1,"魔法以下"],[2,"稀有以下"],[3,"傳奇以下"]].map(([id,n]) => `<option value="${id}" ${v.autoSalvage === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <span class="small">訓練總等級 ${v.trainLv}</span>

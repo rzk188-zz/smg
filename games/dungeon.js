@@ -272,7 +272,7 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
 const fmt = n => Math.floor(n||0).toLocaleString("zh-TW"); // 戰力/血量一律完整數字，不縮成萬/億
 const fmtGold = n => Math.floor(n||0).toLocaleString("zh-TW"); // 金幣一律完整數字，不縮成萬/億
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
+// 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
   {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:.70, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
@@ -321,7 +321,8 @@ function questProgress(st, scope, t){
 function rollSkill(st){ // 回傳技能物件；保底計數寫回 st.summonPity
   st.summonPity = Math.max(0, st.summonPity|0);
   let g; const r=Math.random()*100;
-  if(st.summonPity>=29) g="S"; else g = r<3?"S" : r<20?"A" : "B";
+  if(st.summonPity>=99) g="S"; // 100 抽保底：第 100 抽必出 S，進度保留
+  else g = r<3?"S" : r<20?"A" : "B";
   st.summonPity = g==="S" ? 0 : st.summonPity+1;
   const pool=SKILL_POOL.filter(x=>x.g===g);
   return pool[(Math.random()*pool.length)|0];
@@ -610,145 +611,260 @@ const dungeonGame = {
     const DG_KEY="dg:"+DG_UID.replace(/-/g,"").slice(0,16);
     const DG_OLD_KEY="dungeon:"+DG_UID;
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
-    // 擊殺音效（合成：重擊爆裂＋金幣聲，節流避免怪群同時死太吵）；升等不播 level 音效。
-    // 技能擊殺只留金幣聲，不再疊通用爆炸，免得 12 招聽起來都被 boom 蓋成同一種。
+    // ===== 逼真音效（物理合成，不用電玩方波/音階）=====
+    // 以前是 square/sawtooth 振盪器＋音階琶音，聽起來就是 8-bit 電玩、小朋友。
+    // 現在全部改成「噪聲＋濾波＋共振」：破風是粉紅噪聲過帶通掃頻、金屬是泛音列
+    // （1 / 2.76 / 5.4…非音階）自然衰減、火焰/雷聲/冰裂/風聲都是不同顏色的噪聲，
+    // 再加一層房間殘響與壓縮，接近真實錄音的質感。每次播放音高/時間都帶隨機微差，
+    // 不會像迴圈取樣一樣每下完全相同。升等不播音效（維持原定案）。
+    let dgAC=null, dgMaster=null, dgWet=null, dgNoise={};
+    function dgAudio(){
+      if(!alive || (SFX && SFX.on===false)) return null;
+      try{
+        if(!dgAC){
+          const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
+          dgAC=new AC();
+          const comp=dgAC.createDynamicsCompressor();
+          comp.threshold.value=-20; comp.ratio.value=6; comp.attack.value=.003; comp.release.value=.18;
+          comp.connect(dgAC.destination);
+          dgMaster=dgAC.createGain(); dgMaster.gain.value=.85; dgMaster.connect(comp);
+          // 殘響：2 秒衰減噪聲脈衝，地牢石牆的空間感（乾聲為主、濕聲約 16%）
+          const verb=dgAC.createConvolver(), len=Math.floor(dgAC.sampleRate*1.9);
+          const imp=dgAC.createBuffer(2,len,dgAC.sampleRate);
+          for(let ch=0;ch<2;ch++){ const d=imp.getChannelData(ch);
+            for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6); }
+          verb.buffer=imp; dgWet=dgAC.createGain(); dgWet.gain.value=.16;
+          dgWet.connect(verb); verb.connect(comp);
+          // 三種噪聲母帶：白（脆裂/嘶聲）、粉紅（風/破風）、棕（低頻隆隆/爆炸）
+          const mk=kind=>{ const n=dgAC.sampleRate*2, buf=dgAC.createBuffer(1,n,dgAC.sampleRate), d=buf.getChannelData(0);
+            let b0=0,b1=0,b2=0,last=0;
+            for(let i=0;i<n;i++){ const w=Math.random()*2-1;
+              if(kind==="white") d[i]=w*.7;
+              else if(kind==="pink"){ b0=.997*b0+.029591*w; b1=.985*b1+.032534*w; b2=.95*b2+.048056*w;
+                d[i]=(b0+b1+b2+w*.05)*3.2; }
+              else { last=(last+.02*w)/1.02; d[i]=last*3.5; } }
+            return buf; };
+          dgNoise={white:mk("white"),pink:mk("pink"),brown:mk("brown")};
+        }
+        if(dgAC.state!=="running") dgAC.resume().catch(()=>{});
+        return dgAC;
+      }catch(e){ return null; }
+    }
+    const dgRnd=(a,b)=>a+Math.random()*(b-a);
+    // 噪聲層：o={kind,dur,delay,vol,lp,lpTo,hp,bp,bpTo,q,attack,pan}
+    function dgN(o){
+      const c=dgAudio(); if(!c) return;
+      const t=c.currentTime+(o.delay||0), dur=o.dur||.3;
+      const src=c.createBufferSource(); src.buffer=dgNoise[o.kind||"pink"]; src.loop=true;
+      src.playbackRate.value=dgRnd(.92,1.08);
+      let node=src;
+      const filt=(type,f,to,q)=>{ if(!f) return; const fl=c.createBiquadFilter(); fl.type=type;
+        fl.frequency.setValueAtTime(f,t); if(q) fl.Q.value=q;
+        if(to) fl.frequency.exponentialRampToValueAtTime(Math.max(30,to),t+dur);
+        node.connect(fl); node=fl; };
+      filt("highpass",o.hp); filt("bandpass",o.bp,o.bpTo,o.q||1.1); filt("lowpass",o.lp,o.lpTo);
+      const g=c.createGain(), vol=o.vol??.3, atk=o.attack??.006;
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+atk);
+      g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      node.connect(g);
+      let out=g;
+      if(o.pan && c.createStereoPanner){ const p=c.createStereoPanner(); p.pan.value=o.pan; g.connect(p); out=p; }
+      out.connect(dgMaster); out.connect(dgWet);
+      src.start(t,dgRnd(0,1.4)); src.stop(t+dur+.05);
+    }
+    // 共振泛音（正弦只是共振體本身，像敲金屬/木頭/玻璃的餘音，不是旋律音）
+    function dgP(f,dur,vol,delay,lp){
+      const c=dgAudio(); if(!c) return;
+      const t=c.currentTime+(delay||0), osc=c.createOscillator(), g=c.createGain();
+      osc.type="sine"; osc.frequency.value=f*dgRnd(.995,1.005);
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+.004);
+      g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      let node=osc;
+      if(lp){ const fl=c.createBiquadFilter(); fl.type="lowpass"; fl.frequency.value=lp; osc.connect(fl); node=fl; }
+      node.connect(g); g.connect(dgMaster); g.connect(dgWet);
+      osc.start(t); osc.stop(t+dur+.05);
+    }
+    // 金屬敲擊：非諧和泛音列＋敲擊瞬間噪聲，base 越低越像大件金屬
+    function dgMetal(base,vol,delay,dur){
+      const d=dur||.5;
+      [[1,1],[2.76,.55],[5.40,.30],[8.93,.16],[13.3,.07]].forEach(([m,a],i)=>
+        dgP(base*m,d/(1+i*.55),vol*a,delay,9000));
+      dgN({kind:"white",dur:.035,delay,vol:vol*.7,hp:2500,lp:11000});
+    }
+    // 木頭敲擊：短促帶通噪聲＋低共振
+    function dgWood(vol,delay,f){
+      dgN({kind:"pink",dur:.09,delay,vol,bp:f||650,q:2.2,lp:2400});
+      dgP((f||650)*.42,.12,vol*.5,delay,900);
+    }
+    // 身體/地面重擊：低頻噪聲＋下墜正弦（胸腔感），不尖不亮
+    function dgThump(vol,delay,f){
+      dgN({kind:"brown",dur:.34,delay,vol:vol*.9,lp:340,lpTo:90,attack:.004});
+      const c=dgAudio(); if(!c) return;
+      const t=c.currentTime+(delay||0), osc=c.createOscillator(), g=c.createGain();
+      osc.type="sine"; osc.frequency.setValueAtTime(f||82,t);
+      osc.frequency.exponentialRampToValueAtTime(38,t+.30);
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol*.75),t+.008);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.34);
+      osc.connect(g); g.connect(dgMaster); osc.start(t); osc.stop(t+.4);
+    }
+    // 破風：粉紅噪聲帶通掃頻，揮得越重頻率越低、時間越長
+    function dgWhoosh(dur,vol,delay,f0,f1,q){
+      dgN({kind:"pink",dur,delay,vol,bp:f0,bpTo:f1,q:q||1.15,lp:7500,attack:dur*.32});
+    }
+    // 碎裂/噼啪：一串隨機小爆點（冰裂、火星、碎石、毒泡）
+    function dgCrackles(n,delay,spread,vol,hp,lp){
+      for(let i=0;i<n;i++) dgN({kind:"white",dur:dgRnd(.02,.06),
+        delay:(delay||0)+Math.random()*spread,vol:vol*dgRnd(.4,1),hp:hp||1800,lp:lp||9000});
+    }
+    // 爆炸/隆隆：棕噪聲低通收尾＋重擊＋碎片
+    function dgBoom(vol,delay,dur){
+      dgN({kind:"brown",dur:dur||.9,delay,vol,lp:900,lpTo:70,attack:.008});
+      dgN({kind:"pink",dur:.28,delay,vol:vol*.55,lp:2600,lpTo:300});
+      dgThump(vol*.85,delay,74);
+      dgCrackles(7,(delay||0)+.18,.55,vol*.22,700,4200);
+    }
+    // 金幣：真金屬小片互撞（短、高、很快衰減），不是電子嗶聲
+    function dgCoins(vol,delay){
+      const n=2+(Math.random()*2|0);
+      for(let i=0;i<n;i++) dgMetal(dgRnd(2900,4300),vol*dgRnd(.5,1),(delay||0)+i*dgRnd(.035,.07),.16);
+    }
+    // 地牢內 UI：指腹/木質輕觸與金屬扣件，不用電子提示音
+    function dgUi(kind){
+      if(!alive) return;
+      try{
+        if(kind==="tap") dgN({kind:"pink",dur:.055,vol:.16,bp:dgRnd(800,1050),q:1.6,lp:2800});
+        else if(kind==="select"){ dgWood(.20,0,540); dgMetal(1900,.10,.045,.22); }
+        else if(kind==="coin") dgCoins(.16,0);
+        else if(kind==="boom") dgBoom(.62,0,1.0);
+        else if(kind==="boomBig") dgBoom(.85,0,1.25);
+      }catch(e){}
+    }
+    // 擊殺：倒地悶響＋衣料/地面摩擦，金幣延後小聲落下（不蓋武器聲）
     let lastKillSfx=0;
     function killSfx(big, skillCast){
       if(!alive) return;
-      const now=Date.now(); if(now-lastKillSfx<110) return; lastKillSfx=now;
+      const now=Date.now(); if(now-lastKillSfx<130) return; lastKillSfx=now;
       try{
-        // 普攻擊殺不再疊通用 boom：以前每隻怪死都同一聲爆炸＋金幣，把武器專屬聲完全蓋掉，
-        // 玩家聽到的永遠是同一聲。普攻只留延後的金幣聲，武器聲先聽清楚。
-        SFX.coin&&setTimeout(()=>{ if(alive) SFX.coin(); },skillCast?180:260);
+        dgThump(big?.55:.34,.02,big?64:78);
+        dgN({kind:"pink",dur:.22,delay:.03,vol:.13,lp:1100,lpTo:320});
+        if(Math.random()<.75) dgCoins(.10,skillCast?.30:.34);
       }catch(e){}
     }
-    // 每種武器專屬普攻音效（震撼版合成）：起手/飛行/命中＋命中瞬間低頻重擊＋金屬餘韻＋回聲，
-    // 不再全部共用同一聲揮劍。稀有度只讓音高微微上升，保留武器辨識；暴擊只加一小段亮邊。
+    // 每種武器專屬普攻：真實材質差異（刃口破風/弓弦箭矢/水晶/重錘/木劍），
+    // 不再用音階或方波；稀有度只讓金屬共振稍亮一點，暴擊是更重的一下。
     let lastSwingSfx=0;
     function weaponSfx(crit){
       if(!alive) return;
-      const now=Date.now(); if(now-lastSwingSfx<130) return; lastSwingSfx=now;
+      const now=Date.now(); if(now-lastSwingSfx<140) return; lastSwingSfx=now;
       const it=st.equip.weapon, kind=it?itemKind(it):-1;
-      // 每種武器用完全不同的「節奏＋音高走向＋長度」當簽名，音量拉高到一聽就分得出來，
-      // 不再是幾聲差不多的破風。稀有度不改音高（免得同武器聽起來變別把）。
-      const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f,d,o||{}); }catch(e){} };
+      const bright=it&&it.rar>=3?1.18:1, hit=crit?1.35:1;
       try{
         switch(kind){
-          case 0: // 短爪刃：三下極快高音金屬爪擊，唰唰唰往下掉
-            [0,.07,.14].forEach((d,i)=>T(3800-i*700,.08,{to:900-i*150,vol:.34,type:"sawtooth",lp:9000,delay:d}));
-            T(1900,.12,{to:700,vol:.22,type:"square",lp:6000,delay:.21}); break;
-          case 1: // 獵手弓：低沉弓弦彈響 → 箭矢呼嘯往上飛 → 遠處咚一聲命中（最長、最慢）
-            T(140,.22,{to:280,vol:.42,type:"triangle",lp:1200});
-            T(600,.34,{to:2400,vol:.26,type:"sine",lp:8000,delay:.06});
-            T(320,.10,{to:110,vol:.36,type:"square",lp:1500,delay:.42}); break;
-          case 2: // 星塵法杖：五顆星星鈴鐺往上爬，完全沒有刀劍聲
-            [1047,1319,1568,2093,2637].forEach((f,i)=>T(f,.34,{vol:.30,type:"sine",lp:9000,delay:i*.08}));
-            T(523,.45,{to:1047,vol:.16,type:"triangle",lp:4000}); break;
-          case 3: // 月牙鐮：一道又低又長的大弧破風，慢慢掃過去
-            T(520,.55,{to:70,vol:.44,type:"sawtooth",lp:2200});
-            T(260,.55,{to:55,vol:.34,type:"triangle",lp:1000,delay:.03});
-            T(1760,.30,{to:880,vol:.12,type:"sine",lp:8000,delay:.25}); break;
-          case 4: // 雷霆錘：電流滋滋三下 → 落地大重擊（最低、最重）
-            [0,.06,.12].forEach((d,i)=>T(3600-i*800,.06,{to:1100,vol:.26,type:"square",lp:9000,delay:d}));
-            T(110,.50,{to:32,vol:.85,type:"sine",delay:.20});
-            T(480,.22,{to:70,vol:.42,type:"sawtooth",lp:1000,delay:.20});
-            T(2800,.14,{to:600,vol:.20,type:"square",lp:8000,delay:.24}); break;
-          case 5: // 影爪匕首：四下超快暗影連刺，低頻收尾（最密）
-            [0,.055,.11,.165].forEach((d,i)=>T(2400-i*250,.06,{to:420,vol:.30,type:"sawtooth",lp:7000,delay:d}));
-            T(190,.22,{to:60,vol:.30,type:"triangle",lp:700,delay:.23}); break;
-          default: // 新手木劍：兩下木頭敲擊，鈍鈍的
-            T(360,.14,{to:140,vol:.44,type:"triangle",lp:900});
-            T(300,.16,{to:110,vol:.40,type:"square",lp:600,delay:.13}); break;
+          case 0: // 短爪刃：輕刃快速破風＋切入悶響＋薄鋼餘音
+            dgWhoosh(.17,.34,0,3000,750,1.3);
+            dgN({kind:"pink",dur:.10,delay:.10,vol:.20,lp:1600,lpTo:420});
+            dgMetal(2250*bright,.13*hit,.11,.42); dgThump(.30*hit,.11,86); break;
+          case 1: // 獵手弓：弓弦釋放＋箭矢破空＋遠處命中木肉悶響
+            dgN({kind:"white",dur:.045,vol:.26,hp:1400,lp:7000});
+            dgP(172,.20,.20,0,900); dgP(345,.12,.09,.01,1600);
+            dgWhoosh(.34,.20,.05,950,2500,2.0);
+            dgWood(.34*hit,.40,480); dgThump(.34*hit,.40,80); break;
+          case 2: // 星塵法杖：木杖揮動＋水晶共振（疏落泛音，非琶音）＋空氣擾動
+            dgWhoosh(.30,.20,0,1100,420,1.0);
+            dgMetal(1380*bright,.16*hit,.14,.95);
+            dgMetal(2070*bright,.08,.30,.7);
+            dgN({kind:"pink",dur:.55,delay:.12,vol:.10,bp:620,bpTo:240,q:.8,attack:.16});
+            dgThump(.22*hit,.30,72); break;
+          case 3: // 月牙鐮：長柄大弧破風，低而寬＋刃口鋼鳴
+            dgWhoosh(.52,.42,0,1550,320,1.05);
+            dgMetal(940*bright,.15*hit,.34,.75);
+            dgN({kind:"pink",dur:.20,delay:.34,vol:.20,lp:1300,lpTo:360});
+            dgThump(.36*hit,.36,76); break;
+          case 4: // 雷霆錘：沉重破風＋砸地爆炸感＋石裂碎屑＋低金屬共振
+            dgWhoosh(.34,.34,0,620,170,.9);
+            dgBoom(.58*hit,.26,.85);
+            dgMetal(610*bright,.20,.27,1.0);
+            dgCrackles(6,.34,.4,.16,600,3800); break;
+          case 5: // 影爪匕首：極短促破風＋布料撕裂感＋輕金屬點
+            dgWhoosh(.115,.26,0,3600,1150,1.5);
+            dgN({kind:"white",dur:.09,delay:.07,vol:.13,hp:900,lp:5200});
+            dgMetal(2650*bright,.09*hit,.08,.30); dgThump(.22*hit,.08,90); break;
+          default: // 新手木劍：木頭破風＋敲擊悶響
+            dgWhoosh(.20,.26,0,1250,430,1.0);
+            dgWood(.40*hit,.13,610); dgThump(.26*hit,.13,84); break;
         }
-        // 震撼層：命中瞬間低頻重擊（胸腔感）＋金屬餘韻＋一道回聲，每把武器命中時間/餘韻音高不同
-        const hitAt=[.21,.42,.40,.30,.20,.23][kind]?? .13;
-        const ringF=[2400,1800,3200,1500,1100,2700][kind]??900;
-        T(150,.42,{to:34,vol:.85,type:"sine",delay:hitAt});
-        T(520,.18,{to:90,vol:.38,type:"sawtooth",lp:1400,delay:hitAt});
-        T(ringF,.55,{vol:.16,type:"triangle",lp:9000,delay:hitAt+.02});
-        T(ringF*1.5,.4,{vol:.09,type:"sine",lp:10000,delay:hitAt+.05});
-        T(ringF*.5,.5,{to:ringF*.25,vol:.12,type:"triangle",lp:5000,delay:hitAt+.16}); // 回聲
-        if(it&&it.rar>=3) T(392,.7,{vol:.14,type:"triangle",lp:4000,delay:hitAt}); // 傳奇/神話多一層低鳴
-        if(crit){ T(4600,.16,{to:2300,vol:.18,type:"sine",lp:10000,delay:.10});
-          T(180,.5,{to:40,vol:.7,type:"sine",delay:hitAt+.03}); }
+        if(crit) dgMetal(3100,.10,.16,.5);
       }catch(e){}
     }
-    // 每招技能專屬大招音效（震撼版合成）：蓄力上升→爆發（爆炸＋低頻下墜＋合唱墊）→餘韻回聲，S 級最重最長，
-    // 12 招節奏/音色/走向全不同，一聽就知道放了哪招。
+    // 12 招技能：自然現象本身的聲音（火/冰/雷/風/岩/水/鐘），不用蓄力電子音與合唱墊。
+    // S 級只是規模更大、殘響更久，不變成更「電玩」。
     function skillSfx(sk){
       if(!alive) return;
-      const T=(f,d,o)=>{ try{ SFX.tone&&SFX.tone(f,d,o||{}); }catch(e){} };
-      const B=(big,delay)=>{ if(delay) later(()=>{ try{ SFX.boom&&SFX.boom(!!big); }catch(e){} },delay);
-        else try{ SFX.boom&&SFX.boom(!!big); }catch(e){} };
-      const sub=(d,delay,vol)=>T(120,.55,{to:34,vol:vol||.7,type:"sine",delay:delay||0});
-      const pw = sk.g==="S" ? 1.2 : sk.g==="A" ? .95 : .75; // 震撼程度依稀有度
-      // 開場蓄力上升（每招音高不同）＋低鳴墊底，先把氣勢拉滿
-      const riseF={spin:500,fire:220,frost:1200,poison:300,bolt:900,moon:700,meteor:600,holy:523,shadow:440,quake:180,tornado:350,judge:392}[sk.fx]||440;
-      T(riseF,.34,{to:riseF*3.2,vol:.20*pw,type:"sawtooth",lp:5200});
-      T(riseF/2,.4,{to:riseF*1.6,vol:.16*pw,type:"triangle",lp:3000,delay:.03});
-      switch(sk.fx){
-        case "spin": // 肉球旋風：越轉越快的破風脈衝＋最後一掃
-          [0,.10,.18,.24,.29].forEach((d,i)=>T(700+i*420,.14,{to:2400+i*500,vol:.30,type:"sawtooth",lp:6000,delay:d}));
-          T(3400,.45,{to:300,vol:.42,type:"sawtooth",lp:7000,delay:.34}); sub(0,.38,.55); break;
-        case "fire": // 烈焰爪：火焰低吼蓄力→爆燃→餘燼噼啪
-          T(160,.45,{to:520,vol:.38,type:"sawtooth",lp:1400});
-          B(true,320); T(300,.65,{to:55,vol:.55,type:"sawtooth",lp:1100,delay:.30}); sub(0,.30,.8);
-          for(let i=0;i<10;i++) T(900+Math.random()*2200,.05,{to:350,vol:.16,type:"square",lp:5000,delay:.36+i*.055}); break;
-        case "frost": // 霜凍爪：冰晶凝結鈴聲→凍結碎裂→深鐘
-          [1568,2093,2637,3136,4186].forEach((f,i)=>T(f,.30,{vol:.26,type:"sine",lp:10000,delay:i*.06}));
-          [0,.05,.10,.16].forEach((d,i)=>T(5200-i*700,.09,{to:1800,vol:.24,type:"square",lp:11000,delay:.32+d}));
-          T(392,.80,{vol:.34,type:"triangle",lp:3000,delay:.42}); T(1175,.6,{vol:.16,type:"sine",delay:.42}); break;
-        case "poison": // 毒霧爆：毒泡越冒越快→毒霧噴發→腐蝕嘶聲
-          for(let i=0;i<9;i++) T(150+i*55,.15,{to:70+i*25,vol:.32,type:"sine",lp:900,delay:i*i*.006});
-          B(false,380); T(1100,.55,{to:180,vol:.30,type:"sawtooth",lp:2400,delay:.36}); sub(0,.36,.6);
-          for(let i=0;i<7;i++) T(2600+Math.random()*1600,.06,{to:900,vol:.10,type:"square",lp:8000,delay:.45+i*.07}); break;
-        case "bolt": // 雷霆爪：電流蓄滿→霹靂落雷→連鎖電擊跳怪
-          for(let i=0;i<7;i++) T(1400+i*420,.08,{to:3200+i*300,vol:.22,type:"square",lp:9000,delay:i*.045});
-          B(true,300); sub(0,.30,.9); T(4200,.20,{to:700,vol:.34,type:"square",lp:10000,delay:.30});
-          [0,.09,.18,.27].forEach((d,i)=>T(3400-i*350,.08,{to:800,vol:.24,type:"square",lp:9000,delay:.48+d})); break;
-        case "moon": // 月牙斬：劍鳴蓄力→月牙劍氣飛出→月光鐘聲
-          T(880,.38,{to:2640,vol:.28,type:"triangle",lp:7000});
-          T(3200,.42,{to:520,vol:.40,type:"sawtooth",lp:8000,delay:.34});
-          T(1568,.65,{vol:.24,type:"sine",delay:.55}); T(2349,.55,{vol:.15,type:"sine",delay:.63}); sub(0,.36,.45); break;
-        case "meteor": // 星隕擊：三顆流星尖嘯墜落→砸地大爆炸→碎石落下
-          [0,.12,.24].forEach((d,i)=>T(2600-i*300,.42,{to:220,vol:.30,type:"sawtooth",lp:6000,delay:d}));
-          B(true,520); sub(0,.52,1); T(700,.5,{to:80,vol:.45,type:"sawtooth",lp:1200,delay:.52});
-          for(let i=0;i<8;i++) T(500+Math.random()*900,.07,{to:180,vol:.14,type:"square",lp:3000,delay:.68+i*.06}); break;
-        case "holy": // 聖光治癒：聖歌和弦層層升起→大鐘→光雨灑落
-          [523,659,784,1047,1319,1568].forEach((f,i)=>T(f,.85,{vol:.24,type:"triangle",lp:6000,delay:i*.09}));
-          T(2093,.9,{vol:.20,type:"sine",delay:.55}); T(2637,.8,{vol:.14,type:"sine",delay:.68});
-          [0,.08,.16,.24].forEach((d,i)=>T(3136-i*300,.3,{vol:.12,type:"sine",delay:.8+d})); break;
-        case "shadow": // 影分身斬：瞬移殘影三連斬→暗影收尾
-          [0,.13,.26].forEach((d,i)=>{ T(900+i*500,.12,{to:3600,vol:.24,type:"sine",lp:8000,delay:d});
-            T(3600-i*400,.16,{to:380,vol:.38,type:"sawtooth",lp:8000,delay:d+.07});
-            T(280,.14,{to:80,vol:.30,type:"square",lp:900,delay:d+.10}); });
-          sub(0,.48,.65); T(140,.6,{to:45,vol:.4,type:"triangle",lp:600,delay:.48}); break;
-        case "quake": // 地裂震：地面龜裂→大地震隆隆→岩石崩落
-          for(let i=0;i<6;i++) T(700-i*70,.07,{to:220,vol:.24,type:"square",lp:3500,delay:i*.05});
-          B(true,300); T(64,1.05,{to:30,vol:.95,type:"sine",delay:.28});
-          [0,.16,.32,.48].forEach(d=>T(150,.4,{to:48,vol:.42,type:"sawtooth",lp:700,delay:.30+d}));
-          for(let i=0;i<8;i++) T(350+Math.random()*650,.08,{to:140,vol:.15,type:"square",lp:2500,delay:.55+i*.07}); break;
-        case "tornado": // 龍捲風暴：風勢盤旋上升→絞殺呼嘯→碎片亂飛
-          T(300,.75,{to:1900,vol:.36,type:"sawtooth",lp:3200});
-          T(1900,.65,{to:420,vol:.34,type:"triangle",lp:4200,delay:.42});
-          [0,.12,.24,.36,.48].forEach((d,i)=>T(800+i*260,.14,{to:1500+i*200,vol:.20,type:"sine",lp:5000,delay:.15+d}));
-          sub(0,.45,.55); break;
-        case "judge": // 終焉審判：審判鐘聲→聖歌壓頂→天罰落下大爆炸
-          T(392,1.0,{vol:.42,type:"triangle",lp:4000}); T(1175,.9,{vol:.16,type:"sine",delay:.02});
-          [523,659,784,1047].forEach((f,i)=>T(f,.95,{vol:.26,type:"triangle",lp:5500,delay:.18+i*.10}));
-          T(4400,.45,{to:900,vol:.30,type:"square",lp:10000,delay:.62});
-          B(true,760); sub(0,.76,1); T(820,.65,{to:70,vol:.5,type:"sawtooth",lp:1400,delay:.76});
-          T(3600,.4,{to:1200,vol:.20,type:"square",lp:9000,delay:.80}); break;
-        default: B(sk.g==="S"); sub(0,0,.6);
-      }
-      // 爆發震撼層：高潮點雙重爆炸＋低頻下墜＋合唱墊＋碎片餘韻回聲（依稀有度放大）
-      const climax={spin:.38,fire:.32,frost:.42,poison:.38,bolt:.32,moon:.38,meteor:.54,holy:.60,shadow:.50,quake:.32,tornado:.48,judge:.78}[sk.fx]||.35;
-      B(true,Math.round(climax*1000));
-      if(sk.g!=="B") B(true,Math.round(climax*1000)+190);
-      T(160,.85,{to:30,vol:1.0*pw,type:"sine",delay:climax});
-      T(640,.35,{to:80,vol:.42*pw,type:"sawtooth",lp:1600,delay:climax});
-      [262,392,523].forEach((f,i)=>T(f,.95,{vol:.11*pw,type:"triangle",lp:4200,delay:climax+i*.04})); // 合唱墊
-      for(let i=0;i<6;i++) T(1800+Math.random()*2600,.22,{to:900,vol:.07*pw,type:"sine",lp:10000,delay:climax+.25+i*.09}); // 餘韻
+      const pw=sk.g==="S"?1.18:sk.g==="A"?1:.82;
+      try{
+        switch(sk.fx){
+          case "spin": // 旋風：風壓一圈圈掃過＋碎屑
+            [0,.16,.30,.42].forEach((d,i)=>dgWhoosh(.30,.30*pw,d,900+i*260,2400-i*200,1.5));
+            dgCrackles(6,.25,.5,.10*pw,900,6000); dgThump(.30*pw,.48,76); break;
+          case "fire": // 烈焰：點火呼嘯＋火焰低吼＋餘燼噼啪
+            dgWhoosh(.42,.36*pw,0,480,1500,.85);
+            dgN({kind:"brown",dur:1.05,delay:.10,vol:.62*pw,lp:780,lpTo:190,attack:.14});
+            dgN({kind:"pink",dur:.85,delay:.12,vol:.30*pw,lp:2400,lpTo:520,attack:.10});
+            dgCrackles(16,.25,.95,.17*pw,1600,8500); break;
+          case "frost": // 霜凍：冰層受力呻吟＋連續脆裂＋碎冰落地
+            dgN({kind:"pink",dur:.65,vol:.20*pw,bp:340,bpTo:130,q:2.4,attack:.20});
+            dgCrackles(14,.08,.65,.24*pw,2600,12000);
+            dgMetal(1760,.10*pw,.42,.8);
+            dgCrackles(8,.55,.5,.13*pw,3200,12000); break;
+          case "poison": // 毒霧：液體潑灑＋氣泡＋腐蝕嘶聲
+            dgN({kind:"pink",dur:.55,vol:.34*pw,lp:1500,lpTo:380,attack:.05});
+            for(let i=0;i<9;i++){ const d=.08+Math.random()*.65;
+              dgN({kind:"pink",dur:.07,delay:d,vol:.16*pw,bp:dgRnd(280,620),q:3,lp:1400}); }
+            dgN({kind:"white",dur:.85,delay:.30,vol:.13*pw,hp:2400,lp:8200,attack:.22}); break;
+          case "bolt": // 雷霆：近距離落雷脆裂＋長雷聲隆隆（不用電流滋滋）
+            dgN({kind:"white",dur:.14,vol:.72*pw,hp:700,lp:12000});
+            dgN({kind:"pink",dur:.42,vol:.52*pw,lp:4200,lpTo:500});
+            dgN({kind:"brown",dur:1.7,delay:.06,vol:.72*pw,lp:520,lpTo:58,attack:.03});
+            dgCrackles(5,.5,1.0,.10*pw,500,3000); break;
+          case "moon": // 月牙斬：一道大刃破風＋鋼鳴，乾淨俐落
+            dgWhoosh(.58,.46*pw,0,2400,360,1.25);
+            dgMetal(1180,.17*pw,.36,1.0);
+            dgThump(.34*pw,.38,74); break;
+          case "meteor": // 星隕：墜落呼嘯由遠而近＋砸地爆炸＋碎石雨
+            dgWhoosh(.72,.40*pw,0,2900,240,1.7);
+            dgBoom(.88*pw,.66,1.35);
+            dgCrackles(12,.88,.9,.15*pw,650,4200); break;
+          case "holy": // 聖光：青銅大鐘一擊＋空氣緩緩擴散（不用聖歌音階）
+            dgMetal(342,.42*pw,0,2.2);
+            dgMetal(514,.14*pw,.02,1.5);
+            dgN({kind:"pink",dur:1.15,delay:.05,vol:.13*pw,bp:520,bpTo:190,q:.75,attack:.30}); break;
+          case "shadow": // 影分身：三道短促破風從不同位置切過＋落地悶響
+            [0,.15,.30].forEach((d,i)=>{
+              dgN({kind:"pink",dur:.16,delay:d,vol:.34*pw,bp:3100-i*350,bpTo:800,q:1.45,
+                lp:8000,attack:.045,pan:[-.55,.5,0][i]});
+              dgMetal(2400-i*260,.08*pw,d+.09,.35); });
+            dgThump(.38*pw,.44,72); break;
+          case "quake": // 地裂：深層隆隆＋岩層斷裂＋碎石崩落
+            dgN({kind:"brown",dur:1.65,vol:.82*pw,lp:360,lpTo:52,attack:.10});
+            dgCrackles(10,.12,.8,.22*pw,420,3400);
+            dgThump(.62*pw,.22,58);
+            dgCrackles(12,.75,1.0,.16*pw,550,3800); break;
+          case "tornado": // 龍捲：風壓盤旋升降＋碎屑被捲起
+            dgN({kind:"pink",dur:1.25,vol:.48*pw,bp:420,bpTo:1650,q:1.15,lp:5200,attack:.32});
+            dgN({kind:"pink",dur:1.0,delay:.45,vol:.36*pw,bp:1700,bpTo:380,q:1.1,lp:4600,attack:.25});
+            dgN({kind:"brown",dur:1.2,delay:.1,vol:.34*pw,lp:420,lpTo:110,attack:.3});
+            dgCrackles(9,.4,.9,.11*pw,800,5600); break;
+          case "judge": // 終焉審判：巨鐘壓頂＋天罰爆炸＋長殘響
+            dgMetal(196,.50*pw,0,2.6);
+            dgMetal(294,.18*pw,.03,1.8);
+            dgWhoosh(.55,.30*pw,.34,2100,300,1.4);
+            dgBoom(.92*pw,.82,1.5); break;
+          default: dgBoom(.55*pw,0,.9);
+        }
+      }catch(e){}
     }
     // 貓手上拿的武器：依裝備中的武器種類換造型（短爪刃/獵手弓/星塵法杖/月牙鐮/雷霆錘/影爪匕首），
     // 稀有度決定光暈顏色、裝備等級越高武器越大一點；沒裝備武器就拿新手木劍
@@ -2027,9 +2143,10 @@ const dungeonGame = {
         player.x=WORLD_W/2; player.y=WORLD_H-340; player.heading=-Math.PI/2; waypoint=null; // 新關卡從水道下方重新往上推進
         camX=player.x; camY=player.y;
         if(alive&&tab==="battle") render(); }, manual?2100:1900);
-      try{ SFX.tone&&SFX.tone(420,.55,{to:1560,vol:.16,type:"sine",lp:5200});
-        SFX.tone&&SFX.tone(1047,.4,{vol:.12,type:"triangle",delay:.55});
-        SFX.tone&&SFX.tone(1568,.45,{vol:.10,type:"sine",delay:.72}); }catch(e){}
+      try{ // 傳送門：深層空氣擾動＋石質共振，不用電子上升音
+        dgN({kind:"pink",dur:1.25,vol:.30,bp:300,bpTo:980,q:.85,lp:3600,attack:.42});
+        dgN({kind:"brown",dur:1.35,vol:.34,lp:420,lpTo:95,attack:.35});
+        dgMetal(262,.16,.55,1.6); dgThump(.34,1.05,62); }catch(e){}
     }
     function stageAnimHtml(){ // 光圈/光束/火花在世界座標的神龕核心上（sceneWorldHtml），這裡只剩全屏閃光
       if(!stageAnim) return "";
@@ -2175,8 +2292,8 @@ const dungeonGame = {
         body = `<div class="dgSummon">
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
-            <span>保底 <b>${st.summonPity}/30</b>・必出 S</span></div>
-          <p class="dgHint">S 3%・A 17%・B 80%・30 抽保底 S<br>
+            <span>保底 <b>${st.summonPity}/100</b>・必出 S</span></div>
+          <p class="dgHint">S 3%・A 17%・B 80%・100 抽保底 S<br>
             重複給碎片，集滿合成升級<br>
             召喚券：擊殺 150 隻 1 張・BOSS 2 張・任務・每日免費 1 抽</p>
           <div class="dgSummonBtns">
@@ -2427,7 +2544,7 @@ const dungeonGame = {
             if(ns4) st=norm(ns4); } }
         if(done && done.kills>0){
           if(done.sec>=60) lastReport=done; // 不滿 1 分鐘不跳（不要「放置 0 分鐘」）
-          if(alive && done.items&&done.items.some(i=>i.rar>=3)){ SFX.coin&&SFX.coin(); }
+          if(alive && done.items&&done.items.some(i=>i.rar>=3)){ dgUi("coin"); }
         }
         // 擊殺數同步真實：戰鬥中短結算不准依時間估算推進關卡（舊版伺服器結算也擋下），打完由 quotaDone 直接下一關
         if(done && done.sec<60 && !quotaAdvancing && Date.now()-manualStageAt>20000){
@@ -2456,7 +2573,7 @@ const dungeonGame = {
     }
     function bind(){
       const closeReport=el.querySelector("[data-close-report]");
-      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; SFX.coin&&SFX.coin(); render(); });
+      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; dgUi("coin"); render(); });
       const stageEl=el.querySelector("#dgStage");
       paintSkillCd();
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
@@ -2467,44 +2584,44 @@ const dungeonGame = {
       if(stageEl) stageEl.addEventListener("pointerdown",()=>{
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         doHit(true); });
-      el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; SFX.tap&&SFX.tap(); render();
+      el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; dgUi("tap"); render();
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
           settle("tick"); } })); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
       const profileOpenBtn=el.querySelector("[data-profile-open]");
       if(profileOpenBtn){ const openProfile=e=>{ e.stopPropagation(); if(profileOpen) return;
-          profileOpen=true; profileView="info"; SFX.tap&&SFX.tap(); render(); };
+          profileOpen=true; profileView="info"; dgUi("tap"); render(); };
         // HUD 整層 pointer-events:none，頭像在 CSS 單獨恢復 auto；按下就開，避免戰鬥重繪換掉按鈕讓 click 遺失
         profileOpenBtn.addEventListener("pointerdown",openProfile);
         profileOpenBtn.addEventListener("click",openProfile); }
       const profileMask=el.querySelector("[data-profile-mask]");
       if(profileMask){ profileMask.addEventListener("pointerdown",e=>e.stopPropagation());
         profileMask.addEventListener("click",e=>{ if(e.target===profileMask){ profileOpen=false, profileView="info", profileTab="title", profileRar="rare", profileFramePick=null; render(); } }); }
-      el.querySelectorAll("[data-profile-close]").forEach(b=>b.addEventListener("click",()=>{ profileOpen=false; profileView="info"; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-profile-edit]").forEach(b=>b.addEventListener("click",()=>{ profileView="edit"; profileTab="title"; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-profile-tab]").forEach(b=>b.addEventListener("click",()=>{ profileTab=b.dataset.profileTab; profileFramePick=null; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-profile-rar]").forEach(b=>b.addEventListener("click",()=>{ profileRar=b.dataset.profileRar; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-profile-fx]").forEach(b=>b.addEventListener("click",()=>{ profileView="info"; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-profile-framepick]").forEach(b=>b.addEventListener("click",()=>{ profileFramePick=b.dataset.profileFramepick; SFX.tap&&SFX.tap(); render(); }));
+      el.querySelectorAll("[data-profile-close]").forEach(b=>b.addEventListener("click",()=>{ profileOpen=false; profileView="info"; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-profile-edit]").forEach(b=>b.addEventListener("click",()=>{ profileView="edit"; profileTab="title"; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-profile-tab]").forEach(b=>b.addEventListener("click",()=>{ profileTab=b.dataset.profileTab; profileFramePick=null; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-profile-rar]").forEach(b=>b.addEventListener("click",()=>{ profileRar=b.dataset.profileRar; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-profile-fx]").forEach(b=>b.addEventListener("click",()=>{ profileView="info"; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-profile-framepick]").forEach(b=>b.addEventListener("click",()=>{ profileFramePick=b.dataset.profileFramepick; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-profile-title]").forEach(b=>b.addEventListener("click",async()=>{
         const t=PROFILE_TITLE_BY[b.dataset.profileTitle]; if(!t||!t.ok(st)) return;
         await mutate(cur=>{ if(!t.ok(cur)) return false; cur.profileTitle=t.k; },`稱號換成「${t.n}」🏷️`);
-        SFX.select&&SFX.select(); }));
+        dgUi("select"); }));
       el.querySelectorAll("[data-profile-frame]").forEach(b=>b.addEventListener("click",async()=>{
         const f=AVATAR_FRAME_BY[b.dataset.profileFrame]; if(!f||!f.ok(st)) return;
         await mutate(cur=>{ if(!f.ok(cur)) return false; cur.avatarFrame=f.k; },`邊框換成「${f.n}」🖼️`);
-        SFX.select&&SFX.select(); }));
+        dgUi("select"); }));
       el.querySelectorAll("[data-skintheme]").forEach(b=>b.addEventListener("click",async()=>{
         if(!st.equip.weapon) return;
         const theme=b.dataset.skintheme;
         await mutate(cur=>{ if(cur.equip.weapon) cur.weaponSkin={theme}; },
           "裝備武器光效改為「"+WEAPON_THEME_BY[theme].n+"」✨");
-        SFX.select&&SFX.select(); }));
+        dgUi("select"); }));
       el.querySelectorAll("[data-skinreset]").forEach(b=>b.addEventListener("click",async()=>{
         if(!st.equip.weapon) return;
         await mutate(cur=>{ if(cur.equip.weapon) cur.weaponSkin={theme:"original"}; },"已恢復裝備武器原本外觀 ↩️");
-        SFX.select&&SFX.select(); }));
-      el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; SFX.tap&&SFX.tap(); render(); }));
+        dgUi("select"); }));
+      el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; dgUi("tap"); render(); }));
       const towerMask=el.querySelector("#dgTowerMask");
       if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
         const sc=el.querySelector("#dgTowerScroll"), on=el.querySelector(".dgFloor.on")||el.querySelector(".dgFloor.cur");
@@ -2514,8 +2631,8 @@ const dungeonGame = {
           towerScrollTop=sc.scrollTop; } }
       const openStage=el.querySelector("[data-openstage]");
       if(openStage)openStage.addEventListener("pointerdown",e=>e.stopPropagation());
-      if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; SFX.tap&&SFX.tap(); render(); });
-      el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; SFX.tap&&SFX.tap(); render();
+      if(openStage)openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; dgUi("tap"); render(); });
+      el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; dgUi("tap"); render();
         // 關閉選關才處理選關期間延後的進關/傳送/結算，戰鬥恢復
         if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
         else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
@@ -2523,9 +2640,9 @@ const dungeonGame = {
       el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
         const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
         pickArea=nx; const a=areaOf(nx<=AREAS.length?AREAS[nx-1][1]:721+(nx-11)*150);
-        pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; SFX.tap&&SFX.tap(); render(); }));
-      el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; SFX.tap&&SFX.tap(); render(); }));
-      const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; SFX.select&&SFX.select();
+        pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; dgUi("tap"); render(); }));
+      const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; dgUi("select");
         const dest=Math.max(1,Math.min(ownCap(),target)); // 未解鎖不能去高關
         if(target>dest) ctx.toast(`🔒 ${target} 關還沒解鎖，只能到 ${dest} 關`);
         manualStageAt=Date.now();
@@ -2538,17 +2655,17 @@ const dungeonGame = {
       el.querySelectorAll("[data-gostage]").forEach(b=>b.addEventListener("click",()=>goStage(pickStage||st.stage)));
       el.querySelectorAll("[data-gomax]").forEach(b=>b.addEventListener("click",()=>goStage(ownCap())));
       el.querySelectorAll("[data-slotfilter]").forEach(b=>b.addEventListener("click",()=>{
-        equipFilter=b.dataset.slotfilter; SFX.tap&&SFX.tap(); render();
+        equipFilter=b.dataset.slotfilter; dgUi("tap"); render();
         const h=el.querySelector(".dgFilterRow"); if(h) h.scrollIntoView({block:"nearest"}); }));
       const sortEl=el.querySelector("#dgSort");
       if(sortEl)sortEl.addEventListener("change",()=>{ equipSort=sortEl.value; render(); });
       const strongerEl=el.querySelector("#dgStronger");
-      if(strongerEl)strongerEl.addEventListener("click",()=>{ equipStronger=!equipStronger; SFX.tap&&SFX.tap(); render(); });
+      if(strongerEl)strongerEl.addEventListener("click",()=>{ equipStronger=!equipStronger; dgUi("tap"); render(); });
       startWorldLoop();
       el.querySelectorAll("[data-equip]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.equip); if(i<0)return false;
           const it=cur.inv.splice(i,1)[0], old=cur.equip[it.slot]; cur.equip[it.slot]=it;
-          if(old)cur.inv.push(old); }, "穿上了 ✨"); SFX.select&&SFX.select(); }));
+          if(old)cur.inv.push(old); }, "穿上了 ✨"); dgUi("select"); }));
       el.querySelectorAll("[data-salvage]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.salvage); if(i<0)return false;
           const it=cur.inv.splice(i,1)[0]; cur.gold+=salvageGold(it); cur.salvage++; }, "分解完成 🪙"); }));
@@ -2558,7 +2675,7 @@ const dungeonGame = {
           if(!it)return false; const cost=upgradeCost(it);
           if(cur.gold<cost){ ctx.toast(`金幣不夠，還差 ${fmtGold(cost-cur.gold)} 金 🪙`); return false; }
           cur.gold-=cost; applyUpgrade(it); }, // 只加傷害/屬性，裝備等級不變
-          "強化成功，傷害/屬性提升（等級不變）✨"); SFX.select&&SFX.select(); }));
+          "強化成功，傷害/屬性提升（等級不變）✨"); dgUi("select"); }));
       el.querySelectorAll("[data-upgrade10]").forEach(b=>b.addEventListener("click",async()=>{
         let doneEnh=0, spent=0;
         await mutate(cur=>{ const it=cur.inv.find(x=>x.id===b.dataset.upgrade10)
@@ -2569,13 +2686,13 @@ const dungeonGame = {
           cur.gold-=cost; spent=cost;
           for(let i=0;i<10;i++) applyUpgrade(it); // 只加傷害/屬性，裝備等級不變、沒上限
           doneEnh=enhOf(it); });
-        if(doneEnh){ ctx.toast(`✨ 連續強化到 +${doneEnh}（用了 ${fmtGold(spent)} 金，等級不變）`); SFX.select&&SFX.select(); } }));
+        if(doneEnh){ ctx.toast(`✨ 連續強化到 +${doneEnh}（用了 ${fmtGold(spent)} 金，等級不變）`); dgUi("select"); } }));
       const best=el.querySelector("#dgBest");
       if(best)best.addEventListener("click",async()=>{ await mutate(cur=>{
         SLOTS.forEach(sl=>{ let bi=-1,bp=cur.equip[sl.k]?itemPower(cur.equip[sl.k]):-1;
           cur.inv.forEach((it,i)=>{ if(it.slot===sl.k&&itemPower(it)>bp){bp=itemPower(it);bi=i;} });
           if(bi>=0){ const it=cur.inv.splice(bi,1)[0], old=cur.equip[sl.k]; cur.equip[sl.k]=it; if(old)cur.inv.push(old); } });
-      },"已穿上最強裝備 ✨"); SFX.select&&SFX.select(); });
+      },"已穿上最強裝備 ✨"); dgUi("select"); });
       const salvageWeak=el.querySelector("#dgSalvageWeak");
       if(salvageWeak)salvageWeak.addEventListener("click",async()=>{
         let n=0, gold=0;
@@ -2585,7 +2702,7 @@ const dungeonGame = {
             else keep.push(it); });
           if(!n)return false;
           cur.inv=keep; cur.gold+=gold; cur.salvage+=n; });
-        if(n){ ctx.toast(`🧹 已一鍵分解 ${n} 件弱裝，+${fmtGold(gold)} 金 🪙`); SFX.coin&&SFX.coin(); }
+        if(n){ ctx.toast(`🧹 已一鍵分解 ${n} 件弱裝，+${fmtGold(gold)} 金 🪙`); dgUi("coin"); }
         else ctx.toast("背包沒有比身上弱的裝備 🐾"); });
       const auto=el.querySelector("#dgAuto");
       if(auto)auto.addEventListener("change",async()=>{
@@ -2596,12 +2713,12 @@ const dungeonGame = {
             cur.inv=keep; cur.gold+=gold; cur.salvage+=n; } });
         ctx.toast(v<0?"自動分解已關閉":n?`已自動分解 ${n} 件${RAR[v].n}以下裝備，+${fmtGold(gold)} 金 🪙`
           :`自動分解開啟：${RAR[v].n}以下新掉落會自動分解（背包目前沒有）`);
-        if(n) SFX.coin&&SFX.coin(); });
+        if(n) dgUi("coin"); });
       el.querySelectorAll("[data-trainmult]").forEach(b=>b.addEventListener("click",()=>{
-        trainMult=+b.dataset.trainmult; SFX.tap&&SFX.tap(); render(); }));
+        trainMult=+b.dataset.trainmult; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-trainstage]").forEach(b=>b.addEventListener("click",()=>{
         const ns=trainStageView + (+b.dataset.trainstage);
-        if(ns>=1 && ns<=TRAIN_STAGES.length && trainUnlocked(st,ns)){ trainStageView=ns; SFX.tap&&SFX.tap(); render(); } }));
+        if(ns>=1 && ns<=TRAIN_STAGES.length && trainUnlocked(st,ns)){ trainStageView=ns; dgUi("tap"); render(); } }));
       el.querySelectorAll("[data-train]").forEach(b=>b.addEventListener("click",async()=>{
         const k=b.dataset.train, stage=trainStageView; let bought=0, spent=0;
         await mutate(cur=>{ if(!trainUnlocked(cur,stage)) return false;
@@ -2610,11 +2727,11 @@ const dungeonGame = {
           cur.gold-=plan.cost; cur.train=cur.train||{};
           cur.train[trainKey(stage,k)]=plan.cur+plan.n; cur.trainCount=(cur.trainCount|0)+plan.n; bought=plan.n; spent=plan.cost;
           advanceStages(cur,0,{}); });
-        if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmtGold(spent)} 金 🪙`); SFX.coin&&SFX.coin();
+        if(bought){ ctx.toast(`${TRAIN_STATS[k].n} +${bought} 級，花了 ${fmtGold(spent)} 金 🪙`); dgUi("coin");
           if(trainStageDone(st,stage)){ // 練滿這一階：跳介面＋自動切下一階
             trainUpPopup=stage+1;
             if(stage<TRAIN_STAGES.length) trainStageView=stage+1;
-            SFX.boom&&SFX.boom(true); ctx.burst&&ctx.burst(); render(); } }
+            dgUi("boomBig"); ctx.burst&&ctx.burst(); render(); } }
         else ctx.toast("金幣不夠訓練 🪙"); }));
       el.querySelectorAll("[data-summon]").forEach(b=>b.addEventListener("click",async()=>{
         if(summoning) return; summoning=true;
@@ -2634,25 +2751,25 @@ const dungeonGame = {
               frag:skillFragOf(cur,sk.k),cost:skillSynthCost(cur.skills[sk.k])}); } });
         summoning=false;
         if(ns){ summonResult=results;
-          if(results&&results.some(r=>SKILL_BY[r.k].g==="S")){ SFX.boom&&SFX.boom(true); ctx.burst&&ctx.burst(); }
-          else SFX.coin&&SFX.coin(); }
+          if(results&&results.some(r=>SKILL_BY[r.k].g==="S")){ dgUi("boomBig"); ctx.burst&&ctx.burst(); }
+          else dgUi("coin"); }
         else if(failMsg) ctx.toast(failMsg);
         render(); }));
       el.querySelectorAll("[data-closetrainup]").forEach(b=>b.addEventListener("click",()=>{
-        trainUpPopup=0; SFX.tap&&SFX.tap(); render(); }));
+        trainUpPopup=0; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-closesummon]").forEach(b=>b.addEventListener("click",()=>{
-        summonResult=null; SFX.tap&&SFX.tap(); render(); }));
+        summonResult=null; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-equipskill]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ if(!cur.skills[b.dataset.equipskill]) return false;
           cur.skillEq=b.dataset.equipskill; }, "已裝備技能 "+SKILL_BY[b.dataset.equipskill].icon+" "+SKILL_BY[b.dataset.equipskill].n);
-        skillReadyAt=0; SFX.select&&SFX.select(); }));
+        skillReadyAt=0; dgUi("select"); }));
       el.querySelectorAll("[data-synthskill]").forEach(b=>b.addEventListener("click",async()=>{
         const k=b.dataset.synthskill; let doneLv=0, spent=0;
         await mutate(cur=>{ const lv=skillLvOf(cur,k), cost=skillSynthCost(lv);
           if(!lv||lv>=10||skillFragOf(cur,k)<cost) return false;
           cur.skillFrag[k]-=cost; cur.skills[k]=lv+1; doneLv=lv+1; spent=cost; });
         if(doneLv){ ctx.toast(`🧩 合成成功！${SKILL_BY[k].icon} ${SKILL_BY[k].n} 升到 Lv.${doneLv}（用了 ${spent} 碎片）`);
-          SFX.boom&&SFX.boom(true); ctx.burst&&ctx.burst(); }
+          dgUi("boomBig"); ctx.burst&&ctx.burst(); }
         else ctx.toast("碎片不夠合成 🧩"); }));
       el.querySelectorAll("[data-quest]").forEach(b=>b.addEventListener("click",async()=>{
         const [scope,k]=b.dataset.quest.split(":");
@@ -2661,7 +2778,7 @@ const dungeonGame = {
         await mutate(cur=>{ if(questProgress(cur,scope,t)<t.goal) return false;
           if(cur.quest[scope].claimed[k]) return false; cur.quest[scope].claimed[k]=1;
           cur.gold+=t.gold; cur.tickets=(cur.tickets|0)+t.tickets; ok=true; });
-        if(ok){ ctx.toast(`任務獎勵：${t.gold?fmtGold(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); SFX.coin&&SFX.coin(); } }));
+        if(ok){ ctx.toast(`任務獎勵：${t.gold?fmtGold(t.gold)+" 金":""}${t.gold&&t.tickets?"＋":""}${t.tickets?t.tickets+" 召喚券":""} 🎉`); dgUi("coin"); } }));
     }
     let off=null;
     function startGame(){
@@ -2700,8 +2817,8 @@ const dungeonGame = {
       <input id="dgPw" type="password" placeholder="輸入密碼" autocomplete="off">
       <div class="err" id="dgPwErr"></div><button id="dgPwGo">進入戰鬥 ⚔️</button></div></div>`;
     const tryPw = async () => { const v = el.querySelector("#dgPw").value;
-      if(await sha256(v) === LOCK_HASH){ SFX.select && SFX.select(); cleanup=startGame(); }
-      else { el.querySelector("#dgPwErr").textContent = "密碼不對喔 🐾"; SFX.tap && SFX.tap(); } };
+      if(await sha256(v) === LOCK_HASH){ dgUi("select"); cleanup=startGame(); }
+      else { el.querySelector("#dgPwErr").textContent = "密碼不對喔 🐾"; dgUi("tap"); } };
     el.querySelector("#dgPwGo").addEventListener("click", tryPw);
     el.querySelector("#dgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     const stop=()=>{ document.body.classList.remove("dgOn"); if(!alive) return; alive=false;
@@ -2709,7 +2826,8 @@ const dungeonGame = {
       timers.forEach(clearTimeout); timers.clear();
       ivs.forEach(clearInterval); ivs.clear();
       off&&off();
-      cleanup&&cleanup(); settle("leave"); };
+      cleanup&&cleanup(); settle("leave");
+      if(dgAC){ try{ dgAC.close(); }catch(e){} dgAC=null; dgMaster=null; dgWet=null; dgNoise={}; } };
     dungeonGame._stop=stop;
     return stop;
   }

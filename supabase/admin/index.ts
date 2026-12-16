@@ -377,7 +377,7 @@ function dungeonView(st0: any) {
     stage: Math.max(1, dgNum(st.stage) || 1), maxStage: Math.max(1, dgNum(st.maxStage) || dgNum(st.stage) || 1),
     stageKills: dgNum(st.stageKills), kills: dgNum(st.kills), loot: dgNum(st.loot),
     salvage: dgNum(st.salvage), summons: dgNum(st.summons), trainCount: dgNum(st.trainCount),
-    summonPity: Math.min(29, dgNum(st.summonPity, 29)),
+    summonPity: Math.min(99, dgNum(st.summonPity, 99)),
     autoSalvage: Math.max(-1, Math.min(3, Math.floor(+st.autoSalvage ?? -1) || (st.autoSalvage === 0 ? 0 : -1))),
     skillEq: DG_SKILLS.includes(st.skillEq) ? st.skillEq : "whirl", skills, skillFrag,
     profileTitle: DG_TITLES.includes(st.profileTitle) ? st.profileTitle : "novice",
@@ -903,7 +903,7 @@ Deno.serve(async (req) => {
       if (body.lv !== undefined) cur.lv = Math.min(60, Math.max(1, dgNum(body.lv, 60) || 1));
       setNum("exp"); setNum("gold"); setNum("tickets", 999999); setNum("stageKills");
       setNum("kills"); setNum("loot"); setNum("salvage"); setNum("summons"); setNum("trainCount");
-      if (body.summonPity !== undefined) cur.summonPity = Math.min(29, dgNum(body.summonPity, 29));
+      if (body.summonPity !== undefined) cur.summonPity = Math.min(99, dgNum(body.summonPity, 99));
       if (body.stage !== undefined) cur.stage = Math.max(1, dgNum(body.stage) || 1);
       if (body.maxStage !== undefined) cur.maxStage = Math.max(1, dgNum(body.maxStage) || 1);
       cur.stage = Math.max(1, dgNum(cur.stage) || 1);
