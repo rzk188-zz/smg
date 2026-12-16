@@ -470,18 +470,25 @@ function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(effOf(stage)) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻但血量超高
 const stageMonDps = stage => monDps(effOf(stage)) * (isBossStage(stage)?bossDpsMult(stage):1); // BOSS傷害也高
 function stageKillSeconds(st, stage){ const s=statsOf(st); return Math.max(1.05, Math.min(isBossStage(stage)?90:16, stageMonHp(stage)/Math.max(1,s.dps))); }
-// 玩家血條：怪物會打玩家（每秒傷害隨區數成長），玩家每秒回 1.2% 最大生命；
-// 淨傷害太高會死亡，死亡復活要 10 秒、且打不過就不能進下一關（要先變強）
+// 玩家血條：怪物圍上來真的扣血。舊版回血 1.2%/秒常比怪傷還高，血條永遠滿格看起來不會扣血；
+// 現在戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒），怪傷另有最大生命比例下限，
+// 血量堆再高也會被打掉（普通約 1.2%/秒起、BOSS 約 2.2%/秒起，再乘圍攻隻數）；到下一關回滿是既有規則。
 const monDps = z => 3.2*Math.pow(1.23,z-1) + z*1.2; // 怪傷調高：圍攻扣血更有感
-const REGEN = .012, REVIVE_SEC = 10;
+const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
+// 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
+function incomingDps(stage, maxHp, nearN){
+  const floor = maxHp * (isBossStage(stage) ? .022 : .012);
+  const base = Math.max(stageMonDps(stage), floor);
+  return base * (isBossStage(stage) ? 1 : Math.min(1.6, .55 + Math.max(1,nearN||1)*.16));
+}
 function killsBeforeDeath(st, z){
-  const s=statsOf(st), net=monDps(z)-s.hp*REGEN;
+  const s=statsOf(st), net=Math.max(monDps(z), s.hp*.012)*1.19 - s.hp*COMBAT_REGEN; // 典型 4 隻圍攻
   if(net<=0) return Infinity;
   const ks=Math.max(1.05, Math.min(16, monHp(z)/Math.max(1,s.dps)));
   return s.hp/(net*ks);
 }
 function killsBeforeDeathStage(st, stage){
-  const s=statsOf(st), net=stageMonDps(stage)-s.hp*REGEN;
+  const s=statsOf(st), net=incomingDps(stage, s.hp, 4) - s.hp*COMBAT_REGEN; // 與戰鬥畫面同公式
   if(net<=0) return Infinity;
   return s.hp/(net*stageKillSeconds(st,stage));
 }
@@ -2334,9 +2341,9 @@ const dungeonGame = {
           const dn=el.querySelector("#dgDead"); if(dn)dn.remove();
           spawnFx(`✨ 復活・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt",50,16); }
         if(!deadUntil && !stageAnim){
-          const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<190).length;
-          if(nearN>0) playerHp-=stageMonDps(st.stage)*dt*(isBossStage(st.stage)?1:Math.min(1.6,.55+nearN*.16)); // BOSS單挑傷害高
-          playerHp=Math.min(maxHp, playerHp+maxHp*REGEN*dt);
+          const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<250).length;
+          if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*dt; // 怪圍上來真的扣血（比例下限，血堆再高也會掉）
+          playerHp=Math.min(maxHp, playerHp+maxHp*(nearN>0?COMBAT_REGEN:REGEN)*dt); // 戰鬥中回血壓低，不再抵銷怪傷
           if(playerHp<=0){ playerHp=0; deadUntil=nowMs+3000;
             // 死亡：普通關從失敗的這一關重新挑戰；BOSS 打不過退回上一關刷裝備變強再挑戰（最高關卡保留）
             const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
@@ -2553,9 +2560,9 @@ const dungeonGame = {
           m.face=dx<0?-1:1; });
       }
       // 玩家扣血/回血/死亡：跟戰鬥頁同規則（BOSS 打不過退回上一關）
-      const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<190).length;
-      if(nearN>0) playerHp-=stageMonDps(st.stage)*dt*(isBossStage(st.stage)?1:Math.min(1.6,.55+nearN*.16));
-      playerHp=Math.min(maxHp, playerHp+maxHp*REGEN*dt);
+      const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<250).length;
+      if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*dt;
+      playerHp=Math.min(maxHp, playerHp+maxHp*(nearN>0?COMBAT_REGEN:REGEN)*dt);
       if(playerHp<=0){ playerHp=0; deadUntil=now+3000;
         const diedStage=st.stage, retreat=isBossStage(diedStage)&&diedStage>1;
         if(retreat){ st.stage=diedStage-1; st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx; manualStageAt=now; }
@@ -2649,7 +2656,7 @@ const dungeonGame = {
             <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExp(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span></div>
         </div>
-        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(stageMonDps(sel)))}/秒`:`👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(monDps(eff)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
+        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(eff))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,4)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
         <div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage||sel>maxSt?"disabled":""}>${sel===st.stage?"目前在這一關":sel>maxSt?"🔒 還沒解鎖到 "+sel+" 關":"關卡移動 → "+sel+"關"}</button>
