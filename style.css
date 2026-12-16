@@ -7163,6 +7163,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgBottomNav{z-index:90}
 .dgStagePillC{max-width:97%;overflow:hidden;text-overflow:ellipsis}
 body.dgOn #fab,body.dgOn .stkFab{display:none!important}
+body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地牢不顯示小窩成員列 */
 /* 喵喵地牢家庭模式全部人一起：成員晶片可換行不擋點擊 */
 .dgDuoBar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:97%}
 .dgDuoChip{pointer-events:none}
