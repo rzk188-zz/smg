@@ -1,12 +1,9 @@
 // 遊戲：喵喵最後電梯（恐怖電梯，原創素材與程式）
 // 玩法：從 50 樓降到 1 樓，每站門打開看走廊；只讓人類進來，怪物靠近立刻按 CLOSE 關門。
 // 共 15 位人類要救；有人臉中途變形、有人被怪物追、也有空走廊突然衝出來的。怪物進電梯就結束。
-// 密碼鎖：沿用未公開遊戲同一組密碼（只存 SHA-256 雜湊，每次進入都要輸入、不記住解鎖），公開前不要移除。
+// 2026-12-16 已公開：密碼鎖移除，直接進大廳。
 (function(){
 "use strict";
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect x="8" y="4" width="48" height="56" rx="3" fill="#20242c" stroke="#7d8794" stroke-width="3"/>
   <rect x="24" y="8" width="16" height="7" rx="2" fill="#120d0d"/><text x="32" y="14.5" font-size="7" font-weight="bold" fill="#ff4040" text-anchor="middle" font-family="monospace">50</text>
@@ -25,16 +22,8 @@ App.registerGame({
     document.body.classList.add("elOn"); // 全屏遊戲：上方成員列移除，離開時 unmount 恢復
     const self = this;
     let alive = true, stopFn = () => {};
-    el.innerHTML = `<div class="elLock"><div class="elLockIcon">🛗</div><h3>🔒 喵喵最後電梯</h3>
-      <p>這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <input id="elPw" type="password" placeholder="輸入密碼" autocomplete="off">
-      <div class="err" id="elPwErr"></div><button id="elPwGo">進入電梯 🛗</button></div>`;
-    const tryPw = async () => { const v = el.querySelector("#elPw").value;
-      if(await sha256(v) === LOCK_HASH){ if(alive) boot(); }
-      else if(alive) el.querySelector("#elPwErr").textContent = "密碼不對喔 🐾"; };
-    el.querySelector("#elPwGo").addEventListener("click", tryPw);
-    el.querySelector("#elPw").addEventListener("keydown", e=>{ if(e.key==="Enter") tryPw(); });
     self._stop = () => { alive = false; stopFn(); };
+    boot();
 
     function boot(){
     const { esc, SFX } = ctx, K = window.MiniKit;
