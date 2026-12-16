@@ -66,7 +66,7 @@ App.registerGame({
         被打中一支就結束，看你能躲幾支！</p>
         ${K.bestRows(ctx, s, v => `${v} 支`)}
         <button class="btn" id="ckGo">🖍️ 上課啦！</button>
-        <div class="k" style="text-align:center">每躲 10 支得 1 個貓幣 🪙・鍵盤 ←→ 傾身、↑ 趴桌</div></div>`;
+        <div class="k" style="text-align:center">每躲 5 支得 1 個貓幣 🪙・鍵盤 ←→ 傾身、↑ 趴桌</div></div>`;
       el.querySelector("#ckGo").addEventListener("click", start);
     };
 
@@ -91,6 +91,14 @@ App.registerGame({
         <div class="ckHint" id="ckHint">← 拖曳傾身 ・ 上滑趴桌 →</div></div>
         <div class="k" style="text-align:center;margin-top:6px">老師舉手就是要丟了，快躲！</div></div>`;
       const wrap = el.querySelector("#ckWrap"), cv = el.querySelector("#ckCv"), g = cv.getContext("2d");
+      // 玩家貓＝小窩自己的貓（含帽子＋服飾，與小窩同一套），轉成圖片畫進 canvas
+      const myCatHtml = face => ctx.hatSprite ? ctx.hatSprite(ctx.me.cat || "orange", face || "happy", ctx.me.uid) : Pix.sprite(ctx.me.cat || "orange", face || "happy");
+      let catHtml = "", catImg = null, catCheckAt = 0;
+      const refreshCat = now => { if(now && now - catCheckAt < 1) return; catCheckAt = now || 0;
+        const h = myCatHtml(ended ? "surprised" : "happy");
+        if(h !== catHtml){ catHtml = h; const im = new Image();
+          im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(h); catImg = im; } };
+      refreshCat(0);
       let W = 360, H = 540;
       const resize = () => { const r = wrap.getBoundingClientRect();
         W = Math.max(300, r.width); H = Math.max(440, Math.min(580, window.innerHeight * .60));
@@ -284,29 +292,15 @@ App.registerGame({
         // 椅背
         g.fillStyle = "#6e4525"; rr(-46, -6, 92, 52, 10); g.fill();
         g.fillStyle = "#8a5a33"; rr(-46, -6, 92, 14, 7); g.fill();
-        // 身體（毛衣背影）
-        g.fillStyle = "#e86a92"; rr(-40, -52, 80, 62, 24); g.fill();
-        g.fillStyle = "rgba(255,255,255,.35)"; rr(-40, -20, 80, 9, 4); g.fill();
-        // 尾巴
-        g.strokeStyle = "#f2a65a"; g.lineWidth = 11; g.lineCap = "round";
-        g.beginPath(); g.moveTo(34, 2); g.quadraticCurveTo(66, -6 + Math.sin(now * 5) * 5, 62, -34); g.stroke();
-        g.strokeStyle = "#c96f2e"; g.lineWidth = 4;
-        g.beginPath(); g.moveTo(58, -22); g.lineTo(66, -18); g.stroke();
-        // 頭（背影＋耳朵）
-        const hy = -86 + duck * 26;
-        g.fillStyle = "#f6b26b";
-        [[-30, -1], [30, 1]].forEach(([ex, dir]) => { g.beginPath();
-          g.moveTo(ex - 13, hy - 16); g.lineTo(ex + dir * 2, hy - 48); g.lineTo(ex + 16, hy - 12); g.closePath(); g.fill();
-          g.fillStyle = "#ffb4c8"; g.beginPath();
-          g.moveTo(ex - 6, hy - 19); g.lineTo(ex + dir * 1, hy - 38); g.lineTo(ex + 8, hy - 16); g.closePath(); g.fill();
-          g.fillStyle = "#f6b26b"; });
-        g.beginPath(); g.arc(0, hy, 40, 0, 6.29); g.fill();
-        g.strokeStyle = "#d98a3d"; g.lineWidth = 5; g.lineCap = "round";
-        [-16, 0, 16].forEach(off => { g.beginPath(); g.moveTo(off, hy - 38); g.lineTo(off * .8, hy - 22); g.stroke(); });
-        g.fillStyle = "rgba(255,180,200,.55)";
-        g.beginPath(); g.ellipse(-30, hy + 14, 9, 6, 0, 0, 6.29); g.fill();
-        g.beginPath(); g.ellipse(30, hy + 14, 9, 6, 0, 0, 6.29); g.fill();
-        if(ended){ g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("💫", 34, hy - 34); }
+        // 小窩自己的貓（像素貓＋服飾）：傾身旋轉、趴桌下沉壓扁
+        refreshCat(now);
+        if(catImg && catImg.complete && catImg.naturalWidth){
+          g.imageSmoothingEnabled = false;
+          const cs = 146, cy = -112 + duck * 30;
+          g.drawImage(catImg, -cs / 2, cy, cs, cs);
+          g.imageSmoothingEnabled = true;
+        }
+        if(ended){ g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("💫", 52, -118); }
         g.restore();
       }
       function drawChalk(c, hands){
@@ -386,13 +380,13 @@ App.registerGame({
       raf = requestAnimationFrame(tick);
 
       async function finish(){
-        const coins = Math.floor(score / 10), foe = K.foeBest(ctx, s), p = ctx.partner();
+        const coins = Math.floor(score / 5), foe = K.foeBest(ctx, s), p = ctx.partner();
         let rec = false;
         try{ rec = await K.saveBest(ctx, "chalk", score); await K.giveCoins(ctx, coins, "chalk"); }catch(e){ console.error(e); }
         if(rec && score > 0 && p) ctx.notifyPartner(`${ctx.me.name} 在「喵喵粉筆躲避」躲了 ${score} 支粉筆，新紀錄！${foe != null && score > foe ? "比你還多喔 😼" : ""}`);
         if(!alive) return;
         const end = document.createElement("div"); end.className = "m3End";
-        end.innerHTML = `<div class="m3EndBox">${Pix.sprite(ctx.me.cat || "orange", rec ? "love" : "happy")}
+        end.innerHTML = `<div class="m3EndBox">${myCatHtml(rec ? "love" : "happy")}
           <h3>${rec ? "🎉 新紀錄！" : "被粉筆打中啦！"}</h3><div class="m3Big2">${score} 支</div>
           <div class="k">躲過 ${score} 支粉筆・面對 ${teachers.length} 位老師</div>
           ${foe != null ? `<div class="k">${esc(p.name)} 的紀錄：${foe} 支</div>` : ""}
