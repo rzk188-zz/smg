@@ -13,13 +13,17 @@ const LV_MAX = 60;                 // 滿級 60，打怪經驗升級（金幣只
 const OFFLINE_CAP = 8*3600;        // 離線收益上限 8 小時（L）
 const INV_MAX = 60;
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
+// 稀有度倍率拉開：普通武器傷害太高（舊普通1.0、魔法1.18，隨機±15%時普通甚至贏魔法）。
+// 新倍率普通0.70/魔法1.0/稀有1.45/傳奇2.0/神話2.45，每階差約40%＋詞綴條數差，
+// 同 ilvl 普通最高也贏不了魔法最低（隨機改±8%）。舊裝備載入時 normItem 會夾回新範圍。
 const RAR = [
-  {k:"white", n:"普通", c:"#cfd3d8", aff:0, mult:1.0},
-  {k:"blue",  n:"魔法", c:"#5aa9e6", aff:2, mult:1.18},
-  {k:"yellow",n:"稀有", c:"#f2d24b", aff:4, mult:1.42},
-  {k:"legend",n:"傳奇", c:"#ff8a2a", aff:5, mult:1.85},
-  {k:"set",   n:"神話", c:"#e879f9", aff:5, mult:2.05}, // 神話：紫粉→青藍極光稜彩流光（CSS rar4），比傳奇橘更醒目
+  {k:"white", n:"普通", c:"#cfd3d8", aff:0, mult:0.70},
+  {k:"blue",  n:"魔法", c:"#5aa9e6", aff:2, mult:1.0},
+  {k:"yellow",n:"稀有", c:"#f2d24b", aff:4, mult:1.45},
+  {k:"legend",n:"傳奇", c:"#ff8a2a", aff:5, mult:2.0},
+  {k:"set",   n:"神話", c:"#e879f9", aff:5, mult:2.45}, // 神話：紫粉→青藍極光稜彩流光（CSS rar4），比傳奇橘更醒目
 ];
+const itemBaseRaw = (slot,ilvl) => slot==="weapon" ? 4+Math.pow(ilvl,1.32)*1.9 : 8+Math.pow(ilvl,1.30)*3.4;
 const SLOTS = [
   {k:"weapon", n:"武器", icon:"🗡️", names:["短爪刃","獵手弓","星塵法杖","月牙鐮","雷霆錘","影爪匕首"]},
   {k:"helm",   n:"頭盔", icon:"⛑️", names:["皮帽","鐵盔","巫師尖帽","夜巡兜帽","龍鱗盔","星冠"]},
@@ -333,10 +337,14 @@ function normItem(it){
   if(!it || typeof it!=="object" || !SLOT_BY[it.slot]) return null;
   const rar = Math.max(0,Math.min(4,it.rar|0)), ilvl = Math.max(1,Math.min(999,it.ilvl|0||1));
   const aff = Array.isArray(it.aff) ? it.aff.filter(a=>Array.isArray(a)&&AFF_BY[a[0]]).slice(0,6).map(a=>[a[0],+a[1]||0]) : [];
+  const enh=Math.max(0,Math.min(999,it.enh|0)); // 強化次數：只加傷害/屬性，不改裝備等級
+  // 稀有度傷害修復：把 base 夾回該稀有度新倍率的 ±8% 範圍（含強化倍率），
+  // 舊普通武器太高會自動降下來、舊神話太低會補上；已在範圍內的不動（可重複載入）。
+  const expect=itemBaseRaw(it.slot,ilvl)*RAR[rar].mult*Math.pow(1.09,enh);
+  const base=Math.max(1,Math.round(Math.min(expect*1.08,Math.max(expect*.92,+it.base||expect))));
   return { id:String(it.id||Math.random().toString(36).slice(2,10)), slot:it.slot, rar, ilvl,
     kind: it.kind==null ? Math.min(5,Math.floor(ilvl/12)) : Math.max(0,Math.min(5,it.kind|0)), // 武器種類獨立隨機、無等級限制（舊裝備依 ilvl 推定）
-    enh:Math.max(0,Math.min(999,it.enh|0)), // 強化次數：只加傷害/屬性，不改裝備等級
-    base:Math.max(1,Math.round(+it.base||1)), aff, seed:it.seed|0 };
+    enh, base, aff, seed:it.seed|0 };
 }
 function norm(st){
   st = st && typeof st==="object" ? st : {};
@@ -508,8 +516,7 @@ function rollItem(st, rng){
   const rar = r<setP?4 : r<setP+legendP?3 : r<setP+legendP+9?2 : r<setP+legendP+34?1 : 0;
   const slot = SLOTS[(rng()*SLOTS.length)|0].k;
   const ilvl = Math.max(1, st.lv + Math.floor(rng()*5)-2 + Math.floor(st.stage/100));
-  const baseRaw = slot==="weapon" ? 4+Math.pow(ilvl,1.32)*1.9 : 8+Math.pow(ilvl,1.30)*3.4;
-  const base = Math.max(1, Math.round(baseRaw * RAR[rar].mult * (.85+rng()*.3)));
+  const base = Math.max(1, Math.round(itemBaseRaw(slot,ilvl) * RAR[rar].mult * (.92+rng()*.16))); // 隨機±8%，不跨稀有度
   const pool = AFFIX.slice(), aff = [];
   for(let i=0;i<RAR[rar].aff && pool.length;i++){
     const a = pool.splice((rng()*pool.length)|0,1)[0];

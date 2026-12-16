@@ -346,7 +346,7 @@ const DG_SLOT_NAMES: Record<string, string[]> = {
   amulet: ["木符", "水晶符", "月光符", "烈焰符", "星核符", "命運護符"],
 };
 const DG_RAR = ["普通", "魔法", "稀有", "傳奇", "神話"];
-const DG_RAR_MULT = [1.0, 1.18, 1.42, 1.85, 2.05];
+const DG_RAR_MULT = [0.70, 1.0, 1.45, 2.0, 2.45];
 const DG_RAR_AFF = [0, 2, 4, 5, 5];
 const DG_AFFIX: [string, number, string][] = [["atk", .55, "+"], ["hp", 3.2, "+"], ["crit", .045, "%"], ["critd", .16, "%"], ["spd", .05, "%"], ["gold", .09, "%"], ["exp", .07, "%"], ["luck", .08, "%"]];
 const DG_SKILLS = ["whirl", "flame", "frost", "poison", "thunder", "moon", "meteor", "holy", "shadow", "quake", "tornado", "judge"];
