@@ -72,7 +72,7 @@
       <button data-t="users">🏠 小窩與使用者</button>
       <button data-t="fb">📮 負責人信箱</button>
       <button data-t="store">🏪 便利商店</button>
-      <button data-t="dungeon">⚔️ 喵喵地牢</button>
+      <button data-t="dungeon">⚔️ 喵喵深淵</button>
       <button data-t="sponsor">💖 贊助</button>
       <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
@@ -608,7 +608,7 @@ async function loadStoreDetail(nest, box) {
 }
 
 
-// ---- 喵喵地牢（後台專屬區域）：每位玩家各自一份進度 ----
+// ---- 喵喵深淵（後台專屬區域）：每位玩家各自一份進度 ----
 const DG_RAR = ["普通","魔法","稀有","傳奇","神話"];
 const DG_RAR_C = ["#8a8f98","#2f7fc4","#b8860b","#e06a00","#c026d3"];
 const DG_SLOTS = [["weapon","🗡️ 武器"],["helm","⛑️ 頭盔"],["armor","🛡️ 護甲"],["boots","🥾 靴子"],["ring","💍 戒指"],["amulet","🔮 護符"]];
@@ -622,7 +622,7 @@ async function loadDungeons() {
   const el = $("v-dungeon"); el.innerHTML = '<div class="box">讀取中…</div>';
   try { DUNGEONS = await api("dungeon_list"); drawDungeons(""); }
   catch (e) {
-    el.innerHTML = `<div class="box"><b>⚔️ 喵喵地牢</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有地牢專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message)}</p></div>`;
+    el.innerHTML = `<div class="box"><b>⚔️ 喵喵深淵</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有喵喵深淵專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message)}</p></div>`;
   }
 }
 function drawDungeons(q) {
@@ -630,21 +630,21 @@ function drawDungeons(q) {
   const list = DUNGEONS.filter(x => !q || String(x.code || "").toLowerCase().includes(q) || String(x.name || "").toLowerCase().includes(q));
   const played = DUNGEONS.filter(x => x.dungeon);
   const top = played.slice().sort((a,b) => b.dungeon.maxStage - a.dungeon.maxStage)[0];
-  el.innerHTML = `<div class="box"><b>⚔️ 喵喵地牢（每位玩家各自一份進度，不共用）</b>
-    <p class="small" style="margin:6px 0">地牢進度是單人的：同一個小窩的兩個人各玩各的。在這裡選玩家編輯等級、關卡、金幣、召喚券、技能，也可以直接發裝備或重置進度。玩家正在地牢裡時，存檔後他下一次結算會吃到新數值；建議他完全關閉小窩重開再進地牢確認。</p>
+  el.innerHTML = `<div class="box"><b>⚔️ 喵喵深淵（每位玩家各自一份進度，不共用）</b>
+    <p class="small" style="margin:6px 0">喵喵深淵進度是單人的：同一個小窩的兩個人各玩各的。在這裡選玩家編輯等級、關卡、金幣、召喚券、技能，也可以直接發裝備或重置進度。玩家正在喵喵深淵裡時，存檔後他下一次結算會吃到新數值；建議他完全關閉小窩重開再進喵喵深淵確認。</p>
     <div class="grid" style="margin:8px 0">
-      <div class="stat"><b>${played.length}</b><span>玩過地牢的玩家</span></div>
+      <div class="stat"><b>${played.length}</b><span>玩過喵喵深淵的玩家</span></div>
       <div class="stat"><b>${top ? top.dungeon.maxStage : 0}</b><span>最高關卡${top ? "（" + esc(top.name || "") + "）" : ""}</span></div>
       <div class="stat"><b>${played.reduce((a,x) => a + x.dungeon.kills, 0).toLocaleString()}</b><span>全玩家累計擊殺</span></div>
     </div>
     <div class="row"><input id="dq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadDungeons()">🔄 更新</button></div>
-    <p class="small">共 ${list.length} 位玩家（玩過地牢的排前面）</p>
+    <p class="small">共 ${list.length} 位玩家（玩過喵喵深淵的排前面）</p>
     ${list.map(x => `<div class="nest ${x.owner ? "own" : ""}">
       <div class="nh"><b>${esc(x.name || "（沒有暱稱）")}</b>
         <span class="tag">${x.owner ? "👑 負責人小窩" : "小窩 " + esc(x.code || "")}</span>
         <span class="small">🐱 ${esc(CATS[x.cat] || x.cat || "橘貓")}・上線 ${ago(x.seen)}</span>
-        <span class="small">${x.dungeon ? `⚔️ Lv.${x.dungeon.lv}・第 ${x.dungeon.stage} 關（最高 ${x.dungeon.maxStage}）・🪙 ${x.dungeon.gold.toLocaleString()}・🎟️ ${x.dungeon.tickets}・擊殺 ${x.dungeon.kills.toLocaleString()}・背包 ${x.dungeon.invCount}/60` : "還沒進過地牢"}</span>
-        <button class="btn mint" data-dged="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 編輯地牢</button>
+        <span class="small">${x.dungeon ? `⚔️ Lv.${x.dungeon.lv}・第 ${x.dungeon.stage} 關（最高 ${x.dungeon.maxStage}）・🪙 ${x.dungeon.gold.toLocaleString()}・🎟️ ${x.dungeon.tickets}・擊殺 ${x.dungeon.kills.toLocaleString()}・背包 ${x.dungeon.invCount}/60` : "還沒進過喵喵深淵"}</span>
+        <button class="btn mint" data-dged="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 編輯喵喵深淵</button>
       </div>
       <div data-dgbox="${x.uid}"></div>
     </div>`).join("") || '<p class="small">找不到</p>'}
@@ -661,7 +661,7 @@ function dgItemTxt(it) {
   return `<span style="color:${DG_RAR_C[it.rar]};font-weight:700">${DG_RAR[it.rar]} ${esc(it.name)}</span> Lv.${it.ilvl}${it.enh ? " +" + it.enh : ""}・基礎 ${it.base}`;
 }
 async function loadDungeonDetail(uid, box) {
-  box.innerHTML = '<span class="small">讀取地牢資料中…</span>';
+  box.innerHTML = '<span class="small">讀取喵喵深淵資料中…</span>';
   let d;
   try { d = await api("dungeon_detail", { uid }); }
   catch (e) { box.innerHTML = '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒重新部署，請重新部署 admin 函式" : e.message) + "</span>"; return; }
@@ -669,7 +669,7 @@ async function loadDungeonDetail(uid, box) {
   const num = (k, label, w) => `<label class="small">${label} <input data-dg="${k}" type="number" min="0" value="${v[k]}" style="width:${w || 90}px;padding:4px 6px"></label>`;
   const sel = (k, label, opts) => `<label class="small">${label} <select data-dg="${k}" style="width:auto;padding:4px 6px">${opts.map(([id,n]) => `<option value="${id}" ${v[k] === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
   box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">
-    <b class="small">⚔️ ${esc(d.member.name || "")} 的地牢${d.dungeon ? "" : "（還沒進過地牢，下面設定後會直接幫他建好存檔）"}</b>
+    <b class="small">⚔️ ${esc(d.member.name || "")} 的喵喵深淵${d.dungeon ? "" : "（還沒進過喵喵深淵，下面設定後會直接幫他建好存檔）"}</b>
     <div class="row" style="margin-top:6px">
       ${num("lv","⭐ 等級（1-60）",70)}${num("exp","經驗")}${num("gold","🪙 金幣",120)}${num("tickets","🎟️ 召喚券",80)}
     </div>
@@ -706,8 +706,8 @@ async function loadDungeonDetail(uid, box) {
       <label class="small"><input type="checkbox" data-dg-clear="clearEquip" style="width:auto"> 脫掉身上裝備</label>
       <label class="small"><input type="checkbox" data-dg-clear="clearTrain" style="width:auto"> 清空訓練</label>
     </div>
-    <div class="row" style="margin-top:8px"><button class="btn mint" data-dg-save>💾 儲存地牢</button><button class="btn danger" data-dg-reset>↺ 重置地牢進度</button><span class="small" data-dg-msg></span></div>
-    <p class="small" style="margin:4px 0">重置會刪掉這位玩家的地牢存檔，下次進地牢從第 1 關重新開始（開局 10 張召喚券），不能復原。其他玩家不受影響。</p>
+    <div class="row" style="margin-top:8px"><button class="btn mint" data-dg-save>💾 儲存喵喵深淵</button><button class="btn danger" data-dg-reset>↺ 重置喵喵深淵進度</button><span class="small" data-dg-msg></span></div>
+    <p class="small" style="margin:4px 0">重置會刪掉這位玩家的喵喵深淵存檔，下次進喵喵深淵從第 1 關重新開始（開局 10 張召喚券），不能復原。其他玩家不受影響。</p>
   </div>`;
   const say = html => { const e = box.querySelector("[data-dg-msg]"); if (e) e.innerHTML = html; };
   const slotSel = box.querySelector('[data-dg-give="slot"]'), kindSel = box.querySelector('[data-dg-give="kind"]');
@@ -729,7 +729,7 @@ async function loadDungeonDetail(uid, box) {
   };
   box.querySelector("[data-dg-save]").addEventListener("click", async e => {
     e.target.disabled = true;
-    try { await api("dungeon_set", collect()); say('<span class="ok">地牢已儲存</span>'); loadDungeons(); loadDungeonDetail(uid, box); }
+    try { await api("dungeon_set", collect()); say('<span class="ok">喵喵深淵已儲存</span>'); loadDungeons(); loadDungeonDetail(uid, box); }
     catch (err) { say('<span class="err">' + esc(err.message === "bad_action" ? "後台函式還沒重新部署，請重新部署 admin 函式" : err.message) + "</span>"); e.target.disabled = false; }
   });
   box.querySelector("[data-dg-givebtn]").addEventListener("click", async e => {
@@ -742,7 +742,7 @@ async function loadDungeonDetail(uid, box) {
     } catch (err) { say('<span class="err">' + esc(err.message === "inv_full" ? "背包滿了（60 件），先清背包再發" : err.message) + "</span>"); e.target.disabled = false; }
   });
   box.querySelector("[data-dg-reset]").addEventListener("click", async e => {
-    if (!confirm(`確定要重置「${d.member.name || ""}」的地牢進度嗎？\n\n等級、關卡、金幣、裝備、技能、訓練全部清空，回到第 1 關重新開始。這個動作不能復原，其他玩家不受影響。`)) return;
+    if (!confirm(`確定要重置「${d.member.name || ""}」的喵喵深淵進度嗎？\n\n等級、關卡、金幣、裝備、技能、訓練全部清空，回到第 1 關重新開始。這個動作不能復原，其他玩家不受影響。`)) return;
     e.target.disabled = true;
     try { await api("dungeon_reset", { uid }); say('<span class="ok">地牢已重置</span>'); loadDungeons(); loadDungeonDetail(uid, box); }
     catch (err) { say('<span class="err">' + esc(err.message) + "</span>"); e.target.disabled = false; }

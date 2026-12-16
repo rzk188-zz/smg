@@ -1,4 +1,4 @@
-// 喵喵地牢：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋L 放置），不用切換英雄、沒有英雄收集。經驗與金幣分開：打怪經驗升等級，金幣只拿來訓練/強化（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
+// 喵喵深淵：放置刷寶（自己的貓自動狩獵＋C 裝備詞綴＋L 放置），不用切換英雄、沒有英雄收集。經驗與金幣分開：打怪經驗升等級，金幣只拿來訓練/強化（沒有巔峰）；升級頁是分階段訓練（x1/x10/x100/MAX）。
 // 英雄就是玩家自己的貓；單人遊玩（不要雙人/多人一起），進度每人分開不共用（各自 game_state「dungeon:uid」）。
 // 放置結算優先走伺服器 RPC dungeon_owncat_settle（update_155，離線時間與收益都在伺服器算、防重送）；
 // SQL 還沒部署時退回共用存檔 CAS 備援（同樣以 lastSettle 擋重複結算），部署後自動改走伺服器。
@@ -605,7 +605,7 @@ const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" st
 window.DungeonArt = () => `<span class="gaL" style="left:16%;top:4%;width:64%">${ICON.replace("<svg",'<svg width="100%"')}</span>`;
 
 const dungeonGame = {
-  id:"dungeon", added:"2026-12-16", name:"喵喵地牢", desc:"自己的貓自動戰鬥刷裝備，等級越高裝備越好", solo:true,
+  id:"dungeon", added:"2026-12-16", name:"喵喵深淵", desc:"自己的貓自動戰鬥刷裝備，等級越高裝備越好", solo:true,
   icon:()=>ICON,
   unmount(){ if(this._stop){ const f=this._stop; this._stop=null; f(); } },
   mount(el, ctx){
@@ -2913,14 +2913,14 @@ const dungeonGame = {
       const nav=`<nav class="dgBottomNav">${[["battle","⚔️","戰鬥"],["equip","🎒","裝備"],["skin","🎨","外觀"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
       el.innerHTML = tab==="battle"
-        ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}</div>`
+        ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${nav}</div>`
         : `<div class="dgWrap">
-        <div class="dgHead"><div><h3>🕯️ 喵喵地牢</h3>
+        <div class="dgHead"><div><h3>🕯️ 喵喵深淵</h3>
           <p data-rt="lv">戰鬥 Lv.${st.lv}${st.lv>=LV_MAX?"（滿級）":""}</p>
           <p data-rt="bgstage">⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}</p></div>
           <div class="dgGold"><span data-rt="gold">🪙 ${fmtGold(st.gold)}</span></div></div>
         <div class="dgExp"><i data-rt="expbar" style="transform:scaleX(${expPct/100})"></i><span data-rt="exphead">${expLinesHtml(st.lv,st.exp||0)}</span></div>
-        ${loaded?body:`<p class="dgHint">載入地牢中…🕯️</p>`}${nav}
+        ${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${nav}
       </div>`;
       bind();
       if(keepScroll) window.scrollTo(0,keepScroll); // 換裝/抽獎/領任務後不要跳回頁面最上面
@@ -3295,7 +3295,7 @@ const dungeonGame = {
     // 🔒 密碼鎖：每次進入都要輸入正確密碼才載入（不記住解鎖）
     let cleanup=null;
     el.innerHTML = `<div class="dgWrap"><div class="dgLock">
-      <div class="dgLockIcon">🕯️</div><h3>🔒 喵喵地牢</h3>
+      <div class="dgLockIcon">🕯️</div><h3>🔒 喵喵深淵</h3>
       <p>這個遊戲還在準備中，輸入密碼才能進去查看</p>
       <input id="dgPw" type="password" placeholder="輸入密碼" autocomplete="off">
       <div class="err" id="dgPwErr"></div><button id="dgPwGo">進入戰鬥 ⚔️</button></div></div>`;
