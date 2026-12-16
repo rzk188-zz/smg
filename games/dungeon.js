@@ -144,8 +144,8 @@ const AVATAR_FRAMES = [
   {k:"genesis", n:"創世之門邊框", desc:"創世之門的彩虹邊框", icon:"🌈", req:"最高關卡 6000", m:"stage", need:6000, ok:st=>(st.maxStage||st.stage||1)>=6000},
   {k:"lv150", n:"超凡邊框", desc:"超凡入聖的金光邊框", icon:"🏆", req:"等級 Lv.150", m:"lv", need:150, ok:st=>(st.lv||1)>=150},
   {k:"lv200", n:"二百級神話邊框", desc:"二百級神話的極光邊框", icon:"👑", req:"等級 Lv.200", m:"lv", need:200, ok:st=>(st.lv||1)>=200},
-  {k:"lv300", n:"金紅不朽王座邊框", desc:"三百級不朽的金紅王座邊框", icon:"🔱", req:"等級 Lv.300", m:"lv", need:300, ok:st=>(st.lv||1)>=300},
-  {k:"lv500", n:"星河永恆邊框", desc:"五百級永恆的星河邊框", icon:"🌠", req:"等級 Lv.500", m:"lv", need:500, ok:st=>(st.lv||1)>=500},
+  {k:"lv300", n:"曜金不朽冠冕邊框", desc:"三百級不朽的曜金冠冕邊框", icon:"🔱", req:"等級 Lv.300", m:"lv", need:300, ok:st=>(st.lv||1)>=300},
+  {k:"lv500", n:"星河永恆神座邊框", desc:"五百級永恆的星河神座邊框", icon:"🌠", req:"等級 Lv.500", m:"lv", need:500, ok:st=>(st.lv||1)>=500},
 ];
 const AVATAR_FRAME_BY = Object.fromEntries(AVATAR_FRAMES.map(f=>[f.k,f]));
 const FRAME_METRIC_N = {stage:"最高關卡", lv:"等級", kills:"累計擊殺", salvage:"累計分解", summons:"技能召喚"};
@@ -699,13 +699,20 @@ function applySettle(st, out, advanceStage){
   st.exp = (st.exp||0) + (out.bossExp||0);
   while(st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
 }
-const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]);
 // 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +9%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
 const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
   Math.round(Math.pow(ilvl,3)*0.5*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 強化大幅校準 ilvl^3：Lv149神話+0約827萬、+10累計約3.81億、+50累計約2630億、+100累計約162兆；已強化不重置
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
+// 累計強化花費（閉式解，不用迴圈）：Σ ilvl^3*0.5*(rar+1)*(1+0.3i)*1.12^i，i=0..enh-1
+const upgradeSpent = it => { const n=enhOf(it); if(!n) return 0; const r=1.12, rn=Math.pow(r,n);
+  const s1=(rn-1)/(r-1), s2=(r - n*rn + (n-1)*rn*r)/Math.pow(1-r,2);
+  return Math.pow(it.ilvl,3)*0.5*(it.rar+1)*(s1+0.3*s2); };
+// 分解金幣大幅提高：基礎值=強化費(+0)的10%（ilvl^3*0.05*(rar+1)，Lv149神話約82.7萬、普通約16.5萬，舊版只有3,380/241）
+// ＋強化花費退30%（強化後分解淨虧70%強化費，不會刷錢循環）＋舊公式保底（前期不倒退）。伺服器結算同公式（update_194）。
+const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]
+  + Math.pow(it.ilvl,3)*0.05*(it.rar+1) + upgradeSpent(it)*0.3);
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
   it.base=Math.max(1,Math.round(it.base*1.09));
