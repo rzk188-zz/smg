@@ -72,6 +72,7 @@
       <button data-t="users">🏠 小窩與使用者</button>
       <button data-t="fb">📮 負責人信箱</button>
       <button data-t="store">🏪 便利商店</button>
+      <button data-t="dungeon">⚔️ 喵喵地牢</button>
       <button data-t="sponsor">💖 贊助</button>
       <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
@@ -80,6 +81,7 @@
     <div id="v-users" class="hidden"></div>
     <div id="v-fb" class="hidden"></div>
     <div id="v-store" class="hidden"></div>
+    <div id="v-dungeon" class="hidden"></div>
     <div id="v-sponsor" class="hidden"></div>
     <div id="v-play" class="hidden">
       <div class="playBar">
@@ -135,7 +137,7 @@ async function enter() {
     await api("stats");
     sessionStorage.setItem("mw_admin_key", KEY);
     $("login").classList.add("hidden"); $("main").classList.remove("hidden");
-    showStats(); loadUsers(); loadFb(); loadStores(); loadSponsor();
+    showStats(); loadUsers(); loadFb(); loadStores(); loadDungeons(); loadSponsor();
   } catch (e) {
     $("lerr").textContent = e.message === "bad_key" ? "密碼不對喔" : e.message === "no_admin_key" ? "還沒在 Supabase Secrets 設定 ADMIN_KEY" : "連不上後台：" + e.message;
     $("lerr").classList.remove("hidden");
@@ -146,7 +148,7 @@ $("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
 $("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
 document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
-  ["stats","users","fb","store","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  ["stats","users","fb","store","dungeon","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
   if (b.dataset.t === "play" && !$("playFrame").src) $("playFrame").src = "./index.html"; // 第一次切到遊玩分頁才載入遊戲
 }));
 $("playReload").addEventListener("click", () => { const f = $("playFrame"); if (f.src) f.src = f.src; else f.src = "./index.html"; });
@@ -603,6 +605,148 @@ async function loadStoreDetail(nest, box) {
   } catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; return; }
   box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">${storeHtml(store)}</div>`;
   bindStore(box, target, () => loadStoreDetail(nest, box));
+}
+
+
+// ---- 喵喵地牢（後台專屬區域）：每位玩家各自一份進度 ----
+const DG_RAR = ["普通","魔法","稀有","傳奇","神話"];
+const DG_RAR_C = ["#8a8f98","#2f7fc4","#b8860b","#e06a00","#c026d3"];
+const DG_SLOTS = [["weapon","🗡️ 武器"],["helm","⛑️ 頭盔"],["armor","🛡️ 護甲"],["boots","🥾 靴子"],["ring","💍 戒指"],["amulet","🔮 護符"]];
+const DG_KINDS = {weapon:["短爪刃","獵手弓","星塵法杖","月牙鐮","雷霆錘","影爪匕首"],helm:["皮帽","鐵盔","巫師尖帽","夜巡兜帽","龍鱗盔","星冠"],armor:["布衣","皮甲","鎖子甲","秘銀甲","龍鱗甲","星辰戰袍"],boots:["布鞋","疾風靴","影行靴","雷紋靴","龍行靴","星塵長靴"],ring:["銅戒","銀戒","翡翠戒","紅寶戒","星隕戒","命運之戒"],amulet:["木符","水晶符","月光符","烈焰符","星核符","命運護符"]};
+const DG_SKILLS = [["whirl","🌀 肉球旋風 B"],["flame","🔥 烈焰爪 B"],["frost","❄️ 霜凍爪 B"],["poison","☠️ 毒霧爆 B"],["thunder","⚡ 雷霆爪 A"],["moon","🌙 月牙斬 A"],["meteor","☄️ 星隕擊 A"],["holy","✨ 聖光治癒 A"],["shadow","🥷 影分身斬 S"],["quake","🌋 地裂震 S"],["tornado","🌪️ 龍捲風暴 S"],["judge","👑 終焉審判 S"]];
+const DG_TITLES = [["novice", "稀有・新手"], ["traveler", "稀有・旅人"], ["hunter", "稀有・獵人"], ["collector", "稀有・收藏家"], ["scrapper", "稀有・廢品商人"], ["summoner", "稀有・召喚學徒"], ["trainee", "稀有・基礎紮實的"], ["famous", "稀有・小有名氣"], ["supernova", "英雄・超新星"], ["wanderer", "英雄・偏僻地方旅人"], ["ghost", "英雄・幽靈"], ["rough", "英雄・粗獷的"], ["sturdy", "英雄・結實的"], ["guide", "英雄・塔之嚮導"], ["persistent", "英雄・堅持不懈的"], ["tamer", "英雄・馴獸師"], ["adventurer", "傳說・冒險家"], ["nightmare", "傳說・噩夢"], ["strong", "傳說・強者"], ["boss", "傳說・大哥"], ["lava", "傳說・在熔岩中沐浴的"], ["social", "傳說・社牛"], ["animallover", "傳說・動物愛好者"], ["veteran", "傳說・熟練者"], ["fallen", "神話・墮落的"], ["sage", "神話・賢者"], ["bloodmoon", "神話・血月"], ["solver", "神話・解決者"], ["general", "神話・先鋒大將"], ["master", "神話・老練的"], ["realman", "神話・純爺們"], ["dreamer", "神話・逐夢者"], ["demonhunter", "神話・惡魔獵人"]];
+const DG_FRAMES = [["basic", "基本邊框"], ["wood", "原木邊框"], ["gold", "黃金邊框"], ["leaf", "綠葉邊框"], ["lava", "熔岩邊框"], ["ice", "冰晶邊框"], ["candy", "糖果邊框"], ["sakura", "櫻花邊框"], ["ocean", "海洋邊框"], ["shadow", "影傘邊框"], ["rose", "玫瑰邊框"], ["angel", "天使邊框"], ["void", "虛空之眼邊框"], ["steam", "蒸汽邊框"], ["archer", "弓手邊框"], ["mage", "法師邊框"], ["swordsman", "劍客邊框"], ["violet", "星空邊框"], ["sunrise", "日出邊框"], ["waterfall", "瀑布邊框"], ["flame", "熾焰邊框"], ["mythic", "神話極光邊框"]];
+const DG_THEMES = [["original","原本光效"],["sakura","櫻花粉"],["star","星空紫"],["ocean","海洋藍"],["emerald","翡翠綠"],["flame","熾焰橘"],["gold","黃金"],["void","虛空黑紫"]];
+let DUNGEONS = [];
+async function loadDungeons() {
+  const el = $("v-dungeon"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try { DUNGEONS = await api("dungeon_list"); drawDungeons(""); }
+  catch (e) {
+    el.innerHTML = `<div class="box"><b>⚔️ 喵喵地牢</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有地牢專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message)}</p></div>`;
+  }
+}
+function drawDungeons(q) {
+  const el = $("v-dungeon");
+  const list = DUNGEONS.filter(x => !q || String(x.code || "").toLowerCase().includes(q) || String(x.name || "").toLowerCase().includes(q));
+  const played = DUNGEONS.filter(x => x.dungeon);
+  const top = played.slice().sort((a,b) => b.dungeon.maxStage - a.dungeon.maxStage)[0];
+  el.innerHTML = `<div class="box"><b>⚔️ 喵喵地牢（每位玩家各自一份進度，不共用）</b>
+    <p class="small" style="margin:6px 0">地牢進度是單人的：同一個小窩的兩個人各玩各的。在這裡選玩家編輯等級、關卡、金幣、召喚券、技能，也可以直接發裝備或重置進度。玩家正在地牢裡時，存檔後他下一次結算會吃到新數值；建議他完全關閉小窩重開再進地牢確認。</p>
+    <div class="grid" style="margin:8px 0">
+      <div class="stat"><b>${played.length}</b><span>玩過地牢的玩家</span></div>
+      <div class="stat"><b>${top ? top.dungeon.maxStage : 0}</b><span>最高關卡${top ? "（" + esc(top.name || "") + "）" : ""}</span></div>
+      <div class="stat"><b>${played.reduce((a,x) => a + x.dungeon.kills, 0).toLocaleString()}</b><span>全玩家累計擊殺</span></div>
+    </div>
+    <div class="row"><input id="dq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadDungeons()">🔄 更新</button></div>
+    <p class="small">共 ${list.length} 位玩家（玩過地牢的排前面）</p>
+    ${list.map(x => `<div class="nest ${x.owner ? "own" : ""}">
+      <div class="nh"><b>${esc(x.name || "（沒有暱稱）")}</b>
+        <span class="tag">${x.owner ? "👑 負責人小窩" : "小窩 " + esc(x.code || "")}</span>
+        <span class="small">🐱 ${esc(CATS[x.cat] || x.cat || "橘貓")}・上線 ${ago(x.seen)}</span>
+        <span class="small">${x.dungeon ? `⚔️ Lv.${x.dungeon.lv}・第 ${x.dungeon.stage} 關（最高 ${x.dungeon.maxStage}）・🪙 ${x.dungeon.gold.toLocaleString()}・🎟️ ${x.dungeon.tickets}・擊殺 ${x.dungeon.kills.toLocaleString()}・背包 ${x.dungeon.invCount}/60` : "還沒進過地牢"}</span>
+        <button class="btn mint" data-dged="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 編輯地牢</button>
+      </div>
+      <div data-dgbox="${x.uid}"></div>
+    </div>`).join("") || '<p class="small">找不到</p>'}
+  </div>`;
+  $("dq").addEventListener("input", e => drawDungeons(e.target.value.trim().toLowerCase()));
+  el.querySelectorAll("[data-dged]").forEach(b => b.addEventListener("click", () => {
+    const box = el.querySelector(`[data-dgbox="${b.dataset.dged}"]`);
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    loadDungeonDetail(b.dataset.dged, box);
+  }));
+}
+function dgItemTxt(it) {
+  if (!it) return "（空）";
+  return `<span style="color:${DG_RAR_C[it.rar]};font-weight:700">${DG_RAR[it.rar]} ${esc(it.name)}</span> Lv.${it.ilvl}${it.enh ? " +" + it.enh : ""}・基礎 ${it.base}`;
+}
+async function loadDungeonDetail(uid, box) {
+  box.innerHTML = '<span class="small">讀取地牢資料中…</span>';
+  let d;
+  try { d = await api("dungeon_detail", { uid }); }
+  catch (e) { box.innerHTML = '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒重新部署，請重新部署 admin 函式" : e.message) + "</span>"; return; }
+  const v = d.dungeon || { lv:1, exp:0, gold:0, tickets:10, stage:1, maxStage:1, stageKills:0, kills:0, loot:0, salvage:0, summons:0, trainCount:0, summonPity:0, autoSalvage:-1, skillEq:"whirl", skills:{whirl:1}, skillFrag:{}, profileTitle:"novice", avatarFrame:"gold", weaponTheme:"original", trainLv:0, equip:{}, inv:[], invCount:0 };
+  const num = (k, label, w) => `<label class="small">${label} <input data-dg="${k}" type="number" min="0" value="${v[k]}" style="width:${w || 90}px;padding:4px 6px"></label>`;
+  const sel = (k, label, opts) => `<label class="small">${label} <select data-dg="${k}" style="width:auto;padding:4px 6px">${opts.map(([id,n]) => `<option value="${id}" ${v[k] === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+  box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">
+    <b class="small">⚔️ ${esc(d.member.name || "")} 的地牢${d.dungeon ? "" : "（還沒進過地牢，下面設定後會直接幫他建好存檔）"}</b>
+    <div class="row" style="margin-top:6px">
+      ${num("lv","⭐ 等級（1-60）",70)}${num("exp","經驗")}${num("gold","🪙 金幣",120)}${num("tickets","🎟️ 召喚券",80)}
+    </div>
+    <div class="row" style="margin-top:6px">
+      ${num("stage","目前關卡",80)}${num("maxStage","最高關卡",80)}${num("stageKills","本關擊殺",80)}${num("kills","累計擊殺",110)}
+    </div>
+    <div class="row" style="margin-top:6px">
+      ${num("loot","拾取裝備",80)}${num("salvage","累計分解",80)}${num("summons","累計召喚",80)}${num("summonPity","S 保底進度（0-29）",70)}
+      <label class="small">自動分解 <select data-dg="autoSalvage" style="width:auto;padding:4px 6px">
+        ${[[-1,"不自動分解"],[0,"普通以下"],[1,"魔法以下"],[2,"稀有以下"],[3,"傳奇以下"]].map(([id,n]) => `<option value="${id}" ${v.autoSalvage === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <span class="small">訓練總等級 ${v.trainLv}</span>
+    </div>
+    <div class="row" style="margin-top:6px">
+      ${sel("profileTitle","稱號",DG_TITLES)}${sel("avatarFrame","邊框",DG_FRAMES)}${sel("weaponTheme","武器光效",DG_THEMES)}${sel("skillEq","上場技能",DG_SKILLS)}
+    </div>
+    <div style="margin-top:8px"><b class="small">✨ 技能等級（0＝沒擁有，最高 Lv.10）／碎片</b><div class="qgrid">
+      ${DG_SKILLS.map(([k,n]) => `<div class="small">${n}<div class="row"><label>Lv <input data-dg-skill="${k}" type="number" min="0" max="10" value="${(v.skills || {})[k] || 0}" style="width:56px;padding:4px 6px"></label><label>🧩 <input data-dg-frag="${k}" type="number" min="0" value="${(v.skillFrag || {})[k] || 0}" style="width:70px;padding:4px 6px"></label></div></div>`).join("")}
+    </div></div>
+    <div style="margin-top:8px"><b class="small">🎒 身上裝備</b>
+      ${DG_SLOTS.map(([k,n]) => `<div class="small" style="margin-top:2px">${n}：${dgItemTxt((v.equip || {})[k])}</div>`).join("")}
+      <p class="small" style="margin:4px 0">背包 ${v.invCount}/60 件${v.inv && v.inv.length ? "：" + v.inv.slice(0, 12).map(dgItemTxt).join("、") + (v.inv.length > 12 ? "…等 " + v.inv.length + " 件" : "") : ""}</p>
+    </div>
+    <div style="margin-top:8px"><b class="small">🎁 發一件裝備到背包</b>
+      <div class="row" style="margin-top:4px">
+        <label class="small">部位 <select data-dg-give="slot" style="width:auto;padding:4px 6px">${DG_SLOTS.map(([k,n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
+        <label class="small">種類 <select data-dg-give="kind" style="width:auto;padding:4px 6px">${DG_KINDS.weapon.map((n,i) => `<option value="${i}">${n}</option>`).join("")}</select></label>
+        <label class="small">稀有度 <select data-dg-give="rar" style="width:auto;padding:4px 6px">${DG_RAR.map((n,i) => `<option value="${i}" ${i === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="small">裝備等級 <input data-dg-give="ilvl" type="number" min="1" value="${v.lv}" style="width:70px;padding:4px 6px"></label>
+        <button class="btn sub" data-dg-givebtn style="padding:4px 10px">🎁 發裝備</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="small"><input type="checkbox" data-dg-clear="clearInv" style="width:auto"> 清空背包</label>
+      <label class="small"><input type="checkbox" data-dg-clear="clearEquip" style="width:auto"> 脫掉身上裝備</label>
+      <label class="small"><input type="checkbox" data-dg-clear="clearTrain" style="width:auto"> 清空訓練</label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn mint" data-dg-save>💾 儲存地牢</button><button class="btn danger" data-dg-reset>↺ 重置地牢進度</button><span class="small" data-dg-msg></span></div>
+    <p class="small" style="margin:4px 0">重置會刪掉這位玩家的地牢存檔，下次進地牢從第 1 關重新開始（開局 10 張召喚券），不能復原。其他玩家不受影響。</p>
+  </div>`;
+  const say = html => { const e = box.querySelector("[data-dg-msg]"); if (e) e.innerHTML = html; };
+  const slotSel = box.querySelector('[data-dg-give="slot"]'), kindSel = box.querySelector('[data-dg-give="kind"]');
+  slotSel.addEventListener("change", () => { kindSel.innerHTML = DG_KINDS[slotSel.value].map((n,i) => `<option value="${i}">${n}</option>`).join(""); });
+  const collect = () => {
+    const g = k => box.querySelector(`[data-dg="${k}"]`);
+    const payload = { uid,
+      lv: +g("lv").value || 1, exp: +g("exp").value || 0, gold: +g("gold").value || 0, tickets: +g("tickets").value || 0,
+      stage: +g("stage").value || 1, maxStage: +g("maxStage").value || 1, stageKills: +g("stageKills").value || 0,
+      kills: +g("kills").value || 0, loot: +g("loot").value || 0, salvage: +g("salvage").value || 0,
+      summons: +g("summons").value || 0, summonPity: +g("summonPity").value || 0,
+      autoSalvage: +g("autoSalvage").value, profileTitle: g("profileTitle").value,
+      avatarFrame: g("avatarFrame").value, weaponTheme: g("weaponTheme").value, skillEq: g("skillEq").value,
+      skills: Object.fromEntries(DG_SKILLS.map(([k]) => [k, +box.querySelector(`[data-dg-skill="${k}"]`).value || 0])),
+      skillFrag: Object.fromEntries(DG_SKILLS.map(([k]) => [k, +box.querySelector(`[data-dg-frag="${k}"]`).value || 0])),
+    };
+    box.querySelectorAll("[data-dg-clear]").forEach(c => { if (c.checked) payload[c.dataset.dgClear] = true; });
+    return payload;
+  };
+  box.querySelector("[data-dg-save]").addEventListener("click", async e => {
+    e.target.disabled = true;
+    try { await api("dungeon_set", collect()); say('<span class="ok">地牢已儲存</span>'); loadDungeons(); loadDungeonDetail(uid, box); }
+    catch (err) { say('<span class="err">' + esc(err.message === "bad_action" ? "後台函式還沒重新部署，請重新部署 admin 函式" : err.message) + "</span>"); e.target.disabled = false; }
+  });
+  box.querySelector("[data-dg-givebtn]").addEventListener("click", async e => {
+    e.target.disabled = true;
+    try {
+      const payload = collect();
+      payload.giveItem = { slot: slotSel.value, kind: +kindSel.value,
+        rar: +box.querySelector('[data-dg-give="rar"]').value, ilvl: +box.querySelector('[data-dg-give="ilvl"]').value || 1 };
+      await api("dungeon_set", payload); say('<span class="ok">裝備已發到背包</span>'); loadDungeons(); loadDungeonDetail(uid, box);
+    } catch (err) { say('<span class="err">' + esc(err.message === "inv_full" ? "背包滿了（60 件），先清背包再發" : err.message) + "</span>"); e.target.disabled = false; }
+  });
+  box.querySelector("[data-dg-reset]").addEventListener("click", async e => {
+    if (!confirm(`確定要重置「${d.member.name || ""}」的地牢進度嗎？\n\n等級、關卡、金幣、裝備、技能、訓練全部清空，回到第 1 關重新開始。這個動作不能復原，其他玩家不受影響。`)) return;
+    e.target.disabled = true;
+    try { await api("dungeon_reset", { uid }); say('<span class="ok">地牢已重置</span>'); loadDungeons(); loadDungeonDetail(uid, box); }
+    catch (err) { say('<span class="err">' + esc(err.message) + "</span>"); e.target.disabled = false; }
+  });
 }
 
 async function loadFb() {

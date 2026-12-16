@@ -7534,3 +7534,64 @@ body.dgOn #fab,body.dgOn .stkFab{display:none!important}
 .dgProfileFramePrev svg{width:44px;height:44px;image-rendering:pixelated}
 .dgProfileFrameOpt b{font-size:12px;white-space:nowrap}
 @media (max-width:380px){.dgProfileGrid.frames{grid-template-columns:repeat(3,minmax(0,1fr))}.dgProfileAvatar{width:72px;height:72px}.dgProfileName b{font-size:21px}}
+
+/* 個人資訊照參考圖：奶油卡＋木牌標題，稱號稀有度分頁與邊框分開 */
+.dgProfileCard.info,.dgProfileCard.edit{background:linear-gradient(180deg,#fff8ea,#f7ead2);color:#4a3421;border:3px solid #6b4a2f;border-radius:14px;box-shadow:0 18px 50px #000c,inset 0 0 0 2px #e8d5b5;padding:14px}
+.dgWoodSignSm{margin:-24px auto 10px;width:fit-content;padding:7px 34px;background:linear-gradient(180deg,#a9743f,#7c5228);color:#fff3d6;font-weight:900;font-size:19px;letter-spacing:3px;border:2px solid #5a3a1c;border-radius:6px;box-shadow:0 4px 10px #0007;text-shadow:0 1px 2px #0008}
+.dgInfoHead{display:flex;gap:12px;align-items:center;padding:10px;border:2px solid #d8c39a;border-radius:12px;background:#fffdf4}
+.dgInfoName{display:grid;gap:5px;min-width:0;flex:1}
+.dgInfoTitle{color:#e84393;font-weight:900;font-size:16px}
+.dgInfoNick{padding:7px 10px;border:1.5px solid #d8c39a;border-radius:8px;background:#fbf3df;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgInfoPower{width:fit-content;padding:2px 9px;border-radius:6px;background:#4a3421;color:#ffe9a8;font-weight:900;font-size:13px}
+.dgInfoEdit{width:100%;margin-top:10px;padding:11px;border:2px solid #3d2a18;border-radius:9px;background:linear-gradient(180deg,#5a4030,#3d2a1c);color:#fff3d6;font-weight:900;font-size:16px;cursor:pointer}
+.dgInfoEdit.small{width:auto;padding:8px 16px;font-size:14px}
+.dgInfoSec{margin:12px 0 0;padding:6px;text-align:center;background:linear-gradient(90deg,#e8cf9e,#f2dfae,#e8cf9e);color:#6b4a2f;font-weight:900;letter-spacing:2px}
+.dgInfoRow{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #ecdcbd;font-size:14px}
+.dgInfoRow b{font-variant-numeric:tabular-nums}
+.dgEditHead{margin:2px 34px 8px;padding:6px;text-align:center;background:linear-gradient(90deg,#e8cf9e,#f2dfae,#e8cf9e);color:#6b4a2f;font-weight:900;letter-spacing:2px;border-radius:6px}
+.dgEditCur{text-align:center;padding:8px 0 4px}.dgEditCur b{display:block;font-size:26px}.dgEditCur small{color:#8a6a4a;font-weight:700}
+.dgEditBar{display:flex;gap:12px;align-items:center;margin-top:10px;padding:7px 12px;background:linear-gradient(90deg,#8a5a34,#a9743f);color:#fff3d6;border-radius:6px}
+.dgEditBar b{flex:1;text-align:center;letter-spacing:2px}.dgEditBar span{font-weight:800}
+.dgEditFx{margin:7px 2px;color:#7a5a38;font-size:13px;font-weight:700;text-align:center}
+.dgTitleList{display:grid;gap:7px;max-height:36dvh;overflow:auto;scrollbar-width:none}
+.dgTitleList::-webkit-scrollbar{display:none}
+.dgTitleRow{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid #d8c39a;border-radius:10px;background:#fffdf4}
+.dgTitleRow.lock{opacity:.55}
+.dgTitleMain{flex:1;min-width:0}.dgTitleMain b{display:block;font-size:16px}.dgTitleMain small{color:#8a6a4a;font-size:11.5px}
+.dgTitleEff{text-align:center;min-width:64px}.dgTitleEff small{display:block;color:#6b4a2f;font-size:11px;font-weight:800}.dgTitleEff b{color:#1e9e4a;font-size:16px}
+.dgTitleBtn{flex:none;min-width:64px;padding:9px 10px;text-align:center;border:2px solid #8a4a12;border-radius:8px;background:linear-gradient(180deg,#ffb36b,#f08a2e);color:#4a2400;font-weight:900;cursor:pointer}
+.dgTitleBtn.equipped{background:#cfd3d8;border-color:#8a8f98;color:#555;cursor:default}
+.dgTitleBtn.none{background:#b9b3a8;border-color:#8a8478;color:#fff;cursor:default}
+.dgTitleBtn.big{min-width:120px;padding:11px}
+.dgRarTabs{display:flex;margin-top:10px;border:2px solid #6b4a2f;border-radius:9px;overflow:hidden;background:#8a6a4a}
+.dgRarTabs button{flex:1;padding:9px 0;border:0;background:transparent;color:#e8d5b5;font-weight:900;cursor:pointer}
+.dgRarTabs button.on{background:#4a3421;color:#fff;box-shadow:inset 0 -3px 0 var(--pc,#ffb020)}
+.dgProfileTabs{display:flex;gap:6px;margin-top:10px}
+.dgProfileTabs button{flex:1;padding:11px 0;border:2px solid #6b4a2f;border-radius:8px;background:#7a4a3a;color:#e8d5b5;font-weight:900;font-size:16px;cursor:pointer}
+.dgProfileTabs button.on{background:linear-gradient(180deg,#d64545,#b02a2a);color:#fff}
+.dgFrameCur{display:flex;gap:14px;align-items:center;padding:6px 4px}
+.dgFrameCur b{display:block;font-size:19px}.dgFrameCur small{color:#8a6a4a;font-weight:700}
+.dgFrameGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-height:38dvh;overflow:auto;padding:2px;scrollbar-width:none}
+.dgFrameGrid::-webkit-scrollbar{display:none}
+.dgFrameCell{position:relative;display:grid;place-items:center;padding:5px 2px;border:2px solid #d8c39a;border-radius:10px;background:#efe3cb;cursor:pointer}
+.dgFrameCell.sel{border-color:#ffb020;box-shadow:0 0 0 2px #ffb02088;background:#fff3d6}
+.dgFrameCell.lock{opacity:.55}.dgFrameCell>small{position:absolute;right:3px;bottom:2px;font-size:11px}
+.dgFrameCheck{font-style:normal;font-size:30px;font-weight:900;color:#7ed321;text-shadow:0 2px 0 #3d6b00}
+.dgFrameFoot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px}
+.dgProfileAvatar,.dgProfileFramePrev,.dgHudFace{position:relative}
+.dgProfileAvatar[data-frame-icon]:not([data-frame-icon=""])::after,.dgProfileFramePrev[data-frame-icon]:not([data-frame-icon=""])::after,.dgHudFace[data-frame-icon]:not([data-frame-icon=""])::after{content:attr(data-frame-icon);position:absolute;right:-7px;bottom:-7px;font-size:17px;line-height:1;filter:drop-shadow(0 1px 1px #0009);pointer-events:none;z-index:2}
+.dgHudFace[data-frame-icon]:not([data-frame-icon=""])::after{font-size:14px;right:-5px;bottom:-5px}
+.frame-basic{border:3px solid #8a6a4a!important;box-shadow:0 0 0 2px #e8d5b5}
+.frame-leaf{border:3px solid #4a9e4a!important;box-shadow:0 0 0 2px #2e5a2e,0 0 12px #4a9e4a88}
+.frame-lava{border:3px solid #3a3a3a!important;box-shadow:0 0 0 2px #ff5a00,0 0 14px #ff5a00aa}
+.frame-ice{border:3px solid #7ad4f5!important;box-shadow:0 0 0 2px #2a7aa8,0 0 14px #7ad4f5aa}
+.frame-candy{border:3px solid #ff8ac2!important;box-shadow:0 0 0 2px #7ad4f5,0 0 0 4px #ffd24b,0 0 14px #ff8ac2aa}
+.frame-shadow{border:3px solid #2a2a3a!important;box-shadow:0 0 0 2px #c0392b,0 0 14px #000c}
+.frame-rose{border:3px solid #a81e3a!important;box-shadow:0 0 0 2px #3a0d18,0 0 14px #a81e3aaa}
+.frame-angel{border:3px solid #e8e8f0!important;box-shadow:0 0 0 2px #b8c8d8,0 0 16px #fff}
+.frame-steam{border:3px solid #a8742c!important;box-shadow:0 0 0 2px #4a3421,0 0 12px #ffb02088}
+.frame-archer{border:3px solid #7c5228!important;box-shadow:0 0 0 2px #4a2c14,0 0 12px #a9743f88}
+.frame-mage{border:3px solid #5a6ee0!important;box-shadow:0 0 0 2px #c0392b,0 0 14px #5a6ee0aa}
+.frame-swordsman{border:3px solid #222!important;box-shadow:0 0 0 2px #888,0 0 12px #000a}
+.frame-sunrise{border:3px solid #ffb36b!important;box-shadow:0 0 0 2px #c77dff,0 0 16px #ffb36baa}
+.frame-waterfall{border:3px solid #38a8e0!important;box-shadow:0 0 0 2px #d8f4ff,0 0 14px #38a8e0aa}

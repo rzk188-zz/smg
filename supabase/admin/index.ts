@@ -334,6 +334,67 @@ function storeView(st0: any) {
   };
 }
 
+
+// 喵喵地牢存檔（game_state game="dg:"+uid去橫線前16碼，每人一份、進度分開不共用；欄位與 games/dungeon.js norm 一致）
+const DG_SLOTS = ["weapon", "helm", "armor", "boots", "ring", "amulet"];
+const DG_SLOT_NAMES: Record<string, string[]> = {
+  weapon: ["短爪刃", "獵手弓", "星塵法杖", "月牙鐮", "雷霆錘", "影爪匕首"],
+  helm: ["皮帽", "鐵盔", "巫師尖帽", "夜巡兜帽", "龍鱗盔", "星冠"],
+  armor: ["布衣", "皮甲", "鎖子甲", "秘銀甲", "龍鱗甲", "星辰戰袍"],
+  boots: ["布鞋", "疾風靴", "影行靴", "雷紋靴", "龍行靴", "星塵長靴"],
+  ring: ["銅戒", "銀戒", "翡翠戒", "紅寶戒", "星隕戒", "命運之戒"],
+  amulet: ["木符", "水晶符", "月光符", "烈焰符", "星核符", "命運護符"],
+};
+const DG_RAR = ["普通", "魔法", "稀有", "傳奇", "神話"];
+const DG_RAR_MULT = [1.0, 1.18, 1.42, 1.85, 2.05];
+const DG_RAR_AFF = [0, 2, 4, 5, 5];
+const DG_AFFIX: [string, number, string][] = [["atk", .55, "+"], ["hp", 3.2, "+"], ["crit", .045, "%"], ["critd", .16, "%"], ["spd", .05, "%"], ["gold", .09, "%"], ["exp", .07, "%"], ["luck", .08, "%"]];
+const DG_SKILLS = ["whirl", "flame", "frost", "poison", "thunder", "moon", "meteor", "holy", "shadow", "quake", "tornado", "judge"];
+const DG_TITLES = ["novice", "traveler", "hunter", "collector", "scrapper", "summoner", "trainee", "famous", "supernova", "wanderer", "ghost", "rough", "sturdy", "guide", "persistent", "tamer", "adventurer", "nightmare", "strong", "boss", "lava", "social", "animallover", "veteran", "fallen", "sage", "bloodmoon", "solver", "general", "master", "realman", "dreamer", "demonhunter"];
+const DG_FRAMES = ["basic", "wood", "gold", "leaf", "lava", "ice", "candy", "sakura", "ocean", "shadow", "rose", "angel", "void", "steam", "archer", "mage", "swordsman", "violet", "sunrise", "waterfall", "flame", "mythic"];
+const DG_THEMES = ["original", "sakura", "star", "ocean", "emerald", "flame", "gold", "void"];
+const dgKey = (uid: string) => "dg:" + String(uid || "").replace(/-/g, "").slice(0, 16);
+const dgNum = (v: unknown, max = 999999999) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
+function dgItemView(it: any) {
+  if (!it || typeof it !== "object" || !DG_SLOTS.includes(it.slot)) return null;
+  const rar = Math.max(0, Math.min(4, Math.floor(+it.rar || 0)));
+  const kind = Math.max(0, Math.min(5, Math.floor(+it.kind || 0)));
+  return { slot: it.slot, rar, kind, ilvl: Math.max(1, dgNum(it.ilvl, 999) || 1), enh: dgNum(it.enh, 999),
+    base: Math.max(1, dgNum(it.base)), name: (rar ? ["", "魔力", "黃金", "傳奇", "神話"][rar] + "・" : "") + DG_SLOT_NAMES[it.slot][kind],
+    aff: Array.isArray(it.aff) ? it.aff.filter((a: any) => Array.isArray(a)).slice(0, 6) : [] };
+}
+function dungeonView(st0: any) {
+  if (!st0 || typeof st0 !== "object") return null;
+  const st = st0;
+  const equip: Record<string, unknown> = {};
+  for (const k of DG_SLOTS) equip[k] = dgItemView(st.equip?.[k]);
+  const inv = (Array.isArray(st.inv) ? st.inv : []).map(dgItemView).filter(Boolean).slice(0, 60);
+  const skills: Record<string, number> = {}, skillFrag: Record<string, number> = {};
+  for (const k of DG_SKILLS) { skills[k] = Math.min(10, dgNum(st.skills?.[k], 10)); skillFrag[k] = dgNum(st.skillFrag?.[k], 9999); }
+  return {
+    lv: Math.min(60, Math.max(1, dgNum(st.lv, 60) || 1)), exp: dgNum(st.exp),
+    gold: dgNum(st.gold), tickets: dgNum(st.tickets, 999999),
+    stage: Math.max(1, dgNum(st.stage) || 1), maxStage: Math.max(1, dgNum(st.maxStage) || dgNum(st.stage) || 1),
+    stageKills: dgNum(st.stageKills), kills: dgNum(st.kills), loot: dgNum(st.loot),
+    salvage: dgNum(st.salvage), summons: dgNum(st.summons), trainCount: dgNum(st.trainCount),
+    summonPity: Math.min(29, dgNum(st.summonPity, 29)),
+    autoSalvage: Math.max(-1, Math.min(3, Math.floor(+st.autoSalvage ?? -1) || (st.autoSalvage === 0 ? 0 : -1))),
+    skillEq: DG_SKILLS.includes(st.skillEq) ? st.skillEq : "whirl", skills, skillFrag,
+    profileTitle: DG_TITLES.includes(st.profileTitle) ? st.profileTitle : "novice",
+    avatarFrame: DG_FRAMES.includes(st.avatarFrame) ? st.avatarFrame : "basic",
+    weaponTheme: DG_THEMES.includes(st.weaponSkin?.theme) ? st.weaponSkin.theme : "original",
+    trainLv: st.train && typeof st.train === "object" ? Object.values(st.train).reduce((a: number, v: any) => a + dgNum(v, 2500), 0) : 0,
+    equip, inv, invCount: inv.length, lastSettle: dgNum(st.lastSettle, 9999999999999),
+  };
+}
+async function dungeonRow(uid: string) {
+  const m = await memberOf(uid);
+  if (!m) return { m: null, row: null };
+  const { data: row } = await supabase.from("game_state").select("state, version, updated_at")
+    .eq("couple_id", m.couple_id).eq("game", dgKey(uid)).maybeSingle();
+  return { m, row };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -806,6 +867,107 @@ Deno.serve(async (req) => {
     if (a === "sponsor_thanks_delete") {
       const { error } = await supabase.from("thanks_notes").delete().eq("id", body.id);
       if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true });
+    }
+
+    // ---- 喵喵地牢（後台專屬區域）：每位玩家各自一份進度，列表／編輯／發裝備／重置 ----
+    if (a === "dungeon_list") {
+      const { data: couples } = await supabase.from("couples").select("id, code, is_owner");
+      const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, updated_at").order("created_at");
+      const { data: rows } = await supabase.from("game_state").select("couple_id, game, state, updated_at").like("game", "dg:%");
+      const cOf = new Map((couples || []).map((c) => [c.id, c]));
+      const rowOf = new Map((rows || []).map((r) => [r.couple_id + "|" + r.game, r]));
+      const out = (members || []).map((m) => {
+        const row = rowOf.get(m.couple_id + "|" + dgKey(m.user_id));
+        const d: any = row ? dungeonView(row.state) : null;
+        return { uid: m.user_id, name: m.name, cat: m.cat, code: cOf.get(m.couple_id)?.code || "",
+          owner: !!cOf.get(m.couple_id)?.is_owner, seen: m.updated_at,
+          dungeon: d ? { lv: d.lv, stage: d.stage, maxStage: d.maxStage, gold: d.gold, tickets: d.tickets,
+            kills: d.kills, invCount: d.invCount, updated_at: row.updated_at } : null };
+      });
+      out.sort((x, y) => (+!!y.dungeon - +!!x.dungeon) || ((y.dungeon?.maxStage || 0) - (x.dungeon?.maxStage || 0)) || (+new Date(y.seen) - +new Date(x.seen)));
+      return json(out);
+    }
+    if (a === "dungeon_detail") {
+      const uid = String(body.uid || "");
+      const { m, row } = await dungeonRow(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      return json({ ok: true, member: { uid, name: m.name, cat: m.cat }, dungeon: dungeonView(row?.state), updated_at: row?.updated_at || null });
+    }
+    if (a === "dungeon_set") {
+      const uid = String(body.uid || "");
+      const { m, row } = await dungeonRow(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      const cur: any = row?.state && typeof row.state === "object" ? { ...row.state } : { v: 7, tickets: 10, skills: { whirl: 1 }, skillEq: "whirl" };
+      const setNum = (k: string, max = 999999999) => { if (body[k] !== undefined) cur[k] = dgNum(body[k], max); };
+      if (body.lv !== undefined) cur.lv = Math.min(60, Math.max(1, dgNum(body.lv, 60) || 1));
+      setNum("exp"); setNum("gold"); setNum("tickets", 999999); setNum("stageKills");
+      setNum("kills"); setNum("loot"); setNum("salvage"); setNum("summons"); setNum("trainCount");
+      if (body.summonPity !== undefined) cur.summonPity = Math.min(29, dgNum(body.summonPity, 29));
+      if (body.stage !== undefined) cur.stage = Math.max(1, dgNum(body.stage) || 1);
+      if (body.maxStage !== undefined) cur.maxStage = Math.max(1, dgNum(body.maxStage) || 1);
+      cur.stage = Math.max(1, dgNum(cur.stage) || 1);
+      cur.maxStage = Math.max(cur.stage, dgNum(cur.maxStage) || cur.stage);
+      cur.zone = Math.max(1, Math.ceil(cur.stage / 20)); // 與遊戲 effOf 近似，進遊戲 norm 會重算
+      if (body.autoSalvage !== undefined) cur.autoSalvage = Math.max(-1, Math.min(3, Math.floor(+body.autoSalvage)));
+      if (DG_TITLES.includes(body.profileTitle)) cur.profileTitle = body.profileTitle;
+      if (DG_FRAMES.includes(body.avatarFrame)) cur.avatarFrame = body.avatarFrame;
+      if (DG_THEMES.includes(body.weaponTheme)) cur.weaponSkin = { theme: body.weaponTheme };
+      if (body.skills && typeof body.skills === "object") {
+        cur.skills = { ...(cur.skills || {}) };
+        for (const k of DG_SKILLS) if (body.skills[k] !== undefined) {
+          const v = Math.min(10, dgNum(body.skills[k], 10));
+          if (v > 0) cur.skills[k] = v; else delete cur.skills[k];
+        }
+        if (!Object.keys(cur.skills).length) cur.skills = { whirl: 1 };
+      }
+      if (body.skillFrag && typeof body.skillFrag === "object") {
+        cur.skillFrag = { ...(cur.skillFrag || {}) };
+        for (const k of DG_SKILLS) if (body.skillFrag[k] !== undefined) {
+          const v = dgNum(body.skillFrag[k], 9999);
+          if (v > 0) cur.skillFrag[k] = v; else delete cur.skillFrag[k];
+        }
+      }
+      if (DG_SKILLS.includes(body.skillEq) && (cur.skills?.[body.skillEq] || 0) > 0) cur.skillEq = body.skillEq;
+      if (!(cur.skills?.[cur.skillEq] > 0)) cur.skillEq = Object.keys(cur.skills || { whirl: 1 })[0] || "whirl";
+      if (body.clearInv) cur.inv = [];
+      if (body.clearEquip) cur.equip = {};
+      if (body.clearTrain) { cur.train = {}; cur.trainCount = 0; }
+      if (body.giveItem && typeof body.giveItem === "object") {
+        const g = body.giveItem;
+        const slot = DG_SLOTS.includes(g.slot) ? g.slot : "weapon";
+        const rar = Math.max(0, Math.min(4, Math.floor(+g.rar || 0)));
+        const ilvl = Math.max(1, Math.min(999, dgNum(g.ilvl, 999) || dgNum(cur.lv, 60) || 1));
+        const kind = Math.max(0, Math.min(5, Math.floor(+g.kind || 0)));
+        cur.inv = Array.isArray(cur.inv) ? cur.inv : [];
+        if (cur.inv.length >= 60) return json({ error: "inv_full" }, 400);
+        const baseRaw = slot === "weapon" ? 4 + Math.pow(ilvl, 1.32) * 1.9 : 8 + Math.pow(ilvl, 1.30) * 3.4;
+        const pool = DG_AFFIX.slice(), aff: [string, number][] = [];
+        for (let i = 0; i < DG_RAR_AFF[rar] && pool.length; i++) {
+          const x = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+          const v = x[1] * ilvl * (.7 + Math.random() * .6);
+          aff.push([x[0], x[2] === "%" ? +v.toFixed(1) : Math.max(1, Math.round(v))]);
+        }
+        const item = { id: "adm" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+          slot, rar, ilvl, kind, enh: 0, base: Math.max(1, Math.round(baseRaw * DG_RAR_MULT[rar])), aff, seed: Math.floor(Math.random() * 1e9) };
+        cur.inv.push(item);
+        cur.dex = cur.dex && typeof cur.dex === "object" ? cur.dex : { mon: {}, skill: {}, equip: {} };
+        cur.dex.equip = cur.dex.equip && typeof cur.dex.equip === "object" ? cur.dex.equip : {};
+        const dk = slot + ":" + kind;
+        cur.dex.equip[dk] = (Math.floor(+cur.dex.equip[dk] || 0) & 31) | (1 << rar);
+      }
+      const { error } = await supabase.from("game_state").upsert(
+        { couple_id: m.couple_id, game: dgKey(uid), state: cur, version: (row?.version || 0) + 1, updated_at: new Date().toISOString() },
+        { onConflict: "couple_id,game" });
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, dungeon: dungeonView(cur) });
+    }
+    if (a === "dungeon_reset") {
+      const uid = String(body.uid || "");
+      const { m } = await dungeonRow(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      // 刪掉這位玩家的地牢存檔（含舊長 key），下次進地牢從第 1 關重新開始、開局 10 張召喚券
+      await supabase.from("game_state").delete().eq("couple_id", m.couple_id).in("game", [dgKey(uid), "dungeon:" + uid]);
       return json({ ok: true });
     }
     if (a === "quest_view") return json(await questView(String(body.uid || "")));
