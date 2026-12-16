@@ -1851,8 +1851,9 @@ const dungeonGame = {
           <div class="dgSummonSign"><b>✨ 技能召喚</b><small>召喚多樣技能，制定全新戰略！</small></div>
           <div class="dgSummonTop"><span data-rt="ticketsfull">🎟️ 召喚券 <b>${fmt(st.tickets)}</b></span>
             <span>保底 <b>${st.summonPity}/30</b>（30 抽必出 S）</span></div>
-          <p class="dgHint">機率：S 3%・A 17%・B 80%。重複抽到不會直接升級，改給同技能碎片，集滿在下方按「合成」升一級（每級傷害 +12%，上限 10 級；合成需要碎片越高等越多：Lv.1→2 要 5 片、2→3 要 10、3→4 要 18、4→5 要 30、5→6 要 48、6→7 要 75、7→8 要 115、8→9 要 170、9→10 要 250 片（滿級共 721 片））。<br>
-            召喚券來源：每擊殺 150 隻怪 1 張、BOSS 每隻 2 張、任務獎勵、每日免費 1 抽。</p>
+          <p class="dgHint">S 3%・A 17%・B 80%・30 抽保底 S<br>
+            重複給碎片，集滿合成升級<br>
+            召喚券：擊殺 150 隻 1 張・BOSS 2 張・任務・每日免費 1 抽</p>
           <div class="dgSummonBtns">
             <button class="dgSummonBtn" data-summon="1" ${st.tickets<1?"disabled":""}>單抽<small>🎟️ 1 張</small></button>
             <button class="dgSummonBtn ten" data-summon="10" ${st.tickets<10?"disabled":""}>10 抽<small>🎟️ 10 張</small></button>
