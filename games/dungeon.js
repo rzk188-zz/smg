@@ -2024,11 +2024,14 @@ const dungeonGame = {
     }
     let lastBattleKey="";
     const battleKey=()=>`${st.stage}|${st.area}|${effSkinTheme()}|${st.equip.weapon?st.equip.weapon.id:""}|${st.lv}|${deadUntil?1:0}`;
-    function renderSoft(){ if(stagePick||profileOpen){ paintHudGain(); return; } // 選關中背景結算/同步不整頁重繪，塔樓不跳
-      // 效能：戰鬥中結算/同步只更新數字，不整頁重建場景 DOM（以前每 15 秒結算就重繪整場＝週期性卡頓，
-      // 特效畫布也被洗掉）；只有換關/換區/換武器外觀/升級/離線報告才整頁重繪。
-      if(tab==="battle" && !lastReport && battleKey()===lastBattleKey){ paintHudGain(); return; }
-      if(tab==="battle"||lastReport||Date.now()-lastInteract>4000) render(); else paintHudGain(); }
+    let reportShown=false;
+    function renderSoft(){
+      // 查看介面（裝備/外觀/召喚/圖鑑/任務/升級/選關/個人檔案）時，背景進關/結算/升級/掉裝只更新數字與標頭，
+      // 不整頁重繪目前介面，捲動位置與選中狀態保留；回戰鬥頁再同步場景。
+      if(lastReport && !reportShown){ reportShown=true; render(); return; } // 離線木牌只渲染一次跳出來
+      if(stagePick||profileOpen||tab!=="battle"){ paintHudGain(); return; }
+      if(!lastReport && battleKey()===lastBattleKey){ paintHudGain(); return; }
+      render(); }
     const questStale=raw=>{ const q=raw&&raw.quest;
       return !q||!q.day||q.day.key!==dayKey()||!q.day.base||!q.week||q.week.key!==weekKey()||!q.week.base; };
     function paintSkillCd(){ // CD 遮罩＋秒數跟真冷卻同步（不再用 CSS 無限動畫假裝）
@@ -3208,7 +3211,7 @@ const dungeonGame = {
           // 離線≥60秒必跳木牌：不看擊殺數（打不過0擊殺也跳）、sec以實際離線秒數為準（上限8小時）
           lastReport={...done, sec:Math.min(OFFLINE_CAP,Math.max(done.sec||0,Math.floor(gapSec))),
             kills:done.kills||0, gold:done.gold||0, exp:done.exp||0, items:done.items||[]};
-          saveReport();
+          reportShown=false; saveReport();
           if(alive && done.items&&done.items.some(i=>i.rar>=3)){ dgUi("coin"); }
         }
         // 擊殺數同步真實：戰鬥中短結算不准依時間估算推進關卡（舊版伺服器結算也擋下），打完由 quotaDone 直接下一關
@@ -3249,7 +3252,7 @@ const dungeonGame = {
     }
     function bind(){
       const closeReport=el.querySelector("[data-close-report]");
-      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; saveReport(); dgUi("coin"); render(); });
+      if(closeReport)closeReport.addEventListener("click",()=>{ lastReport=null; reportShown=false; saveReport(); dgUi("coin"); render(); });
       const stageEl=el.querySelector("#dgStage");
       paintSkillCd();
       el.querySelectorAll("[data-skill]").forEach(b=>b.addEventListener("pointerdown",e=>{
