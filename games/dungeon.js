@@ -269,7 +269,7 @@ function trainBuyPlan(st,stage,k,want){ // want: 1/10/100，0=MAX（金幣能買
   while(n<limit){ const c=trainCost1(stage,cur+n); if(cost+c>st.gold) break; cost+=c; n++; }
   return {n,cost,cur,cap};
 }
-const fmt = n => { n=Math.floor(n||0); if(n>=1e8)return (n/1e8).toFixed(2)+"億"; if(n>=1e4)return (n/1e4).toFixed(1)+"萬"; return n.toLocaleString("zh-TW"); };
+const fmt = n => Math.floor(n||0).toLocaleString("zh-TW"); // 戰力/血量一律完整數字，不縮成萬/億
 const fmtGold = n => Math.floor(n||0).toLocaleString("zh-TW"); // 金幣一律完整數字，不縮成萬/億
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
 // 技能召喚：12 招各有招式/效果/特效，B80% A17% S3%，30 抽保底 S；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +12%，上限 10 級）
@@ -759,17 +759,17 @@ const dungeonGame = {
       opts=opts||{}; const r=RAR[it.rar], s=SLOT_BY[it.slot];
       const cur = st.equip[it.slot], diff = cur&&cur.id!==it.id ? itemPower(it)-itemPower(cur) : 0;
       const worn = cur&&cur.id===it.id;
-      return `<div class="dgItem rar${it.rar}${worn?" worn":""}" style="--dgc:${r.c}">
+      return `<div class="dgItem rar${it.rar}${worn?" worn":""}${opts.compact?" compact":""}" style="--dgc:${r.c}">
         <div class="dgItemHd">${itemIconHtml(it,"dgItemIcon")}
           <div class="dgItemMain"><b style="color:${r.c}">${esc(itemName(it))}</b>
-          <small>${r.n}・${s.n}・Lv.${it.ilvl}${enhOf(it)?`・強化 +${enhOf(it)}`:""}</small></div>
+          <small>${r.n}・${s.n}・Lv.${it.ilvl}${!opts.compact&&enhOf(it)?`・強化 +${enhOf(it)}`:""}</small></div>
           <div class="dgItemPower"><small>戰力</small><b>${fmt(itemPower(it))}</b>${diff?`<em class="${diff>0?"up":"down"}">${diff>0?"▲":"▼"}${fmt(Math.abs(diff))}</em>`:worn?`<em class="wornTag">穿著中</em>`:""}</div></div>
         <div class="dgItemBase">${it.slot==="weapon"?"⚔️ 攻擊":"❤️ 生命"} +${fmt(it.base)}${it.aff.length?` <span class="dgAffCount">詞綴 ${it.aff.length} 條</span>`:""}</div>
-        ${it.aff.length?`<details class="dgAffFold"><summary>看詞綴</summary><div class="dgAff">${affHtml(it)}</div></details>`:""}
+        ${it.aff.length&&!opts.compact?`<details class="dgAffFold"><summary>看詞綴</summary><div class="dgAff">${affHtml(it)}</div></details>`:""}
         ${opts.actions?`<div class="dgItemBtns">
           ${opts.equip?`<button class="primary" data-equip="${it.id}">穿上</button>`:""}
-          <button data-upgrade="${it.id}">${s.icon} 強化${it.slot==="weapon"?"傷害":"屬性"} +${enhOf(it)}→+${enhOf(it)+1}・${fmtGold(upgradeCost(it))}金</button>
-          <button data-upgrade10="${it.id}">連續強化 10 次（至 +${enhOf(it)+10}）・${fmtGold(upgradeCostN(it,10))}金</button>
+          ${opts.compact?"":`<button data-upgrade="${it.id}">${s.icon} 強化${it.slot==="weapon"?"傷害":"屬性"} +${enhOf(it)}→+${enhOf(it)+1}・${fmtGold(upgradeCost(it))}金</button>
+          <button data-upgrade10="${it.id}">連續強化 10 次（至 +${enhOf(it)+10}）・${fmtGold(upgradeCostN(it,10))}金</button>`}
           ${opts.salvage?`<button class="danger" data-salvage="${it.id}">分解 +${fmtGold(salvageGold(it))}</button>`:""}
         </div>`:""}
       </div>`;
@@ -2069,7 +2069,7 @@ const dungeonGame = {
             <button id="dgStronger" class="${equipStronger?"on":""}">▲ 只看比身上強</button>
           </div>
           <p class="dgHint dgEquipCount">顯示 ${inv.length} 件${equipFilter!=="all"?"（"+SLOT_BY[equipFilter].n+"）":""}</p>
-          ${inv.length?inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true})).join("")
+          ${inv.length?`<div class="dgInvGrid">${inv.map(it=>itemHtml(it,{actions:true,equip:true,salvage:true,compact:true})).join("")}</div>`
             :`<p class="dgHint">${st.inv.length?"這個篩選下沒有裝備，換個部位看看 🐾":"背包空空的，回去放置打怪就會掉裝備 🗡️"}</p>`}`;
       } else if(tab==="summon"){
         const freeToday = st.summonDay!==dayKey();

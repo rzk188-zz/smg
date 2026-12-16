@@ -7597,3 +7597,27 @@ body.dgOn #top{display:none!important} /* 地牢上方成員列移除：進地�
 .frame-swordsman{border:3px solid #222!important;box-shadow:0 0 0 2px #888,0 0 12px #000a}
 .frame-sunrise{border:3px solid #ffb36b!important;box-shadow:0 0 0 2px #c77dff,0 0 16px #ffb36baa}
 .frame-waterfall{border:3px solid #38a8e0!important;box-shadow:0 0 0 2px #d8f4ff,0 0 14px #38a8e0aa}
+
+/* 背包裝備兩個一行精簡排版（不顯示強化） */
+.dgInvGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.dgInvGrid .dgItem.compact{margin-top:0;padding:8px;min-width:0}
+.dgItem.compact .dgItemHd{gap:6px}
+.dgItem.compact .dgItemMain{min-width:0}
+.dgItem.compact .dgItemMain b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgItem.compact .dgItemMain small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgItem.compact .dgItemPower b{font-size:15px}
+.dgItem.compact .dgItemBase{font-size:12px;margin-top:5px}
+.dgItem.compact .dgItemBtns{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+.dgItem.compact .dgItemBtns button{padding:7px 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.dgItem.compact .dgItemIcon{font-size:20px}
+.dgItem.compact .dgItemIcon.weapon{width:34px;height:34px}
+.dgItem.compact .dgItemMain b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+.dgItem.compact .dgItemMain small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+.dgItem.compact .dgItemBtns button.primary{grid-column:auto}
+.dgItem.compact .dgItemPower small{font-size:10px}
+.dgItem.compact .dgItemHd{flex-wrap:wrap}
+.dgItem.compact .dgItemMain{flex:1}
+.dgItem.compact .dgItemPower{width:100%;display:flex;justify-content:flex-end;align-items:baseline;gap:6px}
+.dgItem.compact .dgItemBase{font-size:11.5px}
+.dgItem.compact .dgAffCount{white-space:nowrap}
