@@ -12,6 +12,7 @@
 // 批准發布的公告會同步到 Discord #公告；小修小改不發。
 // icon 用 Pix.icon 的名字；items 是一行一行的重點；img 可選填參考圖路徑（放 news/，彈窗與 Discord 公告都會顯示）。
 window.CHANGELOG = [
+{ id:"chalk1216", img:"news/news-chalk1216.svg", date:"2026/12/16", icon:"star", title:"🖍️ 新遊戲：喵喵粉筆躲避", items:["左右傾身・上滑趴桌，躲開老師丟來的粉筆！","躲越多，老師越多，每躲 5 支得 1 個貓幣"] },
 { id:"fruit1216", img:"news/news-fruit1216.svg", date:"2026/12/16", icon:"star", title:"🍉 新遊戲：喵喵切水果", items:["滑動切開拋上來的水果","連切加分・星星果 +5","小心炸彈，切爛也超爽！"] },
 { id:"card1215", img:"news/news-card1215.svg", date:"2026/12/15", icon:"star", title:"🃏 新遊戲：喵喵抽卡開抽啦", items:["73 種貓咪卡、一般卡＋閃卡共 146 張圖鑑，每天免費抽一張！","閃卡全息膜閃閃發亮，SSR 80 抽保底，抽到還能傳到聊天室曬卡 ✨","收藏小窩共用，單人／雙人都能一起集圖鑑"] },
 { id:"crispy1215", img:"news/news-crispy1215.svg", date:"2026/12/15", icon:"star", title:"🍣 脆皮捏捏新增壽司區與包裝區", items:["來捏壽司、草莓牛乳棒和雪人吧！"] },
