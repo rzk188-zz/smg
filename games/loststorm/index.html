@@ -137,12 +137,76 @@
         wait();
       })();
     </script>
+    <script>
+    // 沒聲音修復：原作音效授權為「只能在遊戲內使用、不可當檔案散布」，官方 sounds 又沒開 CORS，
+    // 小窩版 assetBase 為空所以永遠靜音。改用原創合成音效：manifest 指向 synth/<id>.wav，
+    // fetch 被攔截後即時合成 WAV（依 id 關鍵字分風聲/打擊/技能/鐘聲/低鳴等），不使用原作音檔。
+    (function(){
+      var origFetch=window.fetch.bind(window);
+      function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+      function synthWav(id){
+        var sr=22050, seed=hash(id);
+        var rnd=function(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296*2-1;};
+        var has=function(){for(var i=0;i<arguments.length;i++)if(id.indexOf(arguments[i])>=0)return true;return false;};
+        var loop=has('ambience','music','drone','wind','storm','rain','fire','lava','water','mist','hall','cave','shore','reeds');
+        var dur=loop?6:has('ui','click','coin','item','equip','page','book','step','footstep')?0.35:has('thunder','death','level','portal','waypoint','quest','bell','chime','opening')?1.4:0.8;
+        var n=Math.floor(sr*dur), data=new Float32Array(n);
+        var base=90+(hash(id)%220), lp=0, lp2=0, phase=0;
+        for(var i=0;i<n;i++){
+          var t=i/sr, x=t/dur, env, v=0, noise=rnd();
+          lp+=(noise-lp)*0.08; lp2+=(lp-lp2)*0.05;
+          if(loop){
+            env=0.55+0.45*Math.sin(2*Math.PI*(t/dur)*2+base);
+            v=(lp2*1.6+Math.sin(2*Math.PI*(base/2)*t)*0.25+Math.sin(2*Math.PI*base*t)*0.12)*env;
+            var fade=Math.min(1,Math.min(i,n-i)/(sr*0.4)); v*=fade;
+          }else if(has('bell','chime','coin','crystal','shimmer','level','quest','waypoint','portal')){
+            env=Math.exp(-3.2*x);
+            var f=620+(hash(id)%520);
+            v=(Math.sin(2*Math.PI*f*t)+0.5*Math.sin(2*Math.PI*f*2.76*t)+0.25*Math.sin(2*Math.PI*f*5.4*t))*env*0.6;
+          }else if(has('growl','wolf','bat','spider','wraith','undead','drake','hound','monsters','death','hero_hurt','hit')){
+            env=Math.sin(Math.PI*Math.min(1,x*1.15));
+            phase+=2*Math.PI*(base*0.7*(1-0.4*x))/sr;
+            v=((phase%(2*Math.PI))/(Math.PI)-1)*0.35*(0.6+0.4*Math.sin(2*Math.PI*13*t))*env+lp*0.5*env;
+          }else if(has('sword','swing','dodge','tailwind','gale','squall','bolt','crossbow','spit','flutter')){
+            env=Math.sin(Math.PI*x);
+            v=(noise-lp)*0.7*env+Math.sin(2*Math.PI*(900-600*x)*t)*0.12*env;
+          }else if(has('fire','ember','lava','explosion','blast','slam','breaker','thunder','storm')){
+            env=Math.exp(-2.4*x);
+            v=lp*1.8*env+Math.sin(2*Math.PI*(70-30*x)*t)*0.5*env;
+          }else if(has('ui','click','panel')){
+            env=Math.exp(-18*x);
+            v=Math.sin(2*Math.PI*880*t)*0.4*env+noise*0.08*env;
+          }else{
+            env=Math.sin(Math.PI*Math.min(1,x*1.2))*Math.exp(-1.6*x);
+            v=lp*1.2*env+Math.sin(2*Math.PI*base*(1-0.3*x)*t)*0.35*env;
+          }
+          data[i]=Math.max(-0.85,Math.min(0.85,v*0.7));
+        }
+        var buf=new ArrayBuffer(44+n*2), dv=new DataView(buf);
+        var wstr=function(off,s){for(var j=0;j<s.length;j++)dv.setUint8(off+j,s.charCodeAt(j));};
+        wstr(0,'RIFF');dv.setUint32(4,36+n*2,true);wstr(8,'WAVEfmt ');dv.setUint32(16,16,true);
+        dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);
+        dv.setUint16(32,2,true);dv.setUint16(34,16,true);wstr(36,'data');dv.setUint32(40,n*2,true);
+        for(var k=0;k<n;k++)dv.setInt16(44+k*2,Math.round(data[k]*32767),true);
+        return buf;
+      }
+      window.fetch=function(input,init){
+        var url=typeof input==='string'?input:(input&&input.url)||'';
+        var m=url.match(/\/games\/loststorm\/sounds\/synth\/([a-z0-9_]+)\.wav/);
+        if(m)return Promise.resolve(new Response(synthWav(m[1]),{status:200,headers:{'Content-Type':'audio/wav'}}));
+        return origFetch(input,init);
+      };
+    })();
+    </script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=891').then(r=>r.text())));
-await import(URL.createObjectURL(new Blob([parts.join('').split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')],{type:'text/javascript'})));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=893').then(r=>r.text())));
+await import(URL.createObjectURL(new Blob([parts.join('')
+  .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
+  .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
+],{type:'text/javascript'})));
 </script>
-    <link rel="stylesheet" href="./assets/play.css?v=891">
+    <link rel="stylesheet" href="./assets/play.css?v=893">
     <style>
       /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
       .title-sub .title-line { font-size: 0; letter-spacing: 0; }
@@ -150,6 +214,10 @@ await import(URL.createObjectURL(new Blob([parts.join('').split('/games/loststor
       /* 喵喵暗黑錄：主標題 A 莫大毛筆粗毛筆（子集化 woff2，OFL） */
       @font-face { font-family: 'BakudaiTitle'; src: url(data:font/woff2;base64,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) format('woff2'); font-display: swap; }
       .title-card h1 { font-family: 'BakudaiTitle', serif !important; letter-spacing: .04em; }
+      /* 技能樹／面板關不掉修復：全螢幕鈕在右上角，正好蓋住面板的 × 關閉鈕；
+         面板或暫停選單開啟時先隱藏全螢幕鈕，技能樹 × 在觸控模式也強制顯示並加大。 */
+      body:has(.hud-panel.open) #ls-fs, body:has(.pause.open) #ls-fs { display: none !important; }
+      .chart-close { display: block !important; width: 38px !important; height: 32px !important; font-size: 22px !important; }
     </style>
   </head>
   <body class="hud-away">
