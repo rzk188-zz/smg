@@ -595,11 +595,11 @@
       // 取代幾何拼湊模型。模板快取、骨骼複製給每位騎乘者。
       var HQ_MOUNTS={
         wolf:{model:'models/creatures/wolf.glb',folder:'models/animations/wolf',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:1.55},
+          idle:'Idle',run:'Gallop',scale:0.50,lift:1.00,seatZ:-0.10},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
-          idle:'Idle',run:'Gallop',scale:0.46,lift:1.92},
+          idle:'Idle',run:'Gallop',scale:0.46,lift:1.30,seatZ:-0.12},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
-          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:1.82,y:0.55}};
+          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:1.20,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
         '6e8f51ea81b7d9abdfac5478a5146bd85847e90e/public/';
       var hqCache={};
@@ -636,7 +636,7 @@
         var idleA=tpl.idle?mixer.clipAction(tpl.idle):null;
         var runA=tpl.run?mixer.clipAction(tpl.run):null;
         if(idleA)idleA.play();
-        g.userData={hq:true,mixer:mixer,idleA:idleA,runA:runA,moving:null,lift:def.lift};
+        g.userData={hq:true,mixer:mixer,idleA:idleA,runA:runA,moving:null,lift:def.lift,seatZ:def.seatZ||0};
         return g;
       }
       function mountKindFor(rig,state){
@@ -655,6 +655,7 @@
           if(!rig||!rig.root||!window.__lsGroup)return;
           var kind=(state.deadTime>0||state.flightTime!==undefined)?null
             :mountKindFor(rig,state);
+          rig.__lsMounted=!!kind; // 給 locomotion patch：騎乘時不播跑步、坐姿優先
           var g=rig.__lsMountGroup||null;
           if(kind&&(!g||rig.__lsMountKind!==kind)){
             if(g){ g.removeFromParent(); if(!g.userData.hq)disposeMount(g); }
@@ -674,7 +675,7 @@
             g.removeFromParent(); if(!g.userData.hq)disposeMount(g);
             rig.__lsMountGroup=null; rig.__lsMountKind=null; g=null;
           }
-          var lift=0;
+          var lift=0,seatZ=0;
           if(g&&g.userData.hq){
             var hu=g.userData,hmoving=state.motion==='stride';
             if(hu.moving!==hmoving){ hu.moving=hmoving;
@@ -686,7 +687,7 @@
             if(hu.runA)hu.runA.timeScale=1.15;
             hu.mixer.update(dt||0.016);
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=hu.lift;
+            lift=hu.lift; seatZ=hu.seatZ||0;
           }else if(g){
             if(!g.userData.hqRetry||Date.now()-g.userData.hqRetry>5000){
               g.userData.hqRetry=Date.now();
@@ -714,7 +715,7 @@
               L.shin.rotation.x=(Math.max(0,Math.sin(ph+off-0.9))*0.85-0.06)*amp;
             });
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=1.09;
+            lift=1.09; seatZ=-0.08;
           }
           if(rig.model){
             var sy=Math.abs(rig.root.scale.y)||1;
@@ -722,6 +723,10 @@
             cur+=(lift-cur)*Math.min(1,(dt||0.016)*7);
             rig.__lsMountLift=cur;
             rig.model.position.y=cur/sy;
+            // 角色對齊坐騎背上：坐姿臀部在鞍座位置（略靠後），下馬回原點
+            var sz=Math.abs(rig.root.scale.z)||1;
+            rig.model.position.z=(cur>0.02?seatZ:0)/sz;
+            rig.model.position.x=0;
           }
         }catch(e){ /* 坐騎失敗不能弄壞遊戲幀 */ }
       };
@@ -1084,7 +1089,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 直接播會浮空。view.sync 時依目前 clip（Enter 進度/Idle 全降/Exit
   // 反向）把角色整體降約身高 24%，臀部貼地；本地與遠端玩家同修。
   .split("let b=i.sink??0;e.root.position.y-=b")
-    .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
+    .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=e.__lsMounted?0:Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
   // 移除排名超過誰提示（2026-12-18）：天梯 feed 更新時原作會跳
   // 「你超過了{name} · 現排名 {rank}」lobby-toast，負責人不要。
   // 只拔 toast 呼叫，天梯列表/自己名次/刷新照舊。
@@ -1147,6 +1152,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("ka=window.__lsStdMat=class extends Nr{constructor(e){super(),this.isMeshStandardMaterial=!0")
   .split("N.hide()},spin(t){")
     .join("N.hide(),a&&window.__lsMountSync&&window.__lsMountSync(e,r,n,t)},spin(t){")
+  // 騎乘坐姿不跑（2026-12-18）：We 是 locomotion 選 clip，移動時 gait
+  // 蓋過 Ee 坐姿、玩家在坐騎上跟著跑。騎乘中（__lsMounted 由
+  // __lsMountSync 設）且有 gesture clip 時改播 Ee 坐姿，不播跑步。
+  .split("if(xe=!1,Se=null,r===null||i===void 0){Be(Ee??DJ(e),a,rnt(e,Ee),!1,!1);return}")
+    .join("if(xe=!1,Se=null,r===null||i===void 0||e.__lsMounted&&Ee){Be(Ee??DJ(e),a,rnt(e,Ee),!1,!1);return}")
   // 傷害統計：命中扣血處 n=被打者、v=原始傷害、y=min(v,n.life) 實際
   // 扣血（不灌過量傷害）；只累計打在怪物身上的，pose 帶 dmg 給父層。
   // 燃燒 DoT 走另一條 t.life-=r，不在此 hook 內。
