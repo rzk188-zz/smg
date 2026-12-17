@@ -682,6 +682,9 @@
       } catch (e) {} };
     B.lsLadderUp = async (row) => {
       const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
+      // DPS/生命 0 一律不寫：大廳同步算不出來時上傳 0 會把天梯真實值覆寫掉
+      if (!+full.damage) delete full.damage;
+      if (!+full.life) delete full.life;
       let { error } = await lsClient().from("loststorm_ladder").upsert(full, { onConflict: "user_id" });
       if (error && /look|damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
         // update_203/202 還沒跑：逐層退回舊欄位，天梯等級照常，跑完 SQL 自動有完整數據

@@ -95,7 +95,7 @@ App.registerGame({
           return hn2 ? { name: hn2, level: 1, hero: null } : null; };
         // 天梯同步：取名/進大廳/存檔上傳就上榜（以前只在進世界 pose 才上傳，
         // 只在大廳取名的人後台永遠「未上天梯」）；名字用角色名不用小窩暱稱。
-        let lastLadderSig = "", lastLadderAt = 0, liveStats = null;
+        let lastLadderSig = "", lastLadderAt = 0, liveStats = null, ladderSeedTried = false;
         try { liveStats = JSON.parse(localStorage.getItem("meow-ls-figure") || "null"); } catch(e){}
         // 存檔統計（時間/擊殺/死亡）：the-lost-storm.*.save.v1 的 tally/kills
         const saveStats = keys => { let best = null;
@@ -153,8 +153,13 @@ App.registerGame({
         const syncLadder = (keys, level, hero, stats) => { try {
           keys = keys || collectSave();
           const ci = charInfo(keys); if(!ci) return;
-          if(stats){ liveStats = stats;
-            try { localStorage.setItem("meow-ls-figure", JSON.stringify(stats)); } catch(e){} }
+          if(stats){ const prev = liveStats || {};
+            // DPS/生命只在進世界 pose 才算得出來；算出 0（或大廳同步沒帶 stats）
+            // 絕不能蓋掉上次的真實值，不然天梯傷害/生命會被覆寫成 0
+            liveStats = Object.assign({}, prev, stats, {
+              damage: +stats.damage > 0 ? +stats.damage : +prev.damage || 0,
+              life: +stats.life > 0 ? +stats.life : +prev.life || 0 });
+            try { localStorage.setItem("meow-ls-figure", JSON.stringify(liveStats)); } catch(e){} }
           const ss = saveStats(keys) || {};
           const num = x => Math.max(0, Math.floor(+x || 0));
           const st = { damage: num(liveStats && liveStats.damage), life: num(liveStats && liveStats.life),
@@ -173,9 +178,23 @@ App.registerGame({
              && Date.now() - lastLadderAt < 5000) return;
           lastLadderSig = sig; lastLadderAt = Date.now();
           const B = ctx.backend;
-          if(B && B.lsLadderUp) B.lsLadderUp(Object.assign(
-            { name: String(ci.name).slice(0, 32), hero: (look && look.hero) || hr, level: lv, look }, st))
-            .catch(() => { lastLadderSig = ""; });
+          // 本機還沒有 DPS/生命（換裝置/清快取後只進大廳）：先去天梯把
+          // 自己那列的舊值撈回來當種子，大廳同步就帶著舊值，不上傳 0
+          if((!st.damage || !st.life) && !ladderSeedTried && B && B.lsLadderMine){
+            ladderSeedTried = true;
+            B.lsLadderMine("level").then(row => {
+              if(row && (+row.damage > 0 || +row.life > 0)){
+                liveStats = Object.assign({}, liveStats || {}, {
+                  damage: +row.damage > 0 ? +row.damage : (liveStats && +liveStats.damage) || 0,
+                  life: +row.life > 0 ? +row.life : (liveStats && +liveStats.life) || 0 });
+                try { localStorage.setItem("meow-ls-figure", JSON.stringify(liveStats)); } catch(e){}
+                lastLadderSig = ""; syncLadder(collectSave());
+              } }).catch(() => {}); }
+          if(B && B.lsLadderUp){ const row = Object.assign(
+            { name: String(ci.name).slice(0, 32), hero: (look && look.hero) || hr, level: lv, look }, st);
+            if(!row.damage) delete row.damage; // 不知道 DPS 就不寫，保留資料庫舊值
+            if(!row.life) delete row.life;
+            B.lsLadderUp(row).catch(() => { lastLadderSig = ""; }); }
         } catch(e){} };
         // 本機自己那列：天梯查詢失敗/空榜時至少顯示自己，不跳「暫時無法訪問」
         const localLadderRow = () => { try {
