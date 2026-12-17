@@ -8,7 +8,12 @@
 
 const LV_SOFT = 200;               // 等級不上限（C軟上限）：200後經驗每級+8%、300後+12%，攻防加成遞減（200-300剩1/2、300-500剩1/4、500後剩1/10）；已滿200直接繼續升、不重置
 const ILVL_MAX = 200;              // 裝備掉落等級上限維持200不跟等級漲（防裝備數值無限膨脹）
-const STAGE_MAX = 6000;            // 關卡上限 6000，破完停在6000不無限輪迴（已破3000直接接3001）
+const STAGE_MAX = 6000;            // 主線 6000 關；破完進無盡深淵（6001 起顯示無盡 N 層，無上限，排行榜最高關卡含無盡）
+const ENDLESS_HP_GROWTH = 1.03;    // 無盡每層怪血 +3% 複利（10層x1.34、100層x19.2、200層x369）
+const ENDLESS_DPS_GROWTH = 1.024;  // 無盡每層怪傷 +2.4% 複利（10層x1.27、100層x10.7、200層x114）
+const isEndless = stage => stage>STAGE_MAX;
+const endlessLv = stage => Math.max(0, stage-STAGE_MAX);
+const stageLabel = stage => isEndless(stage) ? `無盡 ${endlessLv(stage)} 層` : `${stage} 關`;
 const OFFLINE_CAP = 4*3600;        // 離線收益上限 4 小時（使用者指定，原8小時）
 const invMax = lv => 60 + 30*Math.min(5, Math.floor(Math.max(1,lv|0)/100)); // 背包容量依等級：初始60、100等90、200等120、300等150、400等180、500等210封頂（伺服器 SQL195 同步）；現有超容量裝備不刪除
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
@@ -269,24 +274,27 @@ const AREAS = [["塔樓起點",20],["沙漠",50],["霧墓原野",90],["血月沼
   ["星界邊境",3250],["隕星平原",3500],["幽藍深海",3750],["熔金礦脈",4000],["霜語高原",4250],
   ["蛛后巢心",4500],["雷神祭壇",4750],["虛空王庭",5000],["命運星盤",5250],["終焉裂界",5500],
   ["世界樹根",5750],["創世之門",6000]];
-function areaOf(stage){ stage=Math.max(1,Math.min(STAGE_MAX,stage|0||1)); let start=1;
+function areaOf(stage){ stage=Math.max(1,stage|0||1);
+  if(stage>STAGE_MAX) return {idx:AREAS.length+1,name:"無盡深淵",start:STAGE_MAX+1,end:Infinity,endless:true};
+  let start=1;
   for(let i=0;i<AREAS.length;i++){ if(stage<=AREAS[i][1]) return {idx:i+1,name:AREAS[i][0],start,end:AREAS[i][1]}; start=AREAS[i][1]+1; }
   return {idx:AREAS.length,name:AREAS[AREAS.length-1][0],start:5751,end:STAGE_MAX}; }
 // 強度換算：720關前照舊，之後放緩避免經驗/金幣指數爆表（3000關 eff≈81）
-const effOf = stage => stage<=720 ? 1+(stage-1)/18 : 1+719/18+(stage-720)/57;
+const effOf = stage => stage<=720 ? 1+(stage-1)/18 : stage<=STAGE_MAX ? 1+719/18+(stage-720)/57 : 1+719/18+(STAGE_MAX-720)/57+endlessLv(stage)/8; // 無盡獎勵成長加快（金幣/經驗），但遠追不上血傷陡升
 const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
-const isAreaEnd = stage => stage===areaOf(stage).end;
+const isAreaEnd = stage => isEndless(stage) ? endlessLv(stage)%100===0 : stage===areaOf(stage).end; // 無盡每100層一道牆BOSS
 // D BOSS關卡牆（使用者選定）：普通關/一般BOSS推進不變，只有每區最後一關大BOSS成牆。
 // 強化每級+5%複利（B案，2026-12-18由+9%調低）會讓固定倍率被頂尖玩家秒殺，所以區尾三件套：血量隨區數放大＋單擊傷害上限（最短戰鬥時間）＋狂暴比例扣血。
 // 一般進度到區尾要回頭農裝備/強化/升級約30-90分鐘（後期更久）；頂尖玩家也不能無腦輾過後期區尾。倍率字樣不顯示。
 const wallMinFight = stage => Math.min(78, 34 + areaOf(stage).idx*1.2); // C區尾牆加強：最短單挑720關46秒、3000關59秒、6000關74秒
 const bossHpMult = stage => !isAreaEnd(stage) ? 10
+  : isEndless(stage) ? 16.8*5.2*Math.pow(1.13,23)*Math.pow(1.5,endlessLv(stage)/100) // 無盡牆BOSS：接6000區尾再每100層x1.5
   : 16.8 * (areaOf(stage).idx<=9 ? 1.6+0.45*(areaOf(stage).idx-1) : 5.2*Math.pow(1.13, areaOf(stage).idx-10)); // C區尾BOSS血量再x1.4
 const bossDpsMult = stage => isAreaEnd(stage) ? 3.1 : 2.1; // C區尾BOSS傷害加強
 const wallFloorPct = stage => Math.min(.023, .013 + areaOf(stage).idx*.0003); // C區尾比例扣血：720關1.60%、3000關1.93%、6000關2.29%
 const wallHitCap = stage => isAreaEnd(stage) ? Math.max(1, Math.round(stageMonHp(stage)*0.85/wallMinFight(stage))) : Infinity; // 單擊上限，強化再高也要打滿最短時間
-const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : stage<=3000 ? Math.min(188,80+Math.floor((stage-720)/21)) : Math.min(200,188+Math.floor((stage-3000)/250)); // 建議等級：720關Lv60、3000關Lv188、6000關Lv200
+const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : stage<=3000 ? Math.min(188,80+Math.floor((stage-720)/21)) : stage<=STAGE_MAX ? Math.min(200,188+Math.floor((stage-3000)/250)) : 200+Math.floor(endlessLv(stage)/25); // 建議等級：6000關Lv200、無盡每25層+1
 // 經驗曲線越來越陡：每級所需成長率 61-100級 +3%/級、101-150級 +4%/級、151-199級 +5%/級（舊版61級後1.17倍率太陡，延伸到200級永遠升不到，故整段重校準；等級保留、經驗進度夾在新需求內不跳級）
 // Lv60→61需259,529、Lv100→101需854,813、Lv150→151需6,133,299、Lv199→200需63,794,091，後期升一級明顯比前期久
 // 200後不上限但越來越陡：200-299級每級所需+8%、300級後+12%（Lv200→201需約6,889萬、250→251約34.9億、300→301約1,581億，長期目標不輾關）
@@ -509,8 +517,8 @@ function norm(st){
   // 關卡預設：只有真的舊版存檔（有 zone 進度/擊殺/等級）才用 zone*20 換算，新存檔從第 1 關開始
   const legacyStage=((st.zone|0)>1||(st.kills|0)>0||(st.lv|0)>1) ? Math.max(1,st.zone|0||1)*20 : 1;
   const legacyMax=((st.maxZone|0)>1||(st.kills|0)>0||(st.lv|0)>1) ? Math.max(1,st.maxZone|0||st.zone|0||1)*20 : 1;
-  let stage0=Math.min(STAGE_MAX,Math.max(1, st.stage|0 || legacyStage));
-  let maxStage0=Math.min(STAGE_MAX,Math.max(stage0, st.maxStage|0 || legacyMax));
+  let stage0=Math.min(999999,Math.max(1, st.stage|0 || legacyStage)); // 無盡關卡不夾6000
+  let maxStage0=Math.min(999999,Math.max(stage0, st.maxStage|0 || legacyMax));
   // 卡關修復：被舊版預設丟到 20 關 BOSS 的新玩家（等級低、擊殺少，不可能真的打到 20 關）送回第 1 關
   if(stage0===20 && maxStage0===20 && (st.lv|0)<=3 && (st.kills|0)<100){ stage0=1; maxStage0=1; }
   // 多技能欄位：skillEqs 長度6（null=空欄位）；舊存檔只有 skillEq 自動遷移進欄位1，skillEq 保留為第一招鏡像相容後台/舊版
@@ -567,10 +575,10 @@ function statsOf(st){
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6), atkUp:Math.round(tb.atk+titleB.atk), hpUp:Math.round(tb.hp+titleB.hp), titleAtk:titleB.atk, titleHp:titleB.hp };
 }
 // 上一版核心數值：怪血/怪傷用多項式平衡曲線（全關卡逐關模擬可過）。
-const monHp = stage => stage<=720 ? Math.round(70 + 4.3*Math.pow(stage,1.25) + 0.045*stage*stage) : stage<=3000 ? Math.round(39373 + (stage-720)*90) : Math.round(244573 + (stage-3000)*150); // A怪物成長加快：3000關244,573（舊164,773）、6000關694,573（舊329,773，2.1倍）；720前不變顧新手
+const monHp = stage => stage<=720 ? Math.round(70 + 4.3*Math.pow(stage,1.25) + 0.045*stage*stage) : stage<=3000 ? Math.round(39373 + (stage-720)*90) : stage<=STAGE_MAX ? Math.round(244573 + (stage-3000)*150) : Math.round(694573*Math.pow(ENDLESS_HP_GROWTH,endlessLv(stage))); // A怪物成長加快6000關694,573；無盡每層血+3%複利陡升（無盡100層約1,333萬、200層約2.56億）
 const monGold = z => Math.round(4*Math.pow(1.27,Math.min(z,41)-1) + Math.max(0,z-41)*900 + z); // B版金幣成長放慢1.30→1.27，720後線性不爆表
 // 任務金幣依最高關卡怪物金幣放大（每日/每週同口徑）：第1關倍率1，139關約3.9倍（800→3,120），後期不會變零錢；召喚任務也給金幣
-const questGold = (st,t) => !t.gold ? 0 : Math.round(t.gold*Math.min(600,Math.max(1,monGold(effOf(Math.max(1,Math.min(STAGE_MAX,(st&&st.maxStage)||(st&&st.stage)||1))))/10))/10)*10; // 任務金幣放大倍率上限600，3000關不爆表
+const questGold = (st,t) => !t.gold ? 0 : Math.round(t.gold*Math.min(600,Math.max(1,monGold(effOf(Math.max(1,(st&&st.maxStage)||(st&&st.stage)||1)))/10))/10)*10; // 任務金幣放大倍率上限600，3000關不爆表
 function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
@@ -581,7 +589,7 @@ function stageKillSeconds(st, stage){ const s=statsOf(st);
 // 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
 // 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
 //（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
-const monDps = stage => stage<=720 ? 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage : stage<=3000 ? 299 + (stage-720)*0.5 : 1439 + (stage-3000)*0.75; // A怪傷加快：6000關3,689（舊2,147）
+const monDps = stage => stage<=720 ? 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage : stage<=3000 ? 299 + (stage-720)*0.5 : stage<=STAGE_MAX ? 1439 + (stage-3000)*0.75 : 3689*Math.pow(ENDLESS_DPS_GROWTH,endlessLv(stage)); // A怪傷加快6000關3,689；無盡每層傷+2.4%複利（無盡100層約39,462、200層約42.2萬）
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
@@ -623,8 +631,7 @@ function advanceStages(st, kills, out){
       out.bossExp  += Math.round(monExpStage(st.stage)*(areaEnd?75:30)); // BOSS經驗含720後倍率
       out.bosses++;
     }
-    if(st.stage>=STAGE_MAX){ st.stage=STAGE_MAX; st.stageKills=quota; st.maxStage=STAGE_MAX; break; } // 破3000停在3000不輪迴
-    st.stage++; st.stageKills=0;
+    st.stage++; st.stageKills=0; // 破6000直接進無盡深淵，不停住
     st.maxStage=Math.max(st.maxStage||1, st.stage);
   }
   st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
@@ -2103,12 +2110,12 @@ const dungeonGame = {
       (D.rt.lv||[]).forEach(n=>setTxt(n,
         `戰鬥 Lv.${d.lv}`));
       (D.rt.bgstage||[]).forEach(n=>setTxt(n,
-        `⚔️ 戰鬥中・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}`));
+        `⚔️ 戰鬥中・${stageLabel(st.stage)}${isBossStage(st.stage)?" 👹BOSS":""} 👹 ${realStageKills()}/${stageQuota(st.stage)}`));
       (D.rt.exphead||[]).forEach(n=>setHtml(n,expLinesHtml(d.lv,d.exp)));
       (D.rt.expbar||[]).forEach(n=>setBar(n,d.exp/expNeed(d.lv)));
       setTxt(D.hudGold,"🪙 "+goldTxt);
       if(D.stagePill){ // 擊殺數同步真實打死的怪，不用時間估算亂跳；打完由 quotaDone 直接進下一關
-        setTxt(D.stagePill,`⚔️ 第${areaOf(st.stage).idx}區 ${areaOf(st.stage).name}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} `);
+        setTxt(D.stagePill,`⚔️ 第${areaOf(st.stage).idx}區 ${areaOf(st.stage).name}・${stageLabel(st.stage)}${isBossStage(st.stage)?" 👹BOSS":""} `);
         setTxt(D.stageKill,`👹 ${realStageKills()}/${stageQuota(st.stage)}`); }
       setHtml(D.hudExpTxt,`<span>Lv.${d.lv}</span>`+expLinesHtml(d.lv,d.exp));
       setBar(D.hudExpBar,d.exp/expNeed(d.lv));
@@ -2139,7 +2146,7 @@ const dungeonGame = {
             <div class="dgInfoSec">最終選項</div>
             ${row("最終攻擊力",fmt(s.atk))}${row("最終體力",fmt(s.hp))}${row("最終命中",fmt(s.hit))}
             <div class="dgInfoSec">所有屬性</div>
-            ${row("等級","Lv."+st.lv)}${row("最高關卡",(st.maxStage||st.stage)+" 關")}
+            ${row("等級","Lv."+st.lv)}${row("最高關卡",stageLabel(st.maxStage||st.stage))}
             ${row("攻擊力提升",s.atkUp+"%")}${row("體力提升",s.hpUp+"%")}
             ${row("暴擊率",s.crit+"%")}${row("暴擊傷害",s.critd+"%")}${row("攻擊速度",s.spd+"%")}
             ${row("金幣加成",s.gold+"%")}${row("掉寶幸運",s.luck+"%")}${row("累計擊殺",fmt(st.kills||0))}
@@ -2833,9 +2840,8 @@ const dungeonGame = {
     // 本關需求殺完：前往下一關挑戰；下一關打不贏會死亡、從那一關重新挑戰
     function advanceLocal(from){ // 存檔寫入失敗/不一致時的樂觀進關：畫面先進下一關，背景再補寫存檔，絕不卡原地
       if(st.stage!==from) return;
-      st.stage=Math.min(STAGE_MAX,from+1);
-      st.stageKills=st.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0;
-      st.maxStage=Math.min(STAGE_MAX,Math.max(st.maxStage||1,st.stage));
+      st.stage=from+1; st.stageKills=0;
+      st.maxStage=Math.max(st.maxStage||1,st.stage);
       st.zone=effOf(st.stage); st.area=areaOf(st.stage).idx;
       manualStageAt=Date.now();
     }
@@ -2849,18 +2855,18 @@ const dungeonGame = {
           while(cur.exp>=expNeed(cur.lv)){ cur.exp-=expNeed(cur.lv); cur.lv++; }
           cur.tickets=(cur.tickets|0)+2;
         }
-        cur.stage=Math.min(STAGE_MAX,from+1); cur.stageKills=cur.stage>=STAGE_MAX?stageQuota(STAGE_MAX):0;
-        cur.maxStage=Math.min(STAGE_MAX,Math.max(cur.maxStage||1,cur.stage));
+        cur.stage=from+1; cur.stageKills=0;
+        cur.maxStage=Math.max(cur.maxStage||1,cur.stage);
         cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; };
     }
     async function quotaDone(){
       // 選關背景戰鬥不暫停：打完照常進下一關（傳送動畫延後到關閉選關才播，不蓋住選關畫面）
       if(quotaAdvancing) return; // 其他介面持續戰鬥：打完照常進下一關
       quotaAdvancing=true; quotaAdvanceAt=Date.now(); manualStageAt=Date.now(); // 真實打完進關：結算的防估算拉回不要誤傷這一關
-      const from=st.stage; stageFloor=Math.max(stageFloor,Math.min(STAGE_MAX,from+1)); // 達標必進下一關：先立下限，任何同步都拉不回
+      const from=st.stage; stageFloor=Math.max(stageFloor,from+1); // 達標必進下一關：先立下限，任何同步都拉不回
       try{
         healFullNextStage(); // 到下一關自動回滿血量（傳送動畫期間血條就是滿的）
-        showStageAnim(from,Math.min(STAGE_MAX,from+1),false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
+        showStageAnim(from,from+1,false); // 動畫照播，但進關立刻寫入，不要等動畫被結算插隊洗掉
         if(alive) await Promise.race([mutate(quotaMutateFn(from), null, {soft:true}),
           new Promise(r=>setTimeout(r,3000))]); // 寫入逾時不等了：先本地進關，背景補寫
         if(st.stage===from){ // 寫入失敗/被結算拉回：本地先進關＋背景補寫重試，不卡在 32/32 原地
@@ -2878,7 +2884,7 @@ const dungeonGame = {
     // 清關看門狗：擊殺達標且場上無活怪超過2秒，強制進下一關（戰鬥頁/背景戰鬥/選關介面都跑）。
     // 舊版看門狗只涵蓋 stageSpawnCap===0；中途進關（cap>0）打完後若 quotaDone 寫入失敗或觸發遺失，就永遠卡在達標原地。
     function quotaWatchdog(){
-      if(!loaded || deadUntil || st.stage>=STAGE_MAX){ quotaStuckSince=0; return; }
+      if(!loaded || deadUntil){ quotaStuckSince=0; return; } // 無盡也照常進下一層
       const met=capStage===st.stage && !mobsW.some(m=>!m.dead) &&
         (realStageKills()>=stageQuota(st.stage) || stageSpawnCap===0 ||
          (stageSpawnCap>0 && stageVisualKills>=stageSpawnCap));
@@ -2915,7 +2921,7 @@ const dungeonGame = {
         const nowMs=Date.now();
         if(deadUntil && nowMs>=deadUntil){ deadUntil=0; playerHp=maxHp;
           const dn=el.querySelector("#dgDead"); if(dn)dn.remove();
-          spawnFx(`✨ 復活・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt",50,16); }
+          spawnFx(`✨ 復活・重新挑戰 ${stageLabel(st.stage)} 0/${stageQuota(st.stage)}`,"dgSkillTxt",50,16); }
         if(!deadUntil && !stageAnim){
           const nearN=mobsW.filter(m=>!m.dead && Math.hypot(m.x-player.x,m.y-player.y)<250).length;
           if(nearN>0) playerHp-=incomingDps(st.stage,maxHp,nearN)*enrageMult()*dt; // 區尾牆狂暴：拖越久扣越痛
@@ -2928,9 +2934,9 @@ const dungeonGame = {
             st.stageKills=0; baseStageKills=0; stageVisualKills=0; quotaBlocked=false;
             resetMobField(); refreshMobDom();
             { const sg=el.querySelector("#dgStage"); if(sg && !el.querySelector("#dgDead"))
-              sg.insertAdjacentHTML("beforeend",`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`); }
-            spawnFx(retreat?`💀 BOSS太強・退回 ${st.stage}關刷裝備變強再挑戰`
-              :`💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
+              sg.insertAdjacentHTML("beforeend",`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${stageLabel(st.stage)} 0/${stageQuota(st.stage)}</div>`); }
+            spawnFx(retreat?`💀 BOSS太強・退回 ${stageLabel(st.stage)}刷裝備變強再挑戰`
+              :`💀 死亡・重新挑戰 ${stageLabel(st.stage)} 0/${stageQuota(st.stage)}`,"dgSkillTxt dead",50,16);
             mutate(cur=>{ if(cur.stage===diedStage){ cur.stage=st.stage; cur.stageKills=0;
               cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; }
               else if(cur.stage===st.stage) cur.stageKills=0; }, null, {soft:true});
@@ -3219,17 +3225,21 @@ const dungeonGame = {
     function stagePickHtml(){
       const maxSt=ownCap(); // 單人：未解鎖不能去高關，上限是自己最高關卡
       const areaIdx = pickArea || areaOf(st.stage).idx;
-      const a = areaOf(AREAS[Math.max(0,Math.min(AREAS.length-1,areaIdx-1))][1]);
+      const a = areaIdx>AREAS.length ? areaOf(STAGE_MAX+1)
+        : areaOf(AREAS[Math.max(0,Math.min(AREAS.length-1,areaIdx-1))][1]);
       const sel = pickStage || st.stage;
       const inArea = sel>=a.start && sel<=a.end;
-      const eff=effOf(sel), boss=isBossStage(sel), areaEnd=sel===a.end;
-      const floors=[]; for(let f=a.end; f>=a.start; f--) floors.push(f);
+      const eff=effOf(sel), boss=isBossStage(sel), areaEnd=isAreaEnd(sel);
+      // 無盡區只列已解鎖附近 300 層，避免層數太多畫面爆掉
+      const fTop=a.endless?Math.max(a.start,Math.min(maxSt,sel+150)):a.end;
+      const fBot=a.endless?Math.max(a.start,fTop-299):a.start;
+      const floors=[]; for(let f=fTop; f>=fBot; f--) floors.push(f);
       const diff = sel<=maxSt-40 ? ["簡單","#57d977"] : sel<=maxSt ? ["普通","#ffd166"] : ["困難","#ff6b6b"];
       return `<div class="dgTowerMask" id="dgTowerMask"><div class="dgTower">
         <div class="dgTowerSign">
           <button class="dgTowerArrow" data-pickarea="-1" ${areaIdx<=1?"disabled":""} aria-label="上一區">‹</button>
-          <div><b>${a.idx}.${esc(a.name)}</b><small>${a.start}~${a.end}</small><em style="color:${diff[1]}">${diff[0]}</em></div>
-          <button class="dgTowerArrow" data-pickarea="1" ${a.start>maxSt?"disabled":""} aria-label="下一區">›</button>
+          <div><b>${a.idx}.${esc(a.name)}</b><small>${a.endless?"無盡 1 層起・每層血+3%／傷+2.4%":a.start+"~"+a.end}</small><em style="color:${diff[1]}">${diff[0]}</em></div>
+          <button class="dgTowerArrow" data-pickarea="1" ${a.endless||a.end>=maxSt&&a.idx>=AREAS.length?"disabled":""} aria-label="下一區">›</button>
           <button class="dgTowerClose" data-closestage aria-label="關閉">✕</button>
         </div>
         <div class="dgTowerScroll" id="dgTowerScroll"><div class="dgTowerCol">
@@ -3238,7 +3248,7 @@ const dungeonGame = {
               <span class="dgFloorMon">${monsterSvg(a.idx+f, f)}</span>
               ${isBossStage(f)?'<i class="dgFloorBoss">BOSS</i>':""}
               ${cur?'<i class="dgFloorHere">▼ 目前</i>':""}
-              <b>${f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("")}
+              <b>${a.endless?"無盡 "+endlessLv(f):f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("")}
         </div></div>
         <div class="dgTowerInfo">
           <div class="dgTowerReward"><small>基礎獎勵（每隻）・過關擊殺 0/${stageQuota(sel)}</small>
@@ -3250,8 +3260,8 @@ const dungeonGame = {
         <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
         <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
         <div class="dgTowerFoot">
-          <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage||sel>maxSt?"disabled":""}>${sel===st.stage?"目前在這一關":sel>maxSt?"🔒 還沒解鎖到 "+sel+" 關":"關卡移動 → "+sel+"關"}</button>
-          <button class="dgTowerMax" data-gomax ${st.stage>=maxSt?"disabled":""}>📍<small>最高關卡 ${maxSt}</small></button>
+          <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage||sel>maxSt?"disabled":""}>${sel===st.stage?"目前在這一關":sel>maxSt?"🔒 還沒解鎖到 "+stageLabel(sel):"關卡移動 → "+stageLabel(sel)}</button>
+          <button class="dgTowerMax" data-gomax ${st.stage>=maxSt?"disabled":""}>📍<small>最高 ${stageLabel(maxSt)}</small></button>
         </div>
       </div></div>`;
     }
@@ -3292,9 +3302,9 @@ const dungeonGame = {
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
             <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${invMax(st.lv)}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
-          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="查看關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 查看關卡</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${realStageKills()}/${stageQuota(st.stage)}</span></button>
+          <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="查看關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${stageLabel(st.stage)}${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 查看關卡</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${realStageKills()}/${stageQuota(st.stage)}</span></button>
           <div class="dgWaveTxt" id="dgWaveTxt">${isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${Math.max(1,waveNo)}波・剩 ${mobsW.filter(m=>!m.dead).length} 隻`}</div>
-          ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${st.stage}關 0/${stageQuota(st.stage)}</div>`:""}
+          ${deadUntil?`<div id="dgDead" class="dgDead">💀 死亡・重新挑戰 ${stageLabel(st.stage)} 0/${stageQuota(st.stage)}</div>`:""}
           <div class="dgFx" id="dgFx"></div>
           ${stagePick?stagePickHtml():""}${profileOpen?profileHtml():""}${lastReport?reportHtml(lastReport):""}${stageAnimHtml()}
           <div class="dgSkillBar hex">${activeSkills().map(sk=>`<button class="dgSkillSlot" data-skill="${sk.k}" style="--skc:${sk.c}" aria-label="${sk.n}"><span>${sk.icon}</span><i></i></button>`).join("")}</div>
@@ -3436,7 +3446,7 @@ const dungeonGame = {
           on:!!(((st.dex&&st.dex.equip?st.dex.equip[sl.k+":"+tier]:0)|0)&(1<<rar))})))).flat(2)
           .sort((a,b)=>b.rar-a.rar||a.si-b.si||a.tier-b.tier);
         const equipOwned=equipCards.filter(c=>c.on).length;
-        const areaCards=AREAS.map((a,i)=>({idx:i+1,name:a[0],start:i?AREAS[i-1][1]+1:1,end:a[1]})).sort((a,b)=>a.start-b.start);
+        const areaCards=AREAS.map((a,i)=>({idx:i+1,name:a[0],start:i?AREAS[i-1][1]+1:1,end:a[1]})).concat([{idx:AREAS.length+1,name:"無盡深淵",start:STAGE_MAX+1,end:Infinity,endless:true}]).sort((a,b)=>a.start-b.start);
         const areaOwned=areaCards.filter(a=>(st.maxStage||st.stage)>=a.start).length;
         const total=SKILL_POOL.length+equipCards.length+areaCards.length;
         const got=skillOwned+equipOwned+areaOwned;
@@ -3465,20 +3475,20 @@ const dungeonGame = {
               return `<div class="dgDexArea${on?"":" locked"}${cur?" cur":""}">
               <span class="dgDexMon">${monsterSvg(a.idx, a.idx%3)}</span>
               <div><b>第${a.idx}區 ${on?a.name:"？？？"}${cur?"・目前":""}</b>
-              <small>${a.start}～${a.end} 關${on?"":"・打到 "+a.start+" 關解鎖"}</small></div>
+              <small>${a.endless?"破 6000 關後無上限・每層血+3%／傷+2.4%":a.start+"～"+a.end+" 關"}${on?"":"・打到 "+stageLabel(a.start)+" 解鎖"}</small></div>
               <em>${on?"已抵達":"🔒"}</em></div>`;}).join("")}</div>`:""}
         </div>`;
       } else if(tab==="rank"){
         const RANK_TABS=[["stage","🗼","最高關卡"],["lv","⭐","等級"],["power","⚔️","戰力"],["kills","👹","擊殺"]];
         const board=rankData&&rankData[rankTab];
-        const valOf=x=> rankTab==="stage" ? x.stage+" 關" : rankTab==="lv" ? "Lv."+x.lv
+        const valOf=x=> rankTab==="stage" ? stageLabel(x.stage) : rankTab==="lv" ? "Lv."+x.lv
           : rankTab==="power" ? fmt(x.power) : fmt(x.kills)+" 隻";
         const rowHtml=x=>`<div class="dgRankRow${x.me?" me":""}${x.rk<=3?" top"+x.rk:""}">
             <b class="dgRankRk">${x.rk<=3?"👑":""}${x.rk}</b>
             <span class="dgRankCat">${ctx.sprite(x.cat||"orange","happy")}</span>
             <span class="dgRankWho"><b>${esc(x.name||"喵友")}${x.me?"（你）":""}</b>
               ${x.title?`<small style="color:${/^#[0-9a-f]{6}$/i.test(x.title_c||"")?x.title_c:"#ffd24b"}">[${esc(x.title)}]</small>`:""}
-              <small>Lv.${x.lv}・最高 ${x.stage} 關</small></span>
+              <small>Lv.${x.lv}・最高 ${stageLabel(x.stage)}</small></span>
             <b class="dgRankVal">${valOf(x)}</b></div>`;
         body=`<div class="dgRank">
           <div class="dgRankSign"><b>🏆 深淵排行榜</b><small>${rankData?`共 ${rankData.total||0} 位冒險者・前 10 名`:"最高關卡・等級・戰力・擊殺"}</small></div>
@@ -3828,18 +3838,20 @@ const dungeonGame = {
         settle("tick"); }));
       el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
         const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
-        pickArea=Math.min(AREAS.length,nx); const a=areaOf(AREAS[pickArea-1][1]);
-        pickStage=Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; dgUi("tap"); render(); }));
+        pickArea=Math.min(AREAS.length+1,nx);
+        const a=pickArea>AREAS.length?areaOf(STAGE_MAX+1):areaOf(AREAS[pickArea-1][1]);
+        pickStage=a.endless?Math.max(a.start,st.maxStage||st.stage)
+          :Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; dgUi("tap"); render(); }));
       const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; dgUi("select");
         const dest=Math.max(1,Math.min(ownCap(),target)); // 未解鎖不能去高關
-        if(target>dest) ctx.toast(`🔒 ${target} 關還沒解鎖，只能到 ${dest} 關`);
+        if(target>dest) ctx.toast(`🔒 ${stageLabel(target)}還沒解鎖，只能到 ${stageLabel(dest)}`);
         manualStageAt=Date.now(); allowStageDrop(dest);
         if(dest!==st.stage) showStageAnim(st.stage,dest,true); // 動畫照播，移動立刻寫入（排隊不被結算洗掉）
         await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
           cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
           cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
-          "移動到 "+dest+" 關 🗼");
+          "移動到 "+stageLabel(dest)+" 🗼");
         };
       el.querySelectorAll("[data-gostage]").forEach(b=>b.addEventListener("click",()=>goStage(pickStage||st.stage)));
       el.querySelectorAll("[data-gomax]").forEach(b=>b.addEventListener("click",()=>goStage(ownCap())));
