@@ -194,7 +194,7 @@
             var onProf=function(e){ var m=e.data;
               if(m&&m.ls===1&&m.k==='profileRow'&&m.id===pid)finish(m.row||null); };
             addEventListener('message',onProf);
-            setTimeout(function(){finish(null);},5000);
+            setTimeout(function(){finish(null);},15000);
             try{ parent.postMessage({ls:1,k:'profile',id:pid,name:pname},'*'); }
             catch(e){ finish(null); }
           });
@@ -223,7 +223,7 @@
             var onRows=function(e){ var m=e.data;
               if(m&&m.ls===1&&m.k==='ladderRows'&&m.id===lid)finish(m.rows||null); };
             addEventListener('message',onRows);
-            setTimeout(function(){finish(null);},5000);
+            setTimeout(function(){finish(null);},15000);
             try{ parent.postMessage({ls:1,k:'ladder',id:lid,by:by},'*'); }
             catch(e){ finish(null); }
           });

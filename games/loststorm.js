@@ -236,7 +236,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=932${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=933${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -305,11 +305,20 @@ App.registerGame({
               { ls:1, k:"ladderRows", id:m.id, rows }, "*"); } catch(e){} };
             const B = ctx.backend;
             syncLadder(collectSave()); // 開天梯前先把自己的最新數據上傳
-            if(B && B.lsLadderTop) B.lsLadderTop(m.by)
-              .then(rows => reply(rows.map(r => Object.assign({}, r,
-                { mine:r.user_id === ((B && B.lsUid) || ctx.me.uid) }))))
-              .catch(() => reply(null));
-            else reply(null);
+            if(B && B.lsLadderTop){
+              let replied = false;
+              const cached = () => { try { return JSON.parse(localStorage.getItem("ls_ladder_cache") || "null"); } catch(e){ return null; } };
+              const slow = setTimeout(() => { const c = cached();
+                if(c && c.length && !replied){ replied = true; reply(c); } }, 3000);
+              B.lsLadderTop(m.by)
+                .then(rows => { clearTimeout(slow);
+                  const out = rows.map(r => Object.assign({}, r,
+                    { mine:r.user_id === ((B && B.lsUid) || ctx.me.uid) }));
+                  try { localStorage.setItem("ls_ladder_cache", JSON.stringify(out)); } catch(e){}
+                  if(!replied){ replied = true; reply(out); } })
+                .catch(() => { clearTimeout(slow);
+                  if(!replied){ replied = true; reply(cached() || []); } });
+            } else reply([]);
           }
         };
         addEventListener("message", onMsg);

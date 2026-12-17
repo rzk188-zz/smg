@@ -684,17 +684,31 @@
       if (error) throw error;
     };
     B.lsProfile = async (name) => {
-      const { data, error } = await lsClient().from("loststorm_ladder")
-        .select("*").eq("name", name).maybeSingle();
-      if (error) throw error; return data || null;
+      // 分層欄位：update_203（look）／202（戰績）未跑時逐層退回，不整體失敗
+      const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,look,updated_at",
+        "user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
+        "user_id,name,hero,level,updated_at"];
+      let lastErr = null;
+      for (const cols of tiers) {
+        const { data, error } = await lsClient().from("loststorm_ladder")
+          .select(cols).eq("name", name).maybeSingle();
+        if (!error) return data || null;
+        lastErr = error;
+        if (!/look|damage|life|played_ms|kills|deaths|column|schema|42703|PGRST204/i.test((error.message || "") + (error.code || ""))) break;
+      }
+      throw lastErr;
     };
     B.lsLadderTop = async (by) => {
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
-      let r = await lsClient().from("loststorm_ladder").select("*")
+      // 列表不拉 look（每人外觀/裝備大欄位全拉會逾時→「暫時無法訪問天梯」）；
+      // update_202 未跑時退回基本欄位＋等級排序，look 未跑也不影響列表。
+      let r = await lsClient().from("loststorm_ladder")
+        .select("user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at")
         .order(col, { ascending: false }).order("level", { ascending: false }).limit(100);
-      if (r.error) r = await lsClient().from("loststorm_ladder").select("*")
-        .order("level", { ascending: false }).limit(100); // update_202 未跑時退回等級排序
+      if (r.error) r = await lsClient().from("loststorm_ladder")
+        .select("user_id,name,hero,level,updated_at")
+        .order("level", { ascending: false }).limit(100);
       if (r.error) throw r.error; return r.data || [];
     };
     // 喵喵暗黑錄雲端存檔（更新 197/198）：綁信箱帳號，每人一列
