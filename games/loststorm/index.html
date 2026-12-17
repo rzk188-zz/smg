@@ -474,11 +474,11 @@
           lab.innerHTML='<input type="radio" class="creator-radio" name="creator-frame" value="cat">'+
             '<span class="creator-frame-name">貓</span>';
           lab.querySelector('input').addEventListener('change',function(e){
-            if(e.target.checked)setCatOn(true); });
+            if(e.target.checked)setCatOn(true); e.target.blur(); });
           frames.appendChild(lab);
           frames.querySelectorAll('input[name="creator-frame"]:not([value="cat"])')
             .forEach(function(r){ r.addEventListener('change',function(){
-              if(r.checked&&catOn)setCatOn(false); }); });
+              if(r.checked&&catOn)setCatOn(false); r.blur(); }); });
         }
         var creator=document.querySelector('.lobby-creator');
         var lobby=document.querySelector('.lobby-screen.shown');
@@ -494,8 +494,15 @@
           catResetting=false;
         }
         creatorWasShown=creatorShown;
-        var catInput=frames&&frames.querySelector('.ls-cat-frame input');
-        if(catInput&&catOn&&!catInput.checked)catInput.checked=true;
+        // 男子/女子/貓單選互斥：原作同步會把男子 checked 寫回來、觸控
+        // hover 也會殘留高亮，看起來像一次選兩個。這裡每輪強制只有一顆
+        // checked，並用 ls-cat-on class 壓掉男子/女子的高亮樣式。
+        if(frames){
+          frames.classList.toggle('ls-cat-on',catOn);
+          frames.querySelectorAll('input[name="creator-frame"]').forEach(function(r){
+            if(catOn)r.checked=(r.value==='cat');
+            else if(r.value==='cat')r.checked=false; });
+        }
         // 右邊預覽：放進 lobby grid 的 stage 格子，只佔舞台、不蓋選項/dock。
         var show=catOn&&myCat&&creatorShown;
         var ov=document.querySelector('.ls-cat-preview');
@@ -825,16 +832,28 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.5);
         color: #fff; font-size: 16px; cursor: pointer; z-index: 2; }
 
-      /* 外貌體型三顆：男子/女子/貓 */
+      /* 外貌體型三顆：男子/女子/貓，單選互斥只亮一顆 */
       .creator-frames { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+      .creator-frames.ls-cat-on .creator-frame:not(.ls-cat-frame) .creator-frame-name {
+        color:var(--sheet-soft) !important; background:#ffffff0a !important;
+        border-color:var(--creator-line) !important; }
+      .creator-frames.ls-cat-on .ls-cat-frame .creator-frame-name {
+        color:var(--text) !important; background:#e5b97821 !important;
+        border-color:#e5b97894 !important; }
+      @media (hover:none) {
+        .creator-frame:hover .creator-radio:not(:checked)+.creator-frame-name {
+          color:var(--sheet-soft); background:#ffffff0a;
+          border-color:var(--creator-line); } }
+      /* 貓預覽：不透明舞台整片蓋住人形，只顯示貓一個 */
       .ls-cat-preview { grid-area:stage; position:relative; z-index:1;
         pointer-events:none; min-width:0; min-height:0; overflow:hidden;
-        display:none; align-items:flex-end; justify-content:center;
-        padding-bottom:4%; box-sizing:border-box; }
-      .ls-cat-preview:before { content:''; position:absolute; inset:8% 12% 0;
-        background:radial-gradient(ellipse 46% 58% at 50% 62%,
-          rgba(5,7,11,.62), rgba(5,7,11,0) 72%); }
-      .ls-cat-preview svg { position:relative; height:min(54%,340px);
+        display:none; align-items:center; justify-content:center;
+        box-sizing:border-box; border-radius:12px;
+        background:radial-gradient(ellipse 62% 56% at 50% 66%,
+            rgba(76,98,140,.5), rgba(10,15,26,.98) 72%),
+          linear-gradient(180deg,#0d1524,#05080f); }
+      body.ls-land .ls-cat-preview { grid-area:auto; grid-column:2; grid-row:1/3; }
+      .ls-cat-preview svg { position:relative; height:min(62%,360px);
         width:auto; max-width:72%; image-rendering:pixelated;
         filter:drop-shadow(0 18px 24px rgba(0,0,0,.55));
         transform-origin:50% 100%; }
