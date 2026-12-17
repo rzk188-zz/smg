@@ -6459,7 +6459,7 @@ const App = (function(){
         try {
           me.uid = await B.init();
           const mem = await B.membership().catch(() => null);
-          if (mem) { me.name = me.name || mem.name; me.cat = me.cat || mem.cat; await enterNest(false); return true; }
+          if (mem) { me.name = mem.name; me.cat = mem.cat || me.cat; await enterNest(false); return true; }
         } catch (e) { if (!/session_lost/.test(String(e && e.message || e))) throw e; }
         if (i < initTries - 1) await new Promise(r => setTimeout(r, 4000 * (i + 1)));
       }
@@ -6528,7 +6528,7 @@ const App = (function(){
           mem = await B.membership().catch(()=>null); }
         if(!mem){ showRecover(); return; }
       }
-      if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = me.name||mem.name; me.cat = me.cat||mem.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
+      if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = mem.name; me.cat = mem.cat||me.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
       else onboarding(code||"");
     }catch(e){
       console.error(e);
