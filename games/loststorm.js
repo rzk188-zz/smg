@@ -56,16 +56,30 @@ App.registerGame({
         const SAVE_META = "meow-loststorm-save-meta";
         const saveSkip = k => ["the-lost-storm.cloud.v1", "the-lost-storm.retried",
           "the-lost-storm.lobby-resume"].includes(k);
-        const collectSave = () => { const o = {};
+        // 效能：collectSave 會掃全部 localStorage，pose/天梯/存檔同步常一起呼叫，
+        // 800ms 內共用同一份快取（force 上傳時 bypass 拿最新）。
+        let saveCache = null, saveCacheAt = 0;
+        const collectSave = (fresh) => {
+          if(!fresh && saveCache && Date.now() - saveCacheAt < 800) return saveCache;
+          const o = {};
           try { for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i);
             if(k && !saveSkip(k) && (k.startsWith("the-lost-storm.") || k === "lost-storm.hero-name"))
               o[k] = localStorage.getItem(k); } } catch(e){}
+          saveCache = o; saveCacheAt = Date.now();
           return o; };
         const hasSave = o => Object.keys(o).some(k =>
           k.includes(".save.v1") || k === "the-lost-storm.characters.v1");
-        const saveHash = o => { const t = JSON.stringify(o); let h = 5381;
-          for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
-          return h + ":" + t.length; };
+        // 效能：存檔可能好幾 MB，每 5 秒 JSON.stringify 全文算 hash 會卡一下。
+        // 改抽樣 hash（每份存檔取頭/中/尾各 2KB＋長度），變動幾乎都抓得到；
+        // 切背景/離開的 force 上傳不看 hash，一定上傳。
+        const saveHash = o => { let h = 5381, total = 0;
+          const mix = str => { for(let i = 0; i < str.length; i++)
+            h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; };
+          for(const [k, v] of Object.entries(o)){ const s = String(v || ""); total += s.length;
+            mix(k); mix(s.slice(0, 2048));
+            if(s.length > 4096){ const mid = (s.length / 2) | 0;
+              mix(s.slice(mid, mid + 2048)); mix(s.slice(-2048)); } }
+          return h + ":" + total; };
         const levelOf = o => { try {
             const c = JSON.parse(o["the-lost-storm.characters.v1"] || "null");
             return Math.max(0, ...((c && c.slots) || []).map(x => x.level || 0));
@@ -158,8 +172,13 @@ App.registerGame({
           const lv = Math.min(999, Math.max(1, Math.floor(level || ci.level || 1)));
           const hr = hero ? String(hero).slice(0, 32) : (ci.hero ? String(ci.hero).slice(0, 32) : null);
           const look = profileLook(keys, ci, liveStats && liveStats.record);
+          const lookSig = look ? [look.hero || "",
+            look.appearance ? (look.appearance.hairStyle || "") + "/" + (look.appearance.beardStyle || "") : "",
+            (look.worn || []).map(w => w.slot + ":" + w.base + ":" + w.level).join(","),
+            look.build ? (look.build.bar || []).join(",") + "/" + (look.build.places || 0) : "",
+            look.zone || ""].join(";") : "";
           const sig = [ci.name, lv, hr || "", st.damage, st.life, st.played_ms, st.kills, st.deaths,
-            look ? JSON.stringify(look) : ""].join("|");
+            lookSig].join("|");
           if(sig === lastLadderSig) return;
           // 只剩遊玩時間在變時 5 秒上傳一次，避免 pose 每秒打資料庫
           const core = sig.split("|").slice(0, 5).concat(sig.split("|").slice(6)).join("|");
@@ -206,7 +225,7 @@ App.registerGame({
         const clock = () => new Date().toTimeString().slice(0, 5);
         let cloudOk = true, lastHash = saveHash(collectSave());
         const uploadSave = async (force) => {
-          const keys = collectSave();
+          const keys = collectSave(force);
           syncLadder(keys);
           if(!hasSave(keys)) return;
           const h = saveHash(keys);
@@ -256,7 +275,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=940${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=941${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -301,7 +320,14 @@ App.registerGame({
           else if(B && B.bcast) B.bcast(o);
           else ctx.broadcast(o);
         } catch(e){} };
-        const ladderUp = (level, hero, stats) => { if(level && level >= 1) syncLadder(collectSave(), level, hero, stats); };
+        // 效能：pose 每 100ms 來一次，天梯同步（掃存檔＋解析）最多 4 秒一次，
+        // 等級變了立刻同步；座標廣播不受影響照常 10Hz。
+        let lastLadderUpAt = 0, lastLadderUpLv = 0;
+        const ladderUp = (level, hero, stats) => { if(!level || level < 1) return;
+          const now = Date.now();
+          if(level === lastLadderUpLv && now - lastLadderUpAt < 4000) return;
+          lastLadderUpAt = now; lastLadderUpLv = level;
+          syncLadder(collectSave(), level, hero, stats); };
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
@@ -421,7 +447,7 @@ App.registerGame({
               "失敗：" + t); }
         }
         sendAuthState();
-        const saveTimer = setInterval(() => uploadSave(false), 5000);
+        const saveTimer = setInterval(() => uploadSave(false), 8000);
         const onHide = () => { if(document.visibilityState === "hidden") uploadSave(true); };
         const onPageHide = () => uploadSave(true);
         document.addEventListener("visibilitychange", onHide);

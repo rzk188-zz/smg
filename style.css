@@ -7771,7 +7771,9 @@ body.ckOn #top{display:none!important} /* 粉筆躲避上方成員列移除：�
 
 /* 喵喵最後電梯（恐怖電梯，2026-12-16 已公開） */
 body.elOn #fab,body.elOn .stkFab{display:none!important}
-body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏恐怖畫面（同地牢／切水果／粉筆） */
+body.elOn #top{display:none!important}
+/* elOn 效能：全屏遊戲（暗黑錄等）開啟時暫停小窩背景動畫，GPU 全給遊戲（iframe 內不受影響） */
+body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方成員列移除：全屏恐怖畫面（同地牢／切水果／粉筆） */
 .elLobby{background:linear-gradient(180deg,#1c1f27,#12141a);color:#e8e2d4}
 .elHero{display:flex;justify-content:center;line-height:0;filter:drop-shadow(0 8px 22px rgba(255,64,64,.28))}
 .elBox{position:relative}

@@ -312,13 +312,17 @@
     (function(){
       var curZone=null,lastSent=0,lastKey='',remote={},myX=0,myZ=0;
       // 全站同世界：同區人多時只顯示最近的 20 人，避免手機卡頓
+      var nearCache=null,nearCacheAt=0,nearCacheZone=null;
       function near20(){
+        var now2=Date.now();
+        if(nearCache&&nearCacheZone===curZone&&now2-nearCacheAt<1000)return nearCache;
         var ids=Object.keys(remote).filter(function(id){return remote[id].zone===curZone;});
         ids.sort(function(a,b){
           var ra=remote[a],rb=remote[b];
           return ((ra.x-myX)*(ra.x-myX)+(ra.z-myZ)*(ra.z-myZ))-
                  ((rb.x-myX)*(rb.x-myX)+(rb.z-myZ)*(rb.z-myZ));});
-        var keep={}; ids.slice(0,20).forEach(function(id){keep[id]=1;}); return keep;
+        var keep={}; ids.slice(0,20).forEach(function(id){keep[id]=1;});
+        nearCache=keep; nearCacheAt=now2; nearCacheZone=curZone; return keep;
       }
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
@@ -345,6 +349,11 @@
         var p=world&&world.player,worn={};
         if(p&&p.equipped)for(var s in p.equipped){ var it=p.equipped[s]; if(it&&it.base)worn[s]=it.base; }
         var st=null;
+        // 效能：DPS/戰績計算（__lsFigure/__lsRecord）很重，pose 每 100ms 算一次會卡。
+        // 改 5 秒算一次（等級/擊殺變了立刻算），中間 pose 不帶 stats，父層保留上次值。
+        var statKey=p?(p.level+'|'+((p.tally&&p.tally.deaths)||0)):'';
+        if(p&&statKey!==window.__lsStatKey||now-(window.__lsStatAt||0)>=5000){
+        window.__lsStatKey=statKey; window.__lsStatAt=now;
         try{ if(p&&window.__lsFigure){ var fg=window.__lsFigure(world.content,p);
           st={damage:fg.damage||0,life:fg.life||0,played_ms:Math.floor((p.tally&&p.tally.played||0)*1000),
             kills:p.kills||0,deaths:(p.tally&&p.tally.deaths)||0};
@@ -355,6 +364,7 @@
             st.record={bosses:rc.bosses||0,biggestHit:rc.biggestHit||0,goldLooted:rc.goldLooted||0,
               moments:rc.moments||0,quests:rc.quests||0,found:rc.found||{},
               furthest:String((zn&&zn.name)||rc.furthest||'').slice(0,32)}; } } }catch(e){}
+        }
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,stats:st,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
@@ -365,8 +375,9 @@
         if(m.k==='pose'){
           var prev=remote[m.from];
           remote[m.from]=Object.assign({},prev,m,{at:Date.now()});
-          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||
-             JSON.stringify(prev.worn||{})!==JSON.stringify(m.worn||{}))applyRemote(m.from);
+          var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
+          remote[m.from].wornKey=wk;
+          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk)applyRemote(m.from);
           else if(window.__lsB&&m.zone===curZone&&remote[m.from].applied===curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
               moves:[{id:m.from,x:m.x,z:m.z,facing:m.facing,act:m.act||undefined}]});
@@ -657,7 +668,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       <div id="lobby" class="lobby-screen" inert></div>
       <div id="lobby-veil" class="lobby-veil"></div>
     </div>
-  <button id="ls-fs" type="button" aria-label="全螢幕" title="全螢幕" style="position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer;backdrop-filter:blur(4px)">⛶</button>
+  <button id="ls-fs" type="button" aria-label="全螢幕" title="全螢幕" style="position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button>
 <script>
 (function(){var b=document.getElementById('ls-fs');
 // 鍵盤失效修復：按鈕被點後會搶走焦點，之後 Space/Enter 變成重按按鈕、技能鍵像失效。
