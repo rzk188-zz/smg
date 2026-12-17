@@ -814,6 +814,54 @@
       const { error } = await gsb.from("loststorm_mail_claims")
         .insert({ mail_id: mailId, user_id: B.lsUid });
       if (error) throw error; };
+    // 暗黑錄社交（update_208）：好友名單同步、私聊離線信箱、世界BOSS領獎登記。
+    // 全部走暗黑錄專用專案（gsb）、需登入遊戲帳號；沒登入/SQL 還沒跑回 null/[] 不報錯，
+    // 前端退回本機 localStorage（好友/聊天照常，離線訊息與領獎防重複等 SQL 跑完自動生效）。
+    B.lsFriendsSync = async (names, removeName) => {
+      if (!B.lsUid) return null;
+      try { await lsFresh();
+        if (removeName) await gsb.from("loststorm_friends").delete()
+          .eq("user_id", B.lsUid).eq("friend_name", String(removeName).slice(0, 32));
+        const list = (Array.isArray(names) ? names : [])
+          .map(n => String(n || "").trim().slice(0, 32)).filter(Boolean);
+        if (list.length) { const { error } = await gsb.from("loststorm_friends")
+          .upsert(list.map(n => ({ user_id: B.lsUid, friend_name: n })),
+            { onConflict: "user_id,friend_name", ignoreDuplicates: true });
+          if (error) return null; }
+        const { data, error } = await gsb.from("loststorm_friends")
+          .select("friend_name").eq("user_id", B.lsUid);
+        if (error) return null;
+        return (data || []).map(r => r.friend_name);
+      } catch (e) { return null; } };
+    B.lsMsgSend = async (toName, fromName, body) => {
+      if (!B.lsUid) return null;
+      try { await lsFresh();
+        const { error } = await gsb.from("loststorm_messages").insert({
+          user_id: B.lsUid, from_name: String(fromName || "").slice(0, 32),
+          to_name: String(toName || "").slice(0, 32), body: String(body || "").slice(0, 500) });
+        return error ? null : true;
+      } catch (e) { return null; } };
+    B.lsMsgList = async (myName) => {
+      if (!B.lsUid || !myName) return [];
+      try { await lsFresh();
+        const { data, error } = await gsb.from("loststorm_messages")
+          .select("id,from_name,to_name,body,created_at")
+          .eq("to_name", String(myName).slice(0, 32))
+          .order("created_at", { ascending: false }).limit(100);
+        if (error) return [];
+        return (data || []).reverse();
+      } catch (e) { return []; } };
+    // 回傳 true=登記成功可發獎；false=這場已領過；null=沒登入/SQL 未跑（前端用本機紀錄防重複）
+    B.lsBossClaim = async (slot, damage) => {
+      if (!B.lsUid) return null;
+      try { await lsFresh();
+        const { error } = await gsb.from("loststorm_world_boss_claims").insert({
+          user_id: B.lsUid, slot: Math.floor(+slot || 0),
+          damage: Math.max(0, Math.floor(+damage || 0)) });
+        if (!error) return true;
+        if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) return false;
+        return null;
+      } catch (e) { return null; } };
     B.track = (meta) => { B._meta = meta; if (B._ch) B._ch.track(meta).catch(() => {}); };
     B.bcast = (payload) => { try { if (B._ch) B._ch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
     B.on = (what, h) => { B._h[what].push(h); };
@@ -858,6 +906,10 @@
     B.lsAdminConfig = async () => null;
     B.lsMailbox = async () => [];
     B.lsMailClaim = async () => {};
+    B.lsFriendsSync = async () => null;
+    B.lsMsgSend = async () => null;
+    B.lsMsgList = async () => [];
+    B.lsBossClaim = async () => null;
     B.lsUid = null; B.lsEmail = null;
     B.lsAuthSession = async () => ({ user: null, recovery: false });
     B.lsSignUp = B.lsSignIn = async () => { throw new Error("mock"); };

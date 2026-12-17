@@ -281,7 +281,7 @@ App.registerGame({
             ? "💾 本機存檔（雲端未開啟，跑更新 197 後自動上雲）"
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
         // 後台完善（update_207）：公告跑馬燈/活動倍率/獎勵信箱自動領取
-        let lsAnnText = "", lsAnnEl = null, lsCfgTimer = null;
+        let lsAnnText = "", lsAnnEl = null, lsCfgTimer = null, lsDungeonUntil = 0;
         const applyLsConfig = cfg => { try {
           const now = Date.now();
           const annOn = cfg && cfg.announcement &&
@@ -290,7 +290,9 @@ App.registerGame({
           const evOn = cfg && (!cfg.event_until || +new Date(cfg.event_until) > now);
           const ev = evOn ? { xp: +cfg.xp_mult || 1, gold: +cfg.gold_mult || 1,
             drop: +cfg.drop_mult || 1, name: cfg.event_name || "" } : { xp: 1, gold: 1, drop: 1, name: "" };
-          localStorage.setItem("meow-ls-event", JSON.stringify(ev));
+          // 副本房加成進行中不要被後台活動蓋掉（結束/離房由社交外層還原）
+          if(!(lsDungeonUntil > Date.now()))
+            localStorage.setItem("meow-ls-event", JSON.stringify(ev));
           if(lsAnnEl){ lsAnnEl.style.display = lsAnnText ? "" : "none";
             const inner = lsAnnEl.firstChild;
             if(inner && inner.textContent !== lsAnnText) inner.textContent = lsAnnText; }
@@ -345,7 +347,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=967${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=969${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -389,7 +391,7 @@ App.registerGame({
         const seen = new Map();
         const sendBc = p => { try {
           const o = Object.assign({ from: ctx.me.uid, sid,
-            name: (p.k === "pose" && charNameCache) || ctx.me.name || "喵友", seq: ++seq }, p);
+            name: charNameCache || ctx.me.name || "喵友", seq: ++seq }, p);
           const B = ctx.backend;
           // 兩條頻道都送（收端用 sid+seq 去重）：以前二選一，一台連上全站
           // 頻道、另一台退回小窩頻道時，座標送到不同頻道互相看不到。
@@ -410,13 +412,595 @@ App.registerGame({
           if(level === lastLadderUpLv && now - lastLadderUpAt < 4000) return;
           lastLadderUpAt = now; lastLadderUpLv = level;
           syncLadder(collectSave(), level, hero, stats); };
+        // ===== 社交外層（ABHKLO）：組隊/世界BOSS/坐騎/好友私聊傳送/副本房/喵影深淵入口 =====
+        // 全部走既有 g:"ls" 全站廣播，targeted 用 to:sid；recv 分流，社交封包不轉發 iframe。
+        const MOUNTS = [ { id:"wolf", icon:"🐺", name:"風暴狼" },
+          { id:"panther", icon:"🐆", name:"影豹" }, { id:"lion", icon:"🦁", name:"金獅" } ];
+        const mountIcon = id => { const m = MOUNTS.find(x => x.id === id); return m ? m.icon : ""; };
+        const zoneName = z => z === "meow_abyss" ? "喵影深淵" : (z || "未知區域");
+        const fmtNum = n => { n = Math.floor(+n || 0);
+          if(n >= 1e8) return (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + "億";
+          if(n >= 1e4) return (n / 1e4).toFixed(1).replace(/\.0$/, "") + "萬";
+          return String(n); };
+        const myName = () => charNameCache || ctx.me.name || "喵友";
+        const postFrame = o => { try { frame.contentWindow.postMessage(Object.assign({ ls:1 }, o), "*"); } catch(e){} };
+        const frameToast = text => postFrame({ k:"toast", text });
+        const teleportTo = (zone, x, z) => { const o = { k:"teleport", zone };
+          if(x != null && z != null){ o.x = x; o.z = z; } postFrame(o); };
+        const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null");
+          return v == null ? d : v; } catch(e){ return d; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+
+        let myPose = null, mountSent = false;
+        const online = new Map(); // sid -> {sid,from,name,zone,x,z,level,hp,maxhp,mount,at}
+        // H 坐騎狀態
+        let mountState = lsGet("meow-ls-mount", { id:"wolf", on:false });
+        if(!MOUNTS.some(m => m.id === mountState.id)) mountState = { id:"wolf", on:false };
+        const sendMount = () => postFrame({ k:"mount", mount: mountState.on ? mountState.id : null });
+        // A 組隊狀態
+        let party = null; // {id, leaderSid, members:[{sid,name,level}]}
+        let pendingInvite = null; // {partyId, leaderSid, leaderName, at}
+        // K 好友/私聊狀態
+        let friends = lsGet("meow-ls-friends", []).filter(x => typeof x === "string");
+        let chats = lsGet("meow-ls-chats", {}), unread = {};
+        let seenMsgIds = lsGet("meow-ls-msg-seen", []);
+        let chatWith = null;
+        // B 世界BOSS狀態
+        let bossBoard = new Map(); // slot:name -> {slot,name,dmg,at}
+        let bossStore = lsGet("meow-ls-boss", {}); // slot -> {dmg, claimed}
+        let lastOwnDmg = null, bossDirty = false, lastBossBcAt = 0;
+        const bossSlotOf = t => Math.floor(t / 7200000);
+        const bossPhase = () => { const now = Date.now(), slot = bossSlotOf(now);
+          const start = slot * 7200000, activeUntil = start + 1800000;
+          return { slot, start, activeUntil, active: now < activeUntil,
+            remainMs: now < activeUntil ? activeUntil - now : start + 7200000 - now }; };
+        const bossEntry = slot => bossStore[slot] || (bossStore[slot] = { dmg:0, claimed:false });
+        const saveBoss = () => { const cur = bossSlotOf(Date.now());
+          for(const k of Object.keys(bossStore)) if(+k < cur - 2) delete bossStore[k];
+          lsSet("meow-ls-boss", bossStore); };
+        // L 副本房狀態
+        const rooms = new Map(); // id -> {id,hostSid,hostName,diff,members,open,at}
+        let myRoom = null, lastRoomBcAt = 0;
+        const DIFFS = { "普通":1.5, "困難":2, "地獄":3 };
+
+        // ----- UI 元素（socialInit 建立） -----
+        let socBtn = null, socBadge = null, socPanel = null, socBody = null, inviteBar = null;
+        let socTab = "party", socOpen = false, socTick = null, renderTimer = null;
+        const btnSt = "background:#2a2140;color:#e8defc;border:1px solid #574b7a;border-radius:8px;" +
+          "padding:4px 10px;font-size:13px;cursor:pointer";
+        const btnGold = "background:#5a3d00;color:#ffd166;border:1px solid #a8791a;border-radius:8px;" +
+          "padding:6px 12px;font-size:14px;cursor:pointer";
+        const rowSt = "display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid #2c2447";
+        const inputSt = "flex:1;min-width:0;background:#17122a;color:#eee;border:1px solid #574b7a;" +
+          "border-radius:8px;padding:6px 8px;font-size:14px";
+        const hpBar = (hp, maxhp) => { if(!(maxhp > 0)) return "";
+          const pct = Math.max(0, Math.min(100, Math.round(hp / maxhp * 100)));
+          return `<span style="display:inline-block;width:64px;height:8px;background:#3a1020;border-radius:4px;vertical-align:middle">` +
+            `<span style="display:block;width:${pct}%;height:100%;background:${pct > 30 ? "#e5484d" : "#ff7847"};border-radius:4px"></span></span> ` +
+            `<span style="font-size:11px;color:#b9aede">${fmtNum(hp)}/${fmtNum(maxhp)}</span>`; };
+        const distText = p => { if(!myPose || !p || p.zone !== myPose.zone ||
+            p.x == null || myPose.x == null) return "";
+          const dx = p.x - myPose.x, dz = p.z - myPose.z, d = Math.hypot(dx, dz);
+          const arrows = ["→","↘","↓","↙","←","↖","↑","↗"];
+          const a = arrows[Math.round(((Math.atan2(dz, dx) * 180 / Math.PI) + 360) % 360 / 45) % 8];
+          return ` ${a} ${d < 10 ? d.toFixed(1) : Math.round(d)}m`; };
+        const onlineByName = name => { for(const p of online.values()) if(p.name === name) return p; return null; };
+        const totalUnread = () => Object.values(unread).reduce((a, b) => a + b, 0);
+        const updateBadge = () => { if(!socBadge) return;
+          const n = totalUnread() + (pendingInvite ? 1 : 0);
+          socBadge.style.display = n ? "" : "none"; socBadge.textContent = n > 9 ? "9+" : String(n); };
+
+        // ----- 組隊 -----
+        const partyBroadcast = () => { if(party && party.leaderSid === sid)
+          sendBc({ g:"ls", k:"partyState", partyId:party.id, leaderSid:sid,
+            members:party.members, dissolved:false }); };
+        const inviteToParty = p => {
+          if(!party){ party = { id:"p" + sid + Date.now().toString(36), leaderSid:sid,
+            members:[{ sid, name:myName(), level:(myPose && myPose.level) || 1 }] }; }
+          if(party.leaderSid !== sid){ frameToast("只有隊長可以邀請喔"); return; }
+          if(party.members.length >= 6){ frameToast("隊伍滿了（最多 6 人）"); return; }
+          if(party.members.some(m => m.sid === p.sid)){ frameToast("他已經在隊伍裡了"); return; }
+          sendBc({ g:"ls", k:"partyInvite", to:p.sid, partyId:party.id });
+          frameToast("已邀請 " + p.name + " 組隊"); scheduleRender(); };
+        const leaveParty = () => { if(!party) return;
+          if(party.leaderSid === sid)
+            sendBc({ g:"ls", k:"partyState", partyId:party.id, leaderSid:sid, members:[], dissolved:true });
+          else sendBc({ g:"ls", k:"partyLeave", to:party.leaderSid, partyId:party.id });
+          party = null; scheduleRender(); };
+        // ----- 世界BOSS -----
+        const bossReward = (rank, dmg) => {
+          const base = rank === 1 ? 50000 : rank === 2 ? 30000 : rank === 3 ? 20000 :
+            rank <= 10 ? 10000 : 5000;
+          return base + Math.min(20000, Math.floor(dmg / 100)); };
+        const bossRankOf = (slot, dmg) => { let rank = 1;
+          for(const e of bossBoard.values()) if(e.slot === slot && e.name !== myName() && e.dmg > dmg) rank++;
+          return rank; };
+        const bossBroadcast = force => { const ph = bossPhase(), ent = bossEntry(ph.slot);
+          if(ent.dmg <= 0) return;
+          if(!force && Date.now() - lastBossBcAt < 2000) return;
+          lastBossBcAt = Date.now(); bossDirty = false;
+          sendBc({ g:"ls", k:"bossDmg", slot:ph.slot, dmg:Math.floor(ent.dmg) }); };
+        const claimBoss = async slot => { const ent = bossEntry(slot);
+          if(ent.claimed || ent.dmg <= 0) return;
+          const rank = bossRankOf(slot, ent.dmg), gold = bossReward(rank, ent.dmg);
+          let sqlOk = null;
+          try { const B = ctx.backend;
+            if(B && B.lsBossClaim) sqlOk = await B.lsBossClaim(slot, Math.floor(ent.dmg));
+          } catch(e){ sqlOk = null; }
+          ent.claimed = true; saveBoss();
+          if(sqlOk === false){ frameToast("這場世界BOSS獎勵已經領過囉"); scheduleRender(); return; }
+          postFrame({ k:"grantGold", amount:gold });
+          frameToast(`🏆 世界BOSS第 ${rank} 名，領到 ${fmtNum(gold)} 金幣！`);
+          scheduleRender(); };
+        const onOwnPoseBoss = m => { // pose dmg 累計差值，只算活動期＋喵影深淵內
+          if(typeof m.dmg !== "number") return;
+          const delta = lastOwnDmg == null ? 0 : (m.dmg >= lastOwnDmg ? m.dmg - lastOwnDmg : m.dmg);
+          lastOwnDmg = m.dmg;
+          const ph = bossPhase();
+          if(delta > 0 && ph.active && m.zone === "meow_abyss"){
+            bossEntry(ph.slot).dmg += delta; bossDirty = true; saveBoss(); bossBroadcast(false); } };
+        // ----- 好友/私聊 -----
+        const saveFriends = () => lsSet("meow-ls-friends", friends);
+        const addFriend = name => { name = String(name || "").trim().slice(0, 32);
+          if(!name || name === myName()){ frameToast("名字不對喔"); return; }
+          if(friends.includes(name)){ frameToast(name + " 已經是好友了"); return; }
+          friends.push(name); saveFriends();
+          const B = ctx.backend; if(B && B.lsFriendsSync) B.lsFriendsSync(friends).catch(() => {});
+          frameToast("已加好友：" + name); scheduleRender(); };
+        const removeFriend = name => { friends = friends.filter(f => f !== name); saveFriends();
+          const B = ctx.backend; if(B && B.lsFriendsSync) B.lsFriendsSync(null, name).catch(() => {});
+          if(chatWith === name) chatWith = null; scheduleRender(); };
+        const pushChat = (name, from, text, at) => {
+          if(!chats[name]) chats[name] = [];
+          chats[name].push({ from, text:String(text).slice(0, 500), at:at || Date.now() });
+          if(chats[name].length > 50) chats[name] = chats[name].slice(-50);
+          lsSet("meow-ls-chats", chats); };
+        const sendDm = async (name, text) => { text = String(text || "").trim().slice(0, 500);
+          if(!text) return;
+          pushChat(name, "me", text);
+          const p = onlineByName(name);
+          if(p) sendBc({ g:"ls", k:"dm", to:p.sid, text });
+          else { let ok = null;
+            try { const B = ctx.backend;
+              if(B && B.lsMsgSend) ok = await B.lsMsgSend(name, myName(), text);
+            } catch(e){}
+            if(ok !== true) frameToast("對方離線，訊息先存在本機（登入暗黑錄帳號＋跑 update_208 後才能離線送達）"); }
+          scheduleRender(); };
+        const pullOfflineMsgs = async () => { try {
+          const B = ctx.backend;
+          if(!B || !B.lsMsgList || !charNameCache) return;
+          const rows = await B.lsMsgList(charNameCache);
+          let changed = false;
+          for(const r of rows || []){ if(seenMsgIds.includes(r.id)) continue;
+            seenMsgIds.push(r.id); changed = true;
+            if(r.from_name === myName()) continue;
+            pushChat(r.from_name, r.from_name, r.body, Date.parse(r.created_at) || Date.now());
+            if(!(socOpen && socTab === "friends" && chatWith === r.from_name))
+              unread[r.from_name] = (unread[r.from_name] || 0) + 1; }
+          if(seenMsgIds.length > 300) seenMsgIds = seenMsgIds.slice(-300);
+          if(changed){ lsSet("meow-ls-msg-seen", seenMsgIds); updateBadge(); scheduleRender(); }
+        } catch(e){} };
+        const syncFriendsCloud = async () => { try {
+          const B = ctx.backend; if(!B || !B.lsFriendsSync) return;
+          const list = await B.lsFriendsSync(friends);
+          if(Array.isArray(list)){ let changed = false;
+            for(const n of list) if(n && !friends.includes(n)){ friends.push(n); changed = true; }
+            if(changed){ saveFriends(); scheduleRender(); } }
+        } catch(e){} };
+        // ----- 副本房 -----
+        const roomBroadcast = () => { if(myRoom && myRoom.hostSid === sid){
+          lastRoomBcAt = Date.now();
+          sendBc({ g:"ls", k:"roomInfo", room:Object.assign({}, myRoom, { at:Date.now() }) }); } };
+        const createRoom = diff => { if(myRoom){ frameToast("你已經在一個房間裡了"); return; }
+          const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+          let id = ""; for(let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
+          myRoom = { id, hostSid:sid, hostName:myName(), diff:DIFFS[diff] ? diff : "普通",
+            members:[{ sid, name:myName() }], open:true };
+          rooms.set(id, Object.assign({}, myRoom, { at:Date.now() }));
+          roomBroadcast(); scheduleRender(); };
+        const leaveRoom = () => { if(!myRoom) return;
+          if(myRoom.hostSid === sid){ sendBc({ g:"ls", k:"roomClose", roomId:myRoom.id });
+            rooms.delete(myRoom.id); }
+          else sendBc({ g:"ls", k:"roomLeave", to:myRoom.hostSid, roomId:myRoom.id });
+          myRoom = null; scheduleRender(); };
+        const applyDungeonEvent = diff => { const mult = DIFFS[diff] || 1.5;
+          lsDungeonUntil = Date.now() + 1800000;
+          lsSet("meow-ls-event", { xp:mult, gold:mult, drop:mult,
+            name:"副本房・" + diff, until:lsDungeonUntil }); };
+        const endDungeonEvent = () => { lsDungeonUntil = 0; fetchLsConfig(); scheduleRender(); };
+        const startRoom = () => { if(!myRoom || myRoom.hostSid !== sid) return;
+          sendBc({ g:"ls", k:"roomStart", roomId:myRoom.id, diff:myRoom.diff,
+            members:myRoom.members.map(m => m.sid) });
+          sendBc({ g:"ls", k:"roomClose", roomId:myRoom.id });
+          rooms.delete(myRoom.id);
+          const diff = myRoom.diff; myRoom = null;
+          applyDungeonEvent(diff); teleportTo("meow_abyss");
+          frameToast(`⚔️ 副本開始（${diff}）：經驗/金幣/掉寶 ×${DIFFS[diff]}，30 分鐘`);
+          scheduleRender(); };
+
+        // ----- 廣播分流（recv 呼叫；回傳 true = 社交封包，不轉發 iframe） -----
+        const socialRecv = p => {
+          const targeted = p.to && p.to !== sid;
+          switch(p.k){
+            case "pose": online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
+              name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
+              hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, at:Date.now() });
+              scheduleRender(); return false; // pose 照舊轉發 iframe
+            case "hello": if(party && party.leaderSid === sid) partyBroadcast();
+              if(myRoom && myRoom.hostSid === sid) roomBroadcast();
+              bossBroadcast(true); return false;
+            case "bye": online.delete(p.sid || p.from); scheduleRender(); return false;
+            case "fx": return false;
+            case "partyInvite": if(targeted) return true;
+              pendingInvite = { partyId:p.partyId, leaderSid:p.sid, leaderName:p.name, at:Date.now() };
+              updateBadge(); renderInviteBar(); return true;
+            case "partyReply": if(targeted) return true;
+              if(party && party.leaderSid === sid && party.id === p.partyId){
+                if(p.accept){ if(!party.members.some(m => m.sid === p.sid) && party.members.length < 6)
+                    party.members.push({ sid:p.sid, name:p.name, level:p.level || 1 });
+                  frameToast(p.name + " 加入隊伍了 🎉"); }
+                else frameToast(p.name + " 婉拒了組隊邀請");
+                partyBroadcast(); scheduleRender(); }
+              return true;
+            case "partyState": if(party && party.id === p.partyId){
+                if(p.dissolved){ party = null; frameToast("隊伍已解散"); }
+                else party = { id:p.partyId, leaderSid:p.leaderSid, members:p.members || [] };
+                scheduleRender(); }
+              return true;
+            case "partyLeave": if(targeted) return true;
+              if(party && party.leaderSid === sid && party.id === p.partyId){
+                party.members = party.members.filter(m => m.sid !== p.sid);
+                partyBroadcast(); scheduleRender(); }
+              return true;
+            case "bossDmg": if(typeof p.slot === "number" && p.name)
+                bossBoard.set(p.slot + ":" + p.name,
+                  { slot:p.slot, name:p.name, dmg:+p.dmg || 0, at:Date.now() });
+              scheduleRender(); return true;
+            case "dm": if(targeted) return true;
+              pushChat(p.name, p.name, p.text || "");
+              if(!(socOpen && socTab === "friends" && chatWith === p.name)){
+                unread[p.name] = (unread[p.name] || 0) + 1; updateBadge();
+                frameToast("💬 " + p.name + "：" + String(p.text || "").slice(0, 40)); }
+              scheduleRender(); return true;
+            case "roomInfo": if(p.room && p.room.id){
+                rooms.set(p.room.id, Object.assign({}, p.room, { at:Date.now() }));
+                if(myRoom && myRoom.id === p.room.id && myRoom.hostSid !== sid) myRoom = p.room;
+                else if(!myRoom && (p.room.members || []).some(m => m.sid === sid)) myRoom = p.room;
+                scheduleRender(); }
+              return true;
+            case "roomQuery": if(myRoom && myRoom.hostSid === sid) roomBroadcast(); return true;
+            case "roomJoin": if(targeted) return true;
+              if(myRoom && myRoom.hostSid === sid && myRoom.id === p.roomId && myRoom.open){
+                if(myRoom.members.length >= 6)
+                  sendBc({ g:"ls", k:"roomReply", to:p.sid, roomId:p.roomId, ok:false, msg:"房間滿了" });
+                else { if(!myRoom.members.some(m => m.sid === p.sid))
+                    myRoom.members.push({ sid:p.sid, name:p.name });
+                  rooms.set(myRoom.id, Object.assign({}, myRoom, { at:Date.now() }));
+                  roomBroadcast(); scheduleRender(); } }
+              return true;
+            case "roomReply": if(targeted) return true;
+              if(!p.ok) frameToast(p.msg || "加入房間失敗"); return true;
+            case "roomLeave": if(targeted) return true;
+              if(myRoom && myRoom.hostSid === sid && myRoom.id === p.roomId){
+                myRoom.members = myRoom.members.filter(m => m.sid !== p.sid);
+                rooms.set(myRoom.id, Object.assign({}, myRoom, { at:Date.now() }));
+                roomBroadcast(); scheduleRender(); }
+              return true;
+            case "roomClose": rooms.delete(p.roomId);
+              if(myRoom && myRoom.id === p.roomId && myRoom.hostSid !== sid){
+                myRoom = null; frameToast("副本房已關閉"); }
+              scheduleRender(); return true;
+            case "roomStart": if((p.members || []).includes(sid)){
+                if(myRoom && myRoom.id === p.roomId) myRoom = null;
+                rooms.delete(p.roomId);
+                applyDungeonEvent(p.diff); teleportTo("meow_abyss");
+                frameToast(`⚔️ 副本開始（${p.diff}）：經驗/金幣/掉寶 ×${DIFFS[p.diff] || 1.5}，30 分鐘`);
+                scheduleRender(); }
+              return true;
+            default: return true; // 未知社交封包不轉發 iframe
+          } };
+        const socialOnOwnPose = m => { myPose = { zone:m.zone, x:m.x, z:m.z, level:m.level,
+            hp:m.hp, maxhp:m.maxhp };
+          if(mountState.on && !mountSent){ mountSent = true; sendMount(); }
+          onOwnPoseBoss(m); };
+
+        // ----- 面板渲染 -----
+        function scheduleRender(){ if(!socOpen || renderTimer) return;
+          renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
+        const playerRow = (p, extraBtns) => `<div style="${rowSt}">
+          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.mount ? " " + mountIcon(p.mount) : ""}
+            <span style="color:#b9aede;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
+            <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
+        function renderParty(){ let h = "";
+          if(party){ h += `<div style="font-weight:bold;margin:4px 0">我的隊伍（${party.members.length}/6）` +
+              `${party.leaderSid === sid ? "・你是隊長" : ""}</div>`;
+            for(const m of party.members){ const p = m.sid === sid
+                ? { name:myName() + "（我）", zone:myPose && myPose.zone, level:(myPose && myPose.level) || m.level,
+                    hp:myPose && myPose.hp, maxhp:myPose && myPose.maxhp,
+                    mount:mountState.on ? mountState.id : null }
+                : (online.get(m.sid) || { name:m.name, level:m.level, zone:"" });
+              h += playerRow(p, m.sid !== sid && online.get(m.sid)
+                ? `<button data-act="tp" data-arg="${esc(m.sid)}" style="${btnSt}">傳送</button>` : ""); }
+            h += `<button data-act="partyLeave" style="${btnSt};margin:6px 0">` +
+              `${party.leaderSid === sid ? "解散隊伍" : "離開隊伍"}</button>`; }
+          else h += `<div style="color:#b9aede;margin:4px 0">還沒組隊，從下面在線玩家邀請吧</div>`;
+          h += `<div style="font-weight:bold;margin:10px 0 2px">在線玩家（${online.size}）</div>`;
+          if(!online.size) h += `<div style="color:#b9aede">目前沒有其他玩家在線</div>`;
+          for(const p of online.values())
+            h += playerRow(p,
+              `<button data-act="invite" data-arg="${esc(p.sid)}" style="${btnSt}">邀請</button>` +
+              `<button data-act="addFriend" data-arg="${esc(p.name)}" style="${btnSt}">加好友</button>` +
+              `<button data-act="tp" data-arg="${esc(p.sid)}" style="${btnSt}">傳送</button>`);
+          return h; }
+        function renderFriends(){
+          if(chatWith){ const list = chats[chatWith] || [];
+            let h = `<button data-act="chatBack" style="${btnSt}">← 好友列表</button>
+              <b style="margin-left:8px">💬 ${esc(chatWith)}</b>
+              <div id="lsChatBox" style="max-height:300px;overflow-y:auto;margin:8px 0">`;
+            if(!list.length) h += `<div style="color:#b9aede">還沒有訊息，打聲招呼吧</div>`;
+            for(const c of list) h += `<div style="text-align:${c.from === "me" ? "right" : "left"};margin:4px 0">
+              <span style="display:inline-block;max-width:85%;padding:6px 10px;border-radius:12px;` +
+              `background:${c.from === "me" ? "#3d2f6e" : "#241c3d"};word-break:break-word">${esc(c.text)}</span></div>`;
+            h += `</div><div style="display:flex;gap:6px">
+              <input id="lsChatInput" style="${inputSt}" maxlength="500" placeholder="輸入訊息…">
+              <button data-act="chatSend" style="${btnGold}">送出</button></div>
+              <div style="color:#8d81b5;font-size:12px;margin-top:4px">對方在線即時送達；離線會存進信箱（需登入暗黑錄帳號）</div>`;
+            return h; }
+          let h = `<div style="display:flex;gap:6px;margin-bottom:6px">
+            <input id="lsFriendInput" style="${inputSt}" maxlength="32" placeholder="輸入角色名加好友">
+            <button data-act="friendAddInput" style="${btnGold}">加好友</button></div>`;
+          if(!friends.length) h += `<div style="color:#b9aede">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
+          for(const name of friends){ const p = onlineByName(name);
+            h += `<div style="${rowSt}"><div style="flex:1;min-width:0">
+              <b>${esc(name)}</b>${p && p.mount ? " " + mountIcon(p.mount) : ""}
+              ${unread[name] ? `<span style="background:#e5484d;color:#fff;border-radius:999px;padding:0 6px;font-size:11px">${unread[name]}</span>` : ""}
+              <div style="color:#b9aede;font-size:12px">${p
+                ? `🟢 在線・Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}`
+                : "⚪ 離線"}</div></div>
+              ${p ? `<button data-act="tpFriend" data-arg="${esc(name)}" style="${btnSt}">傳送</button>` : ""}
+              <button data-act="chat" data-arg="${esc(name)}" style="${btnSt}">私聊</button>
+              <button data-act="removeFriend" data-arg="${esc(name)}" style="${btnSt}">移除</button></div>`; }
+          return h; }
+        function renderRooms(){ let h = "";
+          if(lsDungeonUntil > Date.now())
+            h += `<div style="background:#241a05;border:1px solid #a8791a;border-radius:8px;padding:8px;margin-bottom:8px">
+              ⚔️ 副本加成進行中（到 ${new Date(lsDungeonUntil).toTimeString().slice(0, 5)}）
+              <button data-act="roomEndEvent" style="${btnSt};margin-left:6px">結束加成</button></div>`;
+          if(myRoom){ h += `<div style="font-weight:bold">房間 ${esc(myRoom.id)}・${esc(myRoom.diff)}` +
+              `（經驗/金幣/掉寶 ×${DIFFS[myRoom.diff] || 1.5}）</div>
+              <div style="color:#b9aede;font-size:12px">房主 ${esc(myRoom.hostName)}，把房號給朋友加入</div>`;
+            for(const m of myRoom.members)
+              h += `<div style="${rowSt}"><b>${esc(m.name)}</b>${m.sid === myRoom.hostSid ? " 👑" : ""}${m.sid === sid ? "（我）" : ""}</div>`;
+            h += `<div style="display:flex;gap:6px;margin-top:8px">`;
+            if(myRoom.hostSid === sid)
+              h += `<button data-act="roomStart" style="${btnGold};flex:1">開始副本（全員傳送喵影深淵）</button>`;
+            h += `<button data-act="roomLeave" style="${btnSt}">${myRoom.hostSid === sid ? "關閉房間" : "離開房間"}</button></div>`;
+            return h; }
+          h += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+            <select id="lsRoomDiff" style="${inputSt};flex:0 0 110px">
+              <option>普通</option><option>困難</option><option>地獄</option></select>
+            <button data-act="roomCreate" style="${btnGold}">建立房間</button>
+            <button data-act="roomRefresh" style="${btnSt}">重新整理</button></div>
+            <div style="color:#b9aede;font-size:12px;margin-bottom:6px">普通 ×1.5／困難 ×2／地獄 ×3（經驗・金幣・掉寶，30 分鐘；會暫時蓋過後台活動，結束自動還原）</div>
+            <div style="font-weight:bold;margin:6px 0 2px">開放中的房間</div>`;
+          const open = [...rooms.values()].filter(r => r.open && r.hostSid !== sid);
+          if(!open.length) h += `<div style="color:#b9aede">目前沒有開放的房間，自己開一間吧</div>`;
+          for(const r of open)
+            h += `<div style="${rowSt}"><div style="flex:1"><b>${esc(r.id)}</b>・${esc(r.diff)}
+              <div style="color:#b9aede;font-size:12px">房主 ${esc(r.hostName)}・${(r.members || []).length}/6 人</div></div>
+              <button data-act="roomJoin" data-arg="${esc(r.id)}" style="${btnSt}">加入</button></div>`;
+          return h; }
+        function renderBoss(){ const ph = bossPhase(), ent = bossEntry(ph.slot);
+          const mm = Math.floor(ph.remainMs / 60000), ss = Math.floor(ph.remainMs % 60000 / 1000);
+          const cd = (mm >= 60 ? Math.floor(mm / 60) + " 小時 " + (mm % 60) + " 分" :
+            mm + ":" + String(ss).padStart(2, "0"));
+          let h = `<button data-act="abyss" style="${btnGold};width:100%;padding:10px;font-size:16px">
+            🌌 前往喵影深淵</button>
+            <div style="color:#b9aede;font-size:12px;margin:4px 0 10px">新地圖・建議 Lv.60 以上，裡面有 BOSS 等你挑戰</div>
+            <div style="font-weight:bold;font-size:15px">👹 世界BOSS</div>
+            <div id="lsBossCd" style="margin:4px 0">${ph.active
+              ? `🔥 活動進行中，剩 ${cd}` : `下一場倒數 ${cd}（每 2 小時一場，活動 30 分鐘）`}</div>
+            <div style="color:#b9aede;font-size:13px">活動期間在喵影深淵打怪的傷害算貢獻，依名次領金幣
+            （第1名 5萬／第2名 3萬／第3名 2萬／4-10名 1萬／其他 5千，另加貢獻加成最多 2萬）。
+            非活動期也能進地圖打，只是沒有排行獎勵。貢獻達 50 萬可提前領獎。</div>
+            <div style="margin:8px 0">我的貢獻：<b>${fmtNum(ent.dmg)}</b>${ent.dmg > 0
+              ? `（目前第 ${bossRankOf(ph.slot, ent.dmg)} 名）` : ""}</div>`;
+          const canClaim = ent.dmg > 0 && !ent.claimed && (!ph.active || ent.dmg >= 500000);
+          if(ent.claimed) h += `<div style="color:#8d81b5">本場獎勵已領取 ✓</div>`;
+          else if(canClaim) h += `<button data-act="bossClaim" data-arg="${ph.slot}" style="${btnGold}">領取獎勵金幣</button>`;
+          else if(ent.dmg > 0) h += `<div style="color:#8d81b5">活動結束後（或貢獻達 50 萬）可領獎</div>`;
+          // 上一場未領
+          const prev = bossStore[ph.slot - 1];
+          if(prev && prev.dmg > 0 && !prev.claimed)
+            h += `<div style="margin-top:8px">上一場貢獻 ${fmtNum(prev.dmg)}
+              <button data-act="bossClaim" data-arg="${ph.slot - 1}" style="${btnGold};margin-left:6px">領上一場獎勵</button></div>`;
+          const board = [...bossBoard.values()].filter(e => e.slot === ph.slot);
+          if(ent.dmg > 0 && !board.some(e => e.name === myName()))
+            board.push({ name:myName(), dmg:ent.dmg });
+          board.sort((a, b) => b.dmg - a.dmg);
+          h += `<div style="font-weight:bold;margin:12px 0 2px">貢獻排行（前 10）</div>`;
+          if(!board.length) h += `<div style="color:#b9aede">還沒有人貢獻，活動開始後進喵影深淵開打吧</div>`;
+          board.slice(0, 10).forEach((e, i) => {
+            h += `<div style="${rowSt}"><span style="width:28px">${["🥇","🥈","🥉"][i] || (i + 1) + "."}</span>
+              <b style="flex:1">${esc(e.name)}${e.name === myName() ? "（我）" : ""}</b>
+              <span>${fmtNum(e.dmg)}</span></div>`; });
+          return h; }
+        function renderMount(){ let h = `<div style="color:#b9aede;margin-bottom:8px">
+            上馬後移動速度 +45%，其他玩家看得到你的坐騎圖示</div>`;
+          for(const m of MOUNTS){ const sel = mountState.id === m.id;
+            h += `<div style="${rowSt};${sel ? "background:#241c3d;border-radius:8px" : ""}">
+              <span style="font-size:28px">${m.icon}</span>
+              <b style="flex:1">${m.name}${sel && mountState.on ? "（騎乘中）" : ""}</b>
+              <button data-act="mountPick" data-arg="${m.id}" style="${sel ? btnGold : btnSt}">
+              ${sel ? (mountState.on ? "下馬" : "上馬") : "選這隻上馬"}</button></div>`; }
+          return h; }
+        function renderPanel(){ if(!socPanel || !socOpen) return;
+          const ae = document.activeElement;
+          if(ae && socPanel.contains(ae) && ["INPUT","TEXTAREA","SELECT"].includes(ae.tagName)) return;
+          const scroll = socBody.scrollTop;
+          const keepVals = {};
+          socBody.querySelectorAll("input[id],select[id]").forEach(i => { keepVals[i.id] = i.value; });
+          const tabs = [["party","組隊"],["friends","好友" + (totalUnread() ? " 🔴" : "")],
+            ["rooms","副本"],["boss","世界BOSS"],["mount","坐騎"]];
+          socPanel.querySelector("#lsSocTabs").innerHTML = tabs.map(([k, label]) =>
+            `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
+            `border-radius:8px 8px 0 0;font-size:14px;background:${socTab === k ? "#2a2140" : "transparent"};` +
+            `color:${socTab === k ? "#ffd166" : "#b9aede"}">${label}</button>`).join("");
+          socBody.innerHTML = socTab === "party" ? renderParty() :
+            socTab === "friends" ? renderFriends() : socTab === "rooms" ? renderRooms() :
+            socTab === "boss" ? renderBoss() : renderMount();
+          socBody.querySelectorAll("input[id],select[id]").forEach(i => {
+            if(keepVals[i.id] != null) i.value = keepVals[i.id]; });
+          socBody.scrollTop = scroll;
+          const cb = socBody.querySelector("#lsChatBox");
+          if(cb) cb.scrollTop = cb.scrollHeight;
+          updateBadge(); }
+        function renderInviteBar(){ if(!inviteBar) return;
+          if(!pendingInvite){ inviteBar.style.display = "none"; return; }
+          inviteBar.style.display = "";
+          inviteBar.innerHTML = `👥 <b>${esc(pendingInvite.leaderName)}</b> 邀請你組隊
+            <button data-act="inviteAccept" style="${btnGold};margin-left:8px">接受</button>
+            <button data-act="inviteDecline" style="${btnSt};margin-left:4px">拒絕</button>`; }
+        const openPanel = tab => { socOpen = true; if(tab) socTab = tab;
+          if(socPanel) socPanel.style.display = "flex";
+          sendBc({ g:"ls", k:"roomQuery" }); bossBroadcast(true);
+          pullOfflineMsgs(); syncFriendsCloud(); renderPanel(); };
+        const closePanel = () => { socOpen = false;
+          if(socPanel) socPanel.style.display = "none"; };
+        function socAction(act, arg){ const p = online.get(arg);
+          switch(act){
+            case "tab": socTab = arg; if(arg !== "friends") chatWith = null; renderPanel(); break;
+            case "close": closePanel(); break;
+            case "invite": if(p) inviteToParty(p); break;
+            case "addFriend": addFriend(arg); break;
+            case "removeFriend": removeFriend(arg); break;
+            case "friendAddInput": { const i = socBody.querySelector("#lsFriendInput");
+              if(i){ addFriend(i.value); i.value = ""; } } break;
+            case "tp": if(p){ teleportTo(p.zone, (p.x || 0) + 1.5, (p.z || 0) + 1.5);
+              frameToast("傳送到 " + p.name + " 身邊"); closePanel(); } break;
+            case "tpFriend": { const f = onlineByName(arg);
+              if(f){ teleportTo(f.zone, (f.x || 0) + 1.5, (f.z || 0) + 1.5);
+                frameToast("傳送到 " + arg + " 身邊"); closePanel(); } } break;
+            case "chat": chatWith = arg; unread[arg] = 0; updateBadge(); renderPanel();
+              { const i = socBody.querySelector("#lsChatInput"); if(i) i.focus(); } break;
+            case "chatBack": chatWith = null; renderPanel(); break;
+            case "chatSend": { const i = socBody.querySelector("#lsChatInput");
+              if(i && chatWith){ const t = i.value; i.value = ""; sendDm(chatWith, t); } } break;
+            case "partyLeave": leaveParty(); break;
+            case "inviteAccept": if(pendingInvite){ party = { id:pendingInvite.partyId,
+                leaderSid:pendingInvite.leaderSid, members:[] };
+              sendBc({ g:"ls", k:"partyReply", to:pendingInvite.leaderSid,
+                partyId:pendingInvite.partyId, accept:true,
+                level:(myPose && myPose.level) || 1 });
+              pendingInvite = null; updateBadge(); renderInviteBar();
+              frameToast("已加入隊伍 🎉"); socTab = "party"; openPanel("party"); } break;
+            case "inviteDecline": if(pendingInvite){
+              sendBc({ g:"ls", k:"partyReply", to:pendingInvite.leaderSid,
+                partyId:pendingInvite.partyId, accept:false });
+              pendingInvite = null; updateBadge(); renderInviteBar(); } break;
+            case "abyss": teleportTo("meow_abyss");
+              frameToast("🌌 前往喵影深淵（建議 Lv.60）"); closePanel(); break;
+            case "bossClaim": claimBoss(+arg); break;
+            case "mountPick": if(mountState.id === arg) mountState.on = !mountState.on;
+              else mountState = { id:arg, on:true };
+              lsSet("meow-ls-mount", mountState); mountSent = true; sendMount();
+              frameToast(mountState.on
+                ? mountIcon(mountState.id) + " 上馬！移速 +45%" : "已下馬");
+              renderPanel(); break;
+            case "roomCreate": { const s = socBody.querySelector("#lsRoomDiff");
+              createRoom(s ? s.value : "普通"); } break;
+            case "roomRefresh": sendBc({ g:"ls", k:"roomQuery" }); scheduleRender(); break;
+            case "roomJoin": { const r = rooms.get(arg);
+              if(r) sendBc({ g:"ls", k:"roomJoin", to:r.hostSid, roomId:arg }); } break;
+            case "roomLeave": leaveRoom(); break;
+            case "roomStart": startRoom(); closePanel(); break;
+            case "roomEndEvent": endDungeonEvent(); frameToast("副本加成已結束，活動倍率還原"); break;
+          } }
+        const onSocClick = e => { const b = e.target.closest && e.target.closest("[data-act]");
+          if(b) socAction(b.dataset.act, b.dataset.arg); };
+        const onSocKey = e => { if(e.key !== "Enter") return;
+          if(e.target.id === "lsChatInput") socAction("chatSend");
+          else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
+        const onFrameLoadMount = () => { if(mountState.on){ mountSent = true; sendMount(); } };
+        function socialInit(wrap){
+          socBtn = document.createElement("button");
+          socBtn.textContent = "👥";
+          socBtn.title = "組隊／好友／副本／世界BOSS／坐騎";
+          socBtn.style.cssText = "position:absolute;right:8px;top:8px;z-index:6;width:42px;height:42px;" +
+            "border-radius:50%;background:rgba(20,14,38,.75);border:1px solid #574b7a;font-size:20px;cursor:pointer";
+          socBadge = document.createElement("span");
+          socBadge.style.cssText = "position:absolute;right:-2px;top:-2px;background:#e5484d;color:#fff;" +
+            "border-radius:999px;padding:0 6px;font-size:11px;display:none";
+          socBtn.appendChild(socBadge);
+          socBtn.addEventListener("click", () => socOpen ? closePanel() : openPanel());
+          wrap.appendChild(socBtn);
+          inviteBar = document.createElement("div");
+          inviteBar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:64px;z-index:8;" +
+            "background:rgba(24,17,46,.95);color:#eee;border:1px solid #a8791a;border-radius:12px;" +
+            "padding:10px 14px;font-size:14px;display:none;max-width:calc(100% - 24px);text-align:center";
+          inviteBar.addEventListener("click", onSocClick);
+          wrap.appendChild(inviteBar);
+          socPanel = document.createElement("div");
+          socPanel.style.cssText = "position:absolute;right:8px;top:56px;z-index:7;width:min(370px,calc(100% - 16px));" +
+            "max-height:calc(100% - 68px);display:none;flex-direction:column;background:rgba(16,12,30,.96);" +
+            "border:1px solid #574b7a;border-radius:14px;color:#eee;overflow:hidden";
+          socPanel.innerHTML = `<div style="display:flex;align-items:center;padding:8px 12px 0">
+              <b style="flex:1">👥 社交</b>
+              <button data-act="close" style="${btnSt}">✕ 關閉</button></div>
+            <div id="lsSocTabs" style="display:flex;gap:2px;padding:6px 8px 0"></div>
+            <div id="lsSocBody" style="overflow-y:auto;min-height:0;padding:10px 12px;font-size:14px"></div>`;
+          socPanel.style.display = "none";
+          socBody = socPanel.querySelector("#lsSocBody");
+          socPanel.addEventListener("click", onSocClick);
+          socPanel.addEventListener("keydown", onSocKey);
+          // 面板內的點擊不要觸發 wrap 的 focusGame 把焦點搶回 iframe（輸入框打不了字）
+          socPanel.addEventListener("pointerdown", e => e.stopPropagation());
+          socBtn.addEventListener("pointerdown", e => e.stopPropagation());
+          inviteBar.addEventListener("pointerdown", e => e.stopPropagation());
+          wrap.appendChild(socPanel);
+          frame.addEventListener("load", onFrameLoadMount);
+          renderInviteBar(); updateBadge();
+          pullOfflineMsgs();
+          let tickN = 0;
+          socTick = setInterval(() => { tickN++;
+            const now = Date.now();
+            for(const [k, p] of online) if(now - p.at > 20000) online.delete(k);
+            for(const [k, r] of rooms) if(now - r.at > 35000 && !(myRoom && myRoom.id === k)) rooms.delete(k);
+            if(pendingInvite && now - pendingInvite.at > 30000){
+              pendingInvite = null; updateBadge(); renderInviteBar(); }
+            if(party && party.leaderSid === sid){ const before = party.members.length;
+              party.members = party.members.filter(m => m.sid === sid ||
+                (online.get(m.sid) && now - online.get(m.sid).at < 30000));
+              if(party.members.length !== before) partyBroadcast(); }
+            if(myRoom && myRoom.hostSid === sid && now - lastRoomBcAt >= 10000) roomBroadcast();
+            if(bossDirty) bossBroadcast(false);
+            if(lsDungeonUntil && now > lsDungeonUntil) endDungeonEvent();
+            if(socOpen && tickN % 2 === 0) renderPanel(); // 血條/倒數/排行每 2 秒刷新
+          }, 1000);
+        }
+        function socialCleanup(){
+          if(socTick){ clearInterval(socTick); socTick = null; }
+          if(renderTimer){ clearTimeout(renderTimer); renderTimer = null; }
+          try { if(myRoom && myRoom.hostSid === sid)
+              sendBc({ g:"ls", k:"roomClose", roomId:myRoom.id });
+            else if(myRoom) sendBc({ g:"ls", k:"roomLeave", to:myRoom.hostSid, roomId:myRoom.id });
+            if(party && party.leaderSid === sid)
+              sendBc({ g:"ls", k:"partyState", partyId:party.id, leaderSid:sid, members:[], dissolved:true });
+            else if(party) sendBc({ g:"ls", k:"partyLeave", to:party.leaderSid, partyId:party.id });
+          } catch(e){}
+          party = null; myRoom = null; pendingInvite = null; socOpen = false;
+          try { frame.removeEventListener("load", onFrameLoadMount); } catch(e){}
+          for(const elx of [socBtn, socPanel, inviteBar]) if(elx) elx.remove();
+          socBtn = socBadge = socPanel = socBody = inviteBar = null;
+        }
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
           if(m.k === "auth"){ handleAuth(m); return; }
-          if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats);
+          if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
-              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt }); }
+              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
+              hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
@@ -468,6 +1052,7 @@ App.registerGame({
             if(seen.size > 4000 && Date.now() - (recv._cleanAt || 0) > 5000){
               recv._cleanAt = Date.now(); const cut = Date.now() - 30000;
               for(const [k, t] of seen) if(t < cut) seen.delete(k); } }
+          if(socialRecv(p)) return; // 社交封包（組隊/好友/副本/BOSS）只在外層處理
           try { frame.contentWindow.postMessage(
             Object.assign({ ls:1 }, p, { name: p.name || (ctx.nameOf ? ctx.nameOf(p.from) : "喵友") }), "*"); } catch(e){}
         };
@@ -501,6 +1086,7 @@ App.registerGame({
         lsAnnEl.appendChild(annInner);
         lsAnnEl.style.display = lsAnnText ? "" : "none";
         wrap.appendChild(lsAnnEl);
+        socialInit(wrap); // 👥 社交面板（組隊/好友/副本/世界BOSS/坐騎）
         lsCfgTimer = setInterval(fetchLsConfig, 60000);
         // 標題畫面內帳號（iframe 內，全螢幕可見）：父層只送狀態、處理登入邏輯，
         // UI 在 games/loststorm/index.html 標題「繼續」下方（Google/信箱/登出）。
@@ -559,7 +1145,7 @@ App.registerGame({
           removeEventListener("pagehide", onPageHide);
           uploadSave(true); };
         if(mpCleanup) mpCleanup();
-        mpCleanup = () => { removeEventListener("message", onMsg);
+        mpCleanup = () => { socialCleanup(); removeEventListener("message", onMsg);
           if(offBc) offBc(); sendBc({ g:"ls", k:"bye" });
           if(offWorld) offWorld(); };
       }

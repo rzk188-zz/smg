@@ -399,6 +399,238 @@
           worn:r.worn||{},x:r.x,z:r.z,facing:r.facing,act:actOf(r)}});
         r.applied=curZone; r.joinedAt=Date.now();
       }
+      // ── ABHKLO 橋接（傳送/坐騎/傷害統計/喵影深淵/金幣/toast）──
+      // 父層指令訊息皆無 from 欄位（{ls:1,k:'teleport'|'mount'|'grantGold'|'toast',...}），
+      // 在下方 message handler 的 if(!m.from) 分支處理；遠端玩家 pose/fx/bye 帶 from，不受影響。
+      // bundle patch（loader 尾段）露出 __lsTeleportFn/__lsWorld、移動速度×1.45、
+      // 傷害累計 __lsDmg、dC 開頭呼叫 __lsInjectZone。
+      window.__lsDmg=window.__lsDmg||0;
+      var MOUNT_NAMES={wolf:'狼',panther:'黑豹',lion:'獅子'};
+      window.__lsMount=null;
+      try{ var savedMount=localStorage.getItem('meow-ls-mount');
+        if(savedMount&&MOUNT_NAMES[savedMount])window.__lsMount=savedMount; }catch(e){}
+      var toastEl=null,toastTimer=null,vigEl=null,vigOn=null,pendingGold=0;
+      function lsHost(){ return document.getElementById('app')||document.body; }
+      function lsToast(text){
+        try{
+          var host=lsHost(); if(!host)return;
+          if(!toastEl){ toastEl=document.createElement('div');
+            toastEl.style.cssText='position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));'+
+              'transform:translate(-50%,-8px);z-index:9999;pointer-events:none;max-width:86%;'+
+              'padding:10px 18px;border-radius:999px;background:rgba(24,14,40,.88);'+
+              'border:1px solid rgba(190,150,255,.55);color:#f3eaff;font-size:15px;line-height:1.4;'+
+              'text-align:center;opacity:0;transition:opacity .25s,transform .25s;'+
+              'box-shadow:0 4px 24px rgba(0,0,0,.45)';
+          }
+          if(toastEl.parentNode!==host)host.appendChild(toastEl);
+          toastEl.textContent=String(text==null?'':text).slice(0,160);
+          // 強制 reflow 讓連續 toast 也能重新淡入
+          void toastEl.offsetWidth;
+          toastEl.style.opacity='1'; toastEl.style.transform='translate(-50%,0)';
+          if(toastTimer)clearTimeout(toastTimer);
+          toastTimer=setTimeout(function(){ if(toastEl){ toastEl.style.opacity='0';
+            toastEl.style.transform='translate(-50%,-8px)'; } },2600);
+        }catch(e){}
+      }
+      window.__lsToast=lsToast;
+      function lsVignette(on){
+        if(on===vigOn&&vigEl&&vigEl.parentNode)return;
+        try{
+          var host=lsHost(); if(!host)return;
+          if(!vigEl){ vigEl=document.createElement('div');
+            vigEl.style.cssText='position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;'+
+              'transition:opacity .45s;background:radial-gradient(ellipse at center,'+
+              'transparent 52%,rgba(90,50,160,.28) 82%,rgba(40,16,80,.55) 100%)';
+          }
+          if(vigEl.parentNode!==host)host.appendChild(vigEl);
+          vigOn=on; vigEl.style.opacity=on?'1':'0';
+        }catch(e){}
+      }
+      function lsSetMount(mount,announce){
+        window.__lsMount=(mount&&MOUNT_NAMES[mount])?mount:null;
+        try{ if(window.__lsMount)localStorage.setItem('meow-ls-mount',window.__lsMount);
+          else localStorage.removeItem('meow-ls-mount'); }catch(e){}
+        if(!window.__lsMount)lsVignette(false);
+        lastSent=0; lastKey=''; // 下一幀 pose 立刻帶新 mount 給父層
+        if(announce!==false)lsToast(window.__lsMount?
+          '騎上「'+MOUNT_NAMES[window.__lsMount]+'」坐騎，移動速度 +45%':'已下馬');
+        return window.__lsMount;
+      }
+      window.__lsSetMount=lsSetMount;
+      // 傳送：用原作 CSe（__lsTeleportFn）。CSe 只放行目前區/城鎮/已解鎖
+      // waypoint 的區，所以先把目標區 push 進 player.waypoints（會隨存檔保存，
+      // 等於解鎖該區傳送點）。x/z 未給用 zone.waypoint，否則 playerStart。
+      // 同區時 CSe 會用 Eh 把落點吸附到附近地板，吸附不到就不移動——
+      // 以「區有變/位置有變/本來就在落點」判定成功回傳 boolean。
+      window.__lsTeleport=function(zone,x,z){
+        try{
+          var w=window.__lsWorld,fn=window.__lsTeleportFn;
+          if(!w||typeof fn!=='function'||!zone||!w.content||!w.content.zones)return false;
+          var target=w.content.zones.get(zone); if(!target)return false;
+          var hasX=x!==null&&x!==undefined&&x!==''&&isFinite(Number(x));
+          var hasZ=z!==null&&z!==undefined&&z!==''&&isFinite(Number(z));
+          if(!hasX||!hasZ){ var spot=target.waypoint||target.playerStart;
+            if(spot){ if(!hasX){x=spot.x;hasX=isFinite(Number(x));}
+              if(!hasZ){z=spot.z;hasZ=isFinite(Number(z));} } }
+          if(!hasX||!hasZ)return false;
+          x=Number(x); z=Number(z);
+          if(w.player&&Array.isArray(w.player.waypoints)&&
+             w.player.waypoints.indexOf(zone)<0)w.player.waypoints.push(zone);
+          var beforeZone=w.zone&&w.zone.id;
+          var bx=w.player&&w.player.pos?w.player.pos.x:null;
+          var bz=w.player&&w.player.pos?w.player.pos.z:null;
+          fn(w,zone,x,z);
+          if(beforeZone!==zone)return !!(w.zone&&w.zone.id===zone);
+          if(bx===null||!w.player||!w.player.pos)return false;
+          var moved=Math.hypot(w.player.pos.x-bx,w.player.pos.z-bz)>0.01;
+          var alreadyThere=Math.hypot(bx-x,bz-z)<0.5;
+          return moved||alreadyThere;
+        }catch(e){ return false; }
+      };
+      function lsGrantGold(amount){
+        var n=Math.round(Number(amount));
+        if(!isFinite(n)||n===0)return false;
+        var w=window.__lsWorld;
+        if(w&&w.player&&typeof w.player.gold==='number'){
+          w.player.gold+=n;
+          lsToast((n>0?'金幣 +':'金幣 ')+n.toLocaleString());
+        }else{ // 還沒進世界（標題/大廳）先記著，進世界第一幀 pose 入帳
+          pendingGold+=n;
+          lsToast((n>0?'金幣 +':'金幣 ')+n.toLocaleString()+'（進入世界後入帳）');
+        }
+        return true;
+      }
+      window.__lsGrantGold=lsGrantGold;
+      function lsClone(o){
+        // 正規化後的 zone/monster 都是純資料（tiles/packs/exits/ambience…
+        // 無函式欄位），structuredClone 可完整深拷貝；舊瀏覽器退回 JSON。
+        try{ if(window.structuredClone)return structuredClone(o); }catch(e){}
+        return JSON.parse(JSON.stringify(o));
+      }
+      // 新地圖 O「喵影深淵」：dC（世界建立）開頭呼叫，e 是 content，
+      // e.zones/e.monsters 皆 Map。複製高階區地形，換 packs/exits/氛圍。
+      window.__lsInjectZone=function(content){
+        try{
+          if(!content||!content.zones||typeof content.zones.get!=='function')return;
+          if(content.zones.get('meow_abyss'))return;
+          var src=null,candidates=['the_threshold','storm_eye','still_reach_3','ledger_court'];
+          for(var ci=0;ci<candidates.length&&!src;ci++)src=content.zones.get(candidates[ci]);
+          if(!src)return;
+          var zone=lsClone(src);
+          zone.id='meow_abyss'; zone.name='喵影深淵'; zone.level=60;
+          if('levelUpTo' in zone)zone.levelUpTo=Math.max(60,zone.levelUpTo||60);
+          zone.kind='wild';
+          if('restoresOnEntry' in zone)zone.restoresOnEntry=false;
+          if('ranks' in zone)zone.ranks=false;
+          if('duel' in zone)zone.duel=null;
+          if('void' in zone)zone.void=null;
+          // 原區劇情場景/觸發/時刻/NPC 不帶進深淵，避免重播原區劇情或任務
+          if(Array.isArray(zone.scenes))zone.scenes=[];
+          if(Array.isArray(zone.triggers))zone.triggers=[];
+          if('moments' in zone)zone.moments=null;
+          if('flash' in zone)zone.flash=null;
+          if('surge' in zone)zone.surge=null;
+          if(Array.isArray(zone.npcs))zone.npcs=[];
+          // 怪物一律執行期從 content.monsters 挑（不寫死 id）：
+          // BOSS=生命最高者克隆改名「喵影魔君」；前幾包=中高階非首領怪。
+          var all=[];
+          if(content.monsters&&typeof content.monsters.values==='function')
+            all=Array.from(content.monsters.values()).filter(function(m){
+              return m&&m.id&&m.id!=='meow_abyss_boss'&&isFinite(Number(m.life)); });
+          all.sort(function(a,b){ return Number(b.life)-Number(a.life); });
+          var bossSrc=all[0]||null,bossId=bossSrc?bossSrc.id:null;
+          if(bossSrc&&content.monsters&&typeof content.monsters.set==='function'){
+            try{ var boss=lsClone(bossSrc);
+              boss.id='meow_abyss_boss'; boss.name='喵影魔君';
+              if(boss.boss){ boss.boss.title='喵影深淵之主';
+                boss.boss.firstKill=null; } // 不觸發原首領首殺旗標/劇情
+              if(boss.presence)boss.presence.color='#a06bff';
+              content.monsters.set(boss.id,boss); bossId=boss.id;
+            }catch(e){ bossId=bossSrc.id; }
+          }
+          function hostile(m){
+            var f=content.factions&&typeof content.factions.get==='function'?
+              content.factions.get(m.faction):null;
+            return !f||!f.regards||f.regards.player==='hostile'||f.regards.player==='wary';
+          }
+          var eligible=all.filter(function(m){
+            return (!bossSrc||m.id!==bossSrc.id)&&!m.boss&&
+              (!m.behaviour||m.behaviour.type!=='fixed')&&hostile(m); });
+          if(eligible.length<4)eligible=all.filter(function(m){
+            return (!bossSrc||m.id!==bossSrc.id)&&!m.boss&&
+              (!m.behaviour||m.behaviour.type!=='fixed'); });
+          if(!eligible.length&&bossSrc)eligible=[bossSrc];
+          var picks=[];
+          [0.04,0.10,0.18,0.28].forEach(function(fr){
+            if(!eligible.length)return;
+            var m=eligible[Math.min(eligible.length-1,Math.floor(eligible.length*fr))];
+            if(m&&picks.indexOf(m)<0)picks.push(m);
+          });
+          var guard=picks[0]||eligible[0]||bossSrc;
+          if(Array.isArray(zone.packs)&&zone.packs.length){
+            zone.packs=zone.packs.map(function(pack,i){
+              var p=pack; // zone 已深拷貝，直接改
+              if(i===zone.packs.length-1){
+                p.members=bossId?[{monster:bossId,count:1}]:[];
+                if(guard&&guard.id!==bossId)p.members.push({monster:guard.id,count:2});
+                if('level' in p)p.level=60;
+              }else{
+                var orig=(Array.isArray(p.members)&&p.members.length)?p.members:
+                  [{monster:guard?guard.id:bossId,count:3}];
+                p.members=orig.map(function(mem,j){
+                  var pick=picks.length?picks[(i+j)%picks.length]:guard;
+                  return Object.assign({},mem,{monster:pick?pick.id:bossId});
+                });
+              }
+              // 原區 pack 的 when（如 threshold_custodian 未擊敗）照抄會讓
+              // 打過原首領的人進深淵沒怪；深淵可重刷，條件一律清空。
+              if('when' in p)p.when=[];
+              return p;
+            });
+          }else if(bossId){
+            var base=zone.waypoint||zone.playerStart||{x:0,z:0};
+            zone.packs=[
+              {x:base.x,z:base.z,when:[],
+               members:guard?[{monster:guard.id,count:3}]:[]},
+              {x:base.x,z:base.z,when:[],level:60,
+               members:[{monster:bossId,count:1}].concat(
+                 guard&&guard.id!==bossId?[{monster:guard.id,count:2}]:[])}];
+          }
+          // 出口只留一個回藏身處。原作落點語意：走 exit 時 Wb 用
+          // respawn{type:'exit',exit:toExit}，落點是「目的地該 exit 的
+          // arrival」——藏身處 west 的 arrival={11,20}（=playerStart，
+          // 安全點；between 的 to_the_fire 亦 to hideout/toExit west）。
+          // 本出口的 arrival 是「在本區以此 exit 重生」的落點，保留原區
+          // 第一出口的 arrival（原區 playerStart 附近），不可填藏身處座標。
+          var exits=Array.isArray(zone.exits)?zone.exits:[];
+          var tpl=null;
+          for(var ei=0;ei<exits.length&&!tpl;ei++)
+            if(!exits[ei].sets&&(!exits[ei].requires||!exits[ei].requires.length))tpl=exits[ei];
+          if(!tpl)tpl=exits[0]||{id:'hideout',radius:2.2,
+            x:zone.playerStart?zone.playerStart.x:0,
+            z:zone.playerStart?zone.playerStart.z:0};
+          var exit=lsClone(tpl);
+          exit.id=exit.id||'hideout'; exit.to='hideout'; exit.toExit='west';
+          exit.requires=[]; delete exit.sets; delete exit.lockedHint;
+          delete exit.hiddenWhenLocked; delete exit.label;
+          if(!exit.arrival&&zone.playerStart)
+            exit.arrival={x:zone.playerStart.x,z:zone.playerStart.z};
+          zone.exits=[exit];
+          if(!zone.waypoint&&zone.playerStart)
+            zone.waypoint={x:zone.playerStart.x,z:zone.playerStart.z,radius:1.8};
+          if(zone.ambience){ var amb=zone.ambience;
+            if('background' in amb)amb.background='#1d1030';
+            if('abyss' in amb)amb.abyss='#07030f';
+            if('skyColor' in amb)amb.skyColor='#6b4fa1';
+            if('groundColor' in amb)amb.groundColor='#2a1e3f';
+            if('keyColor' in amb)amb.keyColor='#c9a7ff';
+            if('fogColor' in amb)amb.fogColor='#3a2560';
+            if('fog' in amb)amb.fog='#3a2560';
+          }
+          if('deathReturn' in zone)zone.deathReturn={zone:'hideout',exit:'west'};
+          content.zones.set('meow_abyss',zone);
+        }catch(e){ /* 注入失敗不能擋世界建立，父層傳送會回傳失敗 */ }
+      };
       window.__lsPose=function(v,world){
         if(!v)return; myX=v.x; myZ=v.z;
         applyLocalEmote(v.act?{id:v.act,at:v.actAt||0}:null);
@@ -406,9 +638,17 @@
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
         }
-        if(!v.zone)return;
+        if(!v.zone){ lsVignette(false); return; }
+        var pp=world&&world.player;
+        if(pendingGold&&pp&&typeof pp.gold==='number'){ pp.gold+=pendingGold; pendingGold=0; }
+        // 坐騎速度感：移動中才亮紫色 vignette，停下/下馬淡出（不擋操作）
+        lsVignette(!!(window.__lsMount&&pp&&pp.moving));
+        var hp=pp&&isFinite(Number(pp.life))?Math.round(pp.life):null;
+        var maxhp=pp&&pp.stats&&isFinite(Number(pp.stats.maxLife))?Math.round(pp.stats.maxLife):
+          (pp&&isFinite(Number(pp.maxLife))?Math.round(pp.maxLife):null);
         var now=performance.now(); if(now-lastSent<100)return;
-        var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0);
+        var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0)+
+          '|'+hp+'/'+maxhp+'|'+(window.__lsMount||'');
         if(key===lastKey&&now-lastSent<1000)return; // 沒動就 1 秒心跳一次
         lastSent=now; lastKey=key;
         var p=world&&world.player,worn={};
@@ -432,11 +672,20 @@
         }
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,
+          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
       addEventListener('message',function(e){
-        var m=e.data; if(!m||m.ls!==1)return; if(!m.from)return;
+        var m=e.data; if(!m||m.ls!==1)return;
+        if(!m.from){ // 父層指令（無 from）；其他無 from 訊息（auth/天梯等）不處理
+          if(m.k==='teleport'){ if(!window.__lsTeleport(m.zone,m.x,m.z))
+            lsToast('傳送失敗：尚未進入世界或目標不存在'); }
+          else if(m.k==='mount')lsSetMount(m.mount||null);
+          else if(m.k==='grantGold')lsGrantGold(m.amount);
+          else if(m.k==='toast')lsToast(m.text);
+          return;
+        }
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示
         if(m.k==='pose'){
           var prev=remote[rid];
@@ -570,6 +819,26 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("a.itemChance*((window.__lsEvent&&window.__lsEvent.drop)||1)*(1+n.items)")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
     .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
+  // ── ABHKLO bundle patch（以下 5 個目標皆已用 python 在 play-p0..p4
+  // 串接全文驗證恰好出現 1 次，split 全替換即唯一替換）──
+  // 傳送：露出原作 CSe(e=world,t=zoneId,n=x,r=z) 給橋接 __lsTeleport。
+  .split("function CSe(e,t,n,r){").join("window.__lsTeleportFn=CSe;function CSe(e,t,n,r){")
+  // 世界建立 dC 結尾 return ...,o.events=[],o 露出 world 給橋接
+  // （傳送/金幣/pose 讀 player）。此字串全文恰 1 次，不會誤傷其他 o}。
+  .split("o.events=[],o}").join("o.events=[],window.__lsWorld=o,o}")
+  // 坐騎：ihe(e,t=移動者,n=dt,r,i) 的移動距離公式，玩家且有坐騎 ×1.45。
+  // t.kind==='player' 才乘，怪物/召喚物速度不變。
+  .split("t.stats.moveSpeed*i*o")
+    .join("t.stats.moveSpeed*i*o*(t.kind===`player`&&window.__lsMount?1.45:1)")
+  // 傷害統計：命中扣血處 n=被打者、v=原始傷害、y=min(v,n.life) 實際
+  // 扣血（不灌過量傷害）；只累計打在怪物身上的，pose 帶 dmg 給父層。
+  // 燃燒 DoT 走另一條 t.life-=r，不在此 hook 內。
+  .split("n.life-=v")
+    .join("n.life-=v,window.__lsDmg=(window.__lsDmg||0)+(n.kind===`monster`?y:0)")
+  // 喵影深淵：dC(e=content,t) 世界建立開頭注入新區（選區/讀存檔前，
+  // 存檔停在 meow_abyss 也找得到區）；橋接 __lsInjectZone 實作見上方。
+  .split("function dC(e,t){")
+    .join("function dC(e,t){try{window.__lsInjectZone&&window.__lsInjectZone(e)}catch(_lsE){}")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
