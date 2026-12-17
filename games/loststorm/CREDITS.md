@@ -12,3 +12,7 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 
 - Kenney（www.kenney.nl）— RPG Audio、Impact Sounds、Interface Sounds、Digital Audio、Music Jingles，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/）
 - OpenGameArt CC0 包：Dark Ambiences／Monster Sound Effects Pack 1・2（Ogrebane）、Ghost Monster Voice Moaning & Growling（qubodup）、Zombies Sound Pack／Swishes Sound Pack（artisticdude）、80 CC0 RPG SFX／100 CC0 SFX／40 CC0 water-splash-slime SFX（rubberduck）、wind1（Luke.RUSTLTD）、Loopable Dungeon Ambience，皆 CC0 1.0，來源 https://opengameart.org
+
+## 駿馬坐騎（CC0）
+
+- Quaternius（quaternius.com）— Ultimate Animated Animals「Horse」，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/），來源 https://quaternius.com/packs/ultimateanimatedanimals.html

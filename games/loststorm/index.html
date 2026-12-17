@@ -458,7 +458,7 @@
       // bundle patch（loader 尾段）露出 __lsTeleportFn/__lsWorld、移動速度×1.45、
       // 傷害累計 __lsDmg、dC 開頭呼叫 __lsInjectZone。
       window.__lsDmg=window.__lsDmg||0;
-      var MOUNT_NAMES={wolf:'風暴狼',panther:'霜鹿',lion:'風暴龍'};
+      var MOUNT_NAMES={wolf:'風暴狼',panther:'霜鹿',horse:'駿馬',lion:'風暴龍'};
       window.__lsMount=null;
       try{ var savedMount=localStorage.getItem('meow-ls-mount');
         if(savedMount&&MOUNT_NAMES[savedMount])window.__lsMount=savedMount; }catch(e){}
@@ -519,6 +519,7 @@
       var MOUNT_STYLE={
         wolf:{body:0x6e7683,belly:0xa8b0bc,dark:0x454b57,accent:0x8a5a33,ear:'point',tail:0.55},
         panther:{body:0x232733,belly:0x3a4152,dark:0x12151d,accent:0x6d28d9,ear:'round',tail:0.8,spots:true},
+        horse:{body:0x8a5a33,belly:0xb98a5a,dark:0x4a2f18,accent:0x7c2d12,ear:'point',tail:0.75},
         lion:{body:0xc79a58,belly:0xe3c491,dark:0x8a5a2b,accent:0x7c2d12,ear:'round',tail:0.7,mane:true}};
       function mountMat(color){ return new window.__lsStdMat(
         {color:color,roughness:.88,metalness:0,flatShading:true}); }
@@ -599,6 +600,10 @@
           idle:'Idle',run:'Gallop',scale:0.50,lift:0.44,seatZ:0.08},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
           idle:'Idle',run:'Gallop',scale:0.46,lift:0.70,seatZ:0.06},
+        // 駿馬（2026-12-18）：原作素材庫沒有馬，用 Quaternius CC0 馬
+        // （Ultimate Animated Animals，Gallop/Idle 內嵌於同一 glb）
+        horse:{url:'https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Horse.glb',
+          idle:'Idle',run:'Gallop',scale:0.50,lift:0.76,seatZ:0.06},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
           idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
@@ -612,11 +617,20 @@
             if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone||!window.__lsMeshopt){delete hqCache[kind];resolve(null);return;}
             var loader=new window.__lsGLTF(); if(window.__lsMeshopt&&loader.setMeshoptDecoder)loader.setMeshoptDecoder(window.__lsMeshopt);
             var load=function(url){return new Promise(function(res){
-              loader.load(HQ_BASE+url,function(g){res(g);},undefined,function(){res(null);});});};
-            Promise.all([load(def.model),load(def.folder+'/'+def.idle+'.glb'),
+              loader.load(/^https?:/.test(url)?url:HQ_BASE+url,function(g){res(g);},undefined,function(){res(null);});});};
+            Promise.all(def.url?[load(def.url)]
+              :[load(def.model),load(def.folder+'/'+def.idle+'.glb'),
               def.run===def.idle?Promise.resolve(null):load(def.folder+'/'+def.run+'.glb')]
             ).then(function(r){
               if(!r[0]||!r[0].scene){delete hqCache[kind];resolve(null);return;}
+              if(def.url){ // 內嵌動畫：依名稱後綴挑 Idle/Gallop clip
+                var clips=r[0].animations||[];
+                var pick=function(n){ for(var ci=0;ci<clips.length;ci++)
+                  if(clips[ci].name===n||clips[ci].name.slice(-n.length-1)==='|'+n)return clips[ci];
+                  return null; };
+                resolve({scene:r[0].scene,idle:pick(def.idle),run:pick(def.run)||pick(def.idle)});
+                return;
+              }
               resolve({scene:r[0].scene,
                 idle:r[1]&&r[1].animations&&r[1].animations[0],
                 run:(r[2]&&r[2].animations&&r[2].animations[0])||
