@@ -276,7 +276,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=942${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=943${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -309,7 +309,8 @@ App.registerGame({
           removeEventListener("resize", fitWrap);
           if(window.visualViewport) visualViewport.removeEventListener("resize", fitWrap); };
         // 全站同世界：iframe 橋送出本地座標/外觀/技能 fx，經全站頻道 loststorm-world
-        // （更新 197）廣播給所有小窩的人，同區域看得到彼此一起打怪（怪物各自模擬）。
+        // （更新 197）廣播給所有小窩的人，看到所有玩家一起打怪（怪物各自模擬）。
+        // 不限人數、不限區域篩選（2026-12-17 使用者定案），不要加回 20 人/同區限制。
         // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。
         // 兩條頻道可能同時收到同一則，用 seq 去重；名字隨封包帶（跨小窩查不到暱稱）。
         let worldOk = false, seq = 0, lastNestPoseAt = 0;
@@ -394,7 +395,9 @@ App.registerGame({
           if(p.sid ? p.sid === sid : p.from === ctx.me.uid) return; // 只濾自己這台，同帳號另一台要看得到
           if(p.seq != null){ const key = (p.sid || p.from) + ":" + p.seq;
             if(seen.has(key)) return; seen.set(key, Date.now());
-            if(seen.size > 400){ const cut = Date.now() - 30000;
+            // 人多時每秒上千則，清掃最多 5 秒一次，避免每則都掃整張表卡頓
+            if(seen.size > 4000 && Date.now() - (recv._cleanAt || 0) > 5000){
+              recv._cleanAt = Date.now(); const cut = Date.now() - 30000;
               for(const [k, t] of seen) if(t < cut) seen.delete(k); } }
           try { frame.contentWindow.postMessage(
             Object.assign({ ls:1 }, p, { name: p.name || (ctx.nameOf ? ctx.nameOf(p.from) : "喵友") }), "*"); } catch(e){}

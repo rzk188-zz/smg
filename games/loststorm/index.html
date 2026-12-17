@@ -307,30 +307,20 @@
     <script>
     // 全站同世界橋：原作遠端玩家系統（residents）本來只在藏身處、靠官方伺服器餵
     // present/joined/moves/fx 事件。我們改用小窩 Supabase 即時廣播（父層轉發）：
-    // 本地座標/外觀/技能 fx 送出，對方事件餵回 residents.handle，任何區域都看得到對方、
+    // 本地座標/外觀/技能 fx 送出，對方事件餵回 residents.handle，所有玩家都看得到、
     // 一起打怪（怪物各自模擬，不同步血量）。bundle patch 見下方 loader。
     (function(){
       var curZone=null,lastSent=0,lastKey='',remote={},myX=0,myZ=0;
-      // 全站同世界：同區人多時只顯示最近的 20 人，避免手機卡頓
-      var nearCache=null,nearCacheAt=0,nearCacheZone=null;
-      function near20(){
-        var now2=Date.now();
-        if(nearCache&&nearCacheZone===curZone&&now2-nearCacheAt<1000)return nearCache;
-        var ids=Object.keys(remote).filter(function(id){return remote[id].zone===curZone;});
-        ids.sort(function(a,b){
-          var ra=remote[a],rb=remote[b];
-          return ((ra.x-myX)*(ra.x-myX)+(ra.z-myZ)*(ra.z-myZ))-
-                 ((rb.x-myX)*(rb.x-myX)+(rb.z-myZ)*(rb.z-myZ));});
-        var keep={}; ids.slice(0,20).forEach(function(id){keep[id]=1;});
-        nearCache=keep; nearCacheAt=now2; nearCacheZone=curZone; return keep;
-      }
+      // 全站同世界（2026-12-17 使用者定案）：看到所有玩家——不限人數、
+      // 不限區域篩選。所有在線玩家都 joined 進目前場景，照對方座標顯示；
+      // 以前的「同區最近 20 人」篩選已移除，不要加回。
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
       function actOf(r){ return r.act?{id:r.act,at:r.actAt||0}:undefined; }
       function applyRemote(id,force){
         var r=remote[id]; if(!r||!window.__lsB)return;
-        if(r.zone!==curZone||!near20()[id]){ if(r.applied){window.__lsB.handle({type:'left',id:id}); r.applied=null;} return; }
-        if(r.applied===curZone&&!force)return; // 已顯示且還在最近 20 人內，不重複 joined
+        if(!curZone)return; // 自己還沒進世界（標題/大廳）先記著，進世界後全部 joined
+        if(r.applied===curZone&&!force)return; // 已顯示，不重複 joined
         if(r.app&&r.hero)window.__lsApp[r.hero]=r.app;
         window.__lsB.handle({type:'joined',player:{id:id,name:r.name||'喵友',hero:r.hero||null,
           worn:r.worn||{},x:r.x,z:r.z,facing:r.facing,act:actOf(r)}});
@@ -339,7 +329,7 @@
       window.__lsPose=function(v,world){
         if(!v)return; myX=v.x; myZ=v.z;
         if(v.zone!==curZone){ curZone=v.zone;
-          // 切區時 residents 會被 clear，稍等再把同區對方重新 joined 回來
+          // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
         }
         if(!v.zone)return;
@@ -380,11 +370,11 @@
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
           if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||remote[rid].applied!==curZone)applyRemote(rid);
-          else if(window.__lsB&&m.zone===curZone)
+          else if(window.__lsB&&curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
               moves:[{id:rid,x:m.x,z:m.z,facing:m.facing,act:actOf(m)}]});
         }
-        else if(m.k==='fx'){ if(window.__lsB&&remote[rid]&&remote[rid].zone===curZone&&remote[rid].applied===curZone)
+        else if(m.k==='fx'){ if(window.__lsB&&remote[rid]&&remote[rid].applied===curZone)
           window.__lsB.handle({type:'fx',at:performance.now(),
             frame:{from:rid,at:performance.now(),fx:m.fx}}); }
         else if(m.k==='bye'){ delete remote[rid];
@@ -394,11 +384,11 @@
       setInterval(function(){
         var now=Date.now();
         for(var id in remote){
-          if(now-remote[id].at>6000){ delete remote[id];
+          if(now-remote[id].at>20000){ delete remote[id]; // 背景分頁 pose 會被節流，20 秒沒訊息才算離開
             if(window.__lsB)window.__lsB.handle({type:'left',id:id}); }
           // 同區重生/傳送時原作會 clear residents，橋接以為還顯示著就永遠
           // 不再 joined；每 6 秒強制重 joined 一次自我修復（已顯示者無副作用）
-          else if(remote[id].zone===curZone)applyRemote(id,now-(remote[id].joinedAt||0)>6000);
+          else applyRemote(id,now-(remote[id].joinedAt||0)>6000);
         }
       },2000);
     })();
