@@ -7878,3 +7878,25 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
   color:transparent!important;text-shadow:none;
   filter:drop-shadow(0 1px 1px rgba(0,0,0,.85));
   border:1px solid rgba(240,171,252,.55)}
+
+/* 喵喵深淵排行榜 ABCD（update_205）：最高關卡／等級／戰力／擊殺，前10＋自己名次 */
+.dgBottomNav{grid-template-columns:repeat(8,minmax(0,1fr))}
+.dgRankSign{background:linear-gradient(180deg,#8a5a34,#65401f);border:3px solid #4a2c14;border-radius:12px;color:#fff3d6;text-align:center;padding:10px 12px;margin-bottom:10px;box-shadow:0 4px 0 #4a2c14}
+.dgRankSign b{display:block;font-size:20px;line-height:1.25}
+.dgRankSign small{display:block;margin-top:2px;font-size:12px;color:#ffdfae;font-weight:800}
+.dgRankTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.dgRankTabs button{min-height:40px;padding:7px 2px;border:2px solid #5a3b2e;border-radius:10px;background:#2b1c14;color:#cbb99a;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap}
+.dgRankTabs button.on{background:linear-gradient(180deg,#ffb020,#e07b1f);border-color:#8a4a12;color:#fff8e6;box-shadow:0 3px 0 #8a4a12}
+.dgRankList{display:grid;gap:6px}
+.dgRankRow{display:flex;align-items:center;gap:10px;padding:7px 10px;border:2px solid #5a3b2e;border-radius:12px;background:linear-gradient(180deg,#3a281a,#2b1c14);color:#fff3d6}
+.dgRankRow.me{border-color:#ffb020;background:linear-gradient(180deg,#5a3a16,#3d2810);box-shadow:0 0 0 2px rgba(255,176,32,.35)}
+.dgRankRow.top1{border-color:#ffd24b}.dgRankRow.top2{border-color:#cfd3d8}.dgRankRow.top3{border-color:#e08a4c}
+.dgRankRk{flex:none;width:44px;text-align:center;font-size:16px;color:#ffd24b}
+.dgRankCat{flex:none;width:42px;height:42px;display:grid;place-items:center}
+.dgRankCat svg{width:40px;height:40px}
+.dgRankWho{flex:1;min-width:0;display:grid;gap:1px}
+.dgRankWho b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgRankWho small{font-size:11.5px;font-weight:800;color:#cbb99a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgRankVal{flex:none;font-size:16px;color:#ffd24b;white-space:nowrap}
+.dgRankGap{text-align:center;color:#cbb99a;font-weight:900;line-height:1}
+.dgRankRefresh{display:block;margin:12px auto 0}

@@ -851,6 +851,26 @@ const dungeonGame = {
       sponsorSkin.known=true;
       if(alive && loaded) renderSoft();
     }
+    // ===== 深淵排行榜 ABCD：最高關卡／等級／戰力／擊殺，前10＋自己名次（update_205）=====
+    // 進遊戲與每60秒上報精確戰力（含訓練＋稱號）與稱號；暱稱／貓伺服器從 members 讀。
+    // SQL 未部署時上報靜默失敗、排行榜頁顯示還沒開放，遊戲照常玩。
+    let rankTab="stage", rankData=null, rankErr="", rankLoading=false, rankSubmitAt=0;
+    async function submitRank(force){
+      if(!loaded || !ctx.rpc) return;
+      const now=Date.now(); if(!force && now-rankSubmitAt<60000) return; rankSubmitAt=now;
+      try{ const t=profileTitleOf(st);
+        await ctx.rpc("abyss_rank_submit",{p_title:t.n,p_title_c:t.c,
+          p_stage:st.maxStage||st.stage,p_lv:st.lv,p_power:statsOf(st).power,p_kills:st.kills|0});
+      }catch(e){}
+    }
+    async function loadRank(){
+      if(rankLoading) return; rankLoading=true; rankErr="";
+      try{ await submitRank(true); rankData=await ctx.rpc("abyss_rank"); }
+      catch(e){ rankData=null;
+        rankErr=/abyss_rank|function|schema|no_rpc/i.test(String(e&&e.message||e))
+          ? "排行榜還沒開放喔（更新 205）" : "讀不到排行榜，等等再試～"; }
+      rankLoading=false; if(alive && tab==="rank") render();
+    }
     const ownCap=()=>st.maxStage||st.stage; // 選關上限＝自己解鎖的最高關卡
     // ===== D 日系動漫音效（使用者選定劍 D 試聽風格，套用到全部武器與技能）=====
     // D 的配方：明亮高頻破風＋上揚「鏘」聲（sweep 5200→9200）＋亮金屬鳴響
@@ -3448,6 +3468,29 @@ const dungeonGame = {
               <small>${a.start}～${a.end} 關${on?"":"・打到 "+a.start+" 關解鎖"}</small></div>
               <em>${on?"已抵達":"🔒"}</em></div>`;}).join("")}</div>`:""}
         </div>`;
+      } else if(tab==="rank"){
+        const RANK_TABS=[["stage","🗼","最高關卡"],["lv","⭐","等級"],["power","⚔️","戰力"],["kills","👹","擊殺"]];
+        const board=rankData&&rankData[rankTab];
+        const valOf=x=> rankTab==="stage" ? x.stage+" 關" : rankTab==="lv" ? "Lv."+x.lv
+          : rankTab==="power" ? fmt(x.power) : fmt(x.kills)+" 隻";
+        const rowHtml=x=>`<div class="dgRankRow${x.me?" me":""}${x.rk<=3?" top"+x.rk:""}">
+            <b class="dgRankRk">${x.rk<=3?"👑":""}${x.rk}</b>
+            <span class="dgRankCat">${ctx.sprite(x.cat||"orange","happy")}</span>
+            <span class="dgRankWho"><b>${esc(x.name||"喵友")}${x.me?"（你）":""}</b>
+              ${x.title?`<small style="color:${/^#[0-9a-f]{6}$/i.test(x.title_c||"")?x.title_c:"#ffd24b"}">[${esc(x.title)}]</small>`:""}
+              <small>Lv.${x.lv}・最高 ${x.stage} 關</small></span>
+            <b class="dgRankVal">${valOf(x)}</b></div>`;
+        body=`<div class="dgRank">
+          <div class="dgRankSign"><b>🏆 深淵排行榜</b><small>${rankData?`共 ${rankData.total||0} 位冒險者・前 10 名`:"最高關卡・等級・戰力・擊殺"}</small></div>
+          <div class="dgRankTabs">${RANK_TABS.map(([k,ic,n])=>`<button data-ranktab="${k}" class="${rankTab===k?"on":""}">${ic} ${n}</button>`).join("")}</div>
+          ${rankLoading&&!rankData?`<p class="dgHint" style="text-align:center;padding:24px">讀取排行榜中…🏆</p>`
+            : rankErr?`<p class="dgHint" style="text-align:center;padding:24px">${esc(rankErr)}</p>`
+            : board?`<div class="dgRankList">${(board.top||[]).map(rowHtml).join("")||`<p class="dgHint" style="text-align:center;padding:24px">還沒有人上榜，快去打怪！</p>`}
+              ${board.mine&&!(board.top||[]).some(x=>x.me)?`<div class="dgRankGap">⋯</div>${rowHtml(board.mine)}`:""}</div>
+              <p class="dgHint">戰力含裝備、訓練與稱號加成；進深淵就會自動更新你的成績。</p>`
+            : `<p class="dgHint" style="text-align:center;padding:24px">讀取排行榜中…🏆</p>`}
+          <button class="dgWoodBtn dgRankRefresh" data-rankrefresh ${rankLoading?"disabled":""}>${rankLoading?"更新中…":"🔄 重新整理"}</button>
+        </div>`;
       } else if(tab==="more"){
         // 訓練階段：預設停在目前可練的最高階段，可用左右箭頭回看已解鎖階段
         let curStage=1; TRAIN_STAGES.forEach((sg,i)=>{ if(trainUnlocked(st,i+1)) curStage=i+1; });
@@ -3499,7 +3542,7 @@ const dungeonGame = {
           </div></div>
 `;
       }
-      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","戰鬥"],["equip","🎒","裝備"],["skin","🎨","外觀"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"]]
+      const nav=`<nav class="dgBottomNav">${[["battle","⚔️","戰鬥"],["equip","🎒","裝備"],["skin","🎨","外觀"],["summon","✨","召喚"],["dex","📖","圖鑑"],["task","📋","任務"],["more","👑","升級"],["rank","🏆","排行"]]
         .map(([k,ic,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}"><span>${ic}</span>${n}</button>`).join("")}</nav>`;
       el.innerHTML = tab==="battle"
         ? `<div class="dgWrap full">${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${nav}</div>`
@@ -3715,6 +3758,7 @@ const dungeonGame = {
         const now=Date.now(); if(now-lastTapAt<260) return; lastTapAt=now;
         doHit(true); });
       el.querySelectorAll("[data-tab]").forEach(b=>{b.dataset.dgBound="1";b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; dgUi("tap"); render();
+        if(tab==="rank") loadRank();
         if(tab==="battle"){ if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
           else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
           settle("tick"); } });}); // 切分頁等於關閉選關，延後的進關回狩獵頁才處理
@@ -3909,6 +3953,10 @@ const dungeonGame = {
           else dgUi("coin"); }
         else if(failMsg) ctx.toast(failMsg);
         render(); }));
+      el.querySelectorAll("[data-ranktab]").forEach(b=>b.addEventListener("click",()=>{
+        rankTab=b.dataset.ranktab; dgUi("tap"); render(); }));
+      el.querySelectorAll("[data-rankrefresh]").forEach(b=>b.addEventListener("click",()=>{
+        dgUi("tap"); loadRank(); }));
       el.querySelectorAll("[data-closetrainup]").forEach(b=>b.addEventListener("click",()=>{
         trainUpPopup=0; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-closesummon]").forEach(b=>b.addEventListener("click",()=>{
@@ -3965,6 +4013,7 @@ const dungeonGame = {
         loaded=true; render();
         if(questStale(rawState)) await mutate(()=>{},null,{soft:true}); // 任務進度快照先存進去，任務才讀得到進度
         await settle("enter");               // 進遊戲先結算離線收益（單人進度）
+        submitRank(true);                    // 上報排行榜成績（精確戰力＋稱號）
       })();
       every(()=>{ if(!loaded) return; if(tab==="battle") doHit(false); else bgBattleTick(); }, 850); // 其他介面持續戰鬥
       every(()=>{ if(tab==="battle") paintSkillCd(); }, 100);
@@ -3974,7 +4023,7 @@ const dungeonGame = {
           if(alive){ const sg=el.querySelector("#dgStage"); if(sg) sg.classList.remove("portalGo");
             const pa=el.querySelector(".dgPortalAnim"); if(pa) pa.remove(); refreshMobDom(); } }
         quotaWatchdog(); }, 1000); // 經驗金幣每秒即時更新 // CD 秒數即時跳 // 場景攻擊特效節奏（結算仍以伺服器/存檔為準）
-      every(()=>{ if(!document.hidden) settle("tick"); }, 15000);  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
+      every(()=>{ if(!document.hidden){ settle("tick"); submitRank(false); } }, 15000); // 排行榜每60秒內只上報一次  // 放置中每 15 秒結算一次，經驗條看得到在動（舊 45 秒像卡住）
       const vis=()=>{ if(document.hidden){ try{ localStorage.setItem(AWAY_KEY,String(Date.now())); }catch(e){} flushReal(); settle("hide"); } else { settle("show"); startWorldLoop(); } };
       document.addEventListener("visibilitychange",vis);
       later(()=>{},0);
