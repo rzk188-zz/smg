@@ -120,7 +120,7 @@ const enabled = !!(CLIENT_ID && CLIENT_SECRET && BOT_TOKEN && GUILD_ID);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-bot-token",
+  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-bot-token, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (o: unknown, status = 200) =>

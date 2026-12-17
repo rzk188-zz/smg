@@ -640,7 +640,7 @@ const App = (function(){
   // 首頁：稱號自己佔一整行（點一下可以放大看）；下面是「今日簽到」和「小魚乾」左右並排
 
   // ---------- Discord 等級同步（綁定後身分組跟著親密等級走）----------
-  let dcStatus = null, dcSyncT = 0, dcLastLv = null, dcLastTheme = null, dcLastFont = null, dcLastTtl = undefined;
+  let dcStatus = null, dcSyncT = 0, dcRetryN = 0, dcRetryTimer = 0, dcLastLv = null, dcLastTheme = null, dcLastFont = null, dcLastTtl = undefined;
   // 整體風格/字體是個人設定（localStorage mw_theme/mw_font）：同步時一併傳給後端存，/小窩 卡片以打指令者自己的設定渲染
   const DC_THEMES = ["cream","strawberry","mint","sky","lavender","honey","gameboy","night","mono"];
   const dcTheme = () => { const t = store.get("mw_theme") || "cream"; return DC_THEMES.includes(t) ? t : "cream"; };
@@ -677,9 +677,12 @@ const App = (function(){
     if(!st || st.error || !st.enabled){   // 不留白：顯示原因小字，點了清快取重抓 status
       const dcErr = st && st.error ? String(st.error).slice(0, 80) : "";
       box.innerHTML = `<button class="btn sub" id="bDcRetry" style="font-size:13px">${st && !st.error ? "🐾 等級同步尚未開放，點此重試" : `🐾 等級同步載入失敗${dcErr ? `（${esc(dcErr)}）` : ""}，點此重試`}</button>`;
-      box.querySelector("#bDcRetry").addEventListener("click", e=>{ e.target.disabled = true; e.target.textContent = "🐾 重新載入中…"; dcStatus = null; dcPaint(true); });
+      box.querySelector("#bDcRetry").addEventListener("click", e=>{ e.target.disabled = true; e.target.textContent = "🐾 重新載入中…"; dcRetryN = 0; dcStatus = null; dcPaint(true); });
+      if(dcRetryN < 3){ const wait = [5000, 15000, 30000][dcRetryN++]; clearTimeout(dcRetryTimer);
+        dcRetryTimer = setTimeout(()=>{ if(box.isConnected && (!dcStatus || dcStatus.error)){ dcStatus = null; dcPaint(true); } }, wait); }
       return;
     }
+    dcRetryN = 0;
     if(st.linked){
       box.innerHTML = `<div class="k">✅ 已綁定 Discord：<b>${esc(st.discord_name || "")}</b>，身分組會跟著親密等級自動換（現在 Lv${st.level}）。</div><button class="btn sub" id="bDcSync">🔄 馬上同步一次</button> <button class="btn sub" id="bDcUnlink">解除綁定</button>`;
       box.querySelector("#bDcSync").addEventListener("click", async e=>{ e.target.disabled = true;

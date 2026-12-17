@@ -177,31 +177,40 @@
     // 移除同小窩成員（update_119）：小窩和紀錄留著，只有對方被移出
     B.removeMember = (uid) => rpcOrThrow("remove_member", { p_uid: uid });
     // Discord 等級同步（Edge Function discord）：status/link/sync/unlink
+    // 不用 sb.functions.invoke：它會帶 x-client-info 標頭，discord 函式 CORS 沒允許這個標頭，
+    // 安卓 Chrome 預檢直接擋下（Failed to send a request to the Edge Function），iOS 快取舊版才沒事。
+    // 改自己 fetch 只帶函式允許的標頭（content-type/apikey/authorization），不用重新部署函式就好。
     B.discord = async (action, payload) => {
-      const call = () => sb.functions.invoke("discord", { body: Object.assign({ action }, payload || {}) });
-      let { data, error } = await call();
-      if (error) {
-        // 錯誤代碼要帶出來（函式回 {error}、閘道回 {code,message}），畫面才看得出原因
-        const parse = async (err) => {
-          let msg = err.message || "discord_failed", status = 0;
-          try { status = err.context && err.context.status || 0;
-            const j = await err.context.clone().json();
-            if (j && (j.error || j.message || j.code)) msg = String(j.error || j.message || j.code);
-          } catch (e) {}
-          return { msg, status };
-        };
-        let { msg, status } = await parse(error);
-        // session 過期（401/unauthorized/Invalid JWT）：先 refresh 再重試一次
-        if (status === 401 || /unauthorized|invalid jwt|jwt expired/i.test(msg)) {
-          try { const { error: rErr } = await sb.auth.refreshSession();
-            if (!rErr) { ({ data, error } = await call());
-              if (!error) return data;
-              ({ msg, status } = await parse(error)); }
-          } catch (e) {}
+      const base = (cfg.API_URL || cfg.SUPABASE_URL || "").replace(/\/$/, "");
+      const call = async () => {
+        let token = "";
+        try { const { data } = await sb.auth.getSession(); token = (data && data.session && data.session.access_token) || ""; } catch (e) {}
+        const res = await fetch(base + "/functions/v1/discord", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_ANON_KEY, Authorization: "Bearer " + (token || cfg.SUPABASE_ANON_KEY) },
+          body: JSON.stringify(Object.assign({ action }, payload || {})),
+        });
+        let j = null; try { j = await res.json(); } catch (e) {}
+        return { ok: res.ok, status: res.status, j };
+      };
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {   // 網路抖動自動重試（0.8s/2s），不要一次失敗就卡在載入失敗
+        if (i) await new Promise(r => setTimeout(r, i === 1 ? 800 : 2000));
+        try {
+          let r = await call();
+          if (r.status === 401) {   // session 過期：refresh 後再試一次
+            try { const { error: rErr } = await sb.auth.refreshSession(); if (!rErr) r = await call(); } catch (e) {}
+          }
+          if (r.ok) return r.j;
+          const msg = (r.j && (r.j.error || r.j.message || r.j.code)) || "discord_failed";
+          if (r.status < 500) throw new Error(`${msg} (${r.status})`);   // 4xx 是確定錯誤，不重試
+          lastErr = new Error(`${msg} (${r.status})`);
+        } catch (e) {
+          if (e && /\(4\d\d\)$/.test(e.message || "")) throw e;
+          lastErr = e;   // Failed to fetch 等網路錯誤：下一輪重試
         }
-        throw new Error(status ? `${msg} (${status})` : msg);
       }
-      return data;
+      throw lastErr || new Error("discord_failed");
     };
     // 家人模式：自己離開這個家（其他人的資料留著）
     B.leaveNest = async () => {
