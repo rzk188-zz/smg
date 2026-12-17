@@ -98,7 +98,7 @@ App.registerGame({
           return hn2 ? { name: hn2, level: 1, hero: null } : null; };
         // 天梯同步：取名/進大廳/存檔上傳就上榜（以前只在進世界 pose 才上傳，
         // 只在大廳取名的人後台永遠「未上天梯」）；名字用角色名不用小窩暱稱。
-        let lastLadderSig = "", lastLadderAt = 0, liveStats = null, ladderSeedTried = false;
+        let lastLadderSig = "", lastLadderAt = 0, liveStats = null, ladderSeedTried = false, charNameCache = "";
         try { liveStats = JSON.parse(localStorage.getItem("meow-ls-figure") || "null"); } catch(e){}
         // 存檔統計（時間/擊殺/死亡）：the-lost-storm.*.save.v1 的 tally/kills
         const saveStats = keys => { let best = null;
@@ -156,6 +156,7 @@ App.registerGame({
         const syncLadder = (keys, level, hero, stats) => { try {
           keys = keys || collectSave();
           const ci = charInfo(keys); if(!ci) return;
+          charNameCache = String(ci.name).slice(0, 32);
           if(stats){ const prev = liveStats || {};
             // DPS/生命只在進世界 pose 才算得出來；算出 0（或大廳同步沒帶 stats）
             // 絕不能蓋掉上次的真實值，不然天梯傷害/生命會被覆寫成 0
@@ -275,7 +276,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=941${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=942${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -311,14 +312,25 @@ App.registerGame({
         // （更新 197）廣播給所有小窩的人，同區域看得到彼此一起打怪（怪物各自模擬）。
         // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。
         // 兩條頻道可能同時收到同一則，用 seq 去重；名字隨封包帶（跨小窩查不到暱稱）。
-        let worldOk = false, seq = 0;
+        let worldOk = false, seq = 0, lastNestPoseAt = 0;
+        // 每台裝置一個 session id：同帳號開手機＋電腦時，舊版用 uid 判斷
+        // 「自己」把另一台過濾掉，永遠看不到對方；seq 也會撞號被去重吃掉。
+        const sid = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
         const seen = new Map();
         const sendBc = p => { try {
-          const o = Object.assign({ from: ctx.me.uid, name: ctx.me.name || "喵友", seq: ++seq }, p);
+          const o = Object.assign({ from: ctx.me.uid, sid,
+            name: (p.k === "pose" && charNameCache) || ctx.me.name || "喵友", seq: ++seq }, p);
           const B = ctx.backend;
-          if(worldOk && B && B.lsWorldSend) B.lsWorldSend(o);
-          else if(B && B.bcast) B.bcast(o);
-          else ctx.broadcast(o);
+          // 兩條頻道都送（收端用 sid+seq 去重）：以前二選一，一台連上全站
+          // 頻道、另一台退回小窩頻道時，座標送到不同頻道互相看不到。
+          // 全站頻道送完整 10Hz；小窩頻道當備援，pose 每秒送一次就夠顯示。
+          if(B && B.lsWorldSend) B.lsWorldSend(o);
+          const now = Date.now();
+          if(!worldOk || p.k !== "pose" || now - lastNestPoseAt >= 1000){
+            if(p.k === "pose") lastNestPoseAt = now;
+            if(B && B.bcast) B.bcast(o);
+            else ctx.broadcast(o);
+          }
         } catch(e){} };
         // 效能：pose 每 100ms 來一次，天梯同步（掃存檔＋解析）最多 4 秒一次，
         // 等級變了立刻同步；座標廣播不受影響照常 10Hz。
@@ -334,7 +346,7 @@ App.registerGame({
           if(m.k === "auth"){ handleAuth(m); return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
-              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act }); }
+              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
@@ -378,8 +390,9 @@ App.registerGame({
         };
         addEventListener("message", onMsg);
         const recv = p => {
-          if(!p || p.g !== "ls" || p.from === ctx.me.uid) return;
-          if(p.seq != null){ const key = p.from + ":" + p.seq;
+          if(!p || p.g !== "ls") return;
+          if(p.sid ? p.sid === sid : p.from === ctx.me.uid) return; // 只濾自己這台，同帳號另一台要看得到
+          if(p.seq != null){ const key = (p.sid || p.from) + ":" + p.seq;
             if(seen.has(key)) return; seen.set(key, Date.now());
             if(seen.size > 400){ const cut = Date.now() - 30000;
               for(const [k, t] of seen) if(t < cut) seen.delete(k); } }

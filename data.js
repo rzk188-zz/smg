@@ -454,7 +454,7 @@
     B.lsWorldConnect = (h, onStatus) => {
       B._lsH = h; B._lsSt = onStatus; let tries = 0, dead = false;
       const go = async () => {
-        if (dead) return;
+        if (dead || B._lswch) return;
         try { const { data } = await sb.auth.getSession(); if (data && data.session) sb.realtime.setAuth(data.session.access_token); } catch (e) {}
         if (dead) return;
         const ch = sb.channel("loststorm-world", { config: { private: true } });
@@ -466,13 +466,16 @@
           if (st !== "CHANNEL_ERROR" && st !== "TIMED_OUT" && st !== "CLOSED") return;
           if (B._lsSt) B._lsSt(false);
           B._lswch = null; try { sb.removeChannel(ch); } catch (e) {}
-          if (!ok && ++tries > 3) return;
-          setTimeout(go, Math.min(60000, 2000 * Math.pow(2, tries)));
+          // 不放棄重連：冷啟動/憑證刷新時前幾次可能失敗，以前試 3 次就停，
+          // 之後整場都看不到其他玩家。退避重試到連上為止（最多 30 秒一次）。
+          tries++;
+          setTimeout(go, Math.min(30000, 2000 * Math.pow(2, Math.min(tries, 4))));
         });
         B._lswch = ch;
       };
+      B._lsGo = go;
       go();
-      return () => { dead = true; B._lsH = null; B._lsSt = null;
+      return () => { dead = true; B._lsH = null; B._lsSt = null; B._lsGo = null;
         if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} } };
     };
     B.lsWorldSend = (payload) => { try { if (B._lswch) B._lswch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
@@ -798,9 +801,10 @@
       B._gen = (B._gen || 0) + 1; clearTimeout(B._rtRetry);
       if (B._ch) { const c = B._ch; B._ch = null; try { sb.removeChannel(c); } catch (e) {} }
       if (B._lch && B._lch !== 1) { const c = B._lch; B._lch = null; try { sb.removeChannel(c); } catch (e) {} }
+      if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} }
       B._slept = true;
     };
-    B.wake = () => { if (!B._slept) return false; B._slept = false; if (B.coupleId) B.connect(); if (B._lobH && !B._lch) B.lobbyConnect(B._lobH); return true; };
+    B.wake = () => { if (!B._slept) return false; B._slept = false; if (B.coupleId) B.connect(); if (B._lobH && !B._lch) B.lobbyConnect(B._lobH); if (B._lsH && !B._lswch && B._lsGo) B._lsGo(); return true; };
     // 登入憑證更新時，即時頻道也要換新的（不然大約一小時後私人頻道會被斷掉）
     try { sb.auth.onAuthStateChange((ev, session) => { if (session) saveRt(session); if (session && (ev === "TOKEN_REFRESHED" || ev === "SIGNED_IN")) { try { sb.realtime.setAuth(session.access_token); } catch (e) {} } }); } catch (e) {}
     return B;
