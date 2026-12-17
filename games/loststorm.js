@@ -33,81 +33,25 @@ App.registerGame({
       <button class="btn" id="lsGo" style="width:100%">進入暗黑錄</button>
       <p class="muted" style="text-align:center;font-size:12px">The Lost Storm（MIT），credit 見遊戲內說明</p>
     </div>`;
-    let pwOk = false, authDone = false;
-    // 信箱帳號（更新 198）：獨立註冊，跟小窩分開；小窩不見遊戲資料還在。
-    function authGate(){
-      const B = ctx.backend;
-      const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid #4a5578;background:#232a42;color:#fff;caret-color:#fff;font-size:16px;box-sizing:border-box;margin-top:8px';
-      const show = (mode, msg) => {
-        el.innerHTML = `<style>
-          #lsEm,#lsApw{background:#232a42!important;color:#fff!important;-webkit-text-fill-color:#fff;caret-color:#fff}
-          #lsEm::placeholder,#lsApw::placeholder{color:#9aa7c7;opacity:1}
-          #lsEm:-webkit-autofill,#lsApw:-webkit-autofill{-webkit-text-fill-color:#fff;caret-color:#fff;
-            -webkit-box-shadow:0 0 0 1000px #232a42 inset;box-shadow:0 0 0 1000px #232a42 inset;
-            transition:background-color 9999s ease-in-out 0s}
-        </style><div class="box skLobby">
-          <div style="text-align:center;font-size:44px">⚔️</div>
-          <h2 style="text-align:center;margin:4px 0">喵喵暗黑錄帳號</h2>
-          <p class="muted" style="text-align:center">${mode === "reset" ? "設定新密碼" :
-            "用信箱或 Google 註冊，存檔跟天梯綁這個帳號<br>換手機、小窩不見，資料都還在"}</p>
-          ${mode === "reset" ? "" : `<input id="lsEm" type="email" placeholder="信箱" autocomplete="email" style="${inp}">`}
-          <input id="lsApw" type="password" placeholder="${mode === "reset" ? "新密碼（至少 6 碼）" : "密碼（至少 6 碼）"}" autocomplete="${mode === "up" ? "new-password" : "current-password"}" style="${inp}">
-          <div id="lsAErr" style="color:#d33;min-height:20px;text-align:center">${msg || ""}</div>
-          <button class="btn" id="lsAMain" style="width:100%">${mode === "up" ? "註冊" : mode === "reset" ? "改好密碼，進遊戲" : "登入"}</button>
-          ${mode === "reset" ? "" : `<button class="btn sub" id="lsASwitch" style="width:100%;margin-top:8px">${mode === "up" ? "已經有帳號了，登入" : "還沒註冊，建立帳號"}</button>
-          <button class="btn sub" id="lsAForgot" style="width:100%;margin-top:8px">忘記密碼</button>
-          <button class="btn sub" id="lsAGoogle" style="width:100%;margin-top:8px"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>用 Google 註冊／登入</button>
-          <button class="btn sub" id="lsAGuest" style="width:100%;margin-top:8px">先用訪客玩（存檔綁小窩）</button>`}
-        </div>`;
-        const err = t => { el.querySelector("#lsAErr").textContent = t; };
-        const proceed = () => { authDone = true; go(); };
-        el.querySelector("#lsAMain").onclick = async () => {
-          const pw = el.querySelector("#lsApw").value;
-          if(pw.length < 6){ err("密碼至少 6 碼喔"); return; }
-          try {
-            if(mode === "reset"){ await B.lsUpdatePassword(pw); proceed(); return; }
-            const em = el.querySelector("#lsEm").value.trim();
-            if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err("信箱格式不對喔"); return; }
-            if(mode === "up"){ const r = await B.lsSignUp(em, pw);
-              if(!r.session){ show("in", ""); err("註冊好了！去信箱點驗證連結，再回來登入 📧"); return; } }
-            else await B.lsSignIn(em, pw);
-            proceed();
-          } catch(e){ const m = String(e.message || e);
-            err(/already registered|already exists/i.test(m) ? "這個信箱註冊過了，直接登入吧" :
-              /invalid login/i.test(m) ? "信箱或密碼不對，或還沒點驗證信" :
-              /rate limit|too many/i.test(m) ? "寄信太頻繁，等一下再試" : "失敗：" + m); }
-        };
-        const sw = el.querySelector("#lsASwitch");
-        if(sw) sw.onclick = () => show(mode === "up" ? "in" : "up");
-        const fg = el.querySelector("#lsAForgot");
-        if(fg) fg.onclick = async () => {
-          const em = el.querySelector("#lsEm").value.trim();
-          if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err("先填信箱，再按忘記密碼"); return; }
-          try { await B.lsResetPassword(em); err("重設信寄出了，去信箱點連結 📧"); }
-          catch(e){ err("寄信失敗：" + (e.message || e)); }
-        };
-        const gg = el.querySelector("#lsAGoogle");
-        if(gg) gg.onclick = async () => {
-          try { await B.lsGoogleLogin(); }
-          catch(e){ const m = String(e.message || e);
-            err(/google_not_enabled/.test(m) ? "Google 登入還沒開啟（負責人設定中），先用信箱或訪客玩喔" : "Google 登入失敗：" + m); }
-        };
-        const gu = el.querySelector("#lsAGuest");
-        if(gu) gu.onclick = proceed;
-      };
-      (async () => {
-        if(!B || !B.lsAuthSession){ authDone = true; go(); return; }
-        const r = await B.lsAuthSession().catch(() => ({ user: null }));
-        if(r.recovery && r.user) show("reset");
-        else if(r.user){ authDone = true; go(); }
-        else show("in", r.error ? "Google 登入沒成功：" + r.error : "");
-      })();
-    }
+    let pwOk = false, authChecked = false, authRecovery = false, authError = "";
+    // 帳號改放大廳（2026-12-17）：密碼後直接進大廳，不再被帳號頁擋住；
+    // 未登入先訪客玩（存檔綁小窩），大廳帳號列可註冊/登入（信箱/Google），
+    // 已登入顯示帳號＋登出。登入/登出後重跑 go() 重載遊戲，同步該帳號雲端存檔。
+    const esc = t => String(t || "").replace(/[&<>"']/g, c =>
+      ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    const GOOGLE_SVG = `<svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
     const go = async () => {
       const v = pwOk ? "" : el.querySelector("#lsPw").value;
       if(pwOk || await sha256(v) === LOCK_HASH){
         pwOk = true;
-        if(!authDone){ authGate(); return; }
+        if(!authChecked){ authChecked = true;
+          const B0 = ctx.backend;
+          if(B0 && B0.lsAuthSession){ const r = await B0.lsAuthSession().catch(() => ({ user: null }));
+            authRecovery = !!(r.recovery && r.user);
+            if(r.error) authError = "Google 登入沒成功：" + r.error; } }
+        if(saveCleanup){ saveCleanup(); saveCleanup = null; }
+        if(mpCleanup){ mpCleanup(); mpCleanup = null; }
+        if(kbCleanup){ kbCleanup(); kbCleanup = null; }
         try{ ctx.SFX.select(); }catch(e){}
         // 電腦版桌機介面：原作以 pointer:coarse 判觸控，觸控螢幕電腦會被判成手機版
         // （血魔球在左上、技能欄沒按鍵標籤、沒聊天欄）。大螢幕或細指標強制 touch=0
@@ -194,7 +138,7 @@ App.registerGame({
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=912${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=918${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -222,7 +166,7 @@ App.registerGame({
         // （更新 197）廣播給所有小窩的人，同區域看得到彼此一起打怪（怪物各自模擬）。
         // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。
         // 兩條頻道可能同時收到同一則，用 seq 去重；名字隨封包帶（跨小窩查不到暱稱）。
-        let worldOk = false, seq = 0;
+        let worldOk = false, seq = 0, acctBar = null;
         const seen = new Map();
         const sendBc = p => { try {
           const o = Object.assign({ from: ctx.me.uid, name: ctx.me.name || "喵友", seq: ++seq }, p);
@@ -245,6 +189,7 @@ App.registerGame({
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
+          if(m.k === "screen"){ if(acctBar) acctBar.style.display = m.lobby ? "flex" : "none"; return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act }); }
@@ -286,6 +231,104 @@ App.registerGame({
         saveStatusEl.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;padding:3px 10px;" +
           "border-radius:999px;background:rgba(10,8,20,.55);color:#cfc4e8;font-size:11px;pointer-events:none";
         wrap.appendChild(saveStatusEl);
+        saveStatusEl.style.top = "46px";
+        // 大廳帳號列：只在大廳/標題顯示（iframe 回報 screen），進遊戲自動隱藏
+        acctBar = document.createElement("div");
+        acctBar.style.cssText = "position:absolute;left:8px;top:8px;z-index:6;display:flex;align-items:center;gap:8px;" +
+          "max-width:min(92vw,460px);padding:5px 6px 5px 12px;border-radius:999px;background:rgba(10,8,20,.68);" +
+          "border:1px solid rgba(255,255,255,.18);color:#e8e2f5;font-size:12px;backdrop-filter:blur(4px)";
+        const acctBtnCss = "border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;" +
+          "border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;white-space:nowrap";
+        const renderAcct = () => {
+          const B = ctx.backend, em = B && B.lsEmail;
+          acctBar.innerHTML = em
+            ? `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${esc(em)}</span>` +
+              `<button id="lsLogout" style="${acctBtnCss}">登出帳號</button>`
+            : `<span style="white-space:nowrap">👤 訪客（存檔綁小窩）</span>` +
+              `<button id="lsLoginOpen" style="${acctBtnCss}">註冊／登入</button>`;
+          const lo = acctBar.querySelector("#lsLogout");
+          if(lo) lo.onclick = async () => {
+            if(!confirm("登出暗黑錄帳號？存檔已上雲端，下次登入接回。")) return;
+            await uploadSave(true); // 先把目前進度存進這個帳號
+            try { await ctx.backend.lsSignOut(); } catch(e){}
+            authRecovery = false; go(); // 重載大廳，改訪客（存檔綁小窩）
+          };
+          const li = acctBar.querySelector("#lsLoginOpen");
+          if(li) li.onclick = () => showAuthPanel("in");
+        };
+        const showAuthPanel = (mode, msg) => {
+          const B = ctx.backend;
+          let ov = wrap.querySelector("#lsAuthOv");
+          if(ov) ov.remove();
+          ov = document.createElement("div"); ov.id = "lsAuthOv";
+          ov.style.cssText = "position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;" +
+            "background:rgba(4,6,10,.72);padding:16px;box-sizing:border-box";
+          const inp = "width:100%;padding:12px;border-radius:12px;border:1px solid #4a5578;background:#232a42;" +
+            "color:#fff;caret-color:#fff;font-size:16px;box-sizing:border-box;margin-top:8px";
+          ov.innerHTML = `<style>
+            #lsEm,#lsApw{background:#232a42!important;color:#fff!important;-webkit-text-fill-color:#fff;caret-color:#fff}
+            #lsEm::placeholder,#lsApw::placeholder{color:#9aa7c7;opacity:1}
+            #lsEm:-webkit-autofill,#lsApw:-webkit-autofill{-webkit-text-fill-color:#fff;caret-color:#fff;
+              -webkit-box-shadow:0 0 0 1000px #232a42 inset;box-shadow:0 0 0 1000px #232a42 inset;
+              transition:background-color 9999s ease-in-out 0s}
+          </style><div style="width:min(92vw,380px);background:#171d30;border:1px solid #39436a;border-radius:18px;padding:20px;color:#e8e2f5;box-sizing:border-box">
+            <div style="text-align:center;font-size:36px">⚔️</div>
+            <h3 style="text-align:center;margin:4px 0">喵喵暗黑錄帳號</h3>
+            <p style="text-align:center;color:#9aa7c7;font-size:13px;margin:4px 0">${mode === "reset" ? "設定新密碼" :
+              "用信箱或 Google 註冊，存檔跟天梯綁這個帳號<br>換手機、小窩不見，資料都還在"}</p>
+            ${mode === "reset" ? "" : `<input id="lsEm" type="email" placeholder="信箱" autocomplete="email" style="${inp}">`}
+            <input id="lsApw" type="password" placeholder="${mode === "reset" ? "新密碼（至少 6 碼）" : "密碼（至少 6 碼）"}" autocomplete="${mode === "up" ? "new-password" : "current-password"}" style="${inp}">
+            <div id="lsAErr" style="color:#ff8a8a;min-height:20px;text-align:center;font-size:13px">${esc(msg || "")}</div>
+            <button class="btn" id="lsAMain" style="width:100%">${mode === "up" ? "註冊" : mode === "reset" ? "改好密碼" : "登入"}</button>
+            ${mode === "reset" ? "" : `<button class="btn sub" id="lsASwitch" style="width:100%;margin-top:8px">${mode === "up" ? "已經有帳號了，登入" : "還沒註冊，建立帳號"}</button>
+            <button class="btn sub" id="lsAForgot" style="width:100%;margin-top:8px">忘記密碼</button>
+            <button class="btn sub" id="lsAGoogle" style="width:100%;margin-top:8px">${GOOGLE_SVG}用 Google 註冊／登入</button>`}
+            <button class="btn sub" id="lsAClose" style="width:100%;margin-top:8px">先訪客玩，關閉</button>
+          </div>`;
+          wrap.appendChild(ov);
+          const err = t => { ov.querySelector("#lsAErr").textContent = t; };
+          ov.querySelector("#lsAClose").onclick = () => { ov.remove(); focusGame(); };
+          ov.addEventListener("pointerdown", e => { if(e.target === ov){ ov.remove(); focusGame(); } });
+          ov.querySelector("#lsAMain").onclick = async () => {
+            const pw = ov.querySelector("#lsApw").value;
+            if(pw.length < 6){ err("密碼至少 6 碼喔"); return; }
+            try {
+              if(mode === "reset"){ await B.lsUpdatePassword(pw); authRecovery = false; ov.remove(); renderAcct(); return; }
+              const em = ov.querySelector("#lsEm").value.trim();
+              if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err("信箱格式不對喔"); return; }
+              await uploadSave(true); // 訪客進度先存好，登入後自動遷移
+              if(mode === "up"){ const r = await B.lsSignUp(em, pw);
+                if(!r.session){ showAuthPanel("in"); ov.querySelector("#lsAErr") &&
+                  (wrap.querySelector("#lsAErr").textContent = "註冊好了！去信箱點驗證連結，再回來登入 📧"); return; } }
+              else await B.lsSignIn(em, pw);
+              go(); // 重載大廳，同步這個帳號的雲端存檔
+            } catch(e){ const m = String(e.message || e);
+              err(/already registered|already exists/i.test(m) ? "這個信箱註冊過了，直接登入吧" :
+                /invalid login/i.test(m) ? "信箱或密碼不對，或還沒點驗證信" :
+                /rate limit|too many/i.test(m) ? "寄信太頻繁，等一下再試" : "失敗：" + m); }
+          };
+          const sw = ov.querySelector("#lsASwitch");
+          if(sw) sw.onclick = () => showAuthPanel(mode === "up" ? "in" : "up");
+          const fg = ov.querySelector("#lsAForgot");
+          if(fg) fg.onclick = async () => {
+            const em = ov.querySelector("#lsEm").value.trim();
+            if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err("先填信箱，再按忘記密碼"); return; }
+            try { await B.lsResetPassword(em); err("重設信寄出了，去信箱點連結 📧"); }
+            catch(e){ err("寄信失敗：" + (e.message || e)); }
+          };
+          const gg = ov.querySelector("#lsAGoogle");
+          if(gg) gg.onclick = async () => {
+            try { await uploadSave(true); await B.lsGoogleLogin(); }
+            catch(e){ const m = String(e.message || e);
+              err(/google_not_enabled/.test(m) ? "Google 登入還沒開啟（負責人設定中），先用信箱或訪客玩喔" : "Google 登入失敗：" + m); }
+          };
+          const first = ov.querySelector("#lsEm") || ov.querySelector("#lsApw");
+          if(first) setTimeout(() => first.focus(), 50);
+        };
+        renderAcct();
+        wrap.appendChild(acctBar);
+        if(authRecovery) showAuthPanel("reset");
+        else if(authError){ showAuthPanel("in", authError); authError = ""; }
         const saveTimer = setInterval(() => uploadSave(false), 5000);
         const onHide = () => { if(document.visibilityState === "hidden") uploadSave(true); };
         const onPageHide = () => uploadSave(true);

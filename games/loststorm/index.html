@@ -259,6 +259,13 @@
           if(window.__lsB)window.__lsB.handle({type:'left',id:m.from}); }
         else if(m.k==='hello'){ lastSent=0; lastKey=''; }
       });
+      // 大廳狀態回報父層：標題/大廳顯示帳號列（註冊登入/登出），進遊戲隱藏
+      var lastLobby=null;
+      setInterval(function(){
+        var t=document.getElementById('title'), l=document.getElementById('lobby');
+        var lobby=!!((t&&!t.classList.contains('gone'))||(l&&l.classList.contains('shown')));
+        if(lobby!==lastLobby){ lastLobby=lobby; post({k:'screen',lobby:lobby}); }
+      },400);
       setInterval(function(){
         var now=Date.now();
         for(var id in remote){
