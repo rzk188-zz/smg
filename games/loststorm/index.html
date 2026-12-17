@@ -152,12 +152,12 @@
       }
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=908',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=909',init);
         var m=url.match(/\/games\/loststorm\/sounds\/cc0\/([a-z0-9_]+)\.mp3/);
         if(!m)return origFetch(input,init);
         var name=m[1];
         if(!cache[name]){
-          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=908')
+          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=909')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
         }
@@ -168,24 +168,34 @@
     })();
     </script>
     <script>
-    // 小窩雙人同屏橋：原作遠端玩家系統（residents）本來只在藏身處、靠官方伺服器餵
+    // 全站同世界橋：原作遠端玩家系統（residents）本來只在藏身處、靠官方伺服器餵
     // present/joined/moves/fx 事件。我們改用小窩 Supabase 即時廣播（父層轉發）：
     // 本地座標/外觀/技能 fx 送出，對方事件餵回 residents.handle，任何區域都看得到對方、
     // 一起打怪（怪物各自模擬，不同步血量）。bundle patch 見下方 loader。
     (function(){
-      var curZone=null,lastSent=0,lastKey='',remote={};
+      var curZone=null,lastSent=0,lastKey='',remote={},myX=0,myZ=0;
+      // 全站同世界：同區人多時只顯示最近的 20 人，避免手機卡頓
+      function near20(){
+        var ids=Object.keys(remote).filter(function(id){return remote[id].zone===curZone;});
+        ids.sort(function(a,b){
+          var ra=remote[a],rb=remote[b];
+          return ((ra.x-myX)*(ra.x-myX)+(ra.z-myZ)*(ra.z-myZ))-
+                 ((rb.x-myX)*(rb.x-myX)+(rb.z-myZ)*(rb.z-myZ));});
+        var keep={}; ids.slice(0,20).forEach(function(id){keep[id]=1;}); return keep;
+      }
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
       function applyRemote(id){
         var r=remote[id]; if(!r||!window.__lsB)return;
-        if(r.zone!==curZone){ window.__lsB.handle({type:'left',id:id}); r.applied=null; return; }
+        if(r.zone!==curZone||!near20()[id]){ if(r.applied){window.__lsB.handle({type:'left',id:id}); r.applied=null;} return; }
+        if(r.applied===curZone)return; // 已顯示且還在最近 20 人內，不重複 joined
         if(r.app&&r.hero)window.__lsApp[r.hero]=r.app;
         window.__lsB.handle({type:'joined',player:{id:id,name:r.name||'喵友',hero:r.hero||null,
           worn:r.worn||{},x:r.x,z:r.z,facing:r.facing,act:r.act||undefined}});
         r.applied=curZone;
       }
       window.__lsPose=function(v,world){
-        if(!v)return;
+        if(!v)return; myX=v.x; myZ=v.z;
         if(v.zone!==curZone){ curZone=v.zone;
           // 切區時 residents 會被 clear，稍等再把同區對方重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
@@ -209,11 +219,11 @@
           remote[m.from]=Object.assign({},prev,m,{at:Date.now()});
           if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||
              JSON.stringify(prev.worn||{})!==JSON.stringify(m.worn||{}))applyRemote(m.from);
-          else if(window.__lsB&&m.zone===curZone)
+          else if(window.__lsB&&m.zone===curZone&&remote[m.from].applied===curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
               moves:[{id:m.from,x:m.x,z:m.z,facing:m.facing,act:m.act||undefined}]});
         }
-        else if(m.k==='fx'){ if(window.__lsB&&remote[m.from]&&remote[m.from].zone===curZone)
+        else if(m.k==='fx'){ if(window.__lsB&&remote[m.from]&&remote[m.from].zone===curZone&&remote[m.from].applied===curZone)
           window.__lsB.handle({type:'fx',at:performance.now(),
             frame:{from:m.from,at:performance.now(),fx:m.fx}}); }
         else if(m.k==='bye'){ delete remote[m.from];
@@ -225,14 +235,14 @@
         for(var id in remote){
           if(now-remote[id].at>6000){ delete remote[id];
             if(window.__lsB)window.__lsB.handle({type:'left',id:id}); }
-          else if(remote[id].zone===curZone&&remote[id].applied!==curZone)applyRemote(id);
+          else if(remote[id].zone===curZone)applyRemote(id);
         }
       },2000);
     })();
     </script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=908').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
   .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
@@ -244,7 +254,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 看不到捏臉（外貌/體型/髮型/鬍鬚/膚色髮色瞳色）。關掉後新玩家流程：標題→取名→大廳自訂角色→進入風暴；
   // 舊存檔本來就走大廳「繼續」，不受影響、不重置。
   .split("quickStart:!0").join("quickStart:!1")
-  // 小窩雙人同屏：露出 residents（遠端玩家渲染）給橋接 script 餵事件；
+  // 全站同世界：露出 residents（遠端玩家渲染）給橋接 script 餵事件；
   // 本地座標 hook（live.update 本來只送官方伺服器，portal 版無伺服器）；
   // 技能 fx 原本只在藏身處產生/合併，改任何區域都產生並合併進特效世界。
   .split("x=H8e(e=>n.live.party(e),e=>b.handle(e))")
@@ -261,7 +271,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("function qnt(e,t,n){let r=Vl(e,t),i=Zl(e,r,Xl(e,r,window.__lsApp&&window.__lsApp[t]),Ul(n))")
 ],{type:'text/javascript'})));
 </script>
-    <link rel="stylesheet" href="./assets/play.css?v=908">
+    <link rel="stylesheet" href="./assets/play.css?v=909">
     <style>
       /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
       .title-sub .title-line { font-size: 0; letter-spacing: 0; }

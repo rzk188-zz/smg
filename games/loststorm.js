@@ -8,7 +8,7 @@ const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0b
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 let kbCleanup = null; // 鍵盤轉發清理（unmount 時移除，避免離開遊戲還攔鍵）
-let mpCleanup = null; // 雙人同屏橋清理（unmount 時移除監聽並通知對方離開）
+let mpCleanup = null; // 全站同世界橋清理（unmount 時移除監聽並通知對方離開）
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect width="64" height="64" rx="10" fill="#141021"/>
   <path d="M36 6 L18 36 h11 L26 58 L48 26 H36 Z" fill="#ffd166" stroke="#8a5a00" stroke-width="2" stroke-linejoin="round"/>
@@ -42,7 +42,7 @@ App.registerGame({
         // 血球左下魔球右下、聊天欄）＋ desktop 畫質；手機（短邊 ≤500）不帶參數維持觸控版。
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=908${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=909${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -66,31 +66,103 @@ App.registerGame({
         document.addEventListener("keyup", fwd, true);
         if(kbCleanup) kbCleanup();
         kbCleanup = () => { document.removeEventListener("keydown", fwd, true); document.removeEventListener("keyup", fwd, true); };
-        // 小窩雙人同屏：iframe 橋送出本地座標/外觀/技能 fx，經小窩 Supabase 即時廣播
-        // （同小窩頻道，不指定 to，家人模式全員都收得到）給對方，對方事件轉回 iframe
-        // 餵原作 residents 渲染。同區看得到對方角色一起打怪，怪物各自模擬。
+        // 全站同世界：iframe 橋送出本地座標/外觀/技能 fx，經全站頻道 loststorm-world
+        // （更新 197）廣播給所有小窩的人，同區域看得到彼此一起打怪（怪物各自模擬）。
+        // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。
+        // 兩條頻道可能同時收到同一則，用 seq 去重；名字隨封包帶（跨小窩查不到暱稱）。
+        let worldOk = false, seq = 0;
+        const seen = new Map();
         const sendBc = p => { try {
+          const o = Object.assign({ from: ctx.me.uid, name: ctx.me.name || "喵友", seq: ++seq }, p);
           const B = ctx.backend;
-          if(B && B.bcast) B.bcast(Object.assign({ from: ctx.me.uid }, p));
-          else ctx.broadcast(p);
+          if(worldOk && B && B.lsWorldSend) B.lsWorldSend(o);
+          else if(B && B.bcast) B.bcast(o);
+          else ctx.broadcast(o);
+        } catch(e){} };
+        let lastLadder = 0, lastLv = -1;
+        const ladderUp = (level, hero) => { try {
+          if(!level || level < 1) return;
+          const now = Date.now();
+          if(level === lastLv && now - lastLadder < 300000) return;
+          lastLv = level; lastLadder = now;
+          const B = ctx.backend;
+          if(B && B.lsLadderUp) B.lsLadderUp({ name: (ctx.me.name || "喵友").slice(0, 24),
+            hero: hero ? String(hero).slice(0, 32) : null,
+            level: Math.min(999, Math.max(1, Math.floor(level))) }).catch(()=>{});
         } catch(e){} };
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
-          if(m.k === "pose") sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
-            hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act });
+          if(m.k === "pose"){ ladderUp(m.level, m.hero);
+            sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
+              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
         };
         addEventListener("message", onMsg);
-        const offBc = ctx.onBroadcast(p => {
+        const recv = p => {
           if(!p || p.g !== "ls" || p.from === ctx.me.uid) return;
+          if(p.seq != null){ const key = p.from + ":" + p.seq;
+            if(seen.has(key)) return; seen.set(key, Date.now());
+            if(seen.size > 400){ const cut = Date.now() - 30000;
+              for(const [k, t] of seen) if(t < cut) seen.delete(k); } }
           try { frame.contentWindow.postMessage(
-            Object.assign({ ls:1, name: ctx.nameOf ? ctx.nameOf(p.from) : "" }, p), "*"); } catch(e){}
-        });
+            Object.assign({ ls:1 }, p, { name: p.name || (ctx.nameOf ? ctx.nameOf(p.from) : "喵友") }), "*"); } catch(e){}
+        };
+        const offBc = ctx.onBroadcast(recv);
+        let offWorld = null;
+        try { const B = ctx.backend;
+          if(B && B.lsWorldConnect) offWorld = B.lsWorldConnect(recv, ok => {
+            const was = worldOk; worldOk = !!ok;
+            if(worldOk && !was) sendBc({ g:"ls", k:"hello" }); // 切到全站頻道：請大家重送座標
+          });
+        } catch(e){}
         frame.addEventListener("load", () => sendBc({ g:"ls", k:"hello" }));
+        // 天梯頁：左上角小按鈕，點開看全站前 50 名（等級排序）
+        const wrap = el.querySelector("#lsWrap");
+        const ladBtn = document.createElement("button");
+        ladBtn.textContent = "🏆 天梯";
+        ladBtn.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;padding:6px 12px;border-radius:999px;" +
+          "border:1px solid rgba(255,209,102,.55);background:rgba(10,8,20,.72);color:#ffd166;font-size:13px;cursor:pointer";
+        wrap.appendChild(ladBtn);
+        ladBtn.onclick = async () => {
+          let panel = wrap.querySelector("#lsLadder");
+          if(panel){ panel.remove(); return; }
+          panel = document.createElement("div"); panel.id = "lsLadder";
+          panel.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;" +
+            "width:min(92%,380px);max-height:82%;overflow:auto;background:rgba(12,9,24,.96);color:#f3e9ff;" +
+            "border:1px solid rgba(255,209,102,.5);border-radius:16px;padding:16px;box-sizing:border-box";
+          panel.innerHTML = "<h3 style='margin:0 0 10px;text-align:center;color:#ffd166'>🏆 喵喵暗黑錄天梯</h3>" +
+            "<div style='text-align:center'>載入中…</div>";
+          wrap.appendChild(panel);
+          const escH = t => String(t == null ? "" : t).replace(/[&<>"']/g,
+            c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+          try {
+            const B = ctx.backend;
+            const rows = B && B.lsLadderTop ? await B.lsLadderTop() : [];
+            if(!panel.isConnected) return;
+            panel.innerHTML = "<h3 style='margin:0 0 10px;text-align:center;color:#ffd166'>🏆 喵喵暗黑錄天梯</h3>" +
+              (rows.length ? rows.map((r, i) =>
+                `<div style="display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08);` +
+                `${r.user_id === ctx.me.uid ? "color:#ffd166;font-weight:700" : ""}">` +
+                `<span style="width:34px">${["🥇","🥈","🥉"][i] || (i + 1)}</span>` +
+                `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(r.name || "喵友")}</span>` +
+                `<span>Lv.${escH(r.level)}</span></div>`).join("")
+              : "<div style='text-align:center'>還沒有人上榜，進遊戲打怪升級就會出現囉</div>") +
+              "<button id='lsLadX' style='width:100%;margin-top:12px;padding:10px;border-radius:10px;border:0;" +
+              "background:#ffd166;color:#241a00;font-weight:700;cursor:pointer'>關閉</button>";
+          } catch(e) {
+            if(!panel.isConnected) return;
+            panel.innerHTML = "<h3 style='margin:0 0 10px;text-align:center;color:#ffd166'>🏆 喵喵暗黑錄天梯</h3>" +
+              "<div style='text-align:center'>天梯還沒開啟（資料庫更新 197 還沒跑），跑完就會出現排名</div>" +
+              "<button id='lsLadX' style='width:100%;margin-top:12px;padding:10px;border-radius:10px;border:0;" +
+              "background:#ffd166;color:#241a00;font-weight:700;cursor:pointer'>關閉</button>";
+          }
+          const x = panel.querySelector("#lsLadX"); if(x) x.onclick = () => panel.remove();
+        };
         if(mpCleanup) mpCleanup();
         mpCleanup = () => { removeEventListener("message", onMsg);
-          if(offBc) offBc(); sendBc({ g:"ls", k:"bye" }); };
+          if(offBc) offBc(); sendBc({ g:"ls", k:"bye" });
+          if(offWorld) offWorld(); };
       } else {
         el.querySelector("#lsPwErr").textContent = "密碼不對喔 🐾";
         try{ ctx.SFX.tap(); }catch(e){}

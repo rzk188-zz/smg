@@ -431,6 +431,46 @@
       };
       B._lch = 1; go();
     };
+    // 喵喵暗黑錄全站同世界（更新 197）：全站一條私人頻道 loststorm-world，
+    // 所有小窩的人進同區域都看得到彼此。資料庫還沒跑更新 197 時頻道會被拒，
+    // 試幾次就放棄並回報 false，遊戲那邊退回同小窩頻道，不會斷線。
+    B.lsWorldConnect = (h, onStatus) => {
+      B._lsH = h; B._lsSt = onStatus; let tries = 0, dead = false;
+      const go = async () => {
+        if (dead) return;
+        try { const { data } = await sb.auth.getSession(); if (data && data.session) sb.realtime.setAuth(data.session.access_token); } catch (e) {}
+        if (dead) return;
+        const ch = sb.channel("loststorm-world", { config: { private: true } });
+        ch.on("broadcast", { event: "g" }, m => { if (m && m.payload && B._lsH) B._lsH(m.payload); });
+        let ok = false;
+        ch.subscribe(st => {
+          if (B._lswch !== ch || dead) return;
+          if (st === "SUBSCRIBED") { ok = true; tries = 0; if (B._lsSt) B._lsSt(true); return; }
+          if (st !== "CHANNEL_ERROR" && st !== "TIMED_OUT" && st !== "CLOSED") return;
+          if (B._lsSt) B._lsSt(false);
+          B._lswch = null; try { sb.removeChannel(ch); } catch (e) {}
+          if (!ok && ++tries > 3) return;
+          setTimeout(go, Math.min(60000, 2000 * Math.pow(2, tries)));
+        });
+        B._lswch = ch;
+      };
+      go();
+      return () => { dead = true; B._lsH = null; B._lsSt = null;
+        if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} } };
+    };
+    B.lsWorldSend = (payload) => { try { if (B._lswch) B._lswch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
+    // 喵喵暗黑錄天梯（更新 197）：等級/職業上傳自己一列，讀全站前 50 名
+    B.lsLadderUp = async (row) => {
+      const { error } = await sb.from("loststorm_ladder")
+        .upsert(Object.assign({ user_id: B.uid, updated_at: new Date().toISOString() }, row), { onConflict: "user_id" });
+      if (error) throw error;
+    };
+    B.lsLadderTop = async () => {
+      const { data, error } = await sb.from("loststorm_ladder")
+        .select("user_id,name,hero,level,updated_at").order("level", { ascending: false })
+        .order("updated_at", { ascending: true }).limit(50);
+      if (error) throw error; return data || [];
+    };
     B.track = (meta) => { B._meta = meta; if (B._ch) B._ch.track(meta).catch(() => {}); };
     B.bcast = (payload) => { try { if (B._ch) B._ch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
     B.on = (what, h) => { B._h[what].push(h); };
@@ -461,7 +501,11 @@
       if (ev.t === "bc" && ev.from !== B.uid) B._h.bc.forEach(h => h(ev.payload));
     };
     B.bcast = (payload) => { call("bc", { cid: B.coupleId, uid: B.uid, payload }); };
-    B.lobbyConnect = (h) => { window.__lobby = h; };   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
+    B.lobbyConnect = (h) => { window.__lobby = h; };
+    B.lsWorldConnect = (h) => { window.__lsworld = h; return () => { window.__lsworld = null; }; };
+    B.lsWorldSend = () => {};
+    B.lsLadderUp = async () => {};
+    B.lsLadderTop = async () => [];   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
     B.membership = async () => { const m = await call("membership", { uid: B.uid }); if (m) { B.coupleId = m.couple_id; B.code = m.code; } return m; };
     B.ensureAnon = async () => B.uid || B.init();
