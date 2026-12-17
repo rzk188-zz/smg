@@ -280,11 +280,11 @@ const isAreaEnd = stage => stage===areaOf(stage).end;
 // D BOSS關卡牆（使用者選定）：普通關/一般BOSS推進不變，只有每區最後一關大BOSS成牆。
 // 強化每級+9%複利會讓固定倍率被頂尖玩家秒殺，所以區尾三件套：血量隨區數放大＋單擊傷害上限（最短戰鬥時間）＋狂暴比例扣血。
 // 一般進度到區尾要回頭農裝備/強化/升級約30-90分鐘（後期更久）；頂尖玩家也不能無腦輾過後期區尾。倍率字樣不顯示。
-const wallMinFight = stage => Math.min(58, 26 + areaOf(stage).idx); // 區尾最短單挑秒數：720關36秒、3000關47秒、6000關58秒
+const wallMinFight = stage => Math.min(78, 34 + areaOf(stage).idx*1.2); // C區尾牆加強：最短單挑720關46秒、3000關59秒、6000關74秒
 const bossHpMult = stage => !isAreaEnd(stage) ? 10
-  : 12 * (areaOf(stage).idx<=9 ? 1.6+0.45*(areaOf(stage).idx-1) : 5.2*Math.pow(1.13, areaOf(stage).idx-10));
-const bossDpsMult = stage => isAreaEnd(stage) ? 2.6 : 1.9;
-const wallFloorPct = stage => Math.min(.0185, .011 + areaOf(stage).idx*.00022); // 區尾狂暴比例扣血下限/秒：720關1.32%、3000關1.56%、6000關1.83%
+  : 16.8 * (areaOf(stage).idx<=9 ? 1.6+0.45*(areaOf(stage).idx-1) : 5.2*Math.pow(1.13, areaOf(stage).idx-10)); // C區尾BOSS血量再x1.4
+const bossDpsMult = stage => isAreaEnd(stage) ? 3.1 : 2.1; // C區尾BOSS傷害加強
+const wallFloorPct = stage => Math.min(.023, .013 + areaOf(stage).idx*.0003); // C區尾比例扣血：720關1.60%、3000關1.93%、6000關2.29%
 const wallHitCap = stage => isAreaEnd(stage) ? Math.max(1, Math.round(stageMonHp(stage)*0.85/wallMinFight(stage))) : Infinity; // 單擊上限，強化再高也要打滿最短時間
 const stageLvReq = stage => stage<=720 ? Math.min(60,1+Math.floor(stage/9)) : stage<=3000 ? Math.min(188,80+Math.floor((stage-720)/21)) : Math.min(200,188+Math.floor((stage-3000)/250)); // 建議等級：720關Lv60、3000關Lv188、6000關Lv200
 // 經驗曲線越來越陡：每級所需成長率 61-100級 +3%/級、101-150級 +4%/級、151-199級 +5%/級（舊版61級後1.17倍率太陡，延伸到200級永遠升不到，故整段重校準；等級保留、經驗進度夾在新需求內不跳級）
@@ -355,7 +355,7 @@ const fmt = n => { const v=Math.floor(n||0), a=Math.abs(v), sign=v<0?"-":""; // 
   return sign+(a/10000000000000000).toFixed(2)+"京"; };
 const fmtGold = fmt;
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); };
-// 技能召喚：36 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（B 怪血30%/A40%/S55%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +5%，上限 10 級）
+// 技能召喚：36 招各有招式/效果/特效，B80% A17% S3%，100 抽保底 S；技能傷害再大幅調低（B x0.55~0.70、A x0.70~1.00、S x1.15~1.65），且單招對同一隻怪有上限（E下修 B怪血20%/A28%/S40%），滿血怪不會被一招秒；重複抽到不累加等級，改給技能碎片、手動合成升級（每級傷害 +3%，上限 10 級）
 // 單抽 1 張召喚券、10 抽 10 張、每日免費 1 抽；召喚券靠擊殺（每 150 隻 1 張）與 BOSS（每隻 2 張）獲得，開局送 10 張
 const SKILL_POOL = [
   {k:"whirl", n:"肉球旋風", icon:"🌀", g:"B", c:"#c77dff", cd:3400, mult:.70, targets:8,  fx:"spin",    desc:"旋轉撲擊，打周圍 8 隻怪"},
@@ -396,8 +396,8 @@ const SKILL_POOL = [
   {k:"ninelives",n:"九命貓神降臨",icon:"🐱",g:"S",c:"#ffd24b",cd:5800,mult:1.58,targets:16,fx:"ninelives",desc:"九命貓神九連斬，回復 10% 生命"},
 ];
 const SKILL_BY = Object.fromEntries(SKILL_POOL.map(x=>[x.k,x]));
-const skillMultOf = (sk,lv) => sk.mult*(1+Math.max(0,(lv||1)-1)*.05); // 技能每級 +5%（滿級 +45%），不會越升越秒
-const skillCapOf = sk => sk.g==="S" ? .55 : sk.g==="A" ? .40 : .30; // 單招對同一隻怪上限：B 怪血30%/A40%/S55%，滿血不被一招秒
+const skillMultOf = (sk,lv) => sk.mult*.7*(1+Math.max(0,(lv||1)-1)*.03); // E技能下修：基礎x0.7、每級+3%（滿級+27%），不會越升越秒
+const skillCapOf = sk => sk.g==="S" ? .40 : sk.g==="A" ? .28 : .20; // E單招上限下修：B怪血20%/A28%/S40%，滿血不被一招秒
 const skillLvOf = (st,k) => Math.max(0, Math.min(10, (st.skills&&st.skills[k])|0));
 const skillSlotsOf = lv => Math.min(6, 1+Math.floor(Math.max(1,lv|0)/100)); // 每100級多裝備一招：Lv1-99裝1招、100級2招、200級3招、300級4招、400級5招、500級6招封頂
 const skillSlotReqLv = i => i<=0 ? 1 : i*100; // 欄位 i（0起）需求等級
@@ -567,7 +567,7 @@ function statsOf(st){
     dps:Math.round(Math.max(1,dps)), power:Math.round(dps*4 + hp*.6), atkUp:Math.round(tb.atk+titleB.atk), hpUp:Math.round(tb.hp+titleB.hp), titleAtk:titleB.atk, titleHp:titleB.hp };
 }
 // 上一版核心數值：怪血/怪傷用多項式平衡曲線（全關卡逐關模擬可過）。
-const monHp = stage => stage<=720 ? Math.round(70 + 4.3*Math.pow(stage,1.25) + 0.045*stage*stage) : Math.round(39373 + (stage-720)*55); // B版後期加陡（720關+40%），720後線性延伸到3000關約164,773
+const monHp = stage => stage<=720 ? Math.round(70 + 4.3*Math.pow(stage,1.25) + 0.045*stage*stage) : stage<=3000 ? Math.round(39373 + (stage-720)*90) : Math.round(244573 + (stage-3000)*150); // A怪物成長加快：3000關244,573（舊164,773）、6000關694,573（舊329,773，2.1倍）；720前不變顧新手
 const monGold = z => Math.round(4*Math.pow(1.27,Math.min(z,41)-1) + Math.max(0,z-41)*900 + z); // B版金幣成長放慢1.30→1.27，720後線性不爆表
 // 任務金幣依最高關卡怪物金幣放大（每日/每週同口徑）：第1關倍率1，139關約3.9倍（800→3,120），後期不會變零錢；召喚任務也給金幣
 const questGold = (st,t) => !t.gold ? 0 : Math.round(t.gold*Math.min(600,Math.max(1,monGold(effOf(Math.max(1,Math.min(STAGE_MAX,(st&&st.maxStage)||(st&&st.stage)||1))))/10))/10)*10; // 任務金幣放大倍率上限600，3000關不爆表
@@ -575,13 +575,13 @@ function killSeconds(st){ return stageKillSeconds(st, st.stage); }
 const stageMonHp = stage => Math.round(monHp(stage) * (isBossStage(stage)?bossHpMult(stage):1)); // BOSS只有一隻，血量是普通怪8倍（區尾10倍）
 const stageMonDps = stage => monDps(stage) * (isBossStage(stage)?bossDpsMult(stage):1);
 function stageKillSeconds(st, stage){ const s=statsOf(st);
-  // 普通關普攻打2隻＋技能打一波，總輸出約2.3倍DPS；BOSS單挑約1.05倍。離線結算與畫面同口徑。
-  const raw=stageMonHp(stage)/(Math.max(1,s.dps)*(isBossStage(stage)?1.05:2.3));
+  // E技能下修後普通關總輸出約1.9倍DPS；BOSS單挑約0.95倍。離線結算與畫面同口徑。
+  const raw=stageMonHp(stage)/(Math.max(1,s.dps)*(isBossStage(stage)?.95:1.9));
   return Math.max(.6, Math.min(isBossStage(stage)?180:16, isAreaEnd(stage)?Math.max(raw,wallMinFight(stage)):raw)); }
 // 玩家血條：怪物圍上來真的扣血，戰鬥中只回 0.4%/秒（脫戰才回 1.2%/秒）。
 // 怪傷以絕對值為主（血量堆高真的比較耐打），另有較低的比例下限保證血條一定會掉
 //（普通0.55%/秒、BOSS1.0%/秒，再乘圍攻隻數）；舊下限1.2%/2.2%太高，血堆再高也固定時間被打死。
-const monDps = stage => stage<=720 ? 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage : 299 + (stage-720)*0.35; // 720後線性延伸
+const monDps = stage => stage<=720 ? 2.3 + 0.12*Math.pow(stage,1.15) + 0.00013*stage*stage : stage<=3000 ? 299 + (stage-720)*0.5 : 1439 + (stage-3000)*0.75; // A怪傷加快：6000關3,689（舊2,147）
 const REGEN = .012, COMBAT_REGEN = .004, REVIVE_SEC = 10;
 // 每秒實際扣血：關卡怪傷與比例下限取高者，再乘圍攻係數（BOSS 單挑不乘）
 function incomingDps(stage, maxHp, nearN){
@@ -2739,7 +2739,7 @@ const dungeonGame = {
     let playerHp=null, deadUntil=0, bossFightAt=0, bossFightStage=0; // 玩家血量/死亡復活；區尾牆狂暴計時（進區尾關開始算）
     const enrageMult=()=>{ if(!isAreaEnd(st.stage)){ bossFightStage=0; return 1; }
       if(bossFightStage!==st.stage){ bossFightStage=st.stage; bossFightAt=Date.now(); }
-      const t=(Date.now()-bossFightAt)/1000; return t<=40?1:1+(t-40)/30; }; // 40秒後狂暴，傷害每30秒再+100%
+      const t=(Date.now()-bossFightAt)/1000; return t<=30?1:1+(t-30)/25; }; // C區尾30秒後狂暴，傷害每25秒再+100%
     function healFullNextStage(){ // 到下一關自動回滿血量：血條與 HUD 立刻滿格
       playerHp=null; // null=滿血，戰鬥迴圈會換算成目前最大生命（進關升級/換裝後也正確）
       const D=dom(), maxHp=statsOf(st).hp;
