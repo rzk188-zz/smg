@@ -14,8 +14,15 @@
     const snapRt = rtOf(LS.get("meow-auth"));
     if (snapRt) LS.set("mw_rt_bak", snapRt);
     // config.js 有填 API_URL 就連自己架的後端（格式跟 Supabase 一樣），沒填照舊連 Supabase
+    // 信箱驗證/重設密碼連結回來時網址帶 #access_token：先收起來並清掉，
+    // 避免主 client 把遊戲帳號的憑證誤認成小窩登入（兩個帳號分開）。
+    try { const h = new URLSearchParams((location.hash || "").slice(1));
+      if (h.get("access_token")) { const t = { access_token: h.get("access_token"),
+          refresh_token: h.get("refresh_token"), type: h.get("type") || "" };
+        LS.set(t.type === "recovery" || /lsreset/.test(location.search) ? "ls_auth_pending" : "nest_auth_pending", JSON.stringify(t));
+        history.replaceState(null, "", location.pathname + location.search + "#home"); } } catch (e) {}
     const sb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth" },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth", detectSessionInUrl: false },
       realtime: { params: { eventsPerSecond: 10 } },
     });
     const B = { kind: "supabase", uid: null, coupleId: null, code: null, _ch: null,
@@ -459,28 +466,99 @@
         if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} } };
     };
     B.lsWorldSend = (payload) => { try { if (B._lswch) B._lswch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
-    // 喵喵暗黑錄天梯（更新 197）：等級/職業上傳自己一列，讀全站前 100 名
+    // 喵喵暗黑錄信箱帳號（更新 198）：獨立 Supabase Auth 帳號，跟小窩登入分開存
+    // （storageKey 不同），小窩不見遊戲資料還在。存檔/天梯改綁這個帳號。
+    const gsb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: "ls-game-auth", detectSessionInUrl: false },
+    });
+    B.lsUid = null; B.lsEmail = null;
+    const lsSetUser = (u) => { B.lsUid = u ? u.id : null; B.lsEmail = u ? (u.email || null) : null; return u; };
+    B.lsAuthSession = async () => {
+      try { const pend = JSON.parse(LS.get("ls_auth_pending") || "null");
+        if (pend && pend.access_token) { LS.set("ls_auth_pending", "");
+          const { data, error } = await gsb.auth.setSession(pend);
+          if (!error && data.session) return { user: lsSetUser(data.session.user), recovery: pend.type === "recovery" }; }
+      } catch (e) {}
+      try { const { data } = await gsb.auth.getSession();
+        return { user: lsSetUser(data.session ? data.session.user : null), recovery: false };
+      } catch (e) { return { user: null, recovery: false }; }
+    };
+    B.lsSignUp = async (email, password) => {
+      const { data, error } = await gsb.auth.signUp({ email, password,
+        options: { emailRedirectTo: location.origin + location.pathname + "?lsreset=0" } });
+      if (error) throw error;
+      if (data.session) lsSetUser(data.session.user);
+      return { session: !!data.session, user: data.user };
+    };
+    B.lsSignIn = async (email, password) => {
+      const { data, error } = await gsb.auth.signInWithPassword({ email, password });
+      if (error) throw error; lsSetUser(data.user); return data.user;
+    };
+    B.lsSignOut = async () => { try { await gsb.auth.signOut(); } catch (e) {} lsSetUser(null); };
+    B.lsResetPassword = async (email) => {
+      const { error } = await gsb.auth.resetPasswordForEmail(email,
+        { redirectTo: location.origin + location.pathname + "?lsreset=1" });
+      if (error) throw error;
+    };
+    B.lsUpdatePassword = async (password) => {
+      const { error } = await gsb.auth.updateUser({ password }); if (error) throw error;
+    };
+    // 小窩綁信箱（更新 198）：把現在的匿名帳號升級成信箱帳號，uid 不變、
+    // 小窩資料全保留；換手機用信箱密碼登入就回到同一個小窩。
+    B.nestAuthInfo = async () => {
+      try { const pend = JSON.parse(LS.get("nest_auth_pending") || "null");
+        if (pend && pend.access_token) { LS.set("nest_auth_pending", "");
+          await sb.auth.setSession(pend); }
+      } catch (e) {}
+      try { const { data } = await sb.auth.getUser();
+        const u = data && data.user;
+        return u ? { email: u.email || null, anon: !!u.is_anonymous } : { email: null, anon: true };
+      } catch (e) { return { email: null, anon: true }; }
+    };
+    B.nestBindEmail = async (email, password) => {
+      const { data, error } = await sb.auth.updateUser({ email, password },
+        { emailRedirectTo: location.origin + location.pathname });
+      if (error) throw error; return data.user;
+    };
+    B.nestEmailLogin = async (email, password) => {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error; B.uid = data.user.id; saveRt(data.session); return data.user;
+    };
+    B.nestResetPassword = async (email) => {
+      const { error } = await sb.auth.resetPasswordForEmail(email,
+        { redirectTo: location.origin + location.pathname + "?lsreset=1" });
+      if (error) throw error;
+    };
+    // 喵喵暗黑錄天梯（更新 197/198）：綁信箱帳號；沒登入遊戲帳號時退回小窩帳號
+    const lsWho = () => B.lsUid || B.uid;
+    const lsClient = () => B.lsUid ? gsb : sb;
     B.lsLadderUp = async (row) => {
-      const { error } = await sb.from("loststorm_ladder")
-        .upsert(Object.assign({ user_id: B.uid, updated_at: new Date().toISOString() }, row), { onConflict: "user_id" });
+      const { error } = await lsClient().from("loststorm_ladder")
+        .upsert(Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row), { onConflict: "user_id" });
       if (error) throw error;
     };
     B.lsLadderTop = async () => {
-      const { data, error } = await sb.from("loststorm_ladder")
+      const { data, error } = await lsClient().from("loststorm_ladder")
         .select("user_id,name,hero,level,updated_at").order("level", { ascending: false })
         .order("updated_at", { ascending: true }).limit(100);
       if (error) throw error; return data || [];
     };
-    // 喵喵暗黑錄雲端存檔（更新 197）：小窩帳號即遊戲帳號，每人一列，
-    // data 是遊戲 localStorage 存檔鍵的快照；RLS 只能讀寫自己那列。
+    // 喵喵暗黑錄雲端存檔（更新 197/198）：綁信箱帳號，每人一列
     B.lsSaveGet = async () => {
+      const { data, error } = await lsClient().from("loststorm_saves")
+        .select("data,updated_at").eq("user_id", lsWho()).maybeSingle();
+      if (error) throw error; return data || null;
+    };
+    // 舊存檔（綁小窩帳號）讀取：第一次用信箱帳號進遊戲時遷移用
+    B.lsSaveGetOld = async () => {
+      if (!B.lsUid || B.lsUid === B.uid) return null;
       const { data, error } = await sb.from("loststorm_saves")
         .select("data,updated_at").eq("user_id", B.uid).maybeSingle();
       if (error) throw error; return data || null;
     };
     B.lsSavePut = async (payload) => {
-      const { error } = await sb.from("loststorm_saves")
-        .upsert({ user_id: B.uid, data: payload, updated_at: new Date().toISOString() },
+      const { error } = await lsClient().from("loststorm_saves")
+        .upsert({ user_id: lsWho(), data: payload, updated_at: new Date().toISOString() },
           { onConflict: "user_id" });
       if (error) throw error;
     };
@@ -520,7 +598,15 @@
     B.lsLadderUp = async () => {};
     B.lsLadderTop = async () => [];
     B.lsSaveGet = async () => null;
-    B.lsSavePut = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
+    B.lsSaveGetOld = async () => null;
+    B.lsSavePut = async () => {};
+    B.lsUid = null; B.lsEmail = null;
+    B.lsAuthSession = async () => ({ user: null, recovery: false });
+    B.lsSignUp = B.lsSignIn = async () => { throw new Error("mock"); };
+    B.lsSignOut = async () => {}; B.lsResetPassword = B.lsUpdatePassword = async () => {};
+    B.nestAuthInfo = async () => ({ email: null, anon: true });
+    B.nestBindEmail = B.nestEmailLogin = async () => { throw new Error("mock"); };
+    B.nestResetPassword = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
     B.membership = async () => { const m = await call("membership", { uid: B.uid }); if (m) { B.coupleId = m.couple_id; B.code = m.code; } return m; };
     B.ensureAnon = async () => B.uid || B.init();

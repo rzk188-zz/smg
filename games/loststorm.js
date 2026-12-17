@@ -33,9 +33,68 @@ App.registerGame({
       <button class="btn" id="lsGo" style="width:100%">進入暗黑錄</button>
       <p class="muted" style="text-align:center;font-size:12px">The Lost Storm（MIT），credit 見遊戲內說明</p>
     </div>`;
+    let pwOk = false, authDone = false;
+    // 信箱帳號（更新 198）：獨立註冊，跟小窩分開；小窩不見遊戲資料還在。
+    function authGate(){
+      const B = ctx.backend;
+      const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box;margin-top:8px';
+      const show = (mode, msg) => {
+        el.innerHTML = `<div class="box skLobby">
+          <div style="text-align:center;font-size:44px">⚔️</div>
+          <h2 style="text-align:center;margin:4px 0">喵喵暗黑錄帳號</h2>
+          <p class="muted" style="text-align:center">${mode === "reset" ? "設定新密碼" :
+            "用信箱註冊，存檔跟天梯綁這個帳號<br>換手機、小窩不見，資料都還在"}</p>
+          ${mode === "reset" ? "" : `<input id="lsEm" type="email" placeholder="信箱" autocomplete="email" style="${inp}">`}
+          <input id="lsApw" type="password" placeholder="${mode === "reset" ? "新密碼（至少 6 碼）" : "密碼（至少 6 碼）"}" autocomplete="${mode === "up" ? "new-password" : "current-password"}" style="${inp}">
+          <div id="lsAErr" style="color:#d33;min-height:20px;text-align:center">${msg || ""}</div>
+          <button class="btn" id="lsAMain" style="width:100%">${mode === "up" ? "註冊" : mode === "reset" ? "改好密碼，進遊戲" : "登入"}</button>
+          ${mode === "reset" ? "" : `<button class="btn sub" id="lsASwitch" style="width:100%;margin-top:8px">${mode === "up" ? "已經有帳號了，登入" : "還沒註冊，建立帳號"}</button>
+          <button class="btn sub" id="lsAForgot" style="width:100%;margin-top:8px">忘記密碼</button>
+          <button class="btn sub" id="lsAGuest" style="width:100%;margin-top:8px">先用訪客玩（存檔綁小窩）</button>`}
+        </div>`;
+        const err = t => { el.querySelector("#lsAErr").textContent = t; };
+        const proceed = () => { authDone = true; go(); };
+        el.querySelector("#lsAMain").onclick = async () => {
+          const pw = el.querySelector("#lsApw").value;
+          if(pw.length < 6){ err("密碼至少 6 碼喔"); return; }
+          try {
+            if(mode === "reset"){ await B.lsUpdatePassword(pw); proceed(); return; }
+            const em = el.querySelector("#lsEm").value.trim();
+            if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err("信箱格式不對喔"); return; }
+            if(mode === "up"){ const r = await B.lsSignUp(em, pw);
+              if(!r.session){ show("in", ""); err("註冊好了！去信箱點驗證連結，再回來登入 📧"); return; } }
+            else await B.lsSignIn(em, pw);
+            proceed();
+          } catch(e){ const m = String(e.message || e);
+            err(/already registered|already exists/i.test(m) ? "這個信箱註冊過了，直接登入吧" :
+              /invalid login/i.test(m) ? "信箱或密碼不對，或還沒點驗證信" :
+              /rate limit|too many/i.test(m) ? "寄信太頻繁，等一下再試" : "失敗：" + m); }
+        };
+        const sw = el.querySelector("#lsASwitch");
+        if(sw) sw.onclick = () => show(mode === "up" ? "in" : "up");
+        const fg = el.querySelector("#lsAForgot");
+        if(fg) fg.onclick = async () => {
+          const em = el.querySelector("#lsEm").value.trim();
+          if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err("先填信箱，再按忘記密碼"); return; }
+          try { await B.lsResetPassword(em); err("重設信寄出了，去信箱點連結 📧"); }
+          catch(e){ err("寄信失敗：" + (e.message || e)); }
+        };
+        const gu = el.querySelector("#lsAGuest");
+        if(gu) gu.onclick = proceed;
+      };
+      (async () => {
+        if(!B || !B.lsAuthSession){ authDone = true; go(); return; }
+        const r = await B.lsAuthSession().catch(() => ({ user: null }));
+        if(r.recovery && r.user) show("reset");
+        else if(r.user){ authDone = true; go(); }
+        else show("in");
+      })();
+    }
     const go = async () => {
-      const v = el.querySelector("#lsPw").value;
-      if(await sha256(v) === LOCK_HASH){
+      const v = pwOk ? "" : el.querySelector("#lsPw").value;
+      if(pwOk || await sha256(v) === LOCK_HASH){
+        pwOk = true;
+        if(!authDone){ authGate(); return; }
         try{ ctx.SFX.select(); }catch(e){}
         // 電腦版桌機介面：原作以 pointer:coarse 判觸控，觸控螢幕電腦會被判成手機版
         // （血魔球在左上、技能欄沒按鍵標籤、沒聊天欄）。大螢幕或細指標強制 touch=0
@@ -80,7 +139,7 @@ App.registerGame({
           if(!force && h === lastHash) return;
           lastHash = h;
           const at = Date.now();
-          writeMeta({ at, uid: ctx.me.uid, hash: h }); // 本機備份時間戳
+          writeMeta({ at, uid: (ctx.backend && ctx.backend.lsUid) || ctx.me.uid, hash: h }); // 本機備份時間戳
           const B = ctx.backend;
           if(!B || !B.lsSavePut){ setSaveStatus("💾 本機已存 " + clock()); return; }
           try { await B.lsSavePut({ at, keys }); cloudOk = true;
@@ -95,10 +154,14 @@ App.registerGame({
             ? await Promise.race([B.lsSaveGet(),
                 new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))])
             : null;
+          let row2 = row;
+          if((!row2 || !row2.data) && B && B.lsSaveGetOld)
+            row2 = await B.lsSaveGetOld().catch(() => null); // 舊存檔遷移到信箱帳號
           const localKeys = collectSave(), meta = readMeta();
-          if(row && row.data && row.data.keys && hasSave(row.data.keys)){
+          if(row2 && row2.data && row2.data.keys && hasSave(row2.data.keys)){ const row = row2;
             const cloudAt = row.data.at || Date.parse(row.updated_at) || 0;
-            const localAt = meta && meta.uid === ctx.me.uid ? meta.at || 0 : 0;
+            const myUid = (B && B.lsUid) || ctx.me.uid;
+            const localAt = meta && meta.uid === myUid ? meta.at || 0 : 0;
             const cloudNewer = !hasSave(localKeys) || cloudAt > localAt ||
               (!meta && levelOf(row.data.keys) > levelOf(localKeys));
             if(cloudNewer){
@@ -106,9 +169,9 @@ App.registerGame({
                 for(const [k, v] of Object.entries(row.data.keys))
                   if(!saveSkip(k)) localStorage.setItem(k, v);
               } catch(e){}
-              writeMeta({ at: cloudAt, uid: ctx.me.uid, hash: saveHash(collectSave()) });
+              writeMeta({ at: cloudAt, uid: myUid, hash: saveHash(collectSave()) });
               lastHash = saveHash(collectSave());
-              setSaveStatus("💾 已接回雲端存檔");
+              setSaveStatus("💾 已接回雲端存檔"); uploadSave(true);
             } else { setSaveStatus("💾 雲端存檔已同步"); uploadSave(true); }
           } else if(hasSave(localKeys)){ await uploadSave(true); }
           else setSaveStatus("💾 新角色，存檔會自動上雲端");
@@ -118,7 +181,7 @@ App.registerGame({
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=911${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=912${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -179,7 +242,7 @@ App.registerGame({
             const B = ctx.backend;
             if(B && B.lsLadderTop) B.lsLadderTop()
               .then(rows => reply(rows.map(r => ({ name:r.name, hero:r.hero,
-                level:r.level, mine:r.user_id === ctx.me.uid }))))
+                level:r.level, mine:r.user_id === ((B && B.lsUid) || ctx.me.uid) }))))
               .catch(() => reply(null));
             else reply(null);
           }

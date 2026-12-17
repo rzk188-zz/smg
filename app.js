@@ -2354,7 +2354,27 @@ const App = (function(){
     return `<div class="box set"><h2>換手機</h2>${moveCard()}
       <div class="k">請自己記好，${isSolo() ? "" : `除了${pw()}以外，`}不要給別人看：知道這兩個的人就能進你的小窩。改了暱稱的話，要記新的暱稱喔。</div>
       <button class="btn sub" id="bMove">📋 複製起來（貼到記事本保存）</button>
-      <div class="lkSet"><b>手機、電腦想一起用？</b><div class="k">用「連結另一台裝置」，兩台都是同一個帳號，聊天和遊戲自動同步，不會把這台擠掉。</div><button class="btn" id="bLink">連結另一台裝置</button></div></div>`;
+      <div class="lkSet"><b>手機、電腦想一起用？</b><div class="k">用「連結另一台裝置」，兩台都是同一個帳號，聊天和遊戲自動同步，不會把這台擠掉。</div><button class="btn" id="bLink">連結另一台裝置</button></div>
+      <div class="lkSet"><b>📧 綁定信箱找回</b><div class="k" id="nestMailInfo">綁了信箱＋密碼，換手機直接用信箱登入就回到這個小窩，不用邀請碼。</div><button class="btn" id="bNestMail">綁定信箱</button></div></div>`;
+  }
+  function nestMailShow(){
+    const o = modal(`<h3>📧 綁定信箱</h3><p class="k" style="margin:0 0 8px">把這個小窩帳號綁上信箱＋密碼，資料全保留。換手機時在入口按「用信箱登入找回」就能回來。</p>
+      <input id="nmEm" type="email" placeholder="信箱" autocomplete="email" style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
+      <input id="nmPw" type="password" placeholder="密碼（至少 6 碼）" autocomplete="new-password" style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box;margin-top:8px">
+      <div id="nmErr" style="color:#d33;min-height:20px;text-align:center"></div>
+      <button class="btn" id="nmGo" style="width:100%">綁定</button>
+      <button class="btn sub" id="nmX" style="width:100%;margin-top:8px">先不要</button>`);
+    o.querySelector("#nmX").addEventListener("click", ()=>o.remove());
+    o.querySelector("#nmGo").addEventListener("click", async ()=>{
+      const em=o.querySelector("#nmEm").value.trim(), pw=o.querySelector("#nmPw").value;
+      const err=t=>{ o.querySelector("#nmErr").textContent=t; };
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return err("信箱格式不對喔");
+      if(pw.length<6) return err("密碼至少 6 碼喔");
+      try{ await B.nestBindEmail(em,pw); o.remove();
+        toast("綁定信寄出了！去信箱點驗證連結，之後就能用信箱登入找回 📧", 6000); SFX.select(); }
+      catch(e){ const m=String(e.message||e);
+        err(/already|exists|registered/i.test(m)?"這個信箱已經綁過別的帳號了":/rate|too many/i.test(m)?"寄信太頻繁，等一下再試":"綁定失敗："+m); }
+    });
   }
   async function copyMove(){
     try{ await navigator.clipboard.writeText(moveText()); toast("複製好了！貼到記事本或備忘錄存起來吧"); SFX.select(); }
@@ -5776,6 +5796,9 @@ const App = (function(){
     const bis=$("bInstS"); if(bis) bis.addEventListener("click", doInstall);
     $("bMove").addEventListener("click", copyMove);
     $("bLink").addEventListener("click", linkShow);
+    { const bm=$("bNestMail"); if(bm){ bm.addEventListener("click", nestMailShow);
+      if(B.nestAuthInfo) B.nestAuthInfo().then(info=>{ const el=$("nestMailInfo");
+        if(el && info && info.email && !info.anon){ el.textContent="已綁定信箱："+info.email+"，換手機用信箱登入就能找回。"; bm.textContent="換綁信箱"; } }).catch(()=>{}); } }
     $("bReload").addEventListener("click", ()=>location.reload());
     if($("bAdminGo")) $("bAdminGo").addEventListener("click", ()=>{ SFX.tap(); go("home"); });
     $("bNews").addEventListener("click", ()=>{ SFX.tap(); showNews(true); });
@@ -6193,7 +6216,8 @@ const App = (function(){
       ${prefCode?`<div>你收到的邀請碼</div><input id="cd" maxlength="6" value="${esc(prefCode)}" style="letter-spacing:6px;text-transform:uppercase"><button class="btn" id="bJoin">加入小窩</button>`:
       `${recover ? `<div class="k joinTip">🏠 回到原本的小窩：輸入原本的邀請碼，暱稱填得<b>跟原本一模一樣</b>；或用還登入著的裝置連結。</div>` :
       `<div class="modePick four" id="mPick">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${m==="couple"?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b><i>${MODES[m].desc}</i></button>`).join("")}</div>
-       <button class="btn" id="bCreate">建立我們的小窩</button>`}<button class="btn sub" id="bHave" style="width:100%">我有邀請碼／換手機</button><button class="btn sub" id="bLinkIn" style="width:100%">用已登入的裝置連結</button>
+       <button class="btn" id="bCreate">建立我們的小窩</button>`}<button class="btn sub" id="bHave" style="width:100%">我有邀請碼／換手機</button><button class="btn sub" id="bLinkIn" style="width:100%">用已登入的裝置連結</button><button class="btn sub" id="bMailIn" style="width:100%">📧 用信箱登入找回</button>
+       <div id="mailBox" class="hidden" style="display:flex;flex-direction:column;gap:10px"><input id="mEm" type="email" placeholder="信箱" autocomplete="email"><input id="mPw" type="password" placeholder="密碼" autocomplete="current-password"><button class="btn" id="bMailGo">登入找回小窩</button><button class="btn sub" id="bMailForgot" style="width:100%">忘記密碼，寄重設信</button></div>
        <div id="joinBox" class="${recover ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:10px"><input id="cd" maxlength="6" placeholder="輸入 6 碼邀請碼" style="letter-spacing:6px;text-transform:uppercase"><div class="k joinTip">📱 換手機的話：輸入原本的邀請碼，上面的暱稱要填得<b>跟原本一模一樣</b>，就能回到原本的小窩。</div><button class="btn" id="bJoin">加入小窩</button></div>`}
       <div class="err" id="err">${esc(errMsg||"")}</div>
       ${standalone ? "" : `<div class="instRec"><b>📲 建議下載到手機上遊玩</b><span>加到主畫面後，從桌面圖示打開就像 App：全螢幕更順、收得到通知，也不用每次找網址。iPhone 請用 Safari「分享 → 加入主畫面」；Android 按下面按鈕安裝。</span>${installBtn("bInstW","sub")}</div>`}</div>`;
@@ -6219,6 +6243,19 @@ const App = (function(){
       if(inAppName && !inAppOk){ inAppOk = true; const w=v.querySelector(".inAppWarn"); if(w){ w.classList.add("shake"); w.scrollIntoView({block:"center",behavior:"smooth"}); } bc.textContent="還是要在這裡開？再按一次"; return; } bc.disabled=true; try{ save(n); await B.createCouple(n,pick); await enterNest(true); }catch(e){ bc.disabled=false; if(/site_full/.test(String(e.message||e))){ $("err").textContent = ""; siteFullShow(); } else $("err").textContent = "建立失敗："+(e.message||e); } });
     const biw=$("bInstW"); if(biw) biw.addEventListener("click", doInstall);
     const bli=$("bLinkIn"); if(bli) bli.addEventListener("click", ()=>linkJoin(""));
+    const bmi=$("bMailIn"); if(bmi) bmi.addEventListener("click", ()=>{ $("mailBox").classList.remove("hidden"); bmi.classList.add("hidden"); $("mEm").focus(); });
+    const bmg=$("bMailGo"); if(bmg) bmg.addEventListener("click", async ()=>{
+      const em=$("mEm").value.trim(), pw=$("mPw").value;
+      if(!em||!pw){ $("err").textContent="填信箱和密碼喔"; return; }
+      bmg.disabled=true;
+      try{ await B.nestEmailLogin(em,pw); location.reload(); }
+      catch(e){ bmg.disabled=false; const m=String(e.message||e);
+        $("err").textContent=/invalid login/i.test(m)?"信箱或密碼不對，或還沒點驗證信":"登入失敗："+m; } });
+    const bmf=$("bMailForgot"); if(bmf) bmf.addEventListener("click", async ()=>{
+      const em=$("mEm").value.trim();
+      if(!em){ $("err").textContent="先填信箱，再按忘記密碼"; return; }
+      try{ await B.nestResetPassword(em); $("err").textContent="重設信寄出了，去信箱點連結 📧"; }
+      catch(e){ $("err").textContent="寄信失敗："+(e.message||e); } });
     const bh=$("bHave"); if(bh){ if(recover) bh.classList.add("hidden"); bh.addEventListener("click", ()=>{ $("joinBox").classList.remove("hidden"); bh.classList.add("hidden"); $("cd").focus(); }); }
     const bj=$("bJoin"); if(bj) bj.addEventListener("click", async()=>{ const n=getName(); if(!n) return; const c=$("cd").value.trim().toUpperCase(); if(c.length!==6){ $("err").textContent="邀請碼是 6 碼喔"; return; } bj.disabled=true;
       try{ save(n); await B.joinCouple(c,n,pick); history.replaceState(null,"",location.pathname+"#home"); await enterNest(false); }
