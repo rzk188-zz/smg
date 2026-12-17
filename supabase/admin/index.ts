@@ -950,7 +950,7 @@ Deno.serve(async (req) => {
         const ilvl = Math.max(1, Math.min(999, dgNum(g.ilvl, 999) || dgNum(cur.lv, 200) || 1));
         const kind = Math.max(0, Math.min(5, Math.floor(+g.kind || 0)));
         cur.inv = Array.isArray(cur.inv) ? cur.inv : [];
-        if (cur.inv.length >= 60) return json({ error: "inv_full" }, 400);
+        if (cur.inv.length >= 60 + 30*Math.min(5, Math.floor(Math.max(1,cur.lv|0)/100))) return json({ error: "inv_full" }, 400); // 背包容量依等級 60/90/120/150/180/210
         const baseRaw = slot === "weapon" ? 4 + Math.pow(ilvl, 1.32) * 1.9 : 8 + Math.pow(ilvl, 1.30) * 3.4;
         const pool = DG_AFFIX.slice(), aff: [string, number][] = [];
         for (let i = 0; i < DG_RAR_AFF[rar] && pool.length; i++) {

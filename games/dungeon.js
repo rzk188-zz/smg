@@ -10,7 +10,7 @@ const LV_SOFT = 200;               // 等級不上限（C軟上限）：200後�
 const ILVL_MAX = 200;              // 裝備掉落等級上限維持200不跟等級漲（防裝備數值無限膨脹）
 const STAGE_MAX = 6000;            // 關卡上限 6000，破完停在6000不無限輪迴（已破3000直接接3001）
 const OFFLINE_CAP = 4*3600;        // 離線收益上限 4 小時（使用者指定，原8小時）
-const INV_MAX = 90;                // 背包上限 90（舊60常滿，掉落被默默分解像沒掉；伺服器 SQL185 同步）
+const invMax = lv => 60 + 30*Math.min(5, Math.floor(Math.max(1,lv|0)/100)); // 背包容量依等級：初始60、100等90、200等120、300等150、400等180、500等210封頂（伺服器 SQL195 同步）；現有超容量裝備不刪除
 // C 裝備詞綴：白／藍／黃／傳奇橘／神話極光稜彩（最高稀有度，名稱與顏色都壓過傳奇）
 // 稀有度倍率拉開：普通武器傷害太高（舊普通1.0、魔法1.18，隨機±15%時普通甚至贏魔法）。
 // 新倍率普通0.70/魔法1.0/稀有1.45/傳奇2.0/神話2.45，每階差約40%＋詞綴條數差，
@@ -530,7 +530,7 @@ function norm(st){
     stageKills:stage0===1&&maxStage0===1&&(st.stage|0)===20 ? 0 : Math.max(0,st.stageKills|0),
     zone:effOf(stage0), area:areaOf(stage0).idx, maxZone:areaOf(maxStage0).idx,
     kills:Math.max(0,st.kills|0), loot:Math.max(0,st.loot|0), salvage:Math.max(0,st.salvage|0),
-    equip, inv:inv.slice(0,INV_MAX),
+    equip, inv:inv.slice(0,Math.max(invMax(st.lv),Math.min(inv.length,999))), // 超容量不刪除
     autoSalvage:Math.max(-1,Math.min(3, st.autoSalvage==null?-1:st.autoSalvage|0)), // -1 不自動分解，0..3 分解該稀有度以下
     dropPity:Math.max(0,Math.min(999, st.dropPity|0)), // 距上次真實擊殺掉落的擊殺數（40隻保底掉一件）
     lastSettle:Math.max(0,+st.lastSettle||0), ops:Array.isArray(st.ops)?st.ops.slice(-24):[],
@@ -687,7 +687,7 @@ function applySettle(st, out, advanceStage){
     st.dex=st.dex||{mon:{},skill:{},equip:{}}; st.dex.equip=st.dex.equip||{};
     const dk=dexItemKey(it); st.dex.equip[dk]=(st.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
     if(st.autoSalvage>=0 && it.rar<=st.autoSalvage){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
-    if(st.inv.length>=INV_MAX){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
+    if(st.inv.length>=invMax(st.lv)){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
     st.inv.push(it);
   });
   // 殺滿進下一關：只有離線結算（>=60秒）才依時間推進；戰鬥中擊殺數以真實打死的怪為準、打完直接下一關，不用估算亂跳
@@ -810,7 +810,7 @@ const dungeonGame = {
         batch.forEach(it=>{ cur.loot++;
           const dk=dexItemKey(it); cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
           if(cur.autoSalvage>=0 && it.rar<=cur.autoSalvage){ salvagedGold+=salvageGold(it); cur.salvage++; salvagedN++; }
-          else if(cur.inv.length>=INV_MAX){ salvagedGold+=salvageGold(it); cur.salvage++; fullN++; }
+          else if(cur.inv.length>=invMax(cur.lv)){ salvagedGold+=salvageGold(it); cur.salvage++; fullN++; }
           else { cur.inv.push(it); got.push(it); } });
         cur.gold+=salvagedGold; cur.dropPity=pity;
         realDropsSinceSettle+=got.length;
@@ -819,7 +819,7 @@ const dungeonGame = {
         setTimeout(()=>{ if(!alive) return;
           if(got.length){ const b=got.slice().sort((a,b)=>b.rar-a.rar)[0];
             ctx.toast(`🗡️ 掉落 ${RAR[b.rar].n}「${itemName(b)}」（裝備等級 ${b.ilvl}）已放進背包 🎒`); dgUi("coin"); }
-          else if(fullN) ctx.toast(`🎒 背包滿了（${INV_MAX}/${INV_MAX}），掉落自動分解 +${fmtGold(salvagedGold)} 金，先分解弱裝清空間`);
+          else if(fullN) ctx.toast(`🎒 背包滿了（${invMax(cur.lv)}/${invMax(cur.lv)}），掉落自動分解 +${fmtGold(salvagedGold)} 金，先分解弱裝清空間`);
           else if(salvagedN) ctx.toast(`🗡️ 掉落裝備已依自動分解設定分解 +${fmtGold(salvagedGold)} 金`);
         },0);
       }, null, {soft:true});
@@ -2074,7 +2074,7 @@ const dungeonGame = {
       (D.rt.power||[]).forEach(n=>setTxt(n,"⚔️ "+fmt(s2.power)));
       (D.rt.powernum||[]).forEach(n=>setTxt(n,fmt(s2.power)));
       (D.rt.inv||[]).forEach(n=>setTxt(n,
-        `🎒 ${Math.min(INV_MAX,st.inv.length+Math.floor(pendKills*.024))}/${INV_MAX}`));
+        `🎒 ${Math.min(Math.max(invMax(st.lv),st.inv.length),st.inv.length+Math.floor(pendKills*.024))}/${invMax(st.lv)}`));
       (D.rt.tickets||[]).forEach(n=>setTxt(n,
         "🎟️ "+fmt(st.tickets+Math.floor(pendKills/150))));
       (D.rt.ticketsfull||[]).forEach(n=>setHtml(n,
@@ -3269,7 +3269,7 @@ const dungeonGame = {
               <div class="dgHudPower">⚔️ 戰力 <b data-rt="powernum">${fmt(s.power)}</b></div>
               <div class="dgHudHp" id="dgHudHp"><i style="transform:scaleX(${playerHp==null?1:Math.max(0,playerHp/s.hp)})"></i></div>
               <small id="dgHudHpTxt">❤️ ${fmt(playerHp==null?s.hp:Math.ceil(playerHp))}/${fmt(s.hp)}</small></div></div>
-            <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
+            <div class="dgHudCurr"><span id="dgHudGold" title="點看完整數字">🪙 ${fmtGold(st.gold+pendGold)}</span><span data-rt="inv">🎒 ${st.inv.length}/${invMax(st.lv)}</span><span data-rt="tickets">🎟️ ${fmt(st.tickets)}</span></div>
           </div>
           <button type="button" class="dgStagePillC dgStageBtn" data-openstage aria-label="查看關卡"><span id="dgStagePillTxt">⚔️ 第${areaOf(st.stage).idx}區 ${esc(areaOf(st.stage).name)}・${st.stage}關${isBossStage(st.stage)?" 👹BOSS":""} </span><span class="dgStageBtnHint">🗼 查看關卡</span><span class="dgStageKill" id="dgStageKillTxt">👹 ${realStageKills()}/${stageQuota(st.stage)}</span></button>
           <div class="dgWaveTxt" id="dgWaveTxt">${isBossStage(st.stage)?"👑 BOSS 單挑":`🌊 第${Math.max(1,waveNo)}波・剩 ${mobsW.filter(m=>!m.dead).length} 隻`}</div>
@@ -3292,7 +3292,7 @@ const dungeonGame = {
         body = `<div class="dgEquipTop">
             <div><small>總戰力</small><b data-rt="power">⚔️ ${fmt(s.power)}</b></div>
             <div><small>金幣</small><b data-rt="gold">🪙 ${fmtGold(st.gold)}</b></div>
-            <div><small>背包</small><b data-rt="inv">🎒 ${st.inv.length}/${INV_MAX}</b></div>
+            <div><small>背包</small><b data-rt="inv">🎒 ${st.inv.length}/${invMax(st.lv)}</b></div>
           </div>
           <div class="dgEquipActions"><button id="dgBest" class="primary">✨ 一鍵穿最強${strongerN?`（${strongerN}）`:""}</button>
             <label class="dgAutoLab">自動分解<select id="dgAuto">
