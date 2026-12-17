@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=988${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=989${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -479,18 +479,20 @@ App.registerGame({
         // ----- UI 元素（socialInit 建立） -----
         let socPanel = null, socBody = null, inviteBar = null;
         let socTab = "party", socOpen = false, socTick = null, renderTimer = null, socInputs = {};
-        const btnSt = "background:#2a2140;color:#e8defc;border:1px solid #574b7a;border-radius:8px;" +
-          "padding:4px 10px;font-size:13px;cursor:pointer";
-        const btnGold = "background:#5a3d00;color:#ffd166;border:1px solid #a8791a;border-radius:8px;" +
-          "padding:6px 12px;font-size:14px;cursor:pointer";
-        const rowSt = "display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid #2c2447";
-        const inputSt = "flex:1;min-width:0;background:#17122a;color:#eee;border:1px solid #574b7a;" +
-          "border-radius:8px;padding:6px 8px;font-size:14px";
+        const btnSt = "background:linear-gradient(180deg,#1e283a,#0c1018);color:#efe6d6;" +
+          "border:1px solid rgba(232,184,102,.38);border-radius:4px;padding:4px 10px;" +
+          "font-size:13px;letter-spacing:.06em;cursor:pointer";
+        const btnGold = "background:linear-gradient(180deg,#6b4a14,#3a2808);color:#f3d9a4;" +
+          "border:1px solid #e8b866;border-radius:4px;padding:6px 12px;font-size:14px;" +
+          "letter-spacing:.06em;cursor:pointer";
+        const rowSt = "display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid rgba(232,184,102,.16)";
+        const inputSt = "flex:1;min-width:0;background:#05070b;color:#efe6d6;" +
+          "border:1px solid rgba(232,184,102,.32);border-radius:4px;padding:6px 8px;font-size:14px";
         const hpBar = (hp, maxhp) => { if(!(maxhp > 0)) return "";
           const pct = Math.max(0, Math.min(100, Math.round(hp / maxhp * 100)));
           return `<span style="display:inline-block;width:64px;height:8px;background:#3a1020;border-radius:4px;vertical-align:middle">` +
             `<span style="display:block;width:${pct}%;height:100%;background:${pct > 30 ? "#e5484d" : "#ff7847"};border-radius:4px"></span></span> ` +
-            `<span style="font-size:11px;color:#b9aede">${fmtNum(hp)}/${fmtNum(maxhp)}</span>`; };
+            `<span style="font-size:11px;color:#9aa7b8">${fmtNum(hp)}/${fmtNum(maxhp)}</span>`; };
         const distText = p => { if(!myPose || !p || p.zone !== myPose.zone ||
             p.x == null || myPose.x == null) return "";
           const dx = p.x - myPose.x, dz = p.z - myPose.z, d = Math.hypot(dx, dz);
@@ -727,7 +729,7 @@ App.registerGame({
           renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
         const playerRow = (p, extraBtns) => `<div style="${rowSt}">
           <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.mount ? " " + mountIcon(p.mount) : ""}
-            <span style="color:#b9aede;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
+            <span style="color:#9aa7b8;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
             <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
         function renderParty(){ let h = "";
           if(party){ h += `<div style="font-weight:bold;margin:4px 0">我的隊伍（${party.members.length}/6）` +
@@ -741,9 +743,9 @@ App.registerGame({
                 ? `<button data-act="tp" data-arg="${esc(m.sid)}" style="${btnSt}">傳送</button>` : ""); }
             h += `<button data-act="partyLeave" style="${btnSt};margin:6px 0">` +
               `${party.leaderSid === sid ? "解散隊伍" : "離開隊伍"}</button>`; }
-          else h += `<div style="color:#b9aede;margin:4px 0">還沒組隊，從下面在線玩家邀請吧</div>`;
+          else h += `<div style="color:#9aa7b8;margin:4px 0">還沒組隊，從下面在線玩家邀請吧</div>`;
           h += `<div style="font-weight:bold;margin:10px 0 2px">在線玩家（${online.size}）</div>`;
-          if(!online.size) h += `<div style="color:#b9aede">目前沒有其他玩家在線</div>`;
+          if(!online.size) h += `<div style="color:#9aa7b8">目前沒有其他玩家在線</div>`;
           for(const p of online.values())
             h += playerRow(p,
               `<button data-act="invite" data-arg="${esc(p.sid)}" style="${btnSt}">邀請</button>` +
@@ -755,10 +757,10 @@ App.registerGame({
             let h = `<button data-act="chatBack" style="${btnSt}">← 好友列表</button>
               <b style="margin-left:8px">💬 ${esc(chatWith)}</b>
               <div id="lsChatBox" style="max-height:300px;overflow-y:auto;margin:8px 0">`;
-            if(!list.length) h += `<div style="color:#b9aede">還沒有訊息，打聲招呼吧</div>`;
+            if(!list.length) h += `<div style="color:#9aa7b8">還沒有訊息，打聲招呼吧</div>`;
             for(const c of list) h += `<div style="text-align:${c.from === "me" ? "right" : "left"};margin:4px 0">
               <span style="display:inline-block;max-width:85%;padding:6px 10px;border-radius:12px;` +
-              `background:${c.from === "me" ? "#3d2f6e" : "#241c3d"};word-break:break-word">${esc(c.text)}</span></div>`;
+              `background:${c.from === "me" ? "#2a3a52" : "#141a26"};word-break:break-word">${esc(c.text)}</span></div>`;
             h += `</div><div style="display:flex;gap:6px">
               <input id="lsChatInput" style="${inputSt}" maxlength="500" placeholder="輸入訊息…">
               <button data-act="chatSend" style="${btnGold}">送出</button></div>
@@ -767,12 +769,12 @@ App.registerGame({
           let h = `<div style="display:flex;gap:6px;margin-bottom:6px">
             <input id="lsFriendInput" style="${inputSt}" maxlength="32" placeholder="輸入角色名加好友">
             <button data-act="friendAddInput" style="${btnGold}">加好友</button></div>`;
-          if(!friends.length) h += `<div style="color:#b9aede">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
+          if(!friends.length) h += `<div style="color:#9aa7b8">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
           for(const name of friends){ const p = onlineByName(name);
             h += `<div style="${rowSt}"><div style="flex:1;min-width:0">
               <b>${esc(name)}</b>${p && p.mount ? " " + mountIcon(p.mount) : ""}
               ${unread[name] ? `<span style="background:#e5484d;color:#fff;border-radius:999px;padding:0 6px;font-size:11px">${unread[name]}</span>` : ""}
-              <div style="color:#b9aede;font-size:12px">${p
+              <div style="color:#9aa7b8;font-size:12px">${p
                 ? `🟢 在線・Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}`
                 : "⚪ 離線"}</div></div>
               ${p ? `<button data-act="tpFriend" data-arg="${esc(name)}" style="${btnSt}">傳送</button>` : ""}
@@ -786,7 +788,7 @@ App.registerGame({
               <button data-act="roomEndEvent" style="${btnSt};margin-left:6px">結束加成</button></div>`;
           if(myRoom){ h += `<div style="font-weight:bold">房間 ${esc(myRoom.id)}・${esc(myRoom.diff)}` +
               `（經驗/金幣/掉寶 ×${DIFFS[myRoom.diff] || 1.5}）</div>
-              <div style="color:#b9aede;font-size:12px">房主 ${esc(myRoom.hostName)}，把房號給朋友加入</div>`;
+              <div style="color:#9aa7b8;font-size:12px">房主 ${esc(myRoom.hostName)}，把房號給朋友加入</div>`;
             for(const m of myRoom.members)
               h += `<div style="${rowSt}"><b>${esc(m.name)}</b>${m.sid === myRoom.hostSid ? " 👑" : ""}${m.sid === sid ? "（我）" : ""}</div>`;
             h += `<div style="display:flex;gap:6px;margin-top:8px">`;
@@ -799,13 +801,13 @@ App.registerGame({
               <option>普通</option><option>困難</option><option>地獄</option></select>
             <button data-act="roomCreate" style="${btnGold}">建立房間</button>
             <button data-act="roomRefresh" style="${btnSt}">重新整理</button></div>
-            <div style="color:#b9aede;font-size:12px;margin-bottom:6px">普通 ×1.5／困難 ×2／地獄 ×3（經驗・金幣・掉寶，30 分鐘；會暫時蓋過後台活動，結束自動還原）</div>
+            <div style="color:#9aa7b8;font-size:12px;margin-bottom:6px">普通 ×1.5／困難 ×2／地獄 ×3（經驗・金幣・掉寶，30 分鐘；會暫時蓋過後台活動，結束自動還原）</div>
             <div style="font-weight:bold;margin:6px 0 2px">開放中的房間</div>`;
           const open = [...rooms.values()].filter(r => r.open && r.hostSid !== sid);
-          if(!open.length) h += `<div style="color:#b9aede">目前沒有開放的房間，自己開一間吧</div>`;
+          if(!open.length) h += `<div style="color:#9aa7b8">目前沒有開放的房間，自己開一間吧</div>`;
           for(const r of open)
             h += `<div style="${rowSt}"><div style="flex:1"><b>${esc(r.id)}</b>・${esc(r.diff)}
-              <div style="color:#b9aede;font-size:12px">房主 ${esc(r.hostName)}・${(r.members || []).length}/6 人</div></div>
+              <div style="color:#9aa7b8;font-size:12px">房主 ${esc(r.hostName)}・${(r.members || []).length}/6 人</div></div>
               <button data-act="roomJoin" data-arg="${esc(r.id)}" style="${btnSt}">加入</button></div>`;
           return h; }
         function renderBoss(){ const ph = bossPhase(), ent = bossEntry(ph.slot);
@@ -814,11 +816,11 @@ App.registerGame({
             mm + ":" + String(ss).padStart(2, "0"));
           let h = `<button data-act="abyss" style="${btnGold};width:100%;padding:10px;font-size:16px">
             🌌 前往喵影深淵</button>
-            <div style="color:#b9aede;font-size:12px;margin:4px 0 10px">新地圖・建議 Lv.60 以上，裡面有 BOSS 等你挑戰</div>
+            <div style="color:#9aa7b8;font-size:12px;margin:4px 0 10px">新地圖・建議 Lv.60 以上，裡面有 BOSS 等你挑戰</div>
             <div style="font-weight:bold;font-size:15px">👹 世界BOSS</div>
             <div id="lsBossCd" style="margin:4px 0">${ph.active
               ? `🔥 活動進行中，剩 ${cd}` : `下一場倒數 ${cd}（每 2 小時一場，活動 30 分鐘）`}</div>
-            <div style="color:#b9aede;font-size:13px">活動期間在喵影深淵打怪的傷害算貢獻，依名次領金幣
+            <div style="color:#9aa7b8;font-size:13px">活動期間在喵影深淵打怪的傷害算貢獻，依名次領金幣
             （第1名 5萬／第2名 3萬／第3名 2萬／4-10名 1萬／其他 5千，另加貢獻加成最多 2萬）。
             非活動期也能進地圖打，只是沒有排行獎勵。貢獻達 50 萬可提前領獎。</div>
             <div style="margin:8px 0">我的貢獻：<b>${fmtNum(ent.dmg)}</b>${ent.dmg > 0
@@ -837,16 +839,16 @@ App.registerGame({
             board.push({ name:myName(), dmg:ent.dmg });
           board.sort((a, b) => b.dmg - a.dmg);
           h += `<div style="font-weight:bold;margin:12px 0 2px">貢獻排行（前 10）</div>`;
-          if(!board.length) h += `<div style="color:#b9aede">還沒有人貢獻，活動開始後進喵影深淵開打吧</div>`;
+          if(!board.length) h += `<div style="color:#9aa7b8">還沒有人貢獻，活動開始後進喵影深淵開打吧</div>`;
           board.slice(0, 10).forEach((e, i) => {
             h += `<div style="${rowSt}"><span style="width:28px">${["🥇","🥈","🥉"][i] || (i + 1) + "."}</span>
               <b style="flex:1">${esc(e.name)}${e.name === myName() ? "（我）" : ""}</b>
               <span>${fmtNum(e.dmg)}</span></div>`; });
           return h; }
-        function renderMount(){ let h = `<div style="color:#b9aede;margin-bottom:8px">
+        function renderMount(){ let h = `<div style="color:#9aa7b8;margin-bottom:8px">
             上馬後角色騎在坐騎上移動，速度 +45%，其他玩家也看得到</div>`;
           for(const m of MOUNTS){ const sel = mountState.id === m.id;
-            h += `<div style="${rowSt};${sel ? "background:#241c3d;border-radius:8px" : ""}">
+            h += `<div style="${rowSt};${sel ? "background:rgba(232,184,102,.10);border-radius:4px" : ""}">
               <span style="font-size:28px">${m.icon}</span>
               <b style="flex:1">${m.name}${sel && mountState.on ? "（騎乘中）" : ""}</b>
               <button data-act="mountPick" data-arg="${m.id}" style="${sel ? btnGold : btnSt}">
@@ -857,14 +859,14 @@ App.registerGame({
             ["mount","坐騎"]];
           const tabsHtml = tabs.map(([k, label]) =>
             `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
-            `border-radius:8px 8px 0 0;font-size:14px;background:${socTab === k ? "#2a2140" : "transparent"};` +
-            `color:${socTab === k ? "#ffd166" : "#b9aede"}">${label}</button>`).join("");
+            `border-radius:4px 4px 0 0;font-size:14px;letter-spacing:.12em;background:${socTab === k ? "rgba(232,184,102,.14)" : "transparent"};` +
+            `color:${socTab === k ? "#f3d9a4" : "#9aa7b8"};border-bottom:2px solid ${socTab === k ? "#e8b866" : "transparent"}">${label}</button>`).join("");
           const bodyHtml = socTab === "party" ? renderParty() :
             socTab === "friends" ? renderFriends() : renderMount();
           // 社交介面在遊戲內（iframe）：全螢幕也看得到；外層面板不再顯示
           postFrame({ k:"socialHtml", open:true, html:
             `<div style="display:flex;align-items:center;padding:8px 12px 0">
-              <b style="flex:1">👥 社交</b>
+              <b style="flex:1;font-family:Cinzel,Georgia,serif;letter-spacing:.22em;color:#f3d9a4">❖ 社交</b>
               <button data-act="close" style="${btnSt}">✕ 關閉</button></div>
             <div style="display:flex;gap:2px;padding:6px 8px 0">${tabsHtml}</div>
             <div id="lsSocBody" style="overflow-y:auto;min-height:0;padding:10px 12px;font-size:14px">${bodyHtml}</div>` });
@@ -935,16 +937,19 @@ App.registerGame({
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
           inviteBar = document.createElement("div");
           inviteBar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:64px;z-index:8;" +
-            "background:rgba(24,17,46,.95);color:#eee;border:1px solid #a8791a;border-radius:12px;" +
+            "background:linear-gradient(180deg,rgba(16,20,30,.97),rgba(8,10,16,.97));color:#efe6d6;" +
+            "border:1px solid rgba(232,184,102,.5);border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.65);" +
             "padding:10px 14px;font-size:14px;display:none;max-width:calc(100% - 24px);text-align:center";
           inviteBar.addEventListener("click", onSocClick);
           wrap.appendChild(inviteBar);
           socPanel = document.createElement("div");
           socPanel.style.cssText = "position:absolute;right:8px;top:8px;z-index:7;width:min(370px,calc(100% - 16px));" +
-            "max-height:calc(100% - 16px);display:none;flex-direction:column;background:rgba(16,12,30,.96);" +
-            "border:1px solid #574b7a;border-radius:14px;color:#eee;overflow:hidden";
+            "max-height:calc(100% - 16px);display:none;flex-direction:column;" +
+            "background:linear-gradient(180deg,rgba(16,20,30,.97),rgba(8,10,16,.97));" +
+            "border:1px solid rgba(232,184,102,.45);border-radius:6px;color:#efe6d6;overflow:hidden;" +
+            "box-shadow:0 12px 40px rgba(0,0,0,.65)";
           socPanel.innerHTML = `<div style="display:flex;align-items:center;padding:8px 12px 0">
-              <b style="flex:1">👥 社交</b>
+              <b style="flex:1;font-family:Cinzel,Georgia,serif;letter-spacing:.22em;color:#f3d9a4">❖ 社交</b>
               <button data-act="close" style="${btnSt}">✕ 關閉</button></div>
             <div id="lsSocTabs" style="display:flex;gap:2px;padding:6px 8px 0"></div>
             <div id="lsSocBody" style="overflow-y:auto;min-height:0;padding:10px 12px;font-size:14px"></div>`;

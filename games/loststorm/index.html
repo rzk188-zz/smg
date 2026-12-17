@@ -1373,8 +1373,8 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       /* 社交／全螢幕做進遊戲內介面：HUD 選單列與大廳 dock，不在右上浮動重疊 */
       .ls-social-btn { display: inline-flex; align-items: center; gap: 6px; position: relative;
         min-height: 40px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
-        border: 1px solid rgba(168,140,255,.55); background: rgba(10,14,22,.78);
-        color: #d9ccff; font-size: 15px; }
+        border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
+        color: #f0cf87; font-size: 15px; }
       #ls-social, #ls-fs-hud { position: relative; }
       .ls-social-badge { position: absolute; right: -3px; top: -5px; z-index: 2;
         background: #e5484d; color: #fff; border-radius: 999px; padding: 0 6px;
@@ -1713,12 +1713,12 @@ b.addEventListener('click',function(){b.blur();
   var socBox=document.createElement('div');
   socBox.id='ls-social-panel';
   socBox.style.cssText='position:fixed;right:8px;top:8px;z-index:9998;width:min(370px,calc(100vw - 16px));'+
-    'max-height:calc(100dvh - 16px);display:none;flex-direction:column;background:rgba(16,12,30,.97);'+
-    'border:1px solid #574b7a;border-radius:14px;color:#eee;overflow:hidden;font-family:inherit';
+    'max-height:calc(100dvh - 16px);display:none;flex-direction:column;overflow:hidden;'+'background:linear-gradient(180deg,rgba(16,20,30,.97),rgba(8,10,16,.97));'+
+    'border:1px solid rgba(232,184,102,.45);border-radius:6px;color:#efe6d6;font-family:inherit;box-shadow:0 12px 40px rgba(0,0,0,.65)';
   document.body.appendChild(socBox);
   var invBox=document.createElement('div');
   invBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:9998;'+
-    'background:rgba(24,17,46,.97);color:#eee;border:1px solid #a8791a;border-radius:12px;'+
+    'background:linear-gradient(180deg,rgba(16,20,30,.97),rgba(8,10,16,.97));color:#efe6d6;'+'border:1px solid rgba(232,184,102,.5);border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.65);'+
     'padding:10px 14px;font-size:14px;display:none;max-width:calc(100vw - 24px);text-align:center';
   document.body.appendChild(invBox);
   function socInputs(){ var o={};
