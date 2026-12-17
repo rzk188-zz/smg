@@ -5825,7 +5825,7 @@ body:has(.careModal){overflow:hidden}
 
 .outfitLbl{font-size:14px;margin:10px 0 5px;color:var(--ink)}
 /* 服飾選單標籤放格子下方獨立一列，不壓貓圖（衣服才看得到）；長名稱換行不溢出 */
-.hatPick button{position:relative;display:flex;flex-direction:column;aspect-ratio:auto;overflow:hidden}.hatPick button.lock svg{filter:grayscale(.3) opacity(.8)}.hatPick button.lock i{background:#b8323f}.hatPick svg{flex:1 1 auto;height:auto;aspect-ratio:1/1}.hatPick i{position:static;transform:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:27px;font-style:normal;font-size:10px;line-height:1.25;white-space:normal;word-break:break-all;text-align:center;background:#8a5a2e;color:#fff;padding:2px 1px;border-top:1.5px solid #5a3b2e}
+.hatPick button{position:relative;display:flex;flex-direction:column;aspect-ratio:auto;overflow:hidden}.hatPick button.lock svg{filter:grayscale(.3) opacity(.8)}.hatPick button.lock i{background:#b8323f}.hatPick svg{flex:1 1 auto;height:auto;aspect-ratio:1/1}.hatPick i{position:static;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;min-height:40px;box-sizing:border-box;font-style:normal;font-size:10px;line-height:1.35;white-space:nowrap;text-align:center;background:#8a5a2e;color:#fff;padding:2px 1px;border-top:1.5px solid #5a3b2e}.hatPick i .oName,.hatPick i .oPrice{display:block;white-space:nowrap;line-height:1.35}
 /* 格子標籤不能撐寬格線、也不能跑出框外（iOS Safari 會用標籤寬度算格子最小寬） */
 .picks .svPk i{font-size:9px;padding:0 2px}
 .picks button:nth-child(6n+1) i{left:-3px;transform:none}

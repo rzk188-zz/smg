@@ -5678,7 +5678,7 @@ const App = (function(){
     const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid, pick) || "";
       hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null,outfit:outfitOf(me.uid)})}<i>不戴</i></button>`]
         .concat(Pix.HAT_IDS.map(id=>{ const def=Pix.HATS[id], locked=!paidOwned(id,def);
-          return `<button class="${cur===id?"on":""}${locked?" lock":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${locked?`${def.name}・🪙${def.price}`:def.name}</i></button>`; })).join("");
+          return `<button class="${cur===id?"on":""}${locked?" lock":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${locked?`<span class="oName">${def.name}</span><span class="oPrice">🪙${def.price}</span>`:def.name}</i></button>`; })).join("");
       hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return;
         if(id && !(await buyPaid(id, Pix.HATS[id]))) { drawHat(); return; }
         SFX.select();
@@ -5694,7 +5694,7 @@ const App = (function(){
         hp.innerHTML = [`<button class="${!cur[slot]?"on":""}" data-outfit="">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:withSlot("")})}<i>${none}</i></button>`]
           .concat(Object.keys(Pix.OUTFITS[slot]).map(id=>{ const def = Pix.OUTFITS[slot][id];
             const locked = slot === "clothes" && !paidOwned(id, def);
-            const label = locked ? `${def.name}・🪙${def.price}` : def.name;
+            const label = locked ? `<span class="oName">${def.name}</span><span class="oPrice">🪙${def.price}</span>` : def.name;
             return `<button class="${cur[slot]===id?"on":""}${locked?" lock":""}" data-outfit="${id}">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:withSlot(id)})}<i>${label}</i></button>`; })).join("");
         hp.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.outfit; if((cur[slot]||"")===id) return;
           const def = id ? Pix.OUTFITS[slot][id] : null;
