@@ -181,6 +181,26 @@
         for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
         return buf;
       }
+      // 名稱不可重複（2026-12-18）：取名/改名前查天梯名單（不分大小寫），
+      // 已有人用就擋下；自己的現名放行；網路失敗放行不擋進遊戲。
+      window.__lsNameTaken=function(name){
+        var nm=String(name||'').trim().replace(/\s+/g,' ');
+        if(!nm)return Promise.resolve(false);
+        try{
+          var mine=String(localStorage.getItem('lost-storm.hero-name')||'').trim();
+          if(mine&&mine.toLowerCase()===nm.toLowerCase())return Promise.resolve(false);
+        }catch(e){}
+        return origFetch('/config.js',{cache:'no-store'}).then(function(r){return r.text();})
+          .then(function(t){
+            var u=t.match(/LS_SUPABASE_URL:\s*"([^"]+)"/),k=t.match(/LS_SUPABASE_ANON_KEY:\s*"([^"]+)"/);
+            if(!u||!k)return false;
+            return origFetch(u[1]+'/rest/v1/loststorm_ladder?select=name&name=ilike.'+
+              encodeURIComponent(nm)+'&limit=1',{cache:'no-store',
+              headers:{apikey:k[1],Authorization:'Bearer '+k[1]}})
+              .then(function(r){return r.ok?r.json():[];})
+              .then(function(rows){return !!(rows&&rows.length);});
+          }).catch(function(){return false;});
+      };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
         if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=948',init);
@@ -190,8 +210,13 @@
         // 幫我選的建議名字用本地名單，不連官方伺服器、不跳無法連線。
         if(/\/v1\/character\/name/.test(url)){
           var nm=''; try{ nm=JSON.parse((init&&init.body)||'{}').name||''; }catch(e){}
-          return Promise.resolve(new Response(JSON.stringify({name:nm}),
-            {status:200,headers:{'Content-Type':'application/json'}}));
+          return window.__lsNameTaken(nm).then(function(taken){
+            return taken
+              ? new Response(JSON.stringify({error:{code:'name_taken'}}),
+                  {status:409,headers:{'Content-Type':'application/json'}})
+              : new Response(JSON.stringify({name:nm}),
+                  {status:200,headers:{'Content-Type':'application/json'}});
+          });
         }
         if(/\/v1\/names\/suggest/.test(url)){
           var pool=['Sorrel','Rowan','Wren','Linden','Hollis','Reed','Ellery','Merritt','Wynn','Rook','Osk','Ash'];
@@ -970,7 +995,8 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 本站沒有官方後端（帳號/存檔走暗黑錄專用 Supabase 專案、父層同步），
   // 連不上就跳「無法連線伺服器，再按一次 Enter」。改成本地驗證（長度/字元原作已查）
   // 後直接存 lost-storm.hero-name 進大廳，名字隨雲端存檔同步，不再連官方伺服器。
-  .split("if(Vx(e.store,i),r===null)return E();").join("if(Vx(e.store,i),1)return E();")
+  .split("if(Vx(e.store,i),r===null)return E();")
+    .join("if(await window.__lsNameTaken(i))return x(`name_taken`);if(Vx(e.store,i),1)return E();")
   // 全站同世界真因（2026-12-17 實測）：portal 版 mst(void 0) 因無 serverUrl
   // 在 Qke 直接 return null，residents/pose hook 整套從未建立，所以永遠看不到
   // 其他玩家、座標也從未送出。給本站 origin 讓 mst 建立（同天梯 lobby 作法）；
