@@ -276,20 +276,12 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=959${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=960${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
         // 1) iframe 載入與點遊戲區時自動把焦點送進 iframe；2) 焦點在外層時把按鍵轉發進 iframe（打字框除外）。
         const frame = el.querySelector("#lsFrame");
-        // 小窩貓跟隨寵物：只把玩家自己的小窩貓（含帽子服飾）送進 iframe，
-        // 人形保留、貓跟在旁邊，其他玩家也看得到。
-        const sendMyCat = () => { try {
-          const id = ctx.me.cat || "orange";
-          frame.contentWindow.postMessage({ ls:1, k:"myCat", cat:{ id,
-            img: ctx.hatSprite ? ctx.hatSprite(id, "happy", ctx.me.uid)
-              : ctx.sprite(id, "happy") } }, "*");
-        } catch(e){} };
         const fitWrap = () => { const w = el.querySelector("#lsWrap"); if(!w) return;
           const nav = document.querySelector("#nav");
           const nh = nav ? nav.offsetHeight : 64;
@@ -297,8 +289,7 @@ App.registerGame({
         fitWrap(); addEventListener("resize", fitWrap);
         if(window.visualViewport) visualViewport.addEventListener("resize", fitWrap);
         const focusGame = () => { try{ frame.focus({preventScroll:true}); frame.contentWindow && frame.contentWindow.focus(); }catch(e){} };
-        frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); sendMyCat(); setTimeout(sendMyCat, 1500); setTimeout(sendMyCat, 4000); });
-        const catTimer = setInterval(() => { if(!frame.isConnected){ clearInterval(catTimer); return; } sendMyCat(); }, 5000);
+        frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); });
         el.querySelector("#lsWrap").addEventListener("pointerdown", focusGame);
         const fwd = e => {
           if(!frame.isConnected) return;
@@ -355,13 +346,8 @@ App.registerGame({
           const m = e.data; if(!m || m.ls !== 1) return;
           if(m.k === "auth"){ handleAuth(m); return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats);
-            const nowC = Date.now();
-            const catImg = m.cat && (m.cat !== onMsg._cat || nowC - (onMsg._catAt || 0) > 5000)
-              ? m.catImg : undefined;
-            if(catImg !== undefined){ onMsg._cat = m.cat; onMsg._catAt = nowC; }
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
-              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
-              cat:m.cat || null, catImg }); }
+              hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
