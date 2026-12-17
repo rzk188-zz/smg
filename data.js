@@ -670,15 +670,23 @@
     const lsWho = () => B.lsUid || B.uid;
     const lsClient = () => B.lsUid ? gsb : sb;
     B.lsLadderUp = async (row) => {
-      const { error } = await lsClient().from("loststorm_ladder")
-        .upsert(Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row), { onConflict: "user_id" });
+      const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
+      let { error } = await lsClient().from("loststorm_ladder").upsert(full, { onConflict: "user_id" });
+      if (error && /damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
+        // update_202 還沒跑：先只上傳舊欄位，天梯等級照常，跑完 SQL 自動有完整數據
+        const { damage, life, played_ms, kills, deaths, ...base } = full;
+        ({ error } = await lsClient().from("loststorm_ladder").upsert(base, { onConflict: "user_id" }));
+      }
       if (error) throw error;
     };
-    B.lsLadderTop = async () => {
-      const { data, error } = await lsClient().from("loststorm_ladder")
-        .select("user_id,name,hero,level,updated_at").order("level", { ascending: false })
-        .order("updated_at", { ascending: true }).limit(100);
-      if (error) throw error; return data || [];
+    B.lsLadderTop = async (by) => {
+      const col = { level: "level", damage: "damage", life: "life",
+        played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
+      let r = await lsClient().from("loststorm_ladder").select("*")
+        .order(col, { ascending: false }).order("level", { ascending: false }).limit(100);
+      if (r.error) r = await lsClient().from("loststorm_ladder").select("*")
+        .order("level", { ascending: false }).limit(100); // update_202 未跑時退回等級排序
+      if (r.error) throw r.error; return r.data || [];
     };
     // 喵喵暗黑錄雲端存檔（更新 197/198）：綁信箱帳號，每人一列
     B.lsSaveGet = async () => {

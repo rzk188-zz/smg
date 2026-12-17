@@ -15,6 +15,11 @@ create table if not exists public.loststorm_ladder (
   name text not null default '喵友',
   hero text,
   level int not null default 1 check (level between 1 and 999),
+  damage bigint not null default 0,
+  life bigint not null default 0,
+  played_ms bigint not null default 0,
+  kills bigint not null default 0,
+  deaths bigint not null default 0,
   updated_at timestamptz not null default now()
 );
 alter table public.loststorm_ladder enable row level security;
@@ -47,5 +52,12 @@ create policy loststorm_saves_update on public.loststorm_saves
   for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update on public.loststorm_saves to authenticated;
 grant all on public.loststorm_saves to service_role;
+
+alter table public.loststorm_ladder
+  add column if not exists damage bigint not null default 0,
+  add column if not exists life bigint not null default 0,
+  add column if not exists played_ms bigint not null default 0,
+  add column if not exists kills bigint not null default 0,
+  add column if not exists deaths bigint not null default 0;
 
 select '喵喵暗黑錄專用專案建置完成' as result;

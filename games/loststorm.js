@@ -95,15 +95,40 @@ App.registerGame({
           return hn2 ? { name: hn2, level: 1, hero: null } : null; };
         // 天梯同步：取名/進大廳/存檔上傳就上榜（以前只在進世界 pose 才上傳，
         // 只在大廳取名的人後台永遠「未上天梯」）；名字用角色名不用小窩暱稱。
-        let lastLadderSig = "";
-        const syncLadder = (keys, level, hero) => { try {
-          const ci = charInfo(keys || collectSave()); if(!ci) return;
+        let lastLadderSig = "", lastLadderAt = 0, liveStats = null;
+        try { liveStats = JSON.parse(localStorage.getItem("meow-ls-figure") || "null"); } catch(e){}
+        // 存檔統計（時間/擊殺/死亡）：the-lost-storm.*.save.v1 的 tally/kills
+        const saveStats = keys => { let best = null;
+          for(const [k, v] of Object.entries(keys || {})){ if(!k.includes(".save.v1")) continue;
+            try { const s = JSON.parse(v), t = s.tally || {};
+              const o = { played_ms: Math.floor((+t.played || 0) * 1000),
+                kills: Math.floor(+s.kills || 0), deaths: Math.floor(+t.deaths || 0), level: +s.level || 0 };
+              if(!best || o.level > best.level || o.kills > best.kills) best = o;
+            } catch(e){} }
+          return best; };
+        const syncLadder = (keys, level, hero, stats) => { try {
+          keys = keys || collectSave();
+          const ci = charInfo(keys); if(!ci) return;
+          if(stats){ liveStats = stats;
+            try { localStorage.setItem("meow-ls-figure", JSON.stringify(stats)); } catch(e){} }
+          const ss = saveStats(keys) || {};
+          const num = x => Math.max(0, Math.floor(+x || 0));
+          const st = { damage: num(liveStats && liveStats.damage), life: num(liveStats && liveStats.life),
+            played_ms: Math.max(num(ss.played_ms), num(liveStats && liveStats.played_ms)),
+            kills: Math.max(num(ss.kills), num(liveStats && liveStats.kills)),
+            deaths: Math.max(num(ss.deaths), num(liveStats && liveStats.deaths)) };
           const lv = Math.min(999, Math.max(1, Math.floor(level || ci.level || 1)));
           const hr = hero ? String(hero).slice(0, 32) : (ci.hero ? String(ci.hero).slice(0, 32) : null);
-          const sig = ci.name + "|" + lv + "|" + (hr || "");
-          if(sig === lastLadderSig) return; lastLadderSig = sig;
+          const sig = [ci.name, lv, hr || "", st.damage, st.life, st.played_ms, st.kills, st.deaths].join("|");
+          if(sig === lastLadderSig) return;
+          // 只剩遊玩時間在變時 5 秒上傳一次，避免 pose 每秒打資料庫
+          const core = sig.split("|").slice(0, 5).concat(sig.split("|").slice(6)).join("|");
+          if(core === (lastLadderSig.split("|").slice(0, 5).concat(lastLadderSig.split("|").slice(6)).join("|"))
+             && Date.now() - lastLadderAt < 5000) return;
+          lastLadderSig = sig; lastLadderAt = Date.now();
           const B = ctx.backend;
-          if(B && B.lsLadderUp) B.lsLadderUp({ name: String(ci.name).slice(0, 32), hero: hr, level: lv })
+          if(B && B.lsLadderUp) B.lsLadderUp(Object.assign(
+            { name: String(ci.name).slice(0, 32), hero: hr, level: lv }, st))
             .catch(() => { lastLadderSig = ""; });
         } catch(e){} };
         const readMeta = () => { try { return JSON.parse(localStorage.getItem(SAVE_META) || "null"); }
@@ -165,7 +190,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=922${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=925${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -202,12 +227,12 @@ App.registerGame({
           else if(B && B.bcast) B.bcast(o);
           else ctx.broadcast(o);
         } catch(e){} };
-        const ladderUp = (level, hero) => { if(level && level >= 1) syncLadder(collectSave(), level, hero); };
+        const ladderUp = (level, hero, stats) => { if(level && level >= 1) syncLadder(collectSave(), level, hero, stats); };
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
           if(m.k === "auth"){ handleAuth(m); return; }
-          if(m.k === "pose"){ ladderUp(m.level, m.hero);
+          if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
@@ -215,9 +240,10 @@ App.registerGame({
             const reply = rows => { try { frame.contentWindow.postMessage(
               { ls:1, k:"ladderRows", id:m.id, rows }, "*"); } catch(e){} };
             const B = ctx.backend;
-            if(B && B.lsLadderTop) B.lsLadderTop()
-              .then(rows => reply(rows.map(r => ({ name:r.name, hero:r.hero,
-                level:r.level, mine:r.user_id === ((B && B.lsUid) || ctx.me.uid) }))))
+            syncLadder(collectSave()); // 開天梯前先把自己的最新數據上傳
+            if(B && B.lsLadderTop) B.lsLadderTop(m.by)
+              .then(rows => reply(rows.map(r => Object.assign({}, r,
+                { mine:r.user_id === ((B && B.lsUid) || ctx.me.uid) }))))
               .catch(() => reply(null));
             else reply(null);
           }

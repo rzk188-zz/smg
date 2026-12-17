@@ -881,7 +881,7 @@ function drawLoststorm(q) {
     <div class="row" style="margin-top:10px"><input id="lsq" placeholder="搜尋信箱或角色名" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadLoststorm()">🔄 更新</button></div>
     ${list.map(x => `<div class="mem"><span class="nm">${esc(x.name || x.chars[0]?.name || x.ladder?.name || "（未取名）")}</span>
       ${bindBadge(x.bind)}
-      <span class="meta">${x.ladder ? `🏆 天梯 Lv.${x.ladder.level}` : "🏆 未上天梯"}・${x.chars.length ? "角色 " + x.chars.map(c => esc(c.name) + " Lv." + c.level).join("、") : "無角色紀錄"}・${x.saveAt ? "存檔 " + ago(x.saveAt) : "無雲端存檔"}</span>
+      <span class="meta">${x.ladder ? `🏆 天梯 Lv.${x.ladder.level}・傷害 ${x.ladder.damage || 0}・生命 ${x.ladder.life || 0}・擊殺 ${x.ladder.kills || 0}・死亡 ${x.ladder.deaths || 0}` : "🏆 未上天梯"}・${x.chars.length ? "角色 " + x.chars.map(c => esc(c.name) + " Lv." + c.level).join("、") : "無角色紀錄"}・${x.saveAt ? "存檔 " + ago(x.saveAt) : "無雲端存檔"}</span>
       <button class="btn mint" data-lsed="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 管理</button>
       <div style="flex-basis:100%" data-lsbox="${x.uid}"></div></div>`).join("") || '<p class="small">還沒有暗黑錄玩家</p>'}
   </div>`;
@@ -902,6 +902,7 @@ async function loadLsDetail(uid) {
         <button class="btn mint" data-ls-save style="padding:4px 10px">💾 儲存天梯</button>
         <button class="btn danger" data-ls-reset style="padding:4px 10px">↺ 重置存檔＋天梯</button>
         <span class="small" data-ls-msg></span></div>
+      ${d.ladder ? `<p class="small" style="margin:4px 0">🏆 天梯數據：等級 ${d.ladder.level}・傷害 ${d.ladder.damage || 0}・生命 ${d.ladder.life || 0}・時間 ${Math.floor((d.ladder.played_ms || 0) / 60000)} 分・擊殺 ${d.ladder.kills || 0}・死亡 ${d.ladder.deaths || 0}</p>` : ""}
       <div class="row" style="margin-top:8px"><b class="small">帳號綁定</b> ${bindBadge(d.bind)} ${unbindBtns(d.bind)}<span class="small" data-ls-unbind-msg></span></div>
       <p class="small" style="margin:4px 0">解除綁定只釋放暗黑錄的信箱／Google（之後可綁別的帳號），存檔與天梯不刪，小窩不受影響。解掉最後一個綁定後登出就登不回這個帳號。</p>
       <p class="small" style="margin:4px 0">重置會刪掉這位玩家的暗黑錄雲端存檔與天梯紀錄（帳號保留），下次進遊戲從新角色開始，不能復原。小窩資料完全不受影響。</p>

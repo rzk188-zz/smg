@@ -1083,7 +1083,9 @@ Deno.serve(async (req) => {
           const chars = sv ? charsOf(sv.data) : [];
           return { uid, bind: auth.get(uid) || null, name: chars[0]?.name || ld?.name || null,
             saveAt: sv?.updated_at || null, chars,
-            ladder: ld ? { name: ld.name, hero: ld.hero, level: ld.level, updated_at: ld.updated_at } : null };
+            ladder: ld ? { name: ld.name, hero: ld.hero, level: ld.level, damage: ld.damage || 0,
+              life: ld.life || 0, played_ms: ld.played_ms || 0, kills: ld.kills || 0,
+              deaths: ld.deaths || 0, updated_at: ld.updated_at } : null };
         }).filter((x) => x.saveAt || x.ladder || (x.bind && !x.bind.anon));
         list.sort((x, y) => (y.ladder?.level || 0) - (x.ladder?.level || 0));
         return json({ ok: true, separate, list });
