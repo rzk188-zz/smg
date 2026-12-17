@@ -836,9 +836,9 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("a.itemChance*(1+n.items)")
     .join("a.itemChance*((window.__lsEvent&&window.__lsEvent.drop)||1)*(1+n.items)")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
+    .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
   // 喵影深淵背景音：新區 id 不在原作 ambience 對照表，查不到改用 the_threshold 的風雨層
   .split("o=a===null?void 0:n(a.bed)").join("o=a===null?void 0:(n(a.bed)??n(`the_threshold`))")
-    .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
   // ── ABHKLO bundle patch（以下 5 個目標皆已用 python 在 play-p0..p4
   // 串接全文驗證恰好出現 1 次，split 全替換即唯一替換）──
   // 傳送：露出原作 CSe(e=world,t=zoneId,n=x,r=z) 給橋接 __lsTeleport。
