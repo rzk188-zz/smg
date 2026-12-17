@@ -703,7 +703,7 @@
     const lsPublic = async (path, opts) => {
       if (!lsSeparate) throw new Error("ls_not_separate");
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 8000);
+      const timer = setTimeout(() => ctl.abort(), 15000);
       try {
         const r = await fetch(cfg.LS_SUPABASE_URL + "/rest/v1/" + path, {
           signal: ctl.signal, cache: "no-store",

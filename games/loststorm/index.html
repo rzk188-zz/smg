@@ -180,7 +180,7 @@
         function lsRest(path){
           return lsCfg().then(function(c){
             var ctl=('AbortController' in window)?new AbortController():null;
-            var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
+            var timer=ctl?setTimeout(function(){ctl.abort();},20000):null;
             return origFetch(c.url+'/rest/v1/'+path,{cache:'no-store',
               signal:ctl?ctl.signal:undefined,
               headers:{apikey:c.key,Authorization:'Bearer '+c.key}})
@@ -263,18 +263,31 @@
             var onRows=function(e){ var m=e.data;
               if(m&&m.ls===1&&m.k==='ladderRows'&&m.id===lid)finish(m.rows||null); };
             addEventListener('message',onRows);
-            setTimeout(function(){finish(null);},15000);
+            // 天梯永不跳「暫時無法訪問」：專用專案冷啟動可達 30 秒，
+            // 先等 4 秒網路，逾時就給上次快取/自己那列，網路回來更新快取下次開就新
+            var cacheRows=function(){ try{return JSON.parse(localStorage.getItem('ls_ladder_rows')||'null');}catch(e){return null;} };
+            var localRow=function(){ var my=lsMyName(); if(!my)return null;
+              var lv=1; try{ var c=JSON.parse(localStorage.getItem('the-lost-storm.characters.v1')||'null');
+                var slots=((c&&c.slots)||[]).filter(function(x){return x&&x.name===my;});
+                if(slots[0])lv=slots[0].level||1; }catch(e){}
+              return {name:my,level:lv,damage:0,life:0,played_ms:0,kills:0,deaths:0,mine:true,rank:1}; };
+            var fallback=function(){ var c=cacheRows(); if(c&&c.length)return c;
+              var lr=localRow(); return lr?[lr]:[]; };
+            setTimeout(function(){ if(!done)finish(fallback()); },4000);
+            setTimeout(function(){ if(!done)finish(fallback()); },20000);
             var lcol={level:'level',damage:'damage',life:'life',played:'played_ms',kills:'kills',deaths:'deaths'}[by]||'level';
             lsRest('loststorm_ladder?select=user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at&order='+lcol+'.desc,level.desc&limit=1000')
               .then(function(rows){
                 if(!rows||!rows.length)throw new Error('empty');
                 var my=lsMyName();
                 rows.forEach(function(r,i){ r.rank=i+1; if(my&&r.name===my)r.mine=true; });
+                try{ localStorage.setItem('ls_ladder_rows',JSON.stringify(rows)); }catch(e){}
                 finish(rows);
               })
               .catch(function(){
+                if(done)return;
                 try{ parent.postMessage({ls:1,k:'ladder',id:lid,by:by},'*'); }
-                catch(e){ finish(null); } });
+                catch(e){ finish(fallback()); } });
           });
         }
         var m=url.match(/\/games\/loststorm\/sounds\/cc0\/([a-z0-9_]+)\.mp3/);
