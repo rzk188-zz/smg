@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=981${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=982${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -641,8 +641,7 @@ App.registerGame({
                 { name:p.name || "喵友", at:Date.now() });
               sendBc({ g:"ls", k:"presence" }); // 回報自己在線，讓新人天梯亮綠點
               if(party && party.leaderSid === sid) partyBroadcast();
-              if(myRoom && myRoom.hostSid === sid) roomBroadcast();
-              bossBroadcast(true); return false;
+              return false;
             case "bye": online.delete(p.sid || p.from);
               presence.delete(p.sid || p.from); scheduleRender(); return false;
             case "fx": return false;
@@ -667,7 +666,7 @@ App.registerGame({
                 party.members = party.members.filter(m => m.sid !== p.sid);
                 partyBroadcast(); scheduleRender(); }
               return true;
-            case "bossDmg": if(typeof p.slot === "number" && p.name)
+            case "bossDmg": return true; case "bossDmgOff": if(typeof p.slot === "number" && p.name)
                 bossBoard.set(p.slot + ":" + p.name,
                   { slot:p.slot, name:p.name, dmg:+p.dmg || 0, at:Date.now() });
               scheduleRender(); return true;
@@ -677,14 +676,14 @@ App.registerGame({
                 unread[p.name] = (unread[p.name] || 0) + 1; updateBadge();
                 frameToast("💬 " + p.name + "：" + String(p.text || "").slice(0, 40)); }
               scheduleRender(); return true;
-            case "roomInfo": if(p.room && p.room.id){
+            case "roomInfo": return true; case "roomInfoOff": if(p.room && p.room.id){
                 rooms.set(p.room.id, Object.assign({}, p.room, { at:Date.now() }));
                 if(myRoom && myRoom.id === p.room.id && myRoom.hostSid !== sid) myRoom = p.room;
                 else if(!myRoom && (p.room.members || []).some(m => m.sid === sid)) myRoom = p.room;
                 scheduleRender(); }
               return true;
-            case "roomQuery": if(myRoom && myRoom.hostSid === sid) roomBroadcast(); return true;
-            case "roomJoin": if(targeted) return true;
+            case "roomQuery": return true; case "roomQueryOff": if(myRoom && myRoom.hostSid === sid) roomBroadcast(); return true;
+            case "roomJoin": break; case "roomJoinOff": if(targeted) return true;
               if(myRoom && myRoom.hostSid === sid && myRoom.id === p.roomId && myRoom.open){
                 if(myRoom.members.length >= 6)
                   sendBc({ g:"ls", k:"roomReply", to:p.sid, roomId:p.roomId, ok:false, msg:"房間滿了" });
@@ -693,19 +692,19 @@ App.registerGame({
                   rooms.set(myRoom.id, Object.assign({}, myRoom, { at:Date.now() }));
                   roomBroadcast(); scheduleRender(); } }
               return true;
-            case "roomReply": if(targeted) return true;
+            case "roomReply": return true; case "roomReplyOff": if(targeted) return true;
               if(!p.ok) frameToast(p.msg || "加入房間失敗"); return true;
-            case "roomLeave": if(targeted) return true;
+            case "roomLeave": break; case "roomLeaveOff": if(targeted) return true;
               if(myRoom && myRoom.hostSid === sid && myRoom.id === p.roomId){
                 myRoom.members = myRoom.members.filter(m => m.sid !== p.sid);
                 rooms.set(myRoom.id, Object.assign({}, myRoom, { at:Date.now() }));
                 roomBroadcast(); scheduleRender(); }
               return true;
-            case "roomClose": rooms.delete(p.roomId);
+            case "roomClose": return true; case "roomCloseOff": rooms.delete(p.roomId);
               if(myRoom && myRoom.id === p.roomId && myRoom.hostSid !== sid){
                 myRoom = null; frameToast("副本房已關閉"); }
               scheduleRender(); return true;
-            case "roomStart": if((p.members || []).includes(sid)){
+            case "roomStart": break; case "roomStartOff": if((p.members || []).includes(sid)){
                 if(myRoom && myRoom.id === p.roomId) myRoom = null;
                 rooms.delete(p.roomId);
                 applyDungeonEvent(p.diff); teleportTo("meow_abyss");
@@ -717,7 +716,7 @@ App.registerGame({
         const socialOnOwnPose = m => { myPose = { zone:m.zone, x:m.x, z:m.z, level:m.level,
             hp:m.hp, maxhp:m.maxhp };
           if(mountState.on && !mountSent){ mountSent = true; sendMount(); }
-          onOwnPoseBoss(m); };
+          };
 
         // ----- 面板渲染 -----
         function scheduleRender(){ if(!socOpen || renderTimer) return;
@@ -851,14 +850,13 @@ App.registerGame({
           return h; }
         function renderPanel(){ if(!socOpen) return;
           const tabs = [["party","組隊"],["friends","好友" + (totalUnread() ? " 🔴" : "")],
-            ["rooms","副本"],["boss","世界BOSS"],["mount","坐騎"]];
+            ["mount","坐騎"]];
           const tabsHtml = tabs.map(([k, label]) =>
             `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
             `border-radius:8px 8px 0 0;font-size:14px;background:${socTab === k ? "#2a2140" : "transparent"};` +
             `color:${socTab === k ? "#ffd166" : "#b9aede"}">${label}</button>`).join("");
           const bodyHtml = socTab === "party" ? renderParty() :
-            socTab === "friends" ? renderFriends() : socTab === "rooms" ? renderRooms() :
-            socTab === "boss" ? renderBoss() : renderMount();
+            socTab === "friends" ? renderFriends() : renderMount();
           // 社交介面在遊戲內（iframe）：全螢幕也看得到；外層面板不再顯示
           postFrame({ k:"socialHtml", open:true, html:
             `<div style="display:flex;align-items:center;padding:8px 12px 0">
@@ -873,7 +871,6 @@ App.registerGame({
             <button data-act="inviteAccept" style="${btnGold};margin-left:8px">接受</button>
             <button data-act="inviteDecline" style="${btnSt};margin-left:4px">拒絕</button>` : "" }); }
         const openPanel = tab => { socOpen = true; if(tab) socTab = tab;
-          sendBc({ g:"ls", k:"roomQuery" }); bossBroadcast(true);
           pullOfflineMsgs(); syncFriendsCloud(); renderPanel(); };
         const closePanel = () => { socOpen = false;
           postFrame({ k:"socialHtml", open:false, html:"" }); };
@@ -908,20 +905,20 @@ App.registerGame({
               pendingInvite = null; updateBadge(); renderInviteBar(); } break;
             case "abyss": teleportTo("meow_abyss");
               frameToast("🌌 前往喵影深淵（建議 Lv.60）"); closePanel(); break;
-            case "bossClaim": claimBoss(+arg); break;
+            case "bossClaim": break; break;
             case "mountPick": if(mountState.id === arg) mountState.on = !mountState.on;
               else mountState = { id:arg, on:true };
               lsSet("meow-ls-mount", mountState); mountSent = true; sendMount();
               frameToast(mountState.on
                 ? mountIcon(mountState.id) + " 上馬！移速 +45%" : "已下馬");
               renderPanel(); break;
-            case "roomCreate": createRoom(socInputs.lsRoomDiff || "普通"); break;
-            case "roomRefresh": sendBc({ g:"ls", k:"roomQuery" }); scheduleRender(); break;
-            case "roomJoin": { const r = rooms.get(arg);
+            case "roomCreate": break; break;
+            case "roomRefresh": break; scheduleRender(); break;
+            case "roomJoin": return true; case "roomJoinOff": { const r = rooms.get(arg);
               if(r) sendBc({ g:"ls", k:"roomJoin", to:r.hostSid, roomId:arg }); } break;
-            case "roomLeave": leaveRoom(); break;
-            case "roomStart": startRoom(); closePanel(); break;
-            case "roomEndEvent": endDungeonEvent(); frameToast("副本加成已結束，活動倍率還原"); break;
+            case "roomLeave": return true; case "roomLeaveOff": leaveRoom(); break;
+            case "roomStart": return true; case "roomStartOff": startRoom(); closePanel(); break;
+            case "roomEndEvent": break;
           } }
         const onSocClick = e => { const b = e.target.closest && e.target.closest("[data-act]");
           if(b) socAction(b.dataset.act, b.dataset.arg); };
@@ -958,6 +955,7 @@ App.registerGame({
           frame.addEventListener("load", onFrameLoadMount);
           renderInviteBar(); updateBadge();
           pullOfflineMsgs();
+          if(lsDungeonUntil) endDungeonEvent(); // 副本移除：清掉進行中的副本加成
           let tickN = 0;
           sendBc({ g:"ls", k:"presence" }); pushOnlineNames();
           socTick = setInterval(() => { tickN++;
