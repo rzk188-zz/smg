@@ -19,9 +19,9 @@
     try { const h = new URLSearchParams((location.hash || "").slice(1));
       if (h.get("access_token")) { const t = { access_token: h.get("access_token"),
           refresh_token: h.get("refresh_token"), type: h.get("type") || "" };
-        LS.set(t.type === "recovery" || /lsreset/.test(location.search) ? "ls_auth_pending" : "nest_auth_pending", JSON.stringify(t));
+        LS.set(t.type === "recovery" || /lsreset|lsgoogle/.test(location.search) ? "ls_auth_pending" : "nest_auth_pending", JSON.stringify(t));
         history.replaceState(null, "", location.pathname + location.search + "#home"); }
-      else if (h.get("error")) { LS.set("nest_auth_err", h.get("error_description") || h.get("error"));
+      else if (h.get("error")) { LS.set(/lsreset|lsgoogle/.test(location.search) ? "ls_auth_err" : "nest_auth_err", h.get("error_description") || h.get("error"));
         history.replaceState(null, "", location.pathname + location.search + "#home"); } } catch (e) {}
     const sb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth", detectSessionInUrl: false },
@@ -489,9 +489,10 @@
           const { data, error } = await gsb.auth.setSession(pend);
           if (!error && data.session) return { user: lsSetUser(data.session.user), recovery: pend.type === "recovery" }; }
       } catch (e) {}
+      const aerr = LS.get("ls_auth_err") || ""; if (aerr) LS.set("ls_auth_err", "");
       try { const { data } = await gsb.auth.getSession();
-        return { user: lsSetUser(data.session ? data.session.user : null), recovery: false };
-      } catch (e) { return { user: null, recovery: false }; }
+        return { user: lsSetUser(data.session ? data.session.user : null), recovery: false, error: aerr || null };
+      } catch (e) { return { user: null, recovery: false, error: aerr || null }; }
     };
     B.lsSignUp = async (email, password) => {
       const { data, error } = await gsb.auth.signUp({ email, password,
@@ -512,6 +513,15 @@
     };
     B.lsUpdatePassword = async (password) => {
       const { error } = await gsb.auth.updateUser({ password }); if (error) throw error;
+    };
+    // 喵喵暗黑錄 Google 註冊／登入：用遊戲帳號 client（gsb）走 OAuth，
+    // 存檔/天梯綁這個 Google 帳號，跟小窩登入分開。回跳帶 ?lsgoogle=1，
+    // 開機時憑證分流進 ls_auth_pending，不會污染小窩登入。
+    B.lsGoogleLogin = async () => {
+      if (!(await B.nestGoogleEnabled())) throw new Error("google_not_enabled");
+      const { error } = await gsb.auth.signInWithOAuth({ provider: "google",
+        options: { redirectTo: location.origin + location.pathname + "?lsgoogle=1" } });
+      if (error) throw error;
     };
     // 小窩綁信箱（更新 198）：把現在的匿名帳號升級成信箱帳號，uid 不變、
     // 小窩資料全保留；換手機用信箱密碼登入就回到同一個小窩。
@@ -650,6 +660,7 @@
     B.lsAuthSession = async () => ({ user: null, recovery: false });
     B.lsSignUp = B.lsSignIn = async () => { throw new Error("mock"); };
     B.lsSignOut = async () => {}; B.lsResetPassword = B.lsUpdatePassword = async () => {};
+    B.lsGoogleLogin = async () => { throw new Error("google_not_enabled"); };
     B.nestAuthInfo = async () => ({ email: null, anon: true, providers: [], googleEmail: null });
     B.nestGoogleEnabled = async () => false;
     B.nestGoogleLogin = B.nestBindGoogle = async () => { throw new Error("google_not_enabled"); };

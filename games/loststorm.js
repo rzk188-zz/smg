@@ -49,13 +49,14 @@ App.registerGame({
           <div style="text-align:center;font-size:44px">⚔️</div>
           <h2 style="text-align:center;margin:4px 0">喵喵暗黑錄帳號</h2>
           <p class="muted" style="text-align:center">${mode === "reset" ? "設定新密碼" :
-            "用信箱註冊，存檔跟天梯綁這個帳號<br>換手機、小窩不見，資料都還在"}</p>
+            "用信箱或 Google 註冊，存檔跟天梯綁這個帳號<br>換手機、小窩不見，資料都還在"}</p>
           ${mode === "reset" ? "" : `<input id="lsEm" type="email" placeholder="信箱" autocomplete="email" style="${inp}">`}
           <input id="lsApw" type="password" placeholder="${mode === "reset" ? "新密碼（至少 6 碼）" : "密碼（至少 6 碼）"}" autocomplete="${mode === "up" ? "new-password" : "current-password"}" style="${inp}">
           <div id="lsAErr" style="color:#d33;min-height:20px;text-align:center">${msg || ""}</div>
           <button class="btn" id="lsAMain" style="width:100%">${mode === "up" ? "註冊" : mode === "reset" ? "改好密碼，進遊戲" : "登入"}</button>
           ${mode === "reset" ? "" : `<button class="btn sub" id="lsASwitch" style="width:100%;margin-top:8px">${mode === "up" ? "已經有帳號了，登入" : "還沒註冊，建立帳號"}</button>
           <button class="btn sub" id="lsAForgot" style="width:100%;margin-top:8px">忘記密碼</button>
+          <button class="btn sub" id="lsAGoogle" style="width:100%;margin-top:8px"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>用 Google 註冊／登入</button>
           <button class="btn sub" id="lsAGuest" style="width:100%;margin-top:8px">先用訪客玩（存檔綁小窩）</button>`}
         </div>`;
         const err = t => { el.querySelector("#lsAErr").textContent = t; };
@@ -85,6 +86,12 @@ App.registerGame({
           try { await B.lsResetPassword(em); err("重設信寄出了，去信箱點連結 📧"); }
           catch(e){ err("寄信失敗：" + (e.message || e)); }
         };
+        const gg = el.querySelector("#lsAGoogle");
+        if(gg) gg.onclick = async () => {
+          try { await B.lsGoogleLogin(); }
+          catch(e){ const m = String(e.message || e);
+            err(/google_not_enabled/.test(m) ? "Google 登入還沒開啟（負責人設定中），先用信箱或訪客玩喔" : "Google 登入失敗：" + m); }
+        };
         const gu = el.querySelector("#lsAGuest");
         if(gu) gu.onclick = proceed;
       };
@@ -93,7 +100,7 @@ App.registerGame({
         const r = await B.lsAuthSession().catch(() => ({ user: null }));
         if(r.recovery && r.user) show("reset");
         else if(r.user){ authDone = true; go(); }
-        else show("in");
+        else show("in", r.error ? "Google 登入沒成功：" + r.error : "");
       })();
     }
     const go = async () => {
