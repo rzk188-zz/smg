@@ -865,6 +865,7 @@ function drawLoststorm(q) {
   const el = $("v-loststorm");
   const list = LS_LIST.filter(x => !q || String(x.bind?.email || "").toLowerCase().includes(q)
     || String(x.bind?.googleEmail || "").toLowerCase().includes(q)
+    || String(x.name || "").toLowerCase().includes(q)
     || String(x.ladder?.name || "").toLowerCase().includes(q)
     || x.chars.some(c => String(c.name || "").toLowerCase().includes(q)));
   el.innerHTML = `<div class="box"><b>🗡️ 喵喵暗黑錄（帳號跟小窩完全分開）</b>
@@ -878,7 +879,7 @@ function drawLoststorm(q) {
       <div class="stat"><b>${LS_LIST.filter(x => x.saveAt).length}</b><span>有雲端存檔</span></div>
     </div>
     <div class="row" style="margin-top:10px"><input id="lsq" placeholder="搜尋信箱或角色名" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadLoststorm()">🔄 更新</button></div>
-    ${list.map(x => `<div class="mem"><span class="nm">${esc(x.ladder?.name || x.chars[0]?.name || "（未取名）")}</span>
+    ${list.map(x => `<div class="mem"><span class="nm">${esc(x.name || x.chars[0]?.name || x.ladder?.name || "（未取名）")}</span>
       ${bindBadge(x.bind)}
       <span class="meta">${x.ladder ? `🏆 天梯 Lv.${x.ladder.level}` : "🏆 未上天梯"}・${x.chars.length ? "角色 " + x.chars.map(c => esc(c.name) + " Lv." + c.level).join("、") : "無角色紀錄"}・${x.saveAt ? "存檔 " + ago(x.saveAt) : "無雲端存檔"}</span>
       <button class="btn mint" data-lsed="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 管理</button>
@@ -893,10 +894,10 @@ async function loadLsDetail(uid) {
   try {
     const d = await api("ls_detail", { uid });
     box.innerHTML = `<div class="box" style="margin:8px 0">
-      <div class="row"><b>🗡️ 暗黑錄玩家</b> ${bindBadge(d.bind)}
+      <div class="row"><b>🗡️ ${esc(d.name || d.chars?.[0]?.name || d.ladder?.name || "暗黑錄玩家")}</b> ${bindBadge(d.bind)}
         <span class="small">帳號建立 ${d.bind?.created ? new Date(d.bind.created).toLocaleDateString("zh-TW") : "—"}・最後登入 ${d.bind?.lastSignIn ? ago(d.bind.lastSignIn) : "—"}・存檔 ${d.saveAt ? ago(d.saveAt) : "無"}</span></div>
       <div class="row" style="margin-top:8px">
-        <label class="small">🏆 天梯名字 <input data-ls-name value="${esc(d.ladder?.name || "")}" style="width:130px;padding:4px 6px"></label>
+        <label class="small">🏆 天梯名字 <input data-ls-name value="${esc(d.ladder?.name || d.name || d.chars?.[0]?.name || "")}" style="width:130px;padding:4px 6px"></label>
         <label class="small">等級 <input data-ls-level type="number" min="1" max="999" value="${d.ladder?.level || 1}" style="width:80px;padding:4px 6px"></label>
         <button class="btn mint" data-ls-save style="padding:4px 10px">💾 儲存天梯</button>
         <button class="btn danger" data-ls-reset style="padding:4px 10px">↺ 重置存檔＋天梯</button>

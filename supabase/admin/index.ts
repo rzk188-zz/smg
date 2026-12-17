@@ -1065,16 +1065,24 @@ Deno.serve(async (req) => {
         const ladOf = new Map((lad || []).map((r: any) => [r.user_id, r]));
         const ids = new Set<string>([...auth.keys(),
           ...(saves || []).map((r: any) => r.user_id), ...(lad || []).map((r: any) => r.user_id)]);
+        // 存檔 data 是 { at, keys: { localStorage 快照 } }，角色槽在 keys 裡
+        // （以前少讀一層 keys，後台永遠「未取名/無角色紀錄」）。
         const charsOf = (data: any) => {
-          try { const ch = JSON.parse(data?.["the-lost-storm.characters.v1"] || "null");
-            return (ch?.slots || []).filter(Boolean).map((x: any) =>
-              ({ name: x.name || "", level: x.level || 1 })); } catch (_e) { return []; }
+          try { const k = data?.keys || data || {};
+            const ch = JSON.parse(k["the-lost-storm.characters.v1"] || "null");
+            const slots = (ch?.slots || []).filter((x: any) => x && x.name)
+              .sort((a: any, b: any) => (b.key === ch.active ? 1 : 0) - (a.key === ch.active ? 1 : 0))
+              .map((x: any) => ({ name: x.name, level: x.level || 1, hero: x.hero || null }));
+            const hn = String(k["lost-storm.hero-name"] || "").trim();
+            if (!slots.length && hn) slots.push({ name: hn, level: 1, hero: null });
+            return slots; } catch (_e) { return []; }
         };
         const saveOf = new Map((saves || []).map((r: any) => [r.user_id, r]));
         const list = [...ids].map((uid) => {
           const sv: any = saveOf.get(uid), ld: any = ladOf.get(uid);
-          return { uid, bind: auth.get(uid) || null,
-            saveAt: sv?.updated_at || null, chars: sv ? charsOf(sv.data) : [],
+          const chars = sv ? charsOf(sv.data) : [];
+          return { uid, bind: auth.get(uid) || null, name: chars[0]?.name || ld?.name || null,
+            saveAt: sv?.updated_at || null, chars,
             ladder: ld ? { name: ld.name, hero: ld.hero, level: ld.level, updated_at: ld.updated_at } : null };
         }).filter((x) => x.saveAt || x.ladder || (x.bind && !x.bind.anon));
         list.sort((x, y) => (y.ladder?.level || 0) - (x.ladder?.level || 0));
@@ -1086,7 +1094,17 @@ Deno.serve(async (req) => {
         const auth = await authMap(c);
         const { data: sv } = await c.from("loststorm_saves").select("data, updated_at").eq("user_id", uid).maybeSingle();
         const { data: ld } = await c.from("loststorm_ladder").select("*").eq("user_id", uid).maybeSingle();
+        const k: any = sv?.data?.keys || sv?.data || {};
+        let chars: any[] = [];
+        try { const ch = JSON.parse(k["the-lost-storm.characters.v1"] || "null");
+          chars = (ch?.slots || []).filter((x: any) => x && x.name)
+            .sort((a: any, b: any) => (b.key === ch.active ? 1 : 0) - (a.key === ch.active ? 1 : 0))
+            .map((x: any) => ({ name: x.name, level: x.level || 1, hero: x.hero || null }));
+          const hn = String(k["lost-storm.hero-name"] || "").trim();
+          if (!chars.length && hn) chars.push({ name: hn, level: 1, hero: null });
+        } catch (_e) {}
         return json({ ok: true, separate, uid, bind: auth.get(uid) || null,
+          name: chars[0]?.name || ld?.name || null, chars,
           ladder: ld || null, saveAt: sv?.updated_at || null,
           saveKeys: sv?.data ? Object.keys(sv.data) : [] });
       }

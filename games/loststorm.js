@@ -81,6 +81,31 @@ App.registerGame({
             const c = JSON.parse(o["the-lost-storm.characters.v1"] || "null");
             return Math.max(0, ...((c && c.slots) || []).map(x => x.level || 0));
           } catch(e){ return 0; } };
+        // 角色名/等級（後台與天梯顯示）：原作取名存 lost-storm.hero-name，
+        // 角色槽在 the-lost-storm.characters.v1 的 slots（active 那槽優先）。
+        const charInfo = o => { try {
+            const c = JSON.parse(o["the-lost-storm.characters.v1"] || "null");
+            const slots = ((c && c.slots) || []).filter(x => x && x.name);
+            const act = slots.find(x => x.key === (c && c.active)) || slots[0];
+            const hn = String(o["lost-storm.hero-name"] || "").trim();
+            if(act) return { name: act.name, level: act.level || 1, hero: act.hero || null };
+            if(hn) return { name: hn, level: Math.max(1, levelOf(o)), hero: null };
+          } catch(e){}
+          const hn2 = String(o["lost-storm.hero-name"] || "").trim();
+          return hn2 ? { name: hn2, level: 1, hero: null } : null; };
+        // 天梯同步：取名/進大廳/存檔上傳就上榜（以前只在進世界 pose 才上傳，
+        // 只在大廳取名的人後台永遠「未上天梯」）；名字用角色名不用小窩暱稱。
+        let lastLadderSig = "";
+        const syncLadder = (keys, level, hero) => { try {
+          const ci = charInfo(keys || collectSave()); if(!ci) return;
+          const lv = Math.min(999, Math.max(1, Math.floor(level || ci.level || 1)));
+          const hr = hero ? String(hero).slice(0, 32) : (ci.hero ? String(ci.hero).slice(0, 32) : null);
+          const sig = ci.name + "|" + lv + "|" + (hr || "");
+          if(sig === lastLadderSig) return; lastLadderSig = sig;
+          const B = ctx.backend;
+          if(B && B.lsLadderUp) B.lsLadderUp({ name: String(ci.name).slice(0, 32), hero: hr, level: lv })
+            .catch(() => { lastLadderSig = ""; });
+        } catch(e){} };
         const readMeta = () => { try { return JSON.parse(localStorage.getItem(SAVE_META) || "null"); }
           catch(e){ return null; } };
         const writeMeta = m => { try { localStorage.setItem(SAVE_META, JSON.stringify(m)); } catch(e){} };
@@ -91,6 +116,7 @@ App.registerGame({
         let cloudOk = true, lastHash = saveHash(collectSave());
         const uploadSave = async (force) => {
           const keys = collectSave();
+          syncLadder(keys);
           if(!hasSave(keys)) return;
           const h = saveHash(keys);
           if(!force && h === lastHash) return;
@@ -136,6 +162,7 @@ App.registerGame({
           setSaveStatus(hasSave(collectSave())
             ? "💾 本機存檔（雲端未開啟，跑更新 197 後自動上雲）"
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
+        syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
           <iframe id="lsFrame" src="games/loststorm/index.html?v=922${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
@@ -175,17 +202,7 @@ App.registerGame({
           else if(B && B.bcast) B.bcast(o);
           else ctx.broadcast(o);
         } catch(e){} };
-        let lastLadder = 0, lastLv = -1;
-        const ladderUp = (level, hero) => { try {
-          if(!level || level < 1) return;
-          const now = Date.now();
-          if(level === lastLv && now - lastLadder < 300000) return;
-          lastLv = level; lastLadder = now;
-          const B = ctx.backend;
-          if(B && B.lsLadderUp) B.lsLadderUp({ name: (ctx.me.name || "喵友").slice(0, 24),
-            hero: hero ? String(hero).slice(0, 32) : null,
-            level: Math.min(999, Math.max(1, Math.floor(level))) }).catch(()=>{});
-        } catch(e){} };
+        const ladderUp = (level, hero) => { if(level && level >= 1) syncLadder(collectSave(), level, hero); };
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
