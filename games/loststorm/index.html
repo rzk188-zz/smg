@@ -503,13 +503,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("stats:Bbt(e,t.stats),worn:Wbt(e,t.worn),build:Kbt(e,t.build),appearance:t.appearance}}")
   .split("let i=Zl(e,n,Xl(e,n),Ul(r));return{rig:n,look:i,key:`${n}#${i.wearables.join(`|`)}#${i.held.join(`|`)}`}")
     .join("let i=Zl(e,n,Xl(e,n,t.appearance),Ul(r));return{rig:n,look:i,key:`${n}#${i.wearables.join(`|`)}#${i.held.join(`|`)}#${JSON.stringify(t.appearance||null)}`}")
-  // 選單/大廳恢復原音樂（lobby bed：風＋drone＋音樂 pad 原封不動）；
-  // 遊戲內各區背景只留下雨聲：原作每區疊多層風/火/低頻 drone，藏身處
-  // 火聲爆裂約每 1–2 秒一簇，就是那個奇怪聲音。非大廳 bed 換成單一
-  // 雨聲 loop，stingers（雷聲/號角/滴水/時鐘等隨機環境插音）與 score 全關。
-  // 戰鬥/技能/UI/語音音效不在 ambience 內，不受影響。
+  // 選單/大廳原音樂保留；遊戲內各區恢復原背景層次（loops/stingers/score
+  // 全照原作），只移除藏身處火聲 ambience_hideout_fire——火聲爆裂約每
+  // 1–2 秒一簇，就是那個奇怪聲音。其餘風雨/雷聲/號角等都保留。
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
-    .join("startAmbience(e,t,n,i){if(!e.loops?.some(x=>x.sound===`ambience_lobby_wind`))e={loops:[{sound:`ambience_rain`,volume:.55}],stingers:[],score:null};this.stopAmbience(i),")
+    .join("startAmbience(e,t,n,i){if(e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
