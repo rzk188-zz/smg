@@ -177,6 +177,18 @@ App.registerGame({
             { name: String(ci.name).slice(0, 32), hero: (look && look.hero) || hr, level: lv, look }, st))
             .catch(() => { lastLadderSig = ""; });
         } catch(e){} };
+        // 本機自己那列：天梯查詢失敗/空榜時至少顯示自己，不跳「暫時無法訪問」
+        const localLadderRow = () => { try {
+          const keys = collectSave(), ci = charInfo(keys); if(!ci) return null;
+          const ss = saveStats(keys) || {}, num = x => Math.max(0, Math.floor(+x || 0));
+          return { user_id: (ctx.backend && ctx.backend.lsUid) || ctx.me.uid, mine: true, rank: 1,
+            name: String(ci.name).slice(0, 32), hero: ci.hero || null,
+            level: Math.min(999, Math.max(1, Math.floor(ci.level || 1))),
+            damage: num(liveStats && liveStats.damage), life: num(liveStats && liveStats.life),
+            played_ms: Math.max(num(ss.played_ms), num(liveStats && liveStats.played_ms)),
+            kills: Math.max(num(ss.kills), num(liveStats && liveStats.kills)),
+            deaths: Math.max(num(ss.deaths), num(liveStats && liveStats.deaths)) };
+        } catch(e){ return null; } };
         const readMeta = () => { try { return JSON.parse(localStorage.getItem(SAVE_META) || "null"); }
           catch(e){ return null; } };
         const writeMeta = m => { try { localStorage.setItem(SAVE_META, JSON.stringify(m)); } catch(e){} };
@@ -236,7 +248,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=934${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=935${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -317,10 +329,15 @@ App.registerGame({
                     { mine:r.user_id === ((B && B.lsUid) || ctx.me.uid) }));
                   if(meRow && !out.some(r => r.mine))
                     out.push(Object.assign({}, meRow, { mine:true }));
+                  if(!out.length){ const lr = localLadderRow(); if(lr) out.push(lr); }
+                  else if(!out.some(r => r.mine)){ const lr = localLadderRow();
+                    if(lr) out.push(Object.assign({}, lr, { rank: out.length + 1 })); }
                   try { localStorage.setItem("ls_ladder_cache", JSON.stringify(out)); } catch(e){}
                   if(!replied){ replied = true; reply(out); } })
                 .catch(() => { clearTimeout(slow);
-                  if(!replied){ replied = true; reply(cached() || []); } });
+                  if(!replied){ replied = true; const c = cached();
+                    const lr = localLadderRow();
+                    reply(c && c.length ? c : (lr ? [lr] : [])); } });
             } else reply([]);
           }
         };

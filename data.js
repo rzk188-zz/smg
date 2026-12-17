@@ -669,7 +669,18 @@
     // 喵喵暗黑錄天梯（更新 197/198）：綁信箱帳號；沒登入遊戲帳號時退回小窩帳號
     const lsWho = () => B.lsUid || B.uid;
     const lsClient = () => B.lsUid ? gsb : sb;
-    B.lsLadderUp = async (row) => {
+    // 天梯查詢前確保遊戲帳號 session 有效：token 過期又沒刷新時 REST 會退回
+    // anon 角色，專用專案 anon 無表權限 → 401「暫時無法訪問天梯」。
+    const lsFresh = async () => { if (!B.lsUid) return;
+      try { const { data } = await gsb.auth.getSession();
+        const ses = data && data.session;
+        if (!ses) { const r = await gsb.auth.refreshSession();
+          if (r.data && r.data.session) lsSetUser(r.data.session.user); return; }
+        if (ses.expires_at && ses.expires_at * 1000 < Date.now() + 60000) {
+          const r = await gsb.auth.refreshSession();
+          if (r.data && r.data.session) lsSetUser(r.data.session.user); }
+      } catch (e) {} };
+    B.lsLadderUp = async (row) => { await lsFresh();
       const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
       let { error } = await lsClient().from("loststorm_ladder").upsert(full, { onConflict: "user_id" });
       if (error && /look|damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
@@ -683,7 +694,7 @@
       }
       if (error) throw error;
     };
-    B.lsProfile = async (name) => {
+    B.lsProfile = async (name) => { await lsFresh();
       // 分層欄位：update_203（look）／202（戰績）未跑時逐層退回，不整體失敗
       const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,look,updated_at",
         "user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
@@ -698,7 +709,7 @@
       }
       throw lastErr;
     };
-    B.lsLadderTop = async (by) => {
+    B.lsLadderTop = async (by) => { await lsFresh();
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
       // 列表不拉 look（每人外觀/裝備大欄位全拉會逾時→「暫時無法訪問天梯」）；
@@ -712,7 +723,7 @@
       if (r.error) throw r.error; return r.data || [];
     };
     // 自己名次：沒進前 10 也要顯示第幾名（算比自己高的人數＋1）
-    B.lsLadderMine = async (by) => {
+    B.lsLadderMine = async (by) => { await lsFresh();
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
       const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
