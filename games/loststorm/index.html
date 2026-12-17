@@ -147,7 +147,7 @@
       }
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=947',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=948',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
         // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
@@ -294,7 +294,7 @@
         if(!m)return origFetch(input,init);
         var name=m[1];
         if(!cache[name]){
-          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=947')
+          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=948')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
         }
@@ -317,6 +317,48 @@
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
       function actOf(r){ return r.act?{id:r.act,at:r.actAt||0}:undefined; }
+      // 表情動作本地播放（2026-12-17 修）：原作點表情只把 act 送官方伺服器，
+      // 靠伺服器把自己當 resident 回播才看得到動畫；本站沒有官方伺服器，
+      // 之前自己點了完全沒動作（別人看得到、自己看不到）。改把 act 直接套到
+      // 本地角色 view（loader patch 露出 __lsPlayerView/__lsPlayerLoaded/
+      // __lsGestures），clip 由原作 gesture loader 載入，坐下含進/出姿勢。
+      var EMOTES={nod:{plays:'once',clip:'Yes'},shake:{plays:'once',clip:'Idle_No_Loop'},
+        call:{plays:'once',clip:'Idle_Rail_Call'},arms_folded:{plays:'hold',clip:'Idle_FoldArms_Loop'},
+        crouch:{plays:'hold',clip:'Crouch_Idle_Loop'},
+        sit:{plays:'posture',clip:'Sitting_Idle_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'}};
+      var lastEmoteKey='',emoteTimer=null,seated=false;
+      function applyLocalEmote(act){
+        var key=act?act.id+'@'+act.at:'';
+        if(key===lastEmoteKey)return;
+        var view=window.__lsPlayerView,loaded=window.__lsPlayerLoaded,g=window.__lsGestures;
+        if(!view||!loaded||!g)return; // 還沒進世界，下一幀 pose 再試
+        lastEmoteKey=key;
+        if(emoteTimer){clearTimeout(emoteTimer);emoteTimer=null;}
+        try{ if(view.rig&&view.rig.setPlanted)view.rig.setPlanted(act&&act.id==='sit'?['driftwood_staff']:[]); }catch(e){}
+        if(!act){
+          if(seated){ seated=false;
+            var exit=g.clip(loaded,'Sitting_Exit');
+            view.gesture(exit||null,null);
+          }else view.gesture(null,null);
+          return;
+        }
+        var def=EMOTES[act.id]; if(!def)return;
+        g.want(loaded);
+        var tries=0;
+        (function tryPlay(){
+          if(lastEmoteKey!==key)return;
+          var clip=g.clip(loaded,def.clip);
+          var enter=def.enter?g.clip(loaded,def.enter):null;
+          if(!clip||(def.enter&&!enter)){
+            if(++tries<60)emoteTimer=setTimeout(tryPlay,150);
+            return;
+          }
+          seated=def.plays==='posture';
+          if(def.plays==='once')view.gesture(clip,null);
+          else if(def.plays==='hold')view.gesture(null,clip);
+          else view.gesture(enter,clip);
+        })();
+      }
       function applyRemote(id,force){
         var r=remote[id]; if(!r||!window.__lsB)return;
         if(!curZone)return; // 自己還沒進世界（標題/大廳）先記著，進世界後全部 joined
@@ -328,13 +370,14 @@
       }
       window.__lsPose=function(v,world){
         if(!v)return; myX=v.x; myZ=v.z;
+        applyLocalEmote(v.act?{id:v.act,at:v.actAt||0}:null);
         if(v.zone!==curZone){ curZone=v.zone;
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
         }
         if(!v.zone)return;
         var now=performance.now(); if(now-lastSent<100)return;
-        var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'');
+        var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0);
         if(key===lastKey&&now-lastSent<1000)return; // 沒動就 1 秒心跳一次
         lastSent=now; lastKey=key;
         var p=world&&world.player,worn={};
@@ -422,6 +465,16 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 技能 fx 原本只在藏身處產生/合併，改任何區域都產生並合併進特效世界。
   .split("x=H8e(e=>n.live.party(e),e=>b.handle(e))")
     .join("x=(window.__lsB=b,H8e(e=>n.live.party(e),e=>b.handle(e)))")
+  // 表情動作修復：露出 gesture clip loader 與本地角色 view/loaded rig，
+  // 橋接 applyLocalEmote 把自己點的表情直接播在自己身上（原作靠官方
+  // 伺服器回播，本站沒有）；表情列改所有區域都顯示（原作只藏身處，
+  // 其他區域根本找不到按鈕），移動/出招照原作自動取消。
+  .split("gestures:mrt(hrt(t.loader,t.gate))")
+    .join("gestures:(window.__lsGestures=mrt(hrt(t.loader,t.gate)))")
+  .split("sync(t,n,r){ae!==null&&(ye(ae,ie),ae=null);")
+    .join("sync(t,n,r){window.__lsPlayerView=f;window.__lsPlayerLoaded=Tq(s,t,n.player);ae!==null&&(ye(ae,ie),ae=null);")
+  .split("l.frame(f&&c,Date.now(),g,i.player.action!==null);let _=l.active()")
+    .join("l.frame(t&&c,Date.now(),g,i.player.action!==null);let _=l.active()")
   .split("n.live.update(v)").join("(n.live.update(v),window.__lsPose&&window.__lsPose(v,r))")
   .split("if(e.zone.id!==`hideout`)return n.travelSkill=null,[];").join("")
   .split("f&&n.live.canFx()").join("(f&&n.live.canFx()||window.__lsFx)")
@@ -512,6 +565,9 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       .pause-links, .community-nudge, .chat-invite { display: none !important; }
       /* 移除幀數除錯顯示（手機擋畫面） */
       .hud-fps { display: none !important; }
+      /* 表情列點擊確保不被覆蓋層吃掉（手機觸控） */
+      .emote-bar.shown { z-index: 40 !important; }
+      .emote-bar.shown .emote-toggle, .emote-bar.expanded .emote-tray { pointer-events: auto !important; touch-action: manipulation; }
       .pause-card.with-links:not([data-view=settings]) {
         height: calc(var(--pause-chrome) + var(--pause-rows,3) * var(--pause-row)) !important; }
       /* 手機介面修復（2026-12-17）：假橫向只是把 #app 旋轉 90°，媒體查詢與 vh/vw
