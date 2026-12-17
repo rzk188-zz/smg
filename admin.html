@@ -189,10 +189,15 @@ const bindBadge = b => {
 };
 // 解除綁定按鈕（小窩/暗黑錄共用）：只解身分，帳號與資料保留
 const unbindBtns = b => {
-  const ps = b?.providers || [];
+  if (!b) return "";
+  const ps = b.providers || [];
+  const hasGoogle = ps.includes("google") || !!b.googleEmail;
+  // 跟 bindBadge 同一套判斷：後台函式舊版沒回 providers 時，
+  // 有信箱且非匿名也算已綁信箱，按鈕必顯示（不能徽章顯示已綁、按鈕卻不見）
+  const hasEmail = ps.includes("email") || (b.email && !b.anon && !hasGoogle);
   const btns = [];
-  if (ps.includes("google")) btns.push('<button class="btn danger" data-unbind="google" style="padding:4px 10px">🔓 解除 Google 綁定</button>');
-  if (ps.includes("email")) btns.push('<button class="btn danger" data-unbind="email" style="padding:4px 10px">🔓 解除信箱綁定</button>');
+  if (hasGoogle) btns.push('<button class="btn danger" data-unbind="google" style="padding:4px 10px">🔓 解除 Google 綁定</button>');
+  if (hasEmail) btns.push('<button class="btn danger" data-unbind="email" style="padding:4px 10px">🔓 解除信箱綁定</button>');
   return btns.join(" ");
 };
 const unbindErr = m => m === "unbind_sql_missing" ? "還沒跑 update_200 SQL（小窩和暗黑錄專案都要跑），跑完再試"

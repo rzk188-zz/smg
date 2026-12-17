@@ -64,7 +64,7 @@ async function authMap(client: any = supabase) {
         const g = ids.find((i: any) => i.provider === "google");
         map.set(u.id, {
           email: u.email || null, anon: !!u.is_anonymous,
-          providers: ids.map((i: any) => i.provider),
+          providers: [...new Set([...ids.map((i: any) => i.provider), ...((u.app_metadata?.providers as string[]) || [])])],
           googleEmail: g ? (g.identity_data?.email || u.email || null) : null,
           lastSignIn: u.last_sign_in_at || null, created: u.created_at || null,
         });
