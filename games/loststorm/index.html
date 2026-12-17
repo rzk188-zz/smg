@@ -464,6 +464,7 @@
       }
       setInterval(enforceCats,200);
       // 選貓 UI：外貌體型格第三顆「貓」＋右側舞台貓預覽 overlay
+      var creatorWasShown=false,catPreviewWasShown=false,catResetting=false;
       function ensureCatUi(){
         try{
         var frames=document.querySelector('.creator-frames');
@@ -479,19 +480,35 @@
             .forEach(function(r){ r.addEventListener('change',function(){
               if(r.checked&&catOn)setCatOn(false); }); });
         }
+        var creator=document.querySelector('.lobby-creator');
+        var lobby=document.querySelector('.lobby-screen.shown');
+        var creatorShown=!!(creator&&!creator.hidden&&lobby&&
+          lobby.getAttribute('data-hero')==='creator');
+        // 每次點進外貌畫面先選男子（原作出場動畫照播），要貓再點「貓」。
+        if(creatorShown&&!creatorWasShown&&frames&&!catResetting){
+          catResetting=true;
+          if(catOn)setCatOn(false);
+          var man=frames.querySelector('input[name="creator-frame"][value="man"]');
+          if(man&&!man.checked){ man.checked=true;
+            man.dispatchEvent(new Event('change',{bubbles:true})); }
+          catResetting=false;
+        }
+        creatorWasShown=creatorShown;
         var catInput=frames&&frames.querySelector('.ls-cat-frame input');
         if(catInput&&catOn&&!catInput.checked)catInput.checked=true;
-        // 右邊預覽：貓 overlay 蓋在舞台上（人形預覽在 canvas 裡，貓圖置中站舞台）
-        var creator=document.querySelector('.lobby-creator');
-        var show=catOn&&myCat&&creator&&!creator.hidden&&
-          document.querySelector('.lobby-screen.shown');
+        // 右邊預覽：放進 lobby grid 的 stage 格子，只佔舞台、不蓋選項/dock。
+        var show=catOn&&myCat&&creatorShown;
         var ov=document.querySelector('.ls-cat-preview');
         if(show){
-          if(!ov){ ov=document.createElement('div'); ov.className='ls-cat-preview';
-            document.getElementById('app').appendChild(ov); }
+          if(!ov){ ov=document.createElement('div'); ov.className='ls-cat-preview'; }
+          if(ov.parentNode!==lobby)lobby.appendChild(ov);
           if(ov.dataset.cat!==myCat.id){ ov.dataset.cat=myCat.id; ov.innerHTML=myCat.img; }
           ov.style.display='flex';
-        }else if(ov)ov.style.display='none';
+          if(!catPreviewWasShown){ // 出場動畫：每次選貓重新播
+            ov.classList.remove('ls-cat-enter'); void ov.offsetWidth;
+            ov.classList.add('ls-cat-enter'); }
+        }else if(ov){ ov.style.display='none'; ov.classList.remove('ls-cat-enter'); }
+        catPreviewWasShown=!!show;
         }catch(e){}
       }
       new MutationObserver(ensureCatUi).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
@@ -810,14 +827,30 @@ await import(URL.createObjectURL(new Blob([parts.join('')
 
       /* 外貌體型三顆：男子/女子/貓 */
       .creator-frames { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
-      .ls-cat-preview { position:absolute; z-index:5; pointer-events:none;
-        left:30%; right:0; top:6%; bottom:16%;
-        display:none; align-items:flex-end; justify-content:center; }
-      .ls-cat-preview svg { height:min(68%,420px); width:auto;
-        filter:drop-shadow(0 18px 24px rgba(0,0,0,.55)); }
+      .ls-cat-preview { grid-area:stage; position:relative; z-index:1;
+        pointer-events:none; min-width:0; min-height:0; overflow:hidden;
+        display:none; align-items:flex-end; justify-content:center;
+        padding-bottom:4%; box-sizing:border-box; }
+      .ls-cat-preview:before { content:''; position:absolute; inset:8% 12% 0;
+        background:radial-gradient(ellipse 46% 58% at 50% 62%,
+          rgba(5,7,11,.62), rgba(5,7,11,0) 72%); }
+      .ls-cat-preview svg { position:relative; height:min(54%,340px);
+        width:auto; max-width:72%; image-rendering:pixelated;
+        filter:drop-shadow(0 18px 24px rgba(0,0,0,.55));
+        transform-origin:50% 100%; }
+      .ls-cat-preview.ls-cat-enter svg {
+        animation:ls-cat-enter .72s cubic-bezier(.2,1.45,.36,1) both,
+          ls-cat-idle 1.6s ease-in-out .78s infinite alternate; }
+      @keyframes ls-cat-enter {
+        0% { opacity:0; transform:translateY(-64px) scale(.55); }
+        55% { opacity:1; transform:translateY(8px) scale(1.06,.92); }
+        75% { transform:translateY(-10px) scale(.97,1.04); }
+        100% { opacity:1; transform:translateY(0) scale(1); } }
+      @keyframes ls-cat-idle {
+        from { transform:translateY(0); } to { transform:translateY(-7px); } }
       @media (max-width: 860px) and (orientation: portrait) {
-        body:not(.ls-land) .ls-cat-preview { left:0; top:0; bottom:62%; }
-        body:not(.ls-land) .ls-cat-preview svg { height:88%; }
+        body:not(.ls-land) .ls-cat-preview { padding-bottom:1%; }
+        body:not(.ls-land) .ls-cat-preview svg { height:82%; max-width:62%; }
       }
     </style>
   </head>
