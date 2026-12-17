@@ -186,20 +186,22 @@
       window.__lsNameTaken=function(name){
         var nm=String(name||'').trim().replace(/\s+/g,' ');
         if(!nm)return Promise.resolve(false);
-        try{
-          var mine=String(localStorage.getItem('lost-storm.hero-name')||'').trim();
-          if(mine&&mine.toLowerCase()===nm.toLowerCase())return Promise.resolve(false);
-        }catch(e){}
-        return origFetch('/config.js',{cache:'no-store'}).then(function(r){return r.text();})
+        var myUid=''; try{myUid=localStorage.getItem('meow-ls-uid')||'';}catch(e){}
+        return origFetch('/config.js',{cache:'no-store'}).then(function(r){
+            if(!r.ok)throw new Error('config'); return r.text();})
           .then(function(t){
             var u=t.match(/LS_SUPABASE_URL:\s*"([^"]+)"/),k=t.match(/LS_SUPABASE_ANON_KEY:\s*"([^"]+)"/);
-            if(!u||!k)return false;
-            return origFetch(u[1]+'/rest/v1/loststorm_ladder?select=name&name=ilike.'+
-              encodeURIComponent(nm)+'&limit=1',{cache:'no-store',
+            if(!u||!k)throw new Error('config');
+            return origFetch(u[1]+'/rest/v1/loststorm_ladder?select=name,user_id&name=ilike.'+
+              encodeURIComponent(nm.replace(/[%_*\\]/g,''))+'&limit=5',{cache:'no-store',
               headers:{apikey:k[1],Authorization:'Bearer '+k[1]}})
-              .then(function(r){return r.ok?r.json():[];})
-              .then(function(rows){return !!(rows&&rows.length);});
-          }).catch(function(){return false;});
+              .then(function(r){if(!r.ok)throw new Error('ladder '+r.status);return r.json();})
+              .then(function(rows){
+                rows=(rows||[]).filter(function(r){return String(r.name||'').trim().toLowerCase()===nm.toLowerCase();});
+                if(!rows.length)return false;
+                if(myUid&&rows.every(function(r){return String(r.user_id)===myUid;}))return false;
+                return 'taken';});
+          }).catch(function(){return 'error';});
       };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
@@ -212,8 +214,8 @@
           var nm=''; try{ nm=JSON.parse((init&&init.body)||'{}').name||''; }catch(e){}
           return window.__lsNameTaken(nm).then(function(taken){
             return taken
-              ? new Response(JSON.stringify({error:{code:'name_taken'}}),
-                  {status:409,headers:{'Content-Type':'application/json'}})
+              ? new Response(JSON.stringify({error:{code:taken==='error'?'unavailable':'name_taken'}}),
+                  {status:taken==='error'?503:409,headers:{'Content-Type':'application/json'}})
               : new Response(JSON.stringify({name:nm}),
                   {status:200,headers:{'Content-Type':'application/json'}});
           });
@@ -586,11 +588,11 @@
       // 取代幾何拼湊模型。模板快取、骨骼複製給每位騎乘者。
       var HQ_MOUNTS={
         wolf:{model:'models/creatures/wolf.glb',folder:'models/animations/wolf',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:1.18},
+          idle:'Idle',run:'Gallop',scale:0.50,lift:1.55},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
-          idle:'Idle',run:'Gallop',scale:0.46,lift:1.55},
+          idle:'Idle',run:'Gallop',scale:0.46,lift:1.92},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
-          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:1.45,y:0.55}};
+          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:1.82,y:0.55}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
         '6e8f51ea81b7d9abdfac5478a5146bd85847e90e/public/';
       var hqCache={};
@@ -599,20 +601,20 @@
         var def=HQ_MOUNTS[kind];
         hqCache[kind]=new Promise(function(resolve){
           try{
-            if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone){resolve(null);return;}
-            var loader=new window.__lsGLTF();
+            if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone||!window.__lsMeshopt){delete hqCache[kind];resolve(null);return;}
+            var loader=new window.__lsGLTF(); if(window.__lsMeshopt&&loader.setMeshoptDecoder)loader.setMeshoptDecoder(window.__lsMeshopt);
             var load=function(url){return new Promise(function(res){
               loader.load(HQ_BASE+url,function(g){res(g);},undefined,function(){res(null);});});};
             Promise.all([load(def.model),load(def.folder+'/'+def.idle+'.glb'),
               def.run===def.idle?Promise.resolve(null):load(def.folder+'/'+def.run+'.glb')]
             ).then(function(r){
-              if(!r[0]||!r[0].scene){resolve(null);return;}
+              if(!r[0]||!r[0].scene){delete hqCache[kind];resolve(null);return;}
               resolve({scene:r[0].scene,
                 idle:r[1]&&r[1].animations&&r[1].animations[0],
                 run:(r[2]&&r[2].animations&&r[2].animations[0])||
                     (r[1]&&r[1].animations&&r[1].animations[0])});
-            }).catch(function(){resolve(null);});
-          }catch(e){resolve(null);}
+            }).catch(function(){delete hqCache[kind];resolve(null);});
+          }catch(e){delete hqCache[kind];resolve(null);}
         });
         return hqCache[kind];
       }
@@ -679,6 +681,16 @@
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
             lift=hu.lift;
           }else if(g){
+            if(!g.userData.hqRetry||Date.now()-g.userData.hqRetry>5000){
+              g.userData.hqRetry=Date.now();
+              (function(rig2,kind2,placeholder){
+                hqLoad(kind2).then(function(tpl){
+                  if(!tpl||rig2.__lsMountGroup!==placeholder||rig2.__lsMountKind!==kind2)return;
+                  try{ var hq=hqBuild(kind2,tpl);
+                    placeholder.removeFromParent(); disposeMount(placeholder);
+                    rig2.__lsMountGroup=hq; rig2.root.add(hq); }catch(e){}
+                }); })(rig,kind,g);
+            }
             var u=g.userData,moving=state.motion==='stride';
             var target=moving?1:0;
             u.amp+=(target-u.amp)*Math.min(1,(dt||0.016)*6);
@@ -695,7 +707,7 @@
               L.shin.rotation.x=(Math.max(0,Math.sin(ph+off-0.9))*0.85-0.06)*amp;
             });
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=0.72;
+            lift=1.09;
           }
           if(rig.model){
             var sy=Math.abs(rig.root.scale.y)||1;
@@ -884,7 +896,7 @@
         if(!v)return; myX=v.x; myZ=v.z;
         // 騎乘姿勢：沒做表情時蹲姿 hold（腿彎踩鐙）；做表情先播表情
         applyLocalEmote(v.act?{id:v.act,at:v.actAt||0}
-          :(window.__lsMount?{id:'crouch',at:1}:null));
+          :(window.__lsMount?{id:'sit',at:1}:null));
         if(v.zone!==curZone){ curZone=v.zone;
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
@@ -940,7 +952,7 @@
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示
         if(m.k==='pose'){
           var prev=remote[rid];
-          if(m.mount&&!m.act){ m.act='crouch'; m.actAt=1; } // 遠端騎乘蹲姿
+          if(m.mount&&!m.act){ m.act='sit'; m.actAt=1; } // 遠端騎乘蹲姿
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
@@ -996,7 +1008,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 連不上就跳「無法連線伺服器，再按一次 Enter」。改成本地驗證（長度/字元原作已查）
   // 後直接存 lost-storm.hero-name 進大廳，名字隨雲端存檔同步，不再連官方伺服器。
   .split("if(Vx(e.store,i),r===null)return E();")
-    .join("if(await window.__lsNameTaken(i))return x(`name_taken`);if(Vx(e.store,i),1)return E();")
+    .join("if(await window.__lsNameTaken(i).then(t=>t?x(t==='error'?`unavailable`:`name_taken`):0))return!1;if(Vx(e.store,i),1)return E();")
   // 全站同世界真因（2026-12-17 實測）：portal 版 mst(void 0) 因無 serverUrl
   // 在 Qke 直接 return null，residents/pose hook 整套從未建立，所以永遠看不到
   // 其他玩家、座標也從未送出。給本站 origin 讓 mst 建立（同天梯 lobby 作法）；
@@ -1111,6 +1123,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("di=window.__lsMesh=class extends En{constructor(e=new Dr,t=new $r)")
   .split("var Dn=class extends En{constructor(){super(),this.isGroup=!0")
     .join("var Dn=window.__lsGroup=class extends En{constructor(){super(),this.isGroup=!0")
+  .split("new fie().setMeshoptDecoder(Kie)").join("new fie().setMeshoptDecoder(window.__lsMeshopt=Kie)")
   .split("var fie=class extends Ua{")
     .join("var fie=window.__lsGLTF=class extends Ua{")
   .split("Jte=class extends ft{constructor(e){super(),this._root=e")

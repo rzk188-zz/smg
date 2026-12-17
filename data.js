@@ -685,6 +685,14 @@
       } catch (e) {} };
     B.lsLadderUp = async (row) => {
       const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
+      // 名稱不可重複（伺服器寫入前再擋一次，不靠前端取名檢查/SQL 索引是否已跑）
+      if (full.name) { try {
+        const { data } = await lsPublic("loststorm_ladder?select=name,user_id&name=ilike." +
+          encodeURIComponent(String(full.name).replace(/[%_*\\]/g, "")) + "&limit=5");
+        const dup = (data || []).some(r => String(r.name || "").trim().toLowerCase() ===
+          String(full.name).trim().toLowerCase() && String(r.user_id) !== String(full.user_id));
+        if (dup) throw new Error("name_taken");
+      } catch (e) { if (e && e.message === "name_taken") throw e; } }
       // DPS/生命 0 一律不寫：大廳同步算不出來時上傳 0 會把天梯真實值覆寫掉
       if (!+full.damage) delete full.damage;
       if (!+full.life) delete full.life;
