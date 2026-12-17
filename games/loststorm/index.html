@@ -394,7 +394,7 @@
         crouch:{plays:'hold',clip:'Crouch_Idle_Loop'},
         sit:{plays:'posture',clip:'Sitting_Idle_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'},
         sit_talk:{plays:'posture',clip:'Sitting_Talking_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'},
-        wave:{plays:'once',clip:'Throw'},bow:{plays:'once',clip:'Hit_Chest'},
+        wave:{plays:'once',clip:'Throw'},bow:{plays:'hold',clip:'Spin_Mocap_Loop'},
         dance:{plays:'hold',clip:'Spin_Skate_Loop'},cheer:{plays:'once',clip:'Punch_Cross'},
         salute:{plays:'once',clip:'Shield_Block'},spin:{plays:'hold',clip:'Spin_Upright_Loop'},
         leap:{plays:'once',clip:'Leap'},torch:{plays:'hold',clip:'Idle_Torch_Loop'},
@@ -1083,9 +1083,9 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 抓癢 Zombie_Scratch，共 20 個。gesture loader 依 gestures 清單自動載 clip，
   // 遠端玩家同路徑看得到；本地播放走橋接 EMOTES。
   .split("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`}]}")
-    .join("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`},{id:`wave`,plays:`once`,clip:`Throw`},{id:`bow`,plays:`once`,clip:`Hit_Chest`},{id:`dance`,plays:`hold`,clip:`Spin_Skate_Loop`},{id:`cheer`,plays:`once`,clip:`Punch_Cross`},{id:`salute`,plays:`once`,clip:`Shield_Block`},{id:`spin`,plays:`hold`,clip:`Spin_Upright_Loop`},{id:`leap`,plays:`once`,clip:`Leap`},{id:`torch`,plays:`hold`,clip:`Idle_Torch_Loop`},{id:`scratch`,plays:`once`,clip:`Zombie_Scratch`}]}")
+    .join("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`},{id:`wave`,plays:`once`,clip:`Throw`},{id:`bow`,plays:`hold`,clip:`Spin_Mocap_Loop`},{id:`dance`,plays:`hold`,clip:`Spin_Skate_Loop`},{id:`cheer`,plays:`once`,clip:`Punch_Cross`},{id:`salute`,plays:`once`,clip:`Shield_Block`},{id:`spin`,plays:`hold`,clip:`Spin_Upright_Loop`},{id:`leap`,plays:`once`,clip:`Leap`},{id:`torch`,plays:`hold`,clip:`Idle_Torch_Loop`},{id:`scratch`,plays:`once`,clip:`Zombie_Scratch`}]}")
   .split("var cot=[{id:`nod`,label:K(`Nod`)},{id:`shake`,label:K(`Shake`)},{id:`call`,label:K(`Call`)},{id:`arms_folded`,label:K(`Fold Arms`)},{id:`crouch`,label:K(`Crouch`)},{id:`sit`,label:K(`Sit`)}]")
-    .join("var cot=[{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`wave`,label:`投擲`},{id:`bow`,label:`捂胸`},{id:`call`,label:`呼喚`},{id:`point`,label:`指`},{id:`touch`,label:`觸碰`},{id:`drink`,label:`喝`},{id:`talk`,label:`說話`},{id:`dance`,label:`滑步旋轉`},{id:`cheer`,label:`揮拳`},{id:`salute`,label:`舉盾`},{id:`spin`,label:`旋轉`},{id:`leap`,label:`跳躍`},{id:`torch`,label:`舉火把`},{id:`scratch`,label:`抓癢`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`},{id:`sit_talk`,label:`坐著說話`}]")
+    .join("var cot=[{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`wave`,label:`投擲`},{id:`bow`,label:`跳舞`},{id:`call`,label:`呼喚`},{id:`point`,label:`指`},{id:`touch`,label:`觸碰`},{id:`drink`,label:`喝`},{id:`talk`,label:`說話`},{id:`dance`,label:`滑步旋轉`},{id:`cheer`,label:`揮拳`},{id:`salute`,label:`舉盾`},{id:`spin`,label:`旋轉`},{id:`leap`,label:`跳躍`},{id:`torch`,label:`舉火把`},{id:`scratch`,label:`抓癢`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`},{id:`sit_talk`,label:`坐著說話`}]")
   // 活動倍率（update_207）：經驗/怪物金幣/掉寶機率乘後台設定，預設 ×1 不影響
   .split("function Hh(e,t,n=null,r=e.player){let i=xle(e.content.player.xp,r.level,r.xp,t);")
     .join("function Hh(e,t,n=null,r=e.player){t=Math.round(t*((window.__lsEvent&&window.__lsEvent.xp)||1));let i=xle(e.content.player.xp,r.level,r.xp,t);")
