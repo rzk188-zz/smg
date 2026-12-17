@@ -15,7 +15,7 @@ const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http:
 App.registerGame({
   id: "loststorm", added: "2026-12-17", solo: true,
   name: "喵喵暗黑錄",
-  desc: "", // 卡片說明字移除（2026-12-17 使用者要求）
+  desc: "ARPG・技能樹＋詞綴裝備！",
   icon: ICON,
   mount(el, ctx){
     document.body.classList.add("elOn"); // 全屏：上方成員列與聊天浮動鈕隱藏
