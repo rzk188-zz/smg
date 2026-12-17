@@ -189,13 +189,19 @@ App.registerGame({
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
-        el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=925${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+        el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=926${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
         // 1) iframe 載入與點遊戲區時自動把焦點送進 iframe；2) 焦點在外層時把按鍵轉發進 iframe（打字框除外）。
         const frame = el.querySelector("#lsFrame");
+        const fitWrap = () => { const w = el.querySelector("#lsWrap"); if(!w) return;
+          const nav = document.querySelector("#nav");
+          const nh = nav ? nav.offsetHeight : 64;
+          w.style.height = Math.max(320, innerHeight - nh) + "px"; };
+        fitWrap(); addEventListener("resize", fitWrap);
+        if(window.visualViewport) visualViewport.addEventListener("resize", fitWrap);
         const focusGame = () => { try{ frame.focus({preventScroll:true}); frame.contentWindow && frame.contentWindow.focus(); }catch(e){} };
         frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); });
         el.querySelector("#lsWrap").addEventListener("pointerdown", focusGame);
@@ -213,7 +219,9 @@ App.registerGame({
         document.addEventListener("keydown", fwd, true);
         document.addEventListener("keyup", fwd, true);
         if(kbCleanup) kbCleanup();
-        kbCleanup = () => { document.removeEventListener("keydown", fwd, true); document.removeEventListener("keyup", fwd, true); };
+        kbCleanup = () => { document.removeEventListener("keydown", fwd, true); document.removeEventListener("keyup", fwd, true);
+          removeEventListener("resize", fitWrap);
+          if(window.visualViewport) visualViewport.removeEventListener("resize", fitWrap); };
         // 全站同世界：iframe 橋送出本地座標/外觀/技能 fx，經全站頻道 loststorm-world
         // （更新 197）廣播給所有小窩的人，同區域看得到彼此一起打怪（怪物各自模擬）。
         // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。

@@ -345,9 +345,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       .chart-close { display: block !important; width: 38px !important; height: 32px !important; font-size: 22px !important; }
       /* 手機橫向全螢幕：iPhone Safari 不支援網頁元素全螢幕（只有影片），
          全螢幕鈕在直向時改假橫向——整個遊戲旋轉 90° 填滿畫面，指標座標由 JS 映射回遊戲座標。 */
-      body.ls-land #app { inset: auto; left: 50%; top: 50%; width: 100dvh; height: 100dvw;
+      body.ls-land #app { inset: auto; left: 50%; top: 50%;
+        width: var(--ls-vh, 100dvh); height: var(--ls-vw, 100dvw);
         transform: translate(-50%, -50%) rotate(90deg); transform-origin: center; }
       body.ls-land { background: #05070b; }
+      body.ls-land #ls-fs { top: auto; bottom: calc(8px + env(safe-area-inset-bottom));
+        right: calc(8px + env(safe-area-inset-right)); transform: rotate(90deg); }
       /* 桌機底部按鈕說明名稱：原作 fit 判定在視窗不夠寬時會把 .menu-name 藏起來只剩按鍵，
          使用者要揹包／角色／技能樹／地圖等標籤常駐顯示，桌機強制顯示（手機觸控版不動）。 */
       body:not(.touch) .hud .menu-name { opacity: 1 !important; max-width: 180px !important; }
@@ -524,9 +527,16 @@ document.addEventListener('fullscreenchange',sync);
     }catch(err){}
   },true);
 });
+function measure(){
+  var vv=window.visualViewport;
+  realW=Math.round(vv?vv.width:document.documentElement.clientWidth);
+  realH=Math.round(vv?vv.height:document.documentElement.clientHeight);
+  document.documentElement.style.setProperty('--ls-vw',realW+'px');
+  document.documentElement.style.setProperty('--ls-vh',realH+'px');
+}
 function setFakeLand(on){
   fakeLand=on;
-  if(on){realW=window.innerWidth;realH=window.innerHeight;}
+  measure();
   document.body.classList.toggle('ls-land',on);
   try{
     Object.defineProperty(window,'innerWidth',{configurable:true,get:function(){return fakeLand?realH:realW||document.documentElement.clientWidth;}});
@@ -538,7 +548,11 @@ function setFakeLand(on){
 }
 // 手機真的轉成橫向時自動退出假橫向，用真橫向畫面
 window.addEventListener('resize',function(){
-  if(fakeLand&&window.matchMedia('(orientation: landscape)').matches)setFakeLand(false);
+  if(fakeLand&&window.matchMedia('(orientation: landscape)').matches){setFakeLand(false);return;}
+  if(fakeLand){measure();setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);}
+});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){
+  if(fakeLand){measure();setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);}
 });
 b.addEventListener('click',function(){b.blur();
   if(fakeLand){setFakeLand(false);return;}
