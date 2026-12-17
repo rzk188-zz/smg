@@ -584,7 +584,7 @@
         tail.add(mountPart(new Cyl(0.07,0.045,st.tail,9),matBody,0,-st.tail*0.32,-st.tail*0.30,1,1,1,0.85,0,0));
         tail.add(mountPart(new Sph(0.11,10,8),st.mane?matDark:matBelly,
           0,-st.tail*0.62,-st.tail*0.58,0.9,1.25,0.9));
-        g.userData={body:body,head:head,legs:legs,tail:tail,phase:Math.random()*6.28,amp:0};
+        g.userData={body:body,head:head,legs:legs,tail:tail,phase:Math.random()*6.28,amp:0,kind:kind};
         return g;
       }
       function disposeMount(g){ try{ g.traverse(function(o){
@@ -596,9 +596,9 @@
       // 取代幾何拼湊模型。模板快取、骨骼複製給每位騎乘者。
       var HQ_MOUNTS={
         wolf:{model:'models/creatures/wolf.glb',folder:'models/animations/wolf',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:0.58,seatZ:-0.10},
+          idle:'Idle',run:'Gallop',scale:0.50,lift:0.44,seatZ:0.08},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
-          idle:'Idle',run:'Gallop',scale:0.46,lift:0.85,seatZ:-0.12},
+          idle:'Idle',run:'Gallop',scale:0.46,lift:0.70,seatZ:0.06},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
           idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
@@ -710,7 +710,7 @@
           // 卡頓修復 fast-path：沒人騎乘時每幀直接跳過（不掃 remote、不寫 model 位置）
           if(!window.__lsMount&&!anyRemoteMount&&!rig.__lsMountGroup){
             if(rig.__lsMountLift>0.001){ rig.__lsMountLift=0;
-              if(rig.model){rig.model.position.y=0;rig.model.position.z=0;} }
+              if(rig.model){rig.model.position.y=0;rig.model.position.z=0;rig.model.position.x=0;rig.model.rotation.x=0;rig.model.rotation.z=0;} }
             rig.__lsMounted=false; return; }
           var kind=(state.deadTime>0||state.flightTime!==undefined)?null
             :mountKindFor(rig,state);
@@ -785,18 +785,30 @@
               L.shin.rotation.x=(Math.max(0,Math.sin(ph+off-0.9))*0.85-0.06)*amp;
             });
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=0.67; seatZ=-0.08;
+            lift=u.kind==='wolf'?0.53:u.kind==='panther'?0.62:0.67; seatZ=u.kind==='lion'?-0.08:0.06;
           }
           if(rig.model){
             var sy=Math.abs(rig.root.scale.y)||1;
             var cur=rig.__lsMountLift||0;
             cur+=(lift-cur)*Math.min(1,(dt||0.016)*7);
             rig.__lsMountLift=cur;
-            rig.model.position.y=cur/sy;
+            // 人物騎乘動畫（2026-12-18）：坐姿 clip 之上疊奔跑律動——
+            // 移動時隨坐騎奔跑上下起伏＋前後俯仰＋前衝，停下只剩
+            // 輕微呼吸晃動；本地與遠端騎乘者同套，下馬歸零。
+            var rdt=dt||0.016,rmoving=!!(g&&state.motion==='stride');
+            rig.__lsRideAmp=(rig.__lsRideAmp||0)+
+              ((rmoving?1:g?0.12:0)-(rig.__lsRideAmp||0))*Math.min(1,rdt*5);
+            rig.__lsRidePhase=(rig.__lsRidePhase||0)+rdt*(rmoving?10.5:2.2);
+            var ramp=g?rig.__lsRideAmp:0,rph=rig.__lsRidePhase;
+            var bobY=Math.sin(rph*2)*0.040*ramp+Math.sin(rph)*0.012*ramp;
+            var surgeZ=Math.cos(rph*2)*0.028*ramp;
+            rig.model.position.y=(cur+bobY)/sy;
             // 角色對齊坐騎背上：坐姿臀部在鞍座位置（略靠後），下馬回原點
             var sz=Math.abs(rig.root.scale.z)||1;
-            rig.model.position.z=(cur>0.02?seatZ:0)/sz;
-            rig.model.position.x=0;
+            rig.model.position.z=((cur>0.02?seatZ:0)+surgeZ)/sz;
+            rig.model.position.x=Math.sin(rph)*0.010*ramp;
+            rig.model.rotation.x=Math.sin(rph*2+0.7)*0.055*ramp;
+            rig.model.rotation.z=Math.sin(rph)*0.020*ramp;
           }
         }catch(e){ /* 坐騎失敗不能弄壞遊戲幀 */ }
       };
