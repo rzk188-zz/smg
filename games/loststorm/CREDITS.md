@@ -5,3 +5,10 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 官網: https://theloststorm.com
 素材（models/textures）由原作 GitHub 倉庫載入，授權見原作 ASSETS.md（CC0/CC BY）。
 喵喵小窩版：繁體中文（由原作簡中語系轉換）、素材改由原作倉庫載入。
+
+## 聲音（CC0 真實音效包，自架於 sounds/cc0/）
+
+原作音效授權為「只能在遊戲內使用、不可當檔案散布」，小窩版改用 CC0 真實錄音包對應 310 個音效 id（經變調／濾波／混響／剪輯加工，語音台詞無合成維持無聲）：
+
+- Kenney（www.kenney.nl）— RPG Audio、Impact Sounds、Interface Sounds、Digital Audio、Music Jingles，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/）
+- OpenGameArt CC0 包：Dark Ambiences／Monster Sound Effects Pack 1・2（Ogrebane）、Ghost Monster Voice Moaning & Growling（qubodup）、Zombies Sound Pack／Swishes Sound Pack（artisticdude）、80 CC0 RPG SFX／100 CC0 SFX／40 CC0 water-splash-slime SFX（rubberduck）、wind1（Luke.RUSTLTD）、Loopable Dungeon Ambience，皆 CC0 1.0，來源 https://opengameart.org
