@@ -6465,6 +6465,10 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgAff.none{color:#8d7c66;font-size:12px}
 .dgItemBtns{display:flex;gap:6px;margin-top:8px}
 .dgItemBtns button{flex:1;padding:8px;border-radius:10px;border:1px solid #5a3b2e;background:#3a2418;color:#ffd9a8;font-weight:700}
+.dgItemBtns{flex-wrap:wrap}.dgItemBtns button{min-width:0;font-size:13px}
+.dgItemBtns button:disabled{opacity:.45}
+.dgLockBtn.on{background:#5a4310!important;border-color:#ffb020!important;color:#ffe27a!important}
+.dgItem.locked{outline:1.5px solid #ffb02088}
 .dgBar{display:flex;gap:8px;align-items:center;margin-top:12px}
 .dgBar label{font-size:13px;color:#cbb99a;white-space:nowrap}
 .dgBar select{padding:8px;border-radius:10px;background:#241a2e;color:#ffd9a8;border:1px solid #5a3b2e}
