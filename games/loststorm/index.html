@@ -423,7 +423,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       body.ls-land .lobby-screen[data-hero=choose] {
         grid-template-areas: "sheet stage ladder" "sheet dock ladder" !important; }
       body.ls-land .lobby-screen:before { min-height: 0 !important; }
-      body.ls-land .lobby-side { min-height: 0; max-height: 100%; align-self: stretch;
+      body.ls-land .lobby-side { touch-action: none; -webkit-overflow-scrolling: touch; min-height: 0; max-height: 100%; align-self: stretch;
         margin-inline: 0; padding: 0 2px 8px; overflow-y: auto; }
       body.ls-land .lobby-sheet { min-height: 0; padding: 12px 14px; }
       body.ls-land .lobby-dock { gap: 6px; padding-bottom: 0; position: relative; z-index: 2; }
@@ -598,6 +598,51 @@ function setFakeLand(on){
   setTimeout(function(){window.dispatchEvent(new Event('resize'));},60);
 }
 // 手機真的轉成橫向時自動退出假橫向，用真橫向畫面
+// 假橫向左欄觸控捲動：原作 body.still touch-action:none 擋住大廳欄位原生捲動，
+// 且 #app 旋轉 90° 後欄位捲動軸在視覺上是橫的，手指直滑不會捲。
+// 自訂：假橫向時在可捲容器上攔 touchmove，視覺右滑或上滑＝往下捲、
+// 左滑或下滑＝往上捲（取主軸），放開帶慣性；滑桿/按鈕/輸入框不攔。
+(function(){
+  var sc=null,lx=0,ly=0,vel=0,lastT=0,moved=false,raf=0;
+  function findScroller(t){
+    while(t&&t!==document.body){
+      if(t.nodeType===1&&t.scrollHeight>t.clientHeight+4){
+        var oy=getComputedStyle(t).overflowY;
+        if(oy==='auto'||oy==='scroll')return t;
+      }
+      t=t.parentElement;
+    }
+    return null;
+  }
+  document.addEventListener('touchstart',function(e){
+    if(!fakeLand||e.touches.length!==1)return;
+    if(e.target.closest&&e.target.closest('input,button,select,textarea,a,[role=slider],.creator-range'))return;
+    sc=findScroller(e.target); if(!sc)return;
+    cancelAnimationFrame(raf);
+    lx=e.touches[0].clientX; ly=e.touches[0].clientY; vel=0; moved=false; lastT=performance.now();
+  },{passive:true,capture:true});
+  document.addEventListener('touchmove',function(e){
+    if(!fakeLand||!sc||e.touches.length!==1)return;
+    var x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-lx,dy=y-ly;
+    lx=x; ly=y;
+    var d=Math.abs(dx)>=Math.abs(dy)?dx:-dy; // 右滑/上滑為正＝往下捲
+    if(d!==0){
+      sc.scrollTop+=d; moved=true;
+      var now=performance.now(),dt=Math.max(1,now-lastT); lastT=now;
+      vel=vel*.7+(d/dt*16)*.3;
+      if(e.cancelable)e.preventDefault();
+    }
+  },{passive:false,capture:true});
+  function end(){
+    if(!sc)return;
+    var el=sc; sc=null;
+    if(!moved||Math.abs(vel)<1)return;
+    var v=vel;
+    (function step(){ v*=.94; if(Math.abs(v)<.5)return; el.scrollTop+=v; raf=requestAnimationFrame(step); })();
+  }
+  document.addEventListener('touchend',end,{passive:true,capture:true});
+  document.addEventListener('touchcancel',end,{passive:true,capture:true});
+})();
 window.addEventListener('resize',function(){
   if(fakeLand&&window.matchMedia('(orientation: landscape)').matches){setFakeLand(false);return;}
   if(fakeLand){measure();setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);}
