@@ -1401,7 +1401,13 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         min-height: 40px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
         border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
         color: #f0cf87; font-size: 15px; }
-      #ls-social, #ls-fs-hud { position: relative; }
+      #ls-social, #ls-fs-hud, #ls-social-tc, #ls-fs-tc { position: relative; }
+      #ls-social-tc, #ls-fs-tc { font-size: 19px; line-height: 1; }
+      /* 社交面板掛在 #app 內跟假橫向一起旋轉（2026-12-18）：尺寸改用
+         旋轉後座標（寬=--ls-vh、高=--ls-vw），不然面板不轉、還會溢出 */
+      body.ls-land #ls-social-panel { width: min(370px, calc(var(--ls-vh, 100dvh) - 16px)) !important;
+        max-height: calc(var(--ls-vw, 100dvw) - 16px) !important; }
+      body.ls-land #ls-invite-panel { max-width: calc(var(--ls-vh, 100dvh) - 24px) !important; }
       .ls-social-badge { position: absolute; right: -3px; top: -5px; z-index: 2;
         background: #e5484d; color: #fff; border-radius: 999px; padding: 0 6px;
         font-size: 11px; line-height: 17px; display: none; pointer-events: none; }
@@ -1556,7 +1562,7 @@ setInterval(function(){if(Date.now()<resurrectUntil)resurrectHeld();},200);
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.focus();},50);});
 window.addEventListener('load',function(){window.focus();});
 var fakeLand=false, realW=0, realH=0;
-function sync(){b.textContent=(document.fullscreenElement||fakeLand)?'✕':'⛶';var h=document.querySelector('#ls-fs-hud .menu-key');if(h)h.textContent=b.textContent;}
+function sync(){b.textContent=(document.fullscreenElement||fakeLand)?'✕':'⛶';var h=document.querySelector('#ls-fs-hud .menu-key');if(h)h.textContent=b.textContent;var h2=document.getElementById('ls-fs-tc');if(h2)h2.textContent=b.textContent;}
 document.addEventListener('fullscreenchange',sync);
 // 假橫向（iOS）：#app 旋轉 90° 後，視覺座標 (vx,vy) 對應遊戲座標 (vy, W-vx)，
 // 在 capture 階段改寫 clientX/clientY，遊戲邏輯（搖桿/點擊移動/按鈕）不用改。
@@ -1741,12 +1747,13 @@ b.addEventListener('click',function(){b.blur();
   socBox.style.cssText='position:fixed;right:8px;top:8px;z-index:9998;width:min(370px,calc(100vw - 16px));'+
     'max-height:calc(100dvh - 16px);display:none;flex-direction:column;overflow:hidden;'+'background:linear-gradient(180deg,rgba(16,20,30,.97),rgba(8,10,16,.97));'+
     'border:1px solid rgba(232,184,102,.45);border-radius:6px;color:#efe6d6;font-family:inherit;box-shadow:0 12px 40px rgba(0,0,0,.65)';
-  document.body.appendChild(socBox);
+  (document.getElementById('app')||document.body).appendChild(socBox);
   var invBox=document.createElement('div');
+  invBox.id='ls-invite-panel';
   invBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:9998;'+
     'background:linear-gradient(180deg,rgba(16,20,30,.97),rgba(8,10,16,.97));color:#efe6d6;'+'border:1px solid rgba(232,184,102,.5);border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.65);'+
     'padding:10px 14px;font-size:14px;display:none;max-width:calc(100vw - 24px);text-align:center';
-  document.body.appendChild(invBox);
+  (document.getElementById('app')||document.body).appendChild(invBox);
   function socInputs(){ var o={};
     socBox.querySelectorAll('input[id],select[id]').forEach(function(i){o[i.id]=i.value;});
     return o; }
@@ -1792,6 +1799,9 @@ b.addEventListener('click',function(){b.blur();
     if(cls==='hud-menu-btn'){
       btn.id='ls-social';
       btn.innerHTML='<span class="menu-name">社交</span><span class="menu-key">👥</span><span class="ls-social-badge"></span>';
+    }else if(cls==='tc-menu-btn'){
+      btn.id='ls-social-tc';
+      btn.innerHTML='👥<span class="ls-social-badge"></span>';
     }else{
       btn.innerHTML='👥 社交<span class="ls-social-badge"></span>';
     }
@@ -1802,6 +1812,18 @@ b.addEventListener('click',function(){b.blur();
   function ensure(){
     var dock=document.querySelector('.lobby-dock');
     if(dock&&!dock.querySelector('.ls-social-btn'))dock.appendChild(makeSocial('ls-social-btn'));
+    // 手機版（2026-12-18）：body.touch 的 .hud-row 被原作隱藏，選單是
+    // .tc-menu 圖示列；社交👥＋全螢幕⛶ 加進那一列，手機才按得到。
+    var tc=document.querySelector('.tc-menu');
+    if(tc&&!tc.querySelector('#ls-social-tc'))tc.appendChild(makeSocial('tc-menu-btn'));
+    if(tc&&!tc.querySelector('#ls-fs-tc')){
+      var tfs=document.createElement('button');
+      tfs.type='button'; tfs.id='ls-fs-tc'; tfs.className='tc-menu-btn';
+      tfs.setAttribute('aria-label','全螢幕'); tfs.title='全螢幕'; tfs.textContent=b.textContent;
+      tfs.addEventListener('mousedown',function(e){e.preventDefault();});
+      tfs.addEventListener('click',function(){tfs.blur();b.click();});
+      tc.appendChild(tfs);
+    }
     var row=document.querySelector('.hud-row');
     b.style.display=row?'none':'';
     if(!row){ paintBadge(); return; }
@@ -1836,7 +1858,7 @@ b.addEventListener('click',function(){b.blur();
     for(var i=0;i<muts.length;i++){
       var lists=[muts[i].addedNodes,muts[i].removedNodes];
       for(var L=0;L<2;L++)for(var j=0;j<lists[L].length;j++){ var nd=lists[L][j];
-        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('hud-row')||nd.classList.contains('lobby-dock'))||nd.querySelector&&nd.querySelector('.hud-row,.lobby-dock'))){ ensure(); return; } } }
+        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('hud-row')||nd.classList.contains('lobby-dock')||nd.classList.contains('tc-menu'))||nd.querySelector&&nd.querySelector('.hud-row,.lobby-dock,.tc-menu'))){ ensure(); return; } } }
   }).observe(document.documentElement,{childList:true,subtree:true});
   ensure();
 })();
