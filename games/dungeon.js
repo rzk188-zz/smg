@@ -455,7 +455,7 @@ function normItem(it){
   const base=Math.max(1,Math.round(Math.min(expect*1.08,Math.max(expect*.92,+it.base||expect))));
   return { id:String(it.id||Math.random().toString(36).slice(2,10)), slot:it.slot, rar, ilvl,
     kind: it.kind==null ? Math.min(5,Math.floor(ilvl/12)) : Math.max(0,Math.min(5,it.kind|0)), // 武器種類獨立隨機、無等級限制（舊裝備依 ilvl 推定）
-    enh, base, aff, seed:it.seed|0 };
+    enh, base, aff, seed:it.seed|0, ...(it.lock?{lock:1}:{}) }; // 上鎖：lock=1 存裝備本體，結算/同步不洗掉，防分解
 }
 function norm(st){
   st = st && typeof st==="object" ? st : {};
@@ -686,8 +686,8 @@ function applySettle(st, out, advanceStage){
     st.loot++;
     st.dex=st.dex||{mon:{},skill:{},equip:{}}; st.dex.equip=st.dex.equip||{};
     const dk=dexItemKey(it); st.dex.equip[dk]=(st.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
-    if(st.autoSalvage>=0 && it.rar<=st.autoSalvage){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
-    if(st.inv.length>=invMax(st.lv)){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
+    if(!it.lock && st.autoSalvage>=0 && it.rar<=st.autoSalvage){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
+    if(!it.lock && st.inv.length>=invMax(st.lv)){ const g=salvageGold(it); st.gold+=g; out.autoGold+=g; st.salvage++; return; }
     st.inv.push(it);
   });
   // 殺滿進下一關：只有離線結算（>=60秒）才依時間推進；戰鬥中擊殺數以真實打死的怪為準、打完直接下一關，不用估算亂跳
@@ -809,8 +809,8 @@ const dungeonGame = {
       mutate(cur=>{ const got=[]; let salvagedGold=0, salvagedN=0, fullN=0;
         batch.forEach(it=>{ cur.loot++;
           const dk=dexItemKey(it); cur.dex.equip[dk]=(cur.dex.equip[dk]|0)|(1<<Math.max(0,Math.min(4,it.rar|0)));
-          if(cur.autoSalvage>=0 && it.rar<=cur.autoSalvage){ salvagedGold+=salvageGold(it); cur.salvage++; salvagedN++; }
-          else if(cur.inv.length>=invMax(cur.lv)){ salvagedGold+=salvageGold(it); cur.salvage++; fullN++; }
+          if(!it.lock && cur.autoSalvage>=0 && it.rar<=cur.autoSalvage){ salvagedGold+=salvageGold(it); cur.salvage++; salvagedN++; }
+          else if(!it.lock && cur.inv.length>=invMax(cur.lv)){ salvagedGold+=salvageGold(it); cur.salvage++; fullN++; }
           else { cur.inv.push(it); got.push(it); } });
         cur.gold+=salvagedGold; cur.dropPity=pity;
         realDropsSinceSettle+=got.length;
@@ -1510,9 +1510,9 @@ const dungeonGame = {
       opts=opts||{}; const r=RAR[it.rar], s=SLOT_BY[it.slot];
       const cur = st.equip[it.slot], diff = cur&&cur.id!==it.id ? itemPower(it)-itemPower(cur) : 0;
       const worn = cur&&cur.id===it.id;
-      return `<div class="dgItem rar${it.rar}${worn?" worn":""}${opts.compact?" compact":""}" style="--dgc:${r.c}">
+      return `<div class="dgItem rar${it.rar}${worn?" worn":""}${it.lock?" locked":""}${opts.compact?" compact":""}" style="--dgc:${r.c}">
         <div class="dgItemHd">${itemIconHtml(it,"dgItemIcon")}
-          <div class="dgItemMain"><b style="color:${r.c}">${esc(itemName(it))}</b>
+          <div class="dgItemMain"><b style="color:${r.c}">${it.lock?"🔒 ":""}${esc(itemName(it))}</b>
           <small>${r.n}・${s.n}・Lv.${it.ilvl}${!opts.compact&&enhOf(it)?`・強化 +${enhOf(it)}`:""}</small></div>
           <div class="dgItemPower"><small>戰力</small><b>${fmt(itemPower(it))}</b>${diff?`<em class="${diff>0?"up":"down"}">${diff>0?"▲":"▼"}${fmt(Math.abs(diff))}</em>`:worn?`<em class="wornTag">穿著中</em>`:""}</div></div>
         <div class="dgItemBase">${it.slot==="weapon"?"⚔️ 攻擊":"❤️ 生命"} +${fmt(it.base)}${it.aff.length?` <span class="dgAffCount">詞綴 ${it.aff.length} 條</span>`:""}</div>
@@ -1521,7 +1521,8 @@ const dungeonGame = {
           ${opts.equip?`<button class="primary" data-equip="${it.id}">穿上</button>`:""}
           ${opts.compact?"":`<button data-upgrade="${it.id}">${s.icon} 強化${it.slot==="weapon"?"傷害":"屬性"} +${enhOf(it)}→+${enhOf(it)+1}・${fmtGold(upgradeCost(it))}金</button>
           <button data-upgrade10="${it.id}">連續強化 10 次（至 +${enhOf(it)+10}）・${fmtGold(upgradeCostN(it,10))}金</button>`}
-          ${opts.salvage?`<button class="danger" data-salvage="${it.id}">分解 +${fmtGold(salvageGold(it))}</button>`:""}
+          <button class="dgLockBtn${it.lock?" on":""}" data-lockitem="${it.id}">${it.lock?"🔒 已鎖定":"🔓 上鎖"}</button>
+          ${opts.salvage?(it.lock?`<button class="danger" disabled>🔒 不能分解</button>`:`<button class="danger" data-salvage="${it.id}">分解 +${fmtGold(salvageGold(it))}</button>`):""}
         </div>`:""}
       </div>`;
     }
@@ -3287,7 +3288,7 @@ const dungeonGame = {
           : equipSort==="rar"? b.rar-a.rar||itemPower(b)-itemPower(a)
           : itemPower(b)-itemPower(a));
         const strongerN=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return !cur||itemPower(it)>itemPower(cur); }).length;
-        const weakerItems=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return cur&&itemPower(it)<itemPower(cur); });
+        const weakerItems=st.inv.filter(it=>{ const cur=st.equip[it.slot]; return !it.lock&&cur&&itemPower(it)<itemPower(cur); }); // 鎖定裝備不算弱裝、不被一鍵分解
         const weakerGold=weakerItems.reduce((sum,it)=>sum+salvageGold(it),0);
         body = `<div class="dgEquipTop">
             <div><small>總戰力</small><b data-rt="power">⚔️ ${fmt(s.power)}</b></div>
@@ -3304,7 +3305,7 @@ const dungeonGame = {
           <div class="dgWornGrid">${SLOTS.map(sl=>{ const it=st.equip[sl.k];
             return `<button class="dgWorn ${it?"rar"+it.rar:""} ${equipFilter===sl.k?"on":""}" data-slotfilter="${sl.k}" style="--dgc:${it?RAR[it.rar].c:"#453355"}">
               ${it?itemIconHtml(it,"dgWornIcon"):`<span class="dgWornIcon">${sl.icon}</span>`}<small>${sl.n}</small>
-              ${it?`<b style="color:${RAR[it.rar].c}">${esc(itemName(it))}</b><em>Lv.${it.ilvl}${enhOf(it)?` +${enhOf(it)}`:""}</em><em>戰力 ${fmt(itemPower(it))}</em>`
+              ${it?`<b style="color:${RAR[it.rar].c}">${it.lock?"🔒 ":""}${esc(itemName(it))}</b><em>Lv.${it.ilvl}${enhOf(it)?` +${enhOf(it)}`:""}</em><em>戰力 ${fmt(itemPower(it))}</em>`
                   :`<b class="dgWornEmpty">還沒裝備</b><em>去背包挑一件</em>`}</button>`; }).join("")}</div>
           ${equipFilter!=="all"&&st.equip[equipFilter]?`<h4 class="dgH">目前穿著</h4>${itemHtml(st.equip[equipFilter],{actions:true})}`:""}
           ${equipFilter!=="weapon"&&st.equip.weapon?`<h4 class="dgH">🗡️ 目前武器</h4>${itemHtml(st.equip.weapon,{actions:true})}`:""}
@@ -3650,7 +3651,7 @@ const dungeonGame = {
           const dupIds=done.items.map(normItem).filter(Boolean)
             .sort((a,b)=>a.rar-b.rar).slice(0,rdAtSettle).map(it=>it.id);
           if(dupIds.length) await mutateRaw(cur=>{
-            cur.inv=cur.inv.filter(it=>!dupIds.includes(it.id));
+            cur.inv=cur.inv.filter(it=>it.lock||!dupIds.includes(it.id));
           }, null, {soft:true});
         }
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
@@ -3810,8 +3811,17 @@ const dungeonGame = {
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.equip); if(i<0)return false;
           const it=cur.inv.splice(i,1)[0], old=cur.equip[it.slot]; cur.equip[it.slot]=it;
           if(old)cur.inv.push(old); }, "穿上了 ✨"); dgUi("select"); }));
+      el.querySelectorAll("[data-lockitem]").forEach(b=>b.addEventListener("click",async()=>{
+        let nowLock=null;
+        await mutate(cur=>{ const it=cur.inv.find(x=>x.id===b.dataset.lockitem)
+            || SLOTS.map(sl=>cur.equip[sl.k]).find(x=>x&&x.id===b.dataset.lockitem);
+          if(!it)return false;
+          if(it.lock) delete it.lock; else it.lock=1;
+          nowLock=!!it.lock; });
+        if(nowLock!=null){ ctx.toast(nowLock?"🔒 已上鎖，不會被分解":"🔓 已解鎖"); dgUi("select"); } }));
       el.querySelectorAll("[data-salvage]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.salvage); if(i<0)return false;
+          if(cur.inv[i].lock){ ctx.toast("🔒 這件已上鎖，先解鎖才能分解"); return false; }
           const it=cur.inv.splice(i,1)[0]; cur.gold+=salvageGold(it); cur.salvage++; }, "分解完成 🪙"); }));
       el.querySelectorAll("[data-upgrade]").forEach(b=>b.addEventListener("click",async()=>{
         await mutate(cur=>{ const it=cur.inv.find(x=>x.id===b.dataset.upgrade)
@@ -3842,7 +3852,7 @@ const dungeonGame = {
         let n=0, gold=0;
         await mutate(cur=>{ const keep=[];
           cur.inv.forEach(it=>{ const worn=cur.equip[it.slot];
-            if(worn&&itemPower(it)<itemPower(worn)){ n++; gold+=salvageGold(it); }
+            if(!it.lock&&worn&&itemPower(it)<itemPower(worn)){ n++; gold+=salvageGold(it); }
             else keep.push(it); });
           if(!n)return false;
           cur.inv=keep; cur.gold+=gold; cur.salvage+=n; });
@@ -3853,7 +3863,7 @@ const dungeonGame = {
         const v=+auto.value; let n=0, gold=0;
         await mutate(cur=>{ cur.autoSalvage=v;
           if(v>=0){ const keep=[];
-            cur.inv.forEach(it=>{ if(it.rar<=v){ n++; gold+=salvageGold(it); } else keep.push(it); });
+            cur.inv.forEach(it=>{ if(!it.lock&&it.rar<=v){ n++; gold+=salvageGold(it); } else keep.push(it); }); // 鎖定裝備自動分解也跳過
             cur.inv=keep; cur.gold+=gold; cur.salvage+=n; } });
         ctx.toast(v<0?"自動分解已關閉":n?`已自動分解 ${n} 件${RAR[v].n}以下裝備，+${fmtGold(gold)} 金 🪙`
           :`自動分解開啟：${RAR[v].n}以下新掉落會自動分解（背包目前沒有）`);
