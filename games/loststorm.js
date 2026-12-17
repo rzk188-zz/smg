@@ -7,6 +7,12 @@
 let kbCleanup = null; // 鍵盤轉發清理（unmount 時移除，避免離開遊戲還攔鍵）
 let mpCleanup = null; // 全站同世界橋清理（unmount 時移除監聽並通知對方離開）
 let saveCleanup = null; // 雲端存檔同步清理（unmount 時最後上傳一次）
+let frameRef = null; // 目前遊戲 iframe（離開時強制靜音＋卸載，風雨聲不殘留小窩）
+const silenceFrame = () => { const f = frameRef; frameRef = null; if(!f) return;
+  try { f.contentWindow && f.contentWindow.__lsSilence && f.contentWindow.__lsSilence(); } catch(e){}
+  try { f.contentWindow && f.contentWindow.postMessage({ ls:1, k:"silence" }, "*"); } catch(e){}
+  try { f.src = "about:blank"; } catch(e){}
+  try { f.remove(); } catch(e){} };
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect width="64" height="64" rx="10" fill="#141021"/>
   <path d="M36 6 L18 36 h11 L26 58 L48 26 H36 Z" fill="#ffd166" stroke="#8a5a00" stroke-width="2" stroke-linejoin="round"/>
@@ -38,6 +44,7 @@ App.registerGame({
           if(B0 && B0.lsAuthSession){ const r = await B0.lsAuthSession().catch(() => ({ user: null }));
             authRecovery = !!(r.recovery && r.user);
             if(r.error) authError = "Google 登入沒成功：" + r.error; } }
+        silenceFrame(); // 重載（登入/登出）先停舊畫面風雨聲
         if(saveCleanup){ saveCleanup(); saveCleanup = null; }
         if(mpCleanup){ mpCleanup(); mpCleanup = null; }
         if(kbCleanup){ kbCleanup(); kbCleanup = null; }
@@ -276,12 +283,12 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=960${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=961${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
         // 1) iframe 載入與點遊戲區時自動把焦點送進 iframe；2) 焦點在外層時把按鍵轉發進 iframe（打字框除外）。
-        const frame = el.querySelector("#lsFrame");
+        const frame = el.querySelector("#lsFrame"); frameRef = frame;
         const fitWrap = () => { const w = el.querySelector("#lsWrap"); if(!w) return;
           const nav = document.querySelector("#nav");
           const nh = nav ? nav.offsetHeight : 64;
@@ -481,7 +488,7 @@ App.registerGame({
     };
     go();
   },
-  unmount(){ document.body.classList.remove("elOn");
+  unmount(){ silenceFrame(); document.body.classList.remove("elOn");
     if(kbCleanup){ kbCleanup(); kbCleanup = null; }
     if(mpCleanup){ mpCleanup(); mpCleanup = null; }
     if(saveCleanup){ saveCleanup(); saveCleanup = null; } },

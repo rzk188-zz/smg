@@ -3,6 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <script>
+      // 離開遊戲強制靜音（2026-12-18）：iOS 移除 iframe 後，循環的風雨
+      // ambience AudioContext 可能沒停、聲音殘留到小窩。遊戲開跑前先攔下
+      // 所有 AudioContext，父層離開時呼叫 __lsSilence 立刻 suspend+close。
+      (function(){
+        var contexts=[], silenced=false;
+        function wrap(name){
+          var Orig=window[name]; if(!Orig||Orig.__lsWrapped)return;
+          function Wrapped(){ var ctx=new Orig(...arguments); contexts.push(ctx);
+            if(silenced){ try{ctx.suspend();}catch(e){} } return ctx; }
+          Wrapped.prototype=Orig.prototype; Wrapped.__lsWrapped=true;
+          try{ window[name]=Wrapped; }catch(e){}
+        }
+        wrap('AudioContext'); wrap('webkitAudioContext');
+        window.__lsSilence=function(){
+          silenced=true;
+          contexts.forEach(function(ctx){ try{ctx.suspend();}catch(e){}
+            try{ if(ctx.state!=='closed')ctx.close(); }catch(e){} });
+          contexts.length=0;
+          try{ document.querySelectorAll('audio,video').forEach(function(m){
+            try{m.pause(); m.muted=true; m.removeAttribute('src'); m.load();}catch(e){} }); }catch(e){}
+        };
+        addEventListener('message',function(e){
+          if(e.data&&e.data.ls===1&&e.data.k==='silence')window.__lsSilence(); });
+        addEventListener('pagehide',function(){ window.__lsSilence(); });
+      })();
+    </script>
+    <script>
       (function () {
         var quiet = function () {};
         var guard = function (event) {
