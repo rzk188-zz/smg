@@ -8,7 +8,7 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 
 ## 聲音（CC0 真實音效包，自架於 sounds/cc0/）
 
-原作音效授權為「只能在遊戲內使用、不可當檔案散布」，小窩版改用 CC0 真實錄音包對應 310 個音效 id（逐 id 分類對應、多 variant 輪播，經變調／濾波／統一空間混響／響度正規化加工）；224 句語音台詞為 TTS 合成英文配音（依說話者分聲線，經變調／混響加工），非原作錄音：
+原作音效授權為「只能在遊戲內使用、不可當檔案散布」，小窩版改用 CC0 真實錄音包對應 310 個音效 id（逐 id 分類對應、多 variant 輪播，經變調／濾波／統一空間混響／響度正規化加工）；224 句語音台詞為 Piper 神經 TTS 合成英文配音（依說話者分自然聲線、僅響度正規化，超自然角色加極淡回聲，不變調），非原作錄音；大廳／場景 pad 音樂為依原作樂譜和弦（Am／F／Em／G／Fmaj7）原創合成：
 
 - Kenney（www.kenney.nl）— RPG Audio、Impact Sounds、Interface Sounds、Digital Audio、Music Jingles，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/）
 - OpenGameArt CC0 包：Dark Ambiences／Monster Sound Effects Pack 1・2（Ogrebane）、Ghost Monster Voice Moaning & Growling（qubodup）、Zombies Sound Pack／Swishes Sound Pack（artisticdude）、80 CC0 RPG SFX／100 CC0 SFX／40 CC0 water-splash-slime SFX（rubberduck）、wind1（Luke.RUSTLTD）、Loopable Dungeon Ambience，皆 CC0 1.0，來源 https://opengameart.org
