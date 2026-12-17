@@ -52,6 +52,29 @@ function lvOf(h: number) {
   let n = 1; while (h >= need(n + 1) && n < 9999) n++; return n;
 }
 
+// 玩家綁定狀況：auth 使用者的信箱/Google 身分（service_role 才讀得到）
+async function authMap(client: any = supabase) {
+  const map = new Map<string, any>();
+  try {
+    for (let page = 1; page <= 20; page++) {
+      const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error || !data?.users?.length) break;
+      for (const u of data.users) {
+        const ids = u.identities || [];
+        const g = ids.find((i: any) => i.provider === "google");
+        map.set(u.id, {
+          email: u.email || null, anon: !!u.is_anonymous,
+          providers: ids.map((i: any) => i.provider),
+          googleEmail: g ? (g.identity_data?.email || u.email || null) : null,
+          lastSignIn: u.last_sign_in_at || null, created: u.created_at || null,
+        });
+      }
+      if (data.users.length < 1000) break;
+    }
+  } catch (_e) { /* 讀不到就當沒綁定資訊，不擋後台 */ }
+  return map;
+}
+
 async function users() {
   const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats, rank_ok").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
@@ -64,6 +87,7 @@ async function users() {
   const modeOf = new Map((rooms || []).map((r) => [r.couple_id, r.state?.mode || "couple"]));
   const coinsOf = new Map((pets || []).map((r) => [r.couple_id, Math.floor(+(r.state?.coins) || 0)]));
   const heartsOf = new Map((moqis || []).map((r) => [r.couple_id, Math.max(0, Math.floor(+(r.state?.hearts) || 0))]));
+  const auth = await authMap();
   const out = [];
   for (const c of couples || []) {
     const ms = (members || []).filter((m) => m.couple_id === c.id);
@@ -73,7 +97,8 @@ async function users() {
       mode: modeOf.get(c.id) || "couple", msgs: count || 0, coins: coinsOf.get(c.id) || 0,
       hearts: heartsOf.get(c.id) || 0, lv: lvOf(heartsOf.get(c.id) || 0),
       last_at: ms.reduce((a, m) => Math.max(a, +new Date(m.updated_at)), +new Date(c.created_at)),
-      members: ms.map((m) => ({ uid: m.user_id, name: m.name, cat: m.cat, seen: m.updated_at, joined: m.created_at })),
+      members: ms.map((m) => ({ uid: m.user_id, name: m.name, cat: m.cat, seen: m.updated_at, joined: m.created_at,
+        bind: auth.get(m.user_id) || null })),
       // 已離開：同帳號或同暱稱還在小窩裡（重新加入）就不算離開；同暱稱多筆只留最近離開的那筆
       former: (() => {
         const seenNames = new Set<string>();
@@ -981,6 +1006,62 @@ Deno.serve(async (req) => {
       // 刪掉這位玩家的地牢存檔（含舊長 key），下次進地牢從第 1 關重新開始、開局 10 張召喚券
       await supabase.from("game_state").delete().eq("couple_id", m.couple_id).in("game", [dgKey(uid), "dungeon:" + uid]);
       return json({ ok: true });
+    }
+    // ---- 喵喵暗黑錄後台專區 ----
+    // 暗黑錄帳號跟小窩完全分開：設定 LS_SUPABASE_URL＋LS_SERVICE_ROLE_KEY
+    // （暗黑錄專用專案的 service_role，只放 Secrets）就讀那邊；
+    // 還沒設定時先讀小窩專案裡現有的存檔/天梯（舊帳號搬移前都在這）。
+    const lsClient = () => {
+      const url = Deno.env.get("LS_SUPABASE_URL"), key = Deno.env.get("LS_SERVICE_ROLE_KEY");
+      return url && key ? { c: createClient(url, key), separate: true } : { c: supabase, separate: false };
+    };
+    if (a === "ls_list" || a === "ls_detail" || a === "ls_reset" || a === "ls_ladder_set") {
+      const { c, separate } = lsClient();
+      if (a === "ls_list") {
+        const auth = await authMap(c);
+        const { data: saves } = await c.from("loststorm_saves").select("user_id, updated_at, data");
+        const { data: lad } = await c.from("loststorm_ladder").select("*").order("level", { ascending: false });
+        const ladOf = new Map((lad || []).map((r: any) => [r.user_id, r]));
+        const ids = new Set<string>([...auth.keys(),
+          ...(saves || []).map((r: any) => r.user_id), ...(lad || []).map((r: any) => r.user_id)]);
+        const charsOf = (data: any) => {
+          try { const ch = JSON.parse(data?.["the-lost-storm.characters.v1"] || "null");
+            return (ch?.slots || []).filter(Boolean).map((x: any) =>
+              ({ name: x.name || "", level: x.level || 1 })); } catch (_e) { return []; }
+        };
+        const saveOf = new Map((saves || []).map((r: any) => [r.user_id, r]));
+        const list = [...ids].map((uid) => {
+          const sv: any = saveOf.get(uid), ld: any = ladOf.get(uid);
+          return { uid, bind: auth.get(uid) || null,
+            saveAt: sv?.updated_at || null, chars: sv ? charsOf(sv.data) : [],
+            ladder: ld ? { name: ld.name, hero: ld.hero, level: ld.level, updated_at: ld.updated_at } : null };
+        }).filter((x) => x.saveAt || x.ladder || (x.bind && !x.bind.anon));
+        list.sort((x, y) => (y.ladder?.level || 0) - (x.ladder?.level || 0));
+        return json({ ok: true, separate, list });
+      }
+      const uid = String(body.uid || "");
+      if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ error: "bad_uid" }, 400);
+      if (a === "ls_detail") {
+        const auth = await authMap(c);
+        const { data: sv } = await c.from("loststorm_saves").select("data, updated_at").eq("user_id", uid).maybeSingle();
+        const { data: ld } = await c.from("loststorm_ladder").select("*").eq("user_id", uid).maybeSingle();
+        return json({ ok: true, separate, uid, bind: auth.get(uid) || null,
+          ladder: ld || null, saveAt: sv?.updated_at || null,
+          saveKeys: sv?.data ? Object.keys(sv.data) : [] });
+      }
+      if (a === "ls_reset") { // 重置暗黑錄存檔＋天梯（帳號本身保留）
+        await c.from("loststorm_saves").delete().eq("user_id", uid);
+        await c.from("loststorm_ladder").delete().eq("user_id", uid);
+        return json({ ok: true });
+      }
+      if (a === "ls_ladder_set") {
+        const level = Math.max(1, Math.min(999, Math.floor(+body.level || 1)));
+        const name = String(body.name || "喵友").slice(0, 40);
+        const { error } = await c.from("loststorm_ladder").upsert(
+          { user_id: uid, name, level, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (error) return json({ error: String(error.message || error) }, 400);
+        return json({ ok: true });
+      }
     }
     if (a === "quest_view") return json(await questView(String(body.uid || "")));
     return json({ error: "bad_action" }, 400);

@@ -73,6 +73,7 @@
       <button data-t="fb">📮 負責人信箱</button>
       <button data-t="store">🏪 便利商店</button>
       <button data-t="dungeon">⚔️ 喵喵深淵</button>
+      <button data-t="loststorm">🗡️ 喵喵暗黑錄</button>
       <button data-t="sponsor">💖 贊助</button>
       <button data-t="play">🎮 遊玩</button>
       <button id="logout" style="margin-left:auto">登出</button>
@@ -82,6 +83,7 @@
     <div id="v-fb" class="hidden"></div>
     <div id="v-store" class="hidden"></div>
     <div id="v-dungeon" class="hidden"></div>
+    <div id="v-loststorm" class="hidden"></div>
     <div id="v-sponsor" class="hidden"></div>
     <div id="v-play" class="hidden">
       <div class="playBar">
@@ -137,7 +139,7 @@ async function enter() {
     await api("stats");
     sessionStorage.setItem("mw_admin_key", KEY);
     $("login").classList.add("hidden"); $("main").classList.remove("hidden");
-    showStats(); loadUsers(); loadFb(); loadStores(); loadDungeons(); loadSponsor();
+    showStats(); loadUsers(); loadFb(); loadStores(); loadDungeons(); loadSponsor(); loadLoststorm();
   } catch (e) {
     $("lerr").textContent = e.message === "bad_key" ? "密碼不對喔" : e.message === "no_admin_key" ? "還沒在 Supabase Secrets 設定 ADMIN_KEY" : "連不上後台：" + e.message;
     $("lerr").classList.remove("hidden");
@@ -148,7 +150,7 @@ $("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
 $("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
 document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
-  ["stats","users","fb","store","dungeon","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  ["stats","users","fb","store","dungeon","loststorm","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
   if (b.dataset.t === "play" && !$("playFrame").src) $("playFrame").src = "./index.html"; // 第一次切到遊玩分頁才載入遊戲
 }));
 $("playReload").addEventListener("click", () => { const f = $("playFrame"); if (f.src) f.src = f.src; else f.src = "./index.html"; });
@@ -174,6 +176,17 @@ async function showStats() {
 }
 
 let USERS = [];
+// 玩家綁定狀況徽章：Google／信箱／未綁定（匿名）
+const bindBadge = b => {
+  if (!b) return '<span class="tag">👤 綁定未知</span>';
+  const ps = b.providers || [];
+  const parts = [];
+  if (ps.includes("google")) parts.push(`<span class="tag rank">G 已綁 Google${b.googleEmail ? "・" + esc(b.googleEmail) : ""}</span>`);
+  if (ps.includes("email") || (b.email && !b.anon && !ps.includes("google")))
+    parts.push(`<span class="tag vip">📧 已綁信箱${b.email ? "・" + esc(b.email) : ""}</span>`);
+  if (!parts.length) parts.push('<span class="tag" style="color:#b3543f">👤 未綁定（匿名）</span>');
+  return parts.join(" ");
+};
 let CN = { mode: "couple", vip: true, allcats: false, code: "", msg: "" }; // 建立小窩表單狀態（列表重畫時保留）
 async function loadUsers() {
   const el = $("v-users"); el.innerHTML = '<div class="box">讀取中…</div>';
@@ -182,7 +195,7 @@ async function loadUsers() {
 }
 function drawUsers(q) {
   const el = $("v-users");
-  const list = USERS.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q)) || (n.former || []).some(m => String(m.name || "").toLowerCase().includes(q)));
+  const list = USERS.filter(n => !q || String(n.code || "").toLowerCase().includes(q) || n.members.some(m => String(m.name || "").toLowerCase().includes(q) || String(m.bind?.email || "").toLowerCase().includes(q) || String(m.bind?.googleEmail || "").toLowerCase().includes(q)) || (n.former || []).some(m => String(m.name || "").toLowerCase().includes(q)));
   el.innerHTML = `<div class="box"><b>🏠 建立小窩</b>
     <p class="small" style="margin:6px 0">先建好小窩、產生邀請碼，玩家在加入畫面輸入邀請碼就能進來，你自己也能用邀請碼加入玩。</p>
     <div class="row">
@@ -194,6 +207,10 @@ function drawUsers(q) {
     <div id="cn-out">${CN.code ? `<div class="row" style="margin-top:10px"><span class="small">邀請碼</span><b style="font-size:30px;letter-spacing:3px">${esc(CN.code)}</b><button class="btn sub" id="cn-copy" style="padding:4px 10px">📋 複製邀請碼</button><span class="small" id="cn-cmsg"></span></div>` : ""}${CN.msg}</div>
   </div>
   <div class="box"><div class="row"><input id="uq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadUsers()">🔄 更新</button></div>
+    <p class="small">綁定狀況：${(() => { const all = USERS.flatMap(n => n.members);
+      const g = all.filter(m => (m.bind?.providers || []).includes("google")).length;
+      const e = all.filter(m => (m.bind?.providers || []).includes("email")).length;
+      return `共 ${all.length} 位玩家・G 已綁 Google ${g}・📧 已綁信箱 ${e}・👤 未綁定 ${all.length - all.filter(m => (m.bind?.providers || []).some(p => p === "google" || p === "email")).length}`; })()}</p>
     <p class="small">共 ${list.length} 個小窩・等級門檻：Lv10=132、Lv20=502、Lv30=1072、Lv40=1842 條小魚乾（2026-12-14 調降；單人簽到/遊戲/連續獎勵加倍）</p>
     ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
       <div class="nh"><b>${esc(n.code || "")}</b>
@@ -201,7 +218,7 @@ function drawUsers(q) {
         ${n.vip ? '<span class="tag vip">VIP</span>' : ""}${n.allcats ? '<span class="tag all">全貓解鎖</span>' : ""}${n.rank_ok ? '<span class="tag rank">🏆 排行榜</span>' : ""}
         <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・🪙 ${n.coins || 0} 貓幣・🐟 ${n.hearts || 0} 親密小魚乾（Lv${n.lv || 1}）・最後活動 ${ago(n.last_at)}</span></div>
       ${n.members.map(m => `<div class="mem"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span>
-        <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・上線 ${ago(m.seen)}</span>
+        <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・上線 ${ago(m.seen)}</span> ${bindBadge(m.bind)}
         <button class="btn mint" data-ed="${m.uid}" style="padding:4px 10px">✏️ 編輯玩家</button>
         ${!n.owner ? `<button class="btn danger" data-rm="${m.uid}" data-nm="${esc(m.name || "")}" style="padding:4px 10px">移出</button>` : ""}
         <div style="flex-basis:100%" data-edbox="${m.uid}"></div></div>`).join("")}
@@ -789,6 +806,67 @@ if (KEY) { $("key").value = KEY; enter(); }
 
 // ---- 贊助（update_128）：收款方式設定＋回饋發放＋感謝名單 ----
 const SP_TIERS = [[1,"🐟 小魚乾支持者 NT$99（徽章）"],[2,"🌌 銀河守護者 NT$299（銀河披風喵）"],[3,"🔥 鳳凰守護者 NT$599（鳳凰喵六款全解鎖任選）"]];
+
+// ---- 喵喵暗黑錄後台專區：帳號跟小窩完全分開，這裡只看暗黑錄玩家 ----
+let LS_LIST = [], LS_SEPARATE = false;
+async function loadLoststorm() {
+  const el = $("v-loststorm"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try { const r = await api("ls_list"); LS_LIST = r.list || []; LS_SEPARATE = !!r.separate; drawLoststorm(""); }
+  catch (e) { el.innerHTML = `<div class="box"><b>🗡️ 喵喵暗黑錄</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有暗黑錄專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message)}</p></div>`; }
+}
+function drawLoststorm(q) {
+  const el = $("v-loststorm");
+  const list = LS_LIST.filter(x => !q || String(x.bind?.email || "").toLowerCase().includes(q)
+    || String(x.ladder?.name || "").toLowerCase().includes(q)
+    || x.chars.some(c => String(c.name || "").toLowerCase().includes(q)));
+  el.innerHTML = `<div class="box"><b>🗡️ 喵喵暗黑錄（帳號跟小窩完全分開）</b>
+    <p class="small" style="margin:6px 0">${LS_SEPARATE
+      ? "✅ 已連暗黑錄專用專案：這裡是暗黑錄自己的帳號／存檔／天梯，同一個 Google 信箱跟小窩各綁各的。"
+      : "⚠️ 還沒連暗黑錄專用專案（Secrets 沒設 LS_SUPABASE_URL／LS_SERVICE_ROLE_KEY），目前顯示小窩專案裡的舊暗黑錄存檔/天梯。專用專案建好、玩家登入搬移後，這裡會改看專用專案。"}</p>
+    <div class="grid">
+      <div class="stat"><b>${LS_LIST.length}</b><span>暗黑錄玩家</span></div>
+      <div class="stat"><b>${LS_LIST.filter(x => (x.bind?.providers || []).includes("google")).length}</b><span>G Google 登入</span></div>
+      <div class="stat"><b>${LS_LIST.filter(x => (x.bind?.providers || []).includes("email")).length}</b><span>📧 信箱註冊</span></div>
+      <div class="stat"><b>${LS_LIST.filter(x => x.saveAt).length}</b><span>有雲端存檔</span></div>
+    </div>
+    <div class="row" style="margin-top:10px"><input id="lsq" placeholder="搜尋信箱或角色名" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadLoststorm()">🔄 更新</button></div>
+    ${list.map(x => `<div class="mem"><span class="nm">${esc(x.ladder?.name || x.chars[0]?.name || "（未取名）")}</span>
+      ${bindBadge(x.bind)}
+      <span class="meta">${x.ladder ? `🏆 天梯 Lv.${x.ladder.level}` : "🏆 未上天梯"}・${x.chars.length ? "角色 " + x.chars.map(c => esc(c.name) + " Lv." + c.level).join("、") : "無角色紀錄"}・${x.saveAt ? "存檔 " + ago(x.saveAt) : "無雲端存檔"}</span>
+      <button class="btn mint" data-lsed="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 管理</button>
+      <div style="flex-basis:100%" data-lsbox="${x.uid}"></div></div>`).join("") || '<p class="small">還沒有暗黑錄玩家</p>'}
+  </div>`;
+  $("lsq").addEventListener("input", e => drawLoststorm(e.target.value.trim().toLowerCase()));
+  el.querySelectorAll("[data-lsed]").forEach(b => b.addEventListener("click", () => loadLsDetail(b.dataset.lsed)));
+}
+async function loadLsDetail(uid) {
+  const box = document.querySelector(`[data-lsbox="${uid}"]`); if (!box) return;
+  box.innerHTML = '<span class="small">讀取中…</span>';
+  try {
+    const d = await api("ls_detail", { uid });
+    box.innerHTML = `<div class="box" style="margin:8px 0">
+      <div class="row"><b>🗡️ 暗黑錄玩家</b> ${bindBadge(d.bind)}
+        <span class="small">帳號建立 ${d.bind?.created ? new Date(d.bind.created).toLocaleDateString("zh-TW") : "—"}・最後登入 ${d.bind?.lastSignIn ? ago(d.bind.lastSignIn) : "—"}・存檔 ${d.saveAt ? ago(d.saveAt) : "無"}</span></div>
+      <div class="row" style="margin-top:8px">
+        <label class="small">🏆 天梯名字 <input data-ls-name value="${esc(d.ladder?.name || "")}" style="width:130px;padding:4px 6px"></label>
+        <label class="small">等級 <input data-ls-level type="number" min="1" max="999" value="${d.ladder?.level || 1}" style="width:80px;padding:4px 6px"></label>
+        <button class="btn mint" data-ls-save style="padding:4px 10px">💾 儲存天梯</button>
+        <button class="btn danger" data-ls-reset style="padding:4px 10px">↺ 重置存檔＋天梯</button>
+        <span class="small" data-ls-msg></span></div>
+      <p class="small" style="margin:4px 0">重置會刪掉這位玩家的暗黑錄雲端存檔與天梯紀錄（帳號保留），下次進遊戲從新角色開始，不能復原。小窩資料完全不受影響。</p>
+    </div>`;
+    const msg = t => { box.querySelector("[data-ls-msg]").innerHTML = t; };
+    box.querySelector("[data-ls-save]").addEventListener("click", async () => {
+      try { await api("ls_ladder_set", { uid, name: box.querySelector("[data-ls-name]").value,
+        level: +box.querySelector("[data-ls-level]").value }); msg('<span class="ok">已儲存</span>'); loadLoststorm(); }
+      catch (e) { msg('<span class="err">' + esc(e.message) + "</span>"); } });
+    box.querySelector("[data-ls-reset]").addEventListener("click", async () => {
+      if (!confirm("確定重置這位玩家的暗黑錄存檔＋天梯嗎？不能復原，小窩不受影響。")) return;
+      try { await api("ls_reset", { uid }); msg('<span class="ok">已重置</span>'); loadLoststorm(); }
+      catch (e) { msg('<span class="err">' + esc(e.message) + "</span>"); } });
+  } catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+}
+
 async function loadSponsor(){
   const el = $("v-sponsor"); el.innerHTML = '<div class="box">讀取中…</div>';
   let d;
