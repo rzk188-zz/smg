@@ -1,12 +1,9 @@
 // 遊戲：喵喵暗黑錄（原作 The Lost Storm，MIT，credit 見 games/loststorm/CREDITS.md）
 // 3D 等距暗黑風 ARPG：三幕劇情、技能樹、詞綴裝備。繁體中文、手機觸控原作支援。
-// 未公開（2026-12-17）：密碼鎖沿用未公開遊戲同一組（只存雜湊、每次輸入不記住），公開時移除密碼大廳即可。
+// 已公開（2026-12-17）：移除密碼，點遊戲直接進標題；公告另行處理。
 // 程式放小窩 games/loststorm/（主程式分片載入），素材由原作 GitHub 倉庫載入。
 (function(){
 "use strict";
-const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
-async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 let kbCleanup = null; // 鍵盤轉發清理（unmount 時移除，避免離開遊戲還攔鍵）
 let mpCleanup = null; // 全站同世界橋清理（unmount 時移除監聽並通知對方離開）
 let saveCleanup = null; // 雲端存檔同步清理（unmount 時最後上傳一次）
@@ -25,25 +22,17 @@ App.registerGame({
     el.innerHTML = `<div class="box skLobby">
       <div style="text-align:center;font-size:44px">⚔️</div>
       <h2 style="text-align:center;margin:4px 0">喵喵暗黑錄</h2>
-      <p style="text-align:center">這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <p class="muted" style="text-align:center">暗黑風刷寶 ARPG・三幕劇情<br>技能樹＋詞綴裝備，手機觸控可玩</p>
-      <input id="lsPw" type="password" placeholder="輸入密碼" autocomplete="off"
-        style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
-      <div id="lsPwErr" style="color:#d33;min-height:20px;text-align:center"></div>
-      <button class="btn" id="lsGo" style="width:100%">進入暗黑錄</button>
-      <p class="muted" style="text-align:center;font-size:12px">The Lost Storm（MIT），credit 見遊戲內說明</p>
+      <p style="text-align:center">載入中…</p>
     </div>`;
-    let pwOk = false, authChecked = false, authRecovery = false, authError = "";
-    // 帳號改放標題畫面內（2026-12-17）：密碼後直接進標題，不再被帳號頁擋住；
+    let authChecked = false, authRecovery = false, authError = "";
+    // 帳號改放標題畫面內（2026-12-17）：公開後直接進標題，不再被帳號頁擋住；
     // 未登入先訪客玩（存檔綁小窩），標題「繼續」下方可註冊/登入（信箱/Google），
     // 已登入顯示帳號＋登出。登入/登出後重跑 go() 重載遊戲，同步該帳號雲端存檔。
     const esc = t => String(t || "").replace(/[&<>"']/g, c =>
       ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
     const GOOGLE_SVG = `<svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
     const go = async () => {
-      const v = pwOk ? "" : el.querySelector("#lsPw").value;
-      if(pwOk || await sha256(v) === LOCK_HASH){
-        pwOk = true;
+      {
         if(!authChecked){ authChecked = true;
           const B0 = ctx.backend;
           if(B0 && B0.lsAuthSession){ const r = await B0.lsAuthSession().catch(() => ({ user: null }));
@@ -267,7 +256,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=939${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=940${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -446,13 +435,9 @@ App.registerGame({
         mpCleanup = () => { removeEventListener("message", onMsg);
           if(offBc) offBc(); sendBc({ g:"ls", k:"bye" });
           if(offWorld) offWorld(); };
-      } else {
-        el.querySelector("#lsPwErr").textContent = "密碼不對喔 🐾";
-        try{ ctx.SFX.tap(); }catch(e){}
       }
     };
-    el.querySelector("#lsGo").onclick = go;
-    el.querySelector("#lsPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
+    go();
   },
   unmount(){ document.body.classList.remove("elOn");
     if(kbCleanup){ kbCleanup(); kbCleanup = null; }

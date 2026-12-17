@@ -213,7 +213,7 @@
               resolve(new Response(JSON.stringify({
                 name:String(r.name||pname).slice(0,32),
                 hero:['man','woman','wight_man','wight_woman'].indexOf(lk.hero||r.hero)>=0?(lk.hero||r.hero):null,
-                level:Math.max(1,+r.level||1), furthest:String(lk.zone||'').slice(0,32),
+                level:Math.max(1,+r.level||1), furthest:String(lk.zone||'藏身處').slice(0,32),
                 online:false,
                 stats:{playedMs:+r.played_ms||0,kills:+r.kills||0,bosses:+ls.bosses||0,
                   deaths:+r.deaths||0,bestLevel:Math.max(1,+r.level||1),
@@ -249,12 +249,12 @@
               rows=rows.slice().sort(function(a,b){return (+b[key]||0)-(+a[key]||0)||(+b.level||0)-(+a.level||0);});
               var top=rows.slice(0,10).map(function(r,i){return {rank:i+1,
                 name:String(r.name||'喵友').slice(0,32),level:r.level||1,
-                damage:+r.damage||0,life:+r.life||0,playedMs:+r.played_ms||0,kills:+r.kills||0,deaths:+r.deaths||0,
-                furthest:String((r.look&&r.look.zone)||'').slice(0,32),online:false,account:null};});
+                damage:Math.round(+r.damage||0),life:Math.round(+r.life||0),playedMs:Math.round(+r.played_ms||0),kills:Math.round(+r.kills||0),deaths:Math.round(+r.deaths||0),
+                furthest:String((r.look&&r.look.zone)||'藏身處').slice(0,32),online:false,account:null};});
               var mine=null;
               rows.forEach(function(r,i){ if(r.mine)mine=Object.assign({},top[i]||{rank:r.rank||i+1,
-                name:String(r.name||'喵友').slice(0,32),level:r.level||1,damage:+r.damage||0,life:+r.life||0,
-                playedMs:+r.played_ms||0,kills:+r.kills||0,deaths:+r.deaths||0,furthest:'',online:false,account:null},
+                name:String(r.name||'喵友').slice(0,32),level:r.level||1,damage:Math.round(+r.damage||0),life:Math.round(+r.life||0),
+                playedMs:Math.round(+r.played_ms||0),kills:Math.round(+r.kills||0),deaths:Math.round(+r.deaths||0),furthest:'藏身處',online:false,account:null},
                 {rank:r.rank||i+1,chosen:true}); });
               resolve(new Response(JSON.stringify({by:by,top:top,you:mine,
                 online:0,characters:rows.length,levelUps:[],present:null}),
