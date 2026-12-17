@@ -139,10 +139,10 @@
     </script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=890').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=891').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('').split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')],{type:'text/javascript'})));
 </script>
-    <link rel="stylesheet" href="./assets/play.css?v=890">
+    <link rel="stylesheet" href="./assets/play.css?v=891">
     <style>
       /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
       .title-sub .title-line { font-size: 0; letter-spacing: 0; }
@@ -232,16 +232,49 @@ await import(URL.createObjectURL(new Blob([parts.join('').split('/games/loststor
 // 全螢幕鈕不搶焦點；任何按鈕點完自動失焦把焦點還給遊戲；按鈕聚焦時 Space/Enter 不觸發按鈕、照常進遊戲。
 b.addEventListener('mousedown',function(e){e.preventDefault();});
 document.addEventListener('click',function(){setTimeout(function(){var a=document.activeElement;
-  if(a&&a.tagName==='BUTTON'){a.blur();window.focus();}},0);},true);
+  if(a&&a.tagName==='BUTTON')a.blur();},0);},true);
 document.addEventListener('keydown',function(e){var a=document.activeElement;
   if(a&&a.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'||e.code==='NumpadEnter'))e.preventDefault();},true);
-document.addEventListener('pointerdown',function(e){var t=e.target;
-  if(t&&!(t instanceof HTMLInputElement)&&!(t instanceof HTMLTextAreaElement)&&!(t instanceof HTMLSelectElement))window.focus();},true);
+// 滑鼠點擊後 WASD 失效修復：遊戲在 window blur 時會清掉所有按住的鍵，
+// 且 keydown 處理忽略 repeat，按住 W 點滑鼠攻擊後 W 就永遠不回來（要放開重按）。
+// 1) 點擊時不再呼叫 window.focus() 造成焦點 churn；
+// 2) 追蹤實際按住的移動／技能鍵，滑鼠點擊後補送非 repeat 的 keydown 把鍵還給遊戲
+//    （遊戲端對已按住的鍵會自動去重，補送無副作用；暫停選單／改鍵中／打字框不補送）。
+var heldKeys={}, resurrectUntil=0;
+var RESURRECT={KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyQ:1,KeyE:1,KeyR:1,KeyG:1};
+function isTyping(){var a=document.activeElement;
+  return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable);}
+function resurrectHeld(){
+  if(!document.hasFocus()||isTyping())return;
+  if(document.querySelector('.pause.open')||document.querySelector('.ctl-row.waiting'))return;
+  var now=Date.now();
+  for(var code in heldKeys){
+    var h=heldKeys[code];
+    if(now-h.at>1500){delete heldKeys[code];continue;}
+    var ev=new KeyboardEvent('keydown',{key:h.key,code:code,shiftKey:h.shiftKey,bubbles:true,cancelable:true});
+    ev.__lsResurrect=true;
+    (document.body||document.documentElement).dispatchEvent(ev);
+  }
+}
+document.addEventListener('keydown',function(e){
+  if(e.__lsResurrect||!RESURRECT[e.code]||isTyping())return;
+  heldKeys[e.code]={key:e.key,shiftKey:e.shiftKey,at:Date.now()};
+},true);
+document.addEventListener('keyup',function(e){delete heldKeys[e.code];},true);
+// blur 時不清追蹤表：點擊造成的短暫 blur 正是需要補送的時機。
+// 防呆靠補送前的 hasFocus 檢查＋1.5 秒未刷新（repeat）自動過期，真的切走視窗不會誤送。
+['pointerdown','pointerup','click'].forEach(function(type){
+  document.addEventListener(type,function(){
+    resurrectUntil=Date.now()+2000;
+    setTimeout(resurrectHeld,0);setTimeout(resurrectHeld,60);setTimeout(resurrectHeld,180);
+  },true);
+});
+setInterval(function(){if(Date.now()<resurrectUntil)resurrectHeld();},200);
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.focus();},50);});
 window.addEventListener('load',function(){window.focus();});
 function sync(){b.textContent=document.fullscreenElement?'✕':'⛶';}
 document.addEventListener('fullscreenchange',sync);
-b.addEventListener('click',function(){b.blur();window.focus();
+b.addEventListener('click',function(){b.blur();
   if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();return;}
   var el=document.documentElement;
   var p=el.requestFullscreen?el.requestFullscreen():null;
