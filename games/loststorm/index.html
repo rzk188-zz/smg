@@ -600,10 +600,10 @@
           idle:'Idle',run:'Gallop',scale:0.50,lift:0.44,seatZ:0.08},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
           idle:'Idle',run:'Gallop',scale:0.46,lift:0.70,seatZ:0.06},
-        // 駿馬（2026-12-18，鞍位往前 seatZ 0.28 保留；lift 0.62 太低角色陷進馬身，往上校準回 0.76）：原作素材庫沒有馬，用 Quaternius CC0 馬
+        // 駿馬（2026-12-18，鞍位往前 seatZ 0.28 保留；lift 0.76 實機仍陷進馬身，往上校準 0.90）：原作素材庫沒有馬，用 Quaternius CC0 馬
         // （Ultimate Animated Animals，Gallop/Idle 內嵌於同一 glb）
         horse:{url:'https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Horse.glb',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:0.76,seatZ:0.28},
+          idle:'Idle',run:'Gallop',scale:0.50,lift:0.90,seatZ:0.28},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
           idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
@@ -799,7 +799,7 @@
               L.shin.rotation.x=(Math.max(0,Math.sin(ph+off-0.9))*0.85-0.06)*amp;
             });
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=u.kind==='wolf'?0.53:u.kind==='panther'?0.62:u.kind==='horse'?0.72:0.67; seatZ=u.kind==='lion'?-0.08:u.kind==='horse'?0.20:0.06;
+            lift=u.kind==='wolf'?0.53:u.kind==='panther'?0.62:u.kind==='horse'?0.86:0.67; seatZ=u.kind==='lion'?-0.08:u.kind==='horse'?0.20:0.06;
           }
           if(rig.model){
             var sy=Math.abs(rig.root.scale.y)||1;
@@ -1402,7 +1402,15 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
         color: #f0cf87; font-size: 15px; }
       #ls-social, #ls-fs-hud, #ls-social-tc, #ls-fs-tc { position: relative; }
-      #ls-social-tc, #ls-fs-tc { font-size: 19px; line-height: 1; }
+      #ls-social-tc, #ls-fs-tc { font-size: 22px; line-height: 1; width: 46px; height: 46px;
+        min-width: 46px; min-height: 46px; border-radius: 12px; cursor: pointer;
+        border: 2px solid rgba(232,184,102,.95) !important;
+        background: rgba(8,10,16,.88) !important; color: #f0cf87 !important;
+        box-shadow: 0 2px 10px rgba(0,0,0,.65), inset 0 0 0 1px rgba(0,0,0,.6);
+        text-shadow: 0 1px 3px #000; display: inline-flex; align-items: center; justify-content: center; }
+      #ls-fs { border: 2px solid rgba(232,184,102,.95) !important;
+        background: rgba(8,10,16,.88) !important; color: #f0cf87 !important;
+        box-shadow: 0 2px 10px rgba(0,0,0,.65); }
       /* 社交面板掛在 #app 內跟假橫向一起旋轉（2026-12-18）：尺寸改用
          旋轉後座標（寬=--ls-vh、高=--ls-vw），不然面板不轉、還會溢出 */
       body.ls-land #ls-social-panel { width: min(370px, calc(var(--ls-vh, 100dvh) - 16px)) !important;
