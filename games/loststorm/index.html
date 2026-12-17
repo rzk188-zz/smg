@@ -153,6 +153,35 @@
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
         if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=909',init);
+        // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
+        // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
+        var lm=url.match(/\/v1\/leaderboard(?:\?by=([a-z]+))?/);
+        if(lm){
+          var by=lm[1]||'level', lid=Math.random().toString(36).slice(2);
+          return new Promise(function(resolve){
+            var done=false;
+            var finish=function(rows){
+              if(done)return; done=true;
+              removeEventListener('message',onRows);
+              if(!rows){ resolve(new Response('{}',{status:503,headers:{'Content-Type':'application/json'}})); return; }
+              var top=rows.map(function(r,i){return {rank:i+1,
+                name:String(r.name||'喵友').slice(0,32),level:r.level||1,
+                damage:0,life:0,playedMs:0,kills:0,deaths:0,
+                furthest:String(r.hero||'風暴').slice(0,32),online:false,account:null};});
+              var mine=null;
+              rows.forEach(function(r,i){ if(r.mine)mine=Object.assign({},top[i],{chosen:true}); });
+              resolve(new Response(JSON.stringify({by:by,top:top,you:mine,
+                online:0,characters:rows.length,levelUps:[],present:null}),
+                {status:200,headers:{'Content-Type':'application/json'}}));
+            };
+            var onRows=function(e){ var m=e.data;
+              if(m&&m.ls===1&&m.k==='ladderRows'&&m.id===lid)finish(m.rows||null); };
+            addEventListener('message',onRows);
+            setTimeout(function(){finish(null);},5000);
+            try{ parent.postMessage({ls:1,k:'ladder',id:lid,by:by},'*'); }
+            catch(e){ finish(null); }
+          });
+        }
         var m=url.match(/\/games\/loststorm\/sounds\/cc0\/([a-z0-9_]+)\.mp3/);
         if(!m)return origFetch(input,init);
         var name=m[1];
@@ -267,6 +296,10 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("fxWorld:e=>r?.zone.id===`hideout`&&!o.remote()?v.fxWorld(e):e")
     .join("fxWorld:e=>!o.remote()?v.fxWorld(e):e")
   // 對方髮型/鬍鬚：原作 look 只帶 hero+worn，橋接把 appearance 放在 __lsApp[hero]
+  // 原作天梯：大廳 lobby 本來靠官方 serverUrl 才開啟（portal 版關閉）。
+  // 只給 lobby 本站 origin 開啟天梯 UI，/v1/leaderboard 由上方攔截餵
+  // 小窩 Supabase 資料；存檔/帳號後端維持 portal 離線，不受影響。
+  .split("d=O$e(n,!0)").join("d=O$e(location.origin,!0)")
   .split("function qnt(e,t,n){let r=Vl(e,t),i=Zl(e,r,Xl(e,r),Ul(n))")
     .join("function qnt(e,t,n){let r=Vl(e,t),i=Zl(e,r,Xl(e,r,window.__lsApp&&window.__lsApp[t]),Ul(n))")
 ],{type:'text/javascript'})));

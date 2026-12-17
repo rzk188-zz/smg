@@ -118,7 +118,7 @@ App.registerGame({
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=910${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=911${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -173,6 +173,16 @@ App.registerGame({
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
+          else if(m.k === "ladder"){ // 原作天梯 UI 要資料：回 Supabase 天梯表
+            const reply = rows => { try { frame.contentWindow.postMessage(
+              { ls:1, k:"ladderRows", id:m.id, rows }, "*"); } catch(e){} };
+            const B = ctx.backend;
+            if(B && B.lsLadderTop) B.lsLadderTop()
+              .then(rows => reply(rows.map(r => ({ name:r.name, hero:r.hero,
+                level:r.level, mine:r.user_id === ctx.me.uid }))))
+              .catch(() => reply(null));
+            else reply(null);
+          }
         };
         addEventListener("message", onMsg);
         const recv = p => {
@@ -193,16 +203,11 @@ App.registerGame({
           });
         } catch(e){}
         frame.addEventListener("load", () => sendBc({ g:"ls", k:"hello" }));
-        // 天梯頁：左上角小按鈕，點開看全站前 50 名（等級排序）
+        // 存檔狀態小標籤＋定時/關閉自動上傳（天梯用原作大廳 UI，不自創按鈕）
         const wrap = el.querySelector("#lsWrap");
-        const ladBtn = document.createElement("button");
-        ladBtn.textContent = "🏆 天梯";
-        ladBtn.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;padding:6px 12px;border-radius:999px;" +
-          "border:1px solid rgba(255,209,102,.55);background:rgba(10,8,20,.72);color:#ffd166;font-size:13px;cursor:pointer";
-        wrap.appendChild(ladBtn);
         saveStatusEl = document.createElement("div");
         saveStatusEl.textContent = saveStatus;
-        saveStatusEl.style.cssText = "position:absolute;left:8px;top:44px;z-index:5;padding:3px 10px;" +
+        saveStatusEl.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;padding:3px 10px;" +
           "border-radius:999px;background:rgba(10,8,20,.55);color:#cfc4e8;font-size:11px;pointer-events:none";
         wrap.appendChild(saveStatusEl);
         const saveTimer = setInterval(() => uploadSave(false), 5000);
@@ -215,41 +220,6 @@ App.registerGame({
           document.removeEventListener("visibilitychange", onHide);
           removeEventListener("pagehide", onPageHide);
           uploadSave(true); };
-        ladBtn.onclick = async () => {
-          let panel = wrap.querySelector("#lsLadder");
-          if(panel){ panel.remove(); return; }
-          panel = document.createElement("div"); panel.id = "lsLadder";
-          panel.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;" +
-            "width:min(92%,380px);max-height:82%;overflow:auto;background:rgba(12,9,24,.96);color:#f3e9ff;" +
-            "border:1px solid rgba(255,209,102,.5);border-radius:16px;padding:16px;box-sizing:border-box";
-          panel.innerHTML = "<h3 style='margin:0 0 10px;text-align:center;color:#ffd166'>🏆 喵喵暗黑錄天梯</h3>" +
-            "<div style='text-align:center'>載入中…</div>";
-          wrap.appendChild(panel);
-          const escH = t => String(t == null ? "" : t).replace(/[&<>"']/g,
-            c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-          try {
-            const B = ctx.backend;
-            const rows = B && B.lsLadderTop ? await B.lsLadderTop() : [];
-            if(!panel.isConnected) return;
-            panel.innerHTML = "<h3 style='margin:0 0 10px;text-align:center;color:#ffd166'>🏆 喵喵暗黑錄天梯</h3>" +
-              (rows.length ? rows.map((r, i) =>
-                `<div style="display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08);` +
-                `${r.user_id === ctx.me.uid ? "color:#ffd166;font-weight:700" : ""}">` +
-                `<span style="width:34px">${["🥇","🥈","🥉"][i] || (i + 1)}</span>` +
-                `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(r.name || "喵友")}</span>` +
-                `<span>Lv.${escH(r.level)}</span></div>`).join("")
-              : "<div style='text-align:center'>還沒有人上榜，進遊戲打怪升級就會出現囉</div>") +
-              "<button id='lsLadX' style='width:100%;margin-top:12px;padding:10px;border-radius:10px;border:0;" +
-              "background:#ffd166;color:#241a00;font-weight:700;cursor:pointer'>關閉</button>";
-          } catch(e) {
-            if(!panel.isConnected) return;
-            panel.innerHTML = "<h3 style='margin:0 0 10px;text-align:center;color:#ffd166'>🏆 喵喵暗黑錄天梯</h3>" +
-              "<div style='text-align:center'>天梯還沒開啟（資料庫更新 197 還沒跑），跑完就會出現排名</div>" +
-              "<button id='lsLadX' style='width:100%;margin-top:12px;padding:10px;border-radius:10px;border:0;" +
-              "background:#ffd166;color:#241a00;font-weight:700;cursor:pointer'>關閉</button>";
-          }
-          const x = panel.querySelector("#lsLadX"); if(x) x.onclick = () => panel.remove();
-        };
         if(mpCleanup) mpCleanup();
         mpCleanup = () => { removeEventListener("message", onMsg);
           if(offBc) offBc(); sendBc({ g:"ls", k:"bye" });

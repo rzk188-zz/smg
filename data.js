@@ -459,7 +459,7 @@
         if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} } };
     };
     B.lsWorldSend = (payload) => { try { if (B._lswch) B._lswch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
-    // 喵喵暗黑錄天梯（更新 197）：等級/職業上傳自己一列，讀全站前 50 名
+    // 喵喵暗黑錄天梯（更新 197）：等級/職業上傳自己一列，讀全站前 100 名
     B.lsLadderUp = async (row) => {
       const { error } = await sb.from("loststorm_ladder")
         .upsert(Object.assign({ user_id: B.uid, updated_at: new Date().toISOString() }, row), { onConflict: "user_id" });
@@ -468,7 +468,7 @@
     B.lsLadderTop = async () => {
       const { data, error } = await sb.from("loststorm_ladder")
         .select("user_id,name,hero,level,updated_at").order("level", { ascending: false })
-        .order("updated_at", { ascending: true }).limit(50);
+        .order("updated_at", { ascending: true }).limit(100);
       if (error) throw error; return data || [];
     };
     // 喵喵暗黑錄雲端存檔（更新 197）：小窩帳號即遊戲帳號，每人一列，
