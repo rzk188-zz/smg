@@ -516,6 +516,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 選單/大廳原音樂保留；遊戲內各區恢復原背景層次（loops/stingers/score
   // 全照原作），只移除藏身處火聲 ambience_hideout_fire——火聲爆裂約每
   // 1–2 秒一簇，就是那個奇怪聲音。其餘風雨/雷聲/號角等都保留。
+  // 坐下貼地（2026-12-17）：Sitting 動畫是椅子高度，臀部停在椅面高
+  // 直接播會浮空。view.sync 時依目前 clip（Enter 進度/Idle 全降/Exit
+  // 反向）把角色整體降約身高 24%，臀部貼地；本地與遠端玩家同修。
+  .split("let b=i.sink??0;e.root.position.y-=b")
+    .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
     .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
 ],{type:'text/javascript'})));
