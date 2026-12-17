@@ -640,6 +640,59 @@
         g.userData={hq:true,mixer:mixer,idleA:idleA,runA:runA,moving:null,lift:def.lift,seatZ:def.seatZ||0};
         return g;
       }
+      // 上馬卡頓修順（2026-12-18）：進遊戲閒置時依序預載三隻坐騎
+      // （下載+解析+預建骨骼/mixer），縮到看不見掛玩家身上暖 shader，
+      // 上馬直接從池子拿成品，不再當下載模型/編譯造成卡頓；下馬回池重用。
+      var hqPool={};
+      function hqWarm(kind,g){
+        try{
+          var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
+          if(!rig||!rig.root||g.parent)return;
+          g.scale.setScalar(0.001); g.visible=true; rig.root.add(g);
+          setTimeout(function(){
+            try{ if(hqPool[kind]===g&&g.parent===rig.root){
+              g.removeFromParent(); g.scale.setScalar(1); } }catch(e){}
+          },180);
+        }catch(e){}
+      }
+      function hqRelease(kind,g){
+        try{
+          if(!g||!g.userData.hq)return;
+          g.removeFromParent(); g.scale.setScalar(1); g.visible=true;
+          g.userData.moving=null;
+          if(kind&&!hqPool[kind])hqPool[kind]=g;
+        }catch(e){}
+      }
+      (function preloadMounts(){
+        var kinds=Object.keys(HQ_MOUNTS);
+        if(window.__lsMount&&kinds.indexOf(window.__lsMount)>0){
+          kinds.splice(kinds.indexOf(window.__lsMount),1);
+          kinds.unshift(window.__lsMount);
+        }
+        var i=0;
+        function step(){
+          if(i>=kinds.length)return;
+          if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone||!window.__lsMeshopt){
+            setTimeout(step,600); return;
+          }
+          var kind=kinds[i++];
+          var idle=window.requestIdleCallback||
+            function(cb){ setTimeout(cb,300); };
+          idle(function(){
+            hqLoad(kind).then(function(tpl){
+              try{
+                if(tpl&&!hqPool[kind]){
+                  hqPool[kind]=hqBuild(kind,tpl);
+                  hqPool[kind].userData.mixer.update(0.016);
+                  hqWarm(kind,hqPool[kind]);
+                }
+              }catch(e){}
+              setTimeout(step,450);
+            });
+          },{timeout:4000});
+        }
+        setTimeout(step,1200);
+      })();
       function mountKindFor(rig,state){
         try{
           if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
@@ -659,21 +712,32 @@
           rig.__lsMounted=!!kind; // 給 locomotion patch：騎乘時不播跑步、坐姿優先
           var g=rig.__lsMountGroup||null;
           if(kind&&(!g||rig.__lsMountKind!==kind)){
-            if(g){ g.removeFromParent(); if(!g.userData.hq)disposeMount(g); }
-            g=buildMount(kind); rig.__lsMountGroup=g; rig.__lsMountKind=kind;
-            rig.root.add(g);
-            (function(rig2,kind2,placeholder){
-              hqLoad(kind2).then(function(tpl){
-                if(!tpl||rig2.__lsMountGroup!==placeholder||rig2.__lsMountKind!==kind2)return;
-                try{
-                  var hq=hqBuild(kind2,tpl);
-                  placeholder.removeFromParent(); disposeMount(placeholder);
-                  rig2.__lsMountGroup=hq; rig2.root.add(hq);
-                }catch(e){}
-              });
-            })(rig,kind,g);
+            if(g){ if(g.userData.hq)hqRelease(rig.__lsMountKind,g);
+              else { g.removeFromParent(); disposeMount(g); } }
+            var pooled=hqPool[kind];
+            if(pooled&&!pooled.parent){
+              delete hqPool[kind];
+              pooled.scale.setScalar(1); pooled.visible=true;
+              pooled.userData.moving=null;
+              g=pooled; rig.__lsMountGroup=g; rig.__lsMountKind=kind;
+              rig.root.add(g);
+            }else{
+              g=buildMount(kind); rig.__lsMountGroup=g; rig.__lsMountKind=kind;
+              rig.root.add(g);
+              (function(rig2,kind2,placeholder){
+                hqLoad(kind2).then(function(tpl){
+                  if(!tpl||rig2.__lsMountGroup!==placeholder||rig2.__lsMountKind!==kind2)return;
+                  try{
+                    var hq=hqBuild(kind2,tpl);
+                    placeholder.removeFromParent(); disposeMount(placeholder);
+                    rig2.__lsMountGroup=hq; rig2.root.add(hq);
+                  }catch(e){}
+                });
+              })(rig,kind,g);
+            }
           }else if(!kind&&g){
-            g.removeFromParent(); if(!g.userData.hq)disposeMount(g);
+            if(g.userData.hq)hqRelease(rig.__lsMountKind,g);
+            else { g.removeFromParent(); disposeMount(g); }
             rig.__lsMountGroup=null; rig.__lsMountKind=null; g=null;
           }
           var lift=0,seatZ=0;
