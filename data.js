@@ -792,6 +792,28 @@
           { onConflict: "user_id" });
       if (error) throw error;
     };
+    // 暗黑錄後台完善（update_207）：公告/活動公開讀、獎勵信箱領取
+    B.lsAdminConfig = async () => {
+      const { data } = await lsPublic("loststorm_admin_config?select=*&id=eq.1&limit=1");
+      return (data && data[0]) || null; };
+    B.lsMailbox = async () => {
+      if (!B.lsUid) return [];
+      await lsFresh();
+      const { data: mails, error } = await gsb.from("loststorm_mailbox")
+        .select("id,user_id,kind,payload,note,created_at")
+        .or("user_id.is.null,user_id.eq." + B.lsUid)
+        .order("created_at", { ascending: true }).limit(100);
+      if (error) throw error;
+      if (!mails || !mails.length) return [];
+      const { data: claims } = await gsb.from("loststorm_mail_claims")
+        .select("mail_id").eq("user_id", B.lsUid);
+      const done = new Set((claims || []).map(r => r.mail_id));
+      return mails.filter(m => !done.has(m.id)); };
+    B.lsMailClaim = async (mailId) => {
+      if (!B.lsUid) throw new Error("not_logged_in");
+      const { error } = await gsb.from("loststorm_mail_claims")
+        .insert({ mail_id: mailId, user_id: B.lsUid });
+      if (error) throw error; };
     B.track = (meta) => { B._meta = meta; if (B._ch) B._ch.track(meta).catch(() => {}); };
     B.bcast = (payload) => { try { if (B._ch) B._ch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
     B.on = (what, h) => { B._h[what].push(h); };
@@ -833,6 +855,9 @@
     B.lsSaveGet = async () => null;
     B.lsSaveGetOld = async () => null;
     B.lsSavePut = async () => {};
+    B.lsAdminConfig = async () => null;
+    B.lsMailbox = async () => [];
+    B.lsMailClaim = async () => {};
     B.lsUid = null; B.lsEmail = null;
     B.lsAuthSession = async () => ({ user: null, recovery: false });
     B.lsSignUp = B.lsSignIn = async () => { throw new Error("mock"); };

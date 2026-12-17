@@ -280,10 +280,72 @@ App.registerGame({
           setSaveStatus(hasSave(collectSave())
             ? "💾 本機存檔（雲端未開啟，跑更新 197 後自動上雲）"
             : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
+        // 後台完善（update_207）：公告跑馬燈/活動倍率/獎勵信箱自動領取
+        let lsAnnText = "", lsAnnEl = null, lsCfgTimer = null;
+        const applyLsConfig = cfg => { try {
+          const now = Date.now();
+          const annOn = cfg && cfg.announcement &&
+            (!cfg.announcement_until || +new Date(cfg.announcement_until) > now);
+          lsAnnText = annOn ? String(cfg.announcement) : "";
+          const evOn = cfg && (!cfg.event_until || +new Date(cfg.event_until) > now);
+          const ev = evOn ? { xp: +cfg.xp_mult || 1, gold: +cfg.gold_mult || 1,
+            drop: +cfg.drop_mult || 1, name: cfg.event_name || "" } : { xp: 1, gold: 1, drop: 1, name: "" };
+          localStorage.setItem("meow-ls-event", JSON.stringify(ev));
+          if(lsAnnEl){ lsAnnEl.style.display = lsAnnText ? "" : "none";
+            const inner = lsAnnEl.firstChild;
+            if(inner && inner.textContent !== lsAnnText) inner.textContent = lsAnnText; }
+          if(ev.name && (ev.xp !== 1 || ev.gold !== 1 || ev.drop !== 1))
+            setSaveStatus("🎉 活動：" + ev.name + " 經驗×" + ev.xp + " 金幣×" + ev.gold + " 掉寶×" + ev.drop);
+        } catch(e){} };
+        const fetchLsConfig = async () => { try {
+          const B = ctx.backend;
+          if(B && B.lsAdminConfig) applyLsConfig(await B.lsAdminConfig());
+        } catch(e){} };
+        await fetchLsConfig();
+        try { // 獎勵信箱：先登記領取（防重複）再套進本機存檔，然後上傳雲端
+          const B = ctx.backend;
+          const mails = B && B.lsMailbox ? await B.lsMailbox().catch(() => []) : [];
+          if(mails.length){
+            const keys = collectSave(true), ci = charInfo(keys);
+            const cand = [];
+            if(ci && ci.slot){ if(ci.slot.id) cand.push("the-lost-storm.save.v1." + ci.slot.id);
+              if(ci.slot.key) cand.push("the-lost-storm.save.v1." + ci.slot.key);
+              if(ci.slot.legacy) cand.push("the-lost-storm.save.v1"); }
+            cand.push("the-lost-storm.save.v1");
+            let saveKey = null, save = null;
+            for(const k of cand) if(keys[k]){ try { save = JSON.parse(keys[k]); saveKey = k; break; } catch(e){} }
+            if(save && saveKey){
+              let got = [];
+              for(const m of mails){
+                try { await B.lsMailClaim(m.id); } catch(e){ continue; }
+                const pl = m.payload || {};
+                if(m.kind === "gold"){ save.gold = Math.max(0, (+save.gold || 0) + (+pl.amount || 0));
+                  got.push("金幣 +" + (+pl.amount || 0)); }
+                else if(m.kind === "xp"){ save.xp = Math.max(0, (+save.xp || 0) + (+pl.amount || 0));
+                  got.push("經驗 +" + (+pl.amount || 0)); }
+                else if(m.kind === "skillPoints"){
+                  save.skillPoints = Math.max(0, (+save.skillPoints || 0) + (+pl.amount || 0));
+                  got.push("技能點 +" + (+pl.amount || 0)); }
+                else if(m.kind === "item" && pl.base){
+                  if(!Array.isArray(save.inventory)) save.inventory = [];
+                  const it = { uid: save.nextItemUid || 1, base: String(pl.base),
+                    rarity: String(pl.rarity || "rare"),
+                    level: Math.max(1, Math.floor(+pl.level || 1)), affixes: [], ledger: null };
+                  save.nextItemUid = (save.nextItemUid || 1) + 1;
+                  const empty = save.inventory.indexOf(null);
+                  if(empty >= 0) save.inventory[empty] = it; else save.inventory.push(it);
+                  got.push("裝備 " + pl.base + " Lv." + it.level); }
+              }
+              if(got.length){ try { localStorage.setItem(saveKey, JSON.stringify(save)); } catch(e){}
+                saveCache = null; await uploadSave(true);
+                setSaveStatus("🎁 已領獎勵：" + got.join("、")); }
+            }
+          }
+        } catch(e){}
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=966${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=967${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -425,6 +487,21 @@ App.registerGame({
         saveStatusEl.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;padding:3px 10px;" +
           "border-radius:999px;background:rgba(10,8,20,.55);color:#cfc4e8;font-size:11px;pointer-events:none";
         wrap.appendChild(saveStatusEl);
+        lsAnnEl = document.createElement("div");
+        lsAnnEl.style.cssText = "position:absolute;left:0;right:0;top:34px;z-index:5;overflow:hidden;" +
+          "background:rgba(20,12,4,.55);color:#ffd166;font-size:13px;padding:3px 0;pointer-events:none";
+        const annInner = document.createElement("div");
+        annInner.style.cssText = "display:inline-block;white-space:nowrap;padding-left:100%;" +
+          "animation:lsAnnScroll 18s linear infinite";
+        annInner.textContent = lsAnnText;
+        if(!document.getElementById("lsAnnStyle")){ const st = document.createElement("style");
+          st.id = "lsAnnStyle";
+          st.textContent = "@keyframes lsAnnScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}";
+          document.head.appendChild(st); }
+        lsAnnEl.appendChild(annInner);
+        lsAnnEl.style.display = lsAnnText ? "" : "none";
+        wrap.appendChild(lsAnnEl);
+        lsCfgTimer = setInterval(fetchLsConfig, 60000);
         // 標題畫面內帳號（iframe 內，全螢幕可見）：父層只送狀態、處理登入邏輯，
         // UI 在 games/loststorm/index.html 標題「繼續」下方（Google/信箱/登出）。
         function sendAuthState(msg, open){
@@ -432,7 +509,7 @@ App.registerGame({
           try { frame.contentWindow.postMessage({ ls:1, k:"authState",
             email: (B && B.lsEmail) || null, recovery: !!authRecovery,
             msg: msg || authError || "", open: !!open }, "*"); } catch(e){}
-          authError = ""; sendCatList();
+          authError = "";
         }
         async function handleAuth(m){
           const B = ctx.backend; if(!B) return;
@@ -477,6 +554,7 @@ App.registerGame({
         addEventListener("pagehide", onPageHide);
         if(saveCleanup) saveCleanup();
         saveCleanup = () => { clearInterval(saveTimer);
+          if(lsCfgTimer){ clearInterval(lsCfgTimer); lsCfgTimer = null; }
           document.removeEventListener("visibilitychange", onHide);
           removeEventListener("pagehide", onPageHide);
           uploadSave(true); };

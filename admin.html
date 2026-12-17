@@ -855,10 +855,59 @@ if (KEY) { $("key").value = KEY; enter(); }
 const SP_TIERS = [[1,"🐟 小魚乾支持者 NT$99（徽章）"],[2,"🌌 銀河守護者 NT$299（銀河披風喵）"],[3,"🔥 鳳凰守護者 NT$599（鳳凰喵六款全解鎖任選）"]];
 
 // ---- 喵喵暗黑錄後台專區：帳號跟小窩完全分開，這裡只看暗黑錄玩家 ----
-let LS_LIST = [], LS_SEPARATE = false;
+// ABCEFGHIJKL 完善（不要 D 封鎖）：給物品/改數值/備份還原/公告跑馬燈/活動開關/
+// 數據總覽/改名重置/全服獎勵/查裝備背包/刪異常存檔天梯/操作紀錄（update_207）
+let LS_LIST = [], LS_SEPARATE = false, LS_OV = null, LS_CFG = null, LS_LOGS = [], LS_SQL207 = true;
+const LS_ITEMS = [["rusted_blade", "Rusted Blade", "weapon"], ["worn_crossbow", "Worn Crossbow", "weapon"], ["stormsteel_sword", "Stormsteel Sword", "weapon"], ["hexwood_staff", "Hexwood Staff", "weapon"], ["hand_crossbow", "Hand Crossbow", "weapon"], ["tempest_greatsword", "Tempest Greatsword", "weapon"], ["penitent_cowl", "Penitent's Cowl", "head"], ["wayfarer_hood", "Wayfarer's Hood", "head"], ["circlet", "Circlet", "head"], ["lens_mask", "Lens Mask", "head"], ["keeper_loupe", "Keeper's Loupe", "head"], ["slit_mask", "Slit Mask", "head"], ["iron_helm", "Iron Helm", "head"], ["spangenhelm", "Spangenhelm", "head"], ["norman_helm", "Norman Helm", "head"], ["sallet", "Sallet", "head"], ["barbute", "Barbute", "head"], ["visored_barbute", "Visored Barbute", "head"], ["great_helm", "Great Helm", "head"], ["visored_bascinet", "Visored Bascinet", "head"], ["hundsgugel", "Hundsgugel", "head"], ["gothic_bascinet", "Gothic Bascinet", "head"], ["horned_helm", "Horned Helm", "head"], ["spiked_war_helm", "Spiked War-Helm", "head"], ["saltworn_shirt", "Saltworn Shirt", "chest"], ["penitent_robe", "Penitent's Robe", "chest"], ["drowned_leathers", "Drowned Leathers", "chest"], ["ringmail_hauberk", "Ringmail Hauberk", "chest"], ["squall_plate", "Squall Plate", "chest"], ["tanner_gloves", "Tanner's Gloves", "hands"], ["strapped_bracers", "Strapped Bracers", "hands"], ["marsh_breeches", "Marsh Breeches", "legs"], ["gravedigger_breeches", "Gravedigger's Breeches", "legs"], ["stalker_leggings", "Stalker's Leggings", "legs"], ["mudcaked_boots", "Mudcaked Boots", "feet"], ["strider_boots", "Strider's Boots", "feet"], ["traveller_coat", "Traveller's Coat", "chest"], ["traveller_trousers", "Traveller's Trousers", "legs"], ["traveller_boots", "Traveller's Boots", "feet"], ["gale_charm", "Gale Charm", "charm"], ["ember_charm", "Ember Charm", "charm"], ["warden_shortsword", "Warden's Shortsword", "weapon"], ["driftwood_staff", "Driftwood Staff", "weapon"], ["woodsman_hatchet", "Woodsman's Hatchet", "weapon"], ["reed_crossbow", "Reed Crossbow", "weapon"], ["tidecut_sabre", "Tidecut Sabre", "weapon"], ["flanged_mace", "Flanged Mace", "weapon"], ["keepers_rod", "Keeper's Rod", "weapon"], ["iron_maul", "Iron Maul", "weapon"], ["bearded_axe", "Bearded Axe", "weapon"], ["riverbreaker", "Riverbreaker", "weapon"], ["warden_broadsword", "Warden's Broadsword", "weapon"], ["warden_arbalest", "Warden's Arbalest", "weapon"], ["stormcaller_stave", "Stormcaller's Stave", "weapon"], ["gale_repeater", "Gale Repeater", "weapon"], ["stormglass_longsword", "Stormglass Longsword", "weapon"], ["skinning_knife", "Skinning Knife", "weapon"], ["quarry_maul", "Quarry Maul", "weapon"], ["couriers_dirk", "Courier's Dirk", "weapon"], ["ashwood_stave", "Ashwood Stave", "weapon"], ["fordbreaker", "Fordbreaker", "weapon"], ["longwatch_arbalest", "Longwatch Arbalest", "weapon"], ["windcutter", "Windcutter", "weapon"], ["thunderwood_staff", "Thunderwood Staff", "weapon"], ["cairn_maul", "Cairn Maul", "weapon"], ["stormlatch_repeater", "Stormlatch Repeater", "weapon"], ["deepwater_staff", "Deepwater Staff", "weapon"], ["gullwing_blade", "Gullwing Blade", "weapon"], ["deepcut_sabre", "Deepcut Sabre", "weapon"], ["hollowpeak_greatsword", "Hollowpeak Greatsword", "weapon"], ["brineheart_staff", "Brineheart Staff", "weapon"], ["longreach_arbalest", "Longreach Arbalest", "weapon"], ["tidewall_maul", "Tidewall Maul", "weapon"], ["ridgecleaver", "Ridgecleaver", "weapon"], ["squallglass_longsword", "Squallglass Longsword", "weapon"], ["thunderhead_stave", "Thunderhead Stave", "weapon"], ["galeburst_repeater", "Galeburst Repeater", "weapon"], ["summit_maul", "Summit Maul", "weapon"], ["last_light_greatsword", "Last-Light Greatsword", "weapon"], ["stitched_tunic", "Stitched Tunic", "chest"], ["warden_jerkin", "Warden's Jerkin", "chest"], ["salvaged_hauberk", "Salvaged Hauberk", "chest"], ["stormwarden_plate", "Stormwarden Plate", "chest"], ["warden_gloves", "Warden's Gloves", "hands"], ["mailed_gauntlets", "Mailed Gauntlets", "hands"], ["stitched_trousers", "Stitched Trousers", "legs"], ["warden_breeches", "Warden's Breeches", "legs"], ["mailed_chausses", "Mailed Chausses", "legs"], ["warden_boots", "Warden's Boots", "feet"], ["ironshod_boots", "Iron-shod Boots", "feet"], ["drover_smock", "Drover's Smock", "chest"], ["militia_tunic", "Militia Tunic", "chest"], ["open_jerkin", "Open Jerkin", "chest"], ["iron_vambraces", "Iron Vambraces", "hands"], ["iron_greaves", "Iron Greaves", "legs"], ["iron_sabatons", "Iron Sabatons", "feet"], ["blackened_plate", "Blackened Plate", "chest"], ["stormrunner_boots", "Stormrunner Boots", "feet"], ["stormcrest_helm", "Stormcrest Helm", "head"], ["squallweave_robe", "Squallweave Robe", "chest"], ["citadel_plate", "Citadel Plate", "chest"], ["thunderstone_charm", "Thunderstone Charm", "charm"], ["rampart_vambraces", "Rampart Vambraces", "hands"], ["seer_circlet", "Seer's Circlet", "head"], ["bastion_greaves", "Bastion Greaves", "legs"], ["hearthstone_charm", "Hearthstone Charm", "charm"], ["bastion_sabatons", "Bastion Sabatons", "feet"], ["gilded_token", "Gilded Token", "charm"], ["tidestone_charm", "Tidestone Charm", "charm"], ["storm_idol", "Storm Idol", "charm"], ["wirethread_gloves", "Wirethread Gloves", "hands"], ["lantern_of_second_sounds", "Lantern of Second Sounds", "charm"], ["crown_of_the_struck_hour", "Crown of the Struck Hour", "head"], ["the_millwheel", "The Millwheel", "weapon"], ["grinders_bracers", "Grinder's Bracers", "hands"], ["gyre_stitched_breeches", "Gyre-Stitched Breeches", "legs"], ["quietshot", "Quietshot", "weapon"], ["nightjar_gloves", "Nightjar Gloves", "hands"], ["longsight_coat", "Longsight Coat", "chest"], ["groundbreaker", "Groundbreaker", "weapon"], ["bellwether_helm", "Bellwether Helm", "head"], ["anvilback_hauberk", "Anvilback Hauberk", "chest"], ["rainmaker", "Rainmaker", "weapon"], ["mist_treader_boots", "Mist-Treader Boots", "feet"], ["the_unbroken_wheel", "The Unbroken Wheel", "weapon"], ["millrun_boots", "Millrun Boots", "feet"], ["hillfall", "Hillfall", "weapon"], ["cairnheart_plate", "Cairnheart Plate", "chest"], ["tumblers_arbalest", "Tumbler's Arbalest", "weapon"], ["glassweave_gloves", "Glassweave Gloves", "hands"], ["the_fencewright", "The Fencewright", "weapon"], ["penmakers_circlet", "Penmaker's Circlet", "head"]];
+const LS_SLOT = { weapon: "武器", head: "頭盔", chest: "胸甲", hands: "手套", legs: "腿甲", feet: "鞋子", charm: "護符" };
+const LS_RAR = { common: "普通", magic: "魔法", rare: "稀有", stormtouched: "傳奇" };
+const lsItemName = base => { const f = LS_ITEMS.find(x => x[0] === base); return f ? f[1] : base; };
+const lsErr = m => m === "sql207_missing" || m === "backup_sql_missing"
+  ? "還沒跑 update_207 SQL（暗黑錄專用專案＋小窩專案各 Run 一次），跑完再試"
+  : m === "bad_action" ? "後台函式還沒重新部署到新版，請重新部署 admin 函式（檔案已傳給你）"
+  : m === "no_save" ? "這位玩家還沒有雲端存檔" : m === "no_character" ? "存檔裡找不到角色"
+  : m === "bad_reward" ? "獎勵內容不對（數量或物品）" : m === "bad_name" ? "名字至少 2 個字" : m;
+const lsRewardForm = (pre, all) => `
+  <div class="row" style="margin-top:6px">
+    <select data-${pre}-kind style="width:150px">
+      <option value="gold">🪙 金幣</option><option value="xp">⭐ 經驗</option>
+      <option value="skillPoints">🌳 技能點</option><option value="item">🎁 裝備物品</option>
+    </select>
+    <input data-${pre}-amount type="number" value="1000" style="width:110px" title="數量">
+    <select data-${pre}-base style="flex:1;min-width:200px;display:none">
+      ${LS_ITEMS.map(x => `<option value="${x[0]}">${LS_SLOT[x[2]] || x[2]}・${esc(x[1])}</option>`).join("")}
+    </select>
+    <select data-${pre}-rarity style="width:110px;display:none">
+      <option value="common">普通</option><option value="magic">魔法</option>
+      <option value="rare" selected>稀有</option><option value="stormtouched">傳奇</option>
+    </select>
+    <input data-${pre}-level type="number" value="10" min="1" max="999" style="width:80px;display:none" title="裝備等級">
+    <input data-${pre}-note placeholder="${all ? "全服獎勵說明" : "發放說明"}" style="width:170px">
+    <button class="btn mint" data-${pre}-send style="padding:4px 12px">${all ? "🎁 發全服獎勵" : "🎁 發放"}</button>
+    <span class="small" data-${pre}-msg></span>
+  </div>`;
+const lsWireReward = (root, pre, send) => {
+  const kind = root.querySelector(`[data-${pre}-kind]`);
+  const toggle = () => { const item = kind.value === "item";
+    root.querySelector(`[data-${pre}-amount]`).style.display = item ? "none" : "";
+    ["base", "rarity", "level"].forEach(k =>
+      root.querySelector(`[data-${pre}-${k}]`).style.display = item ? "" : "none"); };
+  kind.addEventListener("change", toggle); toggle();
+  root.querySelector(`[data-${pre}-send]`).addEventListener("click", async () => {
+    const msg = root.querySelector(`[data-${pre}-msg]`);
+    const body = { kind: kind.value,
+      amount: +root.querySelector(`[data-${pre}-amount]`).value,
+      base: root.querySelector(`[data-${pre}-base]`).value,
+      rarity: root.querySelector(`[data-${pre}-rarity]`).value,
+      level: +root.querySelector(`[data-${pre}-level]`).value,
+      note: root.querySelector(`[data-${pre}-note]`).value.trim() };
+    try { await send(body); msg.innerHTML = '<span class="ok">已發放，玩家下次進遊戲自動領 ✓</span>'; }
+    catch (e) { msg.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; } }); };
 async function loadLoststorm() {
   const el = $("v-loststorm"); el.innerHTML = '<div class="box">讀取中…</div>';
-  try { const r = await api("ls_list"); LS_LIST = r.list || []; LS_SEPARATE = !!r.separate; drawLoststorm(""); }
+  try { const r = await api("ls_list"); LS_LIST = r.list || []; LS_SEPARATE = !!r.separate;
+    LS_OV = r.overview || null; LS_CFG = r.config || null; LS_LOGS = r.logs || [];
+    LS_SQL207 = r.sql207 !== false; drawLoststorm(""); }
   catch (e) { el.innerHTML = `<div class="box"><b>🗡️ 喵喵暗黑錄</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有暗黑錄專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message)}</p></div>`; }
 }
 function drawLoststorm(q) {
@@ -868,62 +917,203 @@ function drawLoststorm(q) {
     || String(x.name || "").toLowerCase().includes(q)
     || String(x.ladder?.name || "").toLowerCase().includes(q)
     || x.chars.some(c => String(c.name || "").toLowerCase().includes(q)));
+  const ov = LS_OV, cfg = LS_CFG || {};
+  const dtVal = v => v ? new Date(new Date(v).getTime() - new Date().getTimezoneOffset() * 60000)
+    .toISOString().slice(0, 16) : "";
   el.innerHTML = `<div class="box"><b>🗡️ 喵喵暗黑錄（帳號跟小窩完全分開）</b>
     <p class="small" style="margin:6px 0">${LS_SEPARATE
       ? "✅ 已連暗黑錄專用專案：這裡是暗黑錄自己的帳號／存檔／天梯，同一個 Google 信箱跟小窩各綁各的。"
-      : "⚠️ 還沒連暗黑錄專用專案（Secrets 沒設 LS_SUPABASE_URL／LS_SERVICE_ROLE_KEY），目前顯示小窩專案裡的舊暗黑錄存檔/天梯。專用專案建好、玩家登入搬移後，這裡會改看專用專案。"}</p>
+      : "⚠️ 還沒連暗黑錄專用專案（Secrets 沒設 LS_SUPABASE_URL／LS_SERVICE_ROLE_KEY），目前顯示小窩專案裡的舊暗黑錄存檔/天梯。"}</p>
+    ${LS_SQL207 ? "" : '<p class="err">⚠️ 還沒跑 update_207 SQL：公告/活動/獎勵/備份/操作紀錄還不能用（暗黑錄專用專案＋小窩專案各 Run 一次）。</p>'}
     <div class="grid">
       <div class="stat"><b>${LS_LIST.length}</b><span>暗黑錄玩家</span></div>
+      <div class="stat"><b>${ov ? ov.active1h : "—"}</b><span>近 1 小時活躍</span></div>
+      <div class="stat"><b>${ov ? ov.active1d : "—"}</b><span>今日活躍</span></div>
+      <div class="stat"><b>${ov ? ov.newToday : "—"}</b><span>今日新增</span></div>
+      <div class="stat"><b>${ov ? ov.new7 : "—"}</b><span>7 天新增</span></div>
       <div class="stat"><b>${LS_LIST.filter(x => (x.bind?.providers || []).includes("google")).length}</b><span>G Google 登入</span></div>
       <div class="stat"><b>${LS_LIST.filter(x => (x.bind?.providers || []).includes("email")).length}</b><span>📧 信箱註冊</span></div>
       <div class="stat"><b>${LS_LIST.filter(x => x.saveAt).length}</b><span>有雲端存檔</span></div>
     </div>
+    ${ov ? `<p class="small" style="margin:8px 0 0">📊 等級分布：${Object.entries(ov.lvDist).map(([k, v]) => `${k} ${v} 人`).join("・") || "—"}
+      <br>🏆 天梯前 10：${ov.top10.map((t, i) => `${i + 1}. ${esc(t.name)} Lv.${t.level}`).join("　") || "還沒有人上榜"}</p>` : ""}
     <div class="row" style="margin-top:10px"><input id="lsq" placeholder="搜尋信箱或角色名" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadLoststorm()">🔄 更新</button></div>
     ${list.map(x => `<div class="mem"><span class="nm">${esc(x.name || x.chars[0]?.name || x.ladder?.name || "（未取名）")}</span>
       ${bindBadge(x.bind)}
       <span class="meta">${x.ladder ? `🏆 天梯 Lv.${x.ladder.level}・傷害 ${x.ladder.damage || 0}・生命 ${x.ladder.life || 0}・擊殺 ${x.ladder.kills || 0}・死亡 ${x.ladder.deaths || 0}` : "🏆 未上天梯"}・${x.chars.length ? "角色 " + x.chars.map(c => esc(c.name) + " Lv." + c.level).join("、") : "無角色紀錄"}・${x.saveAt ? "存檔 " + ago(x.saveAt) : "無雲端存檔"}</span>
       <button class="btn mint" data-lsed="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 管理</button>
       <div style="flex-basis:100%" data-lsbox="${x.uid}"></div></div>`).join("") || '<p class="small">還沒有暗黑錄玩家</p>'}
+  </div>
+  <div class="box"><b>📣 全服公告跑馬燈＋🎉 活動開關</b>
+    <p class="small" style="margin:6px 0">公告會在遊戲畫面上方跑馬燈顯示；活動倍率直接乘進經驗／怪物金幣／掉寶機率。到期時間留空＝一直生效，倍率填 1＝關閉。</p>
+    <div class="row"><input id="lsAnn" placeholder="公告內容（留空＝不顯示）" value="${esc(cfg.announcement || "")}" style="flex:1;min-width:220px">
+      <label class="small">公告到期 <input id="lsAnnUntil" type="datetime-local" value="${dtVal(cfg.announcement_until)}" style="width:200px"></label></div>
+    <div class="row" style="margin-top:6px">
+      <input id="lsEvName" placeholder="活動名稱（例：週末加倍）" value="${esc(cfg.event_name || "")}" style="width:190px">
+      <label class="small">經驗 ×<input id="lsXpMult" type="number" step="0.1" min="0.1" max="20" value="${cfg.xp_mult ?? 1}" style="width:76px"></label>
+      <label class="small">金幣 ×<input id="lsGoldMult" type="number" step="0.1" min="0.1" max="20" value="${cfg.gold_mult ?? 1}" style="width:76px"></label>
+      <label class="small">掉寶 ×<input id="lsDropMult" type="number" step="0.1" min="0.1" max="20" value="${cfg.drop_mult ?? 1}" style="width:76px"></label>
+      <label class="small">活動到期 <input id="lsEvUntil" type="datetime-local" value="${dtVal(cfg.event_until)}" style="width:200px"></label>
+      <button class="btn mint" id="lsCfgSave" style="padding:4px 12px">💾 儲存公告/活動</button>
+      <span class="small" id="lsCfgMsg"></span></div>
+  </div>
+  <div class="box"><b>🎁 全服獎勵</b>
+    <p class="small" style="margin:6px 0">所有已註冊暗黑錄帳號的玩家，下次進遊戲自動領一次（每人一次，不會重複領）。</p>
+    ${lsRewardForm("all", true)}
+  </div>
+  <div class="box"><b>🧾 操作紀錄</b>
+    ${LS_LOGS.length ? LS_LOGS.map(l => `<div class="mem"><span class="meta">${new Date(l.created_at).toLocaleString("zh-TW")}</span>
+      <span class="nm">${esc(l.action)}</span><span class="meta">${esc(l.target_name || "")} ${esc(JSON.stringify(l.detail || {}).slice(0, 160))}</span></div>`).join("")
+      : '<p class="small">還沒有操作紀錄（跑完 update_207 後開始記錄）</p>'}
   </div>`;
   $("lsq").addEventListener("input", e => drawLoststorm(e.target.value.trim().toLowerCase()));
   el.querySelectorAll("[data-lsed]").forEach(b => b.addEventListener("click", () => loadLsDetail(b.dataset.lsed)));
+  $("lsCfgSave").addEventListener("click", async () => {
+    const msg = $("lsCfgMsg");
+    try { const r = await api("ls_config_set", {
+        announcement: $("lsAnn").value.trim(),
+        announcement_until: $("lsAnnUntil").value || null,
+        event_name: $("lsEvName").value.trim(),
+        xp_mult: +$("lsXpMult").value, gold_mult: +$("lsGoldMult").value,
+        drop_mult: +$("lsDropMult").value, event_until: $("lsEvUntil").value || null });
+      LS_CFG = r.config; msg.innerHTML = '<span class="ok">已儲存，遊戲內約 1 分鐘內生效 ✓</span>'; }
+    catch (e) { msg.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; } });
+  lsWireReward(el, "all", body => api("ls_all_reward", body));
 }
 async function loadLsDetail(uid) {
   const box = document.querySelector(`[data-lsbox="${uid}"]`); if (!box) return;
   box.innerHTML = '<span class="small">讀取中…</span>';
   try {
     const d = await api("ls_detail", { uid });
+    const pname = d.name || d.chars?.[0]?.name || d.ladder?.name || "暗黑錄玩家";
+    const itemLine = (slot, it) => `<div class="mem"><span class="tag">${esc(LS_SLOT[slot] || slot)}</span>
+      <span class="nm">${esc(lsItemName(it.base))}</span>
+      <span class="meta">${LS_RAR[it.rarity] || it.rarity}・Lv.${it.level}${it.affixes?.length ? "・" + it.affixes.map(a => esc(a.affix) + " " + a.value).join("、") : ""}</span></div>`;
     box.innerHTML = `<div class="box" style="margin:8px 0">
-      <div class="row"><b>🗡️ ${esc(d.name || d.chars?.[0]?.name || d.ladder?.name || "暗黑錄玩家")}</b> ${bindBadge(d.bind)}
+      <div class="row"><b>🗡️ ${esc(pname)}</b> ${bindBadge(d.bind)}
         <span class="small">帳號建立 ${d.bind?.created ? new Date(d.bind.created).toLocaleDateString("zh-TW") : "—"}・最後登入 ${d.bind?.lastSignIn ? ago(d.bind.lastSignIn) : "—"}・存檔 ${d.saveAt ? ago(d.saveAt) : "無"}</span></div>
-      <div class="row" style="margin-top:8px">
-        <label class="small">🏆 天梯名字 <input data-ls-name value="${esc(d.ladder?.name || d.name || d.chars?.[0]?.name || "")}" style="width:130px;padding:4px 6px"></label>
+      ${d.stats ? `<p class="small" style="margin:6px 0">🎮 目前：Lv.${d.stats.level}・經驗 ${d.stats.xp}・金幣 ${d.stats.gold}・技能點 ${d.stats.skillPoints}・已點技能 ${d.stats.allocated}・擊殺 ${d.stats.kills}</p>` : '<p class="small">還沒有角色存檔</p>'}
+      <div class="row" style="margin-top:8px"><b class="small">🎁 A 給物品/金幣/經驗/技能點</b></div>
+      ${lsRewardForm("give", false)}
+      <div class="row" style="margin-top:10px"><b class="small">🔧 B 改等級/經驗/技能點/金幣</b>
+        <label class="small">等級 <input data-ls-slevel type="number" min="1" max="999" value="${d.stats?.level ?? 1}" style="width:80px"></label>
+        <label class="small">經驗 <input data-ls-sxp type="number" min="0" value="${d.stats?.xp ?? 0}" style="width:110px"></label>
+        <label class="small">技能點 <input data-ls-ssp type="number" min="0" value="${d.stats?.skillPoints ?? 0}" style="width:90px"></label>
+        <label class="small">金幣 <input data-ls-sgold type="number" min="0" value="${d.stats?.gold ?? 0}" style="width:120px"></label>
+        <button class="btn mint" data-ls-setstats style="padding:4px 12px">💾 儲存數值</button>
+        <span class="small" data-ls-stats-msg></span></div>
+      <p class="small" style="margin:4px 0">直接改雲端存檔（改前自動備份）；玩家正在遊戲中時請他先離開再進，不然會被他的本機存檔蓋回去。</p>
+      <div class="row" style="margin-top:10px"><b class="small">💾 C 存檔備份/還原</b>
+        <button class="btn sub" data-ls-bk-create style="padding:4px 10px">＋ 建立備份</button>
+        <button class="btn sub" data-ls-bk-download style="padding:4px 10px">⬇ 下載目前存檔</button>
+        <label class="btn sub" style="padding:4px 10px;cursor:pointer">⬆ 上傳存檔還原<input data-ls-bk-upload type="file" accept=".json,application/json" style="display:none"></label>
+        <span class="small" data-ls-bk-msg></span></div>
+      <div data-ls-bk-list>${(d.backups || []).map(b => `<div class="mem">
+        <span class="nm">${esc(b.label || "備份")}</span><span class="meta">${new Date(b.created_at).toLocaleString("zh-TW")}</span>
+        <button class="btn mint" data-ls-bk-restore="${b.id}" style="padding:3px 9px;margin-left:auto">還原</button>
+        <button class="btn sub" data-ls-bk-dl="${b.id}" style="padding:3px 9px">下載</button>
+        <button class="btn danger" data-ls-bk-del="${b.id}" style="padding:3px 9px">刪除</button></div>`).join("")
+        || '<p class="small">還沒有備份</p>'}</div>
+      <div class="row" style="margin-top:10px"><b class="small">✏️ H 改名</b>
+        <input data-ls-rename value="${esc(pname)}" style="width:170px">
+        <button class="btn mint" data-ls-rename-btn style="padding:4px 12px">改名</button>
+        <span class="small" data-ls-rename-msg></span></div>
+      <div class="row" style="margin-top:10px">
+        <label class="small">🏆 天梯名字 <input data-ls-name value="${esc(d.ladder?.name || pname)}" style="width:130px;padding:4px 6px"></label>
         <label class="small">等級 <input data-ls-level type="number" min="1" max="999" value="${d.ladder?.level || 1}" style="width:80px;padding:4px 6px"></label>
         <button class="btn mint" data-ls-save style="padding:4px 10px">💾 儲存天梯</button>
-        <button class="btn danger" data-ls-reset style="padding:4px 10px">↺ 重置存檔＋天梯</button>
         <span class="small" data-ls-msg></span></div>
       ${d.ladder ? `<p class="small" style="margin:4px 0">🏆 天梯數據：等級 ${d.ladder.level}・傷害 ${d.ladder.damage || 0}・生命 ${d.ladder.life || 0}・時間 ${Math.floor((d.ladder.played_ms || 0) / 60000)} 分・擊殺 ${d.ladder.kills || 0}・死亡 ${d.ladder.deaths || 0}</p>` : ""}
-      <div class="row" style="margin-top:8px"><b class="small">帳號綁定</b> ${bindBadge(d.bind)} ${unbindBtns(d.bind)}<span class="small" data-ls-unbind-msg></span></div>
-      <p class="small" style="margin:4px 0">解除綁定只釋放暗黑錄的信箱／Google（之後可綁別的帳號），存檔與天梯不刪，小窩不受影響。解掉最後一個綁定後登出就登不回這個帳號。</p>
-      <p class="small" style="margin:4px 0">重置會刪掉這位玩家的暗黑錄雲端存檔與天梯紀錄（帳號保留），下次進遊戲從新角色開始，不能復原。小窩資料完全不受影響。</p>
+      <div style="margin-top:10px"><b class="small">🎒 J 已裝備</b>
+        ${Object.entries(d.equipped || {}).map(([slot, it]) => itemLine(slot, it)).join("") || '<p class="small">沒有裝備資料</p>'}
+        <b class="small">🎒 背包（${(d.inventory || []).length} 件）</b>
+        ${(d.inventory || []).map(it => itemLine("bag", it)).join("") || '<p class="small">背包是空的</p>'}</div>
+      <div class="row" style="margin-top:10px"><b class="small">帳號綁定</b> ${bindBadge(d.bind)} ${unbindBtns(d.bind)}<span class="small" data-ls-unbind-msg></span></div>
+      <p class="small" style="margin:4px 0">解除綁定只釋放暗黑錄的信箱／Google，存檔與天梯不刪，小窩不受影響。</p>
+      <div class="row" style="margin-top:10px"><b class="small">🗑 K 刪異常資料</b>
+        <button class="btn danger" data-ls-del-save style="padding:4px 10px">刪雲端存檔</button>
+        <button class="btn danger" data-ls-del-ladder style="padding:4px 10px">刪天梯紀錄</button>
+        <button class="btn danger" data-ls-reset style="padding:4px 10px">↺ 重置存檔＋天梯</button>
+        <span class="small" data-ls-del-msg></span></div>
+      <p class="small" style="margin:4px 0">刪存檔/重置前會自動備份（在上方備份清單可還原）；帳號保留，小窩資料完全不受影響。</p>
     </div>`;
-    const msg = t => { box.querySelector("[data-ls-msg]").innerHTML = t; };
-    box.querySelector("[data-ls-save]").addEventListener("click", async () => {
-      try { await api("ls_ladder_set", { uid, name: box.querySelector("[data-ls-name]").value,
-        level: +box.querySelector("[data-ls-level]").value }); msg('<span class="ok">已儲存</span>'); loadLoststorm(); }
-      catch (e) { msg('<span class="err">' + esc(e.message) + "</span>"); } });
+    const q = sel => box.querySelector(sel);
+    const msg = t => { q("[data-ls-msg]").innerHTML = t; };
+    lsWireReward(box, "give", body => api("ls_give", { uid, name: pname, ...body }));
+    q("[data-ls-setstats]").addEventListener("click", async () => {
+      const m = q("[data-ls-stats-msg]");
+      try { await api("ls_set_stats", { uid, name: pname,
+          level: +q("[data-ls-slevel]").value, xp: +q("[data-ls-sxp]").value,
+          skillPoints: +q("[data-ls-ssp]").value, gold: +q("[data-ls-sgold]").value });
+        m.innerHTML = '<span class="ok">已儲存，玩家重進遊戲生效 ✓</span>'; }
+      catch (e) { m.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; } });
+    const bkMsg = t => { q("[data-ls-bk-msg]").innerHTML = t; };
+    const download = (data, label) => { const blob = new Blob(
+        [JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = "loststorm-save-" + pname + "-" + Date.now() + ".json"; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    q("[data-ls-bk-create]").addEventListener("click", async () => {
+      try { await api("ls_backup_create", { uid, name: pname, label: "手動備份" });
+        bkMsg('<span class="ok">備份好了 ✓</span>'); loadLsDetail(uid); }
+      catch (e) { bkMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } });
+    q("[data-ls-bk-download]").addEventListener("click", async () => {
+      try { const r = await api("ls_backup_download", { uid }); download(r.data, r.label); }
+      catch (e) { bkMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } });
+    q("[data-ls-bk-upload]").addEventListener("change", async e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!confirm("確定用上傳的存檔覆蓋這位玩家的雲端存檔嗎？（覆蓋前會自動備份）")) return;
+      try { const data = JSON.parse(await f.text());
+        await api("ls_backup_restore", { uid, name: pname, data });
+        bkMsg('<span class="ok">已還原，玩家重進遊戲生效 ✓</span>'); loadLsDetail(uid); }
+      catch (err) { bkMsg('<span class="err">' + esc(lsErr(err.message)) + "</span>"); } });
+    box.querySelectorAll("[data-ls-bk-restore]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("確定還原到這份備份嗎？目前存檔會先自動備份。")) return;
+      try { await api("ls_backup_restore", { uid, name: pname, backup_id: b.dataset.lsBkRestore });
+        bkMsg('<span class="ok">已還原 ✓</span>'); loadLsDetail(uid); }
+      catch (e) { bkMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } }));
+    box.querySelectorAll("[data-ls-bk-dl]").forEach(b => b.addEventListener("click", async () => {
+      try { const r = await api("ls_backup_download", { uid, backup_id: b.dataset.lsBkDl });
+        download(r.data, r.label); }
+      catch (e) { bkMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } }));
+    box.querySelectorAll("[data-ls-bk-del]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("確定刪除這份備份嗎？")) return;
+      try { await api("ls_backup_delete", { uid, name: pname, backup_id: b.dataset.lsBkDel });
+        loadLsDetail(uid); }
+      catch (e) { bkMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } }));
+    q("[data-ls-rename-btn]").addEventListener("click", async () => {
+      const m = q("[data-ls-rename-msg]");
+      try { await api("ls_rename", { uid, name: q("[data-ls-rename]").value.trim() });
+        m.innerHTML = '<span class="ok">改好了 ✓</span>'; loadLoststorm(); }
+      catch (e) { m.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; } });
+    q("[data-ls-save]").addEventListener("click", async () => {
+      try { await api("ls_ladder_set", { uid, name: q("[data-ls-name]").value,
+        level: +q("[data-ls-level]").value }); msg('<span class="ok">已儲存</span>'); loadLoststorm(); }
+      catch (e) { msg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } });
     box.querySelectorAll("[data-unbind]").forEach(b => b.addEventListener("click", async () => {
       const label = b.dataset.unbind === "google" ? "Google" : "信箱";
-      if (!confirm(`確定解除這位暗黑錄玩家的${label}綁定嗎？存檔與天梯不刪，小窩不受影響，但之後不能再用這個${label}登入暗黑錄。`)) return;
+      if (!confirm(`確定解除這位暗黑錄玩家的${label}綁定嗎？存檔與天梯不刪，小窩不受影響。`)) return;
       try { await api("ls_unbind", { uid, provider: b.dataset.unbind });
-        box.querySelector("[data-ls-unbind-msg]").innerHTML = '<span class="ok">已解除</span>'; loadLoststorm(); }
-      catch (e) { box.querySelector("[data-ls-unbind-msg]").innerHTML = '<span class="err">' + esc(unbindErr(e.message)) + "</span>"; }
+        q("[data-ls-unbind-msg]").innerHTML = '<span class="ok">已解除</span>'; loadLoststorm(); }
+      catch (e) { q("[data-ls-unbind-msg]").innerHTML = '<span class="err">' + esc(unbindErr(e.message)) + "</span>"; }
     }));
-    box.querySelector("[data-ls-reset]").addEventListener("click", async () => {
-      if (!confirm("確定重置這位玩家的暗黑錄存檔＋天梯嗎？不能復原，小窩不受影響。")) return;
-      try { await api("ls_reset", { uid }); msg('<span class="ok">已重置</span>'); loadLoststorm(); }
-      catch (e) { msg('<span class="err">' + esc(e.message) + "</span>"); } });
-  } catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+    const delMsg = t => { q("[data-ls-del-msg]").innerHTML = t; };
+    q("[data-ls-del-save]").addEventListener("click", async () => {
+      if (!confirm("確定刪這位玩家的雲端存檔嗎？（刪前自動備份，可還原）")) return;
+      try { await api("ls_delete_part", { uid, name: pname, part: "save" });
+        delMsg('<span class="ok">存檔已刪</span>'); loadLoststorm(); }
+      catch (e) { delMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } });
+    q("[data-ls-del-ladder]").addEventListener("click", async () => {
+      if (!confirm("確定刪這位玩家的天梯紀錄嗎？存檔保留。")) return;
+      try { await api("ls_delete_part", { uid, name: pname, part: "ladder" });
+        delMsg('<span class="ok">天梯已刪</span>'); loadLoststorm(); }
+      catch (e) { delMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } });
+    q("[data-ls-reset]").addEventListener("click", async () => {
+      if (!confirm("確定重置這位玩家的暗黑錄存檔＋天梯嗎？（重置前自動備份）小窩不受影響。")) return;
+      try { await api("ls_reset", { uid, name: pname });
+        delMsg('<span class="ok">已重置</span>'); loadLoststorm(); }
+      catch (e) { delMsg('<span class="err">' + esc(lsErr(e.message)) + "</span>"); } });
+  } catch (e) { box.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; }
 }
 
 async function loadSponsor(){
