@@ -155,6 +155,20 @@
         if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=909',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
+        // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
+        // 幫我選的建議名字用本地名單，不連官方伺服器、不跳無法連線。
+        if(/\/v1\/character\/name/.test(url)){
+          var nm=''; try{ nm=JSON.parse((init&&init.body)||'{}').name||''; }catch(e){}
+          return Promise.resolve(new Response(JSON.stringify({name:nm}),
+            {status:200,headers:{'Content-Type':'application/json'}}));
+        }
+        if(/\/v1\/names\/suggest/.test(url)){
+          var pool=['Sorrel','Rowan','Wren','Linden','Hollis','Reed','Ellery','Merritt','Wynn','Rook','Osk','Ash'];
+          var sug=pool.sort(function(){return Math.random()-.5;}).slice(0,3)
+            .map(function(n){return {name:n,mood:null};});
+          return Promise.resolve(new Response(JSON.stringify({suggestions:sug}),
+            {status:200,headers:{'Content-Type':'application/json'}}));
+        }
         var lm=url.match(/\/v1\/leaderboard(?:\?by=([a-z]+))?/);
         if(lm){
           var by=lm[1]||'level', lid=Math.random().toString(36).slice(2);
@@ -283,6 +297,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 看不到捏臉（外貌/體型/髮型/鬍鬚/膚色髮色瞳色）。關掉後新玩家流程：標題→取名→大廳自訂角色→進入風暴；
   // 舊存檔本來就走大廳「繼續」，不受影響、不重置。
   .split("quickStart:!0").join("quickStart:!1")
+  // 取名改本地（2026-12-17）：原作取名要連官方伺服器建 guest 帳號＋rename 檢查名字，
+  // 本站沒有官方後端（帳號/存檔走暗黑錄專用 Supabase 專案、父層同步），
+  // 連不上就跳「無法連線伺服器，再按一次 Enter」。改成本地驗證（長度/字元原作已查）
+  // 後直接存 lost-storm.hero-name 進大廳，名字隨雲端存檔同步，不再連官方伺服器。
+  .split("if(Vx(e.store,i),r===null)return E();").join("if(Vx(e.store,i),1)return E();")
   // 全站同世界：露出 residents（遠端玩家渲染）給橋接 script 餵事件；
   // 本地座標 hook（live.update 本來只送官方伺服器，portal 版無伺服器）；
   // 技能 fx 原本只在藏身處產生/合併，改任何區域都產生並合併進特效世界。
