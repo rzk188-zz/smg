@@ -276,14 +276,14 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=957${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=958${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
         // 1) iframe 載入與點遊戲區時自動把焦點送進 iframe；2) 焦點在外層時把按鍵轉發進 iframe（打字框除外）。
         const frame = el.querySelector("#lsFrame");
-        // 小窩貓角色：只把玩家自己的小窩貓（含帽子服飾）送進 iframe，
-        // 外貌體型按「貓」直接套用，不選其他貓。
+        // 小窩貓跟隨寵物：只把玩家自己的小窩貓（含帽子服飾）送進 iframe，
+        // 人形保留、貓跟在旁邊，其他玩家也看得到。
         const sendMyCat = () => { try {
           const id = ctx.me.cat || "orange";
           frame.contentWindow.postMessage({ ls:1, k:"myCat", cat:{ id,
