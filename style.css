@@ -7861,3 +7861,13 @@ body.elOn #top{display:none!important} /* 電梯上方成員列移除：全屏�
 .dgSkillBar.hex{bottom:8px;padding:16px 8px 8px}
 .dgSkillBar.hex .dgSkillSlot.cd{filter:grayscale(.55) brightness(.75)}
 .dgSkillBar.hex .dgSkillSlot i{pointer-events:none}
+
+/* 深淵武器標籤清晰化：神話漸層字原本 11px 經鏡頭縮放只剩約9px，又疊光暈與黑陰影透出透明字而模糊；放大、去光暈、補深色底，保留極光流光 */
+.dgWeaponTag{width:fit-content;max-width:215px;font-size:13px;font-weight:900;letter-spacing:.02em;line-height:1.35;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+.dgWeaponTag.mythic{
+  background-image:linear-gradient(90deg,#ff8ff0,#d8b4fe,#a5b4fc,#67e8f9,#99f6e4,#fbcfe8,#ff8ff0),linear-gradient(rgba(16,8,32,.78),rgba(16,8,32,.78));
+  background-size:220% 100%,100% 100%;
+  -webkit-background-clip:text,padding-box;background-clip:text,padding-box;
+  color:transparent!important;text-shadow:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.85));
+  border:1px solid rgba(240,171,252,.55)}
