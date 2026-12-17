@@ -600,10 +600,10 @@
           idle:'Idle',run:'Gallop',scale:0.50,lift:0.44,seatZ:0.08},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
           idle:'Idle',run:'Gallop',scale:0.46,lift:0.70,seatZ:0.06},
-        // 駿馬（2026-12-18，鞍位往前＋往下校準：seatZ 0.06→0.28、lift 0.76→0.62）：原作素材庫沒有馬，用 Quaternius CC0 馬
+        // 駿馬（2026-12-18，鞍位往前 seatZ 0.28 保留；lift 0.62 太低角色陷進馬身，往上校準回 0.76）：原作素材庫沒有馬，用 Quaternius CC0 馬
         // （Ultimate Animated Animals，Gallop/Idle 內嵌於同一 glb）
         horse:{url:'https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Horse.glb',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:0.62,seatZ:0.28},
+          idle:'Idle',run:'Gallop',scale:0.50,lift:0.76,seatZ:0.28},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
           idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
@@ -799,7 +799,7 @@
               L.shin.rotation.x=(Math.max(0,Math.sin(ph+off-0.9))*0.85-0.06)*amp;
             });
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=u.kind==='wolf'?0.53:u.kind==='panther'?0.62:u.kind==='horse'?0.58:0.67; seatZ=u.kind==='lion'?-0.08:u.kind==='horse'?0.20:0.06;
+            lift=u.kind==='wolf'?0.53:u.kind==='panther'?0.62:u.kind==='horse'?0.72:0.67; seatZ=u.kind==='lion'?-0.08:u.kind==='horse'?0.20:0.06;
           }
           if(rig.model){
             var sy=Math.abs(rig.root.scale.y)||1;
