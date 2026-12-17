@@ -41,13 +41,16 @@ App.registerGame({
     window.addEventListener("message", onMsg);
       const mobile = matchMedia("(pointer:coarse)").matches;
       const q = mobile ? "?noClouds&noCaustics" : "";
-      // 強制橫向：支援的瀏覽器全螢幕+orientation.lock；不支援（iOS Safari）把 iframe 容器旋轉 90 度，
-      // iframe 內部視窗本身是橫向尺寸，載入/HUD/商店/釣獲卡全部一起橫，觸控座標由瀏覽器換算進 iframe。
-      el.innerHTML = `<style>#twWrap:fullscreen{width:100%!important;height:100%!important}</style>
+      // 全螢幕和暗黑錄一樣：右上 ⛶ 鈕，點了才進——支援的瀏覽器真全螢幕+鎖橫向，
+      // iPhone 直向沒元素全螢幕 API 就假橫向（iframe 旋轉 90 度填滿，觸控座標瀏覽器換算），
+      // 變 ✕ 再點退出；手機真的轉橫向自動退出假橫向。不再進遊戲就自動強制橫向。
+      el.innerHTML = `<style>body.twOn #twWrap:fullscreen,#twWrap:fullscreen{width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important}</style>
         <div id="twWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#000;overflow:hidden">
         <iframe id="twFrame" src="games/tidewater/index.html${q}" allow="fullscreen"
-          style="position:absolute;border:0;display:block;background:#000;transform-origin:center center"></iframe><div style="position:absolute;left:8px;bottom:6px;z-index:5;color:rgba(255,255,255,.55);font-size:11px;pointer-events:none;text-shadow:0 1px 2px #000">Tidewater by dgreenheck（MIT）</div></div>`;
-      const wrap = el.querySelector("#twWrap"), frame = el.querySelector("#twFrame");
+          style="position:absolute;border:0;display:block;background:#000;transform-origin:center center"></iframe><div style="position:absolute;left:8px;bottom:6px;z-index:5;color:rgba(255,255,255,.55);font-size:11px;pointer-events:none;text-shadow:0 1px 2px #000">Tidewater by dgreenheck（MIT）</div><button id="twFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
+      const wrap = el.querySelector("#twWrap"), frame = el.querySelector("#twFrame"), fsBtn = el.querySelector("#twFs");
+      let fakeLand = false;
+      const syncFs = () => { fsBtn.textContent = (document.fullscreenElement || fakeLand) ? "✕" : "⛶"; };
       const insets = () => { // 安全區（瀏海/Home 條）
         const p = document.createElement("div");
         p.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
@@ -61,7 +64,8 @@ App.registerGame({
         if(!alive) return;
         const W = wrap.clientWidth, H = wrap.clientHeight, ins = insets();
         const portrait = mobile && window.innerHeight > window.innerWidth;
-        if(portrait){
+        if(!portrait && fakeLand){ fakeLand = false; syncFs(); } // 真的轉橫向：退出假橫向
+        if(portrait && fakeLand){
           // 直拿手機：iframe 版面用橫向尺寸（寬=可用高、高=可用寬），旋轉 90 度塞滿容器
           const fw = Math.max(1, H - ins.t - ins.b), fh = Math.max(1, W - ins.l - ins.r);
           frame.style.width = fw + "px"; frame.style.height = fh + "px";
@@ -77,19 +81,29 @@ App.registerGame({
       layout();
       window.addEventListener("resize", layout);
       window.addEventListener("orientationchange", layout);
+      if(window.visualViewport) visualViewport.addEventListener("resize", layout);
+      document.addEventListener("fullscreenchange", syncFs);
       cleanupLayout = () => {
         window.removeEventListener("resize", layout);
         window.removeEventListener("orientationchange", layout);
+        if(window.visualViewport) visualViewport.removeEventListener("resize", layout);
+        document.removeEventListener("fullscreenchange", syncFs);
         try{ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }catch(e){}
         if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
       };
-      if(mobile){ // 嘗試全螢幕鎖橫向；無使用者手勢被拒就靠 CSS 旋轉
-        (async () => {
-          try{ if(wrap.requestFullscreen) await wrap.requestFullscreen(); }catch(e){}
-          try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape"); }catch(e){}
-          layout();
-        })();
-      }
+      fsBtn.addEventListener("click", () => { fsBtn.blur();
+        if(fakeLand){ fakeLand = false; syncFs(); layout(); return; }
+        if(document.fullscreenElement){ document.exitFullscreen && document.exitFullscreen().catch(() => {}); return; }
+        const portrait = window.matchMedia("(orientation: portrait)").matches;
+        const lockLand = () => { try{ const lp = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if(lp && lp.catch) lp.catch(() => {}); }catch(e){} };
+        if(wrap.requestFullscreen){
+          let p; try{ p = wrap.requestFullscreen(); }catch(e){ p = null; }
+          if(p && p.then){ p.then(() => { lockLand(); layout(); })
+            .catch(() => { if(portrait){ fakeLand = true; syncFs(); layout(); } }); return; }
+          lockLand(); layout(); return;
+        }
+        if(portrait){ fakeLand = true; syncFs(); layout(); } // iPhone Safari 假橫向
+      });
   },
   unmount(){ document.body.classList.remove("elOn", "twOn"); if(this._stop) this._stop(); },
 });
