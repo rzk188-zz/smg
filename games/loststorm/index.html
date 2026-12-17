@@ -143,6 +143,11 @@ const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt
 await import(URL.createObjectURL(new Blob([parts.join('').split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css">
+    <style>
+      /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
+      .title-sub .title-line { font-size: 0; letter-spacing: 0; }
+      .title-foot { display: none !important; }
+    </style>
   </head>
   <body class="hud-away">
     <div id="app">

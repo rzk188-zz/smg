@@ -35,9 +35,9 @@ App.registerGame({
       if(await sha256(v) === LOCK_HASH){
         try{ ctx.SFX.select(); }catch(e){}
         el.innerHTML = `<div style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe src="games/loststorm/index.html?v=884" allow="fullscreen"
+          <iframe src="games/loststorm/index.html?v=885" allow="fullscreen"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block"></iframe>
-          <div style="position:absolute;left:8px;bottom:6px;z-index:5;color:rgba(255,255,255,.45);font-size:11px;pointer-events:none">The Lost Storm（MIT）・未公開</div></div>`;
+</div>`;
       } else {
         el.querySelector("#lsPwErr").textContent = "密碼不對喔 🐾";
         try{ ctx.SFX.tap(); }catch(e){}
