@@ -181,7 +181,8 @@ const bindBadge = b => {
   if (!b) return '<span class="tag">👤 綁定未知</span>';
   const ps = b.providers || [];
   const parts = [];
-  if (ps.includes("google")) parts.push(`<span class="tag rank">G 已綁 Google${b.googleEmail ? "・" + esc(b.googleEmail) : ""}</span>`);
+  const gEmail = b.googleEmail || (ps.includes("google") ? b.email : null); // 舊版函式沒回 googleEmail 時用帳號信箱
+  if (ps.includes("google") || gEmail) parts.push(`<span class="tag rank">G 已綁 Google${gEmail ? "・" + esc(gEmail) : ""}</span>`);
   if (ps.includes("email") || (b.email && !b.anon && !ps.includes("google")))
     parts.push(`<span class="tag vip">📧 已綁信箱${b.email ? "・" + esc(b.email) : ""}</span>`);
   if (!parts.length) parts.push('<span class="tag" style="color:#b3543f">👤 未綁定（匿名）</span>');
@@ -841,6 +842,7 @@ async function loadLoststorm() {
 function drawLoststorm(q) {
   const el = $("v-loststorm");
   const list = LS_LIST.filter(x => !q || String(x.bind?.email || "").toLowerCase().includes(q)
+    || String(x.bind?.googleEmail || "").toLowerCase().includes(q)
     || String(x.ladder?.name || "").toLowerCase().includes(q)
     || x.chars.some(c => String(c.name || "").toLowerCase().includes(q)));
   el.innerHTML = `<div class="box"><b>🗡️ 喵喵暗黑錄（帳號跟小窩完全分開）</b>
