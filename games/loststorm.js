@@ -270,6 +270,8 @@ App.registerGame({
             fail(/already registered|already exists/i.test(t) ? "這個信箱註冊過了，直接登入吧" :
               /invalid login/i.test(t) ? "信箱或密碼不對，或還沒點驗證信" :
               /rate limit|too many/i.test(t) ? "寄信太頻繁，等一下再試" :
+              /ls_not_separate/.test(t) ? "暗黑錄專用帳號還沒設定好（負責人設定中），先訪客玩，進度存本機＋小窩喔" :
+              /ls_migrated_verify/.test(t) ? "舊帳號存檔找到囉！去信箱點驗證連結，再回來登入就會自動搬過來 📧" :
               /google_not_enabled/.test(t) ? "Google 登入還沒開啟（負責人設定中），先用信箱或訪客玩喔" :
               "失敗：" + t); }
         }

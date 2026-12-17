@@ -5828,7 +5828,7 @@ const App = (function(){
         catch(e){ bg.disabled=false; const m=String(e.message||e);
           toast(/google_not_enabled/.test(m)?"Google 登入還沒開啟（負責人設定中）"
             :/manual linking|linking is disabled/i.test(m)?"綁定還沒開啟（負責人要在 Supabase 開 Allow manual linking）"
-            :/already|exists|identity/i.test(m)?"這個 Google 已經綁過別的帳號了":"綁定失敗："+m, 6000); } });
+            :/already|exists|identity/i.test(m)?"這個 Google 被暗黑錄舊帳號佔用了：先進暗黑錄用 Google 登入一次自動搬移釋放，再回來綁（小窩與暗黑錄帳號分開、同信箱各綁各的）":"綁定失敗："+m, 9000); } });
       if(B.nestAuthInfo) B.nestAuthInfo().then(info=>{ if(!info) return;
         const el=$("nestMailInfo");
         if(el && bm && info.email && !info.anon && !(info.providers||[]).includes("google")){ el.textContent="已綁定信箱："+info.email+"，換手機用信箱登入就能找回。"; bm.textContent="換綁信箱"; }
@@ -6519,7 +6519,9 @@ const App = (function(){
           : "這個 Google 還沒綁過任何小窩。先用邀請碼或信箱回到原本的小窩，再到「設定 → 換手機」綁定 Google 喔。", true);
         return;
       }
-      if(mem && gErr) setTimeout(()=>toast("Google 綁定沒成功："+gErr, 6000), 1200);
+      if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
+        ? "這個 Google 之前被暗黑錄舊帳號佔用了。小窩跟暗黑錄帳號是分開的：先進暗黑錄用 Google 登入一次（存檔會自動搬到暗黑錄專用帳號並釋放），再回來綁定就好"
+        : "Google 綁定沒成功："+gErr, 9000), 1200);
       if(!mem && store.get("mw_logged_out") && !code){ onboarding("", "已登出。用 Google／信箱登入找回，或用邀請碼加入小窩。"); return; }
       if(!mem && me.name && !code){
         // 有暱稱＝以前進過小窩。查不到人先刷新憑證重試，不要馬上當新玩家丟回選貓畫面

@@ -478,35 +478,108 @@
     B.lsWorldSend = (payload) => { try { if (B._lswch) B._lswch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
     // 喵喵暗黑錄信箱帳號（更新 198）：獨立 Supabase Auth 帳號，跟小窩登入分開存
     // （storageKey 不同），小窩不見遊戲資料還在。存檔/天梯改綁這個帳號。
-    const gsb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: "ls-game-auth", detectSessionInUrl: false },
+    // 暗黑錄身分儲存跟小窩完全分開（2026-12-17 使用者定案：小窩是小窩、暗黑錄是暗黑錄，
+    // 不要合併）。同一個 Supabase 專案裡 Google 身分只能掛一個帳號，遊戲先用 Google
+    // 就會佔用、小窩綁不上（already linked to another user）。解法：暗黑錄帳號/存檔/天梯
+    // 改放第二個 Supabase 專案（config 的 LS_SUPABASE_*），同信箱兩邊各綁各的。
+    const lsSeparate = !!(cfg.LS_SUPABASE_URL && cfg.LS_SUPABASE_ANON_KEY);
+    B.lsSeparate = lsSeparate;
+    const gsb = window.supabase.createClient(
+      lsSeparate ? cfg.LS_SUPABASE_URL : (cfg.API_URL || cfg.SUPABASE_URL),
+      lsSeparate ? cfg.LS_SUPABASE_ANON_KEY : cfg.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true,
+        storageKey: lsSeparate ? "ls-game-auth2" : "ls-game-auth", detectSessionInUrl: false },
     });
+    // 舊遊戲帳號（還在小窩專案裡）搬移：存檔/天梯搬到暗黑錄專案後，
+    // 呼叫 update_199 的 ls_release_old_account 刪掉舊遊戲帳號，
+    // 釋放它佔用的 Google/信箱身分，小窩那邊就能綁同一個 Google。
+    // 護欄在 SQL：是小窩成員的帳號絕不刪（那是小窩帳號本體）。
+    const lsMigrateOld = async () => {
+      if (!lsSeparate || !B.lsUid) return;
+      try {
+        const raw = JSON.parse(LS.get("ls-game-auth") || "null");
+        const os = raw && (raw.access_token ? raw : (raw.currentSession || raw.session));
+        if (!os || !os.access_token || !os.refresh_token) return;
+        const oldUid = os.user && os.user.id;
+        if (!oldUid || oldUid === B.lsUid) return;
+        const flag = "ls_migrated_" + B.lsUid + "_" + oldUid;
+        if (LS.get(flag)) return;
+        const oc = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+        const { data: sd, error: se } = await oc.auth.setSession(
+          { access_token: os.access_token, refresh_token: os.refresh_token });
+        if (se || !sd.session) return;
+        const { data: oldSave } = await oc.from("loststorm_saves")
+          .select("data,updated_at").eq("user_id", oldUid).maybeSingle();
+        if (oldSave) {
+          const { data: cur } = await gsb.from("loststorm_saves")
+            .select("updated_at").eq("user_id", B.lsUid).maybeSingle();
+          if (!cur || new Date(oldSave.updated_at) > new Date(cur.updated_at))
+            await gsb.from("loststorm_saves").upsert(
+              { user_id: B.lsUid, data: oldSave.data, updated_at: oldSave.updated_at },
+              { onConflict: "user_id" });
+        }
+        const { data: oldLad } = await oc.from("loststorm_ladder")
+          .select("name,hero,level,updated_at").eq("user_id", oldUid).maybeSingle();
+        if (oldLad) {
+          const { data: curL } = await gsb.from("loststorm_ladder")
+            .select("level").eq("user_id", B.lsUid).maybeSingle();
+          if (!curL || oldLad.level > curL.level)
+            await gsb.from("loststorm_ladder").upsert(
+              { user_id: B.lsUid, name: oldLad.name, hero: oldLad.hero,
+                level: oldLad.level, updated_at: oldLad.updated_at },
+              { onConflict: "user_id" });
+        }
+        const { error: re } = await oc.rpc("ls_release_old_account");
+        if (re) return; // update_199 還沒跑：下次進遊戲再試，存檔已搬好不會丟
+        LS.set(flag, "1"); LS.set("ls-game-auth", "");
+      } catch (e) {}
+    };
     B.lsUid = null; B.lsEmail = null;
     const lsSetUser = (u) => { B.lsUid = u ? u.id : null; B.lsEmail = u ? (u.email || null) : null; return u; };
     B.lsAuthSession = async () => {
       try { const pend = JSON.parse(LS.get("ls_auth_pending") || "null");
         if (pend && pend.access_token) { LS.set("ls_auth_pending", "");
           const { data, error } = await gsb.auth.setSession(pend);
-          if (!error && data.session) return { user: lsSetUser(data.session.user), recovery: pend.type === "recovery" }; }
+          if (!error && data.session) { lsSetUser(data.session.user); await lsMigrateOld();
+            return { user: data.session.user, recovery: pend.type === "recovery" }; } }
       } catch (e) {}
       const aerr = LS.get("ls_auth_err") || ""; if (aerr) LS.set("ls_auth_err", "");
       try { const { data } = await gsb.auth.getSession();
-        return { user: lsSetUser(data.session ? data.session.user : null), recovery: false, error: aerr || null };
+        lsSetUser(data.session ? data.session.user : null); await lsMigrateOld();
+        return { user: data.session ? data.session.user : null, recovery: false, error: aerr || null };
       } catch (e) { return { user: null, recovery: false, error: aerr || null }; }
     };
     B.lsSignUp = async (email, password) => {
+      if (!lsSeparate) throw new Error("ls_not_separate");
       const { data, error } = await gsb.auth.signUp({ email, password,
         options: { emailRedirectTo: location.origin + location.pathname + "?lsreset=0" } });
       if (error) throw error;
-      if (data.session) lsSetUser(data.session.user);
+      if (data.session) { lsSetUser(data.session.user); await lsMigrateOld(); }
       return { session: !!data.session, user: data.user };
     };
     B.lsSignIn = async (email, password) => {
+      if (!lsSeparate) throw new Error("ls_not_separate");
       const { data, error } = await gsb.auth.signInWithPassword({ email, password });
-      if (error) throw error; lsSetUser(data.user); return data.user;
+      if (!error) { lsSetUser(data.user); await lsMigrateOld(); return data.user; }
+      // 舊信箱帳號還在小窩專案：先登入舊的留憑證，再用同信箱密碼在暗黑錄專案註冊，
+      // 註冊成功就自動搬存檔＋釋放舊帳號（同信箱之後兩邊各綁各的）。
+      try {
+        const oc = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+        const old = await oc.auth.signInWithPassword({ email, password });
+        if (!old.error && old.data.session) {
+          LS.set("ls-game-auth", JSON.stringify(old.data.session));
+          const r = await B.lsSignUp(email, password);
+          if (r.session) return r.user;
+          throw new Error("ls_migrated_verify");
+        }
+      } catch (e) { if (/ls_migrated_verify/.test(String(e.message || e))) throw e; }
+      throw error;
     };
     B.lsSignOut = async () => { try { await gsb.auth.signOut(); } catch (e) {} lsSetUser(null); };
     B.lsResetPassword = async (email) => {
+      if (!lsSeparate) throw new Error("ls_not_separate");
       const { error } = await gsb.auth.resetPasswordForEmail(email,
         { redirectTo: location.origin + location.pathname + "?lsreset=1" });
       if (error) throw error;
@@ -517,8 +590,16 @@
     // 喵喵暗黑錄 Google 註冊／登入：用遊戲帳號 client（gsb）走 OAuth，
     // 存檔/天梯綁這個 Google 帳號，跟小窩登入分開。回跳帶 ?lsgoogle=1，
     // 開機時憑證分流進 ls_auth_pending，不會污染小窩登入。
+    B.lsGoogleEnabled = async () => {
+      if (!lsSeparate) return false;
+      try { const r = await fetch(cfg.LS_SUPABASE_URL + "/auth/v1/settings",
+          { headers: { apikey: cfg.LS_SUPABASE_ANON_KEY }, cache: "no-store" });
+        const j = await r.json(); return !!(j && j.external && j.external.google);
+      } catch (e) { return false; }
+    };
     B.lsGoogleLogin = async () => {
-      if (!(await B.nestGoogleEnabled())) throw new Error("google_not_enabled");
+      if (!lsSeparate) throw new Error("ls_not_separate");
+      if (!(await B.lsGoogleEnabled())) throw new Error("google_not_enabled");
       const { error } = await gsb.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname + "?lsgoogle=1" } });
       if (error) throw error;
@@ -660,7 +741,9 @@
     B.lsAuthSession = async () => ({ user: null, recovery: false });
     B.lsSignUp = B.lsSignIn = async () => { throw new Error("mock"); };
     B.lsSignOut = async () => {}; B.lsResetPassword = B.lsUpdatePassword = async () => {};
-    B.lsGoogleLogin = async () => { throw new Error("google_not_enabled"); };
+    B.lsSeparate = false;
+    B.lsGoogleEnabled = async () => false;
+    B.lsGoogleLogin = async () => { throw new Error("ls_not_separate"); };
     B.nestAuthInfo = async () => ({ email: null, anon: true, providers: [], googleEmail: null });
     B.nestGoogleEnabled = async () => false;
     B.nestGoogleLogin = B.nestBindGoogle = async () => { throw new Error("google_not_enabled"); };

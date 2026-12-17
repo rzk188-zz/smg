@@ -1,0 +1,51 @@
+-- 喵喵暗黑錄專用 Supabase 專案建置（跟小窩完全分開的身分儲存）
+-- 用法：新建第二個 Supabase 專案後，在「那個新專案」的 SQL Editor 整份 Run。
+-- 還要在新專案後台：
+--   Authentication → Providers → Email 開啟、Google 開啟
+--     （Google 用同一個 Google Cloud OAuth 用戶端即可，
+--       但要在 Google Cloud 已授權重新導向 URI 再加一條：
+--       https://<新專案ref>.supabase.co/auth/v1/callback）
+--   Authentication → URL Configuration → Site URL https://meow.haowan.pro
+--     Redirect URLs 加 https://meow.haowan.pro/**
+-- 之後把新專案的 Project URL 與 publishable key 給負責人填進 config.js
+-- 的 LS_SUPABASE_URL / LS_SUPABASE_ANON_KEY（公開值，可以放網站上）。
+
+create table if not exists public.loststorm_ladder (
+  user_id uuid primary key,
+  name text not null default '喵友',
+  hero text,
+  level int not null default 1 check (level between 1 and 999),
+  updated_at timestamptz not null default now()
+);
+alter table public.loststorm_ladder enable row level security;
+drop policy if exists loststorm_ladder_read on public.loststorm_ladder;
+create policy loststorm_ladder_read on public.loststorm_ladder
+  for select to authenticated using (true);
+drop policy if exists loststorm_ladder_insert on public.loststorm_ladder;
+create policy loststorm_ladder_insert on public.loststorm_ladder
+  for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists loststorm_ladder_update on public.loststorm_ladder;
+create policy loststorm_ladder_update on public.loststorm_ladder
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update on public.loststorm_ladder to authenticated;
+grant all on public.loststorm_ladder to service_role;
+
+create table if not exists public.loststorm_saves (
+  user_id uuid primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.loststorm_saves enable row level security;
+drop policy if exists loststorm_saves_read on public.loststorm_saves;
+create policy loststorm_saves_read on public.loststorm_saves
+  for select to authenticated using (user_id = auth.uid());
+drop policy if exists loststorm_saves_insert on public.loststorm_saves;
+create policy loststorm_saves_insert on public.loststorm_saves
+  for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists loststorm_saves_update on public.loststorm_saves;
+create policy loststorm_saves_update on public.loststorm_saves
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update on public.loststorm_saves to authenticated;
+grant all on public.loststorm_saves to service_role;
+
+select '喵喵暗黑錄專用專案建置完成' as result;
