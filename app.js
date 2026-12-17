@@ -6520,7 +6520,7 @@ const App = (function(){
         return;
       }
       if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
-        ? "這個 Google 之前被暗黑錄舊帳號佔用了。小窩跟暗黑錄帳號是分開的：先進暗黑錄用 Google 登入一次（存檔會自動搬到暗黑錄專用帳號並釋放），再回來綁定就好"
+        ? "這個 Google 之前被暗黑錄舊帳號佔用了。小窩跟暗黑錄帳號是分開的：請負責人到後台「小窩與使用者」最下面「被佔用的舊帳號」解除這個 Google，再回來綁定就好"
         : "Google 綁定沒成功："+gErr, 9000), 1200);
       if(!mem && store.get("mw_logged_out") && !code){ onboarding("", "已登出。用 Google／信箱登入找回，或用邀請碼加入小窩。"); return; }
       if(!mem && me.name && !code){

@@ -201,13 +201,16 @@ const unbindBtns = b => {
   if (hasEmail) btns.push('<button class="btn danger" data-unbind="email" style="padding:4px 10px">🔓 解除信箱綁定</button>');
   return btns.join(" ");
 };
-const unbindErr = m => m === "unbind_sql_missing" ? "還沒跑 update_200 SQL（小窩和暗黑錄專案都要跑），跑完再試"
+const unbindErr = m => m === "unbind_sql_missing" ? "還沒跑 update_201 SQL（小窩和暗黑錄專案都要跑），跑完再試"
   : m === "bad_action" ? "後台函式還沒重新部署到有解除綁定的版本，請重新部署 admin 函式"
   : m === "not_bound" ? "這位玩家沒有綁這個，不用解" : m;
 let CN = { mode: "couple", vip: true, allcats: false, code: "", msg: "" }; // 建立小窩表單狀態（列表重畫時保留）
+let ORPHANS = null;
 async function loadUsers() {
   const el = $("v-users"); el.innerHTML = '<div class="box">讀取中…</div>';
-  try { USERS = await api("users"); drawUsers(""); }
+  try { USERS = await api("users"); drawUsers("");
+    try { ORPHANS = await api("orphans"); drawUsers($("uq")?.value || ""); }
+    catch (e) { ORPHANS = "old_fn"; drawUsers($("uq")?.value || ""); } }
   catch (e) { el.innerHTML = `<div class="box err">讀不到：${esc(e.message)}</div>`; }
 }
 function drawUsers(q) {
@@ -253,6 +256,16 @@ function drawUsers(q) {
         ${!n.owner ? `<button class="btn danger" data-del="${n.id}" data-code="${esc(n.code || "")}" style="padding:4px 10px">🗑 刪除小窩</button>` : ""}
         <span class="small" data-nmsg="${n.id}"></span>
       </div></div>`).join("") || '<p class="small">找不到</p>'}
+  </div>
+  <div class="box"><b>🔓 被佔用的舊帳號（不是小窩成員、卻綁著信箱／Google）</b>
+    <p class="small" style="margin:6px 0">暗黑錄舊帳號（還在小窩專案裡）佔用 Google 時會出現在這裡，小窩玩家列表看不到它，所以在玩家身上解綁沒用。在這裡解除後，同一個 Google 就能綁回小窩；暗黑錄存檔已搬到專用專案，不受影響。</p>
+    ${ORPHANS === null ? '<p class="small">讀取中…</p>'
+      : ORPHANS === "old_fn" ? '<p class="small err">後台函式還沒重新部署到有舊帳號列表的版本，請重新部署 admin 函式</p>'
+      : !ORPHANS.length ? '<p class="small ok">沒有被佔用的舊帳號 🎉</p>'
+      : ORPHANS.map(o => `<div class="mem"><span class="nm">${esc(o.bind?.googleEmail || o.bind?.email || "（無信箱）")}</span>
+          ${bindBadge(o.bind)}
+          <span class="meta">${o.lsSave ? "🗡️ 有暗黑錄舊存檔" : ""}${o.lsLadder ? `・天梯 ${esc(o.lsLadder.name || "")} Lv${o.lsLadder.level}` : ""}${o.bind?.lastSignIn ? "・最後登入 " + ago(o.bind.lastSignIn) : ""}</span>
+          ${unbindBtns(o.bind)}<span class="small" data-orphan-msg="${o.uid}"></span></div>`).join("")}
   </div>`;
   $("cn-mode").addEventListener("change", e => { CN.mode = e.target.value; });
   $("cn-vip").addEventListener("change", e => { CN.vip = e.target.checked; });
@@ -274,6 +287,15 @@ function drawUsers(q) {
     catch (e) { $("cn-cmsg").innerHTML = '<span class="err">複製失敗，請手動抄下邀請碼</span>'; }
   });
   $("uq").addEventListener("input", e => drawUsers(e.target.value.trim().toLowerCase()));
+  el.querySelectorAll("[data-orphan-msg]").forEach(span => {
+    span.parentElement.querySelectorAll("[data-unbind]").forEach(b => b.addEventListener("click", async () => {
+      const label = b.dataset.unbind === "google" ? "Google" : "信箱";
+      if (!confirm(`確定解除這個舊帳號的${label}綁定嗎？解除後同一個${label}就能綁回小窩，暗黑錄專用專案的存檔不受影響。`)) return;
+      try { await api("unbind", { uid: span.dataset.orphanMsg, provider: b.dataset.unbind });
+        span.innerHTML = '<span class="ok">已解除，現在回小窩綁定就好</span>'; loadUsers(); }
+      catch (e) { span.innerHTML = '<span class="err">' + esc(unbindErr(e.message)) + "</span>"; }
+    }));
+  });
   el.querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => {
     const box = el.querySelector(`[data-edbox="${b.dataset.ed}"]`);
     if (box.innerHTML) { box.innerHTML = ""; return; }

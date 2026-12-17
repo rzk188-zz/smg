@@ -540,6 +540,25 @@ Deno.serve(async (req) => {
       const r: any = await unbind(supabase, String(body.uid || ""), String(body.provider || ""));
       return json(r.error ? { error: r.error } : r, r.status || 200);
     }
+    if (a === "orphans") { // 非小窩成員卻綁著信箱/Google 的舊帳號（暗黑錄舊帳號佔用 Google 就在這）
+      const { data: mems } = await supabase.from("members").select("user_id");
+      const memberIds = new Set((mems || []).map((m: any) => m.user_id));
+      const auth = await authMap();
+      const { data: saves } = await supabase.from("loststorm_saves").select("user_id,updated_at");
+      const { data: lads } = await supabase.from("loststorm_ladder").select("user_id,name,level");
+      const saveOf = new Map((saves || []).map((r: any) => [r.user_id, r.updated_at]));
+      const ladOf = new Map((lads || []).map((r: any) => [r.user_id, r]));
+      const out: any[] = [];
+      for (const [uid, b] of auth) {
+        if (memberIds.has(uid)) continue;
+        const ps = (b.providers || []).filter((x: string) => x === "google" || x === "email");
+        if (!ps.length && !b.email) continue;
+        out.push({ uid, bind: b, lsSave: saveOf.get(uid) || null,
+          lsLadder: ladOf.get(uid) ? { name: ladOf.get(uid).name, level: ladOf.get(uid).level } : null });
+      }
+      out.sort((x, y) => String(y.bind.lastSignIn || "").localeCompare(String(x.bind.lastSignIn || "")));
+      return json(out);
+    }
     if (a === "set_member") {
       const uid = String(body.uid || "");
       const m = await memberOf(uid);
