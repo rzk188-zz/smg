@@ -15,7 +15,7 @@ const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http:
 App.registerGame({
   id: "loststorm", added: "2026-12-17", solo: true,
   name: "喵喵暗黑錄",
-  desc: "暗黑風刷寶 ARPG，技能樹＋詞綴裝備！",
+  desc: "", // 卡片說明字移除（2026-12-17 使用者要求）
   icon: ICON,
   mount(el, ctx){
     document.body.classList.add("elOn"); // 全屏：上方成員列與聊天浮動鈕隱藏
@@ -276,7 +276,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=943${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=944${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。

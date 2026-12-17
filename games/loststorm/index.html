@@ -412,6 +412,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 連不上就跳「無法連線伺服器，再按一次 Enter」。改成本地驗證（長度/字元原作已查）
   // 後直接存 lost-storm.hero-name 進大廳，名字隨雲端存檔同步，不再連官方伺服器。
   .split("if(Vx(e.store,i),r===null)return E();").join("if(Vx(e.store,i),1)return E();")
+  // 全站同世界真因（2026-12-17 實測）：portal 版 mst(void 0) 因無 serverUrl
+  // 在 Qke 直接 return null，residents/pose hook 整套從未建立，所以永遠看不到
+  // 其他玩家、座標也從未送出。給本站 origin 讓 mst 建立（同天梯 lobby 作法）；
+  // live 沒有官方 token 就不會連 websocket，座標/外觀仍走小窩 Supabase 橋。
+  .split("$e=mst(void 0,{").join("$e=mst(location.origin,{")
   // 全站同世界：露出 residents（遠端玩家渲染）給橋接 script 餵事件；
   // 本地座標 hook（live.update 本來只送官方伺服器，portal 版無伺服器）；
   // 技能 fx 原本只在藏身處產生/合併，改任何區域都產生並合併進特效世界。
