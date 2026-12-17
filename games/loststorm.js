@@ -7,6 +7,7 @@
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+let kbCleanup = null; // 鍵盤轉發清理（unmount 時移除，避免離開遊戲還攔鍵）
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect width="64" height="64" rx="10" fill="#141021"/>
   <path d="M36 6 L18 36 h11 L26 58 L48 26 H36 Z" fill="#ffd166" stroke="#8a5a00" stroke-width="2" stroke-linejoin="round"/>
@@ -34,10 +35,31 @@ App.registerGame({
       const v = el.querySelector("#lsPw").value;
       if(await sha256(v) === LOCK_HASH){
         try{ ctx.SFX.select(); }catch(e){}
-        el.innerHTML = `<div style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe src="games/loststorm/index.html?v=889" allow="fullscreen"
-            style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block"></iframe>
+        el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=890" allow="fullscreen" tabindex="0"
+            style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
+        // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
+        // 1) iframe 載入與點遊戲區時自動把焦點送進 iframe；2) 焦點在外層時把按鍵轉發進 iframe（打字框除外）。
+        const frame = el.querySelector("#lsFrame");
+        const focusGame = () => { try{ frame.focus({preventScroll:true}); frame.contentWindow && frame.contentWindow.focus(); }catch(e){} };
+        frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); });
+        el.querySelector("#lsWrap").addEventListener("pointerdown", focusGame);
+        const fwd = e => {
+          if(!frame.isConnected) return;
+          const t = e.target;
+          if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+          if(e.ctrlKey || e.metaKey) return; // 瀏覽器快捷鍵不攔
+          const w = frame.contentWindow; if(!w) return;
+          const ev = new w.KeyboardEvent(e.type, { key:e.key, code:e.code, keyCode:e.keyCode, which:e.which,
+            altKey:e.altKey, shiftKey:e.shiftKey, repeat:e.repeat, bubbles:true, cancelable:true });
+          (w.document.body || w.document.documentElement).dispatchEvent(ev);
+          if(["Space","Tab","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","F3"].includes(e.code)) e.preventDefault();
+        };
+        document.addEventListener("keydown", fwd, true);
+        document.addEventListener("keyup", fwd, true);
+        if(kbCleanup) kbCleanup();
+        kbCleanup = () => { document.removeEventListener("keydown", fwd, true); document.removeEventListener("keyup", fwd, true); };
       } else {
         el.querySelector("#lsPwErr").textContent = "密碼不對喔 🐾";
         try{ ctx.SFX.tap(); }catch(e){}
@@ -46,6 +68,6 @@ App.registerGame({
     el.querySelector("#lsGo").onclick = go;
     el.querySelector("#lsPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
   },
-  unmount(){ document.body.classList.remove("elOn"); },
+  unmount(){ document.body.classList.remove("elOn"); if(kbCleanup){ kbCleanup(); kbCleanup = null; } },
 });
 })();
