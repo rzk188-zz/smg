@@ -164,6 +164,35 @@
           return Promise.resolve(new Response(JSON.stringify({suggestions:sug}),
             {status:200,headers:{'Content-Type':'application/json'}}));
         }
+        // 天梯點玩家資料面板：攔截 /v1/profile，向父層要專用專案天梯列，
+        // 組回原作 profile 格式（名字/職業/等級/紀錄），不再跳「尚未開放」。
+        var pm=url.match(/\/v1\/profile\?name=([^&]+)/);
+        if(pm){
+          var pname=decodeURIComponent(pm[1]), pid=Math.random().toString(36).slice(2);
+          return new Promise(function(resolve){
+            var done=false;
+            var finish=function(r){
+              if(done)return; done=true; removeEventListener('message',onProf);
+              if(!r){ resolve(new Response(JSON.stringify({error:{code:'no_such_character'}}),
+                {status:404,headers:{'Content-Type':'application/json'}})); return; }
+              resolve(new Response(JSON.stringify({
+                name:String(r.name||pname).slice(0,32), hero:null,
+                level:Math.max(1,+r.level||1), furthest:String(r.hero||'').slice(0,32),
+                online:false,
+                stats:{playedMs:+r.played_ms||0,kills:+r.kills||0,bosses:0,
+                  deaths:+r.deaths||0,bestLevel:Math.max(1,+r.level||1),
+                  biggestHit:0,goldLooted:0,moments:0,quests:0,found:{}},
+                worn:[], build:null}),
+                {status:200,headers:{'Content-Type':'application/json'}}));
+            };
+            var onProf=function(e){ var m=e.data;
+              if(m&&m.ls===1&&m.k==='profileRow'&&m.id===pid)finish(m.row||null); };
+            addEventListener('message',onProf);
+            setTimeout(function(){finish(null);},5000);
+            try{ parent.postMessage({ls:1,k:'profile',id:pid,name:pname},'*'); }
+            catch(e){ finish(null); }
+          });
+        }
         var lm=url.match(/\/v1\/leaderboard(?:\?by=([a-z]+))?/);
         if(lm){
           var by=lm[1]||'level', lid=Math.random().toString(36).slice(2);

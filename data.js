@@ -679,6 +679,11 @@
       }
       if (error) throw error;
     };
+    B.lsProfile = async (name) => {
+      const { data, error } = await lsClient().from("loststorm_ladder")
+        .select("*").eq("name", name).maybeSingle();
+      if (error) throw error; return data || null;
+    };
     B.lsLadderTop = async (by) => {
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
@@ -742,6 +747,7 @@
     B.lsWorldSend = () => {};
     B.lsLadderUp = async () => {};
     B.lsLadderTop = async () => [];
+    B.lsProfile = async () => null;
     B.lsSaveGet = async () => null;
     B.lsSaveGetOld = async () => null;
     B.lsSavePut = async () => {};

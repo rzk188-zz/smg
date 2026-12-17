@@ -190,7 +190,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=930${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=931${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -244,6 +244,16 @@ App.registerGame({
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
+          else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
+            const reply = row => { try { frame.contentWindow.postMessage(
+              { ls:1, k:"profileRow", id:m.id, row }, "*"); } catch(e){} };
+            const B = ctx.backend;
+            if(B && B.lsProfile) B.lsProfile(m.name).then(reply).catch(() => reply(null));
+            else if(B && B.lsLadderTop) B.lsLadderTop("level")
+              .then(rows => reply(rows.find(r => r.name === m.name) || null))
+              .catch(() => reply(null));
+            else reply(null);
+          }
           else if(m.k === "ladder"){ // 原作天梯 UI 要資料：回 Supabase 天梯表
             const reply = rows => { try { frame.contentWindow.postMessage(
               { ls:1, k:"ladderRows", id:m.id, rows }, "*"); } catch(e){} };
