@@ -141,7 +141,7 @@ function starMark(rows){
 const PJ_CAP = [
 "...........OOO.........",
 ".........OOJJJOO.......",
-"....O...OJJJIJJJO......",
+"........OJJJIJJJO......",
 "...OPO.OJJJJJJJJJO.....",
 "...OPPOJJJJJJJJIJJO....",
 "..OYYYOIIIIIIIIIIIOJO..",
@@ -617,15 +617,15 @@ const HATS = {
     "..OOO......OOO..",".OWEWO....OWEWO.",".OWWWO....OWWWO.","..OGGOOOOOOGGO..",".OGGGGGGGGGGGGO.","OGgGGGGGGGGGGgGO","OGGGWGGGGGGWGGGO",".OOOOOOOOOOOOOO."] },
   straw:  { name:"草帽", w:16, pal:{O:'#6b4f2a',Y:'#f2d98c',y:'#dcbd66',P:'#ff8fab'}, rows:[
     "....OOOOOOOO....","...OYYYYYYYYO...","..OYYYYYYYYYYO..","..OPPPPPPPPPPO..",".OOOOOOOOOOOOOO.","OYyYYYYYYYYYYyYO",".OOOOOOOOOOOOOO."] },
-  pjcap:  { name:"睡帽", price:100, w:20, dx:1, dy:1.5, pal:{O:'#5a4a63',J:'#a9c6f2',I:'#ffffff',Q:'#ffe27a'}, rows:[
+  pjcap:  { name:"睡帽", price:100, w:22, dx:-1, dy:3.8, pal:{O:'#5a4a63',J:'#a9c6f2',I:'#ffffff',Q:'#ffe27a'}, rows:[
     "...........OOO.........",
     ".........OOJJJOO.......",
-    "....O...OJJJIJJJO......",
-    "...OQO.OJJJJJJJJJO.....",
-    "...OQQOJJJJJJJJIJJO....",
-    "..OQQQOIIIIIIIIIIIOJO..",
-    ".OQQQOIIIIIIIIIIIIIOJO.",
-    ".OQQQQOOOOOOOOOOOOOOJO.",
+    "........OJJJIJJJO......",
+    ".......OJJJJJJJJJO.....",
+    "......OJJJJJJJJJIJJO....",
+    "......OIIIIIIIIIIIOJO..",
+    ".....OIIIIIIIIIIIIIOJO.",
+    ".....OOOOOOOOOOOOOOOJO.",
     "....................OO.",
     "...................OQQO",
     "...................OQIO",
