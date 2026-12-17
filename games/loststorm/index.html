@@ -210,12 +210,15 @@
               if(!rows){ resolve(new Response('{}',{status:503,headers:{'Content-Type':'application/json'}})); return; }
               var key={level:'level',damage:'damage',life:'life',played:'played_ms',kills:'kills',deaths:'deaths'}[by]||'level';
               rows=rows.slice().sort(function(a,b){return (+b[key]||0)-(+a[key]||0)||(+b.level||0)-(+a.level||0);});
-              var top=rows.map(function(r,i){return {rank:i+1,
+              var top=rows.slice(0,10).map(function(r,i){return {rank:i+1,
                 name:String(r.name||'喵友').slice(0,32),level:r.level||1,
                 damage:+r.damage||0,life:+r.life||0,playedMs:+r.played_ms||0,kills:+r.kills||0,deaths:+r.deaths||0,
                 furthest:String((r.look&&r.look.zone)||'').slice(0,32),online:false,account:null};});
               var mine=null;
-              rows.forEach(function(r,i){ if(r.mine)mine=Object.assign({},top[i],{chosen:true}); });
+              rows.forEach(function(r,i){ if(r.mine)mine=Object.assign({},top[i]||{rank:r.rank||i+1,
+                name:String(r.name||'喵友').slice(0,32),level:r.level||1,damage:+r.damage||0,life:+r.life||0,
+                playedMs:+r.played_ms||0,kills:+r.kills||0,deaths:+r.deaths||0,furthest:'',online:false,account:null},
+                {rank:r.rank||i+1,chosen:true}); });
               resolve(new Response(JSON.stringify({by:by,top:top,you:mine,
                 online:0,characters:rows.length,levelUps:[],present:null}),
                 {status:200,headers:{'Content-Type':'application/json'}}));

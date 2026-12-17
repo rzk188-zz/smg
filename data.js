@@ -705,11 +705,38 @@
       // update_202 未跑時退回基本欄位＋等級排序，look 未跑也不影響列表。
       let r = await lsClient().from("loststorm_ladder")
         .select("user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at")
-        .order(col, { ascending: false }).order("level", { ascending: false }).limit(100);
+        .order(col, { ascending: false }).order("level", { ascending: false }).limit(10);
       if (r.error) r = await lsClient().from("loststorm_ladder")
         .select("user_id,name,hero,level,updated_at")
-        .order("level", { ascending: false }).limit(100);
+        .order("level", { ascending: false }).limit(10);
       if (r.error) throw r.error; return r.data || [];
+    };
+    // 自己名次：沒進前 10 也要顯示第幾名（算比自己高的人數＋1）
+    B.lsLadderMine = async (by) => {
+      const col = { level: "level", damage: "damage", life: "life",
+        played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
+      const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
+        "user_id,name,hero,level,updated_at"];
+      let me = null, base = false;
+      for (const cols of tiers) {
+        const r = await lsClient().from("loststorm_ladder").select(cols)
+          .eq("user_id", lsWho()).maybeSingle();
+        if (!r.error) { me = r.data; base = cols.indexOf("damage") < 0; break; }
+      }
+      if (!me) return null;
+      const useCol = base ? "level" : col;
+      let q = lsClient().from("loststorm_ladder")
+        .select("user_id", { count: "exact", head: true }).gt(useCol, +me[useCol] || 0);
+      let { count, error } = await q;
+      if (error) return Object.assign({}, me, { rank: null });
+      let rank = (count || 0) + 1;
+      if (useCol !== "level") { // 同分再比等級
+        const t = await lsClient().from("loststorm_ladder")
+          .select("user_id", { count: "exact", head: true })
+          .eq(useCol, +me[useCol] || 0).gt("level", +me.level || 0);
+        if (!t.error) rank += t.count || 0;
+      }
+      return Object.assign({}, me, { rank });
     };
     // 喵喵暗黑錄雲端存檔（更新 197/198）：綁信箱帳號，每人一列
     B.lsSaveGet = async () => {
@@ -765,6 +792,7 @@
     B.lsWorldSend = () => {};
     B.lsLadderUp = async () => {};
     B.lsLadderTop = async () => [];
+    B.lsLadderMine = async () => null;
     B.lsProfile = async () => null;
     B.lsSaveGet = async () => null;
     B.lsSaveGetOld = async () => null;
