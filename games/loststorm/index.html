@@ -167,6 +167,15 @@
     (function(){
       var origFetch=window.fetch.bind(window);
       var cache={};
+      // 天梯在線綠點（2026-12-18）：原作 dot.on = row.online，之前寫死 false
+      // 所以只有自己那列亮。父層每秒推送在線角色名（presence 心跳＋pose），
+      // 這裡存起來，天梯/資料面板組列時照名單給 online:true。
+      window.__lsOnlineNames={};
+      addEventListener('message',function(e){ var m=e.data;
+        if(m&&m.ls===1&&m.k==='onlineNames'&&Array.isArray(m.names)){
+          var d={}; m.names.forEach(function(n){ if(n)d[String(n)]=1; });
+          window.__lsOnlineNames=d; } });
+      function lsOnline(name){ return !!(name&&window.__lsOnlineNames[String(name)]); }
       function decode(b64){
         var bin=atob(b64.replace(/\s/g,'')), buf=new ArrayBuffer(bin.length), u=new Uint8Array(buf);
         for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -241,7 +250,7 @@
                 name:String(r.name||pname).slice(0,32),
                 hero:['man','woman','wight_man','wight_woman'].indexOf(lk.hero||r.hero)>=0?(lk.hero||r.hero):null,
                 level:Math.max(1,+r.level||1), furthest:String(lk.zone||'藏身處').slice(0,32),
-                online:false,
+                online:lsOnline(pname)||pname===lsMyName(),
                 stats:{playedMs:+r.played_ms||0,kills:+r.kills||0,bosses:+ls.bosses||0,
                   deaths:+r.deaths||0,bestLevel:Math.max(1,+r.level||1),
                   biggestHit:+ls.biggestHit||0,goldLooted:+ls.goldLooted||0,
@@ -277,14 +286,16 @@
               var top=rows.slice(0,10).map(function(r,i){return {rank:i+1,
                 name:String(r.name||'喵友').slice(0,32),level:r.level||1,
                 damage:Math.round(+r.damage||0),life:Math.round(+r.life||0),playedMs:Math.round(+r.played_ms||0),kills:Math.round(+r.kills||0),deaths:Math.round(+r.deaths||0),
-                furthest:String((r.look&&r.look.zone)||'藏身處').slice(0,32),online:false,account:null};});
+                furthest:String((r.look&&r.look.zone)||'藏身處').slice(0,32),
+                online:lsOnline(r.name)||r.name===lsMyName(),account:null};});
               var mine=null;
               rows.forEach(function(r,i){ if(r.mine)mine=Object.assign({},top[i]||{rank:r.rank||i+1,
                 name:String(r.name||'喵友').slice(0,32),level:r.level||1,damage:Math.round(+r.damage||0),life:Math.round(+r.life||0),
-                playedMs:Math.round(+r.played_ms||0),kills:Math.round(+r.kills||0),deaths:Math.round(+r.deaths||0),furthest:'藏身處',online:false,account:null},
-                {rank:r.rank||i+1,chosen:true}); });
+                playedMs:Math.round(+r.played_ms||0),kills:Math.round(+r.kills||0),deaths:Math.round(+r.deaths||0),furthest:'藏身處',online:true,account:null},
+                {rank:r.rank||i+1,chosen:true,online:true}); });
               resolve(new Response(JSON.stringify({by:by,top:top,you:mine,
-                online:0,characters:rows.length,levelUps:[],present:null}),
+                online:Math.max(1,Object.keys(window.__lsOnlineNames||{}).length),
+                characters:rows.length,levelUps:[],present:null}),
                 {status:200,headers:{'Content-Type':'application/json'}}));
             };
             var onRows=function(e){ var m=e.data;

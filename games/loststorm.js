@@ -347,7 +347,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=974${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=975${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -433,6 +433,14 @@ App.registerGame({
 
         let myPose = null, mountSent = false;
         const online = new Map(); // sid -> {sid,from,name,zone,x,z,level,hp,maxhp,mount,at}
+        // 天梯在線綠點（2026-12-18）：presence 心跳讓大廳/標題玩家也算在線
+        // （pose 只有進世界才有）；名單每秒推給 iframe 天梯組列用。
+        const presence = new Map(); // sid -> {name,at}
+        const pushOnlineNames = () => { const now = Date.now(), names = new Set();
+          if(myName()) names.add(myName());
+          for(const p of presence.values()) if(now - p.at < 25000 && p.name) names.add(p.name);
+          for(const p of online.values()) if(now - p.at < 25000 && p.name) names.add(p.name);
+          postFrame({ k:"onlineNames", names:[...names] }); };
         // H 坐騎狀態
         let mountState = lsGet("meow-ls-mount", { id:"wolf", on:false });
         if(!MOUNTS.some(m => m.id === mountState.id)) mountState = { id:"wolf", on:false };
@@ -624,11 +632,18 @@ App.registerGame({
             case "pose": online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
               name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
               hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, at:Date.now() });
+              presence.set(p.sid || p.from, { name:p.name || "喵友", at:Date.now() });
               scheduleRender(); return false; // pose 照舊轉發 iframe
-            case "hello": if(party && party.leaderSid === sid) partyBroadcast();
+            case "presence": presence.set(p.sid || p.from,
+              { name:p.name || "喵友", at:Date.now() }); return true;
+            case "hello": presence.set(p.sid || p.from,
+                { name:p.name || "喵友", at:Date.now() });
+              sendBc({ g:"ls", k:"presence" }); // 回報自己在線，讓新人天梯亮綠點
+              if(party && party.leaderSid === sid) partyBroadcast();
               if(myRoom && myRoom.hostSid === sid) roomBroadcast();
               bossBroadcast(true); return false;
-            case "bye": online.delete(p.sid || p.from); scheduleRender(); return false;
+            case "bye": online.delete(p.sid || p.from);
+              presence.delete(p.sid || p.from); scheduleRender(); return false;
             case "fx": return false;
             case "partyInvite": if(targeted) return true;
               pendingInvite = { partyId:p.partyId, leaderSid:p.sid, leaderName:p.name, at:Date.now() };
@@ -920,7 +935,8 @@ App.registerGame({
         const onSocKey = e => { if(e.key !== "Enter") return;
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
-        const onFrameLoadMount = () => { if(mountState.on){ mountSent = true; sendMount(); } };
+        const onFrameLoadMount = () => { if(mountState.on){ mountSent = true; sendMount(); }
+          pushOnlineNames(); };
         function socialInit(wrap){
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
           inviteBar = document.createElement("div");
@@ -950,9 +966,13 @@ App.registerGame({
           renderInviteBar(); updateBadge();
           pullOfflineMsgs();
           let tickN = 0;
+          sendBc({ g:"ls", k:"presence" }); pushOnlineNames();
           socTick = setInterval(() => { tickN++;
             const now = Date.now();
             for(const [k, p] of online) if(now - p.at > 20000) online.delete(k);
+            for(const [k, p] of presence) if(now - p.at > 25000) presence.delete(k);
+            if(tickN % 5 === 0) sendBc({ g:"ls", k:"presence" });
+            pushOnlineNames(); // 天梯綠點名單（iframe 開天梯當下就有）
             for(const [k, r] of rooms) if(now - r.at > 35000 && !(myRoom && myRoom.id === k)) rooms.delete(k);
             if(pendingInvite && now - pendingInvite.at > 30000){
               pendingInvite = null; updateBadge(); renderInviteBar(); }
