@@ -1569,8 +1569,8 @@ setInterval(function(){if(Date.now()<resurrectUntil)resurrectHeld();},200);
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.focus();},50);});
 window.addEventListener('load',function(){window.focus();});
 var fakeLand=false, realW=0, realH=0;
-function sync(){b.textContent=(document.fullscreenElement||fakeLand)?'✕':'⛶';var h=document.querySelector('#ls-fs-hud .menu-key');if(h)h.textContent=b.textContent;var h2=document.getElementById('ls-fs-tc');if(h2)h2.textContent=b.textContent;}
-document.addEventListener('fullscreenchange',sync);
+function sync(){b.textContent=(document.fullscreenElement||document.webkitFullscreenElement||fakeLand)?'✕':'⛶';var h=document.querySelector('#ls-fs-hud .menu-key');if(h)h.textContent=b.textContent;var h2=document.getElementById('ls-fs-tc');if(h2)h2.textContent=b.textContent;}
+document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
 // 假橫向（iOS）：#app 旋轉 90° 後，視覺座標 (vx,vy) 對應遊戲座標 (vy, W-vx)，
 // 在 capture 階段改寫 clientX/clientY，遊戲邏輯（搖桿/點擊移動/按鈕）不用改。
 // innerWidth/innerHeight 一併對調，搖桿判定與標籤定位才會用橫向尺寸。
@@ -1658,21 +1658,37 @@ window.addEventListener('resize',function(){
 if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){
   if(fakeLand){measure();setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);}
 });
-b.addEventListener('click',function(){b.blur();
+// 遊戲內全螢幕修復（2026-12-18）：原本手機圖示列點了再用 b.click() 轉呼叫，
+ // 合成 click 不算使用者手勢，requestFullscreen 被拒／同步丟錯時又直接 return，
+ // 假橫向永遠不啟動。改：所有全螢幕鈕直達 toggleFs（pointerup+click 去重），
+ // 觸控直向直接假橫向（iPhone 無元素全螢幕），其餘走真全螢幕、任何失敗都 fallback。
+var fsLast=0;
+function toggleFs(){
+  var now=Date.now(); if(now-fsLast<600)return; fsLast=now;
+  b.blur();
   if(fakeLand){setFakeLand(false);return;}
-  if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();return;}
+  var fsEl=document.fullscreenElement||document.webkitFullscreenElement;
+  if(fsEl){(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);return;}
   var portrait=window.matchMedia('(orientation: portrait)').matches;
+  var touch=document.body.classList.contains('touch')||('ontouchstart' in window);
+  if(portrait&&touch){setFakeLand(true);return;}
   var el=document.documentElement;
   var lockLand=function(){try{var lp=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(lp&&lp.catch)lp.catch(function(){});}catch(e){}};
-  if(el.requestFullscreen){
+  var req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(req){
     var p;
-    try{p=el.requestFullscreen();}catch(e){p=null;}
+    try{p=req.call(el);}catch(e){p=null;}
     if(p&&p.then){p.then(lockLand).catch(function(){if(portrait)setFakeLand(true);});return;}
-    lockLand();return;
+    // 同步回傳（Safari webkit 版）：稍等確認真的進了全螢幕，沒進就假橫向
+    lockLand();
+    setTimeout(function(){if(!(document.fullscreenElement||document.webkitFullscreenElement)&&portrait)setFakeLand(true);},350);
+    return;
   }
-  // iPhone Safari：沒有元素全螢幕 API，直向就假橫向旋轉填滿
   if(portrait)setFakeLand(true);
-});
+}
+window.__lsToggleFs=toggleFs;
+b.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();toggleFs();});
+b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
 
 // 選單邀請好友移除：邀請連結連到原作者網站，小窩版不能用；
 // 暫停選單與社群提示的「邀請好友」按鈕一律移除，選單卡片高度扣回一列。
@@ -1828,7 +1844,8 @@ b.addEventListener('click',function(){b.blur();
       tfs.type='button'; tfs.id='ls-fs-tc'; tfs.className='tc-menu-btn';
       tfs.setAttribute('aria-label','全螢幕'); tfs.title='全螢幕'; tfs.textContent=b.textContent;
       tfs.addEventListener('mousedown',function(e){e.preventDefault();});
-      tfs.addEventListener('click',function(){tfs.blur();b.click();});
+      tfs.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();tfs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
+      tfs.addEventListener('click',function(e){e.preventDefault();tfs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
       tc.appendChild(tfs);
     }
     var row=document.querySelector('.hud-row');
@@ -1841,7 +1858,8 @@ b.addEventListener('click',function(){b.blur();
       fs.setAttribute('aria-label','全螢幕'); fs.title='全螢幕';
       fs.innerHTML='<span class="menu-name">全螢幕</span><span class="menu-key">'+b.textContent+'</span>';
       fs.addEventListener('mousedown',function(e){e.preventDefault();});
-      fs.addEventListener('click',function(){fs.blur();b.click();});
+      fs.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();fs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
+      fs.addEventListener('click',function(e){e.preventDefault();fs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
       row.appendChild(fs);
     }
     if(!document.body.classList.contains('touch')&&!row.querySelector('#ls-settings')){
