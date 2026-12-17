@@ -67,7 +67,7 @@ App.registerGame({
         // 800ms 內共用同一份快取（force 上傳時 bypass 拿最新）。
         let saveCache = null, saveCacheAt = 0;
         const collectSave = (fresh) => {
-          if(!fresh && saveCache && Date.now() - saveCacheAt < 800) return saveCache;
+          if(!fresh && saveCache && Date.now() - saveCacheAt < 2000) return saveCache; // 卡頓修復：少掃 localStorage 大存檔
           const o = {};
           try { for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i);
             if(k && !saveSkip(k) && (k.startsWith("the-lost-storm.") || k === "lost-storm.hero-name"))
@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=987${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=988${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -410,7 +410,7 @@ App.registerGame({
         let lastLadderUpAt = 0, lastLadderUpLv = 0;
         const ladderUp = (level, hero, stats) => { if(!level || level < 1) return;
           const now = Date.now();
-          if(level === lastLadderUpLv && now - lastLadderUpAt < 4000) return;
+          if(level === lastLadderUpLv && now - lastLadderUpAt < 8000) return; // 卡頓修復：天梯解析大存檔，8 秒一次夠
           lastLadderUpAt = now; lastLadderUpLv = level;
           syncLadder(collectSave(), level, hero, stats); };
         // ===== 社交外層（ABHKLO）：組隊/世界BOSS/坐騎/好友私聊傳送/副本房/喵影深淵入口 =====
@@ -437,11 +437,15 @@ App.registerGame({
         // 天梯在線綠點（2026-12-18）：presence 心跳讓大廳/標題玩家也算在線
         // （pose 只有進世界才有）；名單每秒推給 iframe 天梯組列用。
         const presence = new Map(); // sid -> {name,at}
+        let lastOnlineKey = "";
         const pushOnlineNames = () => { const now = Date.now(), names = new Set();
           if(myName()) names.add(myName());
           for(const p of presence.values()) if(now - p.at < 25000 && p.name) names.add(p.name);
           for(const p of online.values()) if(now - p.at < 25000 && p.name) names.add(p.name);
-          postFrame({ k:"onlineNames", names:[...names] }); };
+          const arr = [...names].sort(), key = arr.join("\n");
+          if(key === lastOnlineKey) return; // 卡頓修復：名單沒變不每秒 postMessage
+          lastOnlineKey = key;
+          postFrame({ k:"onlineNames", names:arr }); };
         // H 坐騎狀態
         let mountState = lsGet("meow-ls-mount", { id:"wolf", on:false });
         if(!MOUNTS.some(m => m.id === mountState.id)) mountState = { id:"wolf", on:false };

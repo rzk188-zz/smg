@@ -643,7 +643,7 @@
       // 上馬卡頓修順（2026-12-18）：進遊戲閒置時依序預載三隻坐騎
       // （下載+解析+預建骨骼/mixer），縮到看不見掛玩家身上暖 shader，
       // 上馬直接從池子拿成品，不再當下載模型/編譯造成卡頓；下馬回池重用。
-      var hqPool={};
+      var hqPool={},anyRemoteMount=false;
       function hqWarm(kind,g){
         try{
           var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
@@ -687,11 +687,11 @@
                   hqWarm(kind,hqPool[kind]);
                 }
               }catch(e){}
-              setTimeout(step,450);
+              setTimeout(step,15000); // 卡頓修復：其餘坐騎閒置慢預載，不跟遊戲搶頻寬/CPU
             });
           },{timeout:4000});
         }
-        setTimeout(step,1200);
+        setTimeout(step,4000); // 卡頓修復：進遊戲先讓場景載完再預載坐騎
       })();
       function mountKindFor(rig,state){
         try{
@@ -707,6 +707,11 @@
       window.__lsMountSync=function(rig,state,dt){
         try{
           if(!rig||!rig.root||!window.__lsGroup)return;
+          // 卡頓修復 fast-path：沒人騎乘時每幀直接跳過（不掃 remote、不寫 model 位置）
+          if(!window.__lsMount&&!anyRemoteMount&&!rig.__lsMountGroup){
+            if(rig.__lsMountLift>0.001){ rig.__lsMountLift=0;
+              if(rig.model){rig.model.position.y=0;rig.model.position.z=0;} }
+            rig.__lsMounted=false; return; }
           var kind=(state.deadTime>0||state.flightTime!==undefined)?null
             :mountKindFor(rig,state);
           rig.__lsMounted=!!kind; // 給 locomotion patch：騎乘時不播跑步、坐姿優先
@@ -969,8 +974,14 @@
           content.zones.set('meow_abyss',zone);
         }catch(e){ /* 注入失敗不能擋世界建立，父層傳送會回傳失敗 */ }
       };
+      var lastPoseFull=0,lastPoseAct='';
       window.__lsPose=function(v,world){
         if(!v)return; myX=v.x; myZ=v.z;
+        // 卡頓修復：pose 每幀呼叫，完整處理（表情/vignette/組 key）節流 50ms；
+        // 切區/表情變化立刻處理，座標送出仍 100ms 節流不變。
+        var _pn=performance.now(),_ak=(v.act||'')+'@'+(v.actAt||0);
+        if(_pn-lastPoseFull<50&&v.zone===curZone&&_ak===lastPoseAct)return;
+        lastPoseFull=_pn; lastPoseAct=_ak;
         // 騎乘姿勢：沒做表情時蹲姿 hold（腿彎踩鐙）；做表情先播表情
         applyLocalEmote(v.act?{id:v.act,at:v.actAt||0}
           :(window.__lsMount?{id:'sit',at:1}:null));
@@ -1031,6 +1042,7 @@
           var prev=remote[rid];
           if(m.mount&&!m.act){ m.act='sit'; m.actAt=1; } // 遠端騎乘蹲姿
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
+          if(m.mount)anyRemoteMount=true;
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
           if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.mount!==m.mount||remote[rid].applied!==curZone)
@@ -1043,11 +1055,13 @@
           window.__lsB.handle({type:'fx',at:performance.now(),
             frame:{from:rid,at:performance.now(),fx:m.fx}}); }
         else if(m.k==='bye'){ delete remote[rid];
+          anyRemoteMount=Object.keys(remote).some(function(k){return remote[k].mount;});
           if(window.__lsB)window.__lsB.handle({type:'left',id:rid}); }
         else if(m.k==='hello'){ lastSent=0; lastKey=''; }
       });
       setInterval(function(){
         var now=Date.now();
+        anyRemoteMount=Object.keys(remote).some(function(k){return remote[k].mount;});
         for(var id in remote){
           if(now-remote[id].at>20000){ delete remote[id]; // 背景分頁 pose 會被節流，20 秒沒訊息才算離開
             if(window.__lsB)window.__lsB.handle({type:'left',id:id}); }
@@ -1637,7 +1651,12 @@ b.addEventListener('click',function(){b.blur();
       }
     });
   }
-  new MutationObserver(sweep).observe(document.documentElement,{childList:true,subtree:true});
+  // 卡頓修復：只在新增節點可能含邀請按鈕時才掃，不跟 HUD 每幀 DOM 更新搶主執行緒
+  new MutationObserver(function(muts){
+    for(var i=0;i<muts.length;i++){ var an=muts[i].addedNodes;
+      for(var j=0;j<an.length;j++){ var nd=an[j];
+        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('pause-btn')||nd.classList.contains('community-nudge-btn'))||nd.querySelector&&nd.querySelector('.pause-btn,.community-nudge-btn'))){ sweep(); return; } } }
+  }).observe(document.documentElement,{childList:true,subtree:true});
   sweep();
 })();
 
@@ -1662,7 +1681,11 @@ b.addEventListener('click',function(){b.blur();
       lad.appendChild(x);
     }
   }
-  new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(function(muts){
+    for(var i=0;i<muts.length;i++){ var an=muts[i].addedNodes;
+      for(var j=0;j<an.length;j++){ var nd=an[j];
+        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('lobby-dock')||nd.classList.contains('lobby-ladder'))||nd.querySelector&&nd.querySelector('.lobby-dock,.lobby-ladder'))){ ensure(); return; } } }
+  }).observe(document.documentElement,{childList:true,subtree:true});
   ensure();
 })();
 // 遊戲內介面按鍵：社交👥＋全螢幕⛶ 做進 HUD 選單列（與揹包/角色/技能同列），
@@ -1783,7 +1806,12 @@ b.addEventListener('click',function(){b.blur();
     }
     paintBadge();
   }
-  new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(function(muts){
+    for(var i=0;i<muts.length;i++){
+      var lists=[muts[i].addedNodes,muts[i].removedNodes];
+      for(var L=0;L<2;L++)for(var j=0;j<lists[L].length;j++){ var nd=lists[L][j];
+        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('hud-row')||nd.classList.contains('lobby-dock'))||nd.querySelector&&nd.querySelector('.hud-row,.lobby-dock'))){ ensure(); return; } } }
+  }).observe(document.documentElement,{childList:true,subtree:true});
   ensure();
 })();
 })();
