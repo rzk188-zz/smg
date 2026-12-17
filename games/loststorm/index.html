@@ -978,6 +978,15 @@ await import(URL.createObjectURL(new Blob([parts.join('')
          捲不到，假橫向右欄也可能被裁。加「天梯」按鈕，點開變 overlay 面板可捲。 */
       .ls-ladder-btn { display: none; }
       .ls-ladder-close { display: none; }
+      /* 社交／全螢幕做進遊戲內介面：HUD 選單列與大廳 dock，不在右上浮動重疊 */
+      .ls-social-btn { display: inline-flex; align-items: center; gap: 6px; position: relative;
+        min-height: 40px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
+        border: 1px solid rgba(168,140,255,.55); background: rgba(10,14,22,.78);
+        color: #d9ccff; font-size: 15px; }
+      #ls-social, #ls-fs-hud { position: relative; }
+      .ls-social-badge { position: absolute; right: -3px; top: -5px; z-index: 2;
+        background: #e5484d; color: #fff; border-radius: 999px; padding: 0 6px;
+        font-size: 11px; line-height: 17px; display: none; pointer-events: none; }
       @media (max-width: 860px) and (orientation: portrait) {
         body:not(.ls-land) .ls-ladder-btn { display: inline-flex; align-items: center; gap: 6px;
           min-height: 40px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
@@ -1129,7 +1138,7 @@ setInterval(function(){if(Date.now()<resurrectUntil)resurrectHeld();},200);
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.focus();},50);});
 window.addEventListener('load',function(){window.focus();});
 var fakeLand=false, realW=0, realH=0;
-function sync(){b.textContent=(document.fullscreenElement||fakeLand)?'✕':'⛶';}
+function sync(){b.textContent=(document.fullscreenElement||fakeLand)?'✕':'⛶';var h=document.querySelector('#ls-fs-hud .menu-key');if(h)h.textContent=b.textContent;}
 document.addEventListener('fullscreenchange',sync);
 // 假橫向（iOS）：#app 旋轉 90° 後，視覺座標 (vx,vy) 對應遊戲座標 (vy, W-vx)，
 // 在 capture 階段改寫 clientX/clientY，遊戲邏輯（搖桿/點擊移動/按鈕）不用改。
@@ -1278,28 +1287,68 @@ b.addEventListener('click',function(){b.blur();
   new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
   ensure();
 })();
-// 桌機底部補設定按鈕：原作底部只有揹包／角色／技能／技能樹／地圖／音效，
-// 設定要按 Esc 才開（暫停選單）。補一顆「設定 Esc」按鈕（點按送 Esc 開選單）；
-// 揹包等標籤由上方 CSS 強制顯示，音效／回報鈕由上方 CSS 隱藏。手機觸控版不加。
+// 遊戲內介面按鍵：社交👥＋全螢幕⛶ 做進 HUD 選單列（與揹包/角色/技能同列），
+// 大廳 dock 也放社交；右上不再放浮動按鍵，避免社交與全螢幕重疊。
+// 標題畫面沒有 HUD 時才顯示右上全螢幕。桌機另補設定 Esc（手機觸控版不加）。
 (function(){
-  function ensure(){
-    if(document.body.classList.contains('touch'))return;
-    var row=document.querySelector('.hud-row');
-    if(!row)return;
-    if(row.querySelector('#ls-settings'))return;
-    var btn=document.createElement('button');
-    btn.type='button';btn.id='ls-settings';btn.className='hud-menu-btn';
-    btn.setAttribute('aria-label','設定');
-    btn.innerHTML='<span class="menu-name">設定</span><span class="menu-key">Esc</span>';
-    btn.addEventListener('mousedown',function(e){e.preventDefault();});
-    btn.addEventListener('click',function(){
-      btn.blur();
-      ['keydown','keyup'].forEach(function(type){
-        document.body.dispatchEvent(new KeyboardEvent(type,{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
-      });
+  var badgeN=0;
+  function paintBadge(){
+    document.querySelectorAll('.ls-social-badge').forEach(function(el){
+      el.style.display=badgeN?'':'none';
+      el.textContent=badgeN>9?'9+':String(badgeN);
     });
-    var wrap=row.querySelector('.hud-volume-wrap');
-    if(wrap)row.insertBefore(btn,wrap);else row.appendChild(btn);
+  }
+  addEventListener('message',function(e){ var m=e.data;
+    if(m&&m.ls===1&&m.k==='socialBadge'){ badgeN=m.n||0; paintBadge(); } });
+  function toggleSocial(){
+    try{ parent.postMessage({ls:1,k:'socialToggle'},'*'); }catch(e){}
+  }
+  function makeSocial(cls){
+    var btn=document.createElement('button');
+    btn.type='button'; btn.className=cls; btn.title='組隊／好友／副本／世界BOSS／坐騎';
+    btn.setAttribute('aria-label','社交');
+    if(cls==='hud-menu-btn'){
+      btn.id='ls-social';
+      btn.innerHTML='<span class="menu-name">社交</span><span class="menu-key">👥</span><span class="ls-social-badge"></span>';
+    }else{
+      btn.innerHTML='👥 社交<span class="ls-social-badge"></span>';
+    }
+    btn.addEventListener('mousedown',function(e){e.preventDefault();});
+    btn.addEventListener('click',function(){btn.blur();toggleSocial();});
+    return btn;
+  }
+  function ensure(){
+    var dock=document.querySelector('.lobby-dock');
+    if(dock&&!dock.querySelector('.ls-social-btn'))dock.appendChild(makeSocial('ls-social-btn'));
+    var row=document.querySelector('.hud-row');
+    b.style.display=row?'none':'';
+    if(!row){ paintBadge(); return; }
+    if(!row.querySelector('#ls-social'))row.appendChild(makeSocial('hud-menu-btn'));
+    if(!row.querySelector('#ls-fs-hud')){
+      var fs=document.createElement('button');
+      fs.type='button'; fs.id='ls-fs-hud'; fs.className='hud-menu-btn';
+      fs.setAttribute('aria-label','全螢幕'); fs.title='全螢幕';
+      fs.innerHTML='<span class="menu-name">全螢幕</span><span class="menu-key">'+b.textContent+'</span>';
+      fs.addEventListener('mousedown',function(e){e.preventDefault();});
+      fs.addEventListener('click',function(){fs.blur();b.click();});
+      row.appendChild(fs);
+    }
+    if(!document.body.classList.contains('touch')&&!row.querySelector('#ls-settings')){
+      var btn=document.createElement('button');
+      btn.type='button';btn.id='ls-settings';btn.className='hud-menu-btn';
+      btn.setAttribute('aria-label','設定');
+      btn.innerHTML='<span class="menu-name">設定</span><span class="menu-key">Esc</span>';
+      btn.addEventListener('mousedown',function(e){e.preventDefault();});
+      btn.addEventListener('click',function(){
+        btn.blur();
+        ['keydown','keyup'].forEach(function(type){
+          document.body.dispatchEvent(new KeyboardEvent(type,{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+        });
+      });
+      var wrap=row.querySelector('.hud-volume-wrap');
+      if(wrap)row.insertBefore(btn,wrap);else row.appendChild(btn);
+    }
+    paintBadge();
   }
   new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
   ensure();

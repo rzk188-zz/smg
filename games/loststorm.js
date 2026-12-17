@@ -347,7 +347,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=973${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=974${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -464,7 +464,7 @@ App.registerGame({
         const DIFFS = { "普通":1.5, "困難":2, "地獄":3 };
 
         // ----- UI 元素（socialInit 建立） -----
-        let socBtn = null, socBadge = null, socPanel = null, socBody = null, inviteBar = null;
+        let socPanel = null, socBody = null, inviteBar = null;
         let socTab = "party", socOpen = false, socTick = null, renderTimer = null;
         const btnSt = "background:#2a2140;color:#e8defc;border:1px solid #574b7a;border-radius:8px;" +
           "padding:4px 10px;font-size:13px;cursor:pointer";
@@ -486,9 +486,8 @@ App.registerGame({
           return ` ${a} ${d < 10 ? d.toFixed(1) : Math.round(d)}m`; };
         const onlineByName = name => { for(const p of online.values()) if(p.name === name) return p; return null; };
         const totalUnread = () => Object.values(unread).reduce((a, b) => a + b, 0);
-        const updateBadge = () => { if(!socBadge) return;
-          const n = totalUnread() + (pendingInvite ? 1 : 0);
-          socBadge.style.display = n ? "" : "none"; socBadge.textContent = n > 9 ? "9+" : String(n); };
+        const updateBadge = () => { const n = totalUnread() + (pendingInvite ? 1 : 0);
+          try { frame.contentWindow.postMessage({ ls:1, k:"socialBadge", n }, "*"); } catch(e){} };
 
         // ----- 組隊 -----
         const partyBroadcast = () => { if(party && party.leaderSid === sid)
@@ -923,17 +922,7 @@ App.registerGame({
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
         const onFrameLoadMount = () => { if(mountState.on){ mountSent = true; sendMount(); } };
         function socialInit(wrap){
-          socBtn = document.createElement("button");
-          socBtn.textContent = "👥";
-          socBtn.title = "組隊／好友／副本／世界BOSS／坐騎";
-          socBtn.style.cssText = "position:absolute;right:8px;top:8px;z-index:6;width:42px;height:42px;" +
-            "border-radius:50%;background:rgba(20,14,38,.75);border:1px solid #574b7a;font-size:20px;cursor:pointer";
-          socBadge = document.createElement("span");
-          socBadge.style.cssText = "position:absolute;right:-2px;top:-2px;background:#e5484d;color:#fff;" +
-            "border-radius:999px;padding:0 6px;font-size:11px;display:none";
-          socBtn.appendChild(socBadge);
-          socBtn.addEventListener("click", () => socOpen ? closePanel() : openPanel());
-          wrap.appendChild(socBtn);
+          // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
           inviteBar = document.createElement("div");
           inviteBar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:64px;z-index:8;" +
             "background:rgba(24,17,46,.95);color:#eee;border:1px solid #a8791a;border-radius:12px;" +
@@ -941,8 +930,8 @@ App.registerGame({
           inviteBar.addEventListener("click", onSocClick);
           wrap.appendChild(inviteBar);
           socPanel = document.createElement("div");
-          socPanel.style.cssText = "position:absolute;right:8px;top:56px;z-index:7;width:min(370px,calc(100% - 16px));" +
-            "max-height:calc(100% - 68px);display:none;flex-direction:column;background:rgba(16,12,30,.96);" +
+          socPanel.style.cssText = "position:absolute;right:8px;top:8px;z-index:7;width:min(370px,calc(100% - 16px));" +
+            "max-height:calc(100% - 16px);display:none;flex-direction:column;background:rgba(16,12,30,.96);" +
             "border:1px solid #574b7a;border-radius:14px;color:#eee;overflow:hidden";
           socPanel.innerHTML = `<div style="display:flex;align-items:center;padding:8px 12px 0">
               <b style="flex:1">👥 社交</b>
@@ -955,7 +944,6 @@ App.registerGame({
           socPanel.addEventListener("keydown", onSocKey);
           // 面板內的點擊不要觸發 wrap 的 focusGame 把焦點搶回 iframe（輸入框打不了字）
           socPanel.addEventListener("pointerdown", e => e.stopPropagation());
-          socBtn.addEventListener("pointerdown", e => e.stopPropagation());
           inviteBar.addEventListener("pointerdown", e => e.stopPropagation());
           wrap.appendChild(socPanel);
           frame.addEventListener("load", onFrameLoadMount);
@@ -990,13 +978,14 @@ App.registerGame({
           } catch(e){}
           party = null; myRoom = null; pendingInvite = null; socOpen = false;
           try { frame.removeEventListener("load", onFrameLoadMount); } catch(e){}
-          for(const elx of [socBtn, socPanel, inviteBar]) if(elx) elx.remove();
-          socBtn = socBadge = socPanel = socBody = inviteBar = null;
+          for(const elx of [socPanel, inviteBar]) if(elx) elx.remove();
+          socPanel = socBody = inviteBar = null;
         }
         const onMsg = e => {
           if(e.source !== frame.contentWindow) return;
           const m = e.data; if(!m || m.ls !== 1) return;
           if(m.k === "auth"){ handleAuth(m); return; }
+          if(m.k === "socialToggle"){ socOpen ? closePanel() : openPanel(); return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
@@ -1064,7 +1053,7 @@ App.registerGame({
             if(worldOk && !was) sendBc({ g:"ls", k:"hello" }); // 切到全站頻道：請大家重送座標
           });
         } catch(e){}
-        frame.addEventListener("load", () => { sendBc({ g:"ls", k:"hello" }); sendAuthState(); });
+        frame.addEventListener("load", () => { sendBc({ g:"ls", k:"hello" }); sendAuthState(); updateBadge(); });
         // 存檔狀態小標籤＋定時/關閉自動上傳（天梯用原作大廳 UI，不自創按鈕）
         const wrap = el.querySelector("#lsWrap");
         saveStatusEl = document.createElement("div");
