@@ -660,9 +660,16 @@ const App = (function(){
   // 回到 App（切回分頁/視窗）就重同步一次：字體/主題在後端更新前切換過、或同步失敗時，
   // 不用重開 App 或再切一次設定，/小窩 卡片就會拿到最新字體（60 秒內不重打）
   let dcFocusT = 0;
-  const dcResyncOnReturn = () => { if(document.visibilityState === "hidden") return; if(Date.now() - dcFocusT < 60000) return; dcFocusT = Date.now(); dcSyncSoon(true); };
+  const dcResyncOnReturn = () => { if(document.visibilityState === "hidden") return;
+    // 安卓授權常跳去 Discord App／Chrome，code 存進 pending 後人回到桌面 App：
+    // 回到畫面先接著綁（以前只同步、pending 沒人處理，看起來就是安卓同步不了）
+    if(store.get("mw_dc_pending")) dcOAuthBack();
+    if(Date.now() - dcFocusT < 60000) return; dcFocusT = Date.now(); dcSyncSoon(true); };
   document.addEventListener("visibilitychange", dcResyncOnReturn);
   window.addEventListener("focus", dcResyncOnReturn);
+  // 授權分頁把 code 寫進 localStorage／廣播回來，原分頁（或桌面 App）立刻接綁，不用重開
+  window.addEventListener("storage", e=>{ if(e.key === "mw_dc_pending" && e.newValue) dcOAuthBack(); });
+  try{ const dcBC = new BroadcastChannel("mw-dc"); dcBC.onmessage = e=>{ if(e.data && e.data.code){ store.set("mw_dc_pending", JSON.stringify(e.data)); dcOAuthBack(); } }; }catch(e){}
   async function dcPaint(force){
     const box = $("dcLinkBox"); if(!box) return;
     const st = await dcLoad(force);
@@ -677,21 +684,26 @@ const App = (function(){
       box.innerHTML = `<div class="k">✅ 已綁定 Discord：<b>${esc(st.discord_name || "")}</b>，身分組會跟著親密等級自動換（現在 Lv${st.level}）。</div><button class="btn sub" id="bDcSync">🔄 馬上同步一次</button> <button class="btn sub" id="bDcUnlink">解除綁定</button>`;
       box.querySelector("#bDcSync").addEventListener("click", async e=>{ e.target.disabled = true;
         const r = await dcCall("sync", { theme: dcTheme(), font: dcFont() });
-        toast(r && r.ok ? `🐾 同步好了，現在是 Lv${r.level}` : r && r.sync_error === "not_in_guild" ? "先加入 Discord 社群，身分組才給得出去喔" : "同步失敗，等一下再試試");
+        toast(r && r.ok ? `🐾 同步好了，現在是 Lv${r.level}` : r && r.sync_error === "not_in_guild" ? "先加入 Discord 社群，身分組才給得出去喔" : `同步失敗，等一下再試試${r && r.error ? `（${String(r.error).slice(0, 60)}）` : ""}`);
         e.target.disabled = false; });
       box.querySelector("#bDcUnlink").addEventListener("click", async e=>{ e.target.disabled = true;
         await dcCall("unlink"); dcStatus = null; toast("已解除綁定，等級身分組也移除了"); dcPaint(); });
     } else {
       const dcStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-      box.innerHTML = `<div class="k">綁定 Discord 後，你在社群的身分組會跟著小窩等級走。</div>${dcStandalone ? `<div class="k" style="font-size:13px;opacity:.85">小提醒：從桌面 App 綁定會跳去瀏覽器授權，回來後如果沒綁上，改用 Safari／Chrome 開小窩再綁一次最穩。</div>` : ""}<button class="btn" id="bDcLink" style="background:#5865F2;color:#fff">🔗 綁定 Discord 同步等級</button>`;
+      const dcAndroid = /Android/i.test(navigator.userAgent);
+      box.innerHTML = `<div class="k">綁定 Discord 後，你在社群的身分組會跟著小窩等級走。</div>${dcStandalone ? `<div class="k" style="font-size:13px;opacity:.85">小提醒：授權會跳去 Discord／瀏覽器，授權完回到小窩就會自動完成綁定。</div>` : ""}<button class="btn" id="bDcLink" style="background:#5865F2;color:#fff">🔗 綁定 Discord 同步等級</button>`;
       box.querySelector("#bDcLink").addEventListener("click", ()=>{
-        const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        // 安卓：整頁跳走常被 Discord App 接走、回不來原分頁，改開新分頁授權，
+        // 授權完那頁把 code 傳回來並自己關閉；被擋彈窗才退回整頁跳轉
+        const state = (dcAndroid ? "pop_" : "") + Math.random().toString(36).slice(2) + Date.now().toString(36);
         // state 存 localStorage（sessionStorage 在桌面 App 跳瀏覽器授權時會不見，回來就對不上、綁定被默默取消）
         store.set("mw_dc_state", JSON.stringify({ s: state, at: Date.now() }));
         try{ sessionStorage.setItem("mw_dc_state", state); }catch(e){}
-        location.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(st.client_id)
+        const url = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(st.client_id)
           + "&response_type=code&scope=identify&redirect_uri=" + encodeURIComponent(st.redirect_uri)
           + "&state=" + encodeURIComponent(state);
+        if(dcAndroid){ const w = window.open(url, "_blank"); if(w){ toast("去 Discord 授權，授權完回到小窩就會自動綁好", 4500); return; } }
+        location.href = url;
       });
     }
   }
@@ -702,21 +714,33 @@ const App = (function(){
     const q = new URLSearchParams(location.search);
     const code = q.get("code"), state = q.get("state");
     if(!code || !state) return;
-    store.set("mw_dc_pending", JSON.stringify({ code, state, at: Date.now() }));
+    const pend = { code, state, at: Date.now() };
+    store.set("mw_dc_pending", JSON.stringify(pend));
     try{ const u = new URL(location.href); u.searchParams.delete("code"); u.searchParams.delete("state"); history.replaceState(null, "", u.pathname + u.search + (u.hash || "#settings")); }catch(e){}
+    // 安卓新分頁授權：把 code 傳回原分頁／桌面 App，這頁自己關閉（原分頁收到就接綁）
+    if(state.indexOf("pop_") === 0){
+      try{ if(window.opener) window.opener.postMessage({ mwDc: pend }, location.origin); }catch(e){}
+      try{ new BroadcastChannel("mw-dc").postMessage(pend); }catch(e){}
+      if(window.opener) setTimeout(()=>{ try{ window.close(); }catch(e){} }, 800);
+    }
   }
+  window.addEventListener("message", e=>{ if(e.origin === location.origin && e.data && e.data.mwDc && e.data.mwDc.code){ store.set("mw_dc_pending", JSON.stringify(e.data.mwDc)); dcOAuthBack(); } });
+  let dcLinking = false, dcLinkRetryT = 0;
   async function dcOAuthBack(){
     dcCapturePending();
+    if(dcLinking) return;   // storage／廣播／回到畫面會同時觸發，code 只能用一次，不要重複綁
     let pend = null; try{ pend = JSON.parse(store.get("mw_dc_pending") || "null"); }catch(e){}
     if(!pend || !pend.code) return;
+    if(Date.now() < dcLinkRetryT) return;   // 剛失敗過先冷卻，回到畫面時再自動重試
+    dcLinking = true;
     store.set("mw_dc_pending", "");
-    if(Date.now() - (pend.at || 0) > 10 * 60 * 1000){ toast("Discord 授權過期了，重新綁定一次就好", 4500); return; }
+    if(Date.now() - (pend.at || 0) > 10 * 60 * 1000){ dcLinking = false; toast("Discord 授權過期了，重新綁定一次就好", 4500); return; }
     let saved = "";
     try{ const j = JSON.parse(store.get("mw_dc_state") || "null"); if(j && Date.now() - (j.at || 0) < 15 * 60 * 1000) saved = j.s || ""; }catch(e){}
     if(!saved){ try{ saved = sessionStorage.getItem("mw_dc_state") || ""; }catch(e){} }
     store.set("mw_dc_state", ""); try{ sessionStorage.removeItem("mw_dc_state"); }catch(e){}
     // 有存 state 卻對不上才擋（防偽造）；沒存到多半是桌面 App 跳瀏覽器的跨環境，照常綁（code 本身是一次性的）
-    if(saved && saved !== pend.state){ toast("綁定驗證對不上，重新綁定一次看看", 4500); location.hash = "settings"; render(); return; }
+    if(saved && saved !== pend.state){ dcLinking = false; toast("綁定驗證對不上，重新綁定一次看看", 4500); location.hash = "settings"; render(); return; }
     const r = await dcCall("link", { code: pend.code, theme: dcTheme(), font: dcFont() });
     dcStatus = null;
     if(r && r.ok) toast(r.sync_error === "not_in_guild" ? "綁定好了！先加入 Discord 社群，身分組就會出現" : `🐾 Discord 綁定好了，現在是 Lv${r.level}`, 4500);
@@ -729,7 +753,10 @@ const App = (function(){
         : /save_failed/.test(err) ? "後端存不進去（discord_links 表可能還沒建，跑 update_123）"
         : "綁定失敗，再試一次看看";
       toast(`${why}（${err.slice(0, 60)}）`, 6000);
+      // 網路／登入暫時失敗 code 可能還沒被用掉：留著，回到畫面自動再試（授權本身失敗就丟掉）
+      if(!/oauth_failed|discord_taken|\(409\)/.test(err)){ store.set("mw_dc_pending", JSON.stringify(pend)); store.set("mw_dc_state", JSON.stringify({ s: pend.state, at: Date.now() })); dcLinkRetryT = Date.now() + 30000; }
     }
+    dcLinking = false;
     location.hash = "settings"; render();
   }
   function renderMeter(){
