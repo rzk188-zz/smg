@@ -65,9 +65,10 @@
       } catch (e) {}
       if (!session) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
       if (session) saveRt(session);
-      else if (known) session = await recoverSession(5);
+      else if (known && !LS.get("mw_logged_out")) session = await recoverSession(5);
       if (!session) {
-        if (known) throw new Error("session_lost");
+        // 主動登出過：不要自動找回／不要丟 session_lost，給一個新的匿名身分回入口選登入方式
+        if (known && !LS.get("mw_logged_out")) throw new Error("session_lost");
         const { data, error } = await sb.auth.signInAnonymously();
         if (error) throw new Error("anon:" + error.message);
         session = data.session;
@@ -567,6 +568,13 @@
         options: { redirectTo: location.origin + location.pathname } });
       if (error) { LS.set("nest_google_bind", ""); throw error; }
     };
+    // 登出：清掉登入憑證＋備份憑證（不然開機會用備份自動救回＝登不掉），
+    // 並記下 mw_logged_out，開機才不會自動重新加入小窩。資料都在伺服器，登入回來就接回。
+    B.nestLogout = async () => {
+      LS.set("mw_logged_out", "1"); LS.set("mw_rt_bak", "");
+      try { await sb.auth.signOut(); } catch (e) {}
+      LS.set("meow-auth", ""); B.uid = null; B.coupleId = null; B.code = null;
+    };
     // 喵喵暗黑錄天梯（更新 197/198）：綁信箱帳號；沒登入遊戲帳號時退回小窩帳號
     const lsWho = () => B.lsUid || B.uid;
     const lsClient = () => B.lsUid ? gsb : sb;
@@ -645,6 +653,7 @@
     B.nestAuthInfo = async () => ({ email: null, anon: true, providers: [], googleEmail: null });
     B.nestGoogleEnabled = async () => false;
     B.nestGoogleLogin = B.nestBindGoogle = async () => { throw new Error("google_not_enabled"); };
+    B.nestLogout = async () => { LS.set("mw_logged_out", "1"); LS.set("mock_uid", ""); };
     B.nestBindEmail = B.nestEmailLogin = async () => { throw new Error("mock"); };
     B.nestResetPassword = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };

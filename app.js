@@ -2354,9 +2354,30 @@ const App = (function(){
     return `<div class="box set"><h2>換手機</h2>${moveCard()}
       <div class="k">請自己記好，${isSolo() ? "" : `除了${pw()}以外，`}不要給別人看：知道這兩個的人就能進你的小窩。改了暱稱的話，要記新的暱稱喔。</div>
       <button class="btn sub" id="bMove">📋 複製起來（貼到記事本保存）</button>
-      <div class="lkSet"><b>手機、電腦想一起用？</b><div class="k">用「連結另一台裝置」，兩台都是同一個帳號，聊天和遊戲自動同步，不會把這台擠掉。</div><button class="btn" id="bLink">連結另一台裝置</button></div>
+      <div class="lkSet"><b>手機、電腦想一起用？</b><div class="k">用「連結另一台裝置」，兩台都是同一個帳號，聊天和遊戲自動同步，不會把這台擠掉。</div><button class="btn" id="bLink">連結另一台裝置</button></div></div>`;
+  }
+  function accountBox(){
+    return `<div class="box set"><h2>帳號綁定</h2>
+      <div class="k">綁了信箱或 Google，換手機直接登入就回到這個小窩，不用邀請碼。綁定不會換帳號，資料全保留。</div>
       <div class="lkSet"><b>📧 綁定信箱找回</b><div class="k" id="nestMailInfo">綁了信箱＋密碼，換手機直接用信箱登入就回到這個小窩，不用邀請碼。</div><button class="btn" id="bNestMail">綁定信箱</button></div>
-      <div class="lkSet"><b>綁定 Google 找回</b><div class="k" id="nestGoogleInfo">綁了 Google，換手機在入口按「用 Google 登入找回」就回到這個小窩，不用邀請碼、不用記密碼。</div><button class="btn" id="bNestGoogle"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>綁定 Google</button></div></div>`;
+      <div class="lkSet"><b>綁定 Google 找回</b><div class="k" id="nestGoogleInfo">綁了 Google，換手機在入口按「用 Google 登入找回」就回到這個小窩，不用邀請碼、不用記密碼。</div><button class="btn" id="bNestGoogle"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>綁定 Google</button></div>
+      <div class="lkSet"><b>登出</b><div class="k">登出後回到入口，可以用 Google／信箱／邀請碼重新登入。還沒綁定信箱或 Google 的話，登出後要用邀請碼＋一模一樣的暱稱才能回來喔。</div><button class="btn sub" id="bNestLogout" style="width:100%">登出這個帳號</button></div></div>`;
+  }
+  function nestLogoutShow(){
+    const o = modal(`<h3>登出這個帳號？</h3><p class="k" style="margin:0 0 8px">小窩和紀錄都留著，不會不見。登出後回到入口，用 Google／信箱／邀請碼重新登入就能回來。</p>
+      <div id="loWarn" style="color:#d33;min-height:20px;text-align:center"></div>
+      <button class="btn" id="loGo" style="width:100%">登出</button>
+      <button class="btn sub" id="loX" style="width:100%;margin-top:8px">先不要</button>`);
+    o.querySelector("#loX").addEventListener("click", ()=>o.remove());
+    if(B.nestAuthInfo) B.nestAuthInfo().then(info=>{
+      if(info && info.anon && !(info.providers||[]).includes("google"))
+        o.querySelector("#loWarn").textContent="⚠️ 你還沒綁定信箱或 Google，登出後要用邀請碼＋一模一樣的暱稱才能回來，建議先綁定喔。";
+    }).catch(()=>{});
+    o.querySelector("#loGo").addEventListener("click", async ()=>{
+      const b=o.querySelector("#loGo"); b.disabled=true; b.textContent="登出中…";
+      try{ await B.nestLogout(); }catch(e){}
+      location.reload();
+    });
   }
   function nestMailShow(){
     const o = modal(`<h3>📧 綁定信箱</h3><p class="k" style="margin:0 0 8px">把這個小窩帳號綁上信箱＋密碼，資料全保留。換手機時在入口按「用信箱登入找回」就能回來。</p>
@@ -5622,6 +5643,7 @@ const App = (function(){
       <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">進小窩就會開始播、循環播放；若瀏覽器擋住，點一下畫面就會出聲。切到背景會自動暫停，回來繼續播。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
+      ${accountBox()}
       ${lockBox()}
       <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁與排行榜名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
       <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$299 銀河披風喵／NT$599 鳳凰喵六款全解鎖任選）、徽章，贊助 NT$99 以上，負責人確認後會手動放上贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
@@ -5799,6 +5821,7 @@ const App = (function(){
     $("bLink").addEventListener("click", linkShow);
     { const bm=$("bNestMail"), bg=$("bNestGoogle");
       if(bm) bm.addEventListener("click", nestMailShow);
+      const blo=$("bNestLogout"); if(blo) blo.addEventListener("click", nestLogoutShow);
       if(bg) bg.addEventListener("click", async ()=>{
         bg.disabled=true;
         try{ await B.nestBindGoogle(); }
@@ -6282,6 +6305,7 @@ const App = (function(){
 
   // ---------- enter the nest ----------
   async function enterNest(justCreated){
+    store.set("mw_logged_out", "");
     rememberNest(B && B.code, me.name, me.cat);   // 記住這個小窩，之後登入出問題自動回來、不用邀請碼
     $("top").classList.remove("hidden"); $("nav").classList.remove("hidden");
     B.on("msg", addMessage);
@@ -6496,6 +6520,7 @@ const App = (function(){
         return;
       }
       if(mem && gErr) setTimeout(()=>toast("Google 綁定沒成功："+gErr, 6000), 1200);
+      if(!mem && store.get("mw_logged_out") && !code){ onboarding("", "已登出。用 Google／信箱登入找回，或用邀請碼加入小窩。"); return; }
       if(!mem && me.name && !code){
         // 有暱稱＝以前進過小窩。查不到人先刷新憑證重試，不要馬上當新玩家丟回選貓畫面
         for(let i=0;i<2 && !mem;i++){ await new Promise(r=>setTimeout(r, 900*(i+1)));
