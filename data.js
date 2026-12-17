@@ -694,53 +694,78 @@
       }
       if (error) throw error;
     };
+    // 天梯是公開排名（update_204 anon 只讀）：讀取一律直連暗黑錄專用專案的
+    // REST，不經遊戲 session。舊寫法沒登入時退回小窩專案查（那邊天梯是空的）、
+    // 已登入時 session 過期/刷新卡住又整條失敗，畫面就跳「暫時無法訪問天梯」。
+    const lsPublic = async (path, opts) => {
+      if (!lsSeparate) throw new Error("ls_not_separate");
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      try {
+        const r = await fetch(cfg.LS_SUPABASE_URL + "/rest/v1/" + path, {
+          signal: ctl.signal, cache: "no-store",
+          headers: Object.assign({ apikey: cfg.LS_SUPABASE_ANON_KEY,
+            Authorization: "Bearer " + cfg.LS_SUPABASE_ANON_KEY }, (opts && opts.headers) || {}),
+        });
+        const text = await r.text();
+        let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
+        if (!r.ok) { const err = new Error((data && (data.message || data.hint)) || ("HTTP " + r.status));
+          err.code = data && data.code; throw err; }
+        return { data, count: +(String(r.headers.get("content-range") || "").split("/")[1]) || null };
+      } finally { clearTimeout(timer); }
+    };
+    const lsColErr = e => /look|damage|life|played_ms|kills|deaths|column|schema|42703|PGRST204/i
+      .test(((e && e.message) || "") + ((e && e.code) || ""));
     B.lsProfile = async (name) => {
-      // 分層欄位：update_203（look）／202（戰績）未跑時逐層退回，不整體失敗
       const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,look,updated_at",
         "user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
         "user_id,name,hero,level,updated_at"];
       let lastErr = null;
       for (const cols of tiers) {
-        const { data, error } = await lsClient().from("loststorm_ladder")
-          .select(cols).eq("name", name).maybeSingle();
-        if (!error) return data || null;
-        lastErr = error;
-        if (!/look|damage|life|played_ms|kills|deaths|column|schema|42703|PGRST204/i.test((error.message || "") + (error.code || ""))) break;
+        try {
+          const { data } = await lsPublic("loststorm_ladder?select=" + cols +
+            "&name=eq." + encodeURIComponent(name) + "&limit=1");
+          return (data && data[0]) || null;
+        } catch (e) { lastErr = e; if (!lsColErr(e)) break; }
       }
       throw lastErr;
     };
     B.lsLadderTop = async (by) => {
-      // 回退 19:33 後查詢改動：原本 select * 就讀得到，戰績欄位也在裡面；
-      // 不再分層欄位/session 刷新擋在查詢前面。排序欄不存在時退回等級。
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
-      let r = await lsClient().from("loststorm_ladder").select("*")
-        .order(col, { ascending: false }).order("level", { ascending: false }).limit(100);
-      if (r.error) r = await lsClient().from("loststorm_ladder").select("*")
-        .order("level", { ascending: false }).limit(100);
-      if (r.error) throw r.error; return r.data || [];
+      const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
+        "user_id,name,hero,level,updated_at"];
+      let lastErr = null;
+      for (const cols of tiers) {
+        try {
+          const { data } = await lsPublic("loststorm_ladder?select=" + cols +
+            "&order=" + col + ".desc,level.desc&limit=100");
+          return data || [];
+        } catch (e) { lastErr = e; if (!lsColErr(e)) break; }
+      }
+      throw lastErr;
     };
     // 自己名次：沒進前 10 也要顯示第幾名（算比自己高的人數＋1）
     B.lsLadderMine = async (by) => {
+      if (!B.lsUid) return null;
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
-      const r = await lsClient().from("loststorm_ladder").select("*")
-        .eq("user_id", lsWho()).maybeSingle();
-      if (r.error || !r.data) return null;
-      const me = r.data;
-      let { count, error } = await lsClient().from("loststorm_ladder")
-        .select("user_id", { count: "exact", head: true }).gt(col, +me[col] || 0);
-      if (error) { const f = await lsClient().from("loststorm_ladder")
-          .select("user_id", { count: "exact", head: true }).gt("level", +me.level || 0);
-        if (f.error) return Object.assign({}, me, { rank: null }); count = f.count; }
-      let rank = (count || 0) + 1;
-      if (col !== "level" && !error) {
-        const t = await lsClient().from("loststorm_ladder")
-          .select("user_id", { count: "exact", head: true })
-          .eq(col, +me[col] || 0).gt("level", +me.level || 0);
-        if (!t.error) rank += t.count || 0;
-      }
-      return Object.assign({}, me, { rank });
+      const cols = "user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at";
+      let me = null;
+      try { const { data } = await lsPublic("loststorm_ladder?select=" + cols +
+        "&user_id=eq." + encodeURIComponent(B.lsUid) + "&limit=1"); me = data && data[0]; }
+      catch (e) { if (!lsColErr(e)) return null;
+        const { data } = await lsPublic("loststorm_ladder?select=user_id,name,hero,level,updated_at" +
+          "&user_id=eq." + encodeURIComponent(B.lsUid) + "&limit=1"); me = data && data[0]; }
+      if (!me) return null;
+      const countGt = async (q) => (await lsPublic("loststorm_ladder?select=user_id&" + q,
+        { headers: { Prefer: "count=exact" } })).count || 0;
+      try {
+        let rank = (await countGt(col + "=gt." + (+me[col] || 0))) + 1;
+        if (col !== "level") rank += await countGt(col + "=eq." + (+me[col] || 0) +
+          "&level=gt." + (+me.level || 0));
+        return Object.assign({}, me, { rank });
+      } catch (e) { return Object.assign({}, me, { rank: null }); }
     };
     // 喵喵暗黑錄雲端存檔（更新 197/198）：綁信箱帳號，每人一列
     B.lsSaveGet = async () => {

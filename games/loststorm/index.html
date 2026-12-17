@@ -164,6 +164,39 @@
           return Promise.resolve(new Response(JSON.stringify({suggestions:sug}),
             {status:200,headers:{'Content-Type':'application/json'}}));
         }
+        // 天梯公開讀取直連暗黑錄專用專案（update_204 anon 只讀）：不靠父層
+        // postMessage 轉發、也不靠遊戲 session，父層快取舊版/session 過期都不影響。
+        // 設定從本站 /config.js 讀（publishable key 本來就是公開值）。
+        var lsCfgP=null;
+        function lsCfg(){
+          if(!lsCfgP)lsCfgP=origFetch('/config.js',{cache:'no-store'}).then(function(r){return r.text();})
+            .then(function(t){
+              var u=t.match(/LS_SUPABASE_URL:\s*"([^"]+)"/),k=t.match(/LS_SUPABASE_ANON_KEY:\s*"([^"]+)"/);
+              if(!u||!k)throw new Error('no ls config');
+              return {url:u[1],key:k[1]};
+            });
+          return lsCfgP;
+        }
+        function lsRest(path){
+          return lsCfg().then(function(c){
+            var ctl=('AbortController' in window)?new AbortController():null;
+            var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
+            return origFetch(c.url+'/rest/v1/'+path,{cache:'no-store',
+              signal:ctl?ctl.signal:undefined,
+              headers:{apikey:c.key,Authorization:'Bearer '+c.key}})
+              .then(function(r){ if(timer)clearTimeout(timer);
+                if(!r.ok)throw new Error('ladder HTTP '+r.status); return r.json(); });
+          });
+        }
+        function lsMyName(){
+          try{
+            var c=JSON.parse(localStorage.getItem('the-lost-storm.characters.v1')||'null');
+            var slots=((c&&c.slots)||[]).filter(function(x){return x&&x.name;});
+            var act=slots.filter(function(x){return x.key===(c&&c.active);})[0]||slots[0];
+            if(act)return act.name;
+          }catch(e){}
+          return String(localStorage.getItem('lost-storm.hero-name')||'').trim()||null;
+        }
         // 天梯點玩家資料面板：攔截 /v1/profile，向父層要專用專案天梯列，
         // 組回原作 profile 格式（名字/職業/等級/紀錄），不再跳「尚未開放」。
         var pm=url.match(/\/v1\/profile\?name=([^&]+)/);
@@ -195,8 +228,12 @@
               if(m&&m.ls===1&&m.k==='profileRow'&&m.id===pid)finish(m.row||null); };
             addEventListener('message',onProf);
             setTimeout(function(){finish(null);},15000);
-            try{ parent.postMessage({ls:1,k:'profile',id:pid,name:pname},'*'); }
-            catch(e){ finish(null); }
+            lsRest('loststorm_ladder?select=user_id,name,hero,level,damage,life,played_ms,kills,deaths,look,updated_at&name=eq.'+encodeURIComponent(pname)+'&limit=1')
+              .then(function(rows){ if(rows&&rows[0])finish(rows[0]);
+                else throw new Error('empty'); })
+              .catch(function(){
+                try{ parent.postMessage({ls:1,k:'profile',id:pid,name:pname},'*'); }
+                catch(e){ finish(null); } });
           });
         }
         var lm=url.match(/\/v1\/leaderboard(?:\?by=([a-z]+))?/);
@@ -227,8 +264,17 @@
               if(m&&m.ls===1&&m.k==='ladderRows'&&m.id===lid)finish(m.rows||null); };
             addEventListener('message',onRows);
             setTimeout(function(){finish(null);},15000);
-            try{ parent.postMessage({ls:1,k:'ladder',id:lid,by:by},'*'); }
-            catch(e){ finish(null); }
+            var lcol={level:'level',damage:'damage',life:'life',played:'played_ms',kills:'kills',deaths:'deaths'}[by]||'level';
+            lsRest('loststorm_ladder?select=user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at&order='+lcol+'.desc,level.desc&limit=1000')
+              .then(function(rows){
+                if(!rows||!rows.length)throw new Error('empty');
+                var my=lsMyName();
+                rows.forEach(function(r,i){ r.rank=i+1; if(my&&r.name===my)r.mine=true; });
+                finish(rows);
+              })
+              .catch(function(){
+                try{ parent.postMessage({ls:1,k:'ladder',id:lid,by:by},'*'); }
+                catch(e){ finish(null); } });
           });
         }
         var m=url.match(/\/games\/loststorm\/sounds\/cc0\/([a-z0-9_]+)\.mp3/);
