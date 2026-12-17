@@ -20,6 +20,7 @@ create table if not exists public.loststorm_ladder (
   played_ms bigint not null default 0,
   kills bigint not null default 0,
   deaths bigint not null default 0,
+  look jsonb,
   updated_at timestamptz not null default now()
 );
 alter table public.loststorm_ladder enable row level security;
@@ -61,3 +62,7 @@ alter table public.loststorm_ladder
   add column if not exists deaths bigint not null default 0;
 
 select '喵喵暗黑錄專用專案建置完成' as result;
+
+-- 玩家資料外觀（update_203）
+alter table public.loststorm_ladder
+  add column if not exists look jsonb;

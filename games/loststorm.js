@@ -88,7 +88,7 @@ App.registerGame({
             const slots = ((c && c.slots) || []).filter(x => x && x.name);
             const act = slots.find(x => x.key === (c && c.active)) || slots[0];
             const hn = String(o["lost-storm.hero-name"] || "").trim();
-            if(act) return { name: act.name, level: act.level || 1, hero: act.hero || null };
+            if(act) return { name: act.name, level: act.level || 1, hero: act.hero || null, slot: act };
             if(hn) return { name: hn, level: Math.max(1, levelOf(o)), hero: null };
           } catch(e){}
           const hn2 = String(o["lost-storm.hero-name"] || "").trim();
@@ -106,6 +106,50 @@ App.registerGame({
               if(!best || o.level > best.level || o.kills > best.kills) best = o;
             } catch(e){} }
           return best; };
+        // 玩家資料面板外觀：從目前角色存檔抽 hero/外觀/穿戴裝備/技能構築/戰績，
+        // 隨天梯列一起上傳（look 欄，update_203），別人點天梯名字就照本人角色顯示，
+        // 不再是預設男子＋空格子。存檔頂層即玩家資料（hero/appearance/equipped/bar/allocated/tally）。
+        const profileLook = (keys, ci, record) => { try {
+          const slot = ci && ci.slot;
+          const cand = [];
+          if(slot){ if(slot.id) cand.push("the-lost-storm.save.v1." + slot.id);
+            if(slot.key) cand.push("the-lost-storm.save.v1." + slot.key);
+            if(slot.legacy) cand.push("the-lost-storm.save.v1"); }
+          cand.push("the-lost-storm.save.v1");
+          let sv = null;
+          for(const k of cand){ if(keys[k]){ try { sv = JSON.parse(keys[k]); } catch(e){} if(sv) break; } }
+          if(!sv){ let bestLv = -1;
+            for(const [k, v] of Object.entries(keys || {})){ if(!k.includes(".save.v1")) continue;
+              try { const o = JSON.parse(v);
+                if(o && (o.level || 0) > bestLv){ bestLv = o.level || 0; sv = o; } } catch(e){} } }
+          if(!sv) return null;
+          const worn = [];
+          for(const [slotName, it] of Object.entries(sv.equipped || {})){
+            if(!it || !it.base) continue;
+            worn.push({ slot: slotName, base: String(it.base).slice(0, 64),
+              rarity: String(it.rarity || "common").slice(0, 32),
+              level: Math.max(1, Math.floor(+it.level || 1)),
+              affixes: (Array.isArray(it.affixes) ? it.affixes : []).slice(0, 12)
+                .filter(a => a && a.affix).map(a => ({ affix: String(a.affix).slice(0, 64),
+                  value: +a.value || 0 })) }); }
+          const t = sv.tally || {};
+          const quests = sv.quests && typeof sv.quests === "object"
+            ? Object.values(sv.quests).filter(q => q && (q.done || q.complete || q.state === "done")).length : 0;
+          return { hero: sv.hero || (ci && ci.hero) || null,
+            appearance: sv.appearance || null, worn,
+            build: { bar: (Array.isArray(sv.bar) ? sv.bar : []).slice(0, 12)
+                .map(x => typeof x === "string" ? x : null),
+              places: Array.isArray(sv.allocated) ? sv.allocated.length : 0,
+              allocated: (Array.isArray(sv.allocated) ? sv.allocated : []).slice(0, 200)
+                .filter(x => typeof x === "string") },
+            zone: (record && record.furthest) || (typeof sv.zone === "string" ? sv.zone.slice(0, 32) : ""),
+            stats: { bosses: Math.floor(+(record && record.bosses) || +t.bosses || 0),
+              biggestHit: Math.floor(+(record && record.biggestHit) || +t.biggestHit || 0),
+              goldLooted: Math.floor(+(record && record.goldLooted) || +t.goldLooted || 0),
+              moments: Math.floor(+(record && record.moments) || +t.moments || 0),
+              quests: record ? Math.floor(+record.quests || 0) : quests,
+              found: (record && record.found) || ((t.found && typeof t.found === "object") ? t.found : {}) } };
+        } catch(e){ return null; } };
         const syncLadder = (keys, level, hero, stats) => { try {
           keys = keys || collectSave();
           const ci = charInfo(keys); if(!ci) return;
@@ -119,7 +163,9 @@ App.registerGame({
             deaths: Math.max(num(ss.deaths), num(liveStats && liveStats.deaths)) };
           const lv = Math.min(999, Math.max(1, Math.floor(level || ci.level || 1)));
           const hr = hero ? String(hero).slice(0, 32) : (ci.hero ? String(ci.hero).slice(0, 32) : null);
-          const sig = [ci.name, lv, hr || "", st.damage, st.life, st.played_ms, st.kills, st.deaths].join("|");
+          const look = profileLook(keys, ci, liveStats && liveStats.record);
+          const sig = [ci.name, lv, hr || "", st.damage, st.life, st.played_ms, st.kills, st.deaths,
+            look ? JSON.stringify(look) : ""].join("|");
           if(sig === lastLadderSig) return;
           // 只剩遊玩時間在變時 5 秒上傳一次，避免 pose 每秒打資料庫
           const core = sig.split("|").slice(0, 5).concat(sig.split("|").slice(6)).join("|");
@@ -128,7 +174,7 @@ App.registerGame({
           lastLadderSig = sig; lastLadderAt = Date.now();
           const B = ctx.backend;
           if(B && B.lsLadderUp) B.lsLadderUp(Object.assign(
-            { name: String(ci.name).slice(0, 32), hero: hr, level: lv }, st))
+            { name: String(ci.name).slice(0, 32), hero: (look && look.hero) || hr, level: lv, look }, st))
             .catch(() => { lastLadderSig = ""; });
         } catch(e){} };
         const readMeta = () => { try { return JSON.parse(localStorage.getItem(SAVE_META) || "null"); }
@@ -190,7 +236,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=931${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=932${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。

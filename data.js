@@ -672,10 +672,14 @@
     B.lsLadderUp = async (row) => {
       const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
       let { error } = await lsClient().from("loststorm_ladder").upsert(full, { onConflict: "user_id" });
-      if (error && /damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
-        // update_202 還沒跑：先只上傳舊欄位，天梯等級照常，跑完 SQL 自動有完整數據
-        const { damage, life, played_ms, kills, deaths, ...base } = full;
-        ({ error } = await lsClient().from("loststorm_ladder").upsert(base, { onConflict: "user_id" }));
+      if (error && /look|damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
+        // update_203/202 還沒跑：逐層退回舊欄位，天梯等級照常，跑完 SQL 自動有完整數據
+        const { look, ...noLook } = full;
+        ({ error } = await lsClient().from("loststorm_ladder").upsert(noLook, { onConflict: "user_id" }));
+        if (error && /damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
+          const { damage, life, played_ms, kills, deaths, ...base } = noLook;
+          ({ error } = await lsClient().from("loststorm_ladder").upsert(base, { onConflict: "user_id" }));
+        }
       }
       if (error) throw error;
     };
