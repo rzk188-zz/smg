@@ -424,7 +424,7 @@
       // bundle patch（loader 尾段）露出 __lsTeleportFn/__lsWorld、移動速度×1.45、
       // 傷害累計 __lsDmg、dC 開頭呼叫 __lsInjectZone。
       window.__lsDmg=window.__lsDmg||0;
-      var MOUNT_NAMES={wolf:'狼',panther:'黑豹',lion:'獅子'};
+      var MOUNT_NAMES={wolf:'風暴狼',panther:'霜鹿',lion:'風暴龍'};
       window.__lsMount=null;
       try{ var savedMount=localStorage.getItem('meow-ls-mount');
         if(savedMount&&MOUNT_NAMES[savedMount])window.__lsMount=savedMount; }catch(e){}
@@ -556,6 +556,55 @@
       function disposeMount(g){ try{ g.traverse(function(o){
         if(o.geometry)o.geometry.dispose();
         if(o.material)o.material.dispose(); }); }catch(e){} }
+      // 高質量坐騎（2026-12-18）：原作免費素材庫的狼/霜鹿/風暴龍模型
+      // （CC0/CC BY，credit 見 CREDITS）＋原作 Gallop/Idle 骨骼動畫，
+      // 取代幾何拼湊模型。模板快取、骨骼複製給每位騎乘者。
+      var HQ_MOUNTS={
+        wolf:{model:'models/creatures/wolf.glb',folder:'models/animations/wolf',
+          idle:'Idle',run:'Gallop',scale:0.50,lift:1.18},
+        panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
+          idle:'Idle',run:'Gallop',scale:0.46,lift:1.55},
+        lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
+          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:1.45,y:0.55}};
+      var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
+        '6e8f51ea81b7d9abdfac5478a5146bd85847e90e/public/';
+      var hqCache={};
+      function hqLoad(kind){
+        if(hqCache[kind])return hqCache[kind];
+        var def=HQ_MOUNTS[kind];
+        hqCache[kind]=new Promise(function(resolve){
+          try{
+            if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone){resolve(null);return;}
+            var loader=new window.__lsGLTF();
+            var load=function(url){return new Promise(function(res){
+              loader.load(HQ_BASE+url,function(g){res(g);},undefined,function(){res(null);});});};
+            Promise.all([load(def.model),load(def.folder+'/'+def.idle+'.glb'),
+              def.run===def.idle?Promise.resolve(null):load(def.folder+'/'+def.run+'.glb')]
+            ).then(function(r){
+              if(!r[0]||!r[0].scene){resolve(null);return;}
+              resolve({scene:r[0].scene,
+                idle:r[1]&&r[1].animations&&r[1].animations[0],
+                run:(r[2]&&r[2].animations&&r[2].animations[0])||
+                    (r[1]&&r[1].animations&&r[1].animations[0])});
+            }).catch(function(){resolve(null);});
+          }catch(e){resolve(null);}
+        });
+        return hqCache[kind];
+      }
+      function hqBuild(kind,tpl){
+        var def=HQ_MOUNTS[kind],g=new window.__lsGroup();
+        var model=window.__lsSkelClone(tpl.scene);
+        model.scale.setScalar(def.scale);
+        model.position.y=def.y||0;
+        model.traverse(function(o){ if(o.isMesh){o.castShadow=true;o.frustumCulled=false;} });
+        g.add(model);
+        var mixer=new window.__lsMixer(model);
+        var idleA=tpl.idle?mixer.clipAction(tpl.idle):null;
+        var runA=tpl.run?mixer.clipAction(tpl.run):null;
+        if(idleA)idleA.play();
+        g.userData={hq:true,mixer:mixer,idleA:idleA,runA:runA,moving:null,lift:def.lift};
+        return g;
+      }
       function mountKindFor(rig,state){
         try{
           if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
@@ -574,15 +623,37 @@
             :mountKindFor(rig,state);
           var g=rig.__lsMountGroup||null;
           if(kind&&(!g||rig.__lsMountKind!==kind)){
-            if(g){ g.removeFromParent(); disposeMount(g); }
+            if(g){ g.removeFromParent(); if(!g.userData.hq)disposeMount(g); }
             g=buildMount(kind); rig.__lsMountGroup=g; rig.__lsMountKind=kind;
             rig.root.add(g);
+            (function(rig2,kind2,placeholder){
+              hqLoad(kind2).then(function(tpl){
+                if(!tpl||rig2.__lsMountGroup!==placeholder||rig2.__lsMountKind!==kind2)return;
+                try{
+                  var hq=hqBuild(kind2,tpl);
+                  placeholder.removeFromParent(); disposeMount(placeholder);
+                  rig2.__lsMountGroup=hq; rig2.root.add(hq);
+                }catch(e){}
+              });
+            })(rig,kind,g);
           }else if(!kind&&g){
-            g.removeFromParent(); disposeMount(g);
+            g.removeFromParent(); if(!g.userData.hq)disposeMount(g);
             rig.__lsMountGroup=null; rig.__lsMountKind=null; g=null;
           }
           var lift=0;
-          if(g){
+          if(g&&g.userData.hq){
+            var hu=g.userData,hmoving=state.motion==='stride';
+            if(hu.moving!==hmoving){ hu.moving=hmoving;
+              var from=hmoving?hu.idleA:hu.runA,to=hmoving?hu.runA:hu.idleA;
+              if(to){ to.reset(); to.enabled=true;
+                if(from&&from!==to){ to.crossFadeFrom(from,0.25,false); }
+                to.play(); }
+            }
+            if(hu.runA)hu.runA.timeScale=1.15;
+            hu.mixer.update(dt||0.016);
+            g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
+            lift=hu.lift;
+          }else if(g){
             var u=g.userData,moving=state.motion==='stride';
             var target=moving?1:0;
             u.amp+=(target-u.amp)*Math.min(1,(dt||0.016)*6);
@@ -1014,6 +1085,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("di=window.__lsMesh=class extends En{constructor(e=new Dr,t=new $r)")
   .split("var Dn=class extends En{constructor(){super(),this.isGroup=!0")
     .join("var Dn=window.__lsGroup=class extends En{constructor(){super(),this.isGroup=!0")
+  .split("var fie=class extends Ua{")
+    .join("var fie=window.__lsGLTF=class extends Ua{")
+  .split("Jte=class extends ft{constructor(e){super(),this._root=e")
+    .join("Jte=window.__lsMixer=class extends ft{constructor(e){super(),this._root=e")
+  .split("function As(e){let t=new Map")
+    .join("window.__lsSkelClone=As;function As(e){let t=new Map")
   .split("ka=class extends Nr{constructor(e){super(),this.isMeshStandardMaterial=!0")
     .join("ka=window.__lsStdMat=class extends Nr{constructor(e){super(),this.isMeshStandardMaterial=!0")
   .split("N.hide()},spin(t){")

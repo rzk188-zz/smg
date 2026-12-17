@@ -347,7 +347,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=977${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=978${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -415,7 +415,7 @@ App.registerGame({
         // ===== 社交外層（ABHKLO）：組隊/世界BOSS/坐騎/好友私聊傳送/副本房/喵影深淵入口 =====
         // 全部走既有 g:"ls" 全站廣播，targeted 用 to:sid；recv 分流，社交封包不轉發 iframe。
         const MOUNTS = [ { id:"wolf", icon:"🐺", name:"風暴狼" },
-          { id:"panther", icon:"🐆", name:"影豹" }, { id:"lion", icon:"🦁", name:"金獅" } ];
+          { id:"panther", icon:"🦌", name:"霜鹿" }, { id:"lion", icon:"🐉", name:"風暴龍" } ];
         const mountIcon = id => { const m = MOUNTS.find(x => x.id === id); return m ? m.icon : ""; };
         const zoneName = z => z === "meow_abyss" ? "喵影深淵" : (z || "未知區域");
         const fmtNum = n => { n = Math.floor(+n || 0);
