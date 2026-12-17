@@ -1166,6 +1166,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 存檔停在 meow_abyss 也找得到區）；橋接 __lsInjectZone 實作見上方。
   .split("function dC(e,t){")
     .join("function dC(e,t){try{window.__lsInjectZone&&window.__lsInjectZone(e)}catch(_lsE){}")
+  // 構築卡遊戲名稱（2026-12-18）：卡片上方標題與頁尾原作名改喵喵暗黑錄，
+  // 下載檔名同步；credit 保留在 CREDITS.md，不動授權標示。
+  .split("q(`THE LOST STORM · BUILD CARD`)").join("`喵喵暗黑錄 · 構築卡`")
+  .split("function Ult(){let e=mO.share;if(e===null)return`The Lost Storm`;try{return new URL(e).host}catch{return`The Lost Storm`}}")
+    .join("function Ult(){return`喵喵暗黑錄`}")
+  .split("-lost-storm-build.png").join("-喵喵暗黑錄構築卡.png")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
