@@ -1402,15 +1402,14 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
         color: #f0cf87; font-size: 15px; }
       #ls-social, #ls-fs-hud, #ls-social-tc, #ls-fs-tc { position: relative; }
-      #ls-social-tc, #ls-fs-tc { font-size: 22px; line-height: 1; width: 46px; height: 46px;
+      /* 全螢幕鈕用原本樣式（2026-12-18 使用者指定）：手機列走原作
+         .tc-menu-btn、標題浮動鈕走 inline 原樣，不加金邊大鈕 */
+      #ls-social-tc { font-size: 22px; line-height: 1; width: 46px; height: 46px;
         min-width: 46px; min-height: 46px; border-radius: 12px; cursor: pointer;
         border: 2px solid rgba(232,184,102,.95) !important;
         background: rgba(8,10,16,.88) !important; color: #f0cf87 !important;
         box-shadow: 0 2px 10px rgba(0,0,0,.65), inset 0 0 0 1px rgba(0,0,0,.6);
         text-shadow: 0 1px 3px #000; display: inline-flex; align-items: center; justify-content: center; }
-      #ls-fs { border: 2px solid rgba(232,184,102,.95) !important;
-        background: rgba(8,10,16,.88) !important; color: #f0cf87 !important;
-        box-shadow: 0 2px 10px rgba(0,0,0,.65); }
       /* 社交面板掛在 #app 內跟假橫向一起旋轉（2026-12-18）：尺寸改用
          旋轉後座標（寬=--ls-vh、高=--ls-vw），不然面板不轉、還會溢出 */
       body.ls-land #ls-social-panel { width: min(370px, calc(var(--ls-vh, 100dvh) - 16px)) !important;
