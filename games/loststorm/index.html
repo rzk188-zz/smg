@@ -367,9 +367,9 @@
         crouch:{plays:'hold',clip:'Crouch_Idle_Loop'},
         sit:{plays:'posture',clip:'Sitting_Idle_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'},
         sit_talk:{plays:'posture',clip:'Sitting_Talking_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'},
-        wave:{plays:'once',clip:'High_Wave'},bow:{plays:'once',clip:'Court_Bow'},
-        dance:{plays:'hold',clip:'Festival_Step'},cheer:{plays:'once',clip:'Victory_Cheer'},
-        salute:{plays:'once',clip:'Storm_Salute'},spin:{plays:'hold',clip:'Spin_Upright_Loop'},
+        wave:{plays:'once',clip:'Throw'},bow:{plays:'once',clip:'Hit_Chest'},
+        dance:{plays:'hold',clip:'Spin_Skate_Loop'},cheer:{plays:'once',clip:'Punch_Cross'},
+        salute:{plays:'once',clip:'Shield_Block'},spin:{plays:'hold',clip:'Spin_Upright_Loop'},
         leap:{plays:'once',clip:'Leap'},torch:{plays:'hold',clip:'Idle_Torch_Loop'},
         scratch:{plays:'once',clip:'Zombie_Scratch'}};
       var lastEmoteKey='',emoteTimer=null,seated=false;
@@ -974,9 +974,9 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 抓癢 Zombie_Scratch，共 20 個。gesture loader 依 gestures 清單自動載 clip，
   // 遠端玩家同路徑看得到；本地播放走橋接 EMOTES。
   .split("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`}]}")
-    .join("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`},{id:`wave`,plays:`once`,clip:`High_Wave`},{id:`bow`,plays:`once`,clip:`Court_Bow`},{id:`dance`,plays:`hold`,clip:`Festival_Step`},{id:`cheer`,plays:`once`,clip:`Victory_Cheer`},{id:`salute`,plays:`once`,clip:`Storm_Salute`},{id:`spin`,plays:`hold`,clip:`Spin_Upright_Loop`},{id:`leap`,plays:`once`,clip:`Leap`},{id:`torch`,plays:`hold`,clip:`Idle_Torch_Loop`},{id:`scratch`,plays:`once`,clip:`Zombie_Scratch`}]}")
+    .join("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`},{id:`wave`,plays:`once`,clip:`Throw`},{id:`bow`,plays:`once`,clip:`Hit_Chest`},{id:`dance`,plays:`hold`,clip:`Spin_Skate_Loop`},{id:`cheer`,plays:`once`,clip:`Punch_Cross`},{id:`salute`,plays:`once`,clip:`Shield_Block`},{id:`spin`,plays:`hold`,clip:`Spin_Upright_Loop`},{id:`leap`,plays:`once`,clip:`Leap`},{id:`torch`,plays:`hold`,clip:`Idle_Torch_Loop`},{id:`scratch`,plays:`once`,clip:`Zombie_Scratch`}]}")
   .split("var cot=[{id:`nod`,label:K(`Nod`)},{id:`shake`,label:K(`Shake`)},{id:`call`,label:K(`Call`)},{id:`arms_folded`,label:K(`Fold Arms`)},{id:`crouch`,label:K(`Crouch`)},{id:`sit`,label:K(`Sit`)}]")
-    .join("var cot=[{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`wave`,label:`揮手`},{id:`bow`,label:`鞠躬`},{id:`call`,label:`呼喚`},{id:`point`,label:`指`},{id:`touch`,label:`觸碰`},{id:`drink`,label:`喝`},{id:`talk`,label:`說話`},{id:`dance`,label:`跳舞`},{id:`cheer`,label:`歡呼`},{id:`salute`,label:`敬禮`},{id:`spin`,label:`旋轉`},{id:`leap`,label:`跳躍`},{id:`torch`,label:`舉火把`},{id:`scratch`,label:`抓癢`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`},{id:`sit_talk`,label:`坐著說話`}]")
+    .join("var cot=[{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`wave`,label:`投擲`},{id:`bow`,label:`捂胸`},{id:`call`,label:`呼喚`},{id:`point`,label:`指`},{id:`touch`,label:`觸碰`},{id:`drink`,label:`喝`},{id:`talk`,label:`說話`},{id:`dance`,label:`滑步旋轉`},{id:`cheer`,label:`揮拳`},{id:`salute`,label:`舉盾`},{id:`spin`,label:`旋轉`},{id:`leap`,label:`跳躍`},{id:`torch`,label:`舉火把`},{id:`scratch`,label:`抓癢`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`},{id:`sit_talk`,label:`坐著說話`}]")
   // 活動倍率（update_207）：經驗/怪物金幣/掉寶機率乘後台設定，預設 ×1 不影響
   .split("function Hh(e,t,n=null,r=e.player){let i=xle(e.content.player.xp,r.level,r.xp,t);")
     .join("function Hh(e,t,n=null,r=e.player){t=Math.round(t*((window.__lsEvent&&window.__lsEvent.xp)||1));let i=xle(e.content.player.xp,r.level,r.xp,t);")
@@ -1475,6 +1475,57 @@ b.addEventListener('click',function(){b.blur();
   function toggleSocial(){
     try{ parent.postMessage({ls:1,k:'socialToggle'},'*'); }catch(e){}
   }
+  // 社交介面做進遊戲內（2026-12-18）：全螢幕只顯示 iframe，外層面板看不到。
+  // 父層把面板 HTML 送進來顯示，點擊/Enter 連同輸入值回傳父層處理。
+  var socBox=document.createElement('div');
+  socBox.id='ls-social-panel';
+  socBox.style.cssText='position:fixed;right:8px;top:8px;z-index:9998;width:min(370px,calc(100vw - 16px));'+
+    'max-height:calc(100dvh - 16px);display:none;flex-direction:column;background:rgba(16,12,30,.97);'+
+    'border:1px solid #574b7a;border-radius:14px;color:#eee;overflow:hidden;font-family:inherit';
+  document.body.appendChild(socBox);
+  var invBox=document.createElement('div');
+  invBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:9998;'+
+    'background:rgba(24,17,46,.97);color:#eee;border:1px solid #a8791a;border-radius:12px;'+
+    'padding:10px 14px;font-size:14px;display:none;max-width:calc(100vw - 24px);text-align:center';
+  document.body.appendChild(invBox);
+  function socInputs(){ var o={};
+    socBox.querySelectorAll('input[id],select[id]').forEach(function(i){o[i.id]=i.value;});
+    return o; }
+  function socSend(act,arg){
+    try{ parent.postMessage({ls:1,k:'socialAct',act:act,arg:arg,inputs:socInputs()},'*'); }catch(e){}
+  }
+  [socBox,invBox].forEach(function(box){
+    box.addEventListener('click',function(e){
+      var btn=e.target.closest&&e.target.closest('[data-act]');
+      if(btn){ e.stopPropagation(); socSend(btn.dataset.act,btn.dataset.arg); }
+    });
+    box.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+    box.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Enter'&&e.target.id==='lsChatInput')socSend('chatSend');
+      else if(e.key==='Enter'&&e.target.id==='lsFriendInput')socSend('friendAddInput');
+    });
+  });
+  addEventListener('message',function(e){ var m=e.data;
+    if(!m||m.ls!==1)return;
+    if(m.k==='socialHtml'){
+      var ae=document.activeElement, fid=ae&&socBox.contains(ae)?ae.id:null,
+          fval=fid?ae.value:null, fsel=fid&&ae.selectionStart;
+      var body=socBox.querySelector('#lsSocBody'), scroll=body?body.scrollTop:0;
+      socBox.innerHTML=m.html||'';
+      socBox.style.display=m.open?'flex':'none';
+      var nb=socBox.querySelector('#lsSocBody');
+      if(nb){ nb.scrollTop=scroll;
+        var cb=nb.querySelector('#lsChatBox'); if(cb)cb.scrollTop=cb.scrollHeight; }
+      if(fid){ var ni=document.getElementById(fid);
+        if(ni){ ni.value=fval; ni.focus();
+          try{ ni.setSelectionRange(fsel,fsel); }catch(err){} } }
+    }
+    if(m.k==='inviteHtml'){
+      invBox.innerHTML=m.html||'';
+      invBox.style.display=m.html?'':'none';
+    }
+  });
   function makeSocial(cls){
     var btn=document.createElement('button');
     btn.type='button'; btn.className=cls; btn.title='組隊／好友／副本／世界BOSS／坐騎';

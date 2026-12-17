@@ -347,7 +347,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=976${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=977${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -473,7 +473,7 @@ App.registerGame({
 
         // ----- UI 元素（socialInit 建立） -----
         let socPanel = null, socBody = null, inviteBar = null;
-        let socTab = "party", socOpen = false, socTick = null, renderTimer = null;
+        let socTab = "party", socOpen = false, socTick = null, renderTimer = null, socInputs = {};
         const btnSt = "background:#2a2140;color:#e8defc;border:1px solid #574b7a;border-radius:8px;" +
           "padding:4px 10px;font-size:13px;cursor:pointer";
         const btnGold = "background:#5a3d00;color:#ffd166;border:1px solid #a8791a;border-radius:8px;" +
@@ -848,39 +848,34 @@ App.registerGame({
               <button data-act="mountPick" data-arg="${m.id}" style="${sel ? btnGold : btnSt}">
               ${sel ? (mountState.on ? "下馬" : "上馬") : "選這隻上馬"}</button></div>`; }
           return h; }
-        function renderPanel(){ if(!socPanel || !socOpen) return;
-          const ae = document.activeElement;
-          if(ae && socPanel.contains(ae) && ["INPUT","TEXTAREA","SELECT"].includes(ae.tagName)) return;
-          const scroll = socBody.scrollTop;
-          const keepVals = {};
-          socBody.querySelectorAll("input[id],select[id]").forEach(i => { keepVals[i.id] = i.value; });
+        function renderPanel(){ if(!socOpen) return;
           const tabs = [["party","組隊"],["friends","好友" + (totalUnread() ? " 🔴" : "")],
             ["rooms","副本"],["boss","世界BOSS"],["mount","坐騎"]];
-          socPanel.querySelector("#lsSocTabs").innerHTML = tabs.map(([k, label]) =>
+          const tabsHtml = tabs.map(([k, label]) =>
             `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
             `border-radius:8px 8px 0 0;font-size:14px;background:${socTab === k ? "#2a2140" : "transparent"};` +
             `color:${socTab === k ? "#ffd166" : "#b9aede"}">${label}</button>`).join("");
-          socBody.innerHTML = socTab === "party" ? renderParty() :
+          const bodyHtml = socTab === "party" ? renderParty() :
             socTab === "friends" ? renderFriends() : socTab === "rooms" ? renderRooms() :
             socTab === "boss" ? renderBoss() : renderMount();
-          socBody.querySelectorAll("input[id],select[id]").forEach(i => {
-            if(keepVals[i.id] != null) i.value = keepVals[i.id]; });
-          socBody.scrollTop = scroll;
-          const cb = socBody.querySelector("#lsChatBox");
-          if(cb) cb.scrollTop = cb.scrollHeight;
+          // 社交介面在遊戲內（iframe）：全螢幕也看得到；外層面板不再顯示
+          postFrame({ k:"socialHtml", open:true, html:
+            `<div style="display:flex;align-items:center;padding:8px 12px 0">
+              <b style="flex:1">👥 社交</b>
+              <button data-act="close" style="${btnSt}">✕ 關閉</button></div>
+            <div style="display:flex;gap:2px;padding:6px 8px 0">${tabsHtml}</div>
+            <div id="lsSocBody" style="overflow-y:auto;min-height:0;padding:10px 12px;font-size:14px">${bodyHtml}</div>` });
           updateBadge(); }
-        function renderInviteBar(){ if(!inviteBar) return;
-          if(!pendingInvite){ inviteBar.style.display = "none"; return; }
-          inviteBar.style.display = "";
-          inviteBar.innerHTML = `👥 <b>${esc(pendingInvite.leaderName)}</b> 邀請你組隊
+        function renderInviteBar(){
+          postFrame({ k:"inviteHtml", html: pendingInvite ?
+            `👥 <b>${esc(pendingInvite.leaderName)}</b> 邀請你組隊
             <button data-act="inviteAccept" style="${btnGold};margin-left:8px">接受</button>
-            <button data-act="inviteDecline" style="${btnSt};margin-left:4px">拒絕</button>`; }
+            <button data-act="inviteDecline" style="${btnSt};margin-left:4px">拒絕</button>` : "" }); }
         const openPanel = tab => { socOpen = true; if(tab) socTab = tab;
-          if(socPanel) socPanel.style.display = "flex";
           sendBc({ g:"ls", k:"roomQuery" }); bossBroadcast(true);
           pullOfflineMsgs(); syncFriendsCloud(); renderPanel(); };
         const closePanel = () => { socOpen = false;
-          if(socPanel) socPanel.style.display = "none"; };
+          postFrame({ k:"socialHtml", open:false, html:"" }); };
         function socAction(act, arg){ const p = online.get(arg);
           switch(act){
             case "tab": socTab = arg; if(arg !== "friends") chatWith = null; renderPanel(); break;
@@ -888,18 +883,16 @@ App.registerGame({
             case "invite": if(p) inviteToParty(p); break;
             case "addFriend": addFriend(arg); break;
             case "removeFriend": removeFriend(arg); break;
-            case "friendAddInput": { const i = socBody.querySelector("#lsFriendInput");
-              if(i){ addFriend(i.value); i.value = ""; } } break;
+            case "friendAddInput": addFriend(socInputs.lsFriendInput || ""); socInputs.lsFriendInput = ""; break;
             case "tp": if(p){ teleportTo(p.zone, (p.x || 0) + 1.5, (p.z || 0) + 1.5);
               frameToast("傳送到 " + p.name + " 身邊"); closePanel(); } break;
             case "tpFriend": { const f = onlineByName(arg);
               if(f){ teleportTo(f.zone, (f.x || 0) + 1.5, (f.z || 0) + 1.5);
                 frameToast("傳送到 " + arg + " 身邊"); closePanel(); } } break;
-            case "chat": chatWith = arg; unread[arg] = 0; updateBadge(); renderPanel();
-              { const i = socBody.querySelector("#lsChatInput"); if(i) i.focus(); } break;
+            case "chat": chatWith = arg; unread[arg] = 0; updateBadge(); renderPanel(); break;
             case "chatBack": chatWith = null; renderPanel(); break;
-            case "chatSend": { const i = socBody.querySelector("#lsChatInput");
-              if(i && chatWith){ const t = i.value; i.value = ""; sendDm(chatWith, t); } } break;
+            case "chatSend": if(chatWith){ const t = socInputs.lsChatInput || "";
+              socInputs.lsChatInput = ""; sendDm(chatWith, t); } break;
             case "partyLeave": leaveParty(); break;
             case "inviteAccept": if(pendingInvite){ party = { id:pendingInvite.partyId,
                 leaderSid:pendingInvite.leaderSid, members:[] };
@@ -921,8 +914,7 @@ App.registerGame({
               frameToast(mountState.on
                 ? mountIcon(mountState.id) + " 上馬！移速 +45%" : "已下馬");
               renderPanel(); break;
-            case "roomCreate": { const s = socBody.querySelector("#lsRoomDiff");
-              createRoom(s ? s.value : "普通"); } break;
+            case "roomCreate": createRoom(socInputs.lsRoomDiff || "普通"); break;
             case "roomRefresh": sendBc({ g:"ls", k:"roomQuery" }); scheduleRender(); break;
             case "roomJoin": { const r = rooms.get(arg);
               if(r) sendBc({ g:"ls", k:"roomJoin", to:r.hostSid, roomId:arg }); } break;
@@ -936,7 +928,7 @@ App.registerGame({
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
         const onFrameLoadMount = () => { if(mountState.on){ mountSent = true; sendMount(); }
-          pushOnlineNames(); };
+          pushOnlineNames(); renderInviteBar(); if(socOpen) renderPanel(); };
         function socialInit(wrap){
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
           inviteBar = document.createElement("div");
@@ -997,6 +989,8 @@ App.registerGame({
             else if(party) sendBc({ g:"ls", k:"partyLeave", to:party.leaderSid, partyId:party.id });
           } catch(e){}
           party = null; myRoom = null; pendingInvite = null; socOpen = false;
+          postFrame({ k:"socialHtml", open:false, html:"" });
+          postFrame({ k:"inviteHtml", html:"" });
           try { frame.removeEventListener("load", onFrameLoadMount); } catch(e){}
           for(const elx of [socPanel, inviteBar]) if(elx) elx.remove();
           socPanel = socBody = inviteBar = null;
@@ -1006,6 +1000,7 @@ App.registerGame({
           const m = e.data; if(!m || m.ls !== 1) return;
           if(m.k === "auth"){ handleAuth(m); return; }
           if(m.k === "socialToggle"){ socOpen ? closePanel() : openPanel(); return; }
+          if(m.k === "socialAct"){ socInputs = m.inputs || {}; socAction(m.act, m.arg); return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
