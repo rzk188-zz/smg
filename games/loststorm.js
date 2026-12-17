@@ -8,6 +8,7 @@ const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0b
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 let kbCleanup = null; // 鍵盤轉發清理（unmount 時移除，避免離開遊戲還攔鍵）
+let mpCleanup = null; // 雙人同屏橋清理（unmount 時移除監聽並通知對方離開）
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect width="64" height="64" rx="10" fill="#141021"/>
   <path d="M36 6 L18 36 h11 L26 58 L48 26 H36 Z" fill="#ffd166" stroke="#8a5a00" stroke-width="2" stroke-linejoin="round"/>
@@ -41,7 +42,7 @@ App.registerGame({
         // 血球左下魔球右下、聊天欄）＋ desktop 畫質；手機（短邊 ≤500）不帶參數維持觸控版。
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=907${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=908${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -65,6 +66,31 @@ App.registerGame({
         document.addEventListener("keyup", fwd, true);
         if(kbCleanup) kbCleanup();
         kbCleanup = () => { document.removeEventListener("keydown", fwd, true); document.removeEventListener("keyup", fwd, true); };
+        // 小窩雙人同屏：iframe 橋送出本地座標/外觀/技能 fx，經小窩 Supabase 即時廣播
+        // （同小窩頻道，不指定 to，家人模式全員都收得到）給對方，對方事件轉回 iframe
+        // 餵原作 residents 渲染。同區看得到對方角色一起打怪，怪物各自模擬。
+        const sendBc = p => { try {
+          const B = ctx.backend;
+          if(B && B.bcast) B.bcast(Object.assign({ from: ctx.me.uid }, p));
+          else ctx.broadcast(p);
+        } catch(e){} };
+        const onMsg = e => {
+          if(e.source !== frame.contentWindow) return;
+          const m = e.data; if(!m || m.ls !== 1) return;
+          if(m.k === "pose") sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
+            hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act });
+          else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
+        };
+        addEventListener("message", onMsg);
+        const offBc = ctx.onBroadcast(p => {
+          if(!p || p.g !== "ls" || p.from === ctx.me.uid) return;
+          try { frame.contentWindow.postMessage(
+            Object.assign({ ls:1, name: ctx.nameOf ? ctx.nameOf(p.from) : "" }, p), "*"); } catch(e){}
+        });
+        frame.addEventListener("load", () => sendBc({ g:"ls", k:"hello" }));
+        if(mpCleanup) mpCleanup();
+        mpCleanup = () => { removeEventListener("message", onMsg);
+          if(offBc) offBc(); sendBc({ g:"ls", k:"bye" }); };
       } else {
         el.querySelector("#lsPwErr").textContent = "密碼不對喔 🐾";
         try{ ctx.SFX.tap(); }catch(e){}
@@ -73,6 +99,8 @@ App.registerGame({
     el.querySelector("#lsGo").onclick = go;
     el.querySelector("#lsPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
   },
-  unmount(){ document.body.classList.remove("elOn"); if(kbCleanup){ kbCleanup(); kbCleanup = null; } },
+  unmount(){ document.body.classList.remove("elOn");
+    if(kbCleanup){ kbCleanup(); kbCleanup = null; }
+    if(mpCleanup){ mpCleanup(); mpCleanup = null; } },
 });
 })();
