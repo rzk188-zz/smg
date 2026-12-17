@@ -276,24 +276,19 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=954${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=955${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
         // 1) iframe 載入與點遊戲區時自動把焦點送進 iframe；2) 焦點在外層時把按鍵轉發進 iframe（打字框除外）。
         const frame = el.querySelector("#lsFrame");
-        // 小窩貓立牌（C 試作）：把自己已解鎖的小窩貓（含帽子服飾）送進
-        // iframe 大廳選貓面板；pose 帶 cat/catImg，其他玩家也看得到貓。
-        let catListCache = null;
-        const sendCatList = async () => { try {
-          if(!catListCache){
-            const ids = ctx.myCats ? await ctx.myCats().catch(() => [ctx.me.cat || "orange"])
-              : [ctx.me.cat || "orange"];
-            catListCache = [...new Set(ids)].map(id => ({ id,
-              img: (ctx.hatSprite ? ctx.hatSprite(id, "happy", ctx.me.uid)
-                : ctx.sprite(id, "happy")) }));
-          }
-          frame.contentWindow.postMessage({ ls:1, k:"catList", cats:catListCache }, "*");
+        // 小窩貓角色：只把玩家自己的小窩貓（含帽子服飾）送進 iframe，
+        // 外貌體型按「貓」直接套用，不選其他貓。
+        const sendMyCat = () => { try {
+          const id = ctx.me.cat || "orange";
+          frame.contentWindow.postMessage({ ls:1, k:"myCat", cat:{ id,
+            img: ctx.hatSprite ? ctx.hatSprite(id, "happy", ctx.me.uid)
+              : ctx.sprite(id, "happy") } }, "*");
         } catch(e){} };
         const fitWrap = () => { const w = el.querySelector("#lsWrap"); if(!w) return;
           const nav = document.querySelector("#nav");
@@ -302,7 +297,7 @@ App.registerGame({
         fitWrap(); addEventListener("resize", fitWrap);
         if(window.visualViewport) visualViewport.addEventListener("resize", fitWrap);
         const focusGame = () => { try{ frame.focus({preventScroll:true}); frame.contentWindow && frame.contentWindow.focus(); }catch(e){} };
-        frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); sendCatList(); });
+        frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); sendMyCat(); setTimeout(sendMyCat, 1500); setTimeout(sendMyCat, 4000); });
         el.querySelector("#lsWrap").addEventListener("pointerdown", focusGame);
         const fwd = e => {
           if(!frame.isConnected) return;
