@@ -278,7 +278,7 @@ const isBossStage = stage => stage%10===0;
 const stageQuota = stage => isBossStage(stage) ? 1 : Math.min(32, 12 + ((stage*7)%5)*4 + Math.min(12, Math.floor((stage-1)/60)*2)); // 每關怪物量不同：普通關12~32隻輪替、越後面越多（上限32，後期不會一關打太久被圍死）；BOSS關只有BOSS一隻
 const isAreaEnd = stage => stage===areaOf(stage).end;
 // D BOSS關卡牆（使用者選定）：普通關/一般BOSS推進不變，只有每區最後一關大BOSS成牆。
-// 強化每級+9%複利會讓固定倍率被頂尖玩家秒殺，所以區尾三件套：血量隨區數放大＋單擊傷害上限（最短戰鬥時間）＋狂暴比例扣血。
+// 強化每級+5%複利（B案，2026-12-18由+9%調低）會讓固定倍率被頂尖玩家秒殺，所以區尾三件套：血量隨區數放大＋單擊傷害上限（最短戰鬥時間）＋狂暴比例扣血。
 // 一般進度到區尾要回頭農裝備/強化/升級約30-90分鐘（後期更久）；頂尖玩家也不能無腦輾過後期區尾。倍率字樣不顯示。
 const wallMinFight = stage => Math.min(78, 34 + areaOf(stage).idx*1.2); // C區尾牆加強：最短單挑720關46秒、3000關59秒、6000關74秒
 const bossHpMult = stage => !isAreaEnd(stage) ? 10
@@ -451,7 +451,7 @@ function normItem(it){
   }) : [];
   // 稀有度傷害修復：把 base 夾回該稀有度新倍率的 ±8% 範圍（含強化倍率），
   // 舊普通武器太高會自動降下來、舊神話太低會補上；已在範圍內的不動（可重複載入）。
-  const expect=itemBaseRaw(it.slot,ilvl)*RAR[rar].mult*Math.pow(1.09,enh);
+  const expect=itemBaseRaw(it.slot,ilvl)*RAR[rar].mult*Math.pow(1.05,enh);
   const base=Math.max(1,Math.round(Math.min(expect*1.08,Math.max(expect*.92,+it.base||expect))));
   return { id:String(it.id||Math.random().toString(36).slice(2,10)), slot:it.slot, rar, ilvl,
     kind: it.kind==null ? Math.min(5,Math.floor(ilvl/12)) : Math.max(0,Math.min(5,it.kind|0)), // 武器種類獨立隨機、無等級限制（舊裝備依 ilvl 推定）
@@ -700,7 +700,7 @@ function applySettle(st, out, advanceStage){
   while(st.exp>=expNeed(st.lv)){ st.exp-=expNeed(st.lv); st.lv++; out.levels=(out.levels||0)+1; }
 }
 // 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
-// 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +9%，但越強化越貴（費用倍率隨強化次數成長）。
+// 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +5%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
 const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
   Math.round(Math.pow(ilvl,3)*0.5*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 強化大幅校準 ilvl^3：Lv149神話+0約827萬、+10累計約3.81億、+50累計約2630億、+100累計約162兆；已強化不重置
@@ -715,7 +715,7 @@ const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]
   + Math.pow(it.ilvl,3)*0.05*(it.rar+1) + upgradeSpent(it)*0.3);
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
-  it.base=Math.max(1,Math.round(it.base*1.09));
+  it.base=Math.max(1,Math.round(it.base*1.05));
   it.aff=it.aff.map(([k,v])=>[k, AFF_BY[k][3]==="%"?+(v*1.05).toFixed(1):Math.max(1,Math.round(v*1.05))]); };
 
 const ICON = `<svg viewBox="0 0 32 32"><g stroke="#2a1c10" stroke-width="1.8" stroke-linejoin="round"><path d="M6 27V13l10-8 10 8v14h-7v-8a3 3 0 0 0-6 0v8z" fill="#4a3a5e"/><path d="M23 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffb020"/></g><circle cx="16" cy="14" r="2.4" fill="#ff8a2a"/></svg>`;
