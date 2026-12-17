@@ -681,7 +681,7 @@ function hatOverlay(svg, c, kind, hat){
   const def = HATS[hat]; if(!def || !svg) return svg;   // 雪之女王喵選帽時皇冠已先拿掉（sprite xm），帽子照戴
   const [cx, by, mul, pad] = hatAnchor(c, kind);
   const gw = Math.max(...def.rows.map(r => r.length)), gh = def.rows.length;
-  const w = def.w * mul, k = w / gw;
+  const w = def.w * mul - (hat === "pjcap" && (kind === "loaf" || kind === "curl" || kind === "charge") ? 2 : 0), k = w / gw;   // 睡帽趴著/捲著縮小約2格寬、1格高，貼合頭型露出自己的耳朵；站姿不變
   let g = `<g transform="translate(${(cx + (def.dx || 0) * mul + pad).toFixed(2)} ${(by + (def.dy || 0) * mul + pad).toFixed(2)}) scale(${k.toFixed(3)}) translate(${-gw / 2} ${-gh})" shape-rendering="crispEdges">`;
   def.rows.forEach((row, y) => [...row].forEach((ch, x) => { const col = def.pal[ch]; if(col) g += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`; }));
   return (svg.includes('style="overflow:visible"') ? svg : svg.replace("<svg ", '<svg style="overflow:visible" ')).replace(/<\/svg>\s*$/, g + "</g></svg>");
