@@ -680,7 +680,7 @@
           const r = await gsb.auth.refreshSession();
           if (r.data && r.data.session) lsSetUser(r.data.session.user); }
       } catch (e) {} };
-    B.lsLadderUp = async (row) => { await lsFresh();
+    B.lsLadderUp = async (row) => {
       const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
       let { error } = await lsClient().from("loststorm_ladder").upsert(full, { onConflict: "user_id" });
       if (error && /look|damage|life|played_ms|kills|deaths|column|schema/i.test(error.message || "")) {
@@ -694,7 +694,7 @@
       }
       if (error) throw error;
     };
-    B.lsProfile = async (name) => { await lsFresh();
+    B.lsProfile = async (name) => {
       // 分層欄位：update_203（look）／202（戰績）未跑時逐層退回，不整體失敗
       const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,look,updated_at",
         "user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
@@ -709,42 +709,35 @@
       }
       throw lastErr;
     };
-    B.lsLadderTop = async (by) => { await lsFresh();
+    B.lsLadderTop = async (by) => {
+      // 回退 19:33 後查詢改動：原本 select * 就讀得到，戰績欄位也在裡面；
+      // 不再分層欄位/session 刷新擋在查詢前面。排序欄不存在時退回等級。
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
-      // 列表不拉 look（每人外觀/裝備大欄位全拉會逾時→「暫時無法訪問天梯」）；
-      // update_202 未跑時退回基本欄位＋等級排序，look 未跑也不影響列表。
-      let r = await lsClient().from("loststorm_ladder")
-        .select("user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at")
-        .order(col, { ascending: false }).order("level", { ascending: false }).limit(10);
-      if (r.error) r = await lsClient().from("loststorm_ladder")
-        .select("user_id,name,hero,level,updated_at")
-        .order("level", { ascending: false }).limit(10);
+      let r = await lsClient().from("loststorm_ladder").select("*")
+        .order(col, { ascending: false }).order("level", { ascending: false }).limit(100);
+      if (r.error) r = await lsClient().from("loststorm_ladder").select("*")
+        .order("level", { ascending: false }).limit(100);
       if (r.error) throw r.error; return r.data || [];
     };
     // 自己名次：沒進前 10 也要顯示第幾名（算比自己高的人數＋1）
-    B.lsLadderMine = async (by) => { await lsFresh();
+    B.lsLadderMine = async (by) => {
       const col = { level: "level", damage: "damage", life: "life",
         played: "played_ms", kills: "kills", deaths: "deaths" }[by] || "level";
-      const tiers = ["user_id,name,hero,level,damage,life,played_ms,kills,deaths,updated_at",
-        "user_id,name,hero,level,updated_at"];
-      let me = null, base = false;
-      for (const cols of tiers) {
-        const r = await lsClient().from("loststorm_ladder").select(cols)
-          .eq("user_id", lsWho()).maybeSingle();
-        if (!r.error) { me = r.data; base = cols.indexOf("damage") < 0; break; }
-      }
-      if (!me) return null;
-      const useCol = base ? "level" : col;
-      let q = lsClient().from("loststorm_ladder")
-        .select("user_id", { count: "exact", head: true }).gt(useCol, +me[useCol] || 0);
-      let { count, error } = await q;
-      if (error) return Object.assign({}, me, { rank: null });
+      const r = await lsClient().from("loststorm_ladder").select("*")
+        .eq("user_id", lsWho()).maybeSingle();
+      if (r.error || !r.data) return null;
+      const me = r.data;
+      let { count, error } = await lsClient().from("loststorm_ladder")
+        .select("user_id", { count: "exact", head: true }).gt(col, +me[col] || 0);
+      if (error) { const f = await lsClient().from("loststorm_ladder")
+          .select("user_id", { count: "exact", head: true }).gt("level", +me.level || 0);
+        if (f.error) return Object.assign({}, me, { rank: null }); count = f.count; }
       let rank = (count || 0) + 1;
-      if (useCol !== "level") { // 同分再比等級
+      if (col !== "level" && !error) {
         const t = await lsClient().from("loststorm_ladder")
           .select("user_id", { count: "exact", head: true })
-          .eq(useCol, +me[useCol] || 0).gt("level", +me.level || 0);
+          .eq(col, +me[col] || 0).gt("level", +me.level || 0);
         if (!t.error) rank += t.count || 0;
       }
       return Object.assign({}, me, { rank });
