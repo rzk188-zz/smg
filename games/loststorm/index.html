@@ -362,6 +362,140 @@
         })();
         }catch(e){ /* 表情失敗不能弄壞遊戲幀 */ }
       }
+      // 小窩貓立牌角色（C 試作，2026-12-17 使用者選）：大廳 dock「🐱 小窩貓」
+      // 可選自己已解鎖的小窩貓（父層送清單，含帽子服飾 SVG），選了就把
+      // 人形 mesh 全隱藏、掛像素貓 billboard 立牌；pose 帶 cat/catImg，
+      // 其他玩家也照樣顯示。選「原本角色」就還原人形。動作是立牌上下跳。
+      var myCats=[],catChoice=''; try{catChoice=localStorage.getItem('meow-ls-cat-hero')||'';}catch(e){}
+      var catTexCache={},catMovingUntil=0,lastMyX=null,lastMyZ=null;
+      function myCatImg(){ var c=myCats.filter(function(x){return x.id===catChoice;})[0];
+        return c?c.img:null; }
+      function catTexture(img){
+        var key=img.length+':'+img.slice(0,80);
+        if(catTexCache[key])return catTexCache[key];
+        var cv=document.createElement('canvas'); cv.width=256; cv.height=256;
+        var rec={canvas:cv,ready:false}; catTexCache[key]=rec;
+        var im=new Image();
+        im.onload=function(){ try{ var g=cv.getContext('2d');
+          g.imageSmoothingEnabled=false;
+          var sc=Math.min(248/im.width,248/im.height),w=im.width*sc,h=im.height*sc;
+          g.clearRect(0,0,256,256); g.drawImage(im,(256-w)/2,256-h,w,h);
+          rec.ready=true; }catch(e){} };
+        im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(img);
+        return rec;
+      }
+      function catTemplate(scene){
+        var best=null,bestScore=-1;
+        scene.traverse(function(o){ if(!o.isMesh||!o.geometry||!o.material||Array.isArray(o.material))return;
+          var sc=0; if(o.geometry.type==='PlaneGeometry')sc+=2;
+          if(o.material.map)sc+=3; if(o.material.transparent)sc+=1;
+          if(sc>bestScore){bestScore=sc;best=o;} });
+        return bestScore>=3?best:null;
+      }
+      function applyCat(root,catId,img,moving){
+        if(!root||!window.__lsB||!window.__lsB.__lsScene)return;
+        try{
+        var plane=root.userData.__lsCatPlane||null;
+        if(!catId||!img){
+          if(plane){plane.visible=false;}
+          root.traverse(function(o){ if((o.isMesh||o.isSkinnedMesh)&&o!==plane&&
+            o.userData.__lsCatOrig!==undefined)o.visible=o.userData.__lsCatOrig; });
+          return;
+        }
+        if(!plane){
+          var tpl=catTemplate(window.__lsB.__lsScene()); if(!tpl)return;
+          plane=tpl.clone(); plane.children.slice().forEach(function(c){plane.remove(c);});
+          plane.material=tpl.material.clone();
+          if(tpl.material.map)plane.material.map=tpl.material.map.clone();
+          plane.material.transparent=true; plane.material.alphaTest=.05;
+          plane.material.side=2; plane.material.depthWrite=false;
+          if('toneMapped' in plane.material)plane.material.toneMapped=false;
+          if(plane.material.color&&plane.material.color.setRGB)plane.material.color.setRGB(1,1,1);
+          plane.frustumCulled=false; plane.renderOrder=10;
+          plane.userData.__lsCatKey='';
+          root.add(plane); root.userData.__lsCatPlane=plane;
+        }
+        var key=catId+':'+img.length;
+        if(plane.userData.__lsCatKey!==key){
+          plane.userData.__lsCatKey=key;
+          var rec=catTexture(img);
+          if(plane.material.map){ plane.material.map.image=rec.canvas;
+            plane.material.map.needsUpdate=true; }
+          plane.userData.__lsCatRec=rec;
+        }
+        if(plane.userData.__lsCatRec&&plane.userData.__lsCatRec.ready&&
+           plane.material.map&&!plane.userData.__lsCatUp){
+          plane.material.map.needsUpdate=true; plane.userData.__lsCatUp=1; }
+        root.traverse(function(o){ if((o.isMesh||o.isSkinnedMesh)&&o!==plane){
+          if(o.userData.__lsCatOrig===undefined)o.userData.__lsCatOrig=o.visible;
+          o.visible=false; } });
+        var rsy=Math.abs(root.scale.y)||1,rsx=Math.abs(root.scale.x)||1;
+        var gw=(plane.geometry.parameters&&plane.geometry.parameters.width)||1;
+        var gh=(plane.geometry.parameters&&plane.geometry.parameters.height)||1;
+        var bob=moving?Math.abs(Math.sin(performance.now()/140))*.09:0;
+        plane.visible=true;
+        plane.position.set(0,(0.66+bob)/rsy,0);
+        plane.scale.set(1.15/gw/rsx,1.32/gh/rsy,1);
+        var cam=window.__lsB.__lsCamera&&window.__lsB.__lsCamera();
+        if(cam&&root.getWorldQuaternion&&plane.quaternion){
+          var q=root.getWorldQuaternion(plane.quaternion.clone());
+          plane.quaternion.copy(q.invert().multiply(cam.quaternion));
+        }
+        }catch(e){ /* 貓立牌失敗不能弄壞遊戲幀 */ }
+      }
+      function enforceCats(){
+        try{
+          var lv=window.__lsPlayerView;
+          if(lv&&lv.rig&&lv.rig.root)
+            applyCat(lv.rig.root,catChoice,myCatImg(),Date.now()<catMovingUntil);
+          if(window.__lsB&&window.__lsB.__lsViews)
+            window.__lsB.__lsViews().forEach(function(en){
+              var r=remote[en.id]; if(!r)return;
+              var figs=[en.figure].concat(en.old||[]);
+              figs.forEach(function(fg){ if(fg&&fg.view&&fg.view.rig&&fg.view.rig.root)
+                applyCat(fg.view.rig.root,r.cat||'',r.catImg||null,Date.now()-(r.at||0)<1500); });
+            });
+        }catch(e){}
+      }
+      setInterval(enforceCats,200);
+      // 選貓 UI：大廳 dock 按鈕＋面板（只在大廳，進世界不擋 HUD）
+      function ensureCatUi(){
+        var dock=document.querySelector('.lobby-dock'); if(!dock)return;
+        if(!dock.querySelector('.ls-cat-btn')){
+          var btn=document.createElement('button');
+          btn.type='button'; btn.className='ls-cat-btn';
+          btn.addEventListener('mousedown',function(e){e.preventDefault();});
+          btn.addEventListener('click',function(){btn.blur();toggleCatPanel();});
+          dock.appendChild(btn);
+        }
+        var b=dock.querySelector('.ls-cat-btn');
+        var label=catChoice?'🐱 小窩貓 ✓':'🐱 小窩貓';
+        if(b&&b.textContent!==label)b.textContent=label;
+      }
+      function toggleCatPanel(){
+        var old=document.querySelector('.ls-cat-panel');
+        if(old){old.remove();return;}
+        var app=document.getElementById('app'); if(!app)return;
+        var p=document.createElement('div'); p.className='ls-cat-panel';
+        var html='<div class="ls-cat-title">選小窩貓當角色</div><div class="ls-cat-grid">'+
+          '<button type="button" class="ls-cat-cell'+(!catChoice?' on':'')+'" data-cat="">'+
+          '<span class="ls-cat-human">🧍</span><i>原本角色</i></button>';
+        myCats.forEach(function(c){
+          html+='<button type="button" class="ls-cat-cell'+(catChoice===c.id?' on':'')+
+            '" data-cat="'+c.id+'"><span class="ls-cat-img">'+c.img+'</span></button>';
+        });
+        html+='</div><button type="button" class="ls-cat-close">關閉</button>';
+        if(!myCats.length)html='<div class="ls-cat-title">小窩貓載入中…</div>'+
+          '<button type="button" class="ls-cat-close">關閉</button>';
+        p.innerHTML=html; app.appendChild(p);
+        p.querySelector('.ls-cat-close').onclick=function(){p.remove();};
+        p.querySelectorAll('[data-cat]').forEach(function(b){
+          b.onclick=function(){ catChoice=b.getAttribute('data-cat')||'';
+            try{localStorage.setItem('meow-ls-cat-hero',catChoice);}catch(e){}
+            lastKey=''; enforceCats(); ensureCatUi(); p.remove(); };
+        });
+      }
+      new MutationObserver(ensureCatUi).observe(document.documentElement,{childList:true,subtree:true});
       function applyRemote(id,force){
         var r=remote[id]; if(!r||!window.__lsB)return;
         if(!curZone)return; // 自己還沒進世界（標題/大廳）先記著，進世界後全部 joined
@@ -372,7 +506,7 @@
         r.applied=curZone; r.joinedAt=Date.now();
       }
       window.__lsPose=function(v,world){
-        if(!v)return; myX=v.x; myZ=v.z;
+        if(!v)return; if(lastMyX!==null&&(Math.abs(v.x-lastMyX)>.01||Math.abs(v.z-lastMyZ)>.01))catMovingUntil=Date.now()+350; lastMyX=v.x; lastMyZ=v.z; myX=v.x; myZ=v.z;
         applyLocalEmote(v.act?{id:v.act,at:v.actAt||0}:null);
         if(v.zone!==curZone){ curZone=v.zone;
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
@@ -380,7 +514,7 @@
         }
         if(!v.zone)return;
         var now=performance.now(); if(now-lastSent<100)return;
-        var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0);
+        var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0)+'|'+catChoice;
         if(key===lastKey&&now-lastSent<1000)return; // 沒動就 1 秒心跳一次
         lastSent=now; lastKey=key;
         var p=world&&world.player,worn={};
@@ -403,19 +537,19 @@
               furthest:String((zn&&zn.name)||rc.furthest||'').slice(0,32)}; } } }catch(e){}
         }
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
-          hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,
+          hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,cat:catChoice||null,catImg:myCatImg(),
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
       addEventListener('message',function(e){
-        var m=e.data; if(!m||m.ls!==1||!m.from)return;
+        var m=e.data; if(!m||m.ls!==1)return; if(m.k==='catList'){myCats=Array.isArray(m.cats)?m.cats:[];ensureCatUi();enforceCats();return;} if(!m.from)return;
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示
         if(m.k==='pose'){
           var prev=remote[rid];
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
-          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||remote[rid].applied!==curZone)applyRemote(rid);
+          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.cat!==m.cat||prev.wornKey!==wk||remote[rid].applied!==curZone)applyRemote(rid);
           else if(window.__lsB&&curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
               moves:[{id:rid,x:m.x,z:m.z,facing:m.facing,act:actOf(m)}]});
@@ -521,6 +655,10 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 反向）把角色整體降約身高 24%，臀部貼地；本地與遠端玩家同修。
   .split("let b=i.sink??0;e.root.position.y-=b")
     .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
+  // 小窩貓立牌（C 試作）：露出遠端玩家 views/scene/camera，橋接把人形
+  // mesh 隱藏、掛像素貓 billboard；本地與所有玩家同套。
+  .split("tags(){let e=[];for(let t of o.values())t.figure!==null&&e.push(t.tag);return e}}}")
+    .join("__lsViews(){return[...o.values()]},__lsScene(){return r},__lsCamera(){return i},tags(){let e=[];for(let t of o.values())t.figure!==null&&e.push(t.tag);return e}}}")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
     .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
 ],{type:'text/javascript'})));
@@ -669,6 +807,26 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         top: 6px; right: 8px; width: 34px; height: 34px; border-radius: 8px;
         border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.5);
         color: #fff; font-size: 16px; cursor: pointer; z-index: 2; }
+
+      .ls-cat-btn { display:inline-flex; align-items:center; gap:6px; min-height:40px;
+        padding:8px 18px; border-radius:999px; cursor:pointer;
+        border:1px solid rgba(232,196,122,.55); background:rgba(10,14,22,.78);
+        color:#f0cf87; font-size:15px; }
+      .ls-cat-panel { position:absolute; z-index:70; left:50%; top:50%;
+        transform:translate(-50%,-50%); width:min(520px,92%); max-height:86%;
+        overflow-y:auto; touch-action:pan-y; background:rgba(8,11,17,.96);
+        border:1px solid rgba(232,196,122,.45); border-radius:12px;
+        padding:16px; text-align:center; color:#f2ecdf; }
+      .ls-cat-title { font-size:18px; margin-bottom:12px; }
+      .ls-cat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:10px; }
+      .ls-cat-cell { border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06);
+        border-radius:10px; padding:8px 4px; cursor:pointer; color:#f2ecdf; }
+      .ls-cat-cell.on { border-color:#f0cf87; background:rgba(240,207,135,.16); }
+      .ls-cat-cell svg { width:56px; height:56px; }
+      .ls-cat-human { font-size:40px; display:block; }
+      .ls-cat-cell i { font-style:normal; font-size:12px; display:block; }
+      .ls-cat-close { margin-top:14px; padding:8px 26px; border-radius:999px; cursor:pointer;
+        border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.1); color:#fff; }
     </style>
   </head>
   <body class="hud-away">
