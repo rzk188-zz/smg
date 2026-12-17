@@ -187,6 +187,17 @@ const bindBadge = b => {
   if (!parts.length) parts.push('<span class="tag" style="color:#b3543f">👤 未綁定（匿名）</span>');
   return parts.join(" ");
 };
+// 解除綁定按鈕（小窩/暗黑錄共用）：只解身分，帳號與資料保留
+const unbindBtns = b => {
+  const ps = b?.providers || [];
+  const btns = [];
+  if (ps.includes("google")) btns.push('<button class="btn danger" data-unbind="google" style="padding:4px 10px">🔓 解除 Google 綁定</button>');
+  if (ps.includes("email")) btns.push('<button class="btn danger" data-unbind="email" style="padding:4px 10px">🔓 解除信箱綁定</button>');
+  return btns.join(" ");
+};
+const unbindErr = m => m === "unbind_sql_missing" ? "還沒跑 update_200 SQL（小窩和暗黑錄專案都要跑），跑完再試"
+  : m === "bad_action" ? "後台函式還沒重新部署到有解除綁定的版本，請重新部署 admin 函式"
+  : m === "not_bound" ? "這位玩家沒有綁這個，不用解" : m;
 let CN = { mode: "couple", vip: true, allcats: false, code: "", msg: "" }; // 建立小窩表單狀態（列表重畫時保留）
 async function loadUsers() {
   const el = $("v-users"); el.innerHTML = '<div class="box">讀取中…</div>';
@@ -295,6 +306,8 @@ async function loadDetail(uid, box) {
   const qnrows = [["day", "報到天數"], ["game", "玩過的遊戲種類"], ["play", "玩遊戲次數"], ["note", "寫記事"], ["ledger", "記帳"], ["save", "存錢"]];
   box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">
     <div class="row"><b>編輯玩家</b><span class="small">加入 ${new Date(m.created_at).toLocaleDateString("zh-TW")}・上線 ${ago(m.updated_at)}</span></div>
+    <div class="row" style="margin-top:8px"><b class="small">帳號綁定</b> ${bindBadge(d.bind)} ${unbindBtns(d.bind)}<span class="small" data-unbind-msg></span></div>
+    <p class="small" style="margin:4px 0">解除綁定只釋放信箱／Google（之後可綁別的帳號），小窩資料不刪。解掉最後一個綁定後玩家目前裝置還登入著，但登出就找不回來，要提醒他重新綁。</p>
     <div class="row" style="margin-top:8px"><label class="small">暱稱 <input data-nm value="${esc(m.name || "")}" style="width:140px;padding:4px 6px"></label>
       <button class="btn sub" data-savenm style="padding:4px 10px">儲存暱稱</button><span class="small" data-m1></span></div>
     <div class="row" style="margin-top:8px"><label class="small">目前的貓 <select data-cat style="width:auto;padding:4px 6px">${ALL_CATS.map(c => `<option value="${c}" ${m.cat === c ? "selected" : ""}>${CATS[c] || c}</option>`).join("")}</select></label>
@@ -318,6 +331,12 @@ async function loadDetail(uid, box) {
     <p class="small" style="margin:8px 0 0">🏪 便利商店是整個小窩共用的，請到上方「🏪 便利商店」分頁編輯。</p>
   </div>`;
   const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
+  box.querySelectorAll("[data-unbind]").forEach(b => b.addEventListener("click", async () => {
+    const label = b.dataset.unbind === "google" ? "Google" : "信箱";
+    if (!confirm(`確定解除這位玩家的${label}綁定嗎？小窩資料不刪，但之後不能再用這個${label}登入找回。`)) return;
+    try { await api("unbind", { uid, provider: b.dataset.unbind }); say("[data-unbind-msg]", '<span class="ok">已解除</span>'); loadDetail(uid, box); loadUsers(); }
+    catch (e) { say("[data-unbind-msg]", '<span class="err">' + esc(unbindErr(e.message)) + "</span>"); }
+  }));
   box.querySelector("[data-savenm]").addEventListener("click", async () => {
     try { await api("set_member", { uid, name: box.querySelector("[data-nm]").value }); say("[data-m1]", '<span class="ok">已儲存</span>'); loadUsers(); }
     catch (e) { say("[data-m1]", '<span class="err">' + esc(e.message) + "</span>"); }
@@ -853,6 +872,8 @@ async function loadLsDetail(uid) {
         <button class="btn mint" data-ls-save style="padding:4px 10px">💾 儲存天梯</button>
         <button class="btn danger" data-ls-reset style="padding:4px 10px">↺ 重置存檔＋天梯</button>
         <span class="small" data-ls-msg></span></div>
+      <div class="row" style="margin-top:8px"><b class="small">帳號綁定</b> ${bindBadge(d.bind)} ${unbindBtns(d.bind)}<span class="small" data-ls-unbind-msg></span></div>
+      <p class="small" style="margin:4px 0">解除綁定只釋放暗黑錄的信箱／Google（之後可綁別的帳號），存檔與天梯不刪，小窩不受影響。解掉最後一個綁定後登出就登不回這個帳號。</p>
       <p class="small" style="margin:4px 0">重置會刪掉這位玩家的暗黑錄雲端存檔與天梯紀錄（帳號保留），下次進遊戲從新角色開始，不能復原。小窩資料完全不受影響。</p>
     </div>`;
     const msg = t => { box.querySelector("[data-ls-msg]").innerHTML = t; };
@@ -860,6 +881,13 @@ async function loadLsDetail(uid) {
       try { await api("ls_ladder_set", { uid, name: box.querySelector("[data-ls-name]").value,
         level: +box.querySelector("[data-ls-level]").value }); msg('<span class="ok">已儲存</span>'); loadLoststorm(); }
       catch (e) { msg('<span class="err">' + esc(e.message) + "</span>"); } });
+    box.querySelectorAll("[data-unbind]").forEach(b => b.addEventListener("click", async () => {
+      const label = b.dataset.unbind === "google" ? "Google" : "信箱";
+      if (!confirm(`確定解除這位暗黑錄玩家的${label}綁定嗎？存檔與天梯不刪，小窩不受影響，但之後不能再用這個${label}登入暗黑錄。`)) return;
+      try { await api("ls_unbind", { uid, provider: b.dataset.unbind });
+        box.querySelector("[data-ls-unbind-msg]").innerHTML = '<span class="ok">已解除</span>'; loadLoststorm(); }
+      catch (e) { box.querySelector("[data-ls-unbind-msg]").innerHTML = '<span class="err">' + esc(unbindErr(e.message)) + "</span>"; }
+    }));
     box.querySelector("[data-ls-reset]").addEventListener("click", async () => {
       if (!confirm("確定重置這位玩家的暗黑錄存檔＋天梯嗎？不能復原，小窩不受影響。")) return;
       try { await api("ls_reset", { uid }); msg('<span class="ok">已重置</span>'); loadLoststorm(); }

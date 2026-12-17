@@ -75,6 +75,22 @@ async function authMap(client: any = supabase) {
   return map;
 }
 
+// 後台解除綁定（update_200）：刪 auth identity 釋放信箱/Google，帳號與資料保留
+async function unbind(client: any, uid: string, provider: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(uid)) return { error: "bad_uid", status: 400 };
+  if (provider !== "google" && provider !== "email") return { error: "bad_provider", status: 400 };
+  const { data, error } = await client.rpc("admin_unbind_identity", { p_user: uid, p_provider: provider });
+  if (error) {
+    const msg = String(error.message || error);
+    if (/admin_unbind_identity|Could not find the function|schema cache/i.test(msg))
+      return { error: "unbind_sql_missing", status: 400 };
+    if (/not_bound/.test(msg)) return { error: "not_bound", status: 400 };
+    if (/user_not_found/.test(msg)) return { error: "not_found", status: 404 };
+    return { error: msg, status: 400 };
+  }
+  return { ok: true, result: data };
+}
+
 async function users() {
   const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats, rank_ok").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
@@ -513,10 +529,15 @@ Deno.serve(async (req) => {
       const { data: stock } = await supabase.from("stock_acct").select("cash, trades, bail").eq("user_id", uid).maybeSingle();
       const { data: bday } = await supabase.from("user_bday").select("md").eq("user_id", uid).maybeSingle();
       const { data: storeRow } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
-      return json({ member: m, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), coins: Math.floor(+(pet?.state?.coins) || 0),
+      const auth = await authMap();
+      return json({ member: m, bind: auth.get(uid) || null, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), coins: Math.floor(+(pet?.state?.coins) || 0),
         store: storeView(storeRow?.state),
         stock: stock ? { cash: +stock.cash, trades: stock.trades || 0, bail: stock.bail || 0 } : null,
         bday: bday?.md || "" });
+    }
+    if (a === "unbind") { // 解除小窩玩家信箱/Google 綁定（資料保留）
+      const r: any = await unbind(supabase, String(body.uid || ""), String(body.provider || ""));
+      return json(r.error ? { error: r.error } : r, r.status || 200);
     }
     if (a === "set_member") {
       const uid = String(body.uid || "");
@@ -1015,7 +1036,7 @@ Deno.serve(async (req) => {
       const url = Deno.env.get("LS_SUPABASE_URL"), key = Deno.env.get("LS_SERVICE_ROLE_KEY");
       return url && key ? { c: createClient(url, key), separate: true } : { c: supabase, separate: false };
     };
-    if (a === "ls_list" || a === "ls_detail" || a === "ls_reset" || a === "ls_ladder_set") {
+    if (a === "ls_list" || a === "ls_detail" || a === "ls_reset" || a === "ls_ladder_set" || a === "ls_unbind") {
       const { c, separate } = lsClient();
       if (a === "ls_list") {
         const auth = await authMap(c);
@@ -1048,6 +1069,10 @@ Deno.serve(async (req) => {
         return json({ ok: true, separate, uid, bind: auth.get(uid) || null,
           ladder: ld || null, saveAt: sv?.updated_at || null,
           saveKeys: sv?.data ? Object.keys(sv.data) : [] });
+      }
+      if (a === "ls_unbind") { // 解除暗黑錄帳號信箱/Google 綁定（存檔/天梯保留，小窩不受影響）
+        const r: any = await unbind(c, uid, String(body.provider || ""));
+        return json(r.error ? { error: r.error } : { ...r, separate }, r.status || 200);
       }
       if (a === "ls_reset") { // 重置暗黑錄存檔＋天梯（帳號本身保留）
         await c.from("loststorm_saves").delete().eq("user_id", uid);
