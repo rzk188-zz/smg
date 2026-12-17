@@ -620,12 +620,12 @@ const HATS = {
   pjcap:  { name:"睡帽", price:100, w:20, dx:1, dy:1.5, pal:{O:'#5a4a63',J:'#a9c6f2',I:'#ffffff',Q:'#ffe27a'}, rows:[
     "...........OOO.........",
     ".........OOJJJOO.......",
-    "....O...OJJJIJJJO......",
-    "...OQO.OJJJJJJJJJO.....",
-    "...OQQOJJJJJJJJIJJO....",
-    "..OQQQOIIIIIIIIIIIOJO..",
-    ".OQQQOIIIIIIIIIIIIIOJO.",
-    ".OQQQQOOOOOOOOOOOOOOJO.",
+    "........OJJJIJJJO......",
+    ".......OJJJJJJJJJO.....",
+    ".......OJJJJJJJJIJJO....",
+    ".......OIIIIIIIIIIIOJO..",
+    "......OIIIIIIIIIIIIIOJO.",
+    "......OOOOOOOOOOOOOOOJO.",
     "....................OO.",
     "...................OQQO",
     "...................OQIO",
@@ -701,9 +701,9 @@ const OUTFITS = {
     sweater: { name:"毛衣", w:16, pal:{O:'#4a3428',T:'#3fb8a8',t:'#2f9484',W:'#fffaf2',A:'#3fb8a8',a:'#2f9484',C:'#fffaf2',D:'#fffaf2'}, rows:[
       ".OOOOOOOOOOOOOO.","OTtTTtTTtTTtTTTO","OTTTTTTTTTTTTTTO","OWWWWWWWWWWWWWWO","OTTTTTTTTTTTTTTO",".OOOOOOOOOOOOOO."],
       lie:LIE_CLOTHES },
-    pajama: { name:"睡衣", price:100, w:16, dy:-1, pal:{O:'#5a4a63',J:'#a9c6f2',I:'#ffffff',U:'#ffd35c',I:'#ffffff',A:'#a9c6f2',a:'#ffffff',C:'#ffffff',D:'#ffd35c'}, rows:[
-      ".OOOOOOOOOOOOOO.","OJJJJJJJUJJJJJJO","OIIIIIIIIUIIIIIO","OJJJJJJJUJJJJJJO","OIIIIIIIIUIIIIIO",".OOOOOOOOOOOOOO."],
-      lie:{ loaf:["......OOOOOOOOOOOO......","....OOIIIIIIIIIIIIIIOO..","...OAAAAAAAAAAAAAAAACCO.","..OIIIIIIIIIIIIIIIIICCO.",".OAAAAAAAAAAAAAAAAACO...","OIIDIIIIIDIIIIIIIO....","OAAAAAAAAAAAAAAAAAOAAO..","OIIIIIIIIIIIIIIIIIOIIO..",".OAAAAAAAAAAAAAAAAOAAO..",".OIIIIIIIIIIIIIIIIOCCO..",".OAAAAAAAAAAAAAAAAOCCO..","..OIIIIIIIIIIIIIIIIOOOO.","..OCCCCCCCCCCCCCCCO.....","...OOOOOOOOOOOOOOO......"], curl:["........OOOOOOOOOO......","......OOIIIIIIIIIIOO....",".......OCCAAAAAAAAAAAAO.","......OCIIIIIIIIIIIIIIO.",".....OAAAAAAAAAAAAAAAACO","....OIIIDIIIIIDIIIIIIIIO","....OAAAAAAAAAAAAAAAAAAO","..OOOIIIIIIIIIIIIIIIIIIO",".OAAAOAAAAAAAAAAAAAAAAAO",".OCCCOIIIIIIIIIIIIIIIIO.","..OOOOCCCCCCCCCCCCCCCO...","....OCCCCCCCCCCCCCCCO...",".....OOOOOOOOOOOOOOO....","........................"] } },
+    pajama: { name:"睡衣", price:100, w:16, topExtend:1, pal:{O:'#5a4a63',J:'#a9c6f2',I:'#ffffff',U:'#ffd35c',I:'#ffffff',A:'#a9c6f2',a:'#ffffff',C:'#ffffff',D:'#ffd35c'}, rows:[
+      ".OOOOOOOOOOOOOO.","OIIIIIIIIUIIIIIO","OJJJJJJJUJJJJJJO","OIIIIIIIIUIIIIIO","OJJJJJJJUJJJJJJO","OIIIIIIIIUIIIIIO",".OOOOOOOOOOOOOO."],
+      lie:{ loaf:["......OOOOOOOOOOOO......","....OOAAAAAAAAAAAAAAOO..","....OOIIIIIIIIIIIIIIOO..","...OAAAAAAAAAAAAAAAACCO.","..OIIIIIIIIIIIIIIIIICCO.",".OAAAAAAAAAAAAAAAAACO...","OIIDIIIIIDIIIIIIIO....","OAAAAAAAAAAAAAAAAAOAAO..","OIIIIIIIIIIIIIIIIIOIIO..",".OAAAAAAAAAAAAAAAAOAAO..",".OIIIIIIIIIIIIIIIIOCCO..",".OAAAAAAAAAAAAAAAAOCCO..","..OIIIIIIIIIIIIIIIIOOOO.","..OCCCCCCCCCCCCCCCO.....","...OOOOOOOOOOOOOOO......"], curl:["........OOOOOOOOOO......","......OOAAAAAAAAAAOO....","......OOIIIIIIIIIIOO....",".......OCCAAAAAAAAAAAAO.","......OCIIIIIIIIIIIIIIO.",".....OAAAAAAAAAAAAAAAACO","....OIIIDIIIIIDIIIIIIIIO","....OAAAAAAAAAAAAAAAAAAO","..OOOIIIIIIIIIIIIIIIIIIO",".OAAAOAAAAAAAAAAAAAAAAAO",".OCCCOIIIIIIIIIIIIIIIIO.","..OOOOCCCCCCCCCCCCCCCO...","....OCCCCCCCCCCCCCCCO...",".....OOOOOOOOOOOOOOO....","........................"] } },
     xmas: { name:"聖誕毛衣", price:100, w:16, pal:{O:'#4a3428',A:'#d94f4f',a:'#b8323f',C:'#fffaf2',D:'#2e9e5b',G:'#2e9e5b',Y:'#ffd36b',N:'#8a5a2e'}, rows:[
       ".OOOOOOOOOOOOOO.","OAAaAAaCCCCaAAaO","OCCCCCCCYCCCCCCO","OAAAAAAGGGaAAAAO","OAaAGGGNNGGGaAaO",".OOOOOOOOOOOOOO."],
       lie:LIE_CLOTHES },
@@ -741,7 +741,9 @@ function outfitOverlay(svg, c, kind, outfit, xm){
   const a = outfitAnchor(c, kind, xm);
   let g = "";
   if(o.clothes){ const def = OUTFITS.clothes[o.clothes];
-    g += outfitDraw(a.lie && def.lie ? Object.assign({}, def, {rows:def.lie[a.lie]}) : def, a.clothCx || a.cx, a.clothY + (def.dy || 0), a.mul, a.clothSx, a.clothSy); }
+    const cdef = a.lie && def.lie ? Object.assign({}, def, {rows:def.lie[a.lie]}) : def;
+    const up = def.topExtend ? def.w * a.mul / Math.max(...cdef.rows.map(r => r.length)) * (a.clothSy || 1) * def.topExtend : 0;   // 上緣往上延伸，下擺不動
+    g += outfitDraw(cdef, a.clothCx || a.cx, a.clothY + (def.dy || 0) - up, a.mul, a.clothSx, a.clothSy); }
   if(o.neck) g += outfitDraw(OUTFITS.neck[o.neck], a.neckCx || a.cx, a.neckY, a.mul * (a.lie ? .55 : 1));
   if(o.glasses) g += outfitDraw(OUTFITS.glasses[o.glasses], a.cx, a.eyeY, a.mul * (a.glassMul || 1));
   return (svg.includes('style="overflow:visible"') ? svg : svg.replace("<svg ", '<svg style="overflow:visible" ')).replace(/<\/svg>\s*$/, g + "</svg>");
