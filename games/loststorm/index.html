@@ -549,6 +549,10 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 反向）把角色整體降約身高 24%，臀部貼地；本地與遠端玩家同修。
   .split("let b=i.sink??0;e.root.position.y-=b")
     .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
+  // 移除排名超過誰提示（2026-12-18）：天梯 feed 更新時原作會跳
+  // 「你超過了{name} · 現排名 {rank}」lobby-toast，負責人不要。
+  // 只拔 toast 呼叫，天梯列表/自己名次/刷新照舊。
+  .split("d&&n.length>0&&e.you!==null&&p(jSt(n,e.you))").join("")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
     .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
 ],{type:'text/javascript'})));
