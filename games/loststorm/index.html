@@ -152,12 +152,12 @@
       }
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=905',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=906',init);
         var m=url.match(/\/games\/loststorm\/sounds\/cc0\/([a-z0-9_]+)\.mp3/);
         if(!m)return origFetch(input,init);
         var name=m[1];
         if(!cache[name]){
-          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=905')
+          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=906')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
         }
@@ -169,7 +169,7 @@
     </script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=905').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=906').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
   .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
@@ -183,7 +183,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("quickStart:!0").join("quickStart:!1")
 ],{type:'text/javascript'})));
 </script>
-    <link rel="stylesheet" href="./assets/play.css?v=905">
+    <link rel="stylesheet" href="./assets/play.css?v=906">
     <style>
       /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
       .title-sub .title-line { font-size: 0; letter-spacing: 0; }
