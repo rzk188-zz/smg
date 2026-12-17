@@ -887,6 +887,30 @@ const LS_SLOT = { weapon: "武器", head: "頭盔", chest: "胸甲", hands: "手
 const LS_AFFIX = {"honed": "磨礪", "ruinous": "毀滅", "quick": "迅捷", "swift": "迅疾", "keen": "鋒銳", "hale": "康健", "stalwart": "堅毅", "plated": "鑲甲", "bastioned": "壁壘", "grounded": "接地", "hearthwarm": "爐暖", "fleet": "疾行", "brimming": "盈溢", "mending": "癒合", "clear": "澄明", "cruel": "殘酷", "deadly": "致命", "sturdy": "堅固", "jagged": "鋸齒", "serrated": "鋸刃", "vital": "生機", "thriving": "繁茂"};
 const LS_RAR = { common: "普通", magic: "魔法", rare: "稀有", stormtouched: "傳奇" };
 const lsItemName = base => { const f = LS_ITEMS.find(x => x[0] === base); return f ? f[1] : base; };
+// 後台裝備選單：先依部位分組，組內依基礎數值由弱至強；同強度再依中文名稱排序。
+const LS_SLOT_ORDER = ["weapon", "head", "chest", "hands", "legs", "feet", "charm"];
+const LS_SLOT_ICON = { weapon: "⚔️", head: "🪖", chest: "🛡️", hands: "🧤", legs: "👖", feet: "👢", charm: "🔮" };
+const lsItemPower = base => {
+  const st = Object.fromEntries(LS_ITEM_STATS[base] || []);
+  const avgDamage = ((st.damageMin || 0) + (st.damageMax || 0)) / 2;
+  const weaponPower = avgDamage * (1 + (st.damagePercent || 0)) * (1 + (st.attackSpeed || 0))
+    * (1 + (st.critChance || 0) * (0.5 + (st.critMultiplier || 0)));
+  const bonusPower = avgDamage ? 0
+    : (st.damagePercent || 0) * 120 + (st.attackSpeed || 0) * 100
+      + (st.critChance || 0) * 150 + (st.critMultiplier || 0) * 60;
+  return weaponPower + bonusPower + (st.armour || 0) * 1.5 + (st.maxLife || 0) * 0.7
+    + (st.maxMana || 0) * 0.35 + (st.lifeRegen || 0) * 4 + (st.manaRegen || 0) * 4
+    + (st.moveSpeed || 0) * 80 + ((st.stormResist || 0) + (st.frostResist || 0)) * 60;
+};
+const lsItemOptions = () => LS_SLOT_ORDER.map(slot => {
+  const items = LS_ITEMS.filter(x => x[2] === slot)
+    .sort((a, b) => lsItemPower(a[0]) - lsItemPower(b[0])
+      || a[1].localeCompare(b[1], "zh-Hant"));
+  if (!items.length) return "";
+  return `<optgroup label="${LS_SLOT_ICON[slot] || ""} ${LS_SLOT[slot] || slot}（${items.length} 件・弱 → 強）">`
+    + items.map((x, i) => `<option value="${x[0]}">${String(i + 1).padStart(2, "0")}. ${esc(x[1])}（${lsStatText(x[0], 1)}）</option>`).join("")
+    + "</optgroup>";
+}).join("");
 const lsErr = m => m === "sql207_missing" || m === "backup_sql_missing"
   ? "還沒跑 update_207 SQL（暗黑錄專用專案＋小窩專案各 Run 一次），跑完再試"
   : m === "bad_action" ? "後台函式還沒重新部署到新版，請重新部署 admin 函式（檔案已傳給你）"
@@ -900,7 +924,7 @@ const lsRewardForm = (pre, all) => `
     </select>
     <input data-${pre}-amount type="number" value="1000" style="width:110px" title="數量">
     <select data-${pre}-base style="flex:1;min-width:200px;display:none">
-      ${LS_ITEMS.map(x => `<option value="${x[0]}">${LS_SLOT[x[2]] || x[2]}・${esc(x[1])}（${lsStatText(x[0], 1)}）</option>`).join("")}
+      ${lsItemOptions()}
     </select>
     <select data-${pre}-rarity style="width:110px;display:none">
       <option value="common">普通</option><option value="magic">魔法</option>
