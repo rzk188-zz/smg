@@ -183,9 +183,16 @@
       }
       // 名稱不可重複（2026-12-18）：取名/改名前查天梯名單（不分大小寫），
       // 已有人用就擋下；自己的現名放行；網路失敗放行不擋進遊戲。
-      window.__lsNameTaken=function(name){
+      window.__lsNameTaken=function(name,strict){
         var nm=String(name||'').trim().replace(/\s+/g,' ');
         if(!nm)return Promise.resolve(false);
+        // 新角色（strict）：自己其他角色槽同名也擋（截圖 xxx 已有角色還能再建 xxx）。
+        if(strict){ try{
+          var _c=JSON.parse(localStorage.getItem('the-lost-storm.characters.v1')||'null');
+          var _slots=(_c&&_c.slots)||[];
+          if(_slots.some(function(x){return x&&x.name&&String(x.name).trim().toLowerCase()===nm.toLowerCase();}))
+            return Promise.resolve('taken');
+        }catch(e){} }
         var myUid=''; try{myUid=localStorage.getItem('meow-ls-uid')||'';}catch(e){}
         return origFetch('/config.js',{cache:'no-store'}).then(function(r){
             if(!r.ok)throw new Error('config'); return r.text();})
@@ -199,7 +206,7 @@
               .then(function(rows){
                 rows=(rows||[]).filter(function(r){return String(r.name||'').trim().toLowerCase()===nm.toLowerCase();});
                 if(!rows.length)return false;
-                if(myUid&&rows.every(function(r){return String(r.user_id)===myUid;}))return false;
+                if(!strict&&myUid&&rows.every(function(r){return String(r.user_id)===myUid;}))return false;
                 return 'taken';});
           }).catch(function(){return 'error';});
       };
@@ -1009,6 +1016,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 後直接存 lost-storm.hero-name 進大廳，名字隨雲端存檔同步，不再連官方伺服器。
   .split("if(Vx(e.store,i),r===null)return E();")
     .join("if(await window.__lsNameTaken(i).then(t=>t?x(t==='error'?`unavailable`:`name_taken`):0))return!1;if(Vx(e.store,i),1)return E();")
+  // 新角色取名不可重複（2026-12-18 再修）：大廳「新角色→建立」走 creator check，
+  // 不是上面改名路徑；原作沒帳號 token 就直接 ready 放行，xxx 已存在還能再建。
+  // 建立前先 strict 查（本機角色槽＋天梯全名單，自己其他角色同名也擋），
+  // 查不到/網路失敗也擋下提示，不放行。
+  .split("let o=i();if(n===null||o===null)return{kind:`ready`,name:r,id:null};let s=await n.create(Mw(o.token),r,O2());return s.kind===`ok`?{kind:`ready`,name:s.character.name,id:s.character.id}:s.kind===`invalid`?{kind:s.reason===`name_taken`?`taken`:`refused`,text:MCt(s.reason)}:{kind:`ready`,name:r,id:null}}")
+    .join("let o=i(),_t=await window.__lsNameTaken(r,!0);if(_t)return{kind:`taken`,text:Ox(_t===`error`?`unavailable`:`name_taken`)};if(n===null||o===null)return{kind:`ready`,name:r,id:null};let s=await n.create(Mw(o.token),r,O2());return s.kind===`ok`?{kind:`ready`,name:s.character.name,id:s.character.id}:s.kind===`invalid`?{kind:s.reason===`name_taken`?`taken`:`refused`,text:MCt(s.reason)}:{kind:`ready`,name:r,id:null}}")
   // 全站同世界真因（2026-12-17 實測）：portal 版 mst(void 0) 因無 serverUrl
   // 在 Qke 直接 return null，residents/pose hook 整套從未建立，所以永遠看不到
   // 其他玩家、座標也從未送出。給本站 origin 讓 mst 建立（同天梯 lobby 作法）；
