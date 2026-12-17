@@ -331,8 +331,9 @@
         var key=act?act.id+'@'+act.at:'';
         if(key===lastEmoteKey)return;
         var view=window.__lsPlayerView,loaded=window.__lsPlayerLoaded,g=window.__lsGestures;
-        if(!view||!loaded||!g)return; // 還沒進世界，下一幀 pose 再試
+        if(!view||!loaded||!loaded.def||!g||typeof view.gesture!=='function')return; // 還沒進世界，下一幀 pose 再試
         lastEmoteKey=key;
+        try{
         if(emoteTimer){clearTimeout(emoteTimer);emoteTimer=null;}
         try{ if(view.rig&&view.rig.setPlanted)view.rig.setPlanted(act&&act.id==='sit'?['driftwood_staff']:[]); }catch(e){}
         if(!act){
@@ -345,7 +346,7 @@
         var def=EMOTES[act.id]; if(!def)return;
         g.want(loaded);
         var tries=0;
-        (function tryPlay(){
+        (function tryPlay(){ try{
           if(lastEmoteKey!==key)return;
           var clip=g.clip(loaded,def.clip);
           var enter=def.enter?g.clip(loaded,def.enter):null;
@@ -357,7 +358,9 @@
           if(def.plays==='once')view.gesture(clip,null);
           else if(def.plays==='hold')view.gesture(null,clip);
           else view.gesture(enter,clip);
+          }catch(e){}
         })();
+        }catch(e){ /* 表情失敗不能弄壞遊戲幀 */ }
       }
       function applyRemote(id,force){
         var r=remote[id]; if(!r||!window.__lsB)return;
@@ -471,8 +474,15 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 其他區域根本找不到按鈕），移動/出招照原作自動取消。
   .split("gestures:mrt(hrt(t.loader,t.gate))")
     .join("gestures:(window.__lsGestures=mrt(hrt(t.loader,t.gate)))")
+  // 注意 sync(t,n,r) 的 t 是 dt（數字），遮蔽外層 library t，
+  // 在這裡呼叫 Tq(s,t,n.player) 會每幀 throw 觸發「出了點問題」。
+  // loaded rig 改在建構/換角處露出（那邊 t 才是 library）。
+  .split("d=Tq(s,t,n.player);if(d===void 0)")
+    .join("d=(window.__lsPlayerLoaded=Tq(s,t,n.player));if(d===void 0)")
+  .split("EMt(s,t,n,e.player)&&(f.dispose(),f=u(n,e.player),p=e.player.appearance)")
+    .join("EMt(s,t,n,e.player)&&(window.__lsPlayerLoaded=n,f.dispose(),f=u(n,e.player),p=e.player.appearance)")
   .split("sync(t,n,r){ae!==null&&(ye(ae,ie),ae=null);")
-    .join("sync(t,n,r){window.__lsPlayerView=f;window.__lsPlayerLoaded=Tq(s,t,n.player);ae!==null&&(ye(ae,ie),ae=null);")
+    .join("sync(t,n,r){window.__lsPlayerView=f;ae!==null&&(ye(ae,ie),ae=null);")
   .split("l.frame(f&&c,Date.now(),g,i.player.action!==null);let _=l.active()")
     .join("l.frame(t&&c,Date.now(),g,i.player.action!==null);let _=l.active()")
   .split("n.live.update(v)").join("(n.live.update(v),window.__lsPose&&window.__lsPose(v,r))")
@@ -507,7 +517,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 全照原作），只移除藏身處火聲 ambience_hideout_fire——火聲爆裂約每
   // 1–2 秒一簇，就是那個奇怪聲音。其餘風雨/雷聲/號角等都保留。
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
-    .join("startAmbience(e,t,n,i){if(e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
+    .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`)};this.stopAmbience(i),")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
