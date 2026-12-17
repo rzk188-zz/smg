@@ -13,6 +13,7 @@
 // 批准發布的公告會同步到 Discord #公告；小修小改不發。
 // icon 用 Pix.icon 的名字；items 是一行一行的重點；img 可選填參考圖路徑（放 news/，彈窗與 Discord 公告都會顯示）。
 window.CHANGELOG = [
+{ id:"loststorm1217", img:"news/news-loststorm1217.svg", date:"2026/12/17", icon:"star", title:"⚔️ 新遊戲：喵喵暗黑錄", items:["ARPG・技能樹＋詞綴裝備，刷裝備變更強！"] },
 { id:"bind1217", img:"news/news-bind1217.svg", date:"2026/12/17", icon:"star", title:"🔐 帳號綁定上線", items:["信箱／Google 二選一綁，資料更安全"] },
 { id:"littlecity1217", img:"news/news-littlecity1217.svg", date:"2026/12/17", icon:"star", title:"🏙️ 蓋自己的小城市！", items:["80+ 特殊建築，慢慢蓋慢慢逛"] },
 { id:"tidewater1217", img:"news/news-tidewater1217.svg", date:"2026/12/17", icon:"star", title:"🎣 新遊戲：喵喵海島釣魚", items:["開船出海釣魚，賣魚換貓幣！"] },
