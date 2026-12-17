@@ -350,9 +350,17 @@
       // 本地角色 view（loader patch 露出 __lsPlayerView/__lsPlayerLoaded/
       // __lsGestures），clip 由原作 gesture loader 載入，坐下含進/出姿勢。
       var EMOTES={nod:{plays:'once',clip:'Yes'},shake:{plays:'once',clip:'Idle_No_Loop'},
-        call:{plays:'once',clip:'Idle_Rail_Call'},arms_folded:{plays:'hold',clip:'Idle_FoldArms_Loop'},
+        call:{plays:'once',clip:'Idle_Rail_Call'},point:{plays:'once',clip:'Interact'},
+        touch:{plays:'once',clip:'Interact'},drink:{plays:'once',clip:'Consume'},
+        talk:{plays:'hold',clip:'Idle_Talking_Loop'},arms_folded:{plays:'hold',clip:'Idle_FoldArms_Loop'},
         crouch:{plays:'hold',clip:'Crouch_Idle_Loop'},
-        sit:{plays:'posture',clip:'Sitting_Idle_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'}};
+        sit:{plays:'posture',clip:'Sitting_Idle_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'},
+        sit_talk:{plays:'posture',clip:'Sitting_Talking_Loop',enter:'Sitting_Enter',exit:'Sitting_Exit'},
+        wave:{plays:'once',clip:'High_Wave'},bow:{plays:'once',clip:'Court_Bow'},
+        dance:{plays:'hold',clip:'Festival_Step'},cheer:{plays:'once',clip:'Victory_Cheer'},
+        salute:{plays:'once',clip:'Storm_Salute'},spin:{plays:'hold',clip:'Spin_Upright_Loop'},
+        leap:{plays:'once',clip:'Leap'},torch:{plays:'hold',clip:'Idle_Torch_Loop'},
+        scratch:{plays:'once',clip:'Zombie_Scratch'}};
       var lastEmoteKey='',emoteTimer=null,seated=false;
       function applyLocalEmote(act){
         var key=act?act.id+'@'+act.at:'';
@@ -362,7 +370,7 @@
         lastEmoteKey=key;
         try{
         if(emoteTimer){clearTimeout(emoteTimer);emoteTimer=null;}
-        try{ if(view.rig&&view.rig.setPlanted)view.rig.setPlanted(act&&act.id==='sit'?['driftwood_staff']:[]); }catch(e){}
+        try{ if(view.rig&&view.rig.setPlanted)view.rig.setPlanted(act&&(act.id==='sit'||act.id==='sit_talk')?['driftwood_staff']:[]); }catch(e){}
         if(!act){
           if(seated){ seated=false;
             var exit=g.clip(loaded,'Sitting_Exit');
@@ -810,6 +818,16 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 「你超過了{name} · 現排名 {rank}」lobby-toast，負責人不要。
   // 只拔 toast 呼叫，天梯列表/自己名次/刷新照舊。
   .split("d&&n.length>0&&e.you!==null&&p(jSt(n,e.you))").join("")
+  // 表情補齊（2026-12-18）：原作 gestures 共 11 個（點頭/搖頭/呼喚/指/觸碰/喝/
+  // 說話/抱臂/蹲下/坐下/坐著說話），UI 只露 6 個；再加動畫庫現成 clip：
+  // 揮手 High_Wave/鞠躬 Court_Bow/跳舞 Festival_Step/歡呼 Victory_Cheer/
+  // 敬禮 Storm_Salute/旋轉 Spin_Upright_Loop/跳躍 Leap/舉火把 Idle_Torch_Loop/
+  // 抓癢 Zombie_Scratch，共 20 個。gesture loader 依 gestures 清單自動載 clip，
+  // 遠端玩家同路徑看得到；本地播放走橋接 EMOTES。
+  .split("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`}]}")
+    .join("{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`},{id:`wave`,plays:`once`,clip:`High_Wave`},{id:`bow`,plays:`once`,clip:`Court_Bow`},{id:`dance`,plays:`hold`,clip:`Festival_Step`},{id:`cheer`,plays:`once`,clip:`Victory_Cheer`},{id:`salute`,plays:`once`,clip:`Storm_Salute`},{id:`spin`,plays:`hold`,clip:`Spin_Upright_Loop`},{id:`leap`,plays:`once`,clip:`Leap`},{id:`torch`,plays:`hold`,clip:`Idle_Torch_Loop`},{id:`scratch`,plays:`once`,clip:`Zombie_Scratch`}]}")
+  .split("var cot=[{id:`nod`,label:K(`Nod`)},{id:`shake`,label:K(`Shake`)},{id:`call`,label:K(`Call`)},{id:`arms_folded`,label:K(`Fold Arms`)},{id:`crouch`,label:K(`Crouch`)},{id:`sit`,label:K(`Sit`)}]")
+    .join("var cot=[{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`wave`,label:`揮手`},{id:`bow`,label:`鞠躬`},{id:`call`,label:`呼喚`},{id:`point`,label:`指`},{id:`touch`,label:`觸碰`},{id:`drink`,label:`喝`},{id:`talk`,label:`說話`},{id:`dance`,label:`跳舞`},{id:`cheer`,label:`歡呼`},{id:`salute`,label:`敬禮`},{id:`spin`,label:`旋轉`},{id:`leap`,label:`跳躍`},{id:`torch`,label:`舉火把`},{id:`scratch`,label:`抓癢`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`},{id:`sit_talk`,label:`坐著說話`}]")
   // 活動倍率（update_207）：經驗/怪物金幣/掉寶機率乘後台設定，預設 ×1 不影響
   .split("function Hh(e,t,n=null,r=e.player){let i=xle(e.content.player.xp,r.level,r.xp,t);")
     .join("function Hh(e,t,n=null,r=e.player){t=Math.round(t*((window.__lsEvent&&window.__lsEvent.xp)||1));let i=xle(e.content.player.xp,r.level,r.xp,t);")
@@ -897,6 +915,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       /* 表情列點擊確保不被覆蓋層吃掉（手機觸控） */
       .emote-bar.shown { z-index: 40 !important; }
       .emote-bar.shown .emote-toggle, .emote-bar.expanded .emote-tray { pointer-events: auto !important; touch-action: manipulation; }
+      .emote-tray { grid-template-columns: repeat(4, minmax(0, auto)) !important; max-height: 46dvh; overflow-y: auto; }
       .pause-card.with-links:not([data-view=settings]) {
         height: calc(var(--pause-chrome) + var(--pause-rows,3) * var(--pause-row)) !important; }
       /* 手機介面修復（2026-12-17）：假橫向只是把 #app 旋轉 90°，媒體查詢與 vh/vw
