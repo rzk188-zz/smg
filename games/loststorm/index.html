@@ -590,16 +590,17 @@
       function disposeMount(g){ try{ g.traverse(function(o){
         if(o.geometry)o.geometry.dispose();
         if(o.material)o.material.dispose(); }); }catch(e){} }
-      // 高質量坐騎（2026-12-18）：原作免費素材庫的狼/霜鹿/風暴龍模型
+      // 高質量坐騎（2026-12-18，鞍高再降：坐姿臀部約在模型原點上方，
+      // lift=狼背高−臀部偏移，之前 lift 過高角色浮在狼上方）：原作免費素材庫的狼/霜鹿/風暴龍模型
       // （CC0/CC BY，credit 見 CREDITS）＋原作 Gallop/Idle 骨骼動畫，
       // 取代幾何拼湊模型。模板快取、骨骼複製給每位騎乘者。
       var HQ_MOUNTS={
         wolf:{model:'models/creatures/wolf.glb',folder:'models/animations/wolf',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:1.00,seatZ:-0.10},
+          idle:'Idle',run:'Gallop',scale:0.50,lift:0.58,seatZ:-0.10},
         panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
-          idle:'Idle',run:'Gallop',scale:0.46,lift:1.30,seatZ:-0.12},
+          idle:'Idle',run:'Gallop',scale:0.46,lift:0.85,seatZ:-0.12},
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
-          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:1.20,y:0.35,seatZ:-0.15}};
+          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
         '6e8f51ea81b7d9abdfac5478a5146bd85847e90e/public/';
       var hqCache={};
@@ -715,7 +716,7 @@
               L.shin.rotation.x=(Math.max(0,Math.sin(ph+off-0.9))*0.85-0.06)*amp;
             });
             g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=1.09; seatZ=-0.08;
+            lift=0.67; seatZ=-0.08;
           }
           if(rig.model){
             var sy=Math.abs(rig.root.scale.y)||1;
