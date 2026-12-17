@@ -386,6 +386,59 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       .hud-fps { display: none !important; }
       .pause-card.with-links:not([data-view=settings]) {
         height: calc(var(--pause-chrome) + var(--pause-rows,3) * var(--pause-row)) !important; }
+      /* 手機介面修復（2026-12-17）：假橫向只是把 #app 旋轉 90°，媒體查詢與 vh/vw
+         仍是真實直向尺寸，原作直向排版（舞台 43vh＋面板）塞進橫向盒子就被裁；
+         直向時面板捲動區缺 min-height:0，內容溢出壓到「進入風暴」。
+         以下直向壓縮舞台＋面板內捲，假橫向強制套原作橫向排版。 */
+      @media (max-width: 860px) and (orientation: portrait) {
+        body:not(.ls-land) .lobby-screen[data-hero=creator] {
+          grid-template-rows: min(28dvh, 230px) minmax(0, 1fr) auto !important;
+          row-gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
+        body:not(.ls-land) .lobby-screen[data-hero=creator] .lobby-side {
+          width: 100% !important; min-height: 0; max-height: 100%;
+          margin-inline: 0; padding: 0 2px 8px; overflow-y: auto; }
+        body:not(.ls-land) .lobby-screen .lobby-sheet { min-height: 0; }
+        body:not(.ls-land) .lobby-screen[data-hero=creator] .lobby-sheet { padding: 12px 14px; }
+        body:not(.ls-land) .lobby-screen .lobby-dock { position: relative; z-index: 2;
+          background: linear-gradient(transparent, rgba(5,7,11,.94) 32%); padding-top: 10px; }
+        body:not(.ls-land) .creator-heading { font-size: 18px; margin-bottom: 8px; }
+        body:not(.ls-land) .creator-controls { gap: 8px; }
+        body:not(.ls-land) .creator-range { height: 30px; }
+        body:not(.ls-land) .lobby-screen:before { min-height: 32dvh; }
+        body:not(.ls-land) .lobby-screen { row-gap: 10px; }
+        body:not(.ls-land) .title-card { width: min(440px, 92vw);
+          max-height: calc(100dvh - 20px); overflow-y: auto; }
+        body:not(.ls-land) .hud-panel, body:not(.ls-land) .pause-card {
+          max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; }
+      }
+      body.ls-land .lobby-screen {
+        padding: 12px 16px 10px !important; column-gap: 16px; row-gap: 6px;
+        overflow: hidden !important;
+        grid-template: "sheet stage ladder" minmax(0, 1fr) "sheet dock ladder" auto
+          / minmax(200px, 250px) minmax(0, 1fr) minmax(190px, 230px) !important; }
+      body.ls-land .lobby-screen[data-hero=creator] {
+        grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) !important;
+        grid-template-rows: minmax(0, 1fr) auto !important;
+        grid-template-areas: "sheet stage" "sheet dock" !important; }
+      body.ls-land .lobby-screen[data-hero=choose] {
+        grid-template-areas: "sheet stage ladder" "sheet dock ladder" !important; }
+      body.ls-land .lobby-screen:before { min-height: 0 !important; }
+      body.ls-land .lobby-side { min-height: 0; max-height: 100%; align-self: stretch;
+        margin-inline: 0; padding: 0 2px 8px; overflow-y: auto; }
+      body.ls-land .lobby-sheet { min-height: 0; padding: 12px 14px; }
+      body.ls-land .lobby-dock { gap: 6px; padding-bottom: 0; position: relative; z-index: 2; }
+      body.ls-land .lobby-primary { min-width: 180px; min-height: 44px; }
+      body.ls-land .creator-heading { font-size: 18px; margin-bottom: 8px; }
+      body.ls-land .creator-controls { gap: 8px; }
+      body.ls-land .creator-range { height: 30px; }
+      body.ls-land .title-card { width: min(440px, calc(var(--ls-vh, 100dvh) - 32px));
+        max-height: calc(var(--ls-vw, 100dvw) - 16px); overflow-y: auto; }
+      body.ls-land .title-card h1 { font-size: 34px; }
+      body.ls-land #ls-title-auth .ls-ta-btn, body.ls-land #ls-title-auth form {
+        width: min(280px, calc(var(--ls-vh, 100dvh) * .7)); }
+      body.ls-land .hud-panel, body.ls-land .pause-card {
+        max-width: calc(var(--ls-vh, 100dvh) - 16px);
+        max-height: calc(var(--ls-vw, 100dvw) - 16px); overflow-y: auto; }
     </style>
   </head>
   <body class="hud-away">
