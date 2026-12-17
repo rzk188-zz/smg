@@ -35,7 +35,7 @@ App.registerGame({
       if(await sha256(v) === LOCK_HASH){
         try{ ctx.SFX.select(); }catch(e){}
         el.innerHTML = `<div style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe src="games/loststorm/index.html?v=885" allow="fullscreen"
+          <iframe src="games/loststorm/index.html?v=888" allow="fullscreen"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block"></iframe>
 </div>`;
       } else {
