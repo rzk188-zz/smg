@@ -200,13 +200,17 @@
     </script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=893').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=894').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
   .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
+  // WASD 不能移動修復：原作判定 movement==='keys' && !M（M=最後一次指標是觸控）。
+  // 電腦被判觸控模式時（粗指標/小視窗）觸控層蓋住 canvas，滑鼠點擊被當 tap 把 M 鎖死 true，
+  // canvas 收不到 pointermove 無法解除，WASD 永遠不走。改成只看設定，鍵盤在觸控模式也能走。
+  .split("movement===`keys`&&!M").join("movement===`keys`")
 ],{type:'text/javascript'})));
 </script>
-    <link rel="stylesheet" href="./assets/play.css?v=893">
+    <link rel="stylesheet" href="./assets/play.css?v=894">
     <style>
       /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
       .title-sub .title-line { font-size: 0; letter-spacing: 0; }
