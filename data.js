@@ -20,6 +20,8 @@
       if (h.get("access_token")) { const t = { access_token: h.get("access_token"),
           refresh_token: h.get("refresh_token"), type: h.get("type") || "" };
         LS.set(t.type === "recovery" || /lsreset/.test(location.search) ? "ls_auth_pending" : "nest_auth_pending", JSON.stringify(t));
+        history.replaceState(null, "", location.pathname + location.search + "#home"); }
+      else if (h.get("error")) { LS.set("nest_auth_err", h.get("error_description") || h.get("error"));
         history.replaceState(null, "", location.pathname + location.search + "#home"); } } catch (e) {}
     const sb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth", detectSessionInUrl: false },
@@ -54,7 +56,14 @@
       // 絕不能直接 signInAnonymously：那會用一個全新帳號蓋掉舊登入，人就被丟回選貓畫面、還更難找回。
       const known = !!LS.get("meow-auth") || !!LS.get("mw_rt_bak") || !!LS.get("mw_name");
       let session = null;
-      try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+      // Google 登入／綁定、信箱驗證連結回來帶的憑證先收進來（nest_auth_pending），
+      // 不然新手機按 Google 登入回來會被當新玩家、還另外建一個匿名帳號。
+      try { const pend = JSON.parse(LS.get("nest_auth_pending") || "null");
+        if (pend && pend.access_token) { LS.set("nest_auth_pending", "");
+          const { data, error } = await sb.auth.setSession(pend);
+          if (!error && data.session) { session = data.session; saveRt(session); } }
+      } catch (e) {}
+      if (!session) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
       if (session) saveRt(session);
       else if (known) session = await recoverSession(5);
       if (!session) {
@@ -512,8 +521,13 @@
       } catch (e) {}
       try { const { data } = await sb.auth.getUser();
         const u = data && data.user;
-        return u ? { email: u.email || null, anon: !!u.is_anonymous } : { email: null, anon: true };
-      } catch (e) { return { email: null, anon: true }; }
+        if (!u) return { email: null, anon: true, providers: [], googleEmail: null };
+        const ids = u.identities || [];
+        const g = ids.find(i => i.provider === "google");
+        return { email: u.email || null, anon: !!u.is_anonymous,
+          providers: ids.map(i => i.provider),
+          googleEmail: g ? ((g.identity_data && g.identity_data.email) || u.email || null) : null };
+      } catch (e) { return { email: null, anon: true, providers: [], googleEmail: null }; }
     };
     B.nestBindEmail = async (email, password) => {
       const { data, error } = await sb.auth.updateUser({ email, password },
@@ -528,6 +542,30 @@
       const { error } = await sb.auth.resetPasswordForEmail(email,
         { redirectTo: location.origin + location.pathname + "?lsreset=1" });
       if (error) throw error;
+    };
+    // 小窩 Google 登入／綁定：入口用 signInWithOAuth 找回已綁定的帳號；
+    // 設定裡綁定用 linkIdentity 把 Google 掛到現在這個帳號上，uid 不變、資料全保留
+    // （Supabase 後台要開 Google provider＋Allow manual linking，沒開時先擋下給友善訊息，
+    //  不要把玩家丟去 Supabase 的錯誤頁）。
+    B.nestGoogleEnabled = async () => {
+      try { const r = await fetch((cfg.API_URL || cfg.SUPABASE_URL) + "/auth/v1/settings",
+          { headers: { apikey: cfg.SUPABASE_ANON_KEY }, cache: "no-store" });
+        const j = await r.json(); return !!(j && j.external && j.external.google);
+      } catch (e) { return false; }
+    };
+    B.nestGoogleLogin = async () => {
+      if (!(await B.nestGoogleEnabled())) throw new Error("google_not_enabled");
+      LS.set("nest_google_login", "1");
+      const { error } = await sb.auth.signInWithOAuth({ provider: "google",
+        options: { redirectTo: location.origin + location.pathname } });
+      if (error) { LS.set("nest_google_login", ""); throw error; }
+    };
+    B.nestBindGoogle = async () => {
+      if (!(await B.nestGoogleEnabled())) throw new Error("google_not_enabled");
+      LS.set("nest_google_bind", "1");
+      const { error } = await sb.auth.linkIdentity({ provider: "google",
+        options: { redirectTo: location.origin + location.pathname } });
+      if (error) { LS.set("nest_google_bind", ""); throw error; }
     };
     // 喵喵暗黑錄天梯（更新 197/198）：綁信箱帳號；沒登入遊戲帳號時退回小窩帳號
     const lsWho = () => B.lsUid || B.uid;
@@ -604,7 +642,9 @@
     B.lsAuthSession = async () => ({ user: null, recovery: false });
     B.lsSignUp = B.lsSignIn = async () => { throw new Error("mock"); };
     B.lsSignOut = async () => {}; B.lsResetPassword = B.lsUpdatePassword = async () => {};
-    B.nestAuthInfo = async () => ({ email: null, anon: true });
+    B.nestAuthInfo = async () => ({ email: null, anon: true, providers: [], googleEmail: null });
+    B.nestGoogleEnabled = async () => false;
+    B.nestGoogleLogin = B.nestBindGoogle = async () => { throw new Error("google_not_enabled"); };
     B.nestBindEmail = B.nestEmailLogin = async () => { throw new Error("mock"); };
     B.nestResetPassword = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
