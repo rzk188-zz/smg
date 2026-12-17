@@ -4589,8 +4589,9 @@ body[data-theme="night"] :is(.bqPl em,.chPl em,.tsFoe em){color:#ff8fa5}
 body[data-theme="night"] .ktLvTop b{color:var(--ink)}
 body[data-theme="night"] .ktLvGoal div{color:#5a3b2e}body[data-theme="night"] .ktLvGoal i{color:#8f7365}
 /* 輸入框：夜貓的字是淺色，框框原本是瀏覽器的白底 → 改成深色底 */
-body[data-theme="night"] :is(input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=number],input[type=password],textarea){background-color:var(--card)}
+body[data-theme="night"] :is(input:not([type]),input[type=text],input[type=email],input[type=search],input[type=tel],input[type=number],input[type=password],textarea){background-color:var(--card)}
 body[data-theme="night"] :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+body[data-theme="night"] input:-webkit-autofill{-webkit-text-fill-color:var(--ink);caret-color:var(--ink);-webkit-box-shadow:0 0 0 1000px var(--card) inset;box-shadow:0 0 0 1000px var(--card) inset;transition:background-color 9999s ease-in-out 0s}
 body[data-theme="night"] .lbOpen{color:#5a3b2e}
 body[data-theme="night"] .lrTabs{background:var(--paper)}
 /* ===== 聊天背景照片：調整位置和大小（11/27）===== */

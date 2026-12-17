@@ -37,9 +37,15 @@ App.registerGame({
     // 信箱帳號（更新 198）：獨立註冊，跟小窩分開；小窩不見遊戲資料還在。
     function authGate(){
       const B = ctx.backend;
-      const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box;margin-top:8px';
+      const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid #4a5578;background:#232a42;color:#fff;caret-color:#fff;font-size:16px;box-sizing:border-box;margin-top:8px';
       const show = (mode, msg) => {
-        el.innerHTML = `<div class="box skLobby">
+        el.innerHTML = `<style>
+          #lsEm,#lsApw{background:#232a42!important;color:#fff!important;-webkit-text-fill-color:#fff;caret-color:#fff}
+          #lsEm::placeholder,#lsApw::placeholder{color:#9aa7c7;opacity:1}
+          #lsEm:-webkit-autofill,#lsApw:-webkit-autofill{-webkit-text-fill-color:#fff;caret-color:#fff;
+            -webkit-box-shadow:0 0 0 1000px #232a42 inset;box-shadow:0 0 0 1000px #232a42 inset;
+            transition:background-color 9999s ease-in-out 0s}
+        </style><div class="box skLobby">
           <div style="text-align:center;font-size:44px">⚔️</div>
           <h2 style="text-align:center;margin:4px 0">喵喵暗黑錄帳號</h2>
           <p class="muted" style="text-align:center">${mode === "reset" ? "設定新密碼" :
