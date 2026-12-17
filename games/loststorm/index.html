@@ -378,17 +378,25 @@
         var im=new Image();
         im.onload=function(){ try{ var g=cv.getContext('2d');
           g.imageSmoothingEnabled=false;
-          var sc=Math.min(248/im.width,248/im.height),w=im.width*sc,h=im.height*sc;
+          var iw=im.naturalWidth||im.width||256,ih=im.naturalHeight||im.height||256;
+          var sc=Math.min(248/iw,248/ih),w=iw*sc,h=ih*sc;
           g.clearRect(0,0,256,256); g.drawImage(im,(256-w)/2,256-h,w,h);
           rec.ready=true; }catch(e){} };
-        im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(img);
+        // 小窩貓 SVG 只有 viewBox 沒 width/height，iOS Safari 載入後
+        // naturalWidth 可能是 0，drawImage 畫出空白貓（看不到寵物真因之一）。
+        // 補上固定尺寸再載入。
+        var svg=img;
+        if(svg.indexOf('<svg')===0&&!/^<svg[^>]*\swidth=/.test(svg))
+          svg=svg.replace('<svg','<svg width="256" height="256"');
+        im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
         return rec;
       }
       function catTemplate(scene){
         var best=null,bestScore=-1;
-        scene.traverse(function(o){ if(!o.isMesh||!o.geometry||!o.material||Array.isArray(o.material))return;
-          var sc=0; if(o.geometry.type==='PlaneGeometry')sc+=2;
-          if(o.material.map)sc+=3; if(o.material.transparent)sc+=1;
+        scene.traverse(function(o){ if(!o.isMesh||o.isSkinnedMesh||!o.geometry||!o.material||Array.isArray(o.material))return;
+          if(o.geometry.type!=='PlaneGeometry')return; // 只借平面，骨骼/地形 mesh clone 出來會塌掉看不到
+          var sc=2; if(o.material.map)sc+=3; if(o.material.transparent)sc+=1;
+          if(/Basic/.test(o.material.type||''))sc+=2;
           if(sc>bestScore){bestScore=sc;best=o;} });
         return bestScore>=3?best:null;
       }
@@ -409,6 +417,15 @@
           if(tpl.material.map)plane.material.map=tpl.material.map.clone();
           plane.material.transparent=true; plane.material.alphaTest=.05;
           plane.material.side=2; plane.material.depthWrite=false;
+          // 範本材質淨化：借來的材質可能帶 opacity 0/alphaMap/vertexColors/
+          // fog/自訂 uniforms，換 map 也畫不出來；全部歸零只留 map。
+          plane.material.opacity=1; plane.material.alphaMap=null;
+          plane.material.vertexColors=false; plane.material.fog=false;
+          plane.material.depthTest=false; // 寵物不被角色/地形擋住（看不到修復）
+          if(plane.material.map){ plane.material.map.repeat&&plane.material.map.repeat.set(1,1);
+            plane.material.map.offset&&plane.material.map.offset.set(0,0);
+            plane.material.map.wrapS=plane.material.map.wrapT=1001; }
+          plane.layers&&plane.layers.set(0); plane.castShadow=false; plane.receiveShadow=false;
           if('toneMapped' in plane.material)plane.material.toneMapped=false;
           if(plane.material.color&&plane.material.color.setRGB)plane.material.color.setRGB(1,1,1);
           plane.frustumCulled=false; plane.renderOrder=10;
@@ -417,7 +434,7 @@
         }
         var key=catId+':'+img.length;
         if(plane.userData.__lsCatKey!==key){
-          plane.userData.__lsCatKey=key;
+          plane.userData.__lsCatKey=key; plane.userData.__lsCatUp=0;
           var rec=catTexture(img);
           if(plane.material.map){ plane.material.map.image=rec.canvas;
             plane.material.map.needsUpdate=true; }
@@ -438,10 +455,18 @@
         // 跟在角色右後方（root local 座標，隨朝向轉），小小一隻不擋戰鬥
         plane.position.set(.62/rsx,(0.30+bob)/rsy,-.38/rsy);
         plane.scale.set(.58/gw/rsx,.62/gh/rsy,1);
-        var cam=window.__lsB.__lsCamera&&window.__lsB.__lsCamera();
-        if(cam&&root.getWorldQuaternion&&plane.quaternion){
+        // Billboard：原作相機是 wrapper（只有 project，沒有 quaternion），
+        // 舊版拿 cam.quaternion 每幀 throw，貓平面跟著角色朝向轉，
+        // 側對鏡頭時變一條線看不到。相機 yaw/pitch 固定 45°，
+        // 直接把貓的世界朝向轉到面對相機。
+        if(root.getWorldQuaternion&&plane.quaternion){
+          var qy=plane.quaternion.clone();
+          qy.setFromAxisAngle(plane.position.clone().set(0,1,0),Math.PI/4);
+          var qx=plane.quaternion.clone();
+          qx.setFromAxisAngle(plane.position.clone().set(1,0,0),-Math.PI/4);
+          var qw=qy.multiply(qx);
           var q=root.getWorldQuaternion(plane.quaternion.clone());
-          plane.quaternion.copy(q.invert().multiply(cam.quaternion));
+          plane.quaternion.copy(q.invert().multiply(qw));
         }
         }catch(e){ /* 貓寵物失敗不能弄壞遊戲幀 */ }
       }
