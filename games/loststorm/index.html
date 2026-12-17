@@ -439,6 +439,39 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       body.ls-land .hud-panel, body.ls-land .pause-card {
         max-width: calc(var(--ls-vh, 100dvh) - 16px);
         max-height: calc(var(--ls-vw, 100dvw) - 16px); overflow-y: auto; }
+
+      /* 手機天梯入口（2026-12-17）：直向天梯排在最下面、body touch-action:none
+         捲不到，假橫向右欄也可能被裁。加「天梯」按鈕，點開變 overlay 面板可捲。 */
+      .ls-ladder-btn { display: none; }
+      .ls-ladder-close { display: none; }
+      @media (max-width: 860px) and (orientation: portrait) {
+        body:not(.ls-land) .ls-ladder-btn { display: inline-flex; align-items: center; gap: 6px;
+          min-height: 40px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
+          border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
+          color: #f0cf87; font-size: 15px; }
+        body:not(.ls-land).ls-ladder-open .lobby-ladder {
+          display: block !important; position: fixed; z-index: 60;
+          left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top));
+          max-height: calc(100dvh - 24px); overflow-y: auto; touch-action: pan-y;
+          background: rgba(8,11,17,.96); border: 1px solid rgba(232,196,122,.4);
+          border-radius: 10px; padding: 14px 16px 18px; }
+      }
+      body.ls-land .ls-ladder-btn { display: inline-flex; align-items: center; gap: 6px;
+        min-height: 38px; padding: 7px 16px; border-radius: 999px; cursor: pointer;
+        border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
+        color: #f0cf87; font-size: 14px; }
+      body.ls-land .lobby-ladder { min-height: 0; max-height: 100%; overflow-y: auto; }
+      body.ls-land.ls-ladder-open .lobby-ladder {
+        display: block !important; position: absolute; z-index: 60;
+        left: 50%; top: 10px; transform: translateX(-50%);
+        width: min(420px, calc(var(--ls-vh, 100dvh) - 24px));
+        max-height: calc(var(--ls-vw, 100dvw) - 20px); overflow-y: auto;
+        background: rgba(8,11,17,.96); border: 1px solid rgba(232,196,122,.4);
+        border-radius: 10px; padding: 14px 16px 18px; }
+      body.ls-ladder-open .ls-ladder-close { display: block; position: absolute;
+        top: 6px; right: 8px; width: 34px; height: 34px; border-radius: 8px;
+        border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.5);
+        color: #fff; font-size: 16px; cursor: pointer; z-index: 2; }
     </style>
   </head>
   <body class="hud-away">
@@ -684,6 +717,31 @@ b.addEventListener('click',function(){b.blur();
   }
   new MutationObserver(sweep).observe(document.documentElement,{childList:true,subtree:true});
   sweep();
+})();
+
+// 手機天梯入口：大廳 dock 加「🏆 天梯」按鈕（桌機 CSS 隱藏），
+// 點開天梯 overlay 面板、✕ 或再點按鈕關閉；creator 模式原作藏天梯，overlay 強制顯示。
+(function(){
+  function ensure(){
+    var dock=document.querySelector('.lobby-dock');
+    if(dock&&!dock.querySelector('.ls-ladder-btn')){
+      var btn=document.createElement('button');
+      btn.type='button'; btn.className='ls-ladder-btn'; btn.textContent='🏆 天梯';
+      btn.addEventListener('mousedown',function(e){e.preventDefault();});
+      btn.addEventListener('click',function(){btn.blur();document.body.classList.toggle('ls-ladder-open');});
+      dock.appendChild(btn);
+    }
+    var lad=document.querySelector('.lobby-ladder');
+    if(lad&&!lad.querySelector('.ls-ladder-close')){
+      var x=document.createElement('button');
+      x.type='button'; x.className='ls-ladder-close'; x.textContent='✕'; x.setAttribute('aria-label','關閉天梯');
+      x.addEventListener('mousedown',function(e){e.preventDefault();});
+      x.addEventListener('click',function(){x.blur();document.body.classList.remove('ls-ladder-open');});
+      lad.appendChild(x);
+    }
+  }
+  new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
+  ensure();
 })();
 // 桌機底部補設定按鈕：原作底部只有揹包／角色／技能／技能樹／地圖／音效，
 // 設定要按 Esc 才開（暫停選單）。補一顆「設定 Esc」按鈕（點按送 Esc 開選單）；
