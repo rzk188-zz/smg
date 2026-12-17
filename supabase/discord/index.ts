@@ -260,7 +260,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     ? mood.state.moods : {};
   const hatMap = (mood?.state?.hats && typeof mood.state.hats === "object")
     ? mood.state.hats : {};
-  const HAT_IDS = ["bow","beanie","crown","santa","chef","fisher","wreath","grad","wizard","frog","straw"];
+  const HAT_IDS = ["bow","beanie","crown","santa","chef","fisher","wreath","grad","wizard","frog","straw","pjcap"];
   // 帽子選擇：""＝不戴、合法 id＝戴那頂；沒選過回 null（卡片頁聖誕期間預設聖誕帽）
   const hatFor = (uid: string): string | null => {
     const h = hatMap[uid];
