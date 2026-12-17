@@ -9,6 +9,7 @@ async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new Te
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 let kbCleanup = null; // 鍵盤轉發清理（unmount 時移除，避免離開遊戲還攔鍵）
 let mpCleanup = null; // 全站同世界橋清理（unmount 時移除監聽並通知對方離開）
+let saveCleanup = null; // 雲端存檔同步清理（unmount 時最後上傳一次）
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect width="64" height="64" rx="10" fill="#141021"/>
   <path d="M36 6 L18 36 h11 L26 58 L48 26 H36 Z" fill="#ffd166" stroke="#8a5a00" stroke-width="2" stroke-linejoin="round"/>
@@ -40,9 +41,84 @@ App.registerGame({
         // （血魔球在左上、技能欄沒按鍵標籤、沒聊天欄）。大螢幕或細指標強制 touch=0
         // 走原作桌機 HUD（底部技能欄 Q/E/R/空白、背包 I 角色 C 技能樹 T 地圖 M、
         // 血球左下魔球右下、聊天欄）＋ desktop 畫質；手機（短邊 ≤500）不帶參數維持觸控版。
+
+        // 雲端存檔：小窩帳號即遊戲帳號（不用另外註冊），存檔綁登入身分。
+        // 原作存檔只放本機 localStorage（the-lost-storm.*），換瀏覽器/手機、
+        // iOS PWA 與 Safari 儲存空間分開、清快取都會不見。改法：進遊戲前先把
+        // 雲端較新的存檔寫回本機再開遊戲；遊玩中每 5 秒檢查本機存檔有變就上傳，
+        // 切背景/關閉/離開遊戲再上傳一次。本機存檔保留當備份，雲端沒開
+        // （更新 197 還沒跑）就只用本機，不影響遊玩。
+        const SAVE_META = "meow-loststorm-save-meta";
+        const saveSkip = k => ["the-lost-storm.cloud.v1", "the-lost-storm.retried",
+          "the-lost-storm.lobby-resume"].includes(k);
+        const collectSave = () => { const o = {};
+          try { for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i);
+            if(k && !saveSkip(k) && (k.startsWith("the-lost-storm.") || k === "lost-storm.hero-name"))
+              o[k] = localStorage.getItem(k); } } catch(e){}
+          return o; };
+        const hasSave = o => Object.keys(o).some(k =>
+          k.includes(".save.v1") || k === "the-lost-storm.characters.v1");
+        const saveHash = o => { const t = JSON.stringify(o); let h = 5381;
+          for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+          return h + ":" + t.length; };
+        const levelOf = o => { try {
+            const c = JSON.parse(o["the-lost-storm.characters.v1"] || "null");
+            return Math.max(0, ...((c && c.slots) || []).map(x => x.level || 0));
+          } catch(e){ return 0; } };
+        const readMeta = () => { try { return JSON.parse(localStorage.getItem(SAVE_META) || "null"); }
+          catch(e){ return null; } };
+        const writeMeta = m => { try { localStorage.setItem(SAVE_META, JSON.stringify(m)); } catch(e){} };
+        let saveStatus = "💾 存檔同步中…", saveStatusEl = null;
+        const setSaveStatus = t => { saveStatus = t;
+          if(saveStatusEl) saveStatusEl.textContent = t; };
+        const clock = () => new Date().toTimeString().slice(0, 5);
+        let cloudOk = true, lastHash = saveHash(collectSave());
+        const uploadSave = async (force) => {
+          const keys = collectSave();
+          if(!hasSave(keys)) return;
+          const h = saveHash(keys);
+          if(!force && h === lastHash) return;
+          lastHash = h;
+          const at = Date.now();
+          writeMeta({ at, uid: ctx.me.uid, hash: h }); // 本機備份時間戳
+          const B = ctx.backend;
+          if(!B || !B.lsSavePut){ setSaveStatus("💾 本機已存 " + clock()); return; }
+          try { await B.lsSavePut({ at, keys }); cloudOk = true;
+            setSaveStatus("💾 雲端已存 " + clock());
+          } catch(e){ cloudOk = false;
+            setSaveStatus("💾 本機已存 " + clock() + "（雲端未開啟）"); }
+        };
+        // 進遊戲前同步：雲端較新就寫回本機，遊戲開起來直接接續
+        try {
+          const B = ctx.backend;
+          const row = B && B.lsSaveGet
+            ? await Promise.race([B.lsSaveGet(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))])
+            : null;
+          const localKeys = collectSave(), meta = readMeta();
+          if(row && row.data && row.data.keys && hasSave(row.data.keys)){
+            const cloudAt = row.data.at || Date.parse(row.updated_at) || 0;
+            const localAt = meta && meta.uid === ctx.me.uid ? meta.at || 0 : 0;
+            const cloudNewer = !hasSave(localKeys) || cloudAt > localAt ||
+              (!meta && levelOf(row.data.keys) > levelOf(localKeys));
+            if(cloudNewer){
+              try { for(const k of Object.keys(localKeys)) localStorage.removeItem(k);
+                for(const [k, v] of Object.entries(row.data.keys))
+                  if(!saveSkip(k)) localStorage.setItem(k, v);
+              } catch(e){}
+              writeMeta({ at: cloudAt, uid: ctx.me.uid, hash: saveHash(collectSave()) });
+              lastHash = saveHash(collectSave());
+              setSaveStatus("💾 已接回雲端存檔");
+            } else { setSaveStatus("💾 雲端存檔已同步"); uploadSave(true); }
+          } else if(hasSave(localKeys)){ await uploadSave(true); }
+          else setSaveStatus("💾 新角色，存檔會自動上雲端");
+        } catch(e){ cloudOk = false;
+          setSaveStatus(hasSave(collectSave())
+            ? "💾 本機存檔（雲端未開啟，跑更新 197 後自動上雲）"
+            : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=909${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=910${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -124,6 +200,21 @@ App.registerGame({
         ladBtn.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;padding:6px 12px;border-radius:999px;" +
           "border:1px solid rgba(255,209,102,.55);background:rgba(10,8,20,.72);color:#ffd166;font-size:13px;cursor:pointer";
         wrap.appendChild(ladBtn);
+        saveStatusEl = document.createElement("div");
+        saveStatusEl.textContent = saveStatus;
+        saveStatusEl.style.cssText = "position:absolute;left:8px;top:44px;z-index:5;padding:3px 10px;" +
+          "border-radius:999px;background:rgba(10,8,20,.55);color:#cfc4e8;font-size:11px;pointer-events:none";
+        wrap.appendChild(saveStatusEl);
+        const saveTimer = setInterval(() => uploadSave(false), 5000);
+        const onHide = () => { if(document.visibilityState === "hidden") uploadSave(true); };
+        const onPageHide = () => uploadSave(true);
+        document.addEventListener("visibilitychange", onHide);
+        addEventListener("pagehide", onPageHide);
+        if(saveCleanup) saveCleanup();
+        saveCleanup = () => { clearInterval(saveTimer);
+          document.removeEventListener("visibilitychange", onHide);
+          removeEventListener("pagehide", onPageHide);
+          uploadSave(true); };
         ladBtn.onclick = async () => {
           let panel = wrap.querySelector("#lsLadder");
           if(panel){ panel.remove(); return; }
@@ -173,6 +264,7 @@ App.registerGame({
   },
   unmount(){ document.body.classList.remove("elOn");
     if(kbCleanup){ kbCleanup(); kbCleanup = null; }
-    if(mpCleanup){ mpCleanup(); mpCleanup = null; } },
+    if(mpCleanup){ mpCleanup(); mpCleanup = null; }
+    if(saveCleanup){ saveCleanup(); saveCleanup = null; } },
 });
 })();

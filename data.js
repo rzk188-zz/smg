@@ -471,6 +471,19 @@
         .order("updated_at", { ascending: true }).limit(50);
       if (error) throw error; return data || [];
     };
+    // 喵喵暗黑錄雲端存檔（更新 197）：小窩帳號即遊戲帳號，每人一列，
+    // data 是遊戲 localStorage 存檔鍵的快照；RLS 只能讀寫自己那列。
+    B.lsSaveGet = async () => {
+      const { data, error } = await sb.from("loststorm_saves")
+        .select("data,updated_at").eq("user_id", B.uid).maybeSingle();
+      if (error) throw error; return data || null;
+    };
+    B.lsSavePut = async (payload) => {
+      const { error } = await sb.from("loststorm_saves")
+        .upsert({ user_id: B.uid, data: payload, updated_at: new Date().toISOString() },
+          { onConflict: "user_id" });
+      if (error) throw error;
+    };
     B.track = (meta) => { B._meta = meta; if (B._ch) B._ch.track(meta).catch(() => {}); };
     B.bcast = (payload) => { try { if (B._ch) B._ch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
     B.on = (what, h) => { B._h[what].push(h); };
@@ -505,7 +518,9 @@
     B.lsWorldConnect = (h) => { window.__lsworld = h; return () => { window.__lsworld = null; }; };
     B.lsWorldSend = () => {};
     B.lsLadderUp = async () => {};
-    B.lsLadderTop = async () => [];   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
+    B.lsLadderTop = async () => [];
+    B.lsSaveGet = async () => null;
+    B.lsSavePut = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
     B.membership = async () => { const m = await call("membership", { uid: B.uid }); if (m) { B.coupleId = m.couple_id; B.code = m.code; } return m; };
     B.ensureAnon = async () => B.uid || B.init();
