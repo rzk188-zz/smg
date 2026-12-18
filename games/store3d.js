@@ -146,8 +146,8 @@
           var g = scrollGesture, nowMs = performance.now();
           if (g.mode === '?') {
             var tdx = e.clientX - g.sx, tdy = e.clientY - g.sy;
-            if (Math.hypot(tdx, tdy) > 12)
-              g.mode = Math.abs(tdy) > Math.abs(tdx) * 1.15 ? 'scroll' : 'camera';
+            if (Math.hypot(tdx, tdy) > 8)
+              g.mode = Math.abs(tdy) >= Math.abs(tdx) ? 'scroll' : 'camera'; // 直向為主就捲頁（全螢幕場景佔滿畫面，門檻太嚴會覺得捲不動）
           }
           if (g.mode === 'scroll') {
             tapCand = null; // 捲頁不是點收銀台/貨架

@@ -1302,6 +1302,12 @@ background:
  .stLand .stNav button .nic{width:36px;height:36px;margin-bottom:0}
  .stLand .stRev{right:56px}
  .stDeskFs{width:100%;height:100%;overflow-y:auto;background:#fff8ec}
+ /* 手機全螢幕無法滾動修復（2026-12-18）：真全螢幕元素沒給寬高時高度會等於內容高度，
+    overflow-y:auto 沒有捲動範圍、內容被螢幕裁掉看起來完全捲不動。明確給滿版寬高＋
+    pan-y 原生捲動；假全螢幕/橫放填滿同理給 100dvh 高度。場景直滑仍由 store3d 轉交。 */
+ .stFsHost:fullscreen,.stFsHost:-webkit-full-screen{width:100%!important;height:100%!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:#fff8ec}
+ .stFill{height:calc(100dvh / var(--z,1));max-height:calc(100dvh / var(--z,1));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+ .stFill>.box{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
  .stDeskFs>.box{max-width:960px!important;width:100%;margin:0 auto}
  .stDeskFs .stScene2{aspect-ratio:auto;height:min(520px,calc(100dvh - 158px));min-height:320px}
  }
@@ -1316,6 +1322,7 @@ App.registerGame({
   icon: () => Pix.sprite("orange","wave"),
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
+    el.classList.add("stFsHost"); // :fullscreen 明確寬高/捲動（見 CSS .stFsHost）
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
     // 全螢幕＋橫向（2026-12-18，照小城市）：手機/平板橫放自動轉向填滿、直放還原，
     // 不用按全螢幕；按 ⛶ 跟隨目前方向，直向就直向全螢幕，不強制轉橫向或假橫向。
@@ -1331,7 +1338,7 @@ App.registerGame({
     // 場景直向滑動轉交捲頁（store3d onScroll）＋放開慣性；捲的是填滿容器或整頁
     let inertiaRaf = 0;
     const cancelInertia = () => { if(inertiaRaf) cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; };
-    const storeScroller = () => (el.style.position === "fixed" || document.fullscreenElement === el ||
+    const storeScroller = () => (fakeFs || el.style.position === "fixed" || document.fullscreenElement === el ||
       document.webkitFullscreenElement === el) ? el : null;
     const applyStoreScroll = delta => { const sc = storeScroller();
       if(sc) sc.scrollTop += delta; else window.scrollBy(0, delta); holdTabPaint(); };
@@ -1365,16 +1372,19 @@ App.registerGame({
     const syncFsBtn = () => { fsBtn.textContent = inFs() ? "✕" : "⛶"; syncLandClass();
       setTimeout(() => { try{ window.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
     const setFill = on => {
+      el.classList.toggle("stFill", !!on);
       el.style.position = on ? "fixed" : ""; el.style.inset = on ? "0" : "";
       el.style.zIndex = on ? "9998" : ""; el.style.overflowY = on ? "auto" : "";
       el.style.webkitOverflowScrolling = on ? "touch" : ""; el.style.overscrollBehavior = on ? "contain" : "";
+      el.style.touchAction = on ? "pan-y" : "";
       el.style.background = on ? "#fff8ec" : "";
-      el.style.width = ""; el.style.height = ""; el.style.left = ""; el.style.top = "";
+      el.style.width = on ? "100%" : ""; el.style.height = on ? "calc(100dvh / var(--z,1))" : "";
+      el.style.left = ""; el.style.top = "";
       el.style.transform = ""; el.style.transformOrigin = "";
       syncFsBtn(); };
     const freeRotate = () => { try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){} };
     const setFakeRotate = on => { fakeRotate = on;
-      if(on){
+      if(on){ el.classList.remove("stFill"); el.style.touchAction = "";
         el.style.position = "fixed"; el.style.zIndex = "9998"; el.style.inset = "auto";
         el.style.width = "100dvh"; el.style.height = "100dvw";
         el.style.left = "50%"; el.style.top = "50%";
@@ -1411,6 +1421,8 @@ App.registerGame({
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
       if(req){ el.style.overflowY = "auto"; el.style.background = "#fff8ec";
+        el.style.touchAction = "pan-y"; el.style.webkitOverflowScrolling = "touch";
+        el.style.overscrollBehavior = "contain";
         let pr; try{ pr = req.call(el); }catch(e){ pr = null; }
         if(pr && pr.then){ pr.catch(() => setFakeFs(true)); return; }
         setTimeout(() => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) setFakeFs(true); else syncFsBtn(); }, 350);
@@ -1449,7 +1461,7 @@ App.registerGame({
       autoLand = false;
       if(fakeRotate) setFakeRotate(false);
       if(fakeFs) setFakeFs(false); else setFill(false);
-      el.classList.remove("stLand", "stFakeRot", "stDeskFs");
+      el.classList.remove("stLand", "stFakeRot", "stDeskFs", "stFill", "stFsHost");
       try{ window.__stFakeRot = false; }catch(e){}
       freeRotate();
       if(document.fullscreenElement === el || document.webkitFullscreenElement === el)
