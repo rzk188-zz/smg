@@ -1299,6 +1299,42 @@ App.registerGame({
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
+    // 全螢幕（2026-12-18，照小城市/深淵 ⛶ 鈕）：點了才進，不自動全螢幕。
+    // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕蓋滿畫面，再點 ✕ 回來。鈕掛在店面場景右上角（暫停鈕上方）。
+    const fsBtn = document.createElement("button");
+    fsBtn.type = "button"; fsBtn.textContent = "⛶"; fsBtn.setAttribute("aria-label", "全螢幕"); fsBtn.title = "全螢幕";
+    fsBtn.style.cssText = "position:absolute;top:8px;right:8px;z-index:10;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
+    let fakeFs = false, fsLast = 0;
+    const syncFsBtn = () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement || fakeFs);
+      fsBtn.textContent = on ? "✕" : "⛶";
+      if(!on){ el.style.position = ""; el.style.inset = ""; el.style.zIndex = ""; el.style.overflowY = ""; el.style.background = ""; }
+      setTimeout(() => { try{ window.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
+    const setFakeFs = on => { fakeFs = on;
+      el.style.position = on ? "fixed" : ""; el.style.inset = on ? "0" : ""; el.style.zIndex = on ? "9998" : "";
+      el.style.overflowY = on ? "auto" : ""; el.style.background = on ? "#fff8ec" : "";
+      syncFsBtn(); };
+    const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now; fsBtn.blur();
+      if(fakeFs){ setFakeFs(false); return; }
+      if(document.fullscreenElement || document.webkitFullscreenElement){
+        (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if(req){ el.style.overflowY = "auto"; el.style.background = "#fff8ec";
+        let pr; try{ pr = req.call(el); }catch(e){ pr = null; }
+        if(pr && pr.then){ pr.then(syncFsBtn).catch(() => setFakeFs(true)); return; }
+        setTimeout(() => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) setFakeFs(true); else syncFsBtn(); }, 350);
+        return; }
+      setFakeFs(true); };
+    fsBtn.addEventListener("pointerdown", e => e.stopPropagation());
+    fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
+    fsBtn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
+    document.addEventListener("fullscreenchange", syncFsBtn);
+    document.addEventListener("webkitfullscreenchange", syncFsBtn);
+    const fsCleanup = () => { document.removeEventListener("fullscreenchange", syncFsBtn);
+      document.removeEventListener("webkitfullscreenchange", syncFsBtn);
+      if(fakeFs) setFakeFs(false);
+      if(document.fullscreenElement === el || document.webkitFullscreenElement === el)
+        (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
+      fsBtn.remove(); };
     let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null;
     const sfx = () => (s && s.sound && !s.sound.sfx) ? new Proxy({}, { get: () => () => {} }) : SFX; // 音效開關（共用存檔）
     let funSig = "", rankData = null, rankLoading = false;
@@ -2345,6 +2381,7 @@ App.registerGame({
         tab=b.dataset.tab; if(tab!=="shelf") locatedShelfId = null; paint(); }));
       $("#stCamReset").addEventListener("click", ()=>{ if(store3d) store3d.resetView(); });
       $("#stPauseBtn").addEventListener("click", togglePause);
+      const scene = el.querySelector("#stScene"); if(scene) scene.appendChild(fsBtn); // 全螢幕鈕掛場景右上角
       mount3D();
       paintLayout(); paint();
     }
@@ -2428,7 +2465,7 @@ App.registerGame({
     const un = ctx.onState ? ctx.onState("store", handleRemote) : null;
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(Array.isArray(st.cats)){ petCats = st.cats; petCat = st.cats[0] || null; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
-    this._stop = () => { if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
+    this._stop = () => { fsCleanup(); if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
       alive = false;
       if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer); if(deliveryTimer) clearInterval(deliveryTimer);
       if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
