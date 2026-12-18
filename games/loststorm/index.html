@@ -1157,6 +1157,19 @@
           return (r&&r.mount)||null;
         }catch(e){ return null; }
       }
+      // 怪物多卡頓 LOD（2026-12-18）：遠處角色關閉投射陰影（mesh 清單
+      // 快取、只在遠/近切換時 traverse），近處還原原本 castShadow。
+      window.__lsFarShadow=function(rig,far){
+        try{
+          if(!rig.__lsShadowMeshes){ var list=[];
+            if(rig.model)rig.model.traverse(function(o){
+              if(o.isMesh){ o.userData.__lsCast=o.castShadow; list.push(o); } });
+            rig.__lsShadowMeshes=list; }
+          for(var i=0;i<rig.__lsShadowMeshes.length;i++){
+            var m=rig.__lsShadowMeshes[i];
+            m.castShadow=far?false:!!m.userData.__lsCast; }
+        }catch(e){}
+      };
       window.__lsMountSync=function(rig,state,dt){
         skinSync(rig,state,dt); wingSync(rig,state);
         try{
@@ -2040,6 +2053,17 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // __lsSitClip，都沒有才退 idle——絕不播 gait 跑步。
   .split("if(xe=!1,Se=null,r===null||i===void 0){Be(Ee??DJ(e),a,rnt(e,Ee),!1,!1);return}")
     .join("if(xe=!1,Se=null,r===null||i===void 0||e.__lsMounted){let _sit=Ee||window.__lsSitClip||null;Be(_sit??DJ(e),a,rnt(e,_sit),!1,!1);return}")
+  // 怪物多卡頓（2026-12-18）：怪物一多每隻都全速跑動畫 mixer＋次要
+  // 動作＋裝備物理＋投射陰影，CPU/GPU 一起爆。遠處角色動畫改累積
+  // dt 降頻更新（12m 外每 2 幀、22m 外每 4 幀，怪物 >40 隻門檻再
+  // 縮到 10m/18m；動畫速度不變只是更新率降），次要動作/裝備物理
+  // 遠處跳過，投射陰影遠處關閉。玩家與近處怪物完全不動。
+  .split("Re(E);let M=")
+    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_near=_many?100:144,_very=_many?324:484;_far=_d2>_near;if(_far&&E!==null){e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip||0)+1;if(e.__lsAnimSkip<(_d2>_very?4:2))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
+  .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
+    .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
+  .split("e.stepWear(n),p&&m!==null")
+    .join("(e.__lsFar||e.stepWear(n)),p&&m!==null")
   // 傷害統計：命中扣血處 n=被打者、v=原始傷害、y=min(v,n.life) 實際
   // 扣血（不灌過量傷害）；只累計打在怪物身上的，pose 帶 dmg 給父層。
   // 燃燒 DoT 走另一條 t.life-=r，不在此 hook 內。
