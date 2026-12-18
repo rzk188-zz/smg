@@ -1754,6 +1754,10 @@
               var _sc=_g.clip(_ld,'Sitting_Idle_Loop');
               if(_sc)window.__lsSitClip=_sc; } }catch(e){}
         }
+        if(_pn-(window.__lsQAt||0)>2000){ window.__lsQAt=_pn;
+          try{ var _qs=JSON.parse(localStorage.getItem('the-lost-storm.settings.v1')||'{}');
+            window.__lsQualityLow=!!(_qs.graphics&&_qs.graphics.quality==='low');
+          }catch(e){} }
         var _pp0=world&&world.player,_dead=_pp0&&_pp0.alive===false;
         applyLocalEmote(_dead?null:(v.act?{id:v.act,at:v.actAt||0}
           :(window.__lsMount?{id:'sit',at:1}:null)));
@@ -2059,7 +2063,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 縮到 10m/18m；動畫速度不變只是更新率降），次要動作/裝備物理
   // 遠處跳過，投射陰影遠處關閉。玩家與近處怪物完全不動。
   .split("Re(E);let M=")
-    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_near=_many?100:144,_very=_many?324:484;_far=_d2>_near;if(_far&&E!==null){e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip||0)+1;if(e.__lsAnimSkip<(_d2>_very?4:2))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
+    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=_d2>_near;if(_far&&E!==null){e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip||0)+1;if(e.__lsAnimSkip<(_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
     .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
@@ -2108,6 +2112,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
   .split('halfTextures:!1,releaseOtherZones:!1,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!0').join('halfTextures:!0,releaseOtherZones:!0,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!1')
   .split('high:{pixelRatioCap:1.5,shadows:!0,shadowSize:2048,bloom:!0,lights:6,effectsDensity:1}').join('high:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.8}')
+  // 最低比中卡修復（2026-12-18）：原 low 只 cap1.0/特效35%，CPU 怪物
+  // 成本跟 medium 一樣，體感沒比較順。low 改 cap0.7/特效20%/燈1，
+  // medium cap1.1/特效55%，三檔拉開差距；low 另啟動更積極怪物 LOD
+  // （橋接 __lsQualityLow，見上方 LOD patch）。
+  .split('low:{pixelRatioCap:1,shadows:!1,shadowSize:1024,bloom:!1,lights:2,effectsDensity:.35}').join('low:{pixelRatioCap:.7,shadows:!1,shadowSize:512,bloom:!1,lights:1,effectsDensity:.2}')
+  .split('medium:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.7}').join('medium:{pixelRatioCap:1.1,shadows:!0,shadowSize:1024,bloom:!0,lights:3,effectsDensity:.55}')
   // 頓卡修復（2026-12-18 使用者回報有時突然卡一下）：自適應解析度
   // 原本 window20/dropShare.08 太神經質，2 幀慢就降一階（重配 render
   // target 本身就頓一下），6 秒後又升回來再頓一次，來回震盪。改
