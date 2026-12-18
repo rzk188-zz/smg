@@ -120,7 +120,7 @@ const STORE_FURN = {shelf:"零食貨架",fridge:"飲料冷藏櫃",bakery:"麵包
 const STORE_SHELF_PROD = {shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"],fridge:["milk","drink","summersoda","matcha"],bakery:["bread","cake","sakuramochi","cheesecake"],ice:["pudding","caramel"],coffee:["coffee"],popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"]}; // 每座貨架賣的商品（庫存各自獨立）
 const STORE_DECO = [["sign","🪧 霓虹招牌"],["plant","🪴 門口盆栽"],["music","🎵 店內音樂"],["neon","🌈 彩虹燈條"]];
 const STORE_REG = [["r1","奶茶阿姨"],["r2","飯糰控阿橘"],["r3","布丁公主"],["r4","夜貓咖啡控"]];
-const STORE_STYLES = [["popcat","🐾 B 貓掌粉紅"],["popretro","🇺🇸 C 復古美式藍白"],["popjapan","🏮 D 日式木質暖簾"],["xmas","🎄 E 聖誕紅綠花圈"],["sakura","🌸 F 櫻花粉白"],["blackgold","👑 G 黑金高級"],["mint","🌿 H 薄荷綠清新"],["galaxy","🌌 I 宇宙星空"],["strawberry","🍓 J 草莓甜點"],["poptech","🛸 K 科技未來銀白藍"],["cabin","🪵 L 暖爐木屋"],["industrial","🏭 工業風"]];
+const STORE_STYLES = [["popcat","🐾 B 貓掌粉紅"],["popretro","🇺🇸 C 復古美式藍白"],["popjapan","🏮 D 日式木質暖簾"],["xmas","🎄 E 聖誕紅綠花圈"],["sakura","🌸 F 櫻花粉白"],["blackgold","👑 G 黑金高級"],["mint","🌿 H 薄荷綠清新"],["galaxy","🌌 I 宇宙星空"],["strawberry","🍓 J 草莓甜點"],["poptech","🛸 K 科技未來銀白藍"],["cabin","🪵 L 暖爐木屋"],["japanese","⛩️ 日式和風"]];
 const STORE_PLANTS = [["succulent","多肉小盆 $300"],["cactus","仙人掌 $300"],["catgrass","🐾 貓草盆 $400"],["sunflower","🌻 向日葵 $500"],["lavender","🪻 薰衣草 $500"],["pothos","🌿 黃金葛垂吊 $500"],["bamboo","🎋 竹子盆栽 $500"],["tulip","🌷 鬱金香 $600"],["monstera","🍃 龜背芋 $600"],["flytrap","捕蠅草 $600"],["palm","🌴 棕櫚小樹 $700"],["sakura","🌸 櫻花盆景 $800"],["pine","🌲 松樹盆景 $800"],["orchid","🌺 蘭花 $900"]]; // 經典綠植免費，不用勾
 const STORE_STYLE_ALL = [["classic","🪵 原木經典"],...STORE_STYLES];
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
@@ -573,7 +573,7 @@ function storeHtml(s) {
         <label class="small">🧱 目前牆壁風格 <select data-st="wallStyle" style="width:auto;padding:4px 6px">${STORE_STYLE_ALL.map(([id, n]) => `<option value="${id}" ${(v.wallStyle || "classic") === id ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <span class="small">（沒解鎖的風格存檔時會退回原木經典，請先勾整套或在下面加單件）</span>
       </div>
-      <p class="small" style="margin:4px 0">單件解鎖（每行一個，格式 風格:項目，例如 popjapan:shelf、xmas:popcorn、popretro:wall；項目代號 shelf/fridge/bakery/ice/coffee/counter/table/rug/xmastree/aquarium/gacha/claw/fireplace/wishing/popcorn/floor/wall（盆栽沒有風格））。每件已布置家具目前用的風格在下面布置 JSON 的 style 欄位改。</p>
+      <p class="small" style="margin:4px 0">單件解鎖（每行一個，格式 風格:項目，例如 japanese:shelf、xmas:popcorn、popretro:wall；項目代號 shelf/fridge/bakery/ice/coffee/counter/table/rug/xmastree/aquarium/gacha/claw/fireplace/wishing/popcorn/floor/wall（盆栽沒有風格））。每件已布置家具目前用的風格在下面布置 JSON 的 style 欄位改。</p>
       <textarea data-st="styleSingles" rows="2" style="font-size:12px">${esc(Object.keys(v.furnStyles || {}).filter(k => k.includes(":")).join("\n"))}</textarea>
     </div>
     <div style="margin-top:8px"><b class="small">🪴 盆栽款式解鎖（經典綠植免費；勾選＝永久解鎖，每盆分開換款式）</b>

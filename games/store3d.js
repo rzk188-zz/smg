@@ -413,7 +413,7 @@
         if (style === 'classic') return makeWoodTexture();
         return canvasTex(function (g) {
           var i, j;
-          if (style === 'popjapan') { // 榻榻米：2×2 疊蓆＋深綠布邊＋蓆紋
+          if (style === 'popjapan' || style === 'japanese') { // 榻榻米（D 與日式和風）：2×2 疊蓆＋深綠布邊＋蓆紋
             g.fillStyle = '#5f7a4a'; g.fillRect(0, 0, 512, 512);
             for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) {
               var x = 10 + i * 256, y = 10 + j * 256;
@@ -471,26 +471,16 @@
             g.fillStyle = hex(fp[2]); g.globalAlpha = 0.8; g.fillRect(150, 60, 212, 392); g.globalAlpha = 1;
             g.strokeStyle = hex(fp[3]); g.lineWidth = 6; g.strokeRect(166, 76, 180, 360);
             for (i = 0; i < 4; i++) { g.beginPath(); g.arc(256, 120 + i * 92, 12, 0, 7); g.fillStyle = hex(fp[3]); g.fill(); }
-          } else { // industrial 水泥大磚
-            g.fillStyle = '#5c574f'; g.fillRect(0, 0, 512, 512);
-            for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) {
-              g.fillStyle = (i + j) % 2 ? '#a39d93' : '#948f85'; g.fillRect(i * 256 + 5, j * 256 + 5, 246, 246);
-              for (var n = 0; n < 260; n++) {
-                g.fillStyle = 'rgba(' + (90 + Math.random() * 60) + ',' + (86 + Math.random() * 52) + ',' + (78 + Math.random() * 44) + ',.35)';
-                g.fillRect(i * 256 + 12 + Math.random() * 232, j * 256 + 12 + Math.random() * 232, 3, 3);
-              }
-            }
-            g.fillStyle = '#4a463f';
-            [[36, 36], [476, 36], [36, 476], [476, 476], [256, 36], [256, 476]].forEach(function (pt) {
-              g.beginPath(); g.arc(pt[0], pt[1], 8, 0, 7); g.fill();
-            });
+          } else { // 其他/未知：淺木板 fallback
+            for (i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#e3d3b4' : '#ecdfc6'; g.fillRect(0, i * 86, 512, 86);
+              g.fillStyle = '#c8ab84'; g.fillRect(0, i * 86, 512, 3); }
           }
         });
       }
       function makeWallTexture(style) {
         return canvasTex(function (g) {
           var i, j;
-          if (style === 'popjapan') { // 障子紙門格
+          if (style === 'popjapan' || style === 'japanese') { // 障子紙門格（D 與日式和風）
             g.fillStyle = '#f7efdc'; g.fillRect(0, 0, 512, 512);
             g.fillStyle = '#6e3b22';
             for (i = 0; i <= 4; i++) g.fillRect(i * 128 - 6, 0, 12, 512);
@@ -554,19 +544,6 @@
             }
             g.fillStyle = '#6e3b22'; g.fillRect(0, 488, 512, 24); // 木踢腳
             g.fillStyle = '#ffd166'; g.fillRect(0, 484, 512, 4);
-          } else if (style === 'industrial') { // 紅磚牆＋黑鐵樑＋燈泡
-            g.fillStyle = '#8a6a58'; g.fillRect(0, 0, 512, 512);
-            for (j = 0; j < 12; j++) for (i = -1; i < 5; i++) {
-              g.fillStyle = (i + j) % 2 ? '#b5533c' : '#a84a34';
-              g.fillRect(i * 128 + (j % 2 ? 64 : 0) + 4, j * 43 + 4, 120, 35);
-              g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(i * 128 + (j % 2 ? 64 : 0) + 4, j * 43 + 4, 120, 7);
-            }
-            g.fillStyle = '#2f2f2f'; g.fillRect(0, 0, 512, 34);
-            [86, 256, 426].forEach(function (x) {
-              g.fillRect(x - 2, 34, 4, 42);
-              g.fillStyle = '#ffcf87'; g.beginPath(); g.arc(x, 92, 17, 0, 7); g.fill();
-              g.fillStyle = '#2f2f2f';
-            });
           } else if (STYLE_PAL3D[style]) { // B/F/G/I/J/L 牆壁：淺色牆＋主題腰牆＋圓點裝飾
             var wp = STYLE_PAL3D[style], whex = function(c){ return '#' + c.toString(16).padStart(6,'0'); };
             g.fillStyle = whex(wp[3]); g.fillRect(0, 0, 512, 512);
@@ -584,7 +561,7 @@
           }
         });
       }
-      var ROOM_STYLES = ['classic','popcat','popretro','popjapan','xmas','sakura','blackgold','mint','galaxy','strawberry','poptech','cabin','industrial'];
+      var ROOM_STYLES = ['classic','popcat','popretro','popjapan','xmas','sakura','blackgold','mint','galaxy','strawberry','poptech','cabin','japanese'];
       var floorTexCache = {}, wallTexCache = {};
       var curFloorStyle = 'classic', curWallStyle = 'classic';
       function floorTexture(style) {
@@ -597,7 +574,7 @@
       }
       // 各風格紋理一格代表的實際尺寸不同，依房間大小換算 repeat，擴店不拉伸
       function floorRepeat(style) {
-        var unit = { classic: [6.8, 6.9], popjapan: [7.6, 5.6], mint: [7.5, 7.3], popretro: [5.6, 5.6], poptech: [6.4, 6.4], industrial: [7.6, 5.6], xmas: [7.6, 6.4] }[style] || [6.8, 6.9];
+        var unit = { classic: [6.8, 6.9], popjapan: [7.6, 5.6], mint: [7.5, 7.3], popretro: [5.6, 5.6], poptech: [6.4, 6.4], japanese: [7.6, 5.6], xmas: [7.6, 6.4] }[style] || [6.8, 6.9];
         return [roomW / unit[0], roomD / unit[1]];
       }
       var floorTex = floorTexture('classic');
@@ -3349,13 +3326,13 @@
        每款在家具本體上加專屬幾何裝飾（鳥居/拱門/霓虹/LED/X支撐），地板與牆壁換專屬紋理
        （榻榻米/淺木/棋盤格/發光格/水泥、障子/留白/粉紅/光牆/紅磚），同時把木色/粉色材質換成該風格材質色。
        單件購買或整套購買、每件家具與地板牆壁分開換（style 存 layout、floorStyle/wallStyle 存存檔）。 */
-    var STYLE_PAL3D = { // [主體, 深色, 強調, 淺色] B–L＋工業（E=xmas）
+    var STYLE_PAL3D = { // [主體, 深色, 強調, 淺色] B–L＋日式和風（E=xmas）
       popcat: [0xf78fb0, 0xd94f7a, 0xff5f9e, 0xffe3ee], popretro: [0x3a6ea5, 0x24476e, 0xe63946, 0xf4f7fb],
       popjapan: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7], xmas: [0x8a4a32, 0x5c2e1e, 0xc73e2e, 0xf7ead2],
       sakura: [0xf9c6d4, 0xe58bb0, 0xef6f9c, 0xfff0f5], blackgold: [0x2b2b2b, 0x111111, 0xd9a441, 0xf7ead2],
       mint: [0x8fd8c0, 0x4aa98a, 0x2a9d8f, 0xe8fff6], galaxy: [0x2b2350, 0x171233, 0x8b7cf6, 0xd9d2ff],
       strawberry: [0xef6f9c, 0xc94f6d, 0xe63946, 0xfff0f3], poptech: [0xc8ccd2, 0x8a97a5, 0x22a7ee, 0xf4f8fb],
-      cabin: [0x6e4a32, 0x472512, 0xff8a3c, 0xf3e2c7], industrial: [0x6b4a35, 0x3a3a3a, 0xb5533c, 0x8a7a6a]
+      cabin: [0x6e4a32, 0x472512, 0xff8a3c, 0xf3e2c7], japanese: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7]
     };
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
       shelf: [2.36, 2.2, 0.66], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
@@ -3395,10 +3372,10 @@
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') { // 地毯：花紋圈＋主題圖案貼在毯面上，不加屋頂
-        var ringCols = { popcat:0xff5f9e, popretro:0x3a6ea5, popjapan:0xc73e2e, xmas:0x2e6b43, sakura:0xef6f9c, blackgold:0xd9a441, mint:0x4aa98a, galaxy:0x8b7cf6, strawberry:0xe63946, poptech:0x22a7ee, cabin:0xff8a3c, industrial:0x3a3a3a };
+        var ringCols = { popcat:0xff5f9e, popretro:0x3a6ea5, popjapan:0xc73e2e, xmas:0x2e6b43, sakura:0xef6f9c, blackgold:0xd9a441, mint:0x4aa98a, galaxy:0x8b7cf6, strawberry:0xe63946, poptech:0x22a7ee, cabin:0xff8a3c, japanese:0xc73e2e };
         var ring = torus(1.18, 0.045, style === 'poptech' || style === 'galaxy' ? glowMat(accent) : M(ringCols[style], 0.9), 0, 0.055, 0, g);
         ring.rotation.x = Math.PI / 2; ring.castShadow = false;
-        if (style === 'popjapan') sph(0.3, M(0xc73e2e, 0.9), 0, 0.05, 0, g).scale.y = 0.18;
+        if (style === 'popjapan' || style === 'japanese') sph(0.3, M(0xc73e2e, 0.9), 0, 0.05, 0, g).scale.y = 0.18;
         if (style === 'popretro' || style === 'galaxy' || style === 'blackgold') [[-0.7, -0.5], [0.7, 0.5]].forEach(function (pp) {
           cone(0.13, 0.1, glowMat(0xffd166), pp[0], 0.07, pp[1], g, 5); });
         if (style === 'xmas') { cone(0.22, 0.1, glowMat(0xffd166), 0, 0.07, 0, g, 5);
@@ -3406,7 +3383,7 @@
         return g;
       }
       switch (style) {
-        case 'popjapan': // D 日式木質暖簾：鳥居頂＋暖簾＋燈籠
+        case 'japanese': case 'popjapan': // 日式和風／D 日式木質暖簾：鳥居頂＋暖簾＋燈籠
           box(W + 0.35, 0.13, 0.16, M(0xc73e2e, 0.65), 0, H + 0.34, hd - 0.05, g);
           box(W - 0.1, 0.09, 0.13, M(0xa93226, 0.65), 0, H + 0.16, hd - 0.05, g);
           [-hw + 0.08, hw - 0.08].forEach(function (x) { cyl(0.055, 0.055, 0.62, M(0xc73e2e, 0.65), x, H + 0.02, hd - 0.05, g); });
@@ -3449,22 +3426,6 @@
           }), hw - 0.42, H + 0.42, hd - 0.12, g, false);
           holo.rotation.x = -0.18; holo.renderOrder = 7;
           sph(0.055, led, -hw + 0.16, 0.3, hd + 0.05, g);
-          break;
-        case 'industrial': // 黑鐵 X 支撐＋紅磚底座＋愛迪生燈泡
-          var iron = M(0x2f2f2f, 0.45, 0.6);
-          box(W + 0.16, 0.09, 0.09, iron, 0, H + 0.12, hd - 0.02, g);
-          [-hw - 0.05, hw + 0.05].forEach(function (x) { box(0.08, H + 0.12, 0.08, iron, x, (H + 0.12) / 2, hd - 0.02, g); });
-          var diag = Math.hypot(W, H * 0.78), ang = Math.atan2(H * 0.78, W);
-          [ang, -ang].forEach(function (a) {
-            var brace = box(diag, 0.055, 0.045, iron, 0, H * 0.48, hd + 0.045, g, false);
-            brace.rotation.z = a; brace.material = iron.clone(); brace.material.transparent = true; brace.material.opacity = 0.55;
-          });
-          for (var b = 0; b < 6; b++)
-            box(W / 6 - 0.03, 0.17, 0.05, M(0xb5533c, 0.9), -hw + (b + 0.5) * W / 6, 0.1, hd + 0.03, g, false);
-          [-W * 0.32, 0, W * 0.32].forEach(function (x) {
-            cyl(0.014, 0.014, 0.2, iron, x, H + 0.02, hd - 0.02, g);
-            sph(0.075, glowMat(0xffcf87), x, H - 0.13, hd - 0.02, g);
-          });
           break;
         case 'xmas': // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（A 經典聖誕：紅綠金）
           var snowM = M(0xffffff, 0.95), greenM = M(0x2e6b43, 0.9);
@@ -4480,13 +4441,13 @@
         floorTex = floorTexture(fs);
         var fr = floorRepeat(fs); floorTex.repeat.set(fr[0], fr[1]);
         floorMat.map = floorTex; floorMat.needsUpdate = true;
-        floorBaseMat.color.setHex(({ classic: 0x9a6274, popjapan: 0x49603a, mint: 0x4aa98a, popretro: 0x24476e, poptech: 0x8a97a5, industrial: 0x4a463f, xmas: 0x5c2e1e }[fs] || (STYLE_PAL3D[fs] ? STYLE_PAL3D[fs][1] : 0x9a6274)));
+        floorBaseMat.color.setHex(({ classic: 0x9a6274, popjapan: 0x49603a, mint: 0x4aa98a, popretro: 0x24476e, poptech: 0x8a97a5, japanese: 0x49603a, xmas: 0x5c2e1e }[fs] || (STYLE_PAL3D[fs] ? STYLE_PAL3D[fs][1] : 0x9a6274)));
       }
       if (ws !== curWallStyle) {
         curWallStyle = ws;
         if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
         northWall.material = wallMaterial(roomW, 0, WALL_H, -roomW / 2);
-        frameMat.color.setHex(({ classic: 0x6b4f35, popjapan: 0x6e3b22, mint: 0x4aa98a, popretro: 0x3a6ea5, poptech: 0x22a7ee, industrial: 0x2f2f2f, xmas: 0x2e6b43 }[ws] || (STYLE_PAL3D[ws] ? STYLE_PAL3D[ws][2] : 0x6b4f35)));
+        frameMat.color.setHex(({ classic: 0x6b4f35, popjapan: 0x6e3b22, mint: 0x4aa98a, popretro: 0x3a6ea5, poptech: 0x22a7ee, japanese: 0x6e3b22, xmas: 0x2e6b43 }[ws] || (STYLE_PAL3D[ws] ? STYLE_PAL3D[ws][2] : 0x6b4f35)));
         brandBand.material.color.setHex(ws === 'xmas' ? 0xa93226 : PINK); // 經典聖誕品牌帶改聖誕紅
         buildWestWall();
         buildXmasWallDecor();
