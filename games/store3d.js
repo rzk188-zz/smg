@@ -106,14 +106,11 @@
       var pointers = {};
       var pinchDist = 0;
       var pinchMid = null;
-      // 手機畫面卡住根因之一：場景 touch-action:none 佔滿橫向畫面，直向滑動全被相機吃掉，
-      // 頁面捲不動、能捲的只剩下面一小條。單指直向滑動改轉交頁面捲動（opts.onScroll），
-      // 橫向拖曳照常轉相機、雙指照常縮放平移、布置模式拖家具不受影響。
-      var scrollGesture = null; // {id,sx,sy,lastY,lastT,vel,mode:'?'|'scroll'|'camera'}
-      // 旋轉操控修復（2026-12-18）：判定捲頁/旋轉前先緩衝不動相機（原本判定前
-      // 相機已先轉一小段、判定捲頁後又停，起手會抖）；斜拖以旋轉優先（原本
-      // |dy|>=|dx| 就捲頁，斜著轉視野常被誤判成捲頁）；靈敏度依畫面長邊正規化
-      // （原本固定 rad/px，橫向全螢幕一滑就撞到角度上限）；放開帶慣性滑行。
+      // 手勢衝突修復（2026-12-18，使用者指出店面上下拖曳會抽搐）：原本單指在
+      // 店面上要先判定「捲頁 or 轉視野」，上下拖正好兩邊都像，判定前後畫面
+      // 一下捲頁一下轉相機就抽搐。改為店面拖曳只轉視野（上下左右都轉），
+      // 不再轉交捲頁；捲頁改在店面外（HUD／導覽列／分頁區）上下滑。
+      // 靈敏度依畫面長邊正規化，放開帶慣性滑行。
       var camVelAz = 0, camVelPol = 0, camInertiaRaf = 0, camMoveT = 0;
       function camSens() {
         var m = Math.max(320, container.clientWidth || 0, container.clientHeight || 0);
@@ -166,18 +163,10 @@
         pinchDist = 0;
         pinchMid = null;
         panPointerId = null;
-        scrollGesture = null;
       }
       el.addEventListener('pointerdown', function (e) {
         stopCamInertia(); camMoveT = performance.now();
         if (furnPointerDown(e)) return; // 布置模式拖家具／營業模式點收銀台貨架：不進相機拖曳
-        if (e.pointerType === 'touch' && !window.__stFakeRot && opts.onScroll &&
-            Object.keys(pointers).length === 0) {
-          scrollGesture = { id: e.pointerId, sx: e.clientX, sy: e.clientY,
-            lastY: e.clientY, lastT: performance.now(), vel: 0, mode: '?' };
-        } else if (Object.keys(pointers).length >= 1) {
-          scrollGesture = null; // 第二指落下＝雙指縮放，取消捲頁手勢
-        }
         pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
         try { el.setPointerCapture(e.pointerId); } catch (err) { /* capture 失敗不影響拖曳追蹤 */ }
         if (e.button === 1 || e.button === 2 || e.shiftKey) panPointerId = e.pointerId;
@@ -196,38 +185,6 @@
       function handlePointerMove(e) {
         if (furnPointerMove(e)) return;
         if (!pointers[e.pointerId]) return;
-        if (scrollGesture && e.pointerId === scrollGesture.id &&
-            Object.keys(pointers).length === 1) {
-          var g = scrollGesture, nowMs = performance.now();
-          if (g.mode === '?') {
-            var tdx = e.clientX - g.sx, tdy = e.clientY - g.sy;
-            if (Math.hypot(tdx, tdy) <= 12) {
-              // 判定前緩衝：相機與頁面都不動，起手不抖；判定後一次補上累積量
-              pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-              return;
-            }
-            // 明顯直向才捲頁；斜拖（轉視野常見手勢）判旋轉，不被捲頁搶走
-            g.mode = Math.abs(tdy) >= Math.abs(tdx) * 1.25 ? 'scroll' : 'camera';
-            if (g.mode === 'camera') {
-              tapCand = null;
-              rotateBy(tdx, tdy); // 補上緩衝段，旋轉不缺一截
-              pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-              applyCamera();
-              return;
-            }
-            g.lastY = g.sy; // 捲頁同理補上緩衝段
-          }
-          if (g.mode === 'scroll') {
-            tapCand = null; // 捲頁不是點收銀台/貨架
-            var delta = -(e.clientY - g.lastY); // 手指往上滑＝內容往下捲
-            var dtMs = Math.max(1, nowMs - g.lastT);
-            g.vel = g.vel * 0.7 + (delta / dtMs) * 0.3;
-            g.lastY = e.clientY; g.lastT = nowMs;
-            pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-            opts.onScroll(delta);
-            return;
-          }
-        }
         var prev = pointers[e.pointerId];
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
         if (window.__stFakeRot) { var tdx = dy; dy = -dx; dx = tdx; } // 假橫向旋轉90°：拖曳軸向換算回畫面座標
@@ -256,12 +213,7 @@
       }
       function endPointer(e) {
         var wasSingleCam = Object.keys(pointers).length === 1 && pointers[e.pointerId] &&
-          !(scrollGesture && scrollGesture.mode === 'scroll') && e.type === 'pointerup';
-        if (scrollGesture && e.pointerId === scrollGesture.id) {
-          if (scrollGesture.mode === 'scroll' && opts.onScrollEnd)
-            opts.onScrollEnd(scrollGesture.vel); // 放開後慣性捲動
-          scrollGesture = null;
-        }
+          e.type === 'pointerup';
         furnPointerUp(e);
         if (e.pointerId != null) delete pointers[e.pointerId];
         if (e.pointerId === panPointerId) panPointerId = null;
@@ -279,6 +231,9 @@
       addWin('pointercancel', endPointer);
       addWin('blur', clearPointers);
       el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      // iOS 原生捲動與相機拖曳同時作用也會抽搐：店面上的觸控移動一律擋下原生捲動，
+      // 只走 pointer 事件轉視野（touch-action:none 在 iOS 上不夠可靠）。
+      el.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
       el.addEventListener('dblclick', resetView);
       el.addEventListener('wheel', function (e) {
         e.preventDefault();

@@ -1311,7 +1311,7 @@ body.stOn,html:has(body.stOn){overscroll-behavior-x:none;overflow-anchor:none}
  .stDeskFs{width:100%;height:100%;overflow-y:auto;background:#fff8ec}
  /* 手機全螢幕無法滾動修復（2026-12-18）：真全螢幕元素沒給寬高時高度會等於內容高度，
     overflow-y:auto 沒有捲動範圍、內容被螢幕裁掉看起來完全捲不動。明確給滿版寬高＋
-    pan-y 原生捲動；假全螢幕/橫放填滿同理給 100dvh 高度。場景直滑仍由 store3d 轉交。 */
+    pan-y 原生捲動；假全螢幕/橫放填滿同理給 100dvh 高度。店面拖曳只轉視野，捲頁在店面外。 */
  .stFsHost:fullscreen,.stFsHost:-webkit-full-screen{width:100%!important;height:100%!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:#fff8ec}
  .stFill{height:calc(100dvh / var(--z,1));height:calc(100svh / var(--z,1));max-height:calc(100svh / var(--z,1));overflow-anchor:none;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
  .stFill>.box{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
@@ -1348,23 +1348,11 @@ App.registerGame({
     // 手指按下任何按鈕就立刻解除擱置，按鈕反應不再被捲動拖住。
     const holdTabPaint = () => { tabHoldUntil = Date.now() + 300; };
     const clearTabHold = () => { tabHoldUntil = 0; clearTimeout(tabRepaintTimer); };
-    // 場景直向滑動轉交捲頁（store3d onScroll）＋放開慣性；捲的是填滿容器或整頁
+    // 店面拖曳只轉視野（見 store3d 手勢衝突修復）；捲頁在店面外 HUD／導覽列／分頁區
     let inertiaRaf = 0, scrollRem = 0;
     const cancelInertia = () => { if(inertiaRaf) cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; scrollRem = 0; };
     const storeScroller = () => (fakeFs || el.style.position === "fixed" || document.fullscreenElement === el ||
       document.webkitFullscreenElement === el) ? el : null;
-    // 小數捲動累積：iOS scrollTop 會四捨五入，逐筆小量直接加會被吃掉造成上下頓挫
-    const applyStoreScroll = delta => { const sc = storeScroller();
-      scrollRem += delta; const whole = Math.trunc(scrollRem); scrollRem -= whole;
-      if(whole){ if(sc) sc.scrollTop += whole; else window.scrollBy(0, whole); }
-      holdTabPaint(); };
-    const onSceneScrollEnd = vel => { cancelInertia();
-      let v = Math.max(-3, Math.min(3, vel || 0)); if(Math.abs(v) < 0.05) return;
-      let last = performance.now();
-      const step = now => { const dt = Math.min(50, now - last); last = now;
-        applyStoreScroll(v * dt); v *= Math.pow(0.94, dt / 16.7);
-        inertiaRaf = Math.abs(v) > 0.02 ? requestAnimationFrame(step) : 0; };
-      inertiaRaf = requestAnimationFrame(step); };
     const docTopOf = node => { let y = 0; while(node){ y += node.offsetTop || 0; node = node.offsetParent; } return y; };
     const scrollStoreTop = () => { cancelInertia(); el.scrollTop = 0;
       if(!storeScroller()) window.scrollTo(0, Math.max(0, docTopOf(el) - 8)); };
@@ -1986,8 +1974,6 @@ App.registerGame({
         const rb = $("#st3dRetry"); if(rb) rb.addEventListener("click", mount3D); };
       if(!window.Store3D){ fail(); return; }
       window.Store3D.mount(box, {
-        onScroll(delta){ applyStoreScroll(delta); },
-        onScrollEnd(vel){ onSceneScrollEnd(vel); },
         onSelect(id){ selId = id; paintLayout(); paintTab(); },
         onDrag(id, x, y, phase){ const item = s.layout.find(i=>i.id===id); if(!item) return null;
           selId = id;
@@ -2565,7 +2551,7 @@ App.registerGame({
           <button class="stPauseBtn" id="stPauseBtn">⏸ 暫停營業</button>
           <div class="stPausedSign" id="stPausedSign" style="display:none">⏸ 暫停營業中</div>
           <div class="stEmpty" id="stEmpty" style="display:${s.layout.length?"none":""}">🏗️ 空店面<br>從下方目錄放置<br>收銀台・貨架・冷藏櫃…</div>
-          <div class="stCamBtns"><button id="stCamReset">⟲ 重置視角</button><button disabled style="opacity:.85">拖曳旋轉・雙指縮放平移</button></div>
+          <div class="stCamBtns"><button id="stCamReset">⟲ 重置視角</button><button disabled style="opacity:.85">店面拖曳旋轉・店面外上下捲頁</button></div>
         </div>
       </div>
       <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="border-color:${n[3]}">${navIcon(n[1],n[3])}</span>${n[2]}${n[0]==="report"?'<span class="stNavBadge" id="stAlertBadge" style="display:none"></span>':""}</button>`).join("")}</div>
