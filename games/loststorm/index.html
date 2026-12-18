@@ -2517,6 +2517,29 @@ function setFakeLand(on){
 // blur 讓原作清空觸控表自癒；選單鈕 click 被吃掉時 pointerup 救援
 // 補發（去重，不雙觸發；正常 click 路徑不受影響、無延遲）。
 (function(){
+  var activePointers=new Set();
+  document.addEventListener('pointerdown',function(e){
+    if(e.pointerType!=='mouse')activePointers.add(e.pointerId);
+  },true);
+  ['pointerup','pointercancel'].forEach(function(t){
+    document.addEventListener(t,function(e){activePointers.delete(e.pointerId);},true);
+  });
+  // 定向取消指定 pointer：只清轉向前那批已死的觸控，不誤殺轉向後新按的搖桿/技能
+  window.__lsCancelPointers=function(ids){
+    var tc=document.querySelector('.tc');
+    (ids||[]).forEach(function(id){
+      activePointers.delete(id);
+      if(tc){try{tc.dispatchEvent(new PointerEvent('pointercancel',
+        {pointerId:id,pointerType:'touch',bubbles:true,cancelable:true}));}catch(e){}}
+    });
+    if(activePointers.size===0){
+      document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
+        el.classList.remove('down');el.classList.remove('held');});
+      document.querySelectorAll('.tc-stick.on').forEach(function(el){
+        el.classList.remove('on');el.style.transform='';});
+    }
+  };
+  window.__lsActivePointers=function(){return Array.from(activePointers);};
   function stuck(){return document.querySelector('.tc-stick.on,.tc-btn.down,.tc-btn.held');}
   function heal(){
     if(!stuck())return;
@@ -2529,10 +2552,15 @@ function setFakeLand(on){
       /ls-social|ls-fs/.test(document.activeElement.id||''))
       document.activeElement.blur();
   }
-  ['touchend','touchcancel'].forEach(function(t){
+  ['touchend','touchcancel','gestureend'].forEach(function(t){
     document.addEventListener(t,function(e){
       if(e.touches&&e.touches.length>0)return;
-      setTimeout(heal,120);
+      // 手指全放開但 pointer 表還留著＝pointerup 遺失（轉視角/pinch 後常見），
+      // 就算沒有按鍵亮著（world 視角拖曳）也要清，不然下一按被舊 pointer 卡住
+      setTimeout(function(){
+        if(activePointers.size>0)window.__lsCancelPointers(Array.from(activePointers));
+        heal();
+      },120);
     },{passive:true,capture:true});
   });
   document.addEventListener('visibilitychange',function(){
@@ -2570,29 +2598,52 @@ window.addEventListener('resize',function(){
 // 視覺狀態、尺寸安定後補派 resize 讓 HUD/搖桿區用新尺寸重算。
 (function(){
   var landMq=window.matchMedia('(orientation: landscape)');
-  var wasLand=landMq.matches, healTimer=0;
-  function healRotate(){
+  function angle(){try{return screen.orientation&&typeof screen.orientation.angle==='number'
+    ?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);}catch(e){return 0;}}
+  function aspectLand(){return realW&&realH?realW>realH:landMq.matches;}
+  var wasLand=landMq.matches,wasAngle=angle(),wasAspect=aspectLand(),timers=[];
+  function healRotate(ids){
     if(fakeLand&&landMq.matches)setFakeLand(false);
-    try{window.dispatchEvent(new Event('blur'));}catch(e){}
-    document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
-      el.classList.remove('down'); el.classList.remove('held'); });
-    document.querySelectorAll('.tc-stick.on').forEach(function(el){
-      el.classList.remove('on'); el.style.transform=''; });
+    // 先定向取消轉向前那批 pointer（原作觸控表逐筆清掉，不誤殺新觸控）
+    if(window.__lsCancelPointers)window.__lsCancelPointers(ids);
+    // 取消後按鍵/搖桿還亮著＝原作表還有殘留，再派 blur 全清
+    if(document.querySelector('.tc-stick.on,.tc-btn.down,.tc-btn.held')){
+      try{window.dispatchEvent(new Event('blur'));}catch(e){}
+      document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
+        el.classList.remove('down');el.classList.remove('held');});
+      document.querySelectorAll('.tc-stick.on').forEach(function(el){
+        el.classList.remove('on');el.style.transform='';});
+    }
     measure();
     window.dispatchEvent(new Event('resize'));
     try{window.focus();}catch(e){}
   }
-  function checkFlip(){
-    var nowLand=landMq.matches;
-    if(nowLand===wasLand)return;
-    wasLand=nowLand;
-    clearTimeout(healTimer);
-    healTimer=setTimeout(healRotate,80);
-    setTimeout(healRotate,450); // iOS 旋轉動畫後尺寸才安定，再補一次
+  function scheduleHeal(){
+    // 快照轉向當下的 pointer，延遲補清只清這批，轉向後新按的不受影響
+    var ids=window.__lsActivePointers?window.__lsActivePointers():[];
+    timers.forEach(clearTimeout);timers=[];
+    [80,450,900].forEach(function(ms){
+      timers.push(setTimeout(function(){healRotate(ids);},ms));});
   }
-  window.addEventListener('orientationchange',checkFlip);
-  window.addEventListener('resize',checkFlip);
-  if(landMq.addEventListener)landMq.addEventListener('change',checkFlip);
+  function checkFlip(force){
+    var nowLand=landMq.matches,nowAngle=angle(),nowAspect=aspectLand();
+    var flipped=nowLand!==wasLand||nowAngle!==wasAngle||nowAspect!==wasAspect;
+    wasLand=nowLand;wasAngle=nowAngle;wasAspect=nowAspect;
+    // orientationchange 本身就是轉向證據：iOS 當下 matchMedia/尺寸常還沒翻，
+    // 舊版在這裡直接 return、之後又沒事件補，卡鍵就留下來。force 時不看翻轉判定。
+    if(force||flipped)scheduleHeal();
+  }
+  window.addEventListener('orientationchange',function(){checkFlip(true);});
+  window.addEventListener('resize',function(){checkFlip(false);});
+  if(landMq.addEventListener)landMq.addEventListener('change',function(){checkFlip(true);});
+  try{if(screen.orientation&&screen.orientation.addEventListener)
+    screen.orientation.addEventListener('change',function(){checkFlip(true);});}catch(e){}
+  if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){checkFlip(false);});
+  document.addEventListener('fullscreenchange',function(){checkFlip(true);});
+  // 父層也偵測轉向（iframe 在假橫向/全螢幕時 orientationchange 可能沒送達）
+  window.addEventListener('message',function(e){
+    if(e.origin===location.origin&&e.data&&e.data.type==='ls-rotate')checkFlip(true);
+  });
 })();
 if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){
   if(fakeLand&&measure())setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);
