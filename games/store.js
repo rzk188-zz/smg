@@ -159,6 +159,7 @@ const LETTERS = ["M","E","O","W"];
 // ----------自由布置：家具目錄（高清插畫風 SVG，與範例圖同色系）----------
 const FURN = [
   { type:"shelf",   n:"零食貨架", cost:800, w:30 },
+  { type:"floatshelf", n:"K 懸浮層板貨架", cost:1200, w:30 },
   { type:"fridge",  n:"飲料冷藏櫃", cost:1500, w:26 },
   { type:"bakery",  n:"麵包玻璃櫃", cost:1800, w:34 },
   { type:"ice",     n:"冰品櫃",   cost:1300, w:30 },
@@ -179,8 +180,8 @@ const FIXED_DECOR = ["plant"]; // 只有盆栽不進風格主題包（盆栽換�
 const isFixedDecor = t => FIXED_DECOR.includes(t);
 const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","聖誕 E 造型","已套用 E 聖誕紅綠花圈（雪頂、花環、拐杖糖柱）；布置時可換 A 經典紅金、B–L、日式和風或科技未來任一風格。在訂貨頁訂奶油／焦糖／草莓（甜）與海鹽／起司／海苔（鹹）爆米花，進倉庫後上架到機器製作 1 分鐘（小雪會自動上架），爆好後客人才會到機器前買"] };
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
-const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee","popcorn"];
-const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"], popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"] }; // 每種貨架賣的商品（爆米花機賣訂貨來的爆米花）
+const SHELF_TYPES = ["shelf","floatshelf","fridge","bakery","ice","coffee","popcorn"];
+const SHELF_PROD = { floatshelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"], popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"] }; // 每種貨架賣的商品（爆米花機賣訂貨來的爆米花）
 const capOf = s => 8 + (s.lv-1)*4; // 貨架容量依「店面擴充等級」s.lv：Lv1 8 → Lv5 24（每座獨立）
 const mainLvOf = s => Math.floor(Math.max(0,+s.served||0)/100)+1; // 主等級依經驗（累計服務客人，每 100 位升 1 級），與店面擴充等級分開
 const mainLvReward = lv => ({ money:Math.min(5000, 300+lv*200), coins:Math.min(200, 20+lv*10) }); // 主等級每升 1 級獎勵：Lv2 $700+40貓幣、Lv5 $1,300+70、Lv10 $2,300+120，越高越多有上限
@@ -312,6 +313,8 @@ function furnSvgBase(t){
   case "shelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="8" y="6" width="104" height="82" rx="6" fill="${wood}"/><rect x="13" y="11" width="94" height="72" rx="4" fill="#fdf3e3"/>
     ${rowPk(15,6)}<rect x="13" y="32" width="94" height="5" fill="${woodD}"/>${rowPk(40,6)}<rect x="13" y="57" width="94" height="5" fill="${woodD}"/>${rowPk(65,6)}
     <rect x="8" y="6" width="104" height="10" rx="5" fill="#f78fb0"/><text x="60" y="14" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食</text></svg>`;
+  case "floatshelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="10" y="4" width="100" height="12" rx="6" fill="#f78fb0"/><text x="60" y="13" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食</text>
+    ${[24,48,72].map((y,row)=>`<rect x="12" y="${y+16}" width="96" height="6" rx="3" fill="#fff7ec" stroke="#d9b48f" stroke-width="2"/><rect x="16" y="${y+22}" width="88" height="3" rx="1.5" fill="#ffd9a0"/>${rowPk(y,6,16,11,4)}`).join("")}</svg>`;
   case "fridge": return `<svg viewBox="0 0 120 96">${shadow}<rect x="22" y="4" width="76" height="86" rx="8" fill="#dfeef5" stroke="#9fc4d4" stroke-width="3"/>
     <rect x="28" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/><rect x="62" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/>
     ${[20,38,56].map(y=>rowPk(y,2,32,9,4)+rowPk(y,2,66,9,4)).join("")}
@@ -807,7 +810,7 @@ const layoutReady = layout => layout.some(i=>i.type==="counter") && layout.some(
 // ----------布置碰撞：家具／裝飾不能重疊（地毯是平面的，家具可以壓在地毯上，不算碰撞）----------
 // 佔地 [寬, 深]（世界單位，對應 store3d FURN_DIM 的寬/深；扭蛋機/許願池建模有整體縮放，已乘進去）。
 // 用旋轉矩形（OBB）做 SAT 碰撞，旋轉 15° 的家具也算得準；佔地縮 2% 讓貨架可以貼齊排成一排。
-const FURN_FOOT = { shelf:[2.36,.66], fridge:[1.74,.79], bakery:[2.6,1.05], ice:[2.14,1.04], coffee:[2,.95],
+const FURN_FOOT = { shelf:[2.36,.66], floatshelf:[2.36,.62], fridge:[1.74,.79], bakery:[2.6,1.05], ice:[2.14,1.04], coffee:[2,.95],
   counter:[2.8,1.05], plant:[.85,.85], table:[1.9,1.9], xmastree:[1.56,1.56], aquarium:[2.5,1.15],
   gacha:[1.58,1.06], claw:[1.7,1.2], fireplace:[2.5,1.5], wishing:[2.67,2.67], popcorn:[1.7,1.15] };
 function furnObb(it, lv){
@@ -1572,7 +1575,7 @@ App.registerGame({
       if(document.fullscreenElement === el || document.webkitFullscreenElement === el)
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
       fsBtn.remove(); };
-    let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null;
+    let s = null, base = null, alive = true, tab = "shop", guests = [], gid = 0, timer = null, snowJob = null; // 小雪補貨任務：走正確路徑到貨架前才上架
     const sfx = () => (s && s.sound && !s.sound.sfx) ? new Proxy({}, { get: () => () => {} }) : SFX; // 音效開關（共用存檔）
     let funSig = "", rankData = null, rankLoading = false;
     // ----------操作式同步（取代差異合併）----------
@@ -1783,6 +1786,56 @@ App.registerGame({
       g.stage="leave"; g.sad=!happy; g.happyLeave=!!happy;
       setGuestRoute(g, guestRoute(pos, guestEntrance()) || [pos, guestEntrance()], now);
     }
+    // ----------小雪補貨路徑：櫃檯出發→A*繞家具→正確貨架正面站好→上架→繞回櫃檯----------
+    const SNOW_SPEED = 3.4;
+    function snowHomeWorld(){
+      const counter = s.layout.find(i=>i.type==="counter");
+      if(!counter) return { x:0, z:ROOM_D[s.lv-1]/2-1.2 };
+      const rad=(counter.r||0)*Math.PI/180, c=pctToWorld(counter.x,counter.y);
+      // 站收銀台後方（與 catsFor3D 店員排位同側），不站在客人結帳正面
+      return { x:c.x+Math.sin(rad)*0.72, z:c.z-Math.cos(rad)*0.72 };
+    }
+    function snowPos(now){
+      if(!snowJob) return null;
+      const j=snowJob;
+      if(j.phase==="stock") return { ...j.stand, flip:j.flip||1 };
+      let d=Math.min(j.routeLen||0, Math.max(0,(now-j.at)/1000*SNOW_SPEED));
+      for(let i=1;i<j.route.length;i++){ const a=j.route[i-1],b=j.route[i],seg=Math.hypot(b.x-a.x,b.z-a.z);
+        if(d<=seg||i===j.route.length-1){ const f=seg?Math.min(1,d/seg):0;
+          return { x:a.x+(b.x-a.x)*f, z:a.z+(b.z-a.z)*f, flip:(b.x-a.x)>.2?1:(b.x-a.x)<-.2?-1:(j.flip||1) }; }
+        d-=seg; }
+      return { ...j.route[j.route.length-1], flip:j.flip||1 };
+    }
+    function startSnowJob(jobs, now){
+      // jobs 同一座貨架；路線用客人同一套 A*＋站位候選，保證走到正確貨架正面、不穿家具
+      const item=s.layout.find(i=>i.id===jobs[0].itemId); if(!item) return false;
+      const from=snowPos(now)||snowHomeWorld();
+      const dest=routeToItem(from,item,0); if(!dest) return false;
+      snowJob={ phase:"toShelf", jobs, itemId:item.id, route:dest.route, stand:dest.stand,
+        routeLen:routeLen(dest.route), at:now, flip:1 };
+      snowJob.dur=snowJob.routeLen/SNOW_SPEED*1000;
+      return true;
+    }
+    function advanceSnowJob(now){
+      if(!snowJob) return;
+      const j=snowJob;
+      if(s.paused || mode==="arrange" || !s.staffHire.snow){ snowJob=null; return; } // 休息/布置取消任務，貨不消失（還沒上架）
+      if(j.phase==="toShelf" && now-j.at>=(j.dur||0)){
+        // 到正確貨架前才真的上架；到站時再驗倉庫/容量/貨架還在，不超補、不補錯座
+        const item=s.layout.find(i=>i.id===j.itemId);
+        if(item) for(const job of j.jobs){
+          const cur=stockOf(s,j.itemId,job.prod)+(PBY[job.prod].machine?popCookingOf(s,j.itemId,job.prod):0);
+          const mv=Math.min(job.mv, s.storage[job.prod]||0, Math.max(0,capOf(s)-cur));
+          if(mv>0) dispatch({ t:"restock", prod:job.prod, itemId:j.itemId, mv });
+        }
+        j.phase="stock"; j.at=now; j.dur=650; // 站好上架停留
+      } else if(j.phase==="stock" && now-j.at>=(j.dur||0)){
+        const home=snowHomeWorld();
+        const route=guestRoute(j.stand,home)||[j.stand,home];
+        snowJob={ phase:"return", jobs:[], itemId:null, route, stand:home, routeLen:routeLen(route), at:now, flip:j.flip||1 };
+        snowJob.dur=snowJob.routeLen/SNOW_SPEED*1000;
+      } else if(j.phase==="return" && now-j.at>=(j.dur||0)) snowJob=null;
+    }
     // ----------客人模擬 ----------
     function spawnGuest(){
       if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.filter(g=>g.stage!=="leave").length >= guestCapOf(s)) return; // 離場中不佔名額
@@ -1813,7 +1866,7 @@ App.registerGame({
       guests = [];
       broadcastGuests();
     }
-    function broadcastGuests(){ if(ctx.broadcast) ctx.broadcast({ g:"store", k:"guests", sid:session, guests }); }
+    function broadcastGuests(){ if(ctx.broadcast) ctx.broadcast({ g:"store", k:"guests", sid:session, guests, snowJob }); }
     function tick(){
       if(!alive || !s) return;
       if(!isLeader()){ paint(); return; } // 客人/到貨/小雪只由一位模擬者跑，其他人看廣播快照
@@ -1830,7 +1883,8 @@ App.registerGame({
       // 物流順暢（2026-12-18）：原本每 tick 只補一座貨架，多座空架要排隊等好幾秒、
       // 倉庫有貨客人卻撲空。改一 tick 依最空優先連補多座（座數隨等級），
       // 同商品倉庫量逐筆扣帳不超補，總量有上限不洗版操作紀錄。
-      if(!s.paused && s.staffHire.snow){
+      advanceSnowJob(now);
+      if(!s.paused && s.staffHire.snow && !snowJob && !(deliveryInfo(now)&&deliveryInfo(now).trip)){
         const snowLv = s.staffLv ? s.staffLv.snow : 1;
         const perShelf = 1 + snowLv;                 // 每座一次補幾件（等級越高越多）
         const maxShelves = 2 + snowLv;               // 一 tick 連補幾座
@@ -1839,13 +1893,18 @@ App.registerGame({
           const n = stockOf(s,i.id,pid)+(PBY[pid].machine?popCookingOf(s,i.id,pid):0); if(n<capOf(s)) cands.push({ itemId:i.id, prod:pid, n }); })); // 製作中也佔容量，小雪不超補
         cands.sort((a,b)=>((PBY[b.prod].machine?1:0)-(PBY[a.prod].machine?1:0))||a.n-b.n); // 爆米花優先同時進機器製作，六種口味一起等 1 分鐘
         const whLeft = { ...s.storage };
-        let doneShelves = 0;
-        for(const c of cands){
-          if(doneShelves >= maxShelves) break;
-          const mv = Math.min(whLeft[c.prod]||0, capOf(s)-c.n, PBY[c.prod].machine ? capOf(s) : perShelf); // 爆米花一 tick 補滿該口味
-          if(mv<=0) continue;
-          whLeft[c.prod] -= mv; if(!PBY[c.prod].machine) doneShelves++; // 爆米花不佔小雪一般補貨名額，六口味同 tick 上架
-          dispatch({ t:"restock", prod:c.prod, itemId:c.itemId, mv });
+        // 一趟只去一座貨架（最空優先；爆米花機六口味同一趟），走到了才上架，路徑才正確
+        // maxShelves 保留為等級節奏：等級越高走越快（SNOW_SPEED 固定，靠一趟多補 perShelf 件）
+        const first = cands[0];
+        if(first){
+          const jobs=[];
+          for(const c of cands.filter(x=>x.itemId===first.itemId)){
+            const mv = Math.min(whLeft[c.prod]||0, capOf(s)-c.n, PBY[c.prod].machine ? capOf(s) : perShelf);
+            if(mv<=0) continue;
+            whLeft[c.prod]-=mv; jobs.push({ prod:c.prod, itemId:c.itemId, mv });
+            if(!PBY[c.prod].machine && jobs.length>=maxShelves) break;
+          }
+          if(jobs.length) startSnowJob(jobs, now);
         }
       }
       // 客人挑貨→排隊
@@ -1952,10 +2011,10 @@ App.registerGame({
     }
     function snowRoutePos(home, trip){
       const W = ROOM_W[s.lv-1]+1.6, D = ROOM_D[s.lv-1]+1.6; // 店面實際寬深（store3d ROOM_DIMS）
-      const pts = [ // 世界座標：櫃檯→南側走道→店門口→東側人行道→卸貨紙箱
-        { x:home.x, z:home.z, g:0 },
-        { x:home.x, z:ROOM_D[s.lv-1]/2-0.55, g:0 },
-        { x:-2.2, z:ROOM_D[s.lv-1]/2-0.55, g:0 },
+      const door = { x:-2.2, z:ROOM_D[s.lv-1]/2-0.55, g:0 };
+      const inside = guestRoute(home, door) || [home, door]; // 店內段 A* 繞家具，不穿貨架
+      const pts = [ // 世界座標：櫃檯→(A*繞家具)→店門口→東側人行道→卸貨紙箱
+        ...inside.map(p=>({ x:p.x, z:p.z, g:0 })),
         { x:-2.2, z:D/2+1.75, g:-0.58 },
         { x:W/2+2.55, z:D/2+2.45, g:-0.58 },
         { x:W/2+2.55, z:3.2, g:-0.58 },
@@ -1999,6 +2058,16 @@ App.registerGame({
         const wz = Math.sin(rad)*off - Math.cos(rad)*behind;
         const homeX = Math.min(94,Math.max(6, cx + wx/ROOM_W[s.lv-1]*100 ));
         const homeY = Math.min(94,Math.max(8, cy + wz/ROOM_D[s.lv-1]*100 ));
+        if(c.id==="snow" && snowJob){ // 小雪補貨：沿 A* 路線抱箱走到正確貨架前上架再回櫃檯
+          const rp=snowPos(Date.now())||snowHomeWorld();
+          cats.push({ key:c.key, svg:sprite(c.cat,"happy",{hat:c.hat,outfit:c.outfit}),
+            x:50+rp.x/ROOM_W[s.lv-1]*100, y:50+rp.z/ROOM_D[s.lv-1]*100,
+            size:1.85, always:true, clerk:true, order:i, speed:8.5, flip:rp.flip,
+            carry:snowJob.phase==="toShelf",
+            bubble:snowJob.phase==="stock"?"上架中 📦":snowJob.phase==="return"?"補好了 ✨":"去補貨 📦",
+            name:c.name });
+          return;
+        }
         if(c.id==="snow" && dinfo && dinfo.trip){ // 小雪離開櫃檯，走去東側卸貨區收貨再抱回來
           const homeW = { x:(homeX/100-0.5)*ROOM_W[s.lv-1], z:(homeY/100-0.5)*ROOM_D[s.lv-1] };
           const rp = snowRoutePos(homeW, dinfo.trip);
@@ -2742,6 +2811,7 @@ App.registerGame({
               .map(g=>{ const prev = prevGuests.get(g.id);
                 return prev ? { ...g, cat:prev.cat, name:prev.name } : g; });
             gid = Math.max(gid, ...guests.map(g=>+g.id||0), 0);
+            snowJob = (m.snowJob && Array.isArray(m.snowJob.route)) ? m.snowJob : null; // 小雪補貨路徑同步給其他人看
             if(s && $("#stScene")) paintGuests();
           }
           if(m.k==="checkout" && isLeader()) checkout(true, m.guestId);
@@ -2749,7 +2819,7 @@ App.registerGame({
         });
       }
       timer = setInterval(tick, 900);
-      deliveryTimer = setInterval(()=>{ if(alive && s && !document.hidden && (guests.length || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 200); // 發熱修復：客人/貨車同步 120→200ms，3D 內插移動仍連續
+      deliveryTimer = setInterval(()=>{ if(alive && s && !document.hidden && (guests.length || snowJob || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 200); // 發熱修復：客人/貨車同步 120→200ms，3D 內插移動仍連續
       (function loop(){ if(!alive) return; const burst = (s && guests.filter(g=>g.stage!=="leave").length < guestCapOf(s)/2) ? 2 : 1; for(let i=0;i<burst;i++) spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })(); // 開店/客人少時一次補 2 位，熱鬧但不擠滿
     }
     startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）
