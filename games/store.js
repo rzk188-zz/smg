@@ -429,7 +429,7 @@ function styleOverlaySvg(style, t){
       <path d="M10 70 H110M10 30 L34 14" stroke="#22d3ee" stroke-width="3" opacity=".8"/>
       <rect x="72" y="14" width="30" height="20" rx="3" fill="rgba(34,211,238,.28)" stroke="#22d3ee" stroke-width="2"/>
       <path d="M77 27 l7-7 6 5 8-8" stroke="#a5f3fc" stroke-width="2.5" fill="none"/><circle cx="18" cy="82" r="4" fill="#22d3ee"/>`;
-    case "xmas": { // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（A 經典聖誕：紅綠金）
+    case "xmas": { // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（E 聖誕紅綠花圈：紅綠金）
       const cane = x=>Array.from({length:9},(_,i)=>`<rect x="${x}" y="${14+i*8}" width="8" height="8" fill="${i%2?"#ffffff":"#c73e2e"}"/>`).join("");
       const swag = Array.from({length:11},(_,i)=>{const x=14+i*9.2, y=17+Math.sin(i/10*Math.PI)*7;
         return `<circle cx="${x}" cy="${y}" r="4.6" fill="#2e6b43"/>`+(i%2?`<circle cx="${x}" cy="${y+1}" r="2.2" fill="${i%4===1?"#e85d75":"#ffd166"}"/>`:"");}).join("");

@@ -3430,7 +3430,7 @@
           holo.rotation.x = -0.18; holo.renderOrder = 7;
           sph(0.055, led, -hw + 0.16, 0.3, hd + 0.05, g);
           break;
-        case 'xmas': // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（A 經典聖誕：紅綠金）
+        case 'xmas': // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（E 聖誕紅綠花圈：紅綠金）
           var snowM = M(0xffffff, 0.95), greenM = M(0x2e6b43, 0.9);
           box(W + 0.22, 0.14, D + 0.18, snowM, 0, H + 0.1, 0, g); // 雪屋頂
           for (var s2 = 0; s2 < 7; s2++) // 屋頂前緣雪球垂邊
