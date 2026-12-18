@@ -656,6 +656,99 @@
       }
       window.__lsSkinSync=skinSync;
 
+      // ── 翅膀 G 石像鬼翼（2026-12-18）：vinish.dev Gargoyle（CC BY 4.0，
+      // CREDITS 署名）翼面分離模型 wing-g.js 懶載入，掛角色背部左右拍動，
+      // 外觀介面可卸下，其他玩家看得到，不改數值。
+      window.__lsWing='wingG';
+      try{ var savedWing=localStorage.getItem('meow-ls-wing-id');
+        if(savedWing!==null)window.__lsWing=savedWing==='wingG'?'wingG':null; }catch(e){}
+      function lsSetWing(wing,announce){
+        window.__lsWing=wing==='wingG'?'wingG':null;
+        try{ localStorage.setItem('meow-ls-wing-id',window.__lsWing||''); }catch(e){}
+        lastSent=0; lastKey='';
+        if(announce!==false)lsToast(window.__lsWing?
+          '已套用翅膀「G 石像鬼翼」':'已卸下翅膀');
+        return window.__lsWing;
+      }
+      window.__lsSetWing=lsSetWing;
+      var wingTpl=null,wingLoading=false,anyRemoteWing=false;
+      function wingLoadTpl(){
+        if(wingTpl||wingLoading||!window.__lsGLTF)return;
+        wingLoading=true;
+        var sc=document.createElement('script');
+        sc.src='./wing-g.js?v=1007';
+        sc.onload=function(){
+          try{
+            var loader=new window.__lsGLTF();
+            loader.parse(window.__lsWingGModel,'',function(g){
+              wingLoading=false;
+              g.scene.traverse(function(o){ if(o.isMesh){ o.castShadow=true;
+                o.frustumCulled=false;
+                if(o.material&&o.material.clone){ o.material=o.material.clone();
+                  o.material.vertexColors=true;
+                  if(o.material.emissive&&o.material.emissive.set)
+                    o.material.emissive.set('#2a3242');
+                  o.material.emissiveIntensity=0.35; } } });
+              wingTpl=g.scene;
+            },function(){ wingLoading=false; });
+          }catch(e){ wingLoading=false; }
+        };
+        sc.onerror=function(){ wingLoading=false; };
+        document.head.appendChild(sc);
+      }
+      function wingKindFor(rig,state){
+        try{
+          if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
+            return window.__lsWing||null;
+          var best=null,bd=9;
+          for(var id in remote){ var r=remote[id]; if(!r||!r.wing)continue;
+            var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
+            if(d<bd){ bd=d; best=r; } }
+          return (bd<6.25&&best&&best.wing==='wingG')?'wingG':null;
+        }catch(e){ return null; }
+      }
+      function wingSync(rig,state){
+        try{
+          if(!rig||!rig.root||!window.__lsGroup)return;
+          var kind=(state&&state.deadTime>0)?null:wingKindFor(rig,state||{pos:{x:0,z:0}});
+          if(!kind&&!rig.__lsWingGroup)return;
+          if(kind&&!rig.__lsWingGroup){
+            wingLoadTpl();
+            var holder=new window.__lsGroup();
+            holder.position.set(0,-0.16,-0.14);
+            holder.scale.setScalar(0.68);
+            rig.__lsWingGroup=holder; rig.root.add(holder);
+          }
+          var g=rig.__lsWingGroup;
+          if(!g)return;
+          if(!kind){ g.removeFromParent(); rig.__lsWingGroup=null; return; }
+          if(wingTpl&&!g.userData.added){
+            g.userData.added=true;
+            var m=wingTpl.clone(true); g.add(m);
+            g.userData.left=m.children[0]||null;
+            g.userData.right=m.children[1]||null;
+          }
+          g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
+          var flap=Math.sin(performance.now()/1000*2.6)*0.10;
+          if(g.userData.left)g.userData.left.rotation.z=flap;
+          if(g.userData.right)g.userData.right.rotation.z=-flap;
+        }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
+      }
+      window.__lsWingSync=wingSync;
+      // 大廳外觀修復（2026-12-18）：大廳角色不跑世界 view.sync，
+      // skinSync 只在遊戲內被 mountSync 呼叫，大廳手上沒外觀。
+      // rAF 補跑本地角色 skin+wing（冪等），大廳/標題/遊戲內都套用。
+      (function lobbySkinLoop(){
+        requestAnimationFrame(lobbySkinLoop);
+        try{
+          var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
+          if(!rig)return;
+          var st={deadTime:0,pos:{x:myX,z:myZ}};
+          skinSync(rig,st,0.016);
+          wingSync(rig,st);
+        }catch(e){}
+      })();
+
       // 裝備外觀先移除（2026-12-18），武器外觀保留。
       // ── 真騎乘動畫（2026-12-18）：狼/黑豹/獅子 3D 坐騎掛在角色 root 下，
       // 角色 model 抬到鞍上＋蹲姿（crouch hold clip，腿彎像踩鐙），移動時
@@ -866,7 +959,7 @@
         }catch(e){ return null; }
       }
       window.__lsMountSync=function(rig,state,dt){
-        skinSync(rig,state,dt);
+        skinSync(rig,state,dt); wingSync(rig,state);
         try{
           if(!rig||!rig.root||!window.__lsGroup)return;
           // 卡頓修復 fast-path：沒人騎乘時每幀直接跳過（不掃 remote、不寫 model 位置）
@@ -1173,7 +1266,7 @@
           (pp&&isFinite(Number(pp.maxLife))?Math.round(pp.maxLife):null);
         var now=performance.now(); if(now-lastSent<100)return;
         var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0)+
-          '|'+hp+'/'+maxhp+'|'+(window.__lsMount||'')+'|'+(window.__lsSkin||'');
+          '|'+hp+'/'+maxhp+'|'+(window.__lsMount||'')+'|'+(window.__lsSkin||'')+'|'+(window.__lsWing||'');
         if(key===lastKey&&now-lastSent<1000)return; // 沒動就 1 秒心跳一次
         lastSent=now; lastKey=key;
         var p=world&&world.player,worn={};
@@ -1197,7 +1290,7 @@
         }
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,
-          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,skin:window.__lsSkin||null,
+          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,skin:window.__lsSkin||null,wing:window.__lsWing||null,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
@@ -1208,6 +1301,7 @@
             lsToast('傳送失敗：尚未進入世界或目標不存在'); }
           else if(m.k==='mount')lsSetMount(m.mount||null);
           else if(m.k==='skin')lsSetSkin(m.skin||null);
+          else if(m.k==='wing')lsSetWing(m.wing||null);
           else if(m.k==='grantGold')lsGrantGold(m.amount);
           else if(m.k==='toast')lsToast(m.text);
           return;
@@ -1219,6 +1313,7 @@
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
           if(m.mount)anyRemoteMount=true;
           if(m.skin)anyRemoteSkin=true;
+          if(m.wing)anyRemoteWing=true;
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
           if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.mount!==m.mount||remote[rid].applied!==curZone)
@@ -1232,6 +1327,7 @@
             frame:{from:rid,at:performance.now(),fx:m.fx}}); }
         else if(m.k==='bye'){ delete remote[rid];
           anyRemoteMount=Object.keys(remote).some(function(k){return remote[k].mount;});
+        anyRemoteWing=Object.keys(remote).some(function(k){return remote[k].wing;});
           if(window.__lsB)window.__lsB.handle({type:'left',id:rid}); }
         else if(m.k==='hello'){ lastSent=0; lastKey=''; }
       });
@@ -1766,15 +1862,15 @@ function setFakeLand(on){
 // 自訂：假橫向時在可捲容器上攔 touchmove，視覺右滑或上滑＝往下捲、
 // 左滑或下滑＝往上捲（取主軸），放開帶慣性；滑桿/按鈕/輸入框不攔。
 (function(){
-  var sc=null,lx=0,ly=0,vel=0,lastT=0,moved=false,raf=0,suppressClickUntil=0;
+  var sc=null,lx=0,ly=0,sx=0,sy=0,vel=0,lastT=0,moved=false,raf=0,suppressClickUntil=0;
+  // 按鍵卡住修復（2026-12-18）：只攔已知捲動容器，不攔遊戲 HUD/搖桿/
+  // 按鍵列的祖先；且移動超過門檻才算拖捲，點按微移不 preventDefault、
+  // 不抑制 click，按鍵才不會按了沒反應像卡住。
+  var SCROLL_SEL='#lsSocBody,.lobby-side,.emote-tray,.hud-panel .panel-body,'+
+    '.inventory-panel,.lobby-ladder,.chart-body,.pause-card';
   function findScroller(t){
-    while(t&&t!==document.body){
-      if(t.nodeType===1&&t.scrollHeight>t.clientHeight+4){
-        var oy=getComputedStyle(t).overflowY;
-        if(oy==='auto'||oy==='scroll')return t;
-      }
-      t=t.parentElement;
-    }
+    var el=t&&t.closest?t.closest(SCROLL_SEL):null;
+    if(el&&el.scrollHeight>el.clientHeight+4)return el;
     return null;
   }
   document.addEventListener('touchstart',function(e){
@@ -1782,7 +1878,7 @@ function setFakeLand(on){
     if(e.target.closest&&e.target.closest('input,select,textarea,[role=slider],.creator-range'))return;
     sc=findScroller(e.target); if(!sc)return;
     cancelAnimationFrame(raf);
-    lx=e.touches[0].clientX; ly=e.touches[0].clientY; vel=0; moved=false; lastT=performance.now();
+    lx=sx=e.touches[0].clientX; ly=sy=e.touches[0].clientY; vel=0; moved=false; lastT=performance.now();
   },{passive:true,capture:true});
   document.addEventListener('touchmove',function(e){
     if(!sc||e.touches.length!==1)return;
@@ -1790,6 +1886,7 @@ function setFakeLand(on){
     lx=x; ly=y;
     // 假橫向：右滑/上滑往下捲；直式：上滑往下捲
     var d=fakeLand?(Math.abs(dx)>=Math.abs(dy)?dx:-dy):-dy;
+    if(!moved&&Math.hypot(x-sx,y-sy)<9)return; // 門檻內是點按，不攔
     if(d!==0){
       sc.scrollTop+=d; moved=true;
       var now=performance.now(),dt=Math.max(1,now-lastT); lastT=now;
@@ -1808,8 +1905,22 @@ function setFakeLand(on){
   document.addEventListener('click',function(e){
     if(Date.now()<suppressClickUntil){ e.preventDefault(); e.stopPropagation(); }
   },{capture:true});
-  document.addEventListener('touchend',end,{passive:true,capture:true});
-  document.addEventListener('touchcancel',end,{passive:true,capture:true});
+  function clearStuck(e){
+    end();
+    if(e.touches&&e.touches.length>0)return;
+    // 手指全放開還亮著的按鍵/搖桿是卡住狀態，清掉視覺按下狀態
+    setTimeout(function(){
+      document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
+        el.classList.remove('down'); el.classList.remove('held'); });
+      document.querySelectorAll('.tc-stick.on').forEach(function(el){
+        el.classList.remove('on'); el.style.transform=''; });
+      if(document.activeElement&&document.activeElement.blur&&
+        /ls-social|ls-fs/.test(document.activeElement.id||''))
+        document.activeElement.blur();
+    },60);
+  }
+  document.addEventListener('touchend',clearStuck,{passive:true,capture:true});
+  document.addEventListener('touchcancel',clearStuck,{passive:true,capture:true});
 })();
 window.addEventListener('resize',function(){
   if(fakeLand&&window.matchMedia('(orientation: landscape)').matches){setFakeLand(false);return;}

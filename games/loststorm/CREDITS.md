@@ -23,3 +23,8 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 - Quaternius — Medieval Weapons（長劍／武士刀／長矛），CC0 1.0，來源 https://opengameart.org/content/low-poly-medieval-weapons
 - 小窩版改各色發光材質＋原創能量焰/電弧/星環/粒子特效。
 
+
+## 翅膀 G 石像鬼翼（CC BY 4.0）
+
+- vinish.dev — Gargoyle 模型，CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），來源 https://vinish.dev
+- 小窩版自原模型分離翼面（石質蝠翼），掛角色背部套用。
