@@ -742,19 +742,22 @@
       scene.add(sunPatch);
 
     /* ═══════════ 招牌／菜單 Canvas 紋理（辦公室原碼，改粉色系） ═══════════ */
-      function makeSignTexture(text, sub) {
+      function makeSignTexture(text, sub, sign) {
         var c = document.createElement('canvas');
         c.width = 512; c.height = 160;
         var g = c.getContext('2d');
-        g.fillStyle = '#f0708d';
+        var grad = g.createLinearGradient(0, 0, 512, 0);
+        grad.addColorStop(0, (sign && sign.c1) || '#f78fb0');
+        grad.addColorStop(1, (sign && sign.c2) || '#f9a8c0');
+        g.fillStyle = grad;
         g.fillRect(0, 0, 512, 160);
-        g.fillStyle = '#ffffff';
+        g.fillStyle = (sign && sign.fg) || '#ffffff';
         g.textAlign = 'center';
         g.font = 'bold 62px "PingFang TC","Microsoft JhengHei",sans-serif';
         g.fillText(text, 256, sub ? 78 : 102);
         if (sub) {
           g.font = '26px sans-serif';
-          g.fillStyle = 'rgba(255,255,255,0.85)';
+          g.globalAlpha = 0.85; g.fillStyle = (sign && sign.fg) || '#ffffff';
           g.fillText(sub, 256, 126);
         }
         var t = new THREE.CanvasTexture(c);
@@ -762,10 +765,10 @@
         t.anisotropy = 4;
         return t;
       }
-      function addSign(text, sub, w, x, y, z, parent) {
+      function addSign(text, sub, w, x, y, z, parent, sign) {
         var m = new THREE.Mesh(
           new THREE.PlaneGeometry(w, w * 160 / 512),
-          new THREE.MeshBasicMaterial({ map: makeSignTexture(text, sub), side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ map: makeSignTexture(text, sub, sign), side: THREE.DoubleSide })
         );
         m.position.set(x, y, z);
         (parent || scene).add(m);
@@ -820,7 +823,8 @@
 
     /* ═══════════ 北牆品牌帶＋價目牆＋貓掌標誌（辦公室品牌帶/菜單牆改） ═══════════ */
     var northGroup = new THREE.Group(); scene.add(northGroup);
-    var brandBand = box(roomW, 0.78, 0.06, mat(PINK, 0.7), 0, 3.98, 0.18, northGroup, false);
+    var signBandMat = new THREE.MeshStandardMaterial({ color: 0xf78fb0, roughness: 0.7 });
+    var brandBand = box(roomW, 0.78, 0.06, signBandMat, 0, 3.98, 0.18, northGroup, false);
     var brandText = new THREE.Mesh(
       new THREE.PlaneGeometry(7.6, 0.95),
       new THREE.MeshBasicMaterial({ map: makeTextTexture('喵喵便利商店', 72, '#ffffff', '12px'), transparent: true })
@@ -831,11 +835,13 @@
     northGroup.position.z = -roomD / 2;
     // 入口（南側開放正面）：門框＋歡迎招牌（辦公室 entrance 改；尺寸固定，隨店深移到新正面）
     var entranceGroup = new THREE.Group(); scene.add(entranceGroup);
-    box(1.7, 0.04, 0.9, mat(PINK_D, 0.95), -2.2, 0.02, -0.65, entranceGroup, false).receiveShadow = true;
-    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -3.15, 1.3, -0.15, entranceGroup);
-    box(0.14, 2.6, 0.14, mat(PINK, 0.7), -1.25, 1.3, -0.15, entranceGroup);
-    box(2.1, 0.16, 0.16, mat(PINK, 0.7), -2.2, 2.62, -0.15, entranceGroup);
-    addSign('歡迎光臨', 'MEOW 24H', 1.7, -2.2, 2.28, -0.2, entranceGroup);
+    var signDoorMat = new THREE.MeshStandardMaterial({ color: 0xf78fb0, roughness: 0.7 });
+    var signDoorMat2 = new THREE.MeshStandardMaterial({ color: 0xc94f6d, roughness: 0.95 });
+    box(1.7, 0.04, 0.9, signDoorMat2, -2.2, 0.02, -0.65, entranceGroup, false).receiveShadow = true;
+    box(0.14, 2.6, 0.14, signDoorMat, -3.15, 1.3, -0.15, entranceGroup);
+    box(0.14, 2.6, 0.14, signDoorMat, -1.25, 1.3, -0.15, entranceGroup);
+    box(2.1, 0.16, 0.16, signDoorMat, -2.2, 2.62, -0.15, entranceGroup);
+    var entranceSign = addSign('歡迎光臨', 'MEOW 24H', 1.7, -2.2, 2.28, -0.2, entranceGroup);
     entranceGroup.position.z = roomD / 2;
 
     /* ═══════════ 經典聖誕牆面裝飾：3D 花環燈串＋花環（不畫進紋理，避免 repeat 拉伸/西牆碎片） ═══════════ */
@@ -4521,10 +4527,41 @@
         if (northWall.material.userData.own) { northWall.material.map.dispose(); northWall.material.dispose(); }
         northWall.material = wallMaterial(roomW, 0, WALL_H, -roomW / 2);
         frameMat.color.setHex(({ classic: 0x6b4f35, popjapan: 0x6e3b22, mint: 0x4aa98a, popretro: 0x3a6ea5, japanese: 0x6e3b22, tech: 0x22d3ee, xmas: 0x2e6b43 }[ws] || (STYLE_PAL3D[ws] ? STYLE_PAL3D[ws][2] : 0x6b4f35)));
-        brandBand.material.color.setHex(ws === 'xmas' ? 0xa93226 : PINK); // 經典聖誕品牌帶改聖誕紅
+        // 後方店名品牌帶顏色由活動招牌自訂決定（applySignStyle），不被牆壁風格覆蓋
         buildWestWall();
         buildXmasWallDecor();
       }
+    }
+    var curSignSig = '';
+    function applySignStyle(sign) {
+      sign = sign || {};
+      var name = String(sign.name || '喵喵便利商店').slice(0, 16);
+      var c1 = /^#[0-9a-f]{6}$/i.test(sign.c1 || '') ? sign.c1 : '#f78fb0';
+      var c2 = /^#[0-9a-f]{6}$/i.test(sign.c2 || '') ? sign.c2 : '#f9a8c0';
+      var fg = /^#[0-9a-f]{6}$/i.test(sign.fg || '') ? sign.fg : (sign.fg === '#fff' ? '#ffffff' : '#ffffff');
+      var sig = [name, c1, c2, fg].join('|');
+      if (sig === curSignSig) return;
+      curSignSig = sig;
+      var norm = { name: name, c1: c1, c2: c2, fg: fg };
+      // 門口：門框／橫樑用主色、地墊用漸層尾色、歡迎招牌用完整漸層＋字色
+      signDoorMat.color.set(c1);
+      signDoorMat2.color.set(c2);
+      if (entranceSign.material.map) entranceSign.material.map.dispose();
+      entranceSign.material.map = makeSignTexture('歡迎光臨', 'MEOW 24H', norm);
+      entranceSign.material.needsUpdate = true;
+      // 後方店名：品牌帶漸層＋自訂店名＋字色，與活動招牌完全同步
+      var bc = document.createElement('canvas'); bc.width = 512; bc.height = 64;
+      var bg2 = bc.getContext('2d'), bgrad = bg2.createLinearGradient(0, 0, 512, 0);
+      bgrad.addColorStop(0, c1); bgrad.addColorStop(1, c2);
+      bg2.fillStyle = bgrad; bg2.fillRect(0, 0, 512, 64);
+      if (signBandMat.map) signBandMat.map.dispose();
+      signBandMat.map = new THREE.CanvasTexture(bc);
+      signBandMat.map.colorSpace = THREE.SRGBColorSpace;
+      signBandMat.color.set('#ffffff');
+      signBandMat.needsUpdate = true;
+      if (brandText.material.map) brandText.material.map.dispose();
+      brandText.material.map = makeTextTexture(name, name.length > 10 ? 48 : name.length > 7 ? 60 : 72, fg, '12px');
+      brandText.material.needsUpdate = true;
     }
     function applyRoomLv(lv) {
       lv = Math.min(5, Math.max(1, Math.floor(+lv || 1)));
@@ -4571,6 +4608,7 @@
         state = s;
         applyRoomLv(s.lv);
         applyRoomStyle(s.floorStyle, s.wallStyle);
+        applySignStyle(s.sign);
         syncLayout(s.layout || []);
         syncCats(s.cats || []);
       },

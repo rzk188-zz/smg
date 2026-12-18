@@ -71,12 +71,12 @@ const achMetric = (st,m) => m==="staff" ? ((st.staffHire&&st.staffHire.snow?1:0)
 const staffUpCost = lv => [0,3000,7000,14000,24000][lv] || 0; // 店員 Lv1→5 升級費，越來越貴
 // 店面招牌樣式（購買解鎖，店名免費改）
 const SIGN_STYLES = [
-  { id:"pink", n:"櫻花粉", e:"🌸", cost:0, bg:"linear-gradient(90deg,#f78fb0,#f9a8c0)", fg:"#fff" },
-  { id:"mint", n:"薄荷綠", e:"🌿", cost:1000, bg:"linear-gradient(90deg,#3fb8a8,#7fd8c8)", fg:"#fff" },
-  { id:"sky", n:"天空藍", e:"☁️", cost:1000, bg:"linear-gradient(90deg,#5aa5eb,#9fd0ff)", fg:"#fff" },
-  { id:"honey", n:"蜂蜜黃", e:"🍯", cost:2000, bg:"linear-gradient(90deg,#ffb703,#ffd166)", fg:"#5a3b00" },
-  { id:"grape", n:"葡萄紫", e:"🍇", cost:3000, bg:"linear-gradient(90deg,#7a4fd0,#b388eb)", fg:"#fff" },
-  { id:"gold", n:"黑金高級", e:"✨", cost:8000, bg:"linear-gradient(90deg,#2b2b2b,#5a4a2a)", fg:"#ffd45c" },
+  { id:"pink", n:"櫻花粉", e:"🌸", cost:0, bg:"linear-gradient(90deg,#f78fb0,#f9a8c0)", c1:"#f78fb0", c2:"#f9a8c0", fg:"#fff" },
+  { id:"mint", n:"薄荷綠", e:"🌿", cost:1000, bg:"linear-gradient(90deg,#3fb8a8,#7fd8c8)", c1:"#3fb8a8", c2:"#7fd8c8", fg:"#fff" },
+  { id:"sky", n:"天空藍", e:"☁️", cost:1000, bg:"linear-gradient(90deg,#5aa5eb,#9fd0ff)", c1:"#5aa5eb", c2:"#9fd0ff", fg:"#fff" },
+  { id:"honey", n:"蜂蜜黃", e:"🍯", cost:2000, bg:"linear-gradient(90deg,#ffb703,#ffd166)", c1:"#ffb703", c2:"#ffd166", fg:"#5a3b00" },
+  { id:"grape", n:"葡萄紫", e:"🍇", cost:3000, bg:"linear-gradient(90deg,#7a4fd0,#b388eb)", c1:"#7a4fd0", c2:"#b388eb", fg:"#fff" },
+  { id:"gold", n:"黑金高級", e:"✨", cost:8000, bg:"linear-gradient(90deg,#2b2b2b,#5a4a2a)", c1:"#2b2b2b", c2:"#5a4a2a", fg:"#ffd45c" },
 ];
 const SIGNBY = Object.fromEntries(SIGN_STYLES.map(x=>[x.id,x]));
 const dayKeyOf = ts => { const d=new Date(ts); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
@@ -2068,6 +2068,7 @@ App.registerGame({
       prevOrderCount = oc;
       if(store3d) store3d.update({ mode, selId, locateId:(tab==="shelf" ? locatedShelfId : null), lv:s.lv, layout:effLayout(), cats:catsFor3D(),
         delivery:deliveryInfo(), floorStyle:effRoomStyle("floor"), wallStyle:effRoomStyle("wall"),
+        sign:{ name:s.signName || "喵喵便利商店", ...(SIGNBY[s.signStyle] || SIGNBY.pink) }, // 門口＋後方店名同步活動招牌自訂顏色
         popCooking:Object.fromEntries(s.layout.filter(i=>i.type==="popcorn").map(i=>[i.id,{
           n:popCookingOf(s,i.id), left:popCookLeftSec(s,i.id) }])) }); }
     function paintLayout(){
