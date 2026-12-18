@@ -131,6 +131,7 @@
         if (!pointers[e.pointerId]) return;
         var prev = pointers[e.pointerId];
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        if (window.__stFakeRot) { var tdx = dy; dy = -dx; dx = tdx; } // 假橫向旋轉90°：拖曳軸向換算回畫面座標
         pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
         var ids = Object.keys(pointers);
         if (ids.length === 2) {
@@ -140,7 +141,9 @@
           if (pinchDist > 0 && d > 0) {
             camDist = Math.max(DIST_MIN, Math.min(DIST_MAX, camDist * pinchDist / d));
           }
-          if (pinchMid) panBy(mid.x - pinchMid.x, mid.y - pinchMid.y); // 雙指拖移＝平移
+          if (pinchMid) { var pdx = mid.x - pinchMid.x, pdy = mid.y - pinchMid.y;
+            if (window.__stFakeRot) { var ptdx = pdy; pdy = -pdx; pdx = ptdx; }
+            panBy(pdx, pdy); } // 雙指拖移＝平移
           pinchDist = d;
           pinchMid = mid;
         } else if (ids.length === 1) {
@@ -197,6 +200,13 @@
     var dragFurn = null, tapCand = null;
     function ndc(e) {
       var r = renderer.domElement.getBoundingClientRect();
+      if (window.__stFakeRot) {
+        // 假橫向：畫布被 CSS 旋轉90°，rect 是旋轉後的外框（寬高互換）；
+        // 把視窗座標換算回畫布本地座標，點家具/收銀台才不會偏掉
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        var lx = (e.clientY - cy) + r.height / 2, ly = -(e.clientX - cx) + r.width / 2;
+        return new THREE.Vector2((lx / r.height) * 2 - 1, -((ly / r.width) * 2 - 1));
+      }
       return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
         -((e.clientY - r.top) / r.height) * 2 + 1);
     }

@@ -1290,6 +1290,16 @@ background:
 .stHotBar{height:8px;background:#f3e2e8;border-radius:99px;overflow:hidden;margin-top:3px}
 .stHotBar i{display:block;height:100%;background:linear-gradient(90deg,#f58c46,#ffb703);border-radius:99px}
 .stNav button .nic{width:40px;height:40px}
+ /* 橫向模式（2026-12-18，照小城市）：手機/平板橫放或全螢幕橫向時場景變寬填滿，
+    HUD/導覽收小，3D 相機依容器比例自動調整（store3d fitCamera/ResizeObserver） */
+ .stLand>.box{padding:4px 8px!important}
+ .stLand .stScene2{aspect-ratio:auto;height:calc(100dvh - 176px);min-height:200px}
+ .stLand.stFakeRot .stScene2{height:calc(100dvw - 176px)}
+ .stLand .stHud{padding:5px 8px}
+ .stLand .stLv{width:36px;height:36px}
+ .stLand .stNav{padding:3px 2px 2px}
+ .stLand .stNav button .nic{width:36px;height:36px;margin-bottom:0}
+ .stLand .stRev{right:56px}
  }
 `;
 
@@ -1303,39 +1313,107 @@ App.registerGame({
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
-    // 全螢幕（2026-12-18，照小城市/深淵 ⛶ 鈕）：點了才進，不自動全螢幕。
-    // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕蓋滿畫面，再點 ✕ 回來。鈕掛在店面場景右上角（暫停鈕上方）。
+    // 全螢幕＋橫向（2026-12-18，照小城市）：手機/平板橫放自動轉向填滿、直放還原，
+    // 不用按全螢幕；按 ⛶ 直接 lock("landscape") 強制橫向，系統仍不轉（Redmi 舊
+    // WebAPK/HyperOS）800ms 後 CSS 旋轉 90° 假橫向（store3d 觸控座標同步換算）。
+    // 電腦/安卓真全螢幕；iPhone 假全螢幕。鈕掛店面場景右上角（暫停鈕上方）。
     const fsBtn = document.createElement("button");
     fsBtn.type = "button"; fsBtn.textContent = "⛶"; fsBtn.setAttribute("aria-label", "全螢幕"); fsBtn.title = "全螢幕";
     fsBtn.style.cssText = "position:absolute;top:8px;right:8px;z-index:10;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
-    let fakeFs = false, fsLast = 0;
-    const syncFsBtn = () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement || fakeFs);
-      fsBtn.textContent = on ? "✕" : "⛶";
-      if(!on){ el.style.position = ""; el.style.inset = ""; el.style.zIndex = ""; el.style.overflowY = ""; el.style.background = ""; }
+    let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0, fsAlive = true;
+    const isTouch = () => matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0;
+    const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement || fakeFs);
+    const syncLandClass = () => {
+      el.classList.toggle("stLand", autoLand || fakeRotate || (inFs() && window.innerWidth > window.innerHeight));
+      el.classList.toggle("stFakeRot", fakeRotate);
+      try{ window.__stFakeRot = fakeRotate; }catch(e){} };
+    const syncFsBtn = () => { fsBtn.textContent = inFs() ? "✕" : "⛶"; syncLandClass();
       setTimeout(() => { try{ window.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
-    const setFakeFs = on => { fakeFs = on;
-      el.style.position = on ? "fixed" : ""; el.style.inset = on ? "0" : ""; el.style.zIndex = on ? "9998" : "";
-      el.style.overflowY = on ? "auto" : ""; el.style.background = on ? "#fff8ec" : "";
+    const setFill = on => {
+      el.style.position = on ? "fixed" : ""; el.style.inset = on ? "0" : "";
+      el.style.zIndex = on ? "9998" : ""; el.style.overflowY = on ? "auto" : "";
+      el.style.background = on ? "#fff8ec" : "";
+      el.style.width = ""; el.style.height = ""; el.style.left = ""; el.style.top = "";
+      el.style.transform = ""; el.style.transformOrigin = "";
       syncFsBtn(); };
+    const freeRotate = () => { try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){} };
+    const lockLandscape = () => { try{
+      if(screen.orientation && screen.orientation.lock){
+        const lp = screen.orientation.lock("landscape"); if(lp && lp.catch) lp.catch(() => {});
+      } }catch(e){} };
+    const setFakeRotate = on => { fakeRotate = on;
+      if(on){
+        el.style.position = "fixed"; el.style.zIndex = "9998"; el.style.inset = "auto";
+        el.style.width = "100dvh"; el.style.height = "100dvw";
+        el.style.left = "50%"; el.style.top = "50%";
+        el.style.overflowY = "auto"; el.style.background = "#fff8ec";
+        el.style.transform = "translate(-50%,-50%) rotate(90deg)";
+      }else setFill(fakeFs || autoLand);
+      syncFsBtn(); };
+    const maybeFakeRotate = () => { clearTimeout(rotateTimer);
+      rotateTimer = setTimeout(() => { if(!fsAlive) return;
+        if(inFs() && isTouch() && window.innerWidth <= window.innerHeight && !fakeRotate) setFakeRotate(true);
+        if(fakeRotate && window.innerWidth > window.innerHeight) setFakeRotate(false);
+      }, 800); };
+    const setFakeFs = on => { fakeFs = on;
+      if(!on && fakeRotate) setFakeRotate(false);
+      setFill(on || autoLand);
+      if(on && isTouch()){ lockLandscape(); maybeFakeRotate(); } };
+    let landTimer = 0;
+    const applyLand = () => { if(!fsAlive) return;
+      const land = isTouch() && window.innerWidth > window.innerHeight;
+      if(land && fakeRotate) setFakeRotate(false);
+      if(land === autoLand){ syncLandClass(); return; }
+      autoLand = land;
+      if(!fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(land);
+      else syncLandClass(); };
+    const onLandResize = () => { clearTimeout(landTimer); landTimer = setTimeout(applyLand, 60); };
+    window.addEventListener("resize", onLandResize);
+    window.addEventListener("orientationchange", onLandResize);
+    if(window.visualViewport) visualViewport.addEventListener("resize", onLandResize);
+    freeRotate(); applyLand(); // 進商店已橫放就直接橫向填滿
     const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now; fsBtn.blur();
-      if(fakeFs){ setFakeFs(false); return; }
+      if(fakeRotate && !document.fullscreenElement && !document.webkitFullscreenElement){ setFakeFs(false); freeRotate(); return; }
+      if(fakeFs){ setFakeFs(false); freeRotate(); return; }
       if(document.fullscreenElement || document.webkitFullscreenElement){
+        if(fakeRotate) setFakeRotate(false);
+        freeRotate();
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
       if(req){ el.style.overflowY = "auto"; el.style.background = "#fff8ec";
         let pr; try{ pr = req.call(el); }catch(e){ pr = null; }
-        if(pr && pr.then){ pr.then(syncFsBtn).catch(() => setFakeFs(true)); return; }
+        if(pr && pr.then){ pr.catch(() => setFakeFs(true)); return; }
         setTimeout(() => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) setFakeFs(true); else syncFsBtn(); }, 350);
         return; }
       setFakeFs(true); };
     fsBtn.addEventListener("pointerdown", e => e.stopPropagation());
     fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     fsBtn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
-    document.addEventListener("fullscreenchange", syncFsBtn);
-    document.addEventListener("webkitfullscreenchange", syncFsBtn);
-    const fsCleanup = () => { document.removeEventListener("fullscreenchange", syncFsBtn);
-      document.removeEventListener("webkitfullscreenchange", syncFsBtn);
-      if(fakeFs) setFakeFs(false);
+    const onFsChange = () => { syncFsBtn();
+      if(document.fullscreenElement || document.webkitFullscreenElement){
+        if(isTouch()){ lockLandscape(); maybeFakeRotate(); }
+      }else{
+        clearTimeout(rotateTimer);
+        if(fakeRotate) setFakeRotate(false);
+        freeRotate();
+        if(autoLand && !fakeFs) setFill(true); // 退出全螢幕還橫放：維持橫向填滿
+        else if(!fakeFs) setFill(false);
+      } };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    const fsCleanup = () => { fsAlive = false;
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      window.removeEventListener("resize", onLandResize);
+      window.removeEventListener("orientationchange", onLandResize);
+      if(window.visualViewport) visualViewport.removeEventListener("resize", onLandResize);
+      clearTimeout(landTimer); clearTimeout(rotateTimer);
+      autoLand = false;
+      if(fakeRotate) setFakeRotate(false);
+      if(fakeFs) setFakeFs(false); else setFill(false);
+      el.classList.remove("stLand", "stFakeRot");
+      try{ window.__stFakeRot = false; }catch(e){}
+      freeRotate();
       if(document.fullscreenElement === el || document.webkitFullscreenElement === el)
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
       fsBtn.remove(); };
