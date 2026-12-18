@@ -1301,12 +1301,20 @@ body.stOn,html:has(body.stOn){overscroll-behavior-x:none;overflow-anchor:none}
  /* 橫向模式（2026-12-18，照小城市）：手機/平板橫放或全螢幕橫向時場景變寬填滿，
     HUD/導覽收小，3D 相機依容器比例自動調整（store3d fitCamera/ResizeObserver） */
  .stLand>.box{padding:4px 8px!important}
- .stLand .stScene2{aspect-ratio:auto;height:calc(100dvh - 176px);height:calc(100svh - 176px);min-height:200px}
- .stLand.stFakeRot .stScene2{height:calc(100dvw - 176px)}
- .stLand .stHud{padding:5px 8px}
- .stLand .stLv{width:36px;height:36px}
- .stLand .stNav{padding:3px 2px 2px}
- .stLand .stNav button .nic{width:36px;height:36px;margin-bottom:0}
+ /* 平板橫向最下面那排按鈕看不到（2026-12-18）：平板/電腦有整頁 zoom 放大（--z），
+    場景高度的 svh 沒除以 --z 會被放大超出畫面，把導覽列推到畫面外要滑一下才看得到。
+    svh/dvw 除以 --z 換算回放大前 CSS 像素（同 style.css/zoom.js 慣例），扣高再多留
+    一點給 HUD＋導覽列，進店第一屏就完整看到最下面那排按鈕。 */
+ .stLand .stScene2{aspect-ratio:auto;height:calc(100dvh / var(--z,1) - 198px);height:calc(100svh / var(--z,1) - 198px);min-height:200px}
+ .stLand.stFakeRot .stScene2{height:calc(100dvw / var(--z,1) - 198px)}
+ .stLand .stHud{padding:4px 8px}
+ .stLand .stLv{width:36px;height:36px;line-height:.95;padding-top:3px}
+ .stLand .stLv b{font-size:16px}
+ .stLand .stPill{padding:2px 9px 2px 4px}
+ .stLand .stPill .val{font-size:14px}
+ .stLand .stNav{padding:3px 2px 3px}
+ .stLand .stNav button{font-size:12px}
+ .stLand .stNav button .nic{width:34px;height:34px;margin-bottom:0}
  .stLand .stRev{right:56px}
  .stDeskFs{width:100%;height:100%;overflow-y:auto;background:#fff8ec}
  /* 手機全螢幕無法滾動修復（2026-12-18）：真全螢幕元素沒給寬高時高度會等於內容高度，
@@ -1316,7 +1324,7 @@ body.stOn,html:has(body.stOn){overscroll-behavior-x:none;overflow-anchor:none}
  .stFill{height:calc(100dvh / var(--z,1));height:calc(100svh / var(--z,1));max-height:calc(100svh / var(--z,1));overflow-anchor:none;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
  .stFill>.box{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
  .stDeskFs>.box{max-width:960px!important;width:100%;margin:0 auto}
- .stDeskFs .stScene2{aspect-ratio:auto;height:min(520px,calc(100svh - 158px));min-height:320px}
+ .stDeskFs .stScene2{aspect-ratio:auto;height:min(520px,calc(100svh / var(--z,1) - 180px));min-height:320px}
  }
 `;
 
