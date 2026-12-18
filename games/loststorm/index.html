@@ -466,6 +466,54 @@
         })();
         }catch(e){ /* 表情失敗不能弄壞遊戲幀 */ }
       }
+      // 坐下卡住再修（2026-12-19 v1128 實機仍卡）：v1127 只靠 pose 判定
+      // 位移/intent/action，任一訊號沒進橋接就永遠坐著。改 raw input
+      // 一按下就站起，不等位移：移動鍵/技能鍵/方向鍵、畫布 pointerdown
+      // （點擊移動＋手機搖桿起手）、touchstart；再按坐下 toggle 也強制
+      // 站起。抑制目前 posture key 讓 pose 廣播 act=null，遠端同步站起；
+      // 騎乘坐姿不站（那是騎乘），只抑制表情 act。
+      var seatCurrentKey='';
+      function lsStandUp(){
+        try{
+          if(seatCurrentKey)seatSuppressedKey=seatCurrentKey;
+          seatAnchor=null; lastSent=0; lastKey='';
+          if(!window.__lsMount&&seated)applyLocalEmote(null);
+          else if(!window.__lsMount&&lastEmoteKey.indexOf('sit')===0)
+            applyLocalEmote(null);
+        }catch(e){}
+      }
+      window.__lsStandUp=lsStandUp;
+      (function(){
+        var moveKeys={KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,
+          ArrowLeft:1,ArrowRight:1,KeyQ:1,KeyE:1,KeyR:1,Space:1,
+          Digit1:1,Digit2:1,Digit3:1,Digit4:1,Digit5:1};
+        document.addEventListener('keydown',function(e){
+          if(!seated&&!seatCurrentKey)return;
+          var t=e.target;
+          if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+          if(moveKeys[e.code])lsStandUp();
+        },true);
+        document.addEventListener('pointerdown',function(e){
+          if(!seated&&!seatCurrentKey)return;
+          var t=e.target;
+          if(t&&t.closest&&t.closest('.emote-bar')){
+            // 再按坐下 toggle：強制站起（原作 toggle 取消照常發生）
+            if(t.closest('.emote-btn')&&/坐下/.test(t.textContent||''))
+              lsStandUp();
+            return;
+          }
+          if(t&&t.closest&&t.closest('button,input,select,textarea,a'))
+            return; // UI 按鈕不算移動
+          lsStandUp(); // 畫布點擊移動/搖桿起手
+        },true);
+        document.addEventListener('touchstart',function(e){
+          if(!seated&&!seatCurrentKey)return;
+          var t=e.target;
+          if(t&&t.closest&&t.closest('button,input,select,textarea,a,.emote-bar'))
+            return;
+          lsStandUp();
+        },{capture:true,passive:true});
+      })();
       try{localStorage.removeItem('meow-ls-cat-hero');}catch(e){}
       function applyRemote(id,force){
         var r=remote[id]; if(!r||!window.__lsB)return;
@@ -912,6 +960,7 @@
             var m=tpl.clone(true); m.position.set(0,def.y,def.z); g.add(m);
             g.userData.left=m.children[0]||null;
             g.userData.right=m.children[1]||null;
+            g.userData.model=m;
           }
           g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
           // 翅膀固定背部（2026-12-18）：holder 每幀貼胸骨世界座標（換算回
@@ -927,24 +976,9 @@
             if(isFinite(lp.x)&&isFinite(lp.y)&&isFinite(lp.z))
               g.position.set(lp.x,lp.y+0.02,lp.z-0.18);
           }
-          // 左右拍動：翼尖上下扇（幅度加大看得出拍），兩翼對稱
           var flap=Math.sin(performance.now()/1000*3.4)*(def.flap||0.20);
           if(g.userData.left)g.userData.left.rotation.z=flap;
           if(g.userData.right)g.userData.right.rotation.z=-flap;
-        }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
-      }
-      window.__lsWingSync=wingSync;
-      // 天梯玩家資料面板外觀（2026-12-18）：turntable rig 不是世界/大廳
-      // 角色，以前 skin/wing 同步不到，面板永遠原本武器、沒翅膀。bundle
-      // patch 在 turntable 建 rig 後呼叫這裡，依 profile 的 skin/wing 套用；
-      // rAF 迴圈續跑讓模型懶載入完成後補上、特效會動。
-      window.__lsProfileApply=function(rig,look){
-        try{
-          rig.__lsForcedSkin=(look&&SKIN_NAMES[look.skin])?look.skin:null;
-          rig.__lsForcedWing=(look&&wingValid(look.wing))?look.wing:null;
-          window.__lsProfileRig=rig;
-          var st={deadTime:0,pos:{x:0,z:0}};
-          skinSync(rig,st,0.016); wingSync(rig,st);
         }catch(e){}
       };
       // 大廳外觀修復（2026-12-18）：大廳角色不跑世界 view.sync，
@@ -1877,6 +1911,7 @@
         // 取消、再按一次新 at 不受抑制。
         var _posture=v.act==='sit'||v.act==='sit_talk';
         var _akey=_posture?v.act+'@'+(v.actAt||0):'';
+        seatCurrentKey=_akey;
         if(_posture&&seatSuppressedKey!==_akey){
           if(!seatAnchor||seatAnchor.key!==_akey)
             seatAnchor={key:_akey,x:v.x,z:v.z};
@@ -2013,7 +2048,7 @@
     })();
     </script>
     <script>
-    // 活動倍率（update_207）：父層把後台設定寫進 localStorage，這裡讀進
+  // 活動倍率（update_207）：父層把後台設定寫進 localStorage，這裡讀進
     // window.__lsEvent，bundle patch 的經驗/金幣/掉寶公式會乘上；每 10 秒刷新。
     (function(){ var read=function(){ try{
         window.__lsEvent=JSON.parse(localStorage.getItem('meow-ls-event')||'null')||{xp:1,gold:1,drop:1};
@@ -2138,6 +2173,31 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("gestures:[{id:`storm_salute`,plays:`once`,clip:`Storm_Salute`},{id:`victory_cheer`,plays:`once`,clip:`Victory_Cheer`},{id:`high_wave`,plays:`once`,clip:`High_Wave`},{id:`court_bow`,plays:`once`,clip:`Court_Bow`},{id:`festival_step`,plays:`hold`,clip:`Festival_Step`},{id:`nod`,plays:`once`,clip:`Yes`},{id:`shake`,plays:`once`,clip:`Idle_No_Loop`},{id:`call`,plays:`once`,clip:`Idle_Rail_Call`},{id:`point`,plays:`once`,clip:`Interact`},{id:`touch`,plays:`once`,clip:`Interact`},{id:`drink`,plays:`once`,clip:`Consume`},{id:`talk`,plays:`hold`,clip:`Idle_Talking_Loop`},{id:`arms_folded`,plays:`hold`,clip:`Idle_FoldArms_Loop`},{id:`crouch`,plays:`hold`,clip:`Crouch_Idle_Loop`},{id:`sit`,plays:`posture`,posture:`seated`,clip:`Sitting_Idle_Loop`},{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`}]}")
   .split("var cot=[{id:`nod`,label:K(`Nod`)},{id:`shake`,label:K(`Shake`)},{id:`call`,label:K(`Call`)},{id:`arms_folded`,label:K(`Fold Arms`)},{id:`crouch`,label:K(`Crouch`)},{id:`sit`,label:K(`Sit`)}]")
     .join("var cot=[{id:`high_wave`,label:`揮手`},{id:`court_bow`,label:`鞠躬`},{id:`festival_step`,label:`跳舞`},{id:`storm_salute`,label:`敬禮`},{id:`victory_cheer`,label:`歡呼`},{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`call`,label:`呼喚`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`}]")
+    // 大廳角色不見修復（2026-12-19 使用者附圖：清單/滑桿/天梯都在，
+  // 中央光柱下角色模型不見）：stage presence hold（cover/presence）
+  // 靠 warm compile 完成 settle 才放行，warm reject/hang 時 hold 永遠
+  // 卡住、root.visible=false。修三層：warm finally 必 settle、hold
+  // 超過 4 秒自動過期放行、wearables 未載入的 dress 每 2 秒重試
+  // （原本只在 rigs/wearables 數量變化時重試，載入失敗就永遠沒角色）。
+  .split("function rAt(){let e=`none`,t=0,n=0;return{get hold(){return e},change(n){tAt[n]>tAt[e]&&(e=n),e!==`none`&&(t+=1)},take(){return e===`none`||n===t?null:(n=t,t)},settle(n){n===t&&(e=`none`)}}}")
+    .join("function rAt(){let e=`none`,t=0,n=0,o=0;return{get hold(){return e!==`none`&&Date.now()-o>4000&&(e=`none`),e},change(n){tAt[n]>tAt[e]&&(e=n,o=Date.now()),e!==`none`&&(t+=1)},take(){return e===`none`||n===t?null:(n=t,t)},settle(n){n===t&&(e=`none`)}}}")
+  .split("he=(async()=>{await YK(ge(e,r,t),Od(),m2.compileWaitMs),he=null,me.settle(n)})(),he")
+    .join("he=(async()=>{try{await YK(ge(e,r,t),Od(),m2.compileWaitMs)}catch(x){}finally{he=null,me.settle(n)}})(),he")
+  .split("ue!==null&&de!==null&&de!==fe()&&be(ue)")
+    .join("ue!==null&&de!==null&&(de!==fe()||Date.now()-(window.__lsLobbyRetry||0)>2000)&&(window.__lsLobbyRetry=Date.now(),be(ue))")
+  // 移除無用開關（2026-12-19 使用者決定不修成真的）：鏡頭水滴
+  // （手機 tier lens=false 本來不顯示）與拖影效果（只影響連殺特效）
+  // 兩個開關從設定移除；stored 值照舊讀取、預設不變（水滴手機仍
+  // 不顯示、拖影維持預設強度），舊存檔不報錯。畫質說明改實際值：
+  // 泛光兩 tier 都已關（不寫）、手機陰影本來關（不寫 1024）、電腦
+  // 高像素被 tier 夾 1.1（寫實際夾值），依裝置顯示像素/陰影/燈/特效。
+  // 保留畫質低中高、顯示幀率、世界扭曲、柔化閃光。
+  .split("let c=X(`set-detail`,``,e),l=s2(e,q(`Show frame rate`),()=>t.setShowFps(!t.get().graphics.showFps)),u=s2(e,q(`Lens water`),()=>t.setLensWater(!t.get().graphics.lensWater)),d=s2(e,q(`Streak effects`),()=>t.setStreakEffects(!t.get().graphics.streakEffects));Ixt(e,n);")
+    .join("let c=X(`set-detail`,``,e),l=s2(e,q(`Show frame rate`),()=>t.setShowFps(!t.get().graphics.showFps));Ixt(e,n);")
+  .split("l.setAttribute(`aria-checked`,String(t.get().graphics.showFps)),u.setAttribute(`aria-checked`,String(t.get().graphics.lensWater)),d.setAttribute(`aria-checked`,String(t.get().graphics.streakEffects))")
+    .join("l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))")
+  .split("function c$e(e){let t=e.shadows?q(`shadows {size}`,{size:e.shadowSize}):q(`no shadows`),n=e.bloom?q(`bloom on`):q(`bloom off`);return[q(`pixels x{ratio}`,{ratio:e.pixelRatioCap}),t,n,jc(`{count} light`,`{count} lights`,e.lights),q(`effects {percent}%`,{percent:Math.round(e.effectsDensity*100)})].join(` · `)}")
+    .join("function c$e(e){let m=window.matchMedia&&matchMedia(`(pointer:coarse)`).matches||navigator.deviceMemory!==void 0&&navigator.deviceMemory<=4&&navigator.hardwareConcurrency<=4,px=Math.min(e.pixelRatioCap,m?1.25:1.1),sh=!m&&e.shadows?`陰影 ${Math.min(1024,e.shadowSize)}`:`無陰影`;return[`像素 x${px}`,sh,`${e.lights} 燈`,`特效 ${Math.round(e.effectsDensity*100)}%`].join(` · `)}")
   // 活動倍率（update_207）：經驗/怪物金幣/掉寶機率乘後台設定，預設 ×1 不影響
   .split("function Hh(e,t,n=null,r=e.player){let i=xle(e.content.player.xp,r.level,r.xp,t);")
     .join("function Hh(e,t,n=null,r=e.player){t=Math.round(t*((window.__lsEvent&&window.__lsEvent.xp)||1));let i=xle(e.content.player.xp,r.level,r.xp,t);")
