@@ -684,22 +684,17 @@
         g.userData={flames:flames,parts:parts,arcs:arcs,ring:ring,modelAdded:false};
         return g;
       }
-      // 遠端玩家外觀判定（2026-12-18 修）：以前每幀用「最近距離 <2.5m」
-      // 猜 rig 是誰，移動/傳送時 rig 位置跟 pose 差超過就外觀閃爍消失、
-      // 兩人靠近還會套到別人的。改黏住：近距離配對一次記住 remote id，
-      // 之後直接用該玩家資料（5m 內都算，配錯/人離開才重新配對）。
+      // 遠端玩家外觀判定（2026-12-18 再修，NPC 載入玩家外觀）：以前用
+      // 「最近距離 <2.5m」猜 rig 是誰，NPC 站在遠端玩家旁邊就被配對、
+      // 黏住後永遠套著該玩家的武器外觀/翅膀/坐騎（view.sync 對所有
+      // 角色都跑，NPC/怪物也一樣）。改只認 residents sync 時 bundle
+      // patch 標記的 __lsResidentId（=遠端玩家 id），沒標記的 rig
+      // （NPC/怪物/召喚物）一律不套外觀；NPC/怪物 sync 時清除標記，
+      // 防 rig 從池子重用時殘留舊標記。
       function remoteForRig(rig,state){
         try{
-          var cur=rig.__lsRemoteId?remote[rig.__lsRemoteId]:null;
-          if(cur){ var dx=(cur.x||0)-state.pos.x,dz=(cur.z||0)-state.pos.z;
-            if(dx*dx+dz*dz<25)return cur; }
-          var best=null,bd=9,bid=null;
-          for(var id in remote){ var r=remote[id]; if(!r)continue;
-            var ddx=(r.x||0)-state.pos.x,ddz=(r.z||0)-state.pos.z,d=ddx*ddx+ddz*ddz;
-            if(d<bd){ bd=d; best=r; bid=id; } }
-          if(bd<6.25&&best){ rig.__lsRemoteId=bid; return best; }
-          if(!cur)rig.__lsRemoteId=null;
-          return cur||null;
+          var id=rig&&rig.__lsResidentId;
+          return (id&&remote[id])||null;
         }catch(e){ return null; }
       }
       function skinKindFor(rig,state){
@@ -1752,6 +1747,20 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("ka=window.__lsStdMat=class extends Nr{constructor(e){super(),this.isMeshStandardMaterial=!0")
   .split("N.hide()},spin(t){")
     .join("N.hide(),a&&window.__lsMountSync&&window.__lsMountSync(e,r,n,t)},spin(t){")
+  // NPC 載入玩家外觀修復（2026-12-18）：residents sync 時把遠端玩家
+  // id 標記在 rig 上，橋接 remoteForRig 只認標記；NPC（在場/離場）/
+  // 怪物屍體/召喚物 sync 時清除標記，防 rig 池重用殘留。目標皆已用
+  // python 在 play-p0..p4 串接全文驗證恰好出現 1 次。
+  .split("t.view.sync(n,Ynt(r,i),{rise:1,floor:o,turnRate:e.resident?eY.npcTurnRate:eY.turnRate")
+    .join("t.view.rig.__lsResidentId=e.id,t.view.sync(n,Ynt(r,i),{rise:1,floor:o,turnRate:e.resident?eY.npcTurnRate:eY.turnRate")
+  .split("n.view.sync(t,n.pose,{rise:n.shown")
+    .join("n.view.rig.__lsResidentId=null,n.view.sync(t,n.pose,{rise:n.shown")
+  .split("r.view.sync(t,r.pose,{rise:r.shown")
+    .join("r.view.rig.__lsResidentId=null,r.view.sync(t,r.pose,{rise:r.shown")
+  .split("a.view.sync(e,{...TJ(o,null),deadTime:a.deadTime}")
+    .join("a.view.rig.__lsResidentId=null,a.view.sync(e,{...TJ(o,null),deadTime:a.deadTime}")
+  .split("s.view.sync(e,fPt(o),{rise:1")
+    .join("s.view.rig.__lsResidentId=null,s.view.sync(e,fPt(o),{rise:1")
   // 騎乘坐姿不跑（2026-12-18 再修）：We 是 locomotion 選 clip，移動時
   // gait 蓋過坐姿、玩家在坐騎上跟著跑。騎乘中（__lsMounted 由
   // __lsMountSync 設）改播坐姿：優先 Ee，沒有 Ee（被清掉）用橋接預載的
