@@ -369,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1025${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1026${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -448,8 +448,15 @@ App.registerGame({
         const myName = () => charName() || ctx.me.name || "喵友";
         const postFrame = o => { try { frame.contentWindow.postMessage(Object.assign({ ls:1 }, o), "*"); } catch(e){} };
         const frameToast = text => postFrame({ k:"toast", text });
-        const teleportTo = (zone, x, z) => { const o = { k:"teleport", zone };
-          if(x != null && z != null){ o.x = x; o.z = z; } postFrame(o); };
+        const teleportTo = (zone, x, z, requireUnlock) => { const o = { k:"teleport", zone };
+          if(x != null && z != null){ o.x = x; o.z = z; }
+          if(requireUnlock) o.requireUnlock = true; postFrame(o); };
+        // 未解鎖區域不讓傳送（2026-12-18）：已解鎖 = 去過（visited）或
+        // 開過傳送點（waypoints），iframe pose 帶 zones 清單；藏身處與
+        // 目前所在區永遠可傳。喵影深淵入口/副本房是自家功能不走這條。
+        let myZones = [];
+        const zoneUnlocked = zone => !!zone && (zone === "hideout" ||
+          (myPose && myPose.zone === zone) || myZones.includes(zone));
         const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null");
           return v == null ? d : v; } catch(e){ return d; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
@@ -587,6 +594,12 @@ App.registerGame({
         let pendingInvite = null; // {partyId, leaderSid, leaderName, at}
         // K 好友/私聊狀態
         let friends = lsGet("meow-ls-friends", []).filter(x => typeof x === "string");
+        // 加好友/傳送需對方同意（2026-12-18）：邀請走廣播 targeted，
+        // 對方在邀請列按接受才成立；送出後 60 秒內不重複送。
+        let pendingFriendReqs = []; // [{sid,name,at}] 別人加我
+        let pendingTpReqs = [];     // [{sid,name,at}] 別人想傳送到我身邊
+        const sentFriendReqs = new Map(); // name -> at
+        const sentTpReqs = new Map();     // sid -> at
         let chats = lsGet("meow-ls-chats", {}), unread = {};
         let seenMsgIds = lsGet("meow-ls-msg-seen", []);
         let chatWith = null;
@@ -636,7 +649,8 @@ App.registerGame({
             return { sid:k, name:v.name, zone:"", lobby:true };
           return null; };
         const totalUnread = () => Object.values(unread).reduce((a, b) => a + b, 0);
-        const updateBadge = () => { const n = totalUnread() + (pendingInvite ? 1 : 0);
+        const updateBadge = () => { const n = totalUnread() + (pendingInvite ? 1 : 0) +
+          pendingFriendReqs.length + pendingTpReqs.length;
           try { frame.contentWindow.postMessage({ ls:1, k:"socialBadge", n }, "*"); } catch(e){} };
 
         // ----- 組隊 -----
@@ -690,12 +704,30 @@ App.registerGame({
             bossEntry(ph.slot).dmg += delta; bossDirty = true; saveBoss(); bossBroadcast(false); } };
         // ----- 好友/私聊 -----
         const saveFriends = () => lsSet("meow-ls-friends", friends);
+        const actuallyAddFriend = name => { if(friends.includes(name)) return false;
+          friends.push(name); saveFriends();
+          const B = ctx.backend; if(B && B.lsFriendsSync) B.lsFriendsSync(friends).catch(() => {});
+          scheduleRender(); return true; };
         const addFriend = name => { name = String(name || "").trim().slice(0, 32);
           if(!name || name === myName()){ frameToast("名字不對喔"); return; }
           if(friends.includes(name)){ frameToast(name + " 已經是好友了"); return; }
-          friends.push(name); saveFriends();
-          const B = ctx.backend; if(B && B.lsFriendsSync) B.lsFriendsSync(friends).catch(() => {});
-          frameToast("已加好友：" + name); scheduleRender(); };
+          const p = onlineByName(name);
+          if(!p){ frameToast(name + " 不在線，加好友需對方在線同意喔"); return; }
+          if(Date.now() - (sentFriendReqs.get(name) || 0) < 60000){
+            frameToast("已送出好友邀請給 " + name + "，等待對方同意"); return; }
+          sentFriendReqs.set(name, Date.now());
+          sendBc({ g:"ls", k:"friendReq", to:p.sid });
+          frameToast("已送出好友邀請給 " + name + "，等待對方同意"); scheduleRender(); };
+        // 傳送需對方同意：送請求，對方接受才真的傳（落點用對方接受當下座標）
+        const requestTeleport = p => { if(!p) return;
+          if(p.lobby || !p.zone){ frameToast(p.name + " 還在大廳/標題，進世界後才能傳送"); return; }
+          if(!zoneUnlocked(p.zone)){
+            frameToast(zoneName(p.zone) + " 尚未解鎖，無法傳送過去喔"); return; }
+          if(Date.now() - (sentTpReqs.get(p.sid) || 0) < 60000){
+            frameToast("已送出傳送請求給 " + p.name + "，等待對方同意"); return; }
+          sentTpReqs.set(p.sid, Date.now());
+          sendBc({ g:"ls", k:"tpReq", to:p.sid });
+          frameToast("已送出傳送請求給 " + p.name + "，等待對方同意"); closePanel(); };
         const removeFriend = name => { friends = friends.filter(f => f !== name); saveFriends();
           const B = ctx.backend; if(B && B.lsFriendsSync) B.lsFriendsSync(null, name).catch(() => {});
           if(chatWith === name) chatWith = null; scheduleRender(); };
@@ -820,6 +852,35 @@ App.registerGame({
                 bossBoard.set(p.slot + ":" + p.name,
                   { slot:p.slot, name:p.name, dmg:+p.dmg || 0, at:Date.now() });
               scheduleRender(); return true;
+            case "friendReq": if(targeted) return true;
+              if(friends.includes(p.name)) // 已是好友直接回同意（對方可能換裝置沒名單）
+                sendBc({ g:"ls", k:"friendReply", to:p.sid, accept:true });
+              else if(!pendingFriendReqs.some(r => r.sid === p.sid)){
+                pendingFriendReqs.push({ sid:p.sid, name:p.name, at:Date.now() });
+                updateBadge(); renderInviteBar();
+                frameToast("💌 " + p.name + " 想加你好友"); }
+              return true;
+            case "friendReply": if(targeted) return true;
+              sentFriendReqs.delete(p.name);
+              if(p.accept){ actuallyAddFriend(p.name);
+                frameToast("🎉 " + p.name + " 同意了，已加好友"); }
+              else frameToast(p.name + " 婉拒了好友邀請");
+              scheduleRender(); return true;
+            case "tpReq": if(targeted) return true;
+              if(!pendingTpReqs.some(r => r.sid === p.sid)){
+                pendingTpReqs.push({ sid:p.sid, name:p.name, at:Date.now() });
+                updateBadge(); renderInviteBar();
+                frameToast("🌀 " + p.name + " 想傳送到你身邊"); }
+              return true;
+            case "tpReply": if(targeted) return true;
+              sentTpReqs.delete(p.sid);
+              if(p.accept && p.zone){
+                if(!zoneUnlocked(p.zone))
+                  frameToast(zoneName(p.zone) + " 尚未解鎖，無法傳送過去喔");
+                else { teleportTo(p.zone, (p.x || 0) + 1.5, (p.z || 0) + 1.5, true);
+                  frameToast("傳送到 " + p.name + " 身邊"); closePanel(); } }
+              else frameToast(p.name + " 婉拒了傳送請求");
+              return true;
             case "dm": if(targeted) return true;
               pushChat(p.name, p.name, p.text || "");
               if(!(socOpen && socTab === "friends" && chatWith === p.name)){
@@ -865,6 +926,7 @@ App.registerGame({
           } };
         const socialOnOwnPose = m => { myPose = { zone:m.zone, x:m.x, z:m.z, level:m.level,
             hp:m.hp, maxhp:m.maxhp };
+          if(Array.isArray(m.zones)) myZones = m.zones;
           if(mountState.on && !mountSent){ mountSent = true; sendMount(true); }
           };
 
@@ -1069,10 +1131,20 @@ App.registerGame({
             <div id="lsSocBody" style="overflow-y:auto;min-height:0;padding:10px 12px;font-size:14px">${bodyHtml}</div>` });
           updateBadge(); }
         function renderInviteBar(){
-          postFrame({ k:"inviteHtml", html: pendingInvite ?
+          let html = "";
+          if(pendingInvite) html =
             `👥 <b>${esc(pendingInvite.leaderName)}</b> 邀請你組隊
             <button data-act="inviteAccept" style="${btnGold};margin-left:8px">接受</button>
-            <button data-act="inviteDecline" style="${btnSt};margin-left:4px">拒絕</button>` : "" }); }
+            <button data-act="inviteDecline" style="${btnSt};margin-left:4px">拒絕</button>`;
+          else if(pendingFriendReqs.length) html =
+            `💌 <b>${esc(pendingFriendReqs[0].name)}</b> 想加你好友${pendingFriendReqs.length > 1 ? `（還有 ${pendingFriendReqs.length - 1} 個邀請）` : ""}
+            <button data-act="friendAccept" style="${btnGold};margin-left:8px">接受</button>
+            <button data-act="friendDecline" style="${btnSt};margin-left:4px">拒絕</button>`;
+          else if(pendingTpReqs.length) html =
+            `🌀 <b>${esc(pendingTpReqs[0].name)}</b> 想傳送到你身邊${pendingTpReqs.length > 1 ? `（還有 ${pendingTpReqs.length - 1} 個請求）` : ""}
+            <button data-act="tpAccept" style="${btnGold};margin-left:8px">接受</button>
+            <button data-act="tpDecline" style="${btnSt};margin-left:4px">拒絕</button>`;
+          postFrame({ k:"inviteHtml", html }); }
         const openPanel = tab => { socOpen = true; if(tab) socTab = tab;
           pullOfflineMsgs(); syncFriendsCloud(); renderPanel(); };
         const closePanel = () => { socOpen = false;
@@ -1086,12 +1158,28 @@ App.registerGame({
             case "addFriend": addFriend(arg); break;
             case "removeFriend": removeFriend(arg); break;
             case "friendAddInput": addFriend(socInputs.lsFriendInput || ""); socInputs.lsFriendInput = ""; break;
-            case "tp": if(p){ teleportTo(p.zone, (p.x || 0) + 1.5, (p.z || 0) + 1.5);
-              frameToast("傳送到 " + p.name + " 身邊"); closePanel(); } break;
+            case "tp": if(p) requestTeleport(p); break;
             case "tpFriend": { const f = onlineByName(arg);
-              if(f && f.lobby){ frameToast(arg + " 還在大廳/標題，進世界後才能傳送"); }
-              else if(f){ teleportTo(f.zone, (f.x || 0) + 1.5, (f.z || 0) + 1.5);
-                frameToast("傳送到 " + arg + " 身邊"); closePanel(); } } break;
+              if(f) requestTeleport(f);
+              else frameToast(arg + " 不在線，無法傳送"); } break;
+            case "friendAccept": { const r = pendingFriendReqs.shift();
+              if(r){ actuallyAddFriend(r.name);
+                sendBc({ g:"ls", k:"friendReply", to:r.sid, accept:true });
+                frameToast("🎉 已加好友：" + r.name); }
+              updateBadge(); renderInviteBar(); scheduleRender(); } break;
+            case "friendDecline": { const r = pendingFriendReqs.shift();
+              if(r) sendBc({ g:"ls", k:"friendReply", to:r.sid, accept:false });
+              updateBadge(); renderInviteBar(); } break;
+            case "tpAccept": { const r = pendingTpReqs.shift();
+              if(r){ if(myPose && myPose.zone)
+                  sendBc({ g:"ls", k:"tpReply", to:r.sid, accept:true,
+                    zone:myPose.zone, x:myPose.x, z:myPose.z });
+                else { sendBc({ g:"ls", k:"tpReply", to:r.sid, accept:false });
+                  frameToast("你還沒進世界，無法讓對方傳送過來"); } }
+              updateBadge(); renderInviteBar(); } break;
+            case "tpDecline": { const r = pendingTpReqs.shift();
+              if(r) sendBc({ g:"ls", k:"tpReply", to:r.sid, accept:false });
+              updateBadge(); renderInviteBar(); } break;
             case "chat": chatWith = arg; unread[arg] = 0; updateBadge(); renderPanel(); break;
             case "chatBack": chatWith = null; renderPanel(); break;
             case "chatSend": if(chatWith){ const t = socInputs.lsChatInput || "";
@@ -1194,6 +1282,13 @@ App.registerGame({
             for(const [k, r] of rooms) if(now - r.at > 35000 && !(myRoom && myRoom.id === k)) rooms.delete(k);
             if(pendingInvite && now - pendingInvite.at > 30000){
               pendingInvite = null; updateBadge(); renderInviteBar(); }
+            { const bf = pendingFriendReqs.length, bt = pendingTpReqs.length;
+              pendingFriendReqs = pendingFriendReqs.filter(r => now - r.at < 60000);
+              pendingTpReqs = pendingTpReqs.filter(r => now - r.at < 60000);
+              for(const [k, at] of sentFriendReqs) if(now - at > 60000) sentFriendReqs.delete(k);
+              for(const [k, at] of sentTpReqs) if(now - at > 60000) sentTpReqs.delete(k);
+              if(pendingFriendReqs.length !== bf || pendingTpReqs.length !== bt){
+                updateBadge(); renderInviteBar(); } }
             if(party && party.leaderSid === sid){ const before = party.members.length;
               party.members = party.members.filter(m => m.sid === sid ||
                 ((online.get(m.sid) && now - online.get(m.sid).at < 90000) || (presence.get(m.sid) && now - presence.get(m.sid).at < 90000)));
@@ -1215,6 +1310,8 @@ App.registerGame({
             else if(party) sendBc({ g:"ls", k:"partyLeave", to:party.leaderSid, partyId:party.id });
           } catch(e){}
           party = null; myRoom = null; pendingInvite = null; socOpen = false;
+          pendingFriendReqs = []; pendingTpReqs = [];
+          sentFriendReqs.clear(); sentTpReqs.clear();
           postFrame({ k:"socialHtml", open:false, html:"" });
           postFrame({ k:"inviteHtml", html:"" });
           try { frame.removeEventListener("load", onFrameLoadMount); } catch(e){}

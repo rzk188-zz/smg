@@ -1295,7 +1295,7 @@
       // 等於解鎖該區傳送點）。x/z 未給用 zone.waypoint，否則 playerStart。
       // 同區時 CSe 會用 Eh 把落點吸附到附近地板，吸附不到就不移動——
       // 以「區有變/位置有變/本來就在落點」判定成功回傳 boolean。
-      window.__lsTeleport=function(zone,x,z){
+      window.__lsTeleport=function(zone,x,z,requireUnlock){
         try{
           var w=window.__lsWorld,fn=window.__lsTeleportFn;
           if(!w||typeof fn!=='function'||!zone||!w.content||!w.content.zones)return false;
@@ -1307,6 +1307,14 @@
               if(!hasZ){z=spot.z;hasZ=isFinite(Number(z));} } }
           if(!hasX||!hasZ)return false;
           x=Number(x); z=Number(z);
+          // 未解鎖區域不讓傳送（2026-12-18）：玩家互傳 requireUnlock 時，
+          // 目標區必須去過（visited）/開過傳送點（waypoints）/目前區/藏身處，
+          // 否則回 'locked' 且不把該區 push 進 waypoints 偷解鎖。
+          if(requireUnlock&&zone!=='hideout'&&(!w.zone||w.zone.id!==zone)){
+            var un=[].concat((w.player&&w.player.visited)||[],
+              (w.player&&w.player.waypoints)||[]);
+            if(un.indexOf(zone)<0)return 'locked';
+          }
           if(w.player&&Array.isArray(w.player.waypoints)&&
              w.player.waypoints.indexOf(zone)<0)w.player.waypoints.push(zone);
           var beforeZone=w.zone&&w.zone.id;
@@ -1520,6 +1528,7 @@
               furthest:String((zn&&zn.name)||rc.furthest||'').slice(0,32)}; } } }catch(e){}
         }
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
+          zones:p?Array.from(new Set([].concat(p.visited||[],p.waypoints||[]))):[],
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,
           hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,skin:window.__lsSkin||null,wing:window.__lsWing||null,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
@@ -1528,8 +1537,9 @@
       addEventListener('message',function(e){
         var m=e.data; if(!m||m.ls!==1)return;
         if(!m.from){ // 父層指令（無 from）；其他無 from 訊息（auth/天梯等）不處理
-          if(m.k==='teleport'){ if(!window.__lsTeleport(m.zone,m.x,m.z))
-            lsToast('傳送失敗：尚未進入世界或目標不存在'); }
+          if(m.k==='teleport'){ var _tp=window.__lsTeleport(m.zone,m.x,m.z,m.requireUnlock);
+            if(_tp==='locked')lsToast('該區域尚未解鎖，無法傳送過去喔');
+            else if(!_tp)lsToast('傳送失敗：尚未進入世界或目標不存在'); }
           else if(m.k==='mount')lsSetMount(m.mount||null,!m.silent);
           else if(m.k==='skin')lsSetSkin(m.skin||null);
           else if(m.k==='wing')lsSetWing(m.wing||null);
