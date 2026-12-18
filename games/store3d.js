@@ -3616,7 +3616,7 @@
         var hatch = sbox(1.15, 0.04, 0.2, zoneMat, zoneX1 - 0.55, topY + 0.04, hz);
         hatch.rotation.y = 0.7;
       }
-      var zoneSign = new THREE.Group(); zoneSign.position.set(zoneX1 - 0.15, topY, zoneZ1 - 0.25); streetGroup.add(zoneSign);
+      var zoneSign = new THREE.Group(); zoneSign.position.set(zoneX0 + 0.3, topY, zoneZ1 - 0.25); streetGroup.add(zoneSign); // 立牌靠店面側避開斜坡（勿放 zoneX1，桿子會穿過斜坡）
       cyl(0.045, 0.045, 2.5, sm(0x555c66, 0.5), 0, 1.25, 0, zoneSign, 8).castShadow = false;
       var zoneTex = streetTex(function (g) {
         g.fillStyle = '#fff8ee'; g.fillRect(0, 0, 256, 256);
@@ -3696,7 +3696,10 @@
         g.fillStyle = '#d94f73'; g.textAlign = 'center';
         g.font = '900 74px "PingFang TC","Microsoft JhengHei",sans-serif';
         g.fillText('喵喵物流', 256, 118);
-        g.font = '52px sans-serif'; g.fillText('🐾', 256, 182);
+        g.fillStyle = '#d94f73';
+        [[256,168,26,20],[218,140,15,19],[244,128,15,20],[272,128,15,20],[296,142,15,19]].forEach(function (e) {
+          g.beginPath(); g.ellipse(e[0], e[1], e[2], e[3], 0, 0, 6.29); g.fill();
+        }); // 肉球用畫的，勿用 emoji（Windows 會變橘色糊塊）
       }, 512, 256);
       t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       return t;
@@ -3777,14 +3780,16 @@
       var d = state.delivery;
       if (!truck) return;
       if (!d) { truck.visible = false; deliveryBoxes.forEach(function (b) { b.visible = false; }); return; }
-      var parkX = roomW / 2 + 5.65, parkZ = 1.2, now = Date.now();
+      var parkX = roomW / 2 + 6.5, parkZ = 1.2, now = Date.now(); // 整台停馬路上（人行道東緣 +5.2，舊值 5.65 半台壓上人行道）
       truck.visible = true;
       var doorOpen = 0, boxesOn = 0;
       if (d.leaving) {
         var lf = Math.min(1, (now - d.leaveAt) / 3000);
-        var le = lf * lf * (3 - 2 * lf);
+        doorOpen = reduceMotion ? 0 : Math.max(0, 1 - lf / 0.24); // 先關門收斜坡再開走，勿瞬間彈回
+        var df = reduceMotion ? lf : Math.max(0, (lf - 0.24) / 0.76);
+        var le = df * df * (3 - 2 * df);
         truck.position.set(parkX, -0.58, parkZ - le * 26); // 向北開走
-        truckParts.wheels.forEach(function (w) { w.rotation.x -= dt * 9; });
+        if (df > 0) truckParts.wheels.forEach(function (w) { w.rotation.x -= dt * 9; });
       } else {
         var elapsed = now - (d.startAt || now);
         var driveF = reduceMotion ? 1 : Math.min(1, Math.max(0, elapsed / 3400));
@@ -3797,7 +3802,7 @@
       }
       truckParts.doors[0].rotation.y = -doorOpen * 2.25;
       truckParts.doors[1].rotation.y = doorOpen * 2.25;
-      truckParts.rampPivot.rotation.x = doorOpen * 0.42; // 斜坡放下到路面
+      truckParts.rampPivot.rotation.x = Math.max(0, Math.min(1, (doorOpen - 0.55) / 0.45)) * 0.42; // 門開大半才放斜坡，勿穿過關著的後門
       truckParts.hazardMat.emissiveIntensity = (!d.leaving && doorOpen > 0 && (t % 1) < 0.55) ? 1.9 : 0.18;
       truckParts.headMat.emissiveIntensity = 0.35 + lampFactor * 1.5;
       deliveryBoxes.forEach(function (b, i) {
