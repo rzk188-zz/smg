@@ -159,7 +159,6 @@ const LETTERS = ["M","E","O","W"];
 // ----------自由布置：家具目錄（高清插畫風 SVG，與範例圖同色系）----------
 const FURN = [
   { type:"shelf",   n:"零食貨架", cost:800, w:30 },
-  { type:"floatshelf", n:"K 懸浮層板貨架", cost:1200, w:30 },
   { type:"fridge",  n:"飲料冷藏櫃", cost:1500, w:26 },
   { type:"bakery",  n:"麵包玻璃櫃", cost:1800, w:34 },
   { type:"ice",     n:"冰品櫃",   cost:1300, w:30 },
@@ -180,8 +179,8 @@ const FIXED_DECOR = ["plant"]; // 只有盆栽不進風格主題包（盆栽換�
 const isFixedDecor = t => FIXED_DECOR.includes(t);
 const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","聖誕 E 造型","已套用 E 聖誕紅綠花圈（雪頂、花環、拐杖糖柱）；布置時可換 A 經典紅金、B–L、日式和風或科技未來任一風格。在訂貨頁訂奶油／焦糖／草莓（甜）與海鹽／起司／海苔（鹹）爆米花，進倉庫後上架到機器製作 1 分鐘（小雪會自動上架），爆好後客人才會到機器前買"] };
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
-const SHELF_TYPES = ["shelf","floatshelf","fridge","bakery","ice","coffee","popcorn"];
-const SHELF_PROD = { floatshelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"], popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"] }; // 每種貨架賣的商品（爆米花機賣訂貨來的爆米花）
+const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee","popcorn"];
+const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"], popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"] }; // 每種貨架賣的商品（爆米花機賣訂貨來的爆米花）
 const capOf = s => 8 + (s.lv-1)*4; // 貨架容量依「店面擴充等級」s.lv：Lv1 8 → Lv5 24（每座獨立）
 const mainLvOf = s => Math.floor(Math.max(0,+s.served||0)/100)+1; // 主等級依經驗（累計服務客人，每 100 位升 1 級），與店面擴充等級分開
 const mainLvReward = lv => ({ money:Math.min(5000, 300+lv*200), coins:Math.min(200, 20+lv*10) }); // 主等級每升 1 級獎勵：Lv2 $700+40貓幣、Lv5 $1,300+70、Lv10 $2,300+120，越高越多有上限
@@ -310,10 +309,7 @@ function furnSvgBase(t){
   const shadow = `<ellipse cx="60" cy="90" rx="46" ry="6" fill="rgba(90,50,30,.25)"/>`;
   const wood = "#b07a45", woodD = "#8a5a2e";
   switch(t){
-  case "shelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="8" y="6" width="104" height="82" rx="6" fill="${wood}"/><rect x="13" y="11" width="94" height="72" rx="4" fill="#fdf3e3"/>
-    ${rowPk(15,6)}<rect x="13" y="32" width="94" height="5" fill="${woodD}"/>${rowPk(40,6)}<rect x="13" y="57" width="94" height="5" fill="${woodD}"/>${rowPk(65,6)}
-    <rect x="8" y="6" width="104" height="10" rx="5" fill="#f78fb0"/><text x="60" y="14" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食</text></svg>`;
-  case "floatshelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="10" y="4" width="100" height="12" rx="6" fill="#f78fb0"/><text x="60" y="13" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食</text>
+  case "shelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="10" y="4" width="100" height="12" rx="6" fill="#f78fb0"/><text x="60" y="13" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食</text>
     ${[24,48,72].map((y,row)=>`<rect x="12" y="${y+16}" width="96" height="6" rx="3" fill="#fff7ec" stroke="#d9b48f" stroke-width="2"/><rect x="16" y="${y+22}" width="88" height="3" rx="1.5" fill="#ffd9a0"/>${rowPk(y,6,16,11,4)}`).join("")}</svg>`;
   case "fridge": return `<svg viewBox="0 0 120 96">${shadow}<rect x="22" y="4" width="76" height="86" rx="8" fill="#dfeef5" stroke="#9fc4d4" stroke-width="3"/>
     <rect x="28" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/><rect x="62" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/>
@@ -685,7 +681,7 @@ function norm(st){
   s.furnStyles = (s.furnStyles && typeof s.furnStyles==="object") ? Object.fromEntries(
     Object.entries(s.furnStyles).filter(([k,v])=>!!v).map(([k])=>{ // 移除四風格的已購解鎖轉到對應新款
       const [sty0,ty] = k.split(":"); const sty = STYLE_REMOVED_MAP[sty0] || sty0;
-      return [ty===undefined ? sty : sty+":"+ty, true]; })
+      return [ty===undefined ? sty : sty+":"+(ty==="floatshelf"?"shelf":ty), true]; }) // K懸浮層板改為零食貨架本體外觀：單件風格解鎖轉到零食貨架
     .filter(([k])=>{ const [sty,ty] = k.split(":");
       return SBY[sty] && sty!=="classic" && (ty===undefined || STYLE_ITEMS.includes(ty)); })) : {};
   if(!s.japanRestoreApplied){ // 上一版誤把日式和風轉成 D：已轉走的購買紀錄一次鏡像回日式和風（原購買恢復，可免費切回；之後新買 D 不再附贈）
@@ -726,7 +722,7 @@ function norm(st){
   s.sound = { sfx:!(s.sound && s.sound.sfx===false) }; // 商店背景音樂已移除（2026-12-15 使用者要求），舊存檔 music 欄位清掉、不要加回
   s.ach = (s.ach && typeof s.ach==="object")
     ? Object.fromEntries(Object.entries(s.ach).filter(([k,v])=>v && ACHS.some(a=>a.id===k)).map(([k])=>[k,true])) : {};
-  s.layout = Array.isArray(s.layout) ? s.layout.filter(i=>i && FBY[i.type]).slice(0,180).map(i=>({
+  s.layout = Array.isArray(s.layout) ? s.layout.map(i=>i && i.type==="floatshelf" ? { ...i, type:"shelf" } : i).filter(i=>i && FBY[i.type]).slice(0,180).map(i=>({ // 已布置的K懸浮層板直接變零食貨架（同id庫存保留）
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0),
@@ -810,7 +806,7 @@ const layoutReady = layout => layout.some(i=>i.type==="counter") && layout.some(
 // ----------布置碰撞：家具／裝飾不能重疊（地毯是平面的，家具可以壓在地毯上，不算碰撞）----------
 // 佔地 [寬, 深]（世界單位，對應 store3d FURN_DIM 的寬/深；扭蛋機/許願池建模有整體縮放，已乘進去）。
 // 用旋轉矩形（OBB）做 SAT 碰撞，旋轉 15° 的家具也算得準；佔地縮 2% 讓貨架可以貼齊排成一排。
-const FURN_FOOT = { shelf:[2.36,.66], floatshelf:[2.36,.62], fridge:[1.74,.79], bakery:[2.6,1.05], ice:[2.14,1.04], coffee:[2,.95],
+const FURN_FOOT = { shelf:[2.36,.62], fridge:[1.74,.79], bakery:[2.6,1.05], ice:[2.14,1.04], coffee:[2,.95],
   counter:[2.8,1.05], plant:[.85,.85], table:[1.9,1.9], xmastree:[1.56,1.56], aquarium:[2.5,1.15],
   gacha:[1.58,1.06], claw:[1.7,1.2], fireplace:[2.5,1.5], wishing:[2.67,2.67], popcorn:[1.7,1.15] };
 function furnObb(it, lv){

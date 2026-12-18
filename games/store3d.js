@@ -1029,27 +1029,8 @@
       cyl(0.07, 0.06, 0.18, mat(0x6ec3df, 0.5), -0.2, 1.19, 0.15, g);
       return g;
     }
-    // 零食貨架：辦公室 storage() 層架改（彩色包裝盒排滿三層）
+    // 零食貨架（K 懸浮層板外觀）：無側板無背板，懸浮層板＋隱藏支架＋層板下暖燈條
     function makeShelf() {
-      var g = new THREE.Group();
-      box(2.3, 2.05, 0.14, mat(WOOD, 0.8), 0, 1.03, -0.26, g);
-      box(0.12, 2.05, 0.6, mat(WOOD, 0.8), -1.12, 1.03, 0, g);
-      box(0.12, 2.05, 0.6, mat(WOOD, 0.8), 1.12, 1.03, 0, g);
-      box(2.36, 0.16, 0.66, mat(PINK, 0.65), 0, 2.12, 0, g);
-      addSign('零食', '', 1.7, 0, 2.12, 0.40, g); // 招牌離頂板正面遠一點，避免閃爍
-      [0.32, 0.92, 1.52].forEach(function (y, row) {
-        box(2.14, 0.06, 0.56, mat(WOOD_D, 0.8), 0, y - 0.2, 0.02, g);
-        for (var i = 0; i < 6; i++) {
-          box(0.3, 0.38, 0.3, mat(PK_COLS[(i + row * 2) % PK_COLS.length], 0.75),
-            -0.9 + i * 0.36, y + 0.04, 0.04, g);
-          box(0.3, 0.08, 0.36, mat(0xffffff, 0.6), -0.9 + i * 0.36, y + 0.18, 0.04, g, false);
-        }
-      });
-      box(2.2, 0.24, 0.58, mat(WOOD_D, 0.8), 0, 0.12, 0, g);
-      return g;
-    }
-    // K 懸浮層板貨架：無側板無背板，四層懸浮層板＋隱藏支架＋層板下暖燈條
-    function makeFloatShelf() {
       var g = new THREE.Group();
       box(2.36, 0.16, 0.62, mat(PINK, 0.65), 0, 2.12, 0, g);
       addSign('零食', '', 1.7, 0, 2.12, 0.38, g);
@@ -3371,12 +3352,12 @@
       return g;
     }
     var FURN_BUILDERS = {
-      counter: makeCounter, shelf: makeShelf, floatshelf: makeFloatShelf, fridge: makeFridge, bakery: makeBakery,
+      counter: makeCounter, shelf: makeShelf, fridge: makeFridge, bakery: makeBakery,
       ice: makeIce, coffee: makeCoffee, plant: makePlantFurn,
       table: makeTableFurn, rug: makeRug, xmastree: makeXmasTree,
       aquarium: makeAquarium, gacha: makeGacha, claw: makeClaw, fireplace: makeFireplace, wishing: makeWishing, popcorn: makePopcorn
     };
-    var FURN_RADIUS = { counter: 1.7, shelf: 1.5, floatshelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
+    var FURN_RADIUS = { counter: 1.7, shelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
       plant: 0.7, table: 1.3, rug: 1.5, xmastree: 0.85, aquarium: 1.35, gacha: 0.85, claw: 0.95, fireplace: 1.25, wishing: 1.45, popcorn: 0.95 };
 
 
@@ -3386,7 +3367,7 @@
        單件購買或整套購買、每件家具與地板牆壁分開換（style 存 layout、floorStyle/wallStyle 存存檔）。 */
     // STYLE_PAL3D 定義在地板／牆壁紋理之前（初始 classic 牆壁就會查它，定義太晚會 undefined 拋錯、3D 載入失敗）
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
-      shelf: [2.36, 2.2, 0.66], floatshelf: [2.36, 2.2, 0.62], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
+      shelf: [2.36, 2.2, 0.62], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
       coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56], aquarium: [2.5, 2.6, 1.15], gacha: [1.8, 3.0, 1.2], claw: [1.7, 2.85, 1.2], fireplace: [2.5, 3.05, 1.5], wishing: [2.9, 3.0, 2.9], popcorn: [1.7, 3.05, 1.15]
     };
     function sph(r, material, x, y, z, parent) {
