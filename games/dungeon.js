@@ -717,9 +717,9 @@ const upgradeSpent = it => { const n=enhOf(it); if(!n) return 0; const r=1.12, r
   const s1=(rn-1)/(r-1), s2=(r - n*rn + (n-1)*rn*r)/Math.pow(1-r,2);
   return Math.pow(it.ilvl,3)*0.25*(it.rar+1)*(s1+0.3*s2); };
 // 分解金幣：基礎值維持原公式（ilvl^3*0.05*(rar+1)），不因強化減半跟著砍分解收入
-// ＋強化花費退30%（強化後分解淨虧70%強化費，不會刷錢循環）＋舊公式保底（前期不倒退）。伺服器結算同公式（update_194）。
+// ＋強化花費退80%（2026-12-18 使用者指定；強化後分解淨虧20%強化費，不會刷錢循環）。手動分解在前端結算。
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]
-  + Math.pow(it.ilvl,3)*0.05*(it.rar+1) + upgradeSpent(it)*0.3);
+  + Math.pow(it.ilvl,3)*0.05*(it.rar+1) + upgradeSpent(it)*0.8);
 const upgradeCostN = (it,n) => { let c=0; for(let i=0;i<n;i++) c+=upgradeCostAt(it.ilvl,it.rar,enhOf(it)+i); return c; };
 const applyUpgrade = it => { it.enh=enhOf(it)+1; // 只加屬性、不動 ilvl
   it.base=Math.max(1,Math.round(it.base*1.05));
