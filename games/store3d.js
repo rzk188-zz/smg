@@ -3727,7 +3727,7 @@
         return pivot;
       });
       // 斜坡（卸貨時放下）
-      var rampPivot = new THREE.Group(); rampPivot.position.set(0, 0.78, 2.82); g.add(rampPivot);
+      var rampPivot = new THREE.Group(); rampPivot.position.set(0, 0.78, 0.6); g.add(rampPivot); // 預設滑入貨廂內收起（勿水平伸出車尾、勿折貼後門外擋門）
       var ramp = box(1.9, 0.09, 2.1, new THREE.MeshStandardMaterial({ color: 0xb8c2cc, emissive: 0x3a424c, emissiveIntensity: 0.35, roughness: 0.5 }), 0, 0, 1.05, rampPivot);
       ramp.castShadow = false;
       for (var ri = 0; ri < 5; ri++) box(1.9, 0.04, 0.12, sm(0x6b7280, 0.6), 0, 0.06, 0.3 + ri * 0.42, rampPivot, false);
@@ -3802,7 +3802,9 @@
       }
       truckParts.doors[0].rotation.y = -doorOpen * 2.25;
       truckParts.doors[1].rotation.y = doorOpen * 2.25;
-      truckParts.rampPivot.rotation.x = Math.max(0, Math.min(1, (doorOpen - 0.55) / 0.45)) * 0.42; // 門開大半才放斜坡，勿穿過關著的後門
+      var rampF = Math.max(0, Math.min(1, (doorOpen - 0.55) / 0.45));
+      truckParts.rampPivot.position.z = 0.6 + rampF * 2.22; // 收起滑入貨廂內（z=0.6，尾端藏在廂內暗面後）、放下伸出車尾（z=2.82）
+      truckParts.rampPivot.rotation.x = rampF * 0.42; // 門開大半才伸出放下，離場先收斜坡再關門開走
       truckParts.hazardMat.emissiveIntensity = (!d.leaving && doorOpen > 0 && (t % 1) < 0.55) ? 1.9 : 0.18;
       truckParts.headMat.emissiveIntensity = 0.35 + lampFactor * 1.5;
       deliveryBoxes.forEach(function (b, i) {
