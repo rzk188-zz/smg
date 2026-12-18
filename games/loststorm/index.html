@@ -376,6 +376,7 @@
         if(!m)return origFetch(input,init);
         var name=m[1];
         if(!cache[name]){
+          var cks=Object.keys(cache); if(cks.length>=120)delete cache[cks[0]];
           cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=948')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
@@ -506,7 +507,7 @@
       // 騎乘再抬高）；名字讀 hero-name、稱號讀 meow-ls-title-id 即時反映
       // 裝備/卸下。只在世界內顯示，大廳/標題不顯示。
       var LS_TITLES={"lv10": ["初出茅廬", "#8fe388"], "lv25": ["風暴行者", "#7fd4ff"], "lv40": ["暗黑獵手", "#c39bff"], "lv60": ["深淵挑戰者", "#8f9bff"], "lv80": ["傳奇英雄", "#ffd34d"], "kill100": ["百人斬", "#ffb27f"], "kill1000": ["千人斬", "#ff9d7f"], "kill5000": ["萬夫莫敵", "#ff7f5c"], "kill20000": ["屠戮之王", "#ff5c7a"], "boss1": ["首領殺手", "#ffe27f"], "boss10": ["首領剋星", "#ffd34d"], "boss50": ["首領夢魘", "#ff8fb3"], "quest5": ["助人為樂", "#9fe8c1"], "quest20": ["任務大師", "#d8c49a"], "gold1w": ["小富翁", "#ffe98a"], "gold10w": ["富甲一方", "#8fe8ff"], "gold100w": ["金庫之王", "#f3d9a4"], "hit1k": ["一擊千鈞", "#ffb35c"], "hit1w": ["破萬一擊", "#c9a7ff"], "hit10w": ["毀天滅地", "#ff6b4a"], "dps500": ["鋒芒畢露", "#fff3a6"], "dps2000": ["輸出狂人", "#7ff0d4"], "play1h": ["初來乍到", "#ffc7dd"], "play10h": ["暗黑常客", "#aebfff"], "play50h": ["風暴老手", "#d9b38c"], "death10": ["不死小強", "#b8e986"], "death50": ["越挫越勇", "#7fd4c1"], "friend1": ["結交新友", "#a6e8ff"], "friend5": ["朋友滿天下", "#ff9de2"]};
-      var selfTagEl=null,selfTagText='';
+      var selfTagEl=null,selfTagText='',selfTagName='',selfTagTitle='',selfTagReadAt=0,selfTagX=-9999,selfTagY=-9999;
       (function selfTagLoop(){
         requestAnimationFrame(selfTagLoop);
         try{
@@ -522,8 +523,12 @@
               'text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);will-change:transform';
             host.appendChild(selfTagEl); }
           if(selfTagEl.parentNode!==host)host.appendChild(selfTagEl);
-          var name=''; try{ name=String(localStorage.getItem('lost-storm.hero-name')||'').trim(); }catch(e){}
-          var tid=''; try{ tid=localStorage.getItem('meow-ls-title-id')||''; }catch(e){}
+          // 效能：名字/稱號 500ms 才讀一次 localStorage，不每幀讀
+          var nowMs=performance.now();
+          if(nowMs-selfTagReadAt>500){ selfTagReadAt=nowMs;
+            try{ selfTagName=String(localStorage.getItem('lost-storm.hero-name')||'').trim(); }catch(e){}
+            try{ selfTagTitle=localStorage.getItem('meow-ls-title-id')||''; }catch(e){} }
+          var name=selfTagName, tid=selfTagTitle;
           var tdef=LS_TITLES[tid]||null; var title=tdef?tdef[0]:'';
           var text=(title?title+'\n':'')+name;
           if(text!==selfTagText){ selfTagText=text;
@@ -546,8 +551,10 @@
           var seen=ctl.project(pos.x,pos.y+2.55+(window.__lsMount?0.85:0),pos.z,out);
           if(!seen){ selfTagEl.style.display='none'; return; }
           selfTagEl.style.display='block';
-          selfTagEl.style.transform='translate('+out.x.toFixed(1)+'px,'+
-            out.y.toFixed(1)+'px) translate(-50%,-100%)';
+          if(Math.abs(out.x-selfTagX)>.5||Math.abs(out.y-selfTagY)>.5){
+            selfTagX=out.x; selfTagY=out.y;
+            selfTagEl.style.transform='translate('+out.x.toFixed(1)+'px,'+
+              out.y.toFixed(1)+'px) translate(-50%,-100%)'; }
         }catch(e){}
       })();
       // 其他玩家頭上稱號（顏色字、不用符號）：原作 resident 標籤只顯示名字，
@@ -896,7 +903,8 @@
           if(bone&&bone.getWorldPosition&&rig.root.worldToLocal){
             bone.updateWorldMatrix(true,false);
             rig.root.updateWorldMatrix(true,false);
-            var wp=bone.getWorldPosition(bone.position.clone());
+            if(!rig.__lsWingTmp)rig.__lsWingTmp=bone.position.clone();
+            var wp=bone.getWorldPosition(rig.__lsWingTmp);
             var lp=rig.root.worldToLocal(wp);
             if(isFinite(lp.x)&&isFinite(lp.y)&&isFinite(lp.z))
               g.position.set(lp.x,lp.y+0.02,lp.z-0.18);
@@ -929,7 +937,9 @@
         try{
           var st={deadTime:0,pos:{x:myX,z:myZ}};
           var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
-          if(rig){ skinSync(rig,st,0.016); wingSync(rig,st); }
+          // 效能：世界內 player rig 已由 view.sync 的 __lsMountSync 每幀
+          // 套 skin/wing，這裡再跑一次是重複；只在大廳/標題（無 curZone）補
+          if(rig&&!curZone){ skinSync(rig,st,0.016); wingSync(rig,st); }
           var lr=window.__lsLobbyRig;
           if(lr&&lr!==rig&&lr.root&&lr.root.parent){ skinSync(lr,st,0.016); wingSync(lr,st); }
           var pr=window.__lsProfileRig;
@@ -2026,6 +2036,18 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`").join("{id:`grindstone_token`,name:`Grindstone Token`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:1,visual:null,wear:[`tidestone_charm`],wearByRig:{hero_mage:[`mage_tidestone_charm`]},implicit:[{stat:`maxLife`,op:`add`,value:10},{stat:`attackSpeed`,op:`add`,value:.03}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`millwheel`,text:`Spinning reaches 15% wider, and every enemy a spin strikes heals you for 2 Life.`,skillMods:[{group:`spin`,field:`areaPercent`,value:.15},{group:`spin`,field:`lifeOnHit`,value:2}]}},{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`")
   .split("{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`").join("{id:`hushfoot_boots`,name:`Hushfoot Boots`,slot:`feet`,material:`leather`,icon:`boots`,dropWeight:1,minLevel:6,visual:null,wear:[`leather_boots`],wearByRig:{hero_mage:[`mage_stormrunner_boots`]},implicit:[{stat:`armour`,op:`add`,value:10},{stat:`critChance`,op:`add`,value:.02}],ground:{model:`worn`,scale:1.3,pitch:0,roll:0,yawJitter:180},power:{family:`quietshot`,text:`Quarrels pass through one more enemy, and for 2 s after a Dodge Roll you move 20% faster.`,skillMods:[{skill:`quarrel`,field:`pierce`,value:1}],triggers:[{on:`use`,skill:{group:`roll`},effect:{type:`buff`,stat:`moveSpeed`,op:`percent`,value:.2,duration:2,stacks:1}}]}},{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`")
   .split("{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`").join("{id:`faultline_idol`,name:`Faultline Idol`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:6,visual:null,wear:[`storm_idol`],wearByRig:{hero_mage:[`mage_storm_idol`]},implicit:[{stat:`maxLife`,op:`add`,value:14},{stat:`armour`,op:`add`,value:8}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`groundbreaker`,text:`Thunderclap hits 25% harder and staggers what it strikes for 50% longer.`,skillMods:[{skill:`thunderclap`,field:`damagePercent`,value:.25},{skill:`thunderclap`,field:`staggerPercent`,value:.5}]}},{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`")
+  // 電腦效能（2026-12-18）：24GB RAM 仍卡不是記憶體，是桌機被強制
+  // desktop 最高畫質（PR1.5 無像素預算、2048 陰影、MSAA4、雨約1.9萬、
+  // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
+  // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
+  // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.25,frameRate:60,pixelBudget:26e5,bloom:!0,shadows:!0,shadowSize:1024,msaaSamples:2,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:2048,maxModelTextureSize:2048,preloadNearZones:!1,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
+  // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
+  // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
+  // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
+  .split('halfTextures:!1,releaseOtherZones:!1,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!0').join('halfTextures:!1,releaseOtherZones:!0,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!1')
+  .split('high:{pixelRatioCap:1.5,shadows:!0,shadowSize:2048,bloom:!0,lights:6,effectsDensity:1}').join('high:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.8}')
+  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:20,dropShare:.08,raiseShare:.03,raiseAfter:360,raiseMost:3600,backoff:2,undoneWithin:180,settle:10,floorRatio:.45,steps:[1,.85,.7,.58,.48]}')
   .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1020")
   .split("function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}").join("function lsSkinMats(e){let t=e.skeleton;return t?t.bones.map((e,n)=>new sn().multiplyMatrices(e.matrixWorld,t.boneInverses[n])):null}function lsSkinY(e,t,n){let r=e.geometry,i=new I().fromBufferAttribute(r.attributes.position,t),a=r.morphAttributes.position,o=r.morphTargetsRelative,l=e.morphTargetInfluences;if(a&&l){ci.set(0,0,0);for(let e=0,n=a.length;e<n;e++){let n=l[e],r=a[e];n!==0&&(si.fromBufferAttribute(r,t),o?ci.addScaledVector(si,n):ci.addScaledVector(si.sub(i),n))}i.add(ci)}if(!n)return i.applyMatrix4(e.matrixWorld).y;pi.set(i.x,i.y,i.z,1).applyMatrix4(e.bindMatrix);mi.fromBufferAttribute(r.attributes.skinIndex,t);hi.fromBufferAttribute(r.attributes.skinWeight,t);let s=new I(0,0,0);for(let e=0;e<4;e++){let t=hi.getComponent(e);t!==0&&s.addScaledVector(Oee.copy(pi).applyMatrix4(n[mi.getComponent(e)]),t)}return s.applyMatrix4(e.bindMatrixInverse).applyMatrix4(e.matrixWorld).y}function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}")
   .split("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t)for(let t of r){let r=sAt(e,t);r<n&&(n=r)}return n}").join("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t){let t=lsSkinMats(e);for(let i of r){let r=lsSkinY(e,i,t);r<n&&(n=r)}}return n}")
