@@ -306,7 +306,7 @@ function furnSvgBase(t){
   switch(t){
   case "shelf": return `<svg viewBox="0 0 120 96">${shadow}<rect x="8" y="6" width="104" height="82" rx="6" fill="${wood}"/><rect x="13" y="11" width="94" height="72" rx="4" fill="#fdf3e3"/>
     ${rowPk(15,6)}<rect x="13" y="32" width="94" height="5" fill="${woodD}"/>${rowPk(40,6)}<rect x="13" y="57" width="94" height="5" fill="${woodD}"/>${rowPk(65,6)}
-    <rect x="8" y="6" width="104" height="10" rx="5" fill="#f78fb0"/><text x="60" y="14" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食・飲料</text></svg>`;
+    <rect x="8" y="6" width="104" height="10" rx="5" fill="#f78fb0"/><text x="60" y="14" font-size="8" font-weight="900" fill="#fff" text-anchor="middle">零食</text></svg>`;
   case "fridge": return `<svg viewBox="0 0 120 96">${shadow}<rect x="22" y="4" width="76" height="86" rx="8" fill="#dfeef5" stroke="#9fc4d4" stroke-width="3"/>
     <rect x="28" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/><rect x="62" y="12" width="30" height="62" rx="4" fill="#bfe3f2"/>
     ${[20,38,56].map(y=>rowPk(y,2,32,9,4)+rowPk(y,2,66,9,4)).join("")}
