@@ -23,7 +23,3 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 - Quaternius — Medieval Weapons（長劍／武士刀／長矛），CC0 1.0，來源 https://opengameart.org/content/low-poly-medieval-weapons
 - 小窩版改各色發光材質＋原創能量焰/電弧/星環/粒子特效。
 
-## 裝備外觀 C 聖金光焰・聖騎士鎧（CC0）
-
-- Quaternius — RPG Characters「Cleric」完整一套模型，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/），來源 https://quaternius.com/packs/rpgcharacters.html
-- 小窩版拆 chunk 掛角色骨骼＋原創金白聖焰/光環/粒子特效，法杖未使用。
