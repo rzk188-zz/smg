@@ -1300,11 +1300,9 @@ background:
  .stFill.stFakeRot .stWrap{height:calc(100dvw - 8px)}
  .stFill .stScene2{aspect-ratio:auto;height:auto;flex:1;min-height:180px}
  .stFill .stHud,.stFill .stNav{flex:none}
- /* 橫向全螢幕/橫放：左右分欄，右側分頁內容全高捲動區（原本在場景下方、要捲整頁只露一小條） */
- .stLand.stFill>.box{display:flex;gap:8px;height:100dvh;box-sizing:border-box}
- .stLand.stFill.stFakeRot>.box{height:100dvw}
- .stLand.stFill .stWrap{flex:1;min-width:0;height:auto}
- .stLand.stFill #stTab{width:min(360px,42vw);flex:none;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:0!important;max-height:100%;padding-right:2px}
+ /* 橫向全螢幕/橫放：不分兩介面，商店畫面整屏加大；分頁內容在下方，捲動區加大到 72dvh 自己捲 */
+ .stLand.stFill #stTab{max-height:72dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}
+ .stLand.stFill.stFakeRot #stTab{max-height:72dvw}
  .stLand .stHud{padding:5px 8px}
  .stLand .stLv{width:36px;height:36px}
  .stLand .stNav{padding:3px 2px 2px}
