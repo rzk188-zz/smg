@@ -1887,6 +1887,9 @@
     </script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
+// Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
+// 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
+await import('./act4-data.js?v=1116');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
@@ -2396,6 +2399,26 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 移植（lsG2Zones 定義見下方 Z6 注入處，冪等只跑一次）。
   .split("function EJe(e=wJe){let t=iJe(SJe(TJe,e))")
     .join("function EJe(e=wJe){lsG2Zones();let t=iJe(SJe(TJe,e))")
+  // Act IV（2026-12-18 使用者問為什麼不同步，補齊）：9 區＋act_4 atlas＋
+  // the_landing onward 出口＋13 怪＋28 技能＋6 任務＋66 台詞＋裝備缺件，
+  // 資料在 act4-data.js（繁中化），解析前注入 raw content。
+  .split("function EJe(e=wJe){lsG2Zones();let t=")
+    .join("function EJe(e=wJe){lsG2Zones();window.__lsAct4Inject&&window.__lsAct4Inject({zones:TJe.zones,world:VBe,quests:ABe,monsters:CBe,skills:RBe,lines:bBe,items:yBe,wearables:zBe,props:jBe,surfaces:LBe,attachments:hBe,runTable:TBe,books:gBe,chart:FBe,npcs:OBe});let t=")
+  // Act IV 9 區 light-bake（原作 data/light-bakes.json @10dc2e7，貼圖走
+  // 素材 pin public/textures/light-bakes/<zone>.webp）
+  .split("var gTt={zones:{")
+    .join("var gTt={zones:{open_crossing:{x:0,z:0,width:96,depth:120,texel:.5,fingerprint:`e7b30e23551d1b41`},bleeding_street:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`daccda91713f06ef`},wicks_harbour:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`4fc20a3f15e0338d`},torn_hearth:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`4019f336212768c8`},threads_seam:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`dc3087c30f5894a5`},first_margin:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`5229cf194783dee3`},reeves_archive:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`107a0d412bb966f7`},dam_of_hours:{x:0,z:0,width:108,depth:126,texel:.5,fingerprint:`cb865417db5e14e5`},the_first_book:{x:0,z:0,width:84,depth:90,texel:.5,fingerprint:`2c016c085060daa6`},")
+  // Act IV 音效 cue（Inferno＋新技能/怪物/區域 ambience）：audio 表 qie
+  // 定義後由 act4-data.js 補缺的 cue，sound id 皆既有 CC0 對映。
+  .split("}]}}},R=class extends Error")
+    .join("}]}}};window.__lsAct4Audio&&window.__lsAct4Audio(qie);var R=class extends Error")
+  // Act IV 支線永久獎勵 boon（原作 player.boons，舊 bundle 無 boon 系統）：
+  // Wick 完成 +10% 風暴/寒霜抗（Rh 統計重算時加 statMods）、Reeve 完成
+  // 傳奇掉落權重 ×1.25（zoe 傳奇權重乘算，Rh 刷新時記旗標）。
+  .split("t.stats=ap(e.content,t.level,t.equipped,t.allocated,[...iue(t.powers),...bue(e.content,t),...n],t.wielding)")
+    .join("globalThis.__lsReeveBoon=t.flags&&t.flags.act4_reeve_margin===`done`,t.stats=ap(e.content,t.level,t.equipped,t.allocated,[...iue(t.powers),...bue(e.content,t),...n,...(t.flags&&t.flags.act4_wick_harbour===`done`?[{stat:`stormResist`,op:`add`,value:.1},{stat:`frostResist`,op:`add`,value:.1}]:[])],t.wielding)")
+  .split("function zoe(e,t){if(t===null||t.legendary===1)return e;let n=t.legendary;")
+    .join("function zoe(e,t){let n=(t===null?1:t.legendary)*(globalThis.__lsReeveBoon?1.25:1);if(n===1)return e;")
   // 26ee031＋abdd0a5＋6b1ca1e 共用基礎（原作 encounter-looks 資料與
   // quarter-hand、zone 資料移植 lsG2Zones）＋telegraphs 新常數
   // （outlinedEdge/Lane、countdown、slowField）。lsG2Zones：熔岩三層
