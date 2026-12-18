@@ -1182,6 +1182,9 @@ background:
 .stNav button .nic{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 2px;border-radius:13px;background:#fff;border:2.5px solid;box-sizing:border-box}
 .stNav button .nic svg{width:31px;height:31px;display:block}
 .stNav button.on{background:#ffeede;box-shadow:inset 0 0 0 2px #f5a05a}
+.stNav button,.stWrap button,#stTab button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.stNav button:active{background:#ffe0c2;transform:scale(.96)}
+#stTab button:active,.stWrap button:active{filter:brightness(.94)}
 .stCat{position:absolute;z-index:4;text-align:center;filter:drop-shadow(0 6px 5px rgba(90,60,50,.35))}
 .stCat svg{width:100%}
 .stCat .bub{background:#fff;border:2px solid #ffaac0;border-radius:99px;font-size:13px;padding:0 8px;display:inline-block;font-weight:800;color:#5a372d}
@@ -1335,7 +1338,12 @@ App.registerGame({
     // 手機捲動卡住修復：tick 每 0.9 秒 paintTab 整段重建 #stTab，手指捲動/慣性捲動中
     // DOM 被換掉會讓 iOS 捲動直接卡死。捲動中先擱置重建，停下來才補畫一次。
     let tabHoldUntil = 0, tabDownY = null, tabRepaintTimer = 0;
-    const holdTabPaint = () => { tabHoldUntil = Date.now() + 900; };
+    // 按鈕延遲修復（2026-12-18）：捲動擱置原本 900ms 且連使用者按按鈕觸發的
+    // paintTab 一起延後，捲完馬上按分頁/訂貨要等近 1 秒才換畫面。改為：擱置只
+    // 擋背景 tick 重建（停捲 300ms 就補畫，scroll 事件會持續續期所以慣性捲動仍受保護），
+    // 手指按下任何按鈕就立刻解除擱置，按鈕反應不再被捲動拖住。
+    const holdTabPaint = () => { tabHoldUntil = Date.now() + 300; };
+    const clearTabHold = () => { tabHoldUntil = 0; clearTimeout(tabRepaintTimer); };
     // 場景直向滑動轉交捲頁（store3d onScroll）＋放開慣性；捲的是填滿容器或整頁
     let inertiaRaf = 0;
     const cancelInertia = () => { if(inertiaRaf) cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; };
@@ -1353,7 +1361,8 @@ App.registerGame({
     const docTopOf = node => { let y = 0; while(node){ y += node.offsetTop || 0; node = node.offsetParent; } return y; };
     const scrollStoreTop = () => { cancelInertia(); el.scrollTop = 0;
       if(!storeScroller()) window.scrollTo(0, Math.max(0, docTopOf(el) - 8)); };
-    const onTabPointerDown = e => { tabDownY = e.clientY; cancelInertia(); };
+    const onTabPointerDown = e => { tabDownY = e.clientY; cancelInertia();
+      if(e.target && e.target.closest && e.target.closest("button")) clearTabHold(); };
     const onTabPointerMove = e => { if(tabDownY != null && Math.abs(e.clientY - tabDownY) > 6) holdTabPaint(); };
     const onTabPointerEnd = () => { tabDownY = null; };
     const onTabScroll = () => { if(fsAlive) holdTabPaint(); };
@@ -1994,7 +2003,8 @@ App.registerGame({
       $("#stLvN").textContent = mainLvOf(s); // 圓圈是主等級（經驗），不是店面擴充等級
       $("#stGem").textContent = s.served;
       $("#stRev").textContent = "今日營收 $" + s.total.toLocaleString();
-      $("#stFeverPill").innerHTML = `<span>${fever()?"🔥狂熱 "+Math.ceil((s.feverUntil-Date.now())/1000)+"s":"狂熱"}</span>` + LETTERS.map(l=>`<span class="lt ${s.letters.includes(l)||fever()?"on":""}">${l}</span>`).join("");
+      { const fp = $("#stFeverPill"), fh = `<span>${fever()?"🔥狂熱 "+Math.ceil((s.feverUntil-Date.now())/1000)+"s":"狂熱"}</span>` + LETTERS.map(l=>`<span class="lt ${s.letters.includes(l)||fever()?"on":""}">${l}</span>`).join("");
+        if(fp._h !== fh){ fp._h = fh; fp.innerHTML = fh; } } // 沒變不重建 DOM，tick 不搶按鈕的主執行緒
       const expIn = s.served % 100, expNeed = 100 - expIn; // 經驗條每 100 位客人一輪，顯示還需多少
       $("#stExpBar").style.width = expIn + "%";
       { const nl = mainLvOf(s)+1, r = mainLvReward(nl);
@@ -2532,6 +2542,7 @@ App.registerGame({
       <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="border-color:${n[3]}">${navIcon(n[1],n[3])}</span>${n[2]}${n[0]==="report"?'<span class="stNavBadge" id="stAlertBadge" style="display:none"></span>':""}</button>`).join("")}</div>
       <div id="stTab" style="margin-top:8px"></div></div>`;
       el.querySelectorAll(".stNav button").forEach(b=>b.addEventListener("click", ()=>{
+        clearTabHold(); // 使用者主動切分頁：立刻換畫面，不等捲動擱置
         sfx().tap && sfx().tap();
         if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); }
         else { if(mode==="arrange") setMode("open");
