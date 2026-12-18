@@ -177,7 +177,7 @@ const FURN = [
 ];
 const FIXED_DECOR = ["plant"]; // 只有盆栽不進風格主題包（盆栽換款式）；其餘所有家具含爆米花機與裝飾都能套 B–L 風格
 const isFixedDecor = t => FIXED_DECOR.includes(t);
-const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","聖誕 E 造型","已套用 E 聖誕紅綠花圈（雪頂、花環、拐杖糖柱）；布置時可換 A 經典紅金、B–L 或日式和風任一風格。開店後自動製作奶油／焦糖／草莓（甜）與海鹽／起司／海苔（鹹）爆米花，客人會到機器前買"] };
+const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","聖誕 E 造型","已套用 E 聖誕紅綠花圈（雪頂、花環、拐杖糖柱）；布置時可換 A 經典紅金、B–L、日式和風或科技未來任一風格。開店後自動製作奶油／焦糖／草莓（甜）與海鹽／起司／海苔（鹹）爆米花，客人會到機器前買"] };
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee","popcorn"];
 const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"], popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"] }; // 每種貨架賣的商品（爆米花機賣自己做的爆米花）
@@ -252,8 +252,9 @@ const FURN_STYLES = [
   { id:"poptech",    n:"K 科技未來銀白藍", e:"🛸", cost:8000, desc:"銀白機身＋藍色 LED＋全息螢幕" },
   { id:"cabin",      n:"L 暖爐木屋", e:"🪵", cost:5000,  desc:"深棕木屋＋暖爐火光＋木紋邊" },
   { id:"japanese",   n:"日式和風", e:"⛩️", cost:4000,  desc:"鳥居暖簾＋榻榻米地板＋障子牆（原有風格保留）" },
+  { id:"tech",       n:"科技未來", e:"🛸", cost:8000,  desc:"LED 金屬＋發光格地板＋深色光牆（原有風格保留）" },
 ];
-const STYLE_REMOVED_MAP = { nordic:"mint", retro:"popretro", tech:"poptech", industrial:"blackgold" }; // 只移除北歐簡約/舊復古美式/舊科技未來/工業風：已買/已套用轉對應新款（工業→G黑金）；日式和風保留不轉
+const STYLE_REMOVED_MAP = { nordic:"mint", retro:"popretro", industrial:"blackgold" }; // 只移除北歐簡約/舊復古美式/工業風：已買/已套用轉對應新款（工業→G黑金）；日式和風、科技未來保留不轉
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
 const STYLE_ITEMS = [...FURN.filter(f=>!isFixedDecor(f.type)).map(f=>f.type), "floor", "wall"]; // 主題包：所有家具（盆栽除外）＋地板＋牆壁
 const STYLE_ITEM_N = { ...Object.fromEntries(FURN.map(f=>[f.type,f.n])), floor:"地板", wall:"牆壁" };
@@ -397,7 +398,7 @@ const STYLE_PAL = { // [主體, 深色, 強調, 淺色]
   sakura:["#f9c6d4","#e58bb0","#ef6f9c","#fff0f5"], blackgold:["#2b2b2b","#111111","#d9a441","#f7ead2"],
   mint:["#8fd8c0","#4aa98a","#2a9d8f","#e8fff6"], galaxy:["#2b2350","#171233","#8b7cf6","#d9d2ff"],
   strawberry:["#ef6f9c","#c94f6d","#e63946","#fff0f3"], poptech:["#c8ccd2","#8a97a5","#22a7ee","#f4f8fb"],
-  cabin:["#6e4a32","#472512","#ff8a3c","#f3e2c7"], japanese:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"],
+  cabin:["#6e4a32","#472512","#ff8a3c","#f3e2c7"], japanese:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"], tech:["#2b3442","#171d28","#22d3ee","#3d4a5f"],
 };
 function styleOverlaySvg(style, t){
   if(t==="table") return ""; // 桌椅風格只需要改顏色，不加多餘模型/裝飾
@@ -409,7 +410,7 @@ function styleOverlaySvg(style, t){
       case "japanese": case "popjapan": return ring("#c73e2e")+`<circle cx="60" cy="52" r="13" fill="#c73e2e" opacity=".85"/>`;
       case "mint": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#4aa98a" stroke-width="3"/>`;
       case "popretro": return ring("#3a6ea5")+star(60,52,13,"#e63946");
-      case "poptech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22a7ee" stroke-width="3"/>`+star(60,52,11,"#22a7ee");
+      case "tech": case "poptech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22a7ee" stroke-width="3"/>`+star(60,52,11,"#22a7ee");
       case "xmas": return ring("#2e6b43")+star(60,52,14,"#ffd166")+`<circle cx="60" cy="52" r="5" fill="#c73e2e"/>`;
       default: { const p=STYLE_PAL[style]; return p?ring(p[2])+star(60,52,12,p[2]):""; }
     }
@@ -424,7 +425,7 @@ function styleOverlaySvg(style, t){
     case "popretro": return `<ellipse cx="60" cy="11" rx="31" ry="10" fill="#fff" stroke="#ff4d8d" stroke-width="4"/>
       <text x="60" y="15.5" font-size="11" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>
       ${Array.from({length:10},(_,i)=>`<rect x="${6+i*11}" y="86" width="11" height="9" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}`+star(104,30,8,"#ffd166");
-    case "poptech": return `<polygon points="10,90 10,22 30,6 110,6 110,90" fill="none" stroke="#22d3ee" stroke-width="4"/>
+    case "tech": case "poptech": return `<polygon points="10,90 10,22 30,6 110,6 110,90" fill="none" stroke="#22d3ee" stroke-width="4"/>
       <path d="M10 70 H110M10 30 L34 14" stroke="#22d3ee" stroke-width="3" opacity=".8"/>
       <rect x="72" y="14" width="30" height="20" rx="3" fill="rgba(34,211,238,.28)" stroke="#22d3ee" stroke-width="2"/>
       <path d="M77 27 l7-7 6 5 8-8" stroke="#a5f3fc" stroke-width="2.5" fill="none"/><circle cx="18" cy="82" r="4" fill="#22d3ee"/>`;
@@ -598,6 +599,8 @@ function roomSvg(kind, style){
     xmas:`<rect width="120" height="96" fill="#f7ead2"/>${Array.from({length:13},(_,i)=>{const x=5+i*9.2,y=12+Math.sin(i/12*Math.PI)*13;return `<circle cx="${x}" cy="${y}" r="5" fill="#2e6b43"/>`+(i%2?`<circle cx="${x}" cy="${y+1}" r="2.4" fill="${i%4===1?"#e85d75":"#ffd166"}"/>`:"");}).join("")}<rect y="64" width="120" height="32" fill="#245c39"/><rect y="61" width="120" height="3" fill="#a93226"/><rect y="64" width="120" height="2" fill="#ffd166"/><circle cx="60" cy="44" r="14" fill="none" stroke="#2e6b43" stroke-width="8"/>${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${60+Math.cos(a)*14}" cy="${44+Math.sin(a)*14}" r="2.8" fill="${i%2?"#ffd166":"#e85d75"}"/>`;}).join("")}<path d="M60 58 l-8-6 v12 Z M60 58 l8-6 v12 Z" fill="#c73e2e"/><circle cx="60" cy="58" r="3.4" fill="#ffd166"/>`,
   };
   F.japanese = F.popjapan; W.japanese = W.popjapan; // 日式和風地板/牆壁與 D 同設計（榻榻米＋障子）
+  F.tech = `<rect width="120" height="96" fill="#1b2432"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="2.5" height="96" fill="#22d3ee"/><rect y="${i*24}" width="120" height="2.5" fill="#22d3ee"/>`).join("")}${[[15,12],[75,36],[45,60],[105,84],[15,84]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#a5f3fc"/>`).join("")}`;
+  W.tech = `<rect width="120" height="96" fill="#232e3f"/>${[0,1,2].map(i=>`<rect x="${8+i*38}" y="8" width="32" height="80" fill="#2b3442" stroke="#3d4a5f" stroke-width="2"/>`).join("")}<rect y="30" width="120" height="3" fill="#22d3ee"/><rect y="66" width="120" height="3" fill="#22d3ee" opacity=".65"/><circle cx="60" cy="48" r="5" fill="#22d3ee"/>`;
   const hit = (kind==="floor"?F:W)[style]; if(hit) return `<svg viewBox="0 0 120 96">${hit}</svg>`;
   const p = STYLE_PAL[style]||["#c98d5a","#8a5a2e","#f78fb0","#fff3dd"];
   const generic = kind==="floor"
@@ -689,6 +692,10 @@ function norm(st){
     Object.keys(s.furnStyles).filter(k=>k==="popjapan"||k.startsWith("popjapan:")).forEach(k=>{
       s.furnStyles[k.replace(/^popjapan/,"japanese")] = true; });
     s.japanRestoreApplied = true; }
+  if(!s.techRestoreApplied){ // 科技未來留著：上一版已轉成 K 的購買紀錄一次鏡像回科技未來（原購買恢復，可免費切回；之後新買 K 不再附贈）
+    Object.keys(s.furnStyles).filter(k=>k==="poptech"||k.startsWith("poptech:")).forEach(k=>{
+      s.furnStyles[k.replace(/^poptech/,"tech")] = true; });
+    s.techRestoreApplied = true; }
   // 盆栽款式解鎖：只留合法款式（經典免費不用記）
   s.plants = (s.plants && typeof s.plants==="object") ? Object.fromEntries(
     Object.entries(s.plants).filter(([k,v])=>v && PVBY[k] && k!=="classic").map(([k])=>[k,true])) : {};
