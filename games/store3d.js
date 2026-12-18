@@ -106,6 +106,10 @@
       var pointers = {};
       var pinchDist = 0;
       var pinchMid = null;
+      // 手機畫面卡住根因之一：場景 touch-action:none 佔滿橫向畫面，直向滑動全被相機吃掉，
+      // 頁面捲不動、能捲的只剩下面一小條。單指直向滑動改轉交頁面捲動（opts.onScroll），
+      // 橫向拖曳照常轉相機、雙指照常縮放平移、布置模式拖家具不受影響。
+      var scrollGesture = null; // {id,sx,sy,lastY,lastT,vel,mode:'?'|'scroll'|'camera'}
       var panPointerId = null; // 以右鍵／中鍵／Shift 開始的那隻指標改為平移
       var el = renderer.domElement;
       function clearPointers() {
@@ -113,9 +117,17 @@
         pinchDist = 0;
         pinchMid = null;
         panPointerId = null;
+        scrollGesture = null;
       }
       el.addEventListener('pointerdown', function (e) {
         if (furnPointerDown(e)) return; // 布置模式拖家具／營業模式點收銀台貨架：不進相機拖曳
+        if (e.pointerType === 'touch' && !window.__stFakeRot && opts.onScroll &&
+            Object.keys(pointers).length === 0) {
+          scrollGesture = { id: e.pointerId, sx: e.clientX, sy: e.clientY,
+            lastY: e.clientY, lastT: performance.now(), vel: 0, mode: '?' };
+        } else if (Object.keys(pointers).length >= 1) {
+          scrollGesture = null; // 第二指落下＝雙指縮放，取消捲頁手勢
+        }
         pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
         try { el.setPointerCapture(e.pointerId); } catch (err) { /* capture 失敗不影響拖曳追蹤 */ }
         if (e.button === 1 || e.button === 2 || e.shiftKey) panPointerId = e.pointerId;
@@ -129,6 +141,25 @@
       el.addEventListener('pointermove', function (e) {
         if (furnPointerMove(e)) return;
         if (!pointers[e.pointerId]) return;
+        if (scrollGesture && e.pointerId === scrollGesture.id &&
+            Object.keys(pointers).length === 1) {
+          var g = scrollGesture, nowMs = performance.now();
+          if (g.mode === '?') {
+            var tdx = e.clientX - g.sx, tdy = e.clientY - g.sy;
+            if (Math.hypot(tdx, tdy) > 12)
+              g.mode = Math.abs(tdy) > Math.abs(tdx) * 1.15 ? 'scroll' : 'camera';
+          }
+          if (g.mode === 'scroll') {
+            tapCand = null; // 捲頁不是點收銀台/貨架
+            var delta = -(e.clientY - g.lastY); // 手指往上滑＝內容往下捲
+            var dtMs = Math.max(1, nowMs - g.lastT);
+            g.vel = g.vel * 0.7 + (delta / dtMs) * 0.3;
+            g.lastY = e.clientY; g.lastT = nowMs;
+            pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+            opts.onScroll(delta);
+            return;
+          }
+        }
         var prev = pointers[e.pointerId];
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
         if (window.__stFakeRot) { var tdx = dy; dy = -dx; dx = tdx; } // 假橫向旋轉90°：拖曳軸向換算回畫面座標
@@ -157,6 +188,11 @@
         applyCamera();
       });
       function endPointer(e) {
+        if (scrollGesture && e.pointerId === scrollGesture.id) {
+          if (scrollGesture.mode === 'scroll' && opts.onScrollEnd)
+            opts.onScrollEnd(scrollGesture.vel); // 放開後慣性捲動
+          scrollGesture = null;
+        }
         furnPointerUp(e);
         if (e.pointerId != null) delete pointers[e.pointerId];
         if (e.pointerId === panPointerId) panPointerId = null;

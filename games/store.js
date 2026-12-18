@@ -1115,7 +1115,7 @@ background:
 .stHint{font-size:13px;color:#9a7a84;text-align:center;margin:6px 0}
 .stLetters{letter-spacing:3px;font-weight:800}
 
-.stWrap{border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(120,70,60,.3);background:#fff8ee}
+.stWrap{border-radius:18px 18px 0 0;overflow:hidden;box-shadow:0 8px 24px rgba(120,70,60,.3);background:#fff8ee}
 .stHud{background:linear-gradient(#2f7f8c,#3d9aa5);color:#fff;display:flex;align-items:center;gap:8px;padding:8px}
 .stLv{width:44px;height:44px;flex:none;border-radius:50%;background:#ffcd4b;border:3px solid #fff;color:#8c5a0a;text-align:center;font-weight:900;line-height:1.05;padding-top:4px;font-size:12px;box-sizing:border-box}
 .stLv b{font-size:19px;display:block}
@@ -1177,7 +1177,7 @@ background:
 .stDexBar i{display:block;height:100%;background:linear-gradient(90deg,#f78fb0,#ffb4d0)}
 .stDexBar span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:900;color:#7a3b4d;line-height:16px}
 #stTab{touch-action:pan-y;-webkit-overflow-scrolling:touch}
-.stNav{display:flex;background:#fff8ee;border-top:2px solid #f0d7c8;padding:6px 2px 4px}
+.stNav{display:flex;background:#fff8ee;border-top:2px solid #f0d7c8;padding:6px 2px 4px;position:sticky;top:0;z-index:11;border-radius:0 0 18px 18px;box-shadow:0 8px 16px rgba(120,70,40,.22)}
 .stNav button{flex:1;background:none;border:none;cursor:pointer;text-align:center;font-weight:800;color:#5a3c2d;font-size:13px;padding:2px 0;border-radius:14px;position:relative}
 .stNav button .nic{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 2px;border-radius:13px;background:#fff;border:2.5px solid;box-sizing:border-box}
 .stNav button .nic svg{width:31px;height:31px;display:block}
@@ -1302,8 +1302,8 @@ background:
  .stLand .stNav button .nic{width:36px;height:36px;margin-bottom:0}
  .stLand .stRev{right:56px}
  .stDeskFs{width:100%;height:100%;overflow-y:auto;background:#fff8ec}
- .stDeskFs>.box{max-width:none!important;width:100%}
- .stDeskFs .stScene2{aspect-ratio:auto;height:calc(100dvh - 158px);min-height:320px}
+ .stDeskFs>.box{max-width:960px!important;width:100%;margin:0 auto}
+ .stDeskFs .stScene2{aspect-ratio:auto;height:min(520px,calc(100dvh - 158px));min-height:320px}
  }
 `;
 
@@ -1328,7 +1328,24 @@ App.registerGame({
     // DOM 被換掉會讓 iOS 捲動直接卡死。捲動中先擱置重建，停下來才補畫一次。
     let tabHoldUntil = 0, tabDownY = null, tabRepaintTimer = 0;
     const holdTabPaint = () => { tabHoldUntil = Date.now() + 900; };
-    const onTabPointerDown = e => { tabDownY = e.clientY; };
+    // 場景直向滑動轉交捲頁（store3d onScroll）＋放開慣性；捲的是填滿容器或整頁
+    let inertiaRaf = 0;
+    const cancelInertia = () => { if(inertiaRaf) cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; };
+    const storeScroller = () => (el.style.position === "fixed" || document.fullscreenElement === el ||
+      document.webkitFullscreenElement === el) ? el : null;
+    const applyStoreScroll = delta => { const sc = storeScroller();
+      if(sc) sc.scrollTop += delta; else window.scrollBy(0, delta); holdTabPaint(); };
+    const onSceneScrollEnd = vel => { cancelInertia();
+      let v = Math.max(-3, Math.min(3, vel || 0)); if(Math.abs(v) < 0.05) return;
+      let last = performance.now();
+      const step = now => { const dt = Math.min(50, now - last); last = now;
+        applyStoreScroll(v * dt); v *= Math.pow(0.94, dt / 16.7);
+        inertiaRaf = Math.abs(v) > 0.02 ? requestAnimationFrame(step) : 0; };
+      inertiaRaf = requestAnimationFrame(step); };
+    const docTopOf = node => { let y = 0; while(node){ y += node.offsetTop || 0; node = node.offsetParent; } return y; };
+    const scrollStoreTop = () => { cancelInertia(); el.scrollTop = 0;
+      if(!storeScroller()) window.scrollTo(0, Math.max(0, docTopOf(el) - 8)); };
+    const onTabPointerDown = e => { tabDownY = e.clientY; cancelInertia(); };
     const onTabPointerMove = e => { if(tabDownY != null && Math.abs(e.clientY - tabDownY) > 6) holdTabPaint(); };
     const onTabPointerEnd = () => { tabDownY = null; };
     const onTabScroll = () => { if(fsAlive) holdTabPaint(); };
@@ -1368,6 +1385,7 @@ App.registerGame({
     const setFakeFs = on => { fakeFs = on;
       if(!on && fakeRotate) setFakeRotate(false);
       setFill(on || autoLand);
+      requestAnimationFrame(scrollStoreTop);
       if(on) freeRotate(); };
     let landTimer = 0;
     const applyLand = () => { if(!fsAlive) return;
@@ -1376,7 +1394,9 @@ App.registerGame({
       if(land === autoLand){ syncLandClass(); return; }
       autoLand = land;
       if(!fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(land);
-      else syncLandClass(); };
+      else syncLandClass();
+      requestAnimationFrame(scrollStoreTop); // 轉向後回頂：場景＋導覽列先看得到，不卡在圖鑑深處
+    };
     const onLandResize = () => { clearTimeout(landTimer); landTimer = setTimeout(applyLand, 60); };
     window.addEventListener("resize", onLandResize);
     window.addEventListener("orientationchange", onLandResize);
@@ -1412,6 +1432,7 @@ App.registerGame({
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
     const fsCleanup = () => { fsAlive = false;
+      cancelInertia();
       clearTimeout(tabRepaintTimer);
       el.removeEventListener("pointerdown", onTabPointerDown);
       el.removeEventListener("pointermove", onTabPointerMove);
@@ -1914,6 +1935,8 @@ App.registerGame({
         const rb = $("#st3dRetry"); if(rb) rb.addEventListener("click", mount3D); };
       if(!window.Store3D){ fail(); return; }
       window.Store3D.mount(box, {
+        onScroll(delta){ applyStoreScroll(delta); },
+        onScrollEnd(vel){ onSceneScrollEnd(vel); },
         onSelect(id){ selId = id; paintLayout(); paintTab(); },
         onDrag(id, x, y, phase){ const item = s.layout.find(i=>i.id===id); if(!item) return null;
           selId = id;
@@ -1992,13 +2015,30 @@ App.registerGame({
         <b>$${(+x.total||0).toLocaleString()}</b></div>`).join("")
         + (r.mine && !top.some(x=>x.me) ? `<div class="stHint">你們第 ${r.mine.rk} 名・累計營收 $${(+r.mine.total||0).toLocaleString()}</div>` : "");
     }
+    // 手機畫面卡住根因之二：tick 每 0.9 秒整段重建分頁 DOM（圖鑑上百張 SVG 卡），
+    // iOS 捲動被反覆打斷、位置跳動。內容沒變就不重建；重建時保留捲動位置。
+    let lastTabSig = "", lastTabKey = "";
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
-      const box = $("#stTab"); if(!box) return;
+      const box = $("#stTab"); if(!box || !s) return;
       if(Date.now() < tabHoldUntil){ // 捲動中不重建 DOM，停下後補畫
         clearTimeout(tabRepaintTimer);
         tabRepaintTimer = setTimeout(()=>{ if(fsAlive) paintTab(); }, tabHoldUntil - Date.now() + 80);
         return; }
+      let sig = "";
+      try{ sig = JSON.stringify([mode, tab, selId, previewStyle, locatedShelfId,
+        rankLoading, rankData, petCat, petCats, dayKeyOf(Date.now()), fever(),
+        { ...s, ops:undefined, writer:undefined, lastAt:undefined }]); }catch(e){}
+      if(sig && sig === lastTabSig && box.firstChild) return; // 內容沒變：不重建
+      const key = mode + ":" + tab, sameKey = key === lastTabKey;
+      lastTabSig = sig; lastTabKey = key;
+      const sc = storeScroller(), pos = sc ? sc.scrollTop : window.scrollY;
+      paintTabBody(box);
+      if(sameKey && pos > 0){ // 重建造成高度變化把位置夾掉時，拉回原位（沒被夾就不碰，免得打斷平滑捲動）
+        const nowPos = sc ? sc.scrollTop : window.scrollY;
+        if(Math.abs(nowPos - pos) > 2){ if(sc) sc.scrollTop = pos; else window.scrollTo(0, pos); } }
+    }
+    function paintTabBody(box){
       if(mode==="arrange"){
         const sel = s.layout.find(i=>i.id===selId);
         const pv = previewStyle, pvPlant = pv && pv.kind==="plant" ? PVBY[pv.variant] : null, pvD = pv && !pvPlant ? SBY[pv.style] : null;
@@ -2475,14 +2515,19 @@ App.registerGame({
           <div class="stEmpty" id="stEmpty" style="display:${s.layout.length?"none":""}">🏗️ 空店面<br>從下方目錄放置<br>收銀台・貨架・冷藏櫃…</div>
           <div class="stCamBtns"><button id="stCamReset">⟲ 重置視角</button><button disabled style="opacity:.85">拖曳旋轉・雙指縮放平移</button></div>
         </div>
-        <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="border-color:${n[3]}">${navIcon(n[1],n[3])}</span>${n[2]}${n[0]==="report"?'<span class="stNavBadge" id="stAlertBadge" style="display:none"></span>':""}</button>`).join("")}</div>
       </div>
+      <div class="stNav">${nav.map(n=>`<button data-tab="${n[0]}"><span class="nic" style="border-color:${n[3]}">${navIcon(n[1],n[3])}</span>${n[2]}${n[0]==="report"?'<span class="stNavBadge" id="stAlertBadge" style="display:none"></span>':""}</button>`).join("")}</div>
       <div id="stTab" style="margin-top:8px"></div></div>`;
       el.querySelectorAll(".stNav button").forEach(b=>b.addEventListener("click", ()=>{
         sfx().tap && sfx().tap();
-        if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); return; }
-        if(mode==="arrange") setMode("open");
-        tab=b.dataset.tab; if(tab!=="shelf") locatedShelfId = null; paint(); }));
+        if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); }
+        else { if(mode==="arrange") setMode("open");
+          tab=b.dataset.tab; if(tab!=="shelf") locatedShelfId = null; paint(); }
+        requestAnimationFrame(()=>{ const nv = el.querySelector(".stNav"), tb = $("#stTab"); if(!nv || !tb) return;
+          const sc = storeScroller();
+          if(sc) sc.scrollTo({ top: Math.max(0, tb.offsetTop + (tb.offsetParent === el ? 0 : (el.querySelector(".box")||{}).offsetTop || 0) - nv.offsetHeight - 8), behavior:"smooth" });
+          else window.scrollTo({ top: Math.max(0, docTopOf(tb) - nv.offsetHeight - 8), behavior:"smooth" }); });
+      }));
       $("#stCamReset").addEventListener("click", ()=>{ if(store3d) store3d.resetView(); });
       $("#stPauseBtn").addEventListener("click", togglePause);
       const scene = el.querySelector("#stScene"); if(scene) scene.appendChild(fsBtn); // 全螢幕鈕掛場景右上角
