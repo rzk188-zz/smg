@@ -3328,23 +3328,27 @@
         stm.castShadow = false; stm.renderOrder = 5; pcSteam.push({ m: stm, off: si / 5 });
       }
       decorAnim(g, function (t) {
-        kettle.rotation.z = Math.sin(t * 1.6) * 0.045;
-        kettle.rotation.x = Math.cos(t * 1.25) * 0.03;
-        pcPops.forEach(function (p) {
-          var u = (t * 0.55 + p.off) % 1;
-          p.m.position.set(p.dx * u, 1.78 + Math.sin(u * Math.PI) * p.h - u * u * 0.42, p.dz * u);
+        var cooking = !!(g.userData.popCooking && g.userData.popCooking.n > 0); // 製作中才猛爆；沒製作時慢慢跳幾顆
+        kettle.rotation.z = Math.sin(t * (cooking ? 7 : 1.6)) * (cooking ? 0.09 : 0.045);
+        kettle.rotation.x = Math.cos(t * (cooking ? 5.5 : 1.25)) * (cooking ? 0.06 : 0.03);
+        kettle.position.y = 2.3 + (cooking ? Math.abs(Math.sin(t * 9)) * 0.02 : 0);
+        pcPops.forEach(function (p, pi2) {
+          p.m.visible = cooking || pi2 < 3;
+          var u = (t * (cooking ? 1.9 : 0.55) + p.off) % 1;
+          p.m.position.set(p.dx * u * (cooking ? 1.5 : 1), 1.78 + Math.sin(u * Math.PI) * p.h * (cooking ? 1.7 : 1) - u * u * 0.42, p.dz * u);
           p.m.rotation.y = t * 3 + p.off * 20;
           var sc3 = u < 0.12 ? 0.4 + u / 0.12 * 0.6 : 1;
           p.m.scale.set(1.15 * sc3, 0.85 * sc3, sc3);
         });
-        pcSteam.forEach(function (s3) {
-          var u2 = (t * 0.3 + s3.off) % 1;
+        pcSteam.forEach(function (s3, si2) {
+          s3.m.visible = cooking || si2 < 2;
+          var u2 = (t * (cooking ? 0.85 : 0.3) + s3.off) % 1;
           s3.m.position.set(Math.sin(t * 2 + s3.off * 24) * 0.08, 2.02 + u2 * 0.34, 0.05);
           s3.m.scale.setScalar(0.6 + u2 * 1.5);
-          s3.m.material.opacity = 0.26 * (1 - u2);
+          s3.m.material.opacity = (cooking ? 0.42 : 0.26) * (1 - u2);
         });
         pcBulbs.forEach(function (b) { b.m.material.emissiveIntensity = 1.0 + Math.sin(t * 4 + b.ph) * 0.25; });
-        pcLight.intensity = 2.5 + Math.sin(t * 5.3) * 0.3;
+        pcLight.intensity = cooking ? 3.4 + Math.sin(t * 13) * 0.8 : 2.5 + Math.sin(t * 5.3) * 0.3;
       });
       return g;
     }
@@ -4298,6 +4302,7 @@
           var w = toWorld(i.x, i.y);
           g.position.set(w.x, 0, w.z);
         }
+        g.userData.popCooking = (state.popCooking && state.popCooking[i.id]) || null; // 爆米花製作中：3D 猛爆動畫
         g.rotation.y = -(i.r || 0) * Math.PI / 180;
         g.scale.setScalar(i.sc || 1);
       });
