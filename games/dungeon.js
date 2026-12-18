@@ -3912,6 +3912,9 @@ const dungeonGame = {
           nowLock=!!it.lock; });
         if(nowLock!=null){ ctx.toast(nowLock?"🔒 已上鎖，不會被分解":"🔓 已解鎖"); dgUi("select"); } }));
       el.querySelectorAll("[data-salvage]").forEach(b=>b.addEventListener("click",async()=>{
+        const _it=st.inv.find(x=>x.id===b.dataset.salvage); if(!_it)return;
+        if(_it.lock){ ctx.toast("🔒 這件已上鎖，先解鎖才能分解"); return; }
+        if(!confirm(`確定要分解「${itemName(_it)}」嗎？\n${RAR[_it.rar].n}・Lv.${_it.ilvl}${enhOf(_it)?"・強化 +"+enhOf(_it):""}\n分解後消失，得到 ${fmtGold(salvageGold(_it))} 金（強化費退80%已含在內）。`)) return;
         await mutate(cur=>{ const i=cur.inv.findIndex(x=>x.id===b.dataset.salvage); if(i<0)return false;
           if(cur.inv[i].lock){ ctx.toast("🔒 這件已上鎖，先解鎖才能分解"); return false; }
           const it=cur.inv.splice(i,1)[0]; cur.gold+=salvageGold(it); cur.salvage++; }, "分解完成 🪙"); }));
@@ -3941,6 +3944,8 @@ const dungeonGame = {
       },"已穿上最強裝備 ✨"); dgUi("select"); });
       const salvageWeak=el.querySelector("#dgSalvageWeak");
       if(salvageWeak)salvageWeak.addEventListener("click",async()=>{
+        const _weak=st.inv.filter(it=>{ const worn=st.equip[it.slot]; return !it.lock&&worn&&itemPower(it)<itemPower(worn); });
+        if(_weak.length && !confirm(`確定要一鍵分解 ${_weak.length} 件弱裝嗎？\n分解後全部消失，得到 ${fmtGold(_weak.reduce((a,it)=>a+salvageGold(it),0))} 金（強化費退80%已含在內，鎖定裝備不分解）。`)) return;
         let n=0, gold=0;
         await mutate(cur=>{ const keep=[];
           cur.inv.forEach(it=>{ const worn=cur.equip[it.slot];
@@ -3952,7 +3957,10 @@ const dungeonGame = {
         else ctx.toast("背包沒有比身上弱的裝備 🐾"); });
       const auto=el.querySelector("#dgAuto");
       if(auto)auto.addEventListener("change",async()=>{
-        const v=+auto.value; let n=0, gold=0;
+        const v=+auto.value;
+        if(v>=0){ const _auto=st.inv.filter(it=>!it.lock&&it.rar<=v);
+          if(_auto.length && !confirm(`開啟自動分解會立刻分解背包裡 ${_auto.length} 件${RAR[v].n}以下裝備，得到 ${fmtGold(_auto.reduce((a,it)=>a+salvageGold(it),0))} 金。確定嗎？`)){ render(); return; } }
+        let n=0, gold=0;
         await mutate(cur=>{ cur.autoSalvage=v;
           if(v>=0){ const keep=[];
             cur.inv.forEach(it=>{ if(!it.lock&&it.rar<=v){ n++; gold+=salvageGold(it); } else keep.push(it); }); // 鎖定裝備自動分解也跳過
