@@ -212,7 +212,7 @@
       };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1118',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1119',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
         // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
@@ -380,7 +380,7 @@
           // 同步 atob 解碼，戰鬥中突然頓一下；每檔最大約 385KB，96 檔
           // 上限約 30MB 以內，換不頓值得。
           var cks=Object.keys(cache); if(cks.length>=96)delete cache[cks[0]];
-          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=1118')
+          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=1119')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
         }
