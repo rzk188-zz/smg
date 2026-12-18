@@ -662,15 +662,26 @@
       // 網格、卸下還原。不新增武器裝備、不改數值，武器外觀照舊疊加。
       // 更換介面在裝備介面✨外觀／社交「外觀」分頁，預設套用，可卸下。
       var ARMOR_NAMES={armorC:'C 聖金光焰・聖騎士鎧'};
+      var ARMOR_PART_OF={head:'head',torso:'chest',upperArmL:'shoulders',upperArmR:'shoulders',
+        forearmL:'gloves',forearmR:'gloves',pelvis:'legs',thighL:'legs',thighR:'legs',
+        shinL:'boots',shinR:'boots'};
+      var ARMOR_ALL_PARTS=['head','chest','shoulders','gloves','legs','boots'];
+      function armorPartsOf(code){ // 'armorC'=全套（舊版相容）；'armorC:head,chest'=分部位
+        if(!code||typeof code!=='string')return null;
+        var seg=code.split(':'); if(!ARMOR_NAMES[seg[0]])return null;
+        if(!seg[1])return ARMOR_ALL_PARTS.slice();
+        var parts=seg[1].split(',').filter(function(x){return ARMOR_ALL_PARTS.indexOf(x)>=0;});
+        return parts.length?parts:null;
+      }
       window.__lsArmor='armorC';
       try{ var savedArmor=localStorage.getItem('meow-ls-armor-id');
-        if(savedArmor!==null)window.__lsArmor=ARMOR_NAMES[savedArmor]?savedArmor:null; }catch(e){}
+        if(savedArmor!==null)window.__lsArmor=armorPartsOf(savedArmor)?savedArmor:null; }catch(e){}
       function lsSetArmor(armor,announce){
-        window.__lsArmor=(armor&&ARMOR_NAMES[armor])?armor:null;
+        window.__lsArmor=armorPartsOf(armor)?armor:null;
         try{ localStorage.setItem('meow-ls-armor-id',window.__lsArmor||''); }catch(e){}
         lastSent=0; lastKey='';
         if(announce!==false)lsToast(window.__lsArmor?
-          '已套用裝備外觀「'+ARMOR_NAMES[window.__lsArmor]+'」':'已卸下裝備外觀，回到原本裝備');
+          '已套用裝備外觀部位':'已卸下裝備外觀，回到原本裝備');
         return window.__lsArmor;
       }
       window.__lsSetArmor=lsSetArmor;
@@ -743,7 +754,7 @@
           for(var id in remote){ var r=remote[id]; if(!r)continue;
             var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
             if(d<bd){ bd=d; best=r; } }
-          return (bd<6.25&&best&&best.armor&&ARMOR_NAMES[best.armor])?best.armor:null;
+          return (bd<6.25&&best&&armorPartsOf(best.armor))?best.armor:null;
         }catch(e){ return null; }
       }
       function armorSync(rig,state,dt){
@@ -762,6 +773,7 @@
               for(var ci=0;ci<cands.length&&!bone;ci++)bone=bones[cands[ci]]||null;
               if(!bone)return;
               var holder=new window.__lsGroup();
+              holder.userData.armorPart=ARMOR_PART_OF[chunk]||null;
               holder.scale.setScalar(0.60);
               holder.add(child.clone());
               rig.model.add(holder);
@@ -784,8 +796,14 @@
           }
           if(!rig.__lsArmorGroup)return; // 模型還在載入，下一幀再套
           var holders2=rig.__lsArmorGroup,vis=rig.root.visible&&rig.model.visible;
-          holders2.forEach(function(h){ h.visible=vis; });
-          // 藏原本角色網格（武器外觀/裝備外觀本身除外），換裝新網格也即時藏
+          var parts=armorPartsOf(kind)||[];
+          holders2.forEach(function(h){ h.visible=vis&&parts.indexOf(h.userData.armorPart)>=0; });
+          if(parts.length<ARMOR_ALL_PARTS.length){
+            // 分部位：只疊該部位，原本角色照常顯示
+            (rig.__lsArmorHidden||[]).forEach(function(c){ c.visible=true; });
+            rig.__lsArmorHidden=[];
+          }else
+          // 全套才藏原本角色網格（武器外觀/裝備外觀本身除外），換裝新網格也即時藏
           rig.model.traverse(function(o){
             if(!o.isMesh||!o.visible)return;
             var p=o,ex=false;
@@ -1719,6 +1737,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       body.ls-land #ls-social-panel { width: min(370px, calc(var(--ls-vh, 100dvh) - 16px)) !important;
         max-height: calc(var(--ls-vw, 100dvw) - 16px) !important; }
       body.ls-land #ls-invite-panel { max-width: calc(var(--ls-vh, 100dvh) - 24px) !important; }
+      /* 外觀/社交面板直式捲動（2026-12-18）：原作 body touch-action:none 擋原生捲，
+         面板內捲區要自己 pan-y＋慣性；假橫向軸向旋轉，改由自訂觸控捲動處理 */
+      #ls-social-panel #lsSocBody { touch-action: pan-y; -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain; flex: 1 1 auto; }
+      body.ls-land #ls-social-panel #lsSocBody { touch-action: none; }
       .ls-social-badge { position: absolute; right: -3px; top: -5px; z-index: 2;
         background: #e5484d; color: #fff; border-radius: 999px; padding: 0 6px;
         font-size: 11px; line-height: 17px; display: none; pointer-events: none; }
@@ -1915,7 +1938,7 @@ function setFakeLand(on){
 // 自訂：假橫向時在可捲容器上攔 touchmove，視覺右滑或上滑＝往下捲、
 // 左滑或下滑＝往上捲（取主軸），放開帶慣性；滑桿/按鈕/輸入框不攔。
 (function(){
-  var sc=null,lx=0,ly=0,vel=0,lastT=0,moved=false,raf=0;
+  var sc=null,lx=0,ly=0,vel=0,lastT=0,moved=false,raf=0,suppressClickUntil=0;
   function findScroller(t){
     while(t&&t!==document.body){
       if(t.nodeType===1&&t.scrollHeight>t.clientHeight+4){
@@ -1927,17 +1950,18 @@ function setFakeLand(on){
     return null;
   }
   document.addEventListener('touchstart',function(e){
-    if(!fakeLand||e.touches.length!==1)return;
-    if(e.target.closest&&e.target.closest('input,button,select,textarea,a,[role=slider],.creator-range'))return;
+    if(e.touches.length!==1)return;
+    if(e.target.closest&&e.target.closest('input,select,textarea,[role=slider],.creator-range'))return;
     sc=findScroller(e.target); if(!sc)return;
     cancelAnimationFrame(raf);
     lx=e.touches[0].clientX; ly=e.touches[0].clientY; vel=0; moved=false; lastT=performance.now();
   },{passive:true,capture:true});
   document.addEventListener('touchmove',function(e){
-    if(!fakeLand||!sc||e.touches.length!==1)return;
+    if(!sc||e.touches.length!==1)return;
     var x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-lx,dy=y-ly;
     lx=x; ly=y;
-    var d=Math.abs(dx)>=Math.abs(dy)?dx:-dy; // 右滑/上滑為正＝往下捲
+    // 假橫向：右滑/上滑往下捲；直式：上滑往下捲
+    var d=fakeLand?(Math.abs(dx)>=Math.abs(dy)?dx:-dy):-dy;
     if(d!==0){
       sc.scrollTop+=d; moved=true;
       var now=performance.now(),dt=Math.max(1,now-lastT); lastT=now;
@@ -1948,10 +1972,14 @@ function setFakeLand(on){
   function end(){
     if(!sc)return;
     var el=sc; sc=null;
+    if(moved)suppressClickUntil=Date.now()+350; // 拖捲後不要誤觸按鈕
     if(!moved||Math.abs(vel)<1)return;
     var v=vel;
     (function step(){ v*=.94; if(Math.abs(v)<.5)return; el.scrollTop+=v; raf=requestAnimationFrame(step); })();
   }
+  document.addEventListener('click',function(e){
+    if(Date.now()<suppressClickUntil){ e.preventDefault(); e.stopPropagation(); }
+  },{capture:true});
   document.addEventListener('touchend',end,{passive:true,capture:true});
   document.addEventListener('touchcancel',end,{passive:true,capture:true});
 })();
