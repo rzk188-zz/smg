@@ -1134,11 +1134,12 @@ const App = (function(){
     const waitingTa = !p && !isSolo(), ALONE = ["pool","stars","notes","pet"];
     const canAlone = g => g.solo || ALONE.includes(g.id);
     const gl = games.filter(g=>!g.hidden && (!isSolo() || g.solo) && !famHides(g));
-    // 遊戲排序新到舊：registerGame 註冊順序即新增先後（新遊戲 script 加在 index.html 最後面），反過來排就是最新在最前面；NEW 標籤顯示 14 天
-    const gAge = g => g.added ? Date.now() - new Date(g.added + "T00:00:00+08:00").getTime() : 1e15;
+    // 遊戲排序新到舊：registerGame 註冊順序即新增先後（新遊戲 script 加在 index.html 最後面），反過來排就是最新在最前面；NEW 只給最新一批（added 最新日期、且 14 天內），舊遊戲不掛 NEW，新遊戲上線舊批自動拿掉
+    const gAddedAt = g => g.added ? new Date(g.added + "T00:00:00+08:00").getTime() : 0;
     const gSeq = new Map(games.map((g, i) => [g, i]));
     gl.sort((a,b)=>gSeq.get(b) - gSeq.get(a));
-    const isNewG = g => gAge(g) < 14*86400e3;
+    const gNewest = Math.max(0, ...gl.map(gAddedAt));
+    const isNewG = g => gAddedAt(g) === gNewest && Date.now() - gNewest < 14*86400e3;
     if(waitingTa) gl.sort((a,b)=>(canAlone(b)?1:0)-(canAlone(a)?1:0));
     // 置頂（每個人存在自己的手機）：照置頂的先後排在最前面
     const pins = gPins(); gl.sort((a,b)=>{ const x = pins.indexOf(a.id), y = pins.indexOf(b.id); return (x<0?1e9:x) - (y<0?1e9:y); });
