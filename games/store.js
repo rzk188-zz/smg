@@ -1301,6 +1301,9 @@ background:
  .stLand .stNav{padding:3px 2px 2px}
  .stLand .stNav button .nic{width:36px;height:36px;margin-bottom:0}
  .stLand .stRev{right:56px}
+ .stDeskFs{width:100%;height:100%;overflow-y:auto;background:#fff8ec}
+ .stDeskFs>.box{max-width:none!important;width:100%}
+ .stDeskFs .stScene2{aspect-ratio:auto;height:calc(100dvh - 158px);min-height:320px}
  }
 `;
 
@@ -1340,6 +1343,7 @@ App.registerGame({
     const syncLandClass = () => {
       el.classList.toggle("stLand", autoLand || fakeRotate || (inFs() && window.innerWidth > window.innerHeight));
       el.classList.toggle("stFakeRot", fakeRotate);
+      el.classList.toggle("stDeskFs", !isTouch() && inFs()); // 電腦全螢幕：場景整屏加大（手機維持原版面）
       try{ window.__stFakeRot = fakeRotate; }catch(e){} };
     const syncFsBtn = () => { fsBtn.textContent = inFs() ? "✕" : "⛶"; syncLandClass();
       setTimeout(() => { try{ window.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
@@ -1424,7 +1428,7 @@ App.registerGame({
       autoLand = false;
       if(fakeRotate) setFakeRotate(false);
       if(fakeFs) setFakeFs(false); else setFill(false);
-      el.classList.remove("stLand", "stFakeRot");
+      el.classList.remove("stLand", "stFakeRot", "stDeskFs");
       try{ window.__stFakeRot = false; }catch(e){}
       freeRotate();
       if(document.fullscreenElement === el || document.webkitFullscreenElement === el)
@@ -1636,14 +1640,14 @@ App.registerGame({
         d-=seg; }
       const last=g.route[g.route.length-1]; return { ...last, flip:g.flip||1 };
     }
-    function guestLeave(g, now){ // 依目前位置尋路走出店門，走到了才消失
+    function guestLeave(g, now, happy){ // 依目前位置尋路走出店門，走到了才消失（結帳完開心離場、沒買到生氣離場）
       const pos = guestPos(g, now) || guestEntrance();
-      g.stage="leave"; g.sad=true;
+      g.stage="leave"; g.sad=!happy; g.happyLeave=!!happy;
       setGuestRoute(g, guestRoute(pos, guestEntrance()) || [pos, guestEntrance()], now);
     }
     // ----------客人模擬 ----------
     function spawnGuest(){
-      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= guestCapOf(s)) return;
+      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.filter(g=>g.stage!=="leave").length >= guestCapOf(s)) return; // 離場中不佔名額
       const pool = unlocked(s).filter(p=>s.shelf[p.id]>0);
       const reg = REGULARS.find(r=>!s.regDone[r.id] && (s.reg[r.id]||0) < r.goal && PBY[r.want].lv<=s.lv && Math.random()<.16);
       const partner = ctx.partner && ctx.partner();
@@ -1714,7 +1718,7 @@ App.registerGame({
       if(!isLeader()){ // 非模擬者點結帳：請模擬者結，客人與拿貨紀錄都在他那邊
         if(ctx.broadcast) ctx.broadcast({ g:"store", k:"checkout", sid:session, guestId:g.id });
         ctx.toast("🧾 結帳中…"); sfx().tap && sfx().tap(); return; }
-      guests = guests.filter(x=>x!==g);
+      guestLeave(g, Date.now(), true); // 結帳完走出店外，不要直接消失
       const p = PBY[g.want];
       let earn = Math.round(p.price * (fever()?1.5:1));
       if(s.deco.music && Math.random()<.2) earn += Math.ceil(p.price*.3);
@@ -1871,7 +1875,7 @@ App.registerGame({
         const pct = worldToPct(pos);
         cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x:pct.x, y:pct.y, size:1.7,
           speed:2.6, flip:pos.flip,
-          bubble:g.sad?"💢":PBY[g.want].e+(g.stage==="pick"?"？":g.stage==="walk"?"…":""), name:g.name||null,
+          bubble:g.sad?"💢":g.happyLeave?"👋":PBY[g.want].e+(g.stage==="pick"?"？":g.stage==="walk"?"…":""), name:g.name||null,
           enter:true, leave:g.stage==="leave" });
       });
       return cats;
@@ -2538,7 +2542,7 @@ App.registerGame({
       }
       timer = setInterval(tick, 900);
       deliveryTimer = setInterval(()=>{ if(alive && s && !document.hidden && (guests.length || (s.orders||[]).length || (deliveryLeaveAt && Date.now()-deliveryLeaveAt<3200))) push3D(); }, 200); // 發熱修復：客人/貨車同步 120→200ms，3D 內插移動仍連續
-      (function loop(){ if(!alive) return; const burst = (s && guests.length < guestCapOf(s)/2) ? 2 : 1; for(let i=0;i<burst;i++) spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })(); // 開店/客人少時一次補 2 位，熱鬧但不擠滿
+      (function loop(){ if(!alive) return; const burst = (s && guests.filter(g=>g.stage!=="leave").length < guestCapOf(s)/2) ? 2 : 1; for(let i=0;i<burst;i++) spawnGuest(); setTimeout(loop, spawnMs()*(0.7+Math.random()*0.6)); })(); // 開店/客人少時一次補 2 位，熱鬧但不擠滿
     }
     startGame(); // 已公開遊玩（2026-12-14 移除進入密碼）
     const unP = ctx.onPresence ? ctx.onPresence(()=>{ if(alive && s) push3D(); }) : null; // 成員上下線即時更新櫃檯前店員
