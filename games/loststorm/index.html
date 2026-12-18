@@ -1889,8 +1889,8 @@
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
-await import('./act4-data.js?v=1122');
-await import('./sync13-data.js?v=1122');
+await import('./act4-data.js?v=1123');
+await import('./sync13-data.js?v=1123');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
@@ -2696,6 +2696,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 3534931 crossing_works light-bake fingerprint 更新（貼圖走 pin 0ab8914）。
   .split("crossing_works:{x:0,z:0,width:108,depth:99,texel:.5,fingerprint:`543681ecdf17f54a`}")
     .join("crossing_works:{x:0,z:0,width:108,depth:99,texel:.5,fingerprint:`72460da627663b28`}")
+  // 6836725 boss cue 合法 id 註冊（2026-12-19 修 v1122 載入失敗）：cue 資料注入
+  // qie.world 前，validator 的 world 合法清單 vae 也要加 boss_phase/boss_defeated，
+  // 否則 ContentError: audio.world.boss_phase: unknown id，boot 直接失敗顯示重新載入。
+  .split("item_identified.empowered.tailwind_faded`.split(`.`)")
+    .join("item_identified.empowered.tailwind_faded.boss_phase.boss_defeated`.split(`.`)")
   // 6836725 boss cue 事件：boss_phase（BOSS 存活時在其位置）與 boss_defeated（自己在英雄名單）
   // 走 world cue，cue 資料由 sync13-data 注入 qie.world，sound id 全既有真實音效。
   .split("case`brand`:r=pl(e.brand,n.skill,n.pos);break;case`stun`:r=xl(e,`monster_stunned`,n.pos)}")
