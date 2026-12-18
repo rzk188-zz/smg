@@ -401,7 +401,7 @@ const STYLE_PAL = { // [主體, 深色, 強調, 淺色]
   cabin:["#6e4a32","#472512","#ff8a3c","#f3e2c7"], japanese:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"], tech:["#2b3442","#171d28","#22d3ee","#3d4a5f"],
 };
 function styleOverlaySvg(style, t){
-  if(t==="table") return ""; // 桌椅風格只需要改顏色，不加多餘模型/裝飾
+  // 桌椅也套造型 overlay（不只改色）
   const star = (x,y,r,c)=>`<polygon points="${x},${y-r} ${x+r*.3},${y-r*.3} ${x+r},${y} ${x+r*.3},${y+r*.3} ${x},${y+r} ${x-r*.3},${y+r*.3} ${x-r},${y} ${x-r*.3},${y-r*.3}" fill="${c}"/>`;
   const paw = (x,y,c)=>`<ellipse cx="${x}" cy="${y}" rx="7" ry="5.5" fill="${c}"/>${[-8,-3,3,8].map(dx=>`<circle cx="${x+dx}" cy="${y-7}" r="2.6" fill="${c}"/>`).join("")}`;
   if(t==="rug"){ // 地毯：花紋邊框＋主題圖案，不加屋頂
@@ -452,7 +452,14 @@ function styleOverlaySvg(style, t){
         : style==="blackgold" ? `<path d="M44 76 L50 60 L60 70 L70 60 L76 76Z" fill="#d9a441"/><rect x="44" y="76" width="32" height="5" fill="#d9a441"/>`
         : style==="cabin" ? `<path d="M60 58 q12 14 4 24 q-4 5-9 1 q-10-7 5-25Z" fill="#ff8a3c"/><path d="M60 70 q6 7 1 13 q-6 2-7-5 q0-5 6-8Z" fill="#ffd166"/>`
         : star(60,72,11,p[2]);
-      return `<rect x="4" y="2" width="112" height="10" rx="5" fill="${p[0]}" stroke="${p[1]}" stroke-width="2"/>`+garland+badge+
+      const roof = style==="popcat" ? `<path d="M22 14 L30 0 L44 12 M76 12 L90 0 L98 14" fill="#f78fb0" stroke="#d94f7a" stroke-width="3"/><rect x="4" y="10" width="112" height="9" rx="4.5" fill="#f78fb0"/>${[0,1,2,3,4,5,6,7].map(i=>`<circle cx="${12+i*14}" cy="20" r="7" fill="${i%2?"#fff":"#ff5f9e"}"/>`).join("")}`
+        : style==="sakura" ? `<path d="M18 22 Q30 4 52 10 M102 22 Q90 2 66 9" stroke="#6e4a32" stroke-width="5" fill="none"/>${[[26,14,17],[48,8,20],[74,8,20],[96,15,16],[60,16,18]].map(c=>`<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="#f9c6d4" opacity=".92"/>`).join("")}`
+        : style==="blackgold" ? `<path d="M14 20 L24 2 L42 14 L60 0 L78 14 L96 2 L106 20Z" fill="#d9a441" stroke="#111" stroke-width="2"/><rect x="8" y="20" width="104" height="7" fill="#111"/>`
+        : style==="galaxy" ? `<path d="M18 24 A44 30 0 0 1 102 24Z" fill="#2b2350"/><ellipse cx="60" cy="24" rx="56" ry="10" fill="none" stroke="#8b7cf6" stroke-width="4" transform="rotate(-8 60 24)"/>`+star(102,8,8,"#ffd166")
+        : style==="strawberry" ? `<rect x="4" y="4" width="112" height="13" rx="6" fill="#fff7ec"/>${[14,30,46,62,78,94,108].map((x,i)=>`<path d="M${x-7} 15 h14 v${7+(i%3)*5} a7 7 0 0 1 -14 0Z" fill="#fff7ec"/>`).join("")}<path d="M60 16 C48 8 50 -2 60 -2 C70 -2 72 8 60 16Z" fill="#e63946"/>`
+        : style==="cabin" ? `<path d="M2 24 L60 0 L118 24 L106 24 L60 7 L14 24Z" fill="#472512"/><rect x="90" y="2" width="13" height="20" fill="#8a5a4a"/><circle cx="97" cy="0" r="6" fill="#fff" opacity=".9"/>`
+        : `<rect x="4" y="2" width="112" height="10" rx="5" fill="${p[0]}" stroke="${p[1]}" stroke-width="2"/>`;
+      return roof+garland+badge+
         `<rect x="10" y="86" width="100" height="7" rx="3.5" fill="${p[1]}"/><rect x="10" y="86" width="100" height="2.4" fill="${p[2]}"/>`; }
   }
 }

@@ -480,7 +480,21 @@
               g.fillRect(0, i * 86, 512, 86); g.globalAlpha = 1; g.fillStyle = hex(fp[1]); g.fillRect(0, i * 86, 512, 3); }
             g.fillStyle = hex(fp[2]); g.globalAlpha = 0.8; g.fillRect(150, 60, 212, 392); g.globalAlpha = 1;
             g.strokeStyle = hex(fp[3]); g.lineWidth = 6; g.strokeRect(166, 76, 180, 360);
-            for (i = 0; i < 4; i++) { g.beginPath(); g.arc(256, 120 + i * 92, 12, 0, 7); g.fillStyle = hex(fp[3]); g.fill(); }
+            for (i = 0; i < 4; i++) { var mx=256,my=120+i*92; g.fillStyle=hex(fp[3]); g.strokeStyle=hex(fp[3]);
+              if(style==='popcat'){ g.beginPath(); g.ellipse(mx,my+6,20,15,0,0,7); g.fill();
+                [-22,-8,8,22].forEach(function(dx){g.beginPath();g.arc(mx+dx,my-13,7,0,7);g.fill();}); }
+              else if(style==='sakura'){ for(var q=0;q<5;q++){var qa=q*Math.PI*2/5-Math.PI/2;
+                g.beginPath();g.ellipse(mx+Math.cos(qa)*17,my+Math.sin(qa)*17,13,9,qa,0,7);g.fill();}
+                g.fillStyle='#ffd166';g.beginPath();g.arc(mx,my,8,0,7);g.fill(); }
+              else if(style==='blackgold'){ g.save();g.translate(mx,my);g.rotate(Math.PI/4);g.fillRect(-17,-17,34,34);g.restore(); }
+              else if(style==='galaxy'){ g.beginPath(); for(var q2=0;q2<10;q2++){var qa2=q2*Math.PI/5-Math.PI/2,qr=q2%2?11:26;
+                g[q2?'lineTo':'moveTo'](mx+Math.cos(qa2)*qr,my+Math.sin(qa2)*qr);} g.closePath();g.fill(); }
+              else if(style==='strawberry'){ g.beginPath();g.moveTo(mx,my+26);g.quadraticCurveTo(mx-28,my,mx-14,my-16);
+                g.quadraticCurveTo(mx,my-24,mx+14,my-16);g.quadraticCurveTo(mx+28,my,mx,my+26);g.fill();
+                g.fillStyle='#2a9d5f';g.beginPath();g.ellipse(mx,my-19,20,8,0,0,7);g.fill(); }
+              else if(style==='cabin'){ g.fillRect(mx-34,my-7,68,14);g.fillRect(mx-34,my+12,68,10);
+                g.fillStyle=hex(fp[1]);g.beginPath();g.arc(mx-24,my,5,0,7);g.arc(mx+24,my,5,0,7);g.fill(); }
+              else { g.beginPath(); g.arc(mx,my,12,0,7); g.fill(); } }
           } else { // 其他/未知：淺木板 fallback
             for (i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#e3d3b4' : '#ecdfc6'; g.fillRect(0, i * 86, 512, 86);
               g.fillStyle = '#c8ab84'; g.fillRect(0, i * 86, 512, 3); }
@@ -557,8 +571,20 @@
           } else if (STYLE_PAL3D[style]) { // B/F/G/I/J/L 牆壁：淺色牆＋主題腰牆＋圓點裝飾
             var wp = STYLE_PAL3D[style], whex = function(c){ return '#' + c.toString(16).padStart(6,'0'); };
             g.fillStyle = whex(wp[3]); g.fillRect(0, 0, 512, 512);
-            for (i = 0; i < 6; i++) for (j = 0; j < 3; j++) { g.globalAlpha = 0.35; g.fillStyle = whex(wp[2]);
-              g.beginPath(); g.arc(48 + i * 86, 58 + j * 92, 13, 0, 7); g.fill(); g.globalAlpha = 1; }
+            for (i = 0; i < 6; i++) for (j = 0; j < 3; j++) { var wx=48+i*86,wy=58+j*92;
+              g.globalAlpha=0.5; g.fillStyle=whex(wp[2]); g.strokeStyle=whex(wp[2]);
+              if(style==='popcat'){ g.beginPath();g.ellipse(wx,wy+5,15,11,0,0,7);g.fill();
+                [-16,-6,6,16].forEach(function(dx){g.beginPath();g.arc(wx+dx,wy-10,5.5,0,7);g.fill();}); }
+              else if(style==='sakura'){ for(var q3=0;q3<5;q3++){var qa3=q3*Math.PI*2/5;
+                g.beginPath();g.ellipse(wx+Math.cos(qa3)*12,wy+Math.sin(qa3)*12,10,7,qa3,0,7);g.fill();} }
+              else if(style==='blackgold'){ g.save();g.translate(wx,wy);g.rotate(Math.PI/4);g.fillRect(-12,-12,24,24);g.restore(); }
+              else if(style==='galaxy'){ g.beginPath();for(var q4=0;q4<10;q4++){var qa4=q4*Math.PI/5-Math.PI/2,qr4=q4%2?8:19;
+                g[q4?'lineTo':'moveTo'](wx+Math.cos(qa4)*qr4,wy+Math.sin(qa4)*qr4);}g.closePath();g.fill(); }
+              else if(style==='strawberry'){ g.beginPath();g.moveTo(wx,wy+19);g.quadraticCurveTo(wx-20,wy,wx-10,wy-12);
+                g.quadraticCurveTo(wx,wy-18,wx+10,wy-12);g.quadraticCurveTo(wx+20,wy,wx,wy+19);g.fill(); }
+              else if(style==='cabin'){ g.lineWidth=7;g.beginPath();g.moveTo(wx-18,wy+14);g.lineTo(wx,wy-16);g.lineTo(wx+18,wy+14);g.stroke(); }
+              else { g.beginPath(); g.arc(wx,wy,13,0,7); g.fill(); }
+              g.globalAlpha=1; }
             g.fillStyle = whex(wp[2]); g.fillRect(0, 330, 512, 8);
             g.fillStyle = whex(wp[0]); g.fillRect(0, 338, 512, 174);
             g.fillStyle = whex(wp[1]); g.fillRect(0, 488, 512, 24);
@@ -3371,7 +3397,7 @@
         if (o.material && o.material.color && cmap[o.material.color.getHex()] != null)
           o.material = o.material.clone(), o.material.color.setHex(cmap[o.material.color.getHex()]);
       });
-      if (type === 'table') return g; // 桌椅風格只需要改顏色（上面已換材質色），不加多餘模型
+      // 桌椅也套造型（下方 switch 加頂飾/桌邊裝飾，不只改色）
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') { // 地毯：花紋圈＋主題圖案貼在毯面上，不加屋頂
@@ -3383,6 +3409,23 @@
           cone(0.13, 0.1, glowMat(0xffd166), pp[0], 0.07, pp[1], g, 5); });
         if (style === 'xmas') { cone(0.22, 0.1, glowMat(0xffd166), 0, 0.07, 0, g, 5);
           sph(0.09, M(0xc73e2e, 0.8), 0, 0.09, 0, g).scale.y = 0.5; }
+        // 地毯中央造型徽章（每款不同形狀，不是只換圈色）
+        if (style==='popcat'){ sph(0.24,M(0xff5f9e,0.9),0,0.06,0.08,g).scale.set(1.25,0.25,0.95);
+          [-0.3,-0.1,0.1,0.3].forEach(function(dx){sph(0.1,M(0xff5f9e,0.9),dx,0.06,-0.22,g).scale.y=0.25;}); }
+        else if (style==='sakura'){ for(var rp=0;rp<5;rp++){var ra=rp*Math.PI*2/5;
+          sph(0.17,M(0xf9c6d4,0.9),Math.cos(ra)*0.24,0.06,Math.sin(ra)*0.24,g).scale.set(1,0.22,1);}
+          sph(0.1,glowMat(0xffd166),0,0.07,0,g).scale.y=0.3; }
+        else if (style==='strawberry'){ cone(0.28,0.12,M(0xe63946,0.9),0,0.06,0.05,g).rotation.x=Math.PI;
+          sph(0.18,M(0x2a9d5f,0.9),0,0.07,-0.22,g).scale.set(1.4,0.25,0.7); }
+        else if (style==='galaxy'){ cone(0.26,0.12,glowMat(0xffd166),0,0.07,0,g,5);
+          var rr=torus(0.42,0.035,glowMat(0x8b7cf6),0,0.07,0,g); rr.rotation.x=Math.PI/2.4; }
+        else if (style==='blackgold'){ box(0.55,0.05,0.16,glowMat(0xd9a441),0,0.06,0.18,g,false);
+          [-0.22,0,0.22].forEach(function(dx){cone(0.13,0.28,glowMat(0xd9a441),dx,0.08,-0.05,g,4);}); }
+        else if (style==='cabin'){ cone(0.24,0.14,glowMat(0xff8a3c),0,0.07,0,g);
+          cone(0.14,0.12,glowMat(0xffd166),0,0.08,0.04,g);
+          box(0.6,0.05,0.12,M(0x6e4a32,0.9),0,0.05,0.3,g,false); }
+        else if (style==='mint'){ [-0.25,0,0.25].forEach(function(dx,i){
+          sph(0.16,M(i%2?0x8fd8c0:0x2a9d8f,0.9),dx,0.06,(i%2?-0.15:0.12),g).scale.set(1.5,0.22,0.7); }); }
         return g;
       }
       switch (style) {
@@ -3454,8 +3497,42 @@
           box(W + 0.06, 0.09, 0.05, M(0xc73e2e, 0.75), 0, 0.07, hd + 0.03, g, false); // 紅金底座邊
           box(W + 0.06, 0.03, 0.055, glowMat(0xffd166), 0, 0.13, hd + 0.03, g, false);
           break;
-        default: { // B/F/G/I/J/L 通用主題裝飾：頂棚＋垂弧燈串＋正面徽章＋底座邊
-          box(W + 0.18, 0.12, D + 0.14, M(main, 0.7), 0, H + 0.08, 0, g);
+        default: { // B/F/G/I/J/L 每款專屬屋頂造型（照候選圖，不是只換色）
+          if (style==='popcat'){ // 貓耳屋頂＋粉白扇貝遮棚
+            box(W+0.18,0.12,D+0.14,M(main,0.7),0,H+0.08,0,g);
+            [-hw+0.18,hw-0.18].forEach(function(x){ cone(0.22,0.42,M(0xf78fb0,0.7),x,H+0.34,0,g,4);
+              cone(0.12,0.26,M(0xffe3ee,0.8),x,H+0.32,0.1,g,4); });
+            for(var sc=0;sc<8;sc++) sph(0.11,M(sc%2?0xffffff:0xff5f9e,0.8),-hw+(sc+0.5)*W/8,H-0.02,hd+0.08,g).scale.y=0.7;
+          } else if (style==='sakura'){ // 櫻花樹冠屋頂＋枝幹＋花瓣垂簾
+            var br=cyl(0.06,0.09,1.1,M(0x6e4a32,0.85),-hw+0.1,H+0.25,-0.1,g); br.rotation.z=0.5;
+            [[-0.5,0.42,0.42],[0,0.58,0.55],[0.5,0.42,0.42],[-0.25,0.3,0.34],[0.28,0.32,0.36]].forEach(function(pp){
+              sph(pp[2],M(0xf9c6d4,0.95),pp[0]*(W*0.62),H+pp[1],0,g).scale.y=0.72; });
+            for(var pt=0;pt<9;pt++) sph(0.07,M(pt%2?0xfff0f5:0xef6f9c,0.9),-hw+pt*W/8,H-0.12-(pt%3)*0.09,hd+0.07,g).scale.set(1,1.25,0.4);
+          } else if (style==='blackgold'){ // 皇冠屋頂＋金柱
+            box(W+0.2,0.16,D+0.16,M(0x111111,0.45,0.4),0,H+0.08,0,g);
+            for(var cr=0;cr<5;cr++) cone(0.15,0.44,glowMat(0xd9a441),-hw+cr*W/4,H+0.36,0,g,4);
+            box(W+0.1,0.09,0.08,glowMat(0xd9a441),0,H+0.18,hd+0.06,g,false);
+            [-hw-0.02,hw+0.02].forEach(function(x){ cyl(0.07,0.07,H,M(0xd9a441,0.4,0.65),x,H/2,hd+0.02,g);
+              sph(0.11,glowMat(0xd9a441),x,H+0.02,hd+0.02,g); });
+          } else if (style==='galaxy'){ // 星球圓頂＋星環＋月亮
+            sph(Math.min(hw,0.85),M(0x2b2350,0.55),0,H+0.12,0,g).scale.y=0.62;
+            var sring=torus(hw+0.22,0.045,glowMat(0x8b7cf6),0,H+0.18,0,g); sring.rotation.x=Math.PI/2.25;
+            cone(0.16,0.26,glowMat(0xffd166),hw+0.08,H+0.42,0,g,5);
+            sph(0.15,M(0xf7ead2,0.8),-hw-0.05,H+0.4,0,g); sph(0.13,M(0x2b2350,0.8),-hw+0.03,H+0.44,0.07,g);
+          } else if (style==='strawberry'){ // 奶油滴落屋頂＋大草莓頂飾
+            box(W+0.18,0.14,D+0.14,M(0xfff7ec,0.85),0,H+0.1,0,g);
+            for(var dr=0;dr<9;dr++) sph(0.09,M(0xfff7ec,0.85),-hw+dr*W/8,H-0.02-(dr%3)*0.07,hd+0.07,g).scale.y=1.35;
+            cone(0.3,0.52,M(0xe63946,0.6),0,H+0.42,0,g).rotation.x=Math.PI;
+            sph(0.2,M(0x2a9d5f,0.8),0,H+0.68,0,g).scale.set(1.35,0.45,1);
+          } else if (style==='cabin'){ // 原木斜屋頂＋煙囪＋木柱
+            var roofL=box(W*0.72,0.13,D+0.3,M(0x472512,0.85),-W*0.26,H+0.28,0,g); roofL.rotation.z=0.52;
+            var roofR=box(W*0.72,0.13,D+0.3,M(0x5c3a22,0.85),W*0.26,H+0.28,0,g); roofR.rotation.z=-0.52;
+            box(0.3,0.62,0.3,M(0x8a5a4a,0.9),hw-0.25,H+0.55,-0.15,g);
+            sph(0.13,M(0xffffff,0.95),hw-0.25,H+0.95,-0.15,g); sph(0.1,M(0xffffff,0.95),hw-0.16,H+1.12,-0.15,g);
+            [-hw-0.02,hw+0.02].forEach(function(x){ cyl(0.085,0.085,H,M(0x6e4a32,0.9),x,H/2,hd+0.02,g); });
+          } else {
+            box(W + 0.18, 0.12, D + 0.14, M(main, 0.7), 0, H + 0.08, 0, g);
+          }
           box(W + 0.18, 0.04, D + 0.14, style==='galaxy'||style==='blackgold' ? glowMat(accent) : M(accent,0.7), 0, H + 0.16, 0, g, false);
           for (var gi2 = 0; gi2 <= 8; gi2++) {
             var gx3 = -hw + gi2 * W / 8, gy3 = H - 0.08 - Math.sin(gi2 / 8 * Math.PI) * 0.14;
