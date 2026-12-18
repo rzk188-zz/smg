@@ -415,52 +415,58 @@ function styleOverlaySvg(style, t){
       default: { const p=STYLE_PAL[style]; return p?ring(p[2])+star(60,52,12,p[2]):""; }
     }
   }
+  if(t==="table") return ""; // 桌椅只換色，不加造型 overlay
+  const awn=(c1,c2,y=8)=>Array.from({length:9},(_,i)=>`<path d="M${6+i*12} ${y} h12 v13 a6 6 0 0 1 -12 0Z" fill="${i%2?c2:c1}"/>`).join("");
+  const flower=(x,y,r,c)=>[0,1,2,3,4].map(i=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${x+Math.cos(a)*r*.62}" cy="${y+Math.sin(a)*r*.62}" r="${r*.58}" fill="${c}"/>`;}).join("")+`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="#ffd166"/>`;
+  const snow=(x,y,r)=>[0,60,120].map(a=>`<path d="M${x-r} ${y} H${x+r}" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(${a} ${x} ${y})"/>`).join("");
+  const berry=(x,y,r)=>`<path d="M${x} ${y+r} C${x-r} ${y+r*.35} ${x-r*.75} ${y-r*.75} ${x} ${y-r*.55} C${x+r*.75} ${y-r*.75} ${x+r} ${y+r*.35} ${x} ${y+r}Z" fill="#e63946"/><path d="M${x-r*.75} ${y-r*.55} q${r*.75} ${-r*.55} ${r*1.5} 0 q${-r*.4} ${r*.45} ${-r*.75} ${r*.15} q${-r*.35} ${r*.3} ${-r*.75} ${-r*.15}Z" fill="#2a9d5f"/><circle cx="${x-r*.3}" cy="${y}" r="1.8" fill="#ffe9a8"/><circle cx="${x+r*.3}" cy="${y+r*.3}" r="1.8" fill="#ffe9a8"/>`;
+  const crownSvg=(x,y,r)=>`<path d="M${x-r} ${y+r*.55} L${x-r*.75} ${y-r*.55} L${x-r*.25} ${y+r*.05} L${x} ${y-r*.8} L${x+r*.25} ${y+r*.05} L${x+r*.75} ${y-r*.55} L${x+r} ${y+r*.55}Z" fill="#d9a441"/><rect x="${x-r}" y="${y+r*.55}" width="${r*2}" height="${r*.28}" fill="#d9a441"/>`;
   switch(style){
-    case "japanese": case "popjapan": return `<rect x="6" y="1" width="108" height="7" rx="3" fill="#c73e2e"/><rect x="15" y="11" width="90" height="5" rx="2" fill="#a93226"/>
-      <rect x="17" y="1" width="7" height="38" fill="#c73e2e"/><rect x="96" y="1" width="7" height="38" fill="#c73e2e"/>
-      ${[30,47,64,81].map(x=>`<rect x="${x}" y="16" width="13" height="13" fill="#35507a"/><circle cx="${x+6.5}" cy="22.5" r="3.4" fill="#fff"/>`).join("")}
-      <circle cx="110" cy="34" r="7" fill="#f6c453"/><rect x="104" y="25" width="12" height="4" fill="#6e3b22"/>`;
-    case "mint": return `<path d="M13 90 V40 Q13 4 60 4 Q107 4 107 40 V90" fill="none" stroke="#8fd8c0" stroke-width="7"/>
-      ${[24,42,60,78,96].map(x=>`<path d="M${x} 16 q7-9 14-7 q-2 8-9 10 q-5 1-5-3Z" fill="#2a9d8f"/>`).join("")}`;
-    case "popretro": return `<ellipse cx="60" cy="11" rx="31" ry="10" fill="#fff" stroke="#ff4d8d" stroke-width="4"/>
-      <text x="60" y="15.5" font-size="11" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>
-      ${Array.from({length:10},(_,i)=>`<rect x="${6+i*11}" y="86" width="11" height="9" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}`+star(104,30,8,"#ffd166");
-    case "tech": case "poptech": return `<polygon points="10,90 10,22 30,6 110,6 110,90" fill="none" stroke="#22d3ee" stroke-width="4"/>
-      <path d="M10 70 H110M10 30 L34 14" stroke="#22d3ee" stroke-width="3" opacity=".8"/>
-      <rect x="72" y="14" width="30" height="20" rx="3" fill="rgba(34,211,238,.28)" stroke="#22d3ee" stroke-width="2"/>
-      <path d="M77 27 l7-7 6 5 8-8" stroke="#a5f3fc" stroke-width="2.5" fill="none"/><circle cx="18" cy="82" r="4" fill="#22d3ee"/>`;
-    case "xmas": { // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（E 聖誕紅綠花圈：紅綠金）
-      const cane = x=>Array.from({length:9},(_,i)=>`<rect x="${x}" y="${14+i*8}" width="8" height="8" fill="${i%2?"#ffffff":"#c73e2e"}"/>`).join("");
-      const swag = Array.from({length:11},(_,i)=>{const x=14+i*9.2, y=17+Math.sin(i/10*Math.PI)*7;
-        return `<circle cx="${x}" cy="${y}" r="4.6" fill="#2e6b43"/>`+(i%2?`<circle cx="${x}" cy="${y+1}" r="2.2" fill="${i%4===1?"#e85d75":"#ffd166"}"/>`:"");}).join("");
-      const wreath = `<circle cx="60" cy="68" r="12" fill="none" stroke="#2e6b43" stroke-width="7"/>
-        ${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${60+Math.cos(a)*12}" cy="${68+Math.sin(a)*12}" r="2.4" fill="${i%2?"#ffd166":"#e85d75"}"/>`;}).join("")}
-        <path d="M60 79 l-7-5 v10 Z M60 79 l7-5 v10 Z" fill="#c73e2e"/><circle cx="60" cy="79" r="3" fill="#ffd166"/>`;
-      return cane(4)+cane(108)+swag+wreath+
-        `<rect x="2" y="2" width="116" height="13" rx="6.5" fill="#ffffff"/>
-         ${[14,34,54,74,94].map(x=>`<circle cx="${x}" cy="14" r="6" fill="#ffffff"/>`).join("")}`+
-        star(60,7,7,"#ffd166")+
-        `<rect x="34" y="86" width="52" height="8" rx="4" fill="#c73e2e"/><rect x="34" y="86" width="52" height="2.5" fill="#ffd166"/>`;
-    }
-    default: { const p = STYLE_PAL[style]; if(!p) return "";
-      const garland = Array.from({length:9},(_,i)=>{const x=16+i*11, y=12+Math.sin(i/8*Math.PI)*6;
-        return `<circle cx="${x}" cy="${y}" r="4.4" fill="${i%2?p[3]:p[2]}" stroke="${p[1]}" stroke-width="1"/>`;}).join("");
-      const badge = style==="popcat" ? paw(60,74,"#ff5f9e")
-        : style==="sakura" ? [0,1,2,3,4].map(i=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${60+Math.cos(a)*8}" cy="${72+Math.sin(a)*8}" r="6" fill="#f9c6d4" stroke="#ef6f9c"/>`;}).join("")+`<circle cx="60" cy="72" r="3.4" fill="#ffd166"/>`
-        : style==="strawberry" ? `<path d="M60 84 C46 74 48 60 60 60 C72 60 74 74 60 84Z" fill="#e63946"/><path d="M48 62 q12-8 24 0 q-6 5-12 2 q-6 3-12-2Z" fill="#2a9d5f"/>`
-        : style==="galaxy" ? star(60,72,12,"#ffd166")+`<path d="M88 22 a10 10 0 1 0 8 16 a12 12 0 1 1-8-16Z" fill="#f7ead2"/>`
-        : style==="blackgold" ? `<path d="M44 76 L50 60 L60 70 L70 60 L76 76Z" fill="#d9a441"/><rect x="44" y="76" width="32" height="5" fill="#d9a441"/>`
-        : style==="cabin" ? `<path d="M60 58 q12 14 4 24 q-4 5-9 1 q-10-7 5-25Z" fill="#ff8a3c"/><path d="M60 70 q6 7 1 13 q-6 2-7-5 q0-5 6-8Z" fill="#ffd166"/>`
-        : star(60,72,11,p[2]);
-      const roof = style==="popcat" ? `<path d="M22 14 L30 0 L44 12 M76 12 L90 0 L98 14" fill="#f78fb0" stroke="#d94f7a" stroke-width="3"/><rect x="4" y="10" width="112" height="9" rx="4.5" fill="#f78fb0"/>${[0,1,2,3,4,5,6,7].map(i=>`<circle cx="${12+i*14}" cy="20" r="7" fill="${i%2?"#fff":"#ff5f9e"}"/>`).join("")}`
-        : style==="sakura" ? `<path d="M18 22 Q30 4 52 10 M102 22 Q90 2 66 9" stroke="#6e4a32" stroke-width="5" fill="none"/>${[[26,14,17],[48,8,20],[74,8,20],[96,15,16],[60,16,18]].map(c=>`<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="#f9c6d4" opacity=".92"/>`).join("")}`
-        : style==="blackgold" ? `<path d="M14 20 L24 2 L42 14 L60 0 L78 14 L96 2 L106 20Z" fill="#d9a441" stroke="#111" stroke-width="2"/><rect x="8" y="20" width="104" height="7" fill="#111"/>`
-        : style==="galaxy" ? `<path d="M18 24 A44 30 0 0 1 102 24Z" fill="#2b2350"/><ellipse cx="60" cy="24" rx="56" ry="10" fill="none" stroke="#8b7cf6" stroke-width="4" transform="rotate(-8 60 24)"/>`+star(102,8,8,"#ffd166")
-        : style==="strawberry" ? `<rect x="4" y="4" width="112" height="13" rx="6" fill="#fff7ec"/>${[14,30,46,62,78,94,108].map((x,i)=>`<path d="M${x-7} 15 h14 v${7+(i%3)*5} a7 7 0 0 1 -14 0Z" fill="#fff7ec"/>`).join("")}<path d="M60 16 C48 8 50 -2 60 -2 C70 -2 72 8 60 16Z" fill="#e63946"/>`
-        : style==="cabin" ? `<path d="M2 24 L60 0 L118 24 L106 24 L60 7 L14 24Z" fill="#472512"/><rect x="90" y="2" width="13" height="20" fill="#8a5a4a"/><circle cx="97" cy="0" r="6" fill="#fff" opacity=".9"/>`
-        : `<rect x="4" y="2" width="112" height="10" rx="5" fill="${p[0]}" stroke="${p[1]}" stroke-width="2"/>`;
-      return roof+garland+badge+
-        `<rect x="10" y="86" width="100" height="7" rx="3.5" fill="${p[1]}"/><rect x="10" y="86" width="100" height="2.4" fill="${p[2]}"/>`; }
+    case "japanese": case "popjapan": return `<path d="M2 18 L60 0 L118 18 L106 18 L60 6 L14 18Z" fill="#6e4a32"/><rect x="56" y="0" width="8" height="8" fill="#54381f"/>
+      ${[18,46,74].map((x,i)=>`<rect x="${x}" y="20" width="26" height="20" fill="#f3e2c7" stroke="#c9b48f"/>`+(i===1?flower(59,30,7,"#e8a2b4"):"")).join("")}
+      <rect x="8" y="18" width="7" height="70" fill="#6e4a32"/><rect x="105" y="18" width="7" height="70" fill="#6e4a32"/>
+      <ellipse cx="112" cy="48" rx="9" ry="14" fill="#ffc98a"/><path d="M104 42 h16M103 48 h18M104 54 h16" stroke="#c98d5a" stroke-width="2"/><rect x="105" y="32" width="14" height="4" fill="#54381f"/>`+flower(60,76,8,"#c98d5a");
+    case "mint": return `<rect x="4" y="2" width="112" height="13" rx="6" fill="#8fd8c0"/>`+awn("#8fd8c0","#fff",14)+
+      `<rect x="34" y="62" width="52" height="26" rx="4" fill="#f4fff9" stroke="#8fd8c0" stroke-width="3"/>
+       <path d="M60 82 C50 74 52 64 60 60 C68 64 70 74 60 82Z M60 82 C48 82 42 74 44 66 C54 66 60 72 60 82Z M60 82 C72 82 78 74 76 66 C66 66 60 72 60 82Z" fill="#4aa98a"/>`;
+    case "popretro": return `<rect x="2" y="0" width="116" height="10" fill="#fff"/>${Array.from({length:9},(_,i)=>`<rect x="${2+i*13}" y="0" width="13" height="10" fill="${i%2?"#fff":"#3a6ea5"}"/>`).join("")}`+awn("#3a6ea5","#fff",10)+
+      `<circle cx="28" cy="80" r="14" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="92" cy="80" r="14" fill="none" stroke="#2b2b2b" stroke-width="5"/>
+       <path d="M28 67 v26M15 80 h26M19 71 l18 18M37 71 L19 89M92 67 v26M79 80 h26M83 71 l18 18M101 71 L83 89" stroke="#e8edf2" stroke-width="2.5"/>
+       <circle cx="60" cy="66" r="14" fill="#24476e" stroke="#fff" stroke-width="3"/>`+star(60,66,9,"#fff")+
+      Array.from({length:9},(_,i)=>`<rect x="${10+i*11}" y="88" width="11" height="8" fill="${i%2?"#fff":"#3a6ea5"}"/>`).join("");
+    case "tech": case "poptech": { const sil=style==="poptech"?"#d7dde3":"#8a97a5";
+      return `<path d="M8 22 L24 6 H96 L112 22 V88 H8Z" fill="none" stroke="${sil}" stroke-width="8"/>
+      <path d="M24 14 H96M14 82 H106" stroke="#22a7ee" stroke-width="4"/><path d="M14 30 V76M106 30 V76" stroke="#22a7ee" stroke-width="3"/>
+      <circle cx="60" cy="72" r="12" fill="#2b3442" stroke="#22a7ee" stroke-width="4"/><circle cx="60" cy="72" r="4" fill="#22a7ee"/>
+      <path d="M18 84 L42 70M102 84 L78 70" stroke="#22a7ee" stroke-width="3.5"/>`; }
+    case "xmas": return awn("#c1272d","#fff",10)+
+      Array.from({length:11},(_,i)=>{const x=12+i*9.6,y=7+Math.sin(i/10*Math.PI)*4;return `<circle cx="${x}" cy="${y}" r="6" fill="${i%2?"#35965e":"#2e6b43"}"/>`+(i%3===0?`<circle cx="${x}" cy="${y-2}" r="2.6" fill="#e63946"/>`:"");}).join("")+
+      [24,60,96].map(x=>`<path d="M${x} 8 l-9-6 v12 Z M${x} 8 l9-6 v12 Z" fill="#c1272d"/><circle cx="${x}" cy="8" r="3.4" fill="#ffd166"/>`).join("")+
+      snow(24,38,8)+snow(96,38,8)+snow(60,72,11)+snow(28,72,7)+snow(92,72,7)+
+      Array.from({length:11},(_,i)=>`<circle cx="${12+i*9.6}" cy="90" r="5.5" fill="${i%2?"#35965e":"#2e6b43"}"/>`).join("");
+    case "popcat": return `<path d="M20 16 L28 0 L44 12 M76 12 L92 0 L100 16" fill="#f78fb0" stroke="#d94f7a" stroke-width="3"/><rect x="4" y="12" width="112" height="12" rx="6" fill="#f78fb0"/>`+
+      paw(60,15,"#ffa8c5")+awn("#ffa8c5","#fff",23)+paw(60,74,"#ffe3ee");
+    case "sakura": return `<rect x="4" y="4" width="112" height="13" rx="6" fill="#fff0f5" stroke="#f9c6d4" stroke-width="3"/>`+
+      [14,30,46,62,78,94,108].map((x,i)=>flower(x,22+(i%2)*5,8,i%2?"#f9c6d4":"#f7a8bf")).join("")+
+      `<path d="M34 84 Q52 66 86 62" stroke="#8a5a44" stroke-width="3.5" fill="none"/>`+flower(44,76,8,"#f7a8bf")+flower(64,69,9,"#f9c6d4")+flower(84,63,7,"#f7a8bf");
+    case "blackgold": return `<path d="M8 24 V10 Q60 -8 112 10 V24Z" fill="#171717" stroke="#d9a441" stroke-width="3"/>`+crownSvg(60,12,15)+
+      `<rect x="8" y="24" width="104" height="4" fill="#d9a441"/><rect x="10" y="28" width="6" height="58" fill="#d9a441"/><rect x="104" y="28" width="6" height="58" fill="#d9a441"/>
+       <rect x="6" y="84" width="108" height="10" fill="#2b2b2b"/><rect x="6" y="84" width="108" height="3" fill="#d9a441"/>`+crownSvg(60,70,13);
+    case "galaxy": return `<path d="M10 28 A52 34 0 0 1 110 28Z" fill="#2b2350" stroke="#d9a441" stroke-width="3"/>`+
+      [[28,16],[48,9],[76,11],[96,20],[62,20]].map(p=>star(p[0],p[1],5,"#ffd166")).join("")+
+      `<path d="M38 24 a9 9 0 1 0 7 13 a11 11 0 1 1-7-13Z" fill="#ffd166"/>
+       <path d="M60 58 a13 13 0 1 0 10 19 a16 16 0 1 1-10-19Z" fill="#ffd166"/>`+star(34,68,7,"#ffd166")+star(90,70,7,"#ffd166");
+    case "strawberry": return awn("#f78fb0","#fff",12)+`<rect x="4" y="2" width="112" height="12" rx="6" fill="#fff7ec"/>`+
+      [16,36,56,76,96].map((x,i)=>`<path d="M${x-7} 12 h14 v${8+(i%3)*5} a7 7 0 0 1 -14 0Z" fill="#fff7ec"/>`).join("")+
+      berry(60,8,15)+berry(30,72,13)+berry(60,74,15)+berry(90,72,13);
+    case "cabin": return `<rect x="2" y="4" width="116" height="15" fill="#472512"/><rect x="2" y="17" width="116" height="5" fill="#6e4a32"/>
+      <path d="M4 12 Q22 0 42 8" stroke="#2e6b43" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <rect x="6" y="20" width="8" height="68" fill="#54381f"/><rect x="106" y="20" width="8" height="68" fill="#54381f"/>
+      <circle cx="94" cy="38" r="6" fill="#ffc98a"/><path d="M94 22 v10" stroke="#2b2b2b" stroke-width="2.5"/>
+      <rect x="2" y="52" width="16" height="22" fill="#2b2b2b"/><circle cx="10" cy="63" r="5" fill="#ffc98a"/>
+      <rect x="34" y="58" width="52" height="34" fill="#8a7a68"/><rect x="42" y="64" width="36" height="26" fill="#2b1a10"/>
+      <path d="M60 66 q13 13 5 23 q-5 5-10 0 q-8-9 5-23Z" fill="#ff8a3c"/><path d="M60 76 q7 7 2 13 q-6 2-7-5 q0-5 5-8Z" fill="#ffd166"/>`;
+    default: return "";
   }
 }
 
@@ -582,7 +588,7 @@ function furnSvg(t, style, variant){
   const [main,dark,accent,light] = STYLE_PAL[style];
   const map = { "#b07a45":main, "#8a5a2e":dark, "#c98d5a":main, "#e8b07d":light, "#a96f3f":dark,
     "#f78fb0":accent, "#dfeef5":light, "#8fc7dd":accent, "#bfe3f2":light, "#f9c6d4":light,
-    "#fdeef2":light, "#d98a5a":main, "#b96f3f":dark, "#a8ccd8":dark, "#e8f4f8":light, "#fff3dd":light };
+    "#fdeef2":light, "#fff3dd":light, "#8fc7dd":main, "#6ea8bd":dark, "#f9a8c0":accent, "#d98aa5":dark, "#d98a5a":main, "#b96f3f":dark, "#a8ccd8":dark, "#e8f4f8":light, "#fff3dd":light };
   for(const k in map) svg = svg.split(k).join(map[k]);
   return svg.replace("</svg>", styleOverlaySvg(style,t)+"</svg>");
 }

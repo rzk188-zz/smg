@@ -3393,12 +3393,17 @@
       [0x8a5a2e, 0xa96f3f, 0xb96f3f, 0x7fa8ba, 0xa8ccd8].forEach(function (c) { cmap[c] = dark; });
       [0xf0708d,0xc94f6d,0x8fc7dd,0xa81c24,0xb01e28,0xc1272d,0xd94f6d,0xe85d75].forEach(function(c){cmap[c]=accent;}); cmap[0xd9a441]=accent; cmap[0x35965e]=accent;
       [0xe8b07d, 0xd9b98c, 0xdfeef5, 0xbfe3f2, 0xe8f4f8, 0xf9c6d4, 0xfdeef2, 0xf5efe2, 0xfff7ec, 0xfff3d6].forEach(function (c) { cmap[c] = light; });
+      var exact = {popcat:[0xf78fb0,0xffffff,0xd94f7a],popretro:[0x24476e,0xc8ccd2,0xffffff],popjapan:[0x9a5a34,0x6e3b22,0xf3e2c7],xmas:[0xa81c24,0x2e6b43,0xd9a441],sakura:[0xfff0f5,0xf9c6d4,0xef6f9c],blackgold:[0x171717,0xd9a441,0xd9a441],mint:[0x8fd8c0,0x4aa98a,0xffffff],galaxy:[0x241a52,0xd9a441,0xffd166],strawberry:[0xf78fb0,0xffffff,0xfff7ec],poptech:[0xc8ccd2,0x8a97a5,0x22a7ee],cabin:[0x5c3a22,0x472512,0xff8a3c],japanese:[0x9a5a34,0x6e3b22,0xf3e2c7],tech:[0x8a97a5,0x2b3442,0x22d3ee]}[style];
+      if (exact) { cmap[0xa81c24]=exact[0]; cmap[0x7d1219]=exact[0]; cmap[0xd9a441]=exact[1]; cmap[0xf0c46a]=exact[2]; }
+      cmap[0x8a6844]=main; cmap[0xf5efe2]=light; cmap[0x54381f]=dark;
+      if (type === 'popcorn') g.children.forEach(function(o){ if(o.isMesh && o.position.y>2.32) o.visible=false; }); // 移除A圓頂/遮棚，換該款屋頂
       g.traverse(function (o) {
         if (o.material && o.material.color && cmap[o.material.color.getHex()] != null)
           o.material = o.material.clone(), o.material.color.setHex(cmap[o.material.color.getHex()]);
       });
       // 桌椅也套造型（下方 switch 加頂飾/桌邊裝飾，不只改色）
-      var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = dim[1], D = dim[2], hw = W / 2, hd = D / 2;
+      var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = type==='popcorn' ? 2.34 : dim[1], D = dim[2], hw = W / 2, hd = D / 2;
+      if (type === 'table') return g; // 桌椅只換色，不加屋頂/裝飾模型（使用者定版）
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') { // 地毯：花紋圈＋主題圖案貼在毯面上，不加屋頂
         var ringCols = { popcat:0xff5f9e, popretro:0x3a6ea5, popjapan:0xc73e2e, xmas:0x2e6b43, sakura:0xef6f9c, blackgold:0xd9a441, mint:0x4aa98a, galaxy:0x8b7cf6, strawberry:0xe63946, poptech:0x22a7ee, cabin:0xff8a3c, japanese:0xc73e2e, tech:0x22d3ee };
@@ -3428,140 +3433,171 @@
           sph(0.16,M(i%2?0x8fd8c0:0x2a9d8f,0.9),dx,0.06,(i%2?-0.15:0.12),g).scale.set(1.5,0.22,0.7); }); }
         return g;
       }
+      // ── 照候選圖逐款造型 helpers ──
+      var awning = function(c1,c2,y){ y=y||H+0.02; var n=Math.max(6,Math.round(W/0.22));
+        for(var i=0;i<n;i++){var x=-hw+(i+.5)*W/n,cc=i%2?c2:c1;
+          var f=box(W/n-0.012,0.24,0.035,M(cc,0.75),x,y,hd+0.07,g,false); f.rotation.x=0.16;
+          sph(W/n*0.48,M(cc,0.75),x,y-0.13,hd+0.09,g).scale.set(1,0.55,0.35);}
+        [-hw-0.04,hw+0.04].forEach(function(x){var m=Math.max(4,Math.round(D/0.22));
+          for(var j=0;j<m;j++){var z=-hd+(j+.5)*D/m,cc2=j%2?c1:c2;
+            var f2=box(0.035,0.24,D/m-0.012,M(cc2,0.75),x,y,z,g,false); f2.rotation.z=x<0?-0.16:0.16;
+            sph(D/m*0.48,M(cc2,0.75),x*1.01,y-0.13,z,g).scale.set(0.35,0.55,1);}}); };
+      var paw = function(x,y,z,sc,c,outline){ if(outline){sph(0.17*sc,M(outline,0.7),x,y,z-0.015,g).scale.set(1.25,0.95,0.32);
+          [-0.2,-0.07,0.07,0.2].forEach(function(dx){sph(0.075*sc,M(outline,0.7),x+dx*sc,y+0.2*sc,z-0.015,g).scale.z=0.32;});}
+        sph(0.15*sc,M(c,0.7),x,y,z,g).scale.set(1.25,0.95,0.35);
+        [-0.2,-0.07,0.07,0.2].forEach(function(dx){sph(0.062*sc,M(c,0.7),x+dx*sc,y+0.2*sc,z,g).scale.z=0.35;}); };
+      var flower5 = function(x,y,z,sc,c){ for(var i=0;i<5;i++){var a=i*Math.PI*2/5-Math.PI/2;
+          sph(0.07*sc,M(c,0.85),x+Math.cos(a)*0.09*sc,y+Math.sin(a)*0.09*sc,z,g).scale.set(1,1,0.35);}
+        sph(0.035*sc,glowMat(0xffd166),x,y,z+0.02,g); };
+      var snowflake = function(x,y,z,sc){ for(var i=0;i<3;i++){var b=box(0.3*sc,0.035*sc,0.025,M(0xffffff,0.8),x,y,z,g,false); b.rotation.z=i*Math.PI/3;}
+        sph(0.04*sc,M(0xffffff,0.8),x,y,z+0.01,g).scale.z=0.4; };
+      var crown = function(x,y,z,sc){ box(0.42*sc,0.09*sc,0.04,glowMat(0xd9a441),x,y-0.14*sc,z,g,false);
+        [-0.17,0,0.17].forEach(function(dx,i){cone(0.09*sc,(i===1?0.34:0.26)*sc,glowMat(0xd9a441),x+dx*sc,y+0.02*sc,z,g,4);});
+        [-0.17,0,0.17].forEach(function(dx){sph(0.035*sc,glowMat(0xffe9a8),x+dx*sc,y+0.2*sc,z+0.02,g);}); };
+      var berry = function(x,y,z,sc){ var b=cone(0.17*sc,0.34*sc,M(0xe63946,0.55),x,y,z,g); b.rotation.x=Math.PI; b.scale.z=0.75;
+        sph(0.13*sc,M(0x2a9d5f,0.8),x,y+0.18*sc,z,g).scale.set(1.35,0.42,0.7);
+        cyl(0.018*sc,0.025*sc,0.14*sc,M(0x2a9d5f,0.8),x+0.03*sc,y+0.28*sc,z,g,8).rotation.z=-0.35;
+        [[-0.07,0.05],[0.06,0.02],[-0.03,-0.08],[0.08,-0.07]].forEach(function(q){sph(0.018*sc,M(0xffe9a8,0.7),x+q[0]*sc,y+q[1]*sc,z+0.11*sc,g);}); };
+      var leafEmblem = function(x,y,z,sc){ sph(0.16*sc,M(0x2a9d8f,0.85),x,y,z,g).scale.set(0.55,1.25,0.3);
+        var l=sph(0.13*sc,M(0x4aa98a,0.85),x-0.14*sc,y-0.05*sc,z,g); l.scale.set(0.5,1.15,0.3); l.rotation.z=0.65;
+        var r=sph(0.13*sc,M(0x4aa98a,0.85),x+0.14*sc,y-0.05*sc,z,g); r.scale.set(0.5,1.15,0.3); r.rotation.z=-0.65; };
       switch (style) {
-        case 'japanese': case 'popjapan': // 日式和風／D 日式木質暖簾：鳥居頂＋暖簾＋燈籠
-          box(W + 0.35, 0.13, 0.16, M(0xc73e2e, 0.65), 0, H + 0.34, hd - 0.05, g);
-          box(W - 0.1, 0.09, 0.13, M(0xa93226, 0.65), 0, H + 0.16, hd - 0.05, g);
-          [-hw + 0.08, hw - 0.08].forEach(function (x) { cyl(0.055, 0.055, 0.62, M(0xc73e2e, 0.65), x, H + 0.02, hd - 0.05, g); });
-          for (var i = 0; i < 4; i++) {
-            var nx = -hw + (i + 0.5) * W / 4;
-            box(W / 4 - 0.05, 0.3, 0.035, M(0x35507a, 0.9), nx, H - 0.14, hd + 0.03, g, false);
-            cyl(0.07, 0.07, 0.03, M(0xffffff, 0.8), nx, H - 0.14, hd + 0.055, g).rotation.x = Math.PI / 2;
-          }
-          sph(0.13, glowMat(0xf6c453), hw + 0.12, H - 0.18, hd, g);
-          box(0.16, 0.05, 0.16, M(dark), hw + 0.12, H - 0.03, hd, g);
-          break;
-        case 'mint': // H 薄荷綠清新：拱門框＋葉飾
-          var arch = torus(hw + 0.06, 0.055, M(0x8fd8c0, 0.7), 0, H - hw + 0.28, hd - 0.02, g, Math.PI);
-          [-hw - 0.06, hw + 0.06].forEach(function (x) {
-            cyl(0.045, 0.045, Math.max(0.3, H - hw + 0.28), M(0x8fd8c0, 0.7), x, (H - hw + 0.28) / 2, hd - 0.02, g);
-            var leg = cyl(0.035, 0.028, 0.34, M(0x8a6a45, 0.7), x * 0.82, 0.14, hd - 0.08, g);
-            leg.rotation.z = x > 0 ? -0.22 : 0.22;
-          });
-          sph(0.13, M(0x2a9d8f, 0.95), hw - 0.16, H + 0.16, 0, g); sph(0.09, M(0x8fd8c0,0.95), hw-0.3, H+0.24, 0, g);
-          cyl(0.09, 0.07, 0.13, M(0xd98a5a, 0.85), hw - 0.16, H + 0.03, 0, g);
-          break;
-        case 'popretro': // C 復古美式藍白：霓虹 OPEN 橢圓＋棋盤格底座＋星星
-          var neon = torus(0.42, 0.035, glowMat(0xff4d8d), 0, H + 0.3, hd - 0.02, g);
-          neon.scale.set(1.45, 0.62, 1);
-          addSign('OPEN', '', 0.95, 0, H + 0.3, hd + 0.02, g);
-          for (var j = 0; j < 8; j++)
-            box(W / 8 - 0.015, 0.17, 0.04, M(j % 2 ? 0x2b2b2b : 0xffffff, 0.7), -hw + (j + 0.5) * W / 8, 0.1, hd + 0.03, g, false);
-          cone(0.11, 0.16, glowMat(0xffd166), hw + 0.05, H - 0.25, hd, g, 5);
-          break;
-        case 'tech': case 'poptech': // 科技未來／K 銀白藍：切角金屬框＋LED 光條＋全息螢幕
-          var led = glowMat(0x22d3ee);
-          box(W + 0.1, 0.05, 0.05, led, 0, H + 0.1, hd + 0.02, g, false);
-          box(W + 0.1, 0.05, 0.05, led, 0, 0.12, hd + 0.02, g, false);
-          [-hw - 0.03, hw + 0.03].forEach(function (x) {
-            var panel = box(0.07, H, D * 0.8, M(0x2b3442, 0.35, 0.65), x, H / 2, 0, g);
-            box(0.04, H * 0.8, 0.04, led, x, H / 2, hd - 0.02, g, false);
-          });
-          var holo = box(0.72, 0.46, 0.03, new THREE.MeshStandardMaterial({
-            color: 0x22d3ee, transparent: true, opacity: 0.32, emissive: 0x22d3ee, emissiveIntensity: 0.9, depthWrite: false
-          }), hw - 0.42, H + 0.42, hd - 0.12, g, false);
-          holo.rotation.x = -0.18; holo.renderOrder = 7;
-          sph(0.055, led, -hw + 0.16, 0.3, hd + 0.05, g);
-          break;
-        case 'xmas': // 雪屋頂＋花環燈串＋拐杖糖柱＋花環＋金星（E 聖誕紅綠花圈：紅綠金）
-          var snowM = M(0xffffff, 0.95), greenM = M(0x2e6b43, 0.9);
-          box(W + 0.22, 0.14, D + 0.18, snowM, 0, H + 0.1, 0, g); // 雪屋頂
-          for (var s2 = 0; s2 < 7; s2++) // 屋頂前緣雪球垂邊
-            sph(0.09, snowM, -hw + s2 * W / 6, H + 0.03, hd + 0.06, g).scale.y = 0.75;
-          cone(0.14, 0.2, glowMat(0xffd166), 0, H + 0.3, hd - 0.05, g, 5); // 金星
-          for (var gi = 0; gi <= 10; gi++) { // 花環燈串垂弧
-            var gx2 = -hw + gi * W / 10, gy2 = H - 0.12 - Math.sin(gi / 10 * Math.PI) * 0.16;
-            sph(0.07, greenM, gx2, gy2, hd + 0.05, g);
-            if (gi % 2) sph(0.038, glowMat(gi % 4 === 1 ? 0xe85d75 : 0xffd166), gx2, gy2 - 0.03, hd + 0.1, g);
-          }
-          [-hw - 0.02, hw + 0.02].forEach(function (x) { // 拐杖糖柱（紅白相間）
-            for (var ci = 0; ci < 8; ci++)
-              cyl(0.055, 0.055, H / 8, M(ci % 2 ? 0xffffff : 0xc73e2e, 0.6), x, H / 16 + ci * H / 8, hd + 0.02, g);
-          });
-          var wreath = torus(0.21, 0.075, greenM, 0, H * 0.42, hd + 0.06, g); // 正面花環
-          for (var wi = 0; wi < 8; wi++) { var wa = wi * Math.PI / 4;
-            sph(0.04, wi % 2 ? glowMat(0xffd166) : M(0xe85d75, 0.6),
-              Math.cos(wa) * 0.21, H * 0.42 + Math.sin(wa) * 0.21, hd + 0.13, g); }
-          box(0.2, 0.09, 0.05, M(0xc73e2e, 0.7), 0, H * 0.42 - 0.26, hd + 0.08, g, false); // 蝴蝶結
-          sph(0.045, glowMat(0xffd166), 0, H * 0.42 - 0.26, hd + 0.12, g);
-          box(W + 0.06, 0.09, 0.05, M(0xc73e2e, 0.75), 0, 0.07, hd + 0.03, g, false); // 紅金底座邊
-          box(W + 0.06, 0.03, 0.055, glowMat(0xffd166), 0, 0.13, hd + 0.03, g, false);
-          break;
-        default: { // B/F/G/I/J/L 每款專屬屋頂造型（照候選圖，不是只換色）
-          if (style==='popcat'){ // 貓耳屋頂＋粉白扇貝遮棚
-            box(W+0.18,0.12,D+0.14,M(main,0.7),0,H+0.08,0,g);
-            [-hw+0.18,hw-0.18].forEach(function(x){ cone(0.22,0.42,M(0xf78fb0,0.7),x,H+0.34,0,g,4);
-              cone(0.12,0.26,M(0xffe3ee,0.8),x,H+0.32,0.1,g,4); });
-            for(var sc=0;sc<8;sc++) sph(0.11,M(sc%2?0xffffff:0xff5f9e,0.8),-hw+(sc+0.5)*W/8,H-0.02,hd+0.08,g).scale.y=0.7;
-          } else if (style==='sakura'){ // 櫻花樹冠屋頂＋枝幹＋花瓣垂簾
-            var br=cyl(0.06,0.09,1.1,M(0x6e4a32,0.85),-hw+0.1,H+0.25,-0.1,g); br.rotation.z=0.5;
-            [[-0.5,0.42,0.42],[0,0.58,0.55],[0.5,0.42,0.42],[-0.25,0.3,0.34],[0.28,0.32,0.36]].forEach(function(pp){
-              sph(pp[2],M(0xf9c6d4,0.95),pp[0]*(W*0.62),H+pp[1],0,g).scale.y=0.72; });
-            for(var pt=0;pt<9;pt++) sph(0.07,M(pt%2?0xfff0f5:0xef6f9c,0.9),-hw+pt*W/8,H-0.12-(pt%3)*0.09,hd+0.07,g).scale.set(1,1.25,0.4);
-          } else if (style==='blackgold'){ // 皇冠屋頂＋金柱
-            box(W+0.2,0.16,D+0.16,M(0x111111,0.45,0.4),0,H+0.08,0,g);
-            for(var cr=0;cr<5;cr++) cone(0.15,0.44,glowMat(0xd9a441),-hw+cr*W/4,H+0.36,0,g,4);
-            box(W+0.1,0.09,0.08,glowMat(0xd9a441),0,H+0.18,hd+0.06,g,false);
-            [-hw-0.02,hw+0.02].forEach(function(x){ cyl(0.07,0.07,H,M(0xd9a441,0.4,0.65),x,H/2,hd+0.02,g);
-              sph(0.11,glowMat(0xd9a441),x,H+0.02,hd+0.02,g); });
-          } else if (style==='galaxy'){ // 星球圓頂＋星環＋月亮
-            sph(Math.min(hw,0.85),M(0x2b2350,0.55),0,H+0.12,0,g).scale.y=0.62;
-            var sring=torus(hw+0.22,0.045,glowMat(0x8b7cf6),0,H+0.18,0,g); sring.rotation.x=Math.PI/2.25;
-            cone(0.16,0.26,glowMat(0xffd166),hw+0.08,H+0.42,0,g,5);
-            sph(0.15,M(0xf7ead2,0.8),-hw-0.05,H+0.4,0,g); sph(0.13,M(0x2b2350,0.8),-hw+0.03,H+0.44,0.07,g);
-          } else if (style==='strawberry'){ // 奶油滴落屋頂＋大草莓頂飾
-            box(W+0.18,0.14,D+0.14,M(0xfff7ec,0.85),0,H+0.1,0,g);
-            for(var dr=0;dr<9;dr++) sph(0.09,M(0xfff7ec,0.85),-hw+dr*W/8,H-0.02-(dr%3)*0.07,hd+0.07,g).scale.y=1.35;
-            cone(0.3,0.52,M(0xe63946,0.6),0,H+0.42,0,g).rotation.x=Math.PI;
-            sph(0.2,M(0x2a9d5f,0.8),0,H+0.68,0,g).scale.set(1.35,0.45,1);
-          } else if (style==='cabin'){ // 原木斜屋頂＋煙囪＋木柱
-            var roofL=box(W*0.72,0.13,D+0.3,M(0x472512,0.85),-W*0.26,H+0.28,0,g); roofL.rotation.z=0.52;
-            var roofR=box(W*0.72,0.13,D+0.3,M(0x5c3a22,0.85),W*0.26,H+0.28,0,g); roofR.rotation.z=-0.52;
-            box(0.3,0.62,0.3,M(0x8a5a4a,0.9),hw-0.25,H+0.55,-0.15,g);
-            sph(0.13,M(0xffffff,0.95),hw-0.25,H+0.95,-0.15,g); sph(0.1,M(0xffffff,0.95),hw-0.16,H+1.12,-0.15,g);
-            [-hw-0.02,hw+0.02].forEach(function(x){ cyl(0.085,0.085,H,M(0x6e4a32,0.9),x,H/2,hd+0.02,g); });
-          } else {
-            box(W + 0.18, 0.12, D + 0.14, M(main, 0.7), 0, H + 0.08, 0, g);
-          }
-          box(W + 0.18, 0.04, D + 0.14, style==='galaxy'||style==='blackgold' ? glowMat(accent) : M(accent,0.7), 0, H + 0.16, 0, g, false);
-          for (var gi2 = 0; gi2 <= 8; gi2++) {
-            var gx3 = -hw + gi2 * W / 8, gy3 = H - 0.08 - Math.sin(gi2 / 8 * Math.PI) * 0.14;
-            sph(0.055, gi2 % 2 ? glowMat(light) : M(accent, 0.7), gx3, gy3, hd + 0.05, g);
-          }
-          if (style === 'popcat') { // 貓掌徽章
-            sph(0.14, M(0xff5f9e,0.7), 0, H*0.45, hd+0.06, g).scale.set(1.25,0.9,0.45);
-            [-0.17,-0.06,0.06,0.17].forEach(function(dx){ sph(0.055, M(0xff5f9e,0.7), dx, H*0.45+0.17, hd+0.06, g).scale.z=0.45; });
-          } else if (style === 'sakura') {
-            for (var pi=0; pi<5; pi++){ var pa=pi*Math.PI*2/5-Math.PI/2;
-              sph(0.09, M(0xf9c6d4,0.8), Math.cos(pa)*0.13, H*0.45+Math.sin(pa)*0.13, hd+0.06, g).scale.z=0.4; }
-            sph(0.05, glowMat(0xffd166), 0, H*0.45, hd+0.09, g);
-          } else if (style === 'strawberry') {
-            cone(0.16, 0.3, M(0xe63946,0.65), 0, H*0.45, hd+0.06, g).rotation.x = Math.PI;
-            sph(0.11, M(0x2a9d5f,0.8), 0, H*0.45+0.16, hd+0.06, g).scale.set(1.3,0.5,0.45);
-          } else if (style === 'galaxy') {
-            cone(0.15, 0.22, glowMat(0xffd166), 0, H*0.48, hd+0.06, g, 5);
-            torus(0.24, 0.025, glowMat(0x8b7cf6), 0, H*0.48, hd+0.06, g).rotation.x = 1.1;
-          } else if (style === 'blackgold') {
-            cone(0.16, 0.24, glowMat(0xd9a441), 0, H*0.48, hd+0.06, g, 5);
-            box(0.34,0.07,0.05, M(0xd9a441,0.4,0.6), 0, H*0.48-0.2, hd+0.06, g, false);
-          } else if (style === 'cabin') {
-            cone(0.15, 0.34, glowMat(0xff8a3c), 0, H*0.45, hd+0.06, g);
-            cone(0.09, 0.22, glowMat(0xffd166), 0, H*0.42, hd+0.09, g);
-          }
-          box(W + 0.06, 0.09, 0.05, M(dark, 0.75), 0, 0.07, hd + 0.03, g, false);
-          box(W + 0.06, 0.03, 0.055, M(accent,0.7), 0, 0.13, hd + 0.03, g, false);
+        case 'japanese': case 'popjapan': { // D：木造雙斜屋頂＋米色暖簾櫻花紋＋紙燈籠＋木箱櫃
+          var rl=box(W*0.68,0.1,D+0.34,M(0x6e4a32,0.9),-W*0.27,H+0.34,0,g); rl.rotation.z=0.42;
+          var rr2=box(W*0.68,0.1,D+0.34,M(0x7d5638,0.9),W*0.27,H+0.34,0,g); rr2.rotation.z=-0.42;
+          box(0.16,0.12,D+0.38,M(0x54381f,0.9),0,H+0.52,0,g);
+          [-hw+0.06,hw-0.06].forEach(function(x){box(0.11,H*0.55,0.11,M(0x6e4a32,0.9),x,H-0.1,hd+0.02,g);});
+          for(var ni=0;ni<3;ni++){var nx=-hw+(ni+0.5)*W/3;
+            box(W/3-0.04,0.34,0.03,M(0xf3e2c7,0.95),nx,H-0.05,hd+0.06,g,false);
+            if(ni===1) flower5(nx,H-0.05,hd+0.09,0.85,0xe8a2b4);}
+          var lant=cyl(0.16,0.16,0.42,glowMat(0xffc98a),hw+0.24,H-0.22,hd-0.05,g,20); lant.scale.z=0.9;
+          [-0.14,0,0.14].forEach(function(dy){var ring=torus(0.16,0.012,M(0xc98d5a,0.8),hw+0.24,H-0.22+dy,hd-0.05,g); ring.rotation.x=Math.PI/2;});
+          box(0.2,0.05,0.2,M(0x54381f,0.9),hw+0.24,H+0.02,hd-0.05,g); box(0.2,0.05,0.2,M(0x54381f,0.9),hw+0.24,H-0.46,hd-0.05,g);
+          flower5(0,Math.min(0.68,H*0.35),hd+0.08,0.9,0xc98d5a);
+          box(W*0.5,0.05,0.04,M(0x54381f,0.8),0,Math.min(0.98,H*0.55),hd+0.06,g,false);
           break; }
+        case 'mint': // H：薄荷平頂＋薄荷白條紋遮棚＋葉子徽章＋白面板
+          box(W+0.24,0.16,D+0.2,M(0x8fd8c0,0.65),0,H+0.18,0,g);
+          box(W+0.28,0.05,D+0.24,M(0xe8fff6,0.7),0,H+0.08,0,g,false);
+          awning(0x8fd8c0,0xffffff,H-0.02);
+          box(Math.min(W*0.62,1.25),0.52,0.035,M(0xf4fff9,0.8),0,Math.min(0.68,H*0.35),hd+0.06,g,false);
+          leafEmblem(0,Math.min(0.68,H*0.35),hd+0.1,1.05);
+          break;
+        case 'popretro': { // C：藍白遮棚推車＋大輪＋把手＋星徽＋條紋裙邊
+          var canopy=box(W+0.3,0.08,D+0.28,M(0xffffff,0.75),0,H+0.34,0,g); canopy.rotation.x=-0.07;
+          for(var ci=0;ci<9;ci++) box((W+0.3)/9-0.015,0.09,D+0.3,M(ci%2?0xffffff:0x3a6ea5,0.75),-hw-0.15+(ci+0.5)*(W+0.3)/9,H+0.35,0,g,false).rotation.x=-0.07;
+          awning(0x3a6ea5,0xffffff,H+0.16);
+          [-hw+0.28,hw-0.28].forEach(function(x){var wheel=torus(0.34,0.045,M(0x2b2b2b,0.6),x,0.36,hd+0.1,g);
+            cyl(0.07,0.07,0.07,M(0xc8ccd2,0.35,0.7),x,0.36,hd+0.1,g,14).rotation.x=Math.PI/2;
+            for(var sp=0;sp<6;sp++){var spoke=box(0.035,0.62,0.03,M(0xe8edf2,0.5,0.5),x,0.36,hd+0.1,g,false); spoke.rotation.z=sp*Math.PI/6;}});
+          var handle=torus(0.3,0.035,M(0xc8ccd2,0.35,0.75),hw+0.3,Math.min(1.0,H*0.5),0,g,Math.PI); handle.rotation.y=Math.PI/2; handle.rotation.z=-Math.PI/2;
+          var badge=cyl(0.24,0.24,0.04,M(0x24476e,0.6),0,Math.min(0.78,H*0.42),hd+0.07,g,28); badge.rotation.x=Math.PI/2;
+          cone(0.16,0.08,glowMat(0xffffff),0,Math.min(0.78,H*0.42),hd+0.12,g,5).rotation.x=Math.PI/2;
+          for(var si2=0;si2<10;si2++) box(W/10-0.015,0.2,0.035,M(si2%2?0xffffff:0x3a6ea5,0.75),-hw+(si2+0.5)*W/10,0.12,hd+0.05,g,false);
+          break; }
+        case 'tech': case 'poptech': { // K：銀白切角機身＋藍LED＋圓形藍徽（科技未來同造型、深色版）
+          var silver=style==='poptech'?0xd7dde3:0x8a97a5, led=glowMat(0x22a7ee);
+          box(W+0.16,0.18,D+0.14,M(silver,0.32,0.72),0,H+0.16,0,g);
+          box(W*0.72,0.05,0.06,led,0,H+0.2,hd+0.1,g,false);
+          [-hw-0.03,hw+0.03].forEach(function(x){box(0.09,H*0.92,D*0.86,M(silver,0.35,0.7),x,H/2,0,g);
+            box(0.045,H*0.72,0.045,led,x,H/2,hd+0.03,g,false);});
+          box(W+0.12,0.07,0.05,led,0,0.16,hd+0.06,g,false);
+          var disc=cyl(0.2,0.2,0.045,M(0x2b3442,0.4,0.6),0,Math.min(0.62,H*0.34),hd+0.07,g,30); disc.rotation.x=Math.PI/2;
+          var dring=torus(0.15,0.028,led,0,Math.min(0.62,H*0.34),hd+0.11,g);
+          sph(0.055,led,0,Math.min(0.62,H*0.34),hd+0.12,g);
+          [-0.5,0.5].forEach(function(dx){var strip=box(0.42,0.045,0.04,led,dx*Math.min(1,W*0.62),0.34,hd+0.07,g,false); strip.rotation.z=dx<0?0.32:-0.32;});
+          break; }
+        case 'xmas': { // E：紅白遮棚＋松枝花環蝴蝶結＋雪花＋底座花環
+          awning(0xc1272d,0xffffff,H+0.12);
+          box(W+0.2,0.12,D+0.16,M(0x8a1f24,0.6),0,H+0.3,0,g);
+          for(var gi=0;gi<=12;gi++){var gx=-hw+gi*W/12,gy=H+0.34+Math.sin(gi/12*Math.PI)*0.1;
+            sph(0.085,M(gi%2?0x2e6b43:0x35965e,0.95),gx,gy,hd+0.08,g).scale.y=0.8;
+            if(gi%3===0) sph(0.04,M(0xe63946,0.6),gx,gy+0.05,hd+0.15,g);}
+          [-hw+0.22,0,hw-0.22].forEach(function(x){sph(0.07,M(0xc1272d,0.65),x,H+0.34,hd+0.16,g).scale.set(1.5,0.75,0.45);
+            sph(0.045,glowMat(0xffd166),x,H+0.34,hd+0.2,g);});
+          snowflake(-hw+0.28,H-0.42,hd+0.08,1); snowflake(hw-0.28,H-0.42,hd+0.08,1);
+          snowflake(0,Math.min(0.68,H*0.35),hd+0.09,1.25);
+          snowflake(-hw+0.3,Math.min(0.68,H*0.35),hd+0.08,0.8); snowflake(hw-0.3,Math.min(0.68,H*0.35),hd+0.08,0.8);
+          for(var bi=0;bi<=12;bi++){sph(0.065,M(bi%2?0x2e6b43:0x35965e,0.95),-hw+bi*W/12,0.1,hd+0.07,g).scale.y=0.75;
+            if(bi%3===1) sph(0.032,glowMat(0xffd166),-hw+bi*W/12,0.14,hd+0.13,g);}
+          break; }
+        case 'popcat': // B：粉紅平頂＋貓耳＋大肉球招牌＋粉白扇貝＋大肉球徽章
+          box(W+0.18,0.2,D+0.14,M(0xf78fb0,0.65),0,H+0.2,0,g);
+          [-hw+0.2,hw-0.2].forEach(function(x){cone(0.2,0.38,M(0xf78fb0,0.65),x,H+0.42,0,g,4);
+            cone(0.11,0.24,M(0xffe3ee,0.8),x,H+0.4,0.09,g,4);});
+          paw(0,H+0.34,hd+0.12,1.55,0xffa8c5,0xffffff);
+          awning(0xffa8c5,0xffffff,H-0.02);
+          paw(0,Math.min(0.68,H*0.35),hd+0.09,1.35,0xffe3ee,0xff5f9e);
+          break;
+        case 'sakura': { // F：粉白平頂＋櫻花枝垂簾＋花瓣＋枝花徽章
+          box(W+0.22,0.16,D+0.18,M(0xfff0f5,0.75),0,H+0.2,0,g);
+          box(W+0.26,0.05,D+0.22,M(0xf9c6d4,0.75),0,H+0.1,0,g,false);
+          for(var fi=0;fi<9;fi++){var fx=-hw+fi*W/8;
+            flower5(fx,H-0.02-(fi%2)*0.07,hd+0.1,1.05,fi%2?0xf9c6d4:0xf7a8bf);
+            if(fi%2) sph(0.05,M(0xfbd3de,0.9),fx+0.08,H-0.24,hd+0.08,g).scale.set(1,1.35,0.35);}
+          [-hw+0.15,hw-0.15].forEach(function(x){flower5(x,H+0.32,hd-0.1,1.2,0xf7a8bf);});
+          var branch=cyl(0.025,0.035,Math.min(W*0.72,1.3),M(0x8a5a44,0.9),0,Math.min(0.62,H*0.32),hd+0.08,g,8);
+          branch.rotation.z=1.15;
+          flower5(-0.32,Math.min(0.78,H*0.42),hd+0.1,0.95,0xf7a8bf);
+          flower5(0.05,Math.min(0.66,H*0.36),hd+0.1,1.1,0xf9c6d4);
+          flower5(0.38,Math.min(0.52,H*0.28),hd+0.1,0.85,0xf7a8bf);
+          break; }
+        case 'blackgold': // G：黑金平頂拱形門楣＋皇冠＋金線鑲板＋大理石底
+          box(W+0.22,0.2,D+0.18,M(0x171717,0.42,0.35),0,H+0.22,0,g);
+          var ped=sph(Math.min(hw,0.85),M(0x171717,0.42,0.35),0,H+0.3,hd-0.12,g); ped.scale.set(1,0.42,0.32);
+          box(W+0.24,0.045,D+0.2,glowMat(0xd9a441),0,H+0.1,0,g,false);
+          crown(0,H+0.34,hd+0.16,1.15);
+          [-hw-0.02,hw+0.02].forEach(function(x){cyl(0.06,0.06,H,M(0xd9a441,0.35,0.7),x,H/2,hd+0.03,g);
+            sph(0.09,glowMat(0xd9a441),x,H-0.02,hd+0.03,g);});
+          box(W*0.66,0.045,0.04,glowMat(0xd9a441),0,Math.min(0.95,H*0.52),hd+0.07,g,false);
+          cone(0.18,0.3,glowMat(0xd9a441),0,Math.min(0.62,H*0.34),hd+0.08,g,4);
+          box(W+0.18,0.16,D+0.16,M(0x2b2b2b,0.5,0.25),0,0.08,0,g);
+          box(W+0.2,0.035,D+0.18,glowMat(0xd9a441),0,0.18,0,g,false);
+          break;
+        case 'galaxy': { // I：深藍星空圓頂＋金月星＋星座徽章
+          box(W+0.18,0.14,D+0.14,M(0x241a52,0.55),0,H+0.12,0,g);
+          var dome2=sph(Math.min(hw+0.08,0.95),M(0x2b2350,0.5),0,H+0.16,0,g); dome2.scale.set(1,0.58,0.72);
+          box(W+0.2,0.04,D+0.16,glowMat(0xd9a441),0,H+0.05,0,g,false);
+          for(var sti=0;sti<14;sti++){var sx2=-hw+((sti*37)%100)/100*W, sy=H+0.28+((sti*53)%40)/100;
+            cone(0.045,0.07,glowMat(0xffd166),sx2,sy,hd-0.08-((sti*29)%30)/100,g,5);}
+          sph(0.14,glowMat(0xffd166),-hw+0.3,H+0.42,hd+0.02,g).scale.z=0.35;
+          sph(0.12,M(0x2b2350,0.6),-hw+0.38,H+0.46,hd+0.05,g).scale.z=0.35;
+          sph(0.17,glowMat(0xffd166),0,Math.min(0.68,H*0.35),hd+0.08,g).scale.z=0.32;
+          sph(0.145,M(0x241a52,0.6),0.08,Math.min(0.72,H*0.38),hd+0.11,g).scale.z=0.32;
+          [[-0.45,0.85],[0.42,0.9],[-0.38,0.45],[0.45,0.48]].forEach(function(q){
+            cone(0.07,0.1,glowMat(0xffd166),q[0]*Math.min(1,W*0.6),q[1]*Math.min(1,H*0.55),hd+0.08,g,5);});
+          break; }
+        case 'strawberry': // J：粉白遮棚＋奶油滴落＋大草莓奶油頂＋草莓徽章
+          awning(0xf78fb0,0xffffff,H+0.08);
+          box(W+0.2,0.13,D+0.16,M(0xfff7ec,0.85),0,H+0.28,0,g);
+          for(var di=0;di<9;di++) sph(0.085,M(0xfff7ec,0.85),-hw+di*W/8,H+0.16-(di%3)*0.06,hd+0.09,g).scale.y=1.45;
+          berry(0,H+0.52,0,1.65);
+          [-hw+0.28,hw-0.28].forEach(function(x){sph(0.15,M(0xffffff,0.9),x,H+0.38,0,g).scale.y=0.75;
+            cone(0.09,0.18,M(0xffffff,0.9),x,H+0.52,0,g); berry(x*0.72,H+0.42,hd-0.18,0.85);});
+          berry(-Math.min(0.48,W*0.3),Math.min(0.68,H*0.35),hd+0.09,1.05);
+          berry(0,Math.min(0.62,H*0.32),hd+0.1,1.2);
+          berry(Math.min(0.48,W*0.3),Math.min(0.68,H*0.35),hd+0.09,1.05);
+          break;
+        case 'cabin': { // L：深木平頂＋松枝＋吊燈＋側燈籠＋石砌暖爐
+          box(W+0.24,0.18,D+0.2,M(0x472512,0.9),0,H+0.2,0,g);
+          box(W+0.28,0.06,D+0.24,M(0x6e4a32,0.9),0,H+0.08,0,g,false);
+          [-hw-0.02,hw+0.02].forEach(function(x){box(0.12,H,0.12,M(0x54381f,0.9),x,H/2,hd+0.02,g);});
+          for(var pi2=0;pi2<7;pi2++){var pine=cone(0.16,0.5,M(pi2%2?0x2e6b43:0x35965e,0.95),-hw-0.08+pi2*0.13,H+0.36-(pi2%2)*0.08,hd+0.02,g,10);
+            pine.rotation.z=1.15-pi2*0.16;}
+          cyl(0.015,0.015,0.3,M(0x2b2b2b,0.6),hw-0.3,H-0.08,hd+0.05,g,8);
+          sph(0.075,glowMat(0xffc98a),hw-0.3,H-0.28,hd+0.05,g);
+          box(0.2,0.3,0.2,M(0x2b2b2b,0.6,0.4),-hw-0.16,Math.min(0.95,H*0.52),hd+0.02,g);
+          sph(0.07,glowMat(0xffc98a),-hw-0.16,Math.min(0.95,H*0.52),hd+0.08,g);
+          box(Math.min(W*0.58,1.15),0.62,0.07,M(0x8a7a68,0.95),0,0.38,hd+0.06,g,false);
+          box(Math.min(W*0.42,0.82),0.42,0.08,M(0x2b1a10,0.95),0,0.36,hd+0.08,g,false);
+          cone(0.16,0.36,glowMat(0xff8a3c),0,0.36,hd+0.14,g);
+          cone(0.09,0.24,glowMat(0xffd166),0,0.32,hd+0.17,g);
+          box(0.52,0.09,0.09,M(0x54381f,0.9),0,0.18,hd+0.14,g,false).rotation.z=0.18;
+          break; }
+        default:
+          box(W+0.18,0.12,D+0.14,M(main,0.7),0,H+0.08,0,g);
       }
+
       return g;
     }
 
