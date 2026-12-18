@@ -1693,7 +1693,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`").join("{id:`grindstone_token`,name:`Grindstone Token`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:1,visual:null,wear:[`tidestone_charm`],wearByRig:{hero_mage:[`mage_tidestone_charm`]},implicit:[{stat:`maxLife`,op:`add`,value:10},{stat:`attackSpeed`,op:`add`,value:.03}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`millwheel`,text:`Spinning reaches 15% wider, and every enemy a spin strikes heals you for 2 Life.`,skillMods:[{group:`spin`,field:`areaPercent`,value:.15},{group:`spin`,field:`lifeOnHit`,value:2}]}},{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`")
   .split("{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`").join("{id:`hushfoot_boots`,name:`Hushfoot Boots`,slot:`feet`,material:`leather`,icon:`boots`,dropWeight:1,minLevel:6,visual:null,wear:[`leather_boots`],wearByRig:{hero_mage:[`mage_stormrunner_boots`]},implicit:[{stat:`armour`,op:`add`,value:10},{stat:`critChance`,op:`add`,value:.02}],ground:{model:`worn`,scale:1.3,pitch:0,roll:0,yawJitter:180},power:{family:`quietshot`,text:`Quarrels pass through one more enemy, and for 2 s after a Dodge Roll you move 20% faster.`,skillMods:[{skill:`quarrel`,field:`pierce`,value:1}],triggers:[{on:`use`,skill:{group:`roll`},effect:{type:`buff`,stat:`moveSpeed`,op:`percent`,value:.2,duration:2,stacks:1}}]}},{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`")
   .split("{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`").join("{id:`faultline_idol`,name:`Faultline Idol`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:6,visual:null,wear:[`storm_idol`],wearByRig:{hero_mage:[`mage_storm_idol`]},implicit:[{stat:`maxLife`,op:`add`,value:14},{stat:`armour`,op:`add`,value:8}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`groundbreaker`,text:`Thunderclap hits 25% harder and staggers what it strikes for 50% longer.`,skillMods:[{skill:`thunderclap`,field:`damagePercent`,value:.25},{skill:`thunderclap`,field:`staggerPercent`,value:.5}]}},{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`")
-  .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1017")
+  .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1019")
   .split("function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}").join("function lsSkinMats(e){let t=e.skeleton;return t?t.bones.map((e,n)=>new sn().multiplyMatrices(e.matrixWorld,t.boneInverses[n])):null}function lsSkinY(e,t,n){let r=e.geometry,i=new I().fromBufferAttribute(r.attributes.position,t),a=r.morphAttributes.position,o=r.morphTargetsRelative,l=e.morphTargetInfluences;if(a&&l){ci.set(0,0,0);for(let e=0,n=a.length;e<n;e++){let n=l[e],r=a[e];n!==0&&(si.fromBufferAttribute(r,t),o?ci.addScaledVector(si,n):ci.addScaledVector(si.sub(i),n))}i.add(ci)}if(!n)return i.applyMatrix4(e.matrixWorld).y;pi.set(i.x,i.y,i.z,1).applyMatrix4(e.bindMatrix);mi.fromBufferAttribute(r.attributes.skinIndex,t);hi.fromBufferAttribute(r.attributes.skinWeight,t);let s=new I(0,0,0);for(let e=0;e<4;e++){let t=hi.getComponent(e);t!==0&&s.addScaledVector(Oee.copy(pi).applyMatrix4(n[mi.getComponent(e)]),t)}return s.applyMatrix4(e.bindMatrixInverse).applyMatrix4(e.matrixWorld).y}function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}")
   .split("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t)for(let t of r){let r=sAt(e,t);r<n&&(n=r)}return n}").join("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t){let t=lsSkinMats(e);for(let i of r){let r=lsSkinY(e,i,t);r<n&&(n=r)}}return n}")
   .split("for(let{mesh:e,heights:t}of r){let r=[],s=[];for(let a=0;a<t.length;a+=1){if((t[a]??1/0)>i+n)continue;let c=sAt(e,a);").join("for(let{mesh:e,heights:t}of r){let r=[],s=[],m=lsSkinMats(e);for(let a=0;a<t.length;a+=1){if((t[a]??1/0)>i+n)continue;let c=lsSkinY(e,a,m);")
@@ -2060,7 +2060,7 @@ function measure(){
 }
 // 假橫向時擋 Safari 頁面 pinch/雙擊縮放（原作 gesture 攔截在 bundle
 // 載入後才掛，假橫向先啟動時雙指會先把頁面縮放掉、座標全錯位）。
-['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(type){
+['gesturestart','gesturechange'].forEach(function(type){
   document.addEventListener(type,function(e){
     if(fakeLand&&!(e.target&&e.target.closest&&e.target.closest('input,textarea,select')))
       e.preventDefault();
@@ -2143,6 +2143,51 @@ function setFakeLand(on){
   }
   document.addEventListener('touchend',clearStuck,{passive:true,capture:true});
   document.addEventListener('touchcancel',clearStuck,{passive:true,capture:true});
+})();
+// 按鍵失靈修復（2026-12-18）：iOS 來電/手勢中斷/pinch 後 pointerup
+// 可能遺失，原作觸控狀態表留著舊 stick/button——搖桿殘影、按鍵按了
+// 沒反應、選單鈕只剩 focus 框。手指全放開後若按下狀態還在，派發
+// blur 讓原作清空觸控表自癒；選單鈕 click 被吃掉時 pointerup 救援
+// 補發（去重，不雙觸發；正常 click 路徑不受影響、無延遲）。
+(function(){
+  function stuck(){return document.querySelector('.tc-stick.on,.tc-btn.down,.tc-btn.held');}
+  function heal(){
+    if(!stuck())return;
+    try{window.dispatchEvent(new Event('blur'));}catch(e){}
+    document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
+      el.classList.remove('down'); el.classList.remove('held'); });
+    document.querySelectorAll('.tc-stick.on').forEach(function(el){
+      el.classList.remove('on'); el.style.transform=''; });
+    if(document.activeElement&&document.activeElement.blur&&
+      /ls-social|ls-fs/.test(document.activeElement.id||''))
+      document.activeElement.blur();
+  }
+  ['touchend','touchcancel'].forEach(function(t){
+    document.addEventListener(t,function(e){
+      if(e.touches&&e.touches.length>0)return;
+      setTimeout(heal,120);
+    },{passive:true,capture:true});
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden)setTimeout(heal,150); });
+  window.addEventListener('pageshow',function(){setTimeout(heal,150);});
+  var lastClick=new WeakMap(), rescued=new WeakMap();
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest&&e.target.closest('.tc-menu-btn,.hud-menu-btn');
+    if(b)lastClick.set(b,Date.now());
+  },true);
+  document.addEventListener('pointerup',function(e){
+    if(e.pointerType==='mouse')return;
+    var b=e.target&&e.target.closest&&e.target.closest('.tc-menu-btn,.hud-menu-btn');
+    if(!b)return;
+    setTimeout(function(){
+      var now=Date.now();
+      if(now-(lastClick.get(b)||0)<700)return; // click 已正常觸發
+      if(now-(rescued.get(b)||0)<800)return;
+      rescued.set(b,now);
+      b.click();
+    },420);
+  },true);
 })();
 // 手機縮放修復（2026-12-18）：舊寫法每次 resize 都再派發 resize，
 // 自己觸發自己、每 30ms 無限重算 renderer 尺寸，畫面一直重縮放。
