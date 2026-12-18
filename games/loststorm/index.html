@@ -2253,8 +2253,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       #ls-title-auth .ls-ta-row { display: flex; gap: 14px; justify-content: center; }
       #ls-title-auth .ls-ta-link { background: none; border: 0; color: #a9c6e8; font-size: 13px; cursor: pointer; padding: 2px; }
       .pause-links, .community-nudge, .chat-invite { display: none !important; }
-      /* 移除幀數除錯顯示（手機擋畫面） */
-      .hud-fps { display: none !important; }
+      /* 幀率依遊戲設定「顯示幀率」開關顯示（預設關）；不要強制隱藏，否則開了也看不到 */
       /* 表情列點擊確保不被覆蓋層吃掉（手機觸控） */
       .emote-bar.shown { z-index: 40 !important; }
       .emote-bar.shown .emote-toggle, .emote-bar.expanded .emote-tray { pointer-events: auto !important; touch-action: manipulation; }
