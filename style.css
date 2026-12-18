@@ -7900,3 +7900,24 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .dgRankVal{flex:none;font-size:16px;color:#ffd24b;white-space:nowrap}
 .dgRankGap{text-align:center;color:#cbb99a;font-weight:900;line-height:1}
 .dgRankRefresh{display:block;margin:12px auto 0}
+
+/* 全站橫向（2026-12-18）：一進小窩橫放就用橫向版面，不只遊戲內。
+   直向維持 460px；橫向放寬內容、遊戲列表多一欄，手機橫放收小標題與導覽。 */
+@media (orientation:landscape) and (pointer:coarse){
+  #app{max-width:min(880px,100%)}
+  body{padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
+  #nav{padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
+}
+@media (orientation:landscape) and (pointer:coarse) and (min-width:700px){
+  .games{grid-template-columns:repeat(3,1fr)}
+}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:500px){
+  body{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  #app{gap:8px;max-width:min(760px,100%)}
+  #top .who{width:76px}
+  #top .who svg{width:64px;height:64px}
+  #top .mid{padding-bottom:26px}
+  #nav{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+  #nav button{padding:3px 4px}
+  .chat{height:calc(100dvh - 150px);min-height:180px}
+}

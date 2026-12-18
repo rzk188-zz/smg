@@ -88,7 +88,7 @@ App.registerGame({
         window.removeEventListener("orientationchange", layout);
         if(window.visualViewport) visualViewport.removeEventListener("resize", layout);
         document.removeEventListener("fullscreenchange", syncFs);
-        try{ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }catch(e){}
+        try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){}
         if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
       };
       fsBtn.addEventListener("click", () => { fsBtn.blur();

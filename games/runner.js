@@ -69,7 +69,7 @@ App.registerGame({
     async function closeFull(){
       if(run){ cancelAnimationFrame(raf); run = null; }
       full.classList.add("hidden"); document.body.classList.remove("rnLock");
-      try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+      try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){}
       try{ if(document.fullscreenElement) await document.exitFullscreen(); }catch(e){}
     }
     window.addEventListener("resize", layout);

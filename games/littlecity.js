@@ -152,7 +152,7 @@ App.registerGame({
       if(fakeFs){ setFakeFs(false); return; }
       if(document.fullscreenElement || document.webkitFullscreenElement){
         if(fakeRotate) setFakeRotate(false);
-        try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+        try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){}
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
       const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
       if(req){ let pr; try{ pr = req.call(wrap); }catch(e){ pr = null; }
@@ -170,7 +170,7 @@ App.registerGame({
       }else{
         clearTimeout(rotateTimer);
         if(fakeRotate) setFakeRotate(false);
-        try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+        try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){}
       }
       // 退出真全螢幕但還橫放：維持橫向填滿，不要縮回直向版面
       if(autoLand && !fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(true); };
@@ -297,7 +297,7 @@ App.registerGame({
       clearTimeout(landTimer); clearTimeout(rotateTimer); autoLand = false; if(fakeRotate) setFakeRotate(false);
       if(fakeFs) setFakeFs(false); else setFill(false);
       // 離開遊戲解除 lock("any")，回到 manifest 預設（any＝跟著裝置轉）
-      try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+      try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){}
       if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap)
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
       document.removeEventListener("visibilitychange", onHide);
