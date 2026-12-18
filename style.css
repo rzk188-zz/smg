@@ -7922,3 +7922,13 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
   #nav button{padding:3px 4px}
   .chat{height:calc(100dvh - 150px);min-height:180px}
 }
+
+/* 喵喵深淵電腦版異常修復（2026-12-18）：桌機全站 zoom 放大時，舞台高度原本用 86dvh 未除以 --z，
+   實際高度變成 86dvh×zoom 超出畫面，技能列被推到畫面外、要捲動才看得到。
+   改為除以 --z 回到設計比例；技能格與清單高度的 vw/dvh 一併換算，手機 --z=1 不變。 */
+.dgStage.full{height:min(calc(86dvh / var(--z,1)),780px);min-height:min(540px,calc(86dvh / var(--z,1)))}
+.dgSkillBar.hex .dgSkillSlot{width:min(72px,calc(15vw / var(--z,1)));height:min(80px,calc(16.7vw / var(--z,1)))}
+.dgSkillBar.hex .dgSkillSlot span{font-size:min(36px,calc(7.5vw / var(--z,1)))}
+.dgTitleList{max-height:calc(36dvh / var(--z,1))}
+.dgFrameGrid{max-height:calc(38dvh / var(--z,1))}
+.dgBar2{max-width:calc(55vw / var(--z,1))}
