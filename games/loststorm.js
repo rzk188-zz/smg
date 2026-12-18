@@ -24,6 +24,7 @@ App.registerGame({
   desc: "ARPG・技能樹＋詞綴裝備！",
   icon: ICON,
   mount(el, ctx){
+    try{ window.__meowBgmHold && window.__meowBgmHold(true); }catch(e){} // 進暗黑錄停小窩音樂
     document.body.classList.add("elOn"); // 全屏：上方成員列與聊天浮動鈕隱藏
     el.innerHTML = `<div class="box skLobby">
       <div style="text-align:center;font-size:44px">⚔️</div>
@@ -1220,7 +1221,7 @@ App.registerGame({
     };
     go();
   },
-  unmount(){ silenceFrame(); document.body.classList.remove("elOn");
+  unmount(){ try{ window.__meowBgmHold && window.__meowBgmHold(false); }catch(e){} silenceFrame(); document.body.classList.remove("elOn");
     if(kbCleanup){ kbCleanup(); kbCleanup = null; }
     if(mpCleanup){ mpCleanup(); mpCleanup = null; }
     if(saveCleanup){ saveCleanup(); saveCleanup = null; } },

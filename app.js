@@ -244,7 +244,8 @@ const App = (function(){
     let on = store.get("meow_bgm") !== "off";   // 預設開啟；關過就記住，不自動播
     let vol = parseInt(store.get("meow_bgm_vol"), 10); if(!(vol >= 0 && vol <= 100)) vol = 10;   // 音量 0–100，預設 10
     let ctx = null, gain = null, buffer = null, bufPromise = null, source = null, missing = false;
-    let playing = false, startedAt = 0, offset = 0;   // offset=暫停時記下的播放位置，續播從這裡接
+    let playing = false, startedAt = 0, offset = 0;
+    let held = false;   // 進暗黑錄等有自己音樂的遊戲時停小窩 BGM，離開續播（2026-12-18）   // offset=暫停時記下的播放位置，續播從這裡接
     const gainVal = () => Math.pow(vol / 100, 2);   // 平方曲線：小音量時調整更細
     // AudioContext 進站就先建立（被擋 suspended 也沒關係，decodeAudioData 照樣可運作，先把 buffer 預載好）；
     // 真正出聲要等使用者手勢內 resume 成功。注意：source 絕不能在 suspended 時先 start，
@@ -258,7 +259,7 @@ const App = (function(){
           gain = ctx.createGain(); gain.gain.value = gainVal();
           gain.connect(ctx.destination);
         }
-        if(ctx.state !== "running") ctx.resume().then(() => { if(on && buffer && !playing && !document.hidden) startSource(); }).catch(() => {});
+        if(ctx.state !== "running") ctx.resume().then(() => { if(on && !held && buffer && !playing && !document.hidden) startSource(); }).catch(() => {});
       }catch(e){}
       return ctx;
     }
@@ -287,9 +288,9 @@ const App = (function(){
     // 最佳努力自動播放：進站先預載 buffer；ctx 已 running（桌面/允許自動播放）就直接播，
     // 被擋（suspended）就只預載、不 start，等第一次互動在手勢內 resume＋start
     function tryPlay(){
-      if(!on || missing || document.hidden || playing) return;
+      if(!on || held || missing || document.hidden || playing) return;
       if(!ensureCtx()) return;
-      loadBuffer().then(b => { if(b && on && !document.hidden && !playing && ctx.state === "running") startSource(); });
+      loadBuffer().then(b => { if(b && on && !held && !document.hidden && !playing && ctx.state === "running") startSource(); });
     }
     function play(){ tryPlay(); }
     function pause(){
@@ -326,15 +327,15 @@ const App = (function(){
     const dropTouch = () => { TOUCH_EV.forEach(t => document.removeEventListener(t, firstTouch, true)); };
     const armTouch = () => { TOUCH_EV.forEach(t => document.addEventListener(t, firstTouch, true)); };
     const firstTouch = e => {
-      if(!on || document.hidden) return;
+      if(!on || held || document.hidden) return;
       if(!ensureCtx()) return;
       const p = ctx.resume().catch(() => {});   // 手勢同步鏈內 resume
       if(buffer && !playing) startSource();     // buffer 已預載：同一個手勢內立即 start
-      else if(!buffer) loadBuffer().then(b => { if(b && on && !document.hidden && !playing && ctx.state === "running") startSource(); });
+      else if(!buffer) loadBuffer().then(b => { if(b && on && !held && !document.hidden && !playing && ctx.state === "running") startSource(); });
       const started = source;
       p.then(() => {
         if(ctx.state === "running"){
-          if(on && buffer && !playing && !document.hidden) startSource();
+          if(on && !held && buffer && !playing && !document.hidden) startSource();
           if(playing) dropTouch();   // 真的出聲了才移除監聽
         } else if(playing && source === started){
           pause();   // 這個手勢沒能 resume（例如 pointerdown 不算啟用）：重置，讓下一個手勢（touchend/click）重試
@@ -344,11 +345,13 @@ const App = (function(){
     armTouch();
     document.addEventListener("visibilitychange", () => {
       if(document.hidden) pause();
-      else { play(); if(on && ctx && ctx.state !== "running") armTouch(); }   // iOS 回前景可能把 ctx suspend，重新等互動開聲
+      else if(!held) { play(); if(on && ctx && ctx.state !== "running") armTouch(); }   // iOS 回前景可能把 ctx suspend，重新等互動開聲
     });
     paint();
     if(on) tryPlay();   // 一進來就播（最佳努力；被擋等第一次互動開聲）
-    return { get on(){ return on; }, get vol(){ return vol; }, toggle, paint, setVol };
+    function setHold(v){ held = !!v; if(held) pause(); else if(on) play(); }
+    window.__meowBgmHold = setHold;
+    return { get on(){ return on; }, get vol(){ return vol; }, toggle, paint, setVol, setHold };
   })();
 
   // ---------- tap fx + haptics ----------

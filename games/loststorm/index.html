@@ -586,7 +586,7 @@
       }
       function skinKindFor(rig,state){
         try{
-          if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
+          if((window.__lsPlayerView&&window.__lsPlayerView.rig===rig)||rig===window.__lsLobbyRig)
             return window.__lsSkin||null;
           var best=null,bd=9;
           for(var id in remote){ var r=remote[id]; if(!r)continue;
@@ -686,9 +686,10 @@
                 o.frustumCulled=false;
                 if(o.material&&o.material.clone){ o.material=o.material.clone();
                   o.material.vertexColors=true;
+                  if(o.material.color&&o.material.color.set)o.material.color.set('#7d8798');
                   if(o.material.emissive&&o.material.emissive.set)
-                    o.material.emissive.set('#2a3242');
-                  o.material.emissiveIntensity=0.35; } } });
+                    o.material.emissive.set('#141a26');
+                  o.material.emissiveIntensity=0.25; } } });
               wingTpl=g.scene;
             },function(){ wingLoading=false; });
           }catch(e){ wingLoading=false; }
@@ -698,7 +699,7 @@
       }
       function wingKindFor(rig,state){
         try{
-          if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
+          if((window.__lsPlayerView&&window.__lsPlayerView.rig===rig)||rig===window.__lsLobbyRig)
             return window.__lsWing||null;
           var best=null,bd=9;
           for(var id in remote){ var r=remote[id]; if(!r||!r.wing)continue;
@@ -715,8 +716,8 @@
           if(kind&&!rig.__lsWingGroup){
             wingLoadTpl();
             var holder=new window.__lsGroup();
-            holder.position.set(0,-0.16,-0.14);
-            holder.scale.setScalar(0.68);
+            holder.position.set(0,1.30,-0.16);
+            holder.scale.setScalar(0.55);
             rig.__lsWingGroup=holder; rig.root.add(holder);
           }
           var g=rig.__lsWingGroup;
@@ -724,12 +725,12 @@
           if(!kind){ g.removeFromParent(); rig.__lsWingGroup=null; return; }
           if(wingTpl&&!g.userData.added){
             g.userData.added=true;
-            var m=wingTpl.clone(true); g.add(m);
+            var m=wingTpl.clone(true); m.position.set(0,-0.90,0.10); g.add(m);
             g.userData.left=m.children[0]||null;
             g.userData.right=m.children[1]||null;
           }
           g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-          var flap=Math.sin(performance.now()/1000*2.6)*0.10;
+          var flap=Math.sin(performance.now()/1000*2.6)*0.055;
           if(g.userData.left)g.userData.left.rotation.z=flap;
           if(g.userData.right)g.userData.right.rotation.z=-flap;
         }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
@@ -741,11 +742,11 @@
       (function lobbySkinLoop(){
         requestAnimationFrame(lobbySkinLoop);
         try{
-          var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
-          if(!rig)return;
           var st={deadTime:0,pos:{x:myX,z:myZ}};
-          skinSync(rig,st,0.016);
-          wingSync(rig,st);
+          var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
+          if(rig){ skinSync(rig,st,0.016); wingSync(rig,st); }
+          var lr=window.__lsLobbyRig;
+          if(lr&&lr!==rig&&lr.root&&lr.root.parent){ skinSync(lr,st,0.016); wingSync(lr,st); }
         }catch(e){}
       })();
 
@@ -1401,6 +1402,8 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("d=(window.__lsPlayerLoaded=Tq(s,t,n.player));if(d===void 0)")
   .split("EMt(s,t,n,e.player)&&(f.dispose(),f=u(n,e.player),p=e.player.appearance)")
     .join("EMt(s,t,n,e.player)&&(window.__lsPlayerLoaded=n,f.dispose(),f=u(n,e.player),p=e.player.appearance)")
+  .split("c.add(o.root),v=o,pe=n.appearance")
+    .join("c.add(o.root),v=o,window.__lsLobbyRig=o,pe=n.appearance")
   .split("sync(t,n,r){ae!==null&&(ye(ae,ie),ae=null);")
     .join("sync(t,n,r){window.__lsPlayerView=f;ae!==null&&(ye(ae,ie),ae=null);")
   .split("l.frame(f&&c,Date.now(),g,i.player.action!==null);let _=l.active()")
