@@ -9,7 +9,9 @@
   var THREE = null, cur = null;
   function loadThree() {
     if (THREE) return Promise.resolve(THREE);
+    // jsdelivr 失敗（網路抖動/CDN 掛）自動換 unpkg 再試，不要一次失敗就卡載入失敗畫面
     return import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
+      .catch(function () { return import('https://unpkg.com/three@0.160.0/build/three.module.js'); })
       .then(function (m) { THREE = m; return m; });
   }
 
@@ -400,6 +402,14 @@
         tex.anisotropy = 4;
         return tex;
       }
+    var STYLE_PAL3D = { // [主體, 深色, 強調, 淺色] B–L＋日式和風＋科技未來（E=xmas）
+      popcat: [0xf78fb0, 0xd94f7a, 0xff5f9e, 0xffe3ee], popretro: [0x3a6ea5, 0x24476e, 0xe63946, 0xf4f7fb],
+      popjapan: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7], xmas: [0x8a4a32, 0x5c2e1e, 0xc73e2e, 0xf7ead2],
+      sakura: [0xf9c6d4, 0xe58bb0, 0xef6f9c, 0xfff0f5], blackgold: [0x2b2b2b, 0x111111, 0xd9a441, 0xf7ead2],
+      mint: [0x8fd8c0, 0x4aa98a, 0x2a9d8f, 0xe8fff6], galaxy: [0x2b2350, 0x171233, 0x8b7cf6, 0xd9d2ff],
+      strawberry: [0xef6f9c, 0xc94f6d, 0xe63946, 0xfff0f3], poptech: [0xc8ccd2, 0x8a97a5, 0x22a7ee, 0xf4f8fb],
+      cabin: [0x6e4a32, 0x472512, 0xff8a3c, 0xf3e2c7], japanese: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7], tech: [0x2b3442, 0x171d28, 0x22d3ee, 0x3d4a5f]
+    };
       /* ═══════════ 地板／牆壁風格紋理（與家具主題包對應，單件或整套購買解鎖切換） ═══════════ */
       function canvasTex(draw) {
         var c = document.createElement('canvas'); c.width = 512; c.height = 512;
@@ -3326,14 +3336,7 @@
        每款在家具本體上加專屬幾何裝飾（鳥居/拱門/霓虹/LED/X支撐），地板與牆壁換專屬紋理
        （榻榻米/淺木/棋盤格/發光格/水泥、障子/留白/粉紅/光牆/紅磚），同時把木色/粉色材質換成該風格材質色。
        單件購買或整套購買、每件家具與地板牆壁分開換（style 存 layout、floorStyle/wallStyle 存存檔）。 */
-    var STYLE_PAL3D = { // [主體, 深色, 強調, 淺色] B–L＋日式和風＋科技未來（E=xmas）
-      popcat: [0xf78fb0, 0xd94f7a, 0xff5f9e, 0xffe3ee], popretro: [0x3a6ea5, 0x24476e, 0xe63946, 0xf4f7fb],
-      popjapan: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7], xmas: [0x8a4a32, 0x5c2e1e, 0xc73e2e, 0xf7ead2],
-      sakura: [0xf9c6d4, 0xe58bb0, 0xef6f9c, 0xfff0f5], blackgold: [0x2b2b2b, 0x111111, 0xd9a441, 0xf7ead2],
-      mint: [0x8fd8c0, 0x4aa98a, 0x2a9d8f, 0xe8fff6], galaxy: [0x2b2350, 0x171233, 0x8b7cf6, 0xd9d2ff],
-      strawberry: [0xef6f9c, 0xc94f6d, 0xe63946, 0xfff0f3], poptech: [0xc8ccd2, 0x8a97a5, 0x22a7ee, 0xf4f8fb],
-      cabin: [0x6e4a32, 0x472512, 0xff8a3c, 0xf3e2c7], japanese: [0x9a5a34, 0x6e3b22, 0xc73e2e, 0xf3e2c7], tech: [0x2b3442, 0x171d28, 0x22d3ee, 0x3d4a5f]
-    };
+    // STYLE_PAL3D 定義在地板／牆壁紋理之前（初始 classic 牆壁就會查它，定義太晚會 undefined 拋錯、3D 載入失敗）
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
       shelf: [2.36, 2.2, 0.66], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
       coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56], aquarium: [2.5, 2.6, 1.15], gacha: [1.8, 3.0, 1.2], claw: [1.7, 2.85, 1.2], fireplace: [2.5, 3.05, 1.5], wishing: [2.9, 3.0, 2.9], popcorn: [1.7, 3.05, 1.15]
@@ -4519,6 +4522,7 @@
         });
         Object.keys(texCache).forEach(function (k) { texCache[k].dispose(); });
         renderer.dispose();
+        if (renderer.forceContextLoss) renderer.forceContextLoss(); // 真的釋放 WebGL context，反覆進出商店不累積到上限
         if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
         if (cur === api) cur = null;
       }

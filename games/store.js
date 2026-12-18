@@ -2055,7 +2055,7 @@ App.registerGame({
       store3d = null; box.innerHTML = "";
       const loading = document.createElement("div"); loading.className = "st3dLoading";
       loading.textContent = "🏗️ 3D 店面載入中…"; box.appendChild(loading);
-      const fail = () => { if(!alive || !$("#st3dMount")) return;
+      const fail = err => { if(err) console.error("3D 店面載入失敗", err); if(!alive || !$("#st3dMount")) return;
         box.innerHTML = `<div class="st3dErr"><div>😿 3D 店面載入失敗<br><small>網路不穩或瀏覽器不支援 WebGL</small></div><button id="st3dRetry">再試一次</button></div>`;
         const rb = $("#st3dRetry"); if(rb) rb.addEventListener("click", mount3D); };
       if(!window.Store3D){ fail(); return; }
