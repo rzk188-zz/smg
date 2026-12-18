@@ -655,6 +655,159 @@
         }catch(e){ /* 外觀失敗不能弄壞遊戲幀 */ }
       }
       window.__lsSkinSync=skinSync;
+
+      // ── 裝備外觀 C 聖金光焰・聖騎士鎧完整一套（2026-12-18）──
+      // Quaternius RPG Characters Cleric（CC0）整套模型拆 chunk 掛對應骨骼
+      // （頭/軀幹/骨盆/上臂/前臂/大腿/小腿），跟著原動作走；藏原本角色
+      // 網格、卸下還原。不新增武器裝備、不改數值，武器外觀照舊疊加。
+      // 更換介面在裝備介面✨外觀／社交「外觀」分頁，預設套用，可卸下。
+      var ARMOR_NAMES={armorC:'C 聖金光焰・聖騎士鎧'};
+      window.__lsArmor='armorC';
+      try{ var savedArmor=localStorage.getItem('meow-ls-armor-id');
+        if(savedArmor!==null)window.__lsArmor=ARMOR_NAMES[savedArmor]?savedArmor:null; }catch(e){}
+      function lsSetArmor(armor,announce){
+        window.__lsArmor=(armor&&ARMOR_NAMES[armor])?armor:null;
+        try{ localStorage.setItem('meow-ls-armor-id',window.__lsArmor||''); }catch(e){}
+        lastSent=0; lastKey='';
+        if(announce!==false)lsToast(window.__lsArmor?
+          '已套用裝備外觀「'+ARMOR_NAMES[window.__lsArmor]+'」':'已卸下裝備外觀，回到原本裝備');
+        return window.__lsArmor;
+      }
+      window.__lsSetArmor=lsSetArmor;
+      var armorTpl=null,armorTplLoading=false,anyRemoteArmor=false;
+      function loadArmorTpl(){
+        if(armorTpl||armorTplLoading)return;
+        if(!window.__lsArmorCModel){
+          armorTplLoading=true;
+          var sc=document.createElement('script');
+          sc.src='./armor-c.js?v=1002';
+          sc.onload=function(){ armorTplLoading=false; loadArmorTpl(); };
+          sc.onerror=function(){ armorTplLoading=false; };
+          document.head.appendChild(sc); return;
+        }
+        if(!window.__lsGLTF)return;
+        armorTplLoading=true;
+        try{
+          var loader=new window.__lsGLTF();
+          if(window.__lsMeshopt&&loader.setMeshoptDecoder)loader.setMeshoptDecoder(window.__lsMeshopt);
+          loader.parse(window.__lsArmorCModel,'',function(g){
+            armorTplLoading=false;
+            g.scene.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.frustumCulled=false;
+              if(o.material&&o.material.clone){ o.material=o.material.clone();
+                if(o.material.emissive&&o.material.emissive.set)o.material.emissive.set('#ffbe3c');
+                o.material.emissiveIntensity=0.28; o.material.metalness=0.3; o.material.roughness=0.35; } } });
+            armorTpl=g.scene;
+          },function(){ armorTplLoading=false; });
+        }catch(e){ armorTplLoading=false; }
+      }
+      var ARMOR_BONES={
+        head:['DEF-head','Head'],
+        torso:['DEF-spine.002','spine_02','DEF-spine.003','spine_03'],
+        pelvis:['DEF-hips','DEF-hip','pelvis','DEF-spine.001','spine_01'],
+        upperArmL:['DEF-upper_arm.L','upperarm_l'],upperArmR:['DEF-upper_arm.R','upperarm_r'],
+        forearmL:['DEF-forearm.L','lowerarm_l'],forearmR:['DEF-forearm.R','lowerarm_r'],
+        thighL:['DEF-thigh.L','thigh_l'],thighR:['DEF-thigh.R','thigh_r'],
+        shinL:['DEF-shin.L','calf_l'],shinR:['DEF-shin.R','calf_r']};
+      function buildArmorFx(){
+        var G=window.__lsGroup,Sph=window.__lsSphGeo,Cone=window.__lsConeGeo;
+        var g=new G(),parts=[],flames=[];
+        var matG=skinMat('#ffbe3c',.85),matW=skinMat('#fff3c4',.9),matF=skinMat('#ffb52e',.42);
+        // 地面光環：雙圈星塵環
+        var ring=new G(); ring.position.y=0.04; g.add(ring);
+        [[0.44,28,matG],[0.32,20,matW]].forEach(function(cfg){
+          for(var j=0;j<cfg[1];j++){ var ra=j/cfg[1]*Math.PI*2;
+            var st=new window.__lsMesh(new Sph(0.022,8,6),cfg[2]);
+            st.position.set(Math.cos(ra)*cfg[0],0,Math.sin(ra)*cfg[0]); ring.add(st); } });
+        // 頭頂光環
+        var halo=new G(); halo.position.y=1.94; halo.rotation.x=0.35; g.add(halo);
+        for(var h=0;h<22;h++){ var ha=h/22*Math.PI*2;
+          var hs=new window.__lsMesh(new Sph(0.02,8,6),matW);
+          hs.position.set(Math.cos(ha)*0.26,Math.sin(ha)*0.26,0); halo.add(hs); }
+        // 腳邊聖焰錐
+        for(var i=0;i<12;i++){ var a=i/12*Math.PI*2;
+          var f=new window.__lsMesh(new Cone(0.09,0.55,7),matF);
+          f.position.set(Math.cos(a)*0.40,0.28,Math.sin(a)*0.40);
+          f.userData.ph=a; g.add(f); flames.push(f); }
+        // 上升金色粒子
+        for(var q=0;q<30;q++){ var pt=new window.__lsMesh(new Sph(0.018,7,5),q%3?matG:matW);
+          pt.userData={a:q*2.39996,r:0.34+(q%5)*0.05,sp:0.22+(q%7)*0.045,off:(q%13)/13};
+          g.add(pt); parts.push(pt); }
+        g.userData={ring:ring,halo:halo,flames:flames,parts:parts};
+        return g;
+      }
+      function armorKindFor(rig,state){
+        try{
+          if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
+            return window.__lsArmor||null;
+          var best=null,bd=9;
+          for(var id in remote){ var r=remote[id]; if(!r)continue;
+            var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
+            if(d<bd){ bd=d; best=r; } }
+          return (bd<6.25&&best&&best.armor&&ARMOR_NAMES[best.armor])?best.armor:null;
+        }catch(e){ return null; }
+      }
+      function armorSync(rig,state,dt){
+        try{
+          if(!rig||!rig.model||!rig.root||!window.__lsGroup)return;
+          var kind=(state.deadTime>0)?null:armorKindFor(rig,state);
+          if(!kind&&!rig.__lsArmorGroup)return;
+          if(kind&&!armorTpl)loadArmorTpl();
+          if(kind&&armorTpl&&!rig.__lsArmorGroup){
+            var bones={};
+            rig.model.traverse(function(o){ if(o.name&&!bones[o.name])bones[o.name]=o; });
+            var holders=[];
+            armorTpl.children.forEach(function(child){
+              var chunk=(child.name||'').replace('armor_','');
+              var cands=ARMOR_BONES[chunk]||[],bone=null;
+              for(var ci=0;ci<cands.length&&!bone;ci++)bone=bones[cands[ci]]||null;
+              if(!bone)return;
+              var holder=new window.__lsGroup();
+              holder.scale.setScalar(0.60);
+              holder.add(child.clone());
+              rig.model.add(holder);
+              rig.model.updateMatrixWorld(true);
+              bone.attach(holder);
+              holders.push(holder);
+            });
+            if(!holders.length)return;
+            var fx=buildArmorFx(); rig.root.add(fx);
+            rig.__lsArmorGroup=holders; rig.__lsArmorFx=fx;
+            rig.__lsArmorHidden=rig.__lsArmorHidden||[];
+          }
+          if(!kind){
+            (rig.__lsArmorGroup||[]).forEach(function(h){ h.removeFromParent(); });
+            if(rig.__lsArmorFx)rig.__lsArmorFx.removeFromParent();
+            rig.__lsArmorGroup=null; rig.__lsArmorFx=null;
+            (rig.__lsArmorHidden||[]).forEach(function(c){ c.visible=true; });
+            rig.__lsArmorHidden=[];
+            return;
+          }
+          if(!rig.__lsArmorGroup)return; // 模型還在載入，下一幀再套
+          var holders2=rig.__lsArmorGroup,vis=rig.root.visible&&rig.model.visible;
+          holders2.forEach(function(h){ h.visible=vis; });
+          // 藏原本角色網格（武器外觀/裝備外觀本身除外），換裝新網格也即時藏
+          rig.model.traverse(function(o){
+            if(!o.isMesh||!o.visible)return;
+            var p=o,ex=false;
+            while(p){ if(p===rig.__lsSkinGroup||holders2.indexOf(p)>=0){ ex=true; break; } p=p.parent; }
+            if(!ex){ o.visible=false;
+              if(rig.__lsArmorHidden.indexOf(o)<0)rig.__lsArmorHidden.push(o); }
+          });
+          var fx2=rig.__lsArmorFx;
+          if(fx2){ fx2.visible=vis&&!rig.__lsMounted;
+            var now=performance.now()/1000;
+            fx2.userData.ring.rotation.y=now*0.9;
+            fx2.userData.halo.rotation.z=now*1.6;
+            fx2.userData.flames.forEach(function(f){
+              var sc=0.85+0.3*Math.sin(now*6+f.userData.ph);
+              f.scale.set(sc,1+0.35*Math.sin(now*8+f.userData.ph*2),sc); });
+            fx2.userData.parts.forEach(function(pt){
+              var u=pt.userData,yy=((now*u.sp+u.off)%1)*1.85,aa=u.a+now*1.4;
+              pt.position.set(Math.cos(aa)*u.r,yy,Math.sin(aa)*u.r); });
+          }
+        }catch(e){ /* 裝備外觀失敗不能弄壞遊戲幀 */ }
+      }
+      window.__lsArmorSync=armorSync;
       // ── 真騎乘動畫（2026-12-18）：狼/黑豹/獅子 3D 坐騎掛在角色 root 下，
       // 角色 model 抬到鞍上＋蹲姿（crouch hold clip，腿彎像踩鐙），移動時
       // 四腿奔跑、身體起伏、尾巴搖。bundle patch 在 view.sync 結尾呼叫
@@ -865,6 +1018,7 @@
       }
       window.__lsMountSync=function(rig,state,dt){
         skinSync(rig,state,dt);
+        armorSync(rig,state,dt);
         try{
           if(!rig||!rig.root||!window.__lsGroup)return;
           // 卡頓修復 fast-path：沒人騎乘時每幀直接跳過（不掃 remote、不寫 model 位置）
@@ -1171,7 +1325,7 @@
           (pp&&isFinite(Number(pp.maxLife))?Math.round(pp.maxLife):null);
         var now=performance.now(); if(now-lastSent<100)return;
         var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(v.act||'')+'@'+(v.actAt||0)+
-          '|'+hp+'/'+maxhp+'|'+(window.__lsMount||'')+'|'+(window.__lsSkin||'');
+          '|'+hp+'/'+maxhp+'|'+(window.__lsMount||'')+'|'+(window.__lsSkin||'')+'|'+(window.__lsArmor||'');
         if(key===lastKey&&now-lastSent<1000)return; // 沒動就 1 秒心跳一次
         lastSent=now; lastKey=key;
         var p=world&&world.player,worn={};
@@ -1195,7 +1349,7 @@
         }
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,
-          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,skin:window.__lsSkin||null,
+          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,skin:window.__lsSkin||null,armor:window.__lsArmor||null,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
@@ -1206,6 +1360,7 @@
             lsToast('傳送失敗：尚未進入世界或目標不存在'); }
           else if(m.k==='mount')lsSetMount(m.mount||null);
           else if(m.k==='skin')lsSetSkin(m.skin||null);
+          else if(m.k==='armor')lsSetArmor(m.armor||null);
           else if(m.k==='grantGold')lsGrantGold(m.amount);
           else if(m.k==='toast')lsToast(m.text);
           return;
@@ -1217,6 +1372,7 @@
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
           if(m.mount)anyRemoteMount=true;
           if(m.skin)anyRemoteSkin=true;
+          if(m.armor)anyRemoteArmor=true;
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
           if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.mount!==m.mount||remote[rid].applied!==curZone)

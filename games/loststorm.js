@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1001${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1002${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -458,6 +458,13 @@ App.registerGame({
         let skinState = lsGet("meow-ls-skin", { id:"skinB", on:true });
         if(!SKINS.some(x => x.id === skinState.id)) skinState = { id:"skinB", on:true };
         const sendSkin = () => postFrame({ k:"skin", skin: skinState.on ? skinState.id : null });
+        // 裝備外觀 C 聖金光焰・聖騎士鎧完整一套（2026-12-18）：整套套用、
+        // 預設套用看效果，可卸下回原本裝備，不新增武器裝備、不改數值。
+        const ARMORS = [{ id:"armorC", icon:"🛡️", name:"C 聖金光焰・聖騎士鎧",
+          desc:"完整一套：頭盔/肩甲/胸甲/手套/腿甲/鞋子＋金白聖焰光環", pri:"#ffbe3c" }];
+        let armorState = lsGet("meow-ls-armor", { id:"armorC", on:true });
+        if(!ARMORS.some(x => x.id === armorState.id)) armorState = { id:"armorC", on:true };
+        const sendArmor = () => postFrame({ k:"armor", armor: armorState.on ? armorState.id : null });
         // A 組隊狀態
         let party = null; // {id, leaderSid, members:[{sid,name,level}]}
         let pendingInvite = null; // {partyId, leaderSid, leaderName, at}
@@ -646,7 +653,8 @@ App.registerGame({
           switch(p.k){
             case "pose": online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
               name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
-              hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, skin:p.skin || null, at:Date.now() });
+              hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, skin:p.skin || null,
+              armor:p.armor || null, at:Date.now() });
               presence.set(p.sid || p.from, { name:p.name || "喵友", at:Date.now() });
               scheduleRender(); return false; // pose 照舊轉發 iframe
             case "presence": presence.set(p.sid || p.from,
@@ -868,7 +876,7 @@ App.registerGame({
           if(skinPreviewLoading)return; skinPreviewLoading=true;
           let done=0;
           [1,2].forEach(n=>{ const sc=document.createElement("script");
-            sc.src="games/loststorm/skin-preview-"+n+".js?v=1001";
+            sc.src="games/loststorm/skin-preview-"+n+".js?v=1002";
             sc.onload=sc.onerror=()=>{ if(++done===2&&socOpen&&socTab==="skin")renderPanel(); };
             document.head.appendChild(sc); });
         }
@@ -890,6 +898,23 @@ App.registerGame({
               <div style="flex:1;min-width:0"><b style="color:#e9d5ff">${sk.name}</b>${sel ? "（使用中）" : ""}
               <div style="color:#b7a8d8;font-size:12px">${sk.desc}</div></div>
               <button data-act="skinPick" data-arg="${sk.id}" style="${sel ? btnGold : btnSt}">
+              ${sel ? "卸下" : "套用"}</button></div>`; }
+          h += `<div style="color:#f3d9a4;margin:14px 0 6px;font-size:15px;letter-spacing:.08em">
+            🛡️ 裝備外觀（完整一套）</div>
+            <div style="color:#9aa7b8;margin-bottom:8px">
+            整套套用到角色身上，跟著動作走，不改數值，其他玩家也看得到</div>`;
+          h += `<div style="${rowSt};${!armorState.on ? "background:rgba(232,184,102,.10);border-radius:4px" : ""}">
+            <span style="font-size:28px">🧥</span>
+            <div style="flex:1;min-width:0"><b>原本裝備</b>
+            <div style="color:#9aa7b8;font-size:12px">照穿戴的裝備外觀顯示</div></div>
+            <button data-act="armorPick" data-arg="none" style="${!armorState.on ? btnGold : btnSt}">
+            ${!armorState.on ? "使用中" : "換回原本"}</button></div>`;
+          for(const ar of ARMORS){ const sel = armorState.on && armorState.id === ar.id;
+            h += `<div style="${rowSt};${sel ? `background:linear-gradient(90deg,${ar.pri}44,transparent);border:1px solid ${ar.pri};border-radius:6px` : ""}">
+              <span style="font-size:28px;filter:drop-shadow(0 0 6px ${ar.pri})">${ar.icon}</span>
+              <div style="flex:1;min-width:0"><b style="color:#f3d9a4">${ar.name}</b>${sel ? "（使用中）" : ""}
+              <div style="color:#b7a8d8;font-size:12px">${ar.desc}</div></div>
+              <button data-act="armorPick" data-arg="${ar.id}" style="${sel ? btnGold : btnSt}">
               ${sel ? "卸下" : "套用"}</button></div>`; }
           return h; }
         function renderPanel(){ if(!socOpen) return;
@@ -961,6 +986,10 @@ App.registerGame({
               else if(skinState.on && skinState.id === arg) skinState = { id:arg, on:false };
               else skinState = { id:arg, on:true };
               lsSet("meow-ls-skin", skinState); sendSkin(); renderPanel(); break;
+            case "armorPick": if(arg === "none") armorState = { id:armorState.id, on:false };
+              else if(armorState.on && armorState.id === arg) armorState = { id:arg, on:false };
+              else armorState = { id:arg, on:true };
+              lsSet("meow-ls-armor", armorState); sendArmor(); renderPanel(); break;
             case "roomCreate": break; break;
             case "roomRefresh": break; scheduleRender(); break;
             case "roomJoin": return true; case "roomJoinOff": { const r = rooms.get(arg);
@@ -974,7 +1003,7 @@ App.registerGame({
         const onSocKey = e => { if(e.key !== "Enter") return;
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
-        const onFrameLoadMount = () => { sendSkin(); if(mountState.on){ mountSent = true; sendMount(); }
+        const onFrameLoadMount = () => { sendSkin(); sendArmor(); if(mountState.on){ mountSent = true; sendMount(); }
           pushOnlineNames(); renderInviteBar(); if(socOpen) renderPanel(); };
         function socialInit(wrap){
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
@@ -1057,7 +1086,8 @@ App.registerGame({
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
               hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null,
-              skin:skinState.on ? skinState.id : null }); }
+              skin:skinState.on ? skinState.id : null,
+              armor:armorState.on ? armorState.id : null }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
