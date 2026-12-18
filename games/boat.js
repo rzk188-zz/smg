@@ -151,7 +151,7 @@ App.registerGame({
     function showEnd(t, fish, sync){
       if(!G) return; G.ended = true; const m = el.querySelector("#btMsg"); if(!m) return; m.classList.remove("hidden");
       const best = s && s.best && s.best[G.c.id];
-      m.innerHTML = `<b>🏁 抵達終點！</b><p class="btBig">${fmt(t)}</p><p>同步划了 ${sync} 次・撿到 🐟 ${fish}${Math.floor(fish/2) ? `<br>${Math.floor(fish/2)} 個貓幣送進養貓房間 🪙` : ""}</p>${best==null || t <= best ? "<p>🎉 新紀錄！</p>" : `<p>最快 ${fmt(best)}</p>`}
+      m.innerHTML = `<b>🏁 抵達終點！</b><p class="btBig">${fmt(t)}</p><p>同步划了 ${sync} 次・撿到 🐟 ${fish}${Math.floor(fish/2) ? `<br>${Math.floor(fish/2)} 個貓幣送進養貓房間 ${(window.PetDeco||{}).coin||""}` : ""}</p>${best==null || t <= best ? "<p>🎉 新紀錄！</p>" : `<p>最快 ${fmt(best)}</p>`}
         <button class="btn" id="btAgain">再划一次</button><button class="btn sub" id="btHome">回大廳</button>`;
       SFX.match(); ctx.burst();
       el.querySelector("#btAgain").addEventListener("click", ()=>{ if(!partnerOn()){ ctx.toast("對方不在線上了"); return; } ctx.update("boat", st=>{ st = st || {}; st.run = Date.now(); st.seed = (Math.random()*1e9)|0; st.live = true; return st; }); });

@@ -78,7 +78,7 @@ App.registerGame({
         <p class="skIntro">水果拋上來就<b>滑動切開</b>！🍉<br>一次切越多顆，<b>連擊加分</b>越多<br><b>星星果 +5 分</b>，小心<b>炸彈</b>💣<br>切開的還能再切好幾刀<b>切爛</b>（不加分）<br>切到炸彈或漏接水果扣一顆心，3 顆心用完結束</p>
         ${K.bestRows(ctx, s, v => `${v} 分`)}
         <button class="btn" id="fnGo">🔪 開始切！</button>
-        <div class="k" style="text-align:center">每 20 分得 1 個貓幣 🪙</div></div>`;
+        <div class="k" style="text-align:center">每 20 分得 1 個貓幣 ${(window.PetDeco||{}).coin||""}</div></div>`;
       el.querySelector("#fnGo").addEventListener("click", start);
     };
 
@@ -325,7 +325,7 @@ App.registerGame({
           <h3>${rec ? "🎉 新紀錄！" : "切完啦！"}</h3><div class="m3Big2">${score} 分</div>
           <div class="k">切了 ${sliced} 顆水果・最高 ${bestCombo} 連切</div>
           ${foe != null ? `<div class="k">${esc(p.name)} 的最高分：${foe} 分</div>` : ""}
-          ${coins ? `<div class="k">得到 ${coins} 個貓幣 🪙</div>` : ""}
+          ${coins ? `<div class="k">得到 ${coins} 個貓幣 ${(window.PetDeco||{}).coin||""}</div>` : ""}
           <button class="btn" id="fnAgain">再切一次</button><button class="btn sub" id="fnLob">回到大廳</button></div>`;
         wrap.appendChild(end);
         end.querySelector("#fnAgain").addEventListener("click", () => { playing = false; start(); });

@@ -62,7 +62,7 @@ App.registerGame({
         被打中一支就結束，看你能躲幾支！</p>
         ${K.bestRows(ctx, s, v => `${v} 支`)}
         <button class="btn" id="ckGo">🖍️ 上課啦！</button>
-        <div class="k" style="text-align:center">每躲 5 支得 1 個貓幣 🪙・鍵盤 ←→ 傾身、↑ 趴桌</div></div>`;
+        <div class="k" style="text-align:center">每躲 5 支得 1 個貓幣 ${(window.PetDeco||{}).coin||""}・鍵盤 ←→ 傾身、↑ 趴桌</div></div>`;
       el.querySelector("#ckGo").addEventListener("click", start);
     };
 
@@ -386,7 +386,7 @@ App.registerGame({
           <h3>${rec ? "🎉 新紀錄！" : "被粉筆打中啦！"}</h3><div class="m3Big2">${score} 支</div>
           <div class="k">躲過 ${score} 支粉筆・面對 ${teachers.length} 位老師</div>
           ${foe != null ? `<div class="k">${esc(p.name)} 的紀錄：${foe} 支</div>` : ""}
-          ${coins ? `<div class="k">得到 ${coins} 個貓幣 🪙</div>` : ""}
+          ${coins ? `<div class="k">得到 ${coins} 個貓幣 ${(window.PetDeco||{}).coin||""}</div>` : ""}
           <button class="btn" id="ckAgain">再躲一次</button><button class="btn sub" id="ckLob">回到大廳</button></div>`;
         wrap.appendChild(end);
         end.querySelector("#ckAgain").addEventListener("click", () => { playing = false; start(); });

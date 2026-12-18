@@ -33,7 +33,7 @@ App.registerGame({
         <button class="btn" id="mmSolo">🧠 自己玩（16 張）</button>
         ${p ? `<button class="btn mint" id="mmDuo">🐾 跟 ${esc(p.name)} 輪流翻（20 張）</button>` : ""}
         ${p && d && d.deck && !d.over ? `<button class="btn sub" id="mmCont">繼續剛剛那局</button>` : ""}
-        <div class="k" style="text-align:center">自己玩：越少步越厲害，最多得 3 個貓幣 🪙${p ? "<br>兩個人：翻到一對可以再翻一次，配對多的人贏" : ""}</div></div>`;
+        <div class="k" style="text-align:center">自己玩：越少步越厲害，最多得 3 個貓幣 ${(window.PetDeco||{}).coin||""}${p ? "<br>兩個人：翻到一對可以再翻一次，配對多的人贏" : ""}</div></div>`;
       el.querySelector("#mmSolo").addEventListener("click", solo);
       const bd = el.querySelector("#mmDuo"); if(bd) bd.addEventListener("click", newDuo);
       const bc = el.querySelector("#mmCont"); if(bc) bc.addEventListener("click", () => { view = "duo"; drawDuo(); });
@@ -69,7 +69,7 @@ App.registerGame({
       if(!alive || view !== "solo") return;
       const end = document.createElement("div"); end.className = "m3End";
       end.innerHTML = `<div class="m3EndBox">${Pix.sprite(ctx.me.cat || "orange", rec ? "love" : "happy")}<h3>${rec ? "🎉 新紀錄！" : "全部配對完成！"}</h3><div class="m3Big2">${moves} 步</div>
-        <div class="k">花了 ${(sec/60)|0} 分 ${sec%60} 秒</div>${foe != null ? `<div class="k">${esc(p.name)} 的最佳：${foe} 步</div>` : ""}<div class="k">得到 ${coins} 個貓幣 🪙</div>
+        <div class="k">花了 ${(sec/60)|0} 分 ${sec%60} 秒</div>${foe != null ? `<div class="k">${esc(p.name)} 的最佳：${foe} 步</div>` : ""}<div class="k">得到 ${coins} 個貓幣 ${(window.PetDeco||{}).coin||""}</div>
         <button class="btn" id="mmAgain">再玩一次</button><button class="btn sub" id="mmLob">回到大廳</button></div>`;
       el.querySelector(".mm").appendChild(end);
       end.querySelector("#mmAgain").addEventListener("click", solo);

@@ -2137,7 +2137,7 @@ const dungeonGame = {
       (D.rt.power||[]).forEach(n=>setTxt(n,"⚔️ "+fmt(s2.power)));
       (D.rt.powernum||[]).forEach(n=>setTxt(n,fmt(s2.power)));
       (D.rt.inv||[]).forEach(n=>setTxt(n,
-        `🎒 ${Math.min(Math.max(invMax(st.lv),st.inv.length),st.inv.length+Math.floor(pendKills*.024))}/${invMax(st.lv)}`));
+        `🎒 ${st.inv.length}/${invMax(st.lv)}`)); // 背包顯示真實件數，不用估算掉落灌水（跟背包頁對不上）
       (D.rt.tickets||[]).forEach(n=>setTxt(n,
         "🎟️ "+fmt(st.tickets+Math.floor(pendKills/150))));
       (D.rt.ticketsfull||[]).forEach(n=>setHtml(n,

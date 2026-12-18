@@ -27,7 +27,7 @@ function play(opts){
     ov.innerHTML = `<div class="pcgBox">
       <div class="pcgHud"><span id="pcgS">0</span><span id="pcgL"></span><span id="pcgT">45</span><button id="pcgX">✕</button></div>
       <canvas id="pcgC"></canvas>
-      <div class="pcgMsg" id="pcgM"><b>🐟 接小魚乾</b><p>手指左右滑動，讓貓咪接住掉下來的東西！<br>小魚乾 +1・金魚 +5・愛心 +3・時鐘 +5 秒<br>小心水滴和毛線球，碰到 3 次就結束</p><p class="pcgSm">接到幾分就拿到幾個貓幣 🪙（兩個人共用）</p><button class="btn" id="pcgGo">開始！</button></div>
+      <div class="pcgMsg" id="pcgM"><b>🐟 接小魚乾</b><p>手指左右滑動，讓貓咪接住掉下來的東西！<br>小魚乾 +1・金魚 +5・愛心 +3・時鐘 +5 秒<br>小心水滴和毛線球，碰到 3 次就結束</p><p class="pcgSm">接到幾分就拿到幾個貓幣 ${(window.PetDeco||{}).coin||""}（兩個人共用）</p><button class="btn" id="pcgGo">開始！</button></div>
     </div>`;
     document.body.appendChild(ov);
     const cv = ov.querySelector("#pcgC"), g = cv.getContext("2d"), $ = q => ov.querySelector(q);
@@ -37,7 +37,7 @@ function play(opts){
     let catX = 0, target = 0, items = [], pops = [], score = 0, lives = 3, timeLeft = 45, spawnT = 0, elapsed = 0, faceT = 0, face = "normal", combo = 0;
     function size(){ const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio||1); W = r.width; H = r.height; cv.width = W*dpr; cv.height = H*dpr; g.setTransform(dpr,0,0,dpr,0,0); g.imageSmoothingEnabled = false; if(!catX){ catX = target = W/2; } }
     const catW = () => Math.min(96, W*0.26);
-    function hud(){ $("#pcgS").textContent = `🪙 ${score}`; $("#pcgL").textContent = "❤️".repeat(lives) + "🤍".repeat(3-lives); $("#pcgT").textContent = `⏱ ${Math.ceil(timeLeft)}`; }
+    function hud(){ $("#pcgS").innerHTML = `${(window.PetDeco||{}).coin||""} ${score}`; $("#pcgL").textContent = "❤️".repeat(lives) + "🤍".repeat(3-lives); $("#pcgT").textContent = `⏱ ${Math.ceil(timeLeft)}`; }
     function pick(){ const bad = Math.min(1.8, 1 + elapsed/30); let tot = 0; const ws = Object.entries(TYPES).map(([k,t])=>{ const w = t.bad ? t.w*bad : t.w; tot += w; return [k,w]; });
       let r = Math.random()*tot; for(const [k,w] of ws){ if((r -= w) < 0) return k; } return "fish"; }
     function spawn(){ const k = pick(), t = TYPES[k], s = t.size*(W/300+.5);
@@ -78,7 +78,7 @@ function play(opts){
     function end(){
       running = false; cancelAnimationFrame(raf); draw(); hud(); snd(score>0?"level":"miss");
       const best = Math.max(opts.best||0, score);
-      $("#pcgM").innerHTML = `<b>${lives<=0?"喵嗚～被打到 3 次了":"時間到！"}</b><p class="pcgBig">🪙 ${score}</p><p>拿到 ${score} 個貓幣${score>(opts.best||0)&&score>0?"・🎉 新紀錄！":`・最高紀錄 ${best}`}</p><button class="btn" id="pcgAgain">再玩一次</button><button class="btn sub" id="pcgDone">回房間</button>`;
+      $("#pcgM").innerHTML = `<b>${lives<=0?"喵嗚～被打到 3 次了":"時間到！"}</b><p class="pcgBig">${(window.PetDeco||{}).coin||""} ${score}</p><p>拿到 ${score} 個貓幣${score>(opts.best||0)&&score>0?"・🎉 新紀錄！":`・最高紀錄 ${best}`}</p><button class="btn" id="pcgAgain">再玩一次</button><button class="btn sub" id="pcgDone">回房間</button>`;
       $("#pcgM").style.display = "";
       const give = score; opts.best = best;
       Promise.resolve(opts.onScore && opts.onScore(give)).catch(()=>{});

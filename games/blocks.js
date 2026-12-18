@@ -176,7 +176,7 @@ function play(opts){
       setTimeout(() => {
         const E = $("#bbEnd"); E.classList.remove("hidden");
         E.innerHTML = `<div class="bbCard"><div class="bbCats">${[0,1,6,2].map(c=>`<img src="${cellUrl(c, "happy")}">`).join("")}</div><h3>${rec ? "🎉 新紀錄！" : "放不下了～"}</h3>
-          <p class="bbBig">${score}</p><p>消了 <b>${lines}</b> 行${rec ? "" : `<br>最高紀錄 ${best}`}${coins && opts.hasPet ? `<br>${coins} 個貓幣送進養貓房間了 🪙` : ""}</p>
+          <p class="bbBig">${score}</p><p>消了 <b>${lines}</b> 行${rec ? "" : `<br>最高紀錄 ${best}`}${coins && opts.hasPet ? `<br>${coins} 個貓幣送進養貓房間了 ${(window.PetDeco||{}).coin||""}` : ""}</p>
           <div class="bbBtns"><button class="btn sub" id="bbBack">回去</button><button class="btn" id="bbAgain">再玩一次</button></div></div>`;
         Promise.resolve(opts.onEnd && opts.onEnd({ score, lines, coins, rec })).catch(()=>{});
         $("#bbBack").addEventListener("click", () => close("back"));
@@ -217,7 +217,7 @@ App.registerGame({
         <div class="tsHow"><span>方塊不能轉</span><span>連續消除有 Combo</span><span>一次消越多分數越高</span><span>3 個都放不下就結束</span></div>
         <div class="tsBest">${row(ctx.me.name, me())}${p ? row(p.name, p.user_id) : ""}</div>
         <button class="btn" id="tsGo">${saved && saved.score ? `🐾 繼續上一局（${saved.score} 分）` : "🧱 開始玩！"}</button>
-        <div class="k" style="text-align:center">每消一行得 1 個貓幣，會送進養貓房間 🪙・沒玩完離開會幫你存著</div></div>`;
+        <div class="k" style="text-align:center">每消一行得 1 個貓幣，會送進養貓房間 ${(window.PetDeco||{}).coin||""}・沒玩完離開會幫你存著</div></div>`;
       el.querySelector("#tsGo").addEventListener("click", go);
     }
     async function go(){

@@ -5703,7 +5703,7 @@ const App = (function(){
         await loadOutfitPet();
         if(!outfitPet){ toast("讀不到貓幣餘額，請檢查網路後再點一次購買（沒有扣貓幣）", 4200); return false; }
         if(paidOwned(id, def)) return true;
-        if(outfitPet.coins < def.price){ SFX.tap(); toast(`🪙 貓幣不夠買「${def.name}」，還差 ${def.price - outfitPet.coins} 個～去玩遊戲賺貓幣吧`, 4200); return false; }
+        if(outfitPet.coins < def.price){ SFX.tap(); toast(`${(window.PetDeco||{}).coin||""} 貓幣不夠買「${def.name}」，還差 ${def.price - outfitPet.coins} 個～去玩遊戲賺貓幣吧`, 4200); return false; }
         if(!confirm(`用 ${def.price} 貓幣買「${def.name}」嗎？\n買了永久擁有，之後自由穿脫。\n目前有 ${outfitPet.coins} 個貓幣（小窩共用）。`)) return false;
         let result = "";
         const ns = await update("pet", st=>{ result = "";
@@ -5714,7 +5714,7 @@ const App = (function(){
           st.outfitOwned = [...new Set((Array.isArray(st.outfitOwned) ? st.outfitOwned : []).concat(id))];
           st.log = (Array.isArray(st.log) ? st.log : []).concat([{ by:me.uid, a:"buy", t:def.name, at:Date.now() }]).slice(-24);
           result = "bought"; return st; });
-        if(result === "poor"){ await loadOutfitPet(); SFX.tap(); toast(`🪙 貓幣不夠買「${def.name}」～去玩遊戲賺貓幣吧`, 4200); return false; }
+        if(result === "poor"){ await loadOutfitPet(); SFX.tap(); toast(`${(window.PetDeco||{}).coin||""} 貓幣不夠買「${def.name}」～去玩遊戲賺貓幣吧`, 4200); return false; }
         if(result !== "bought" && result !== "owned"){ toast("購買沒有成功（同步失敗），請再點一次購買（沒有扣貓幣）", 4200); return false; }
         if(ns) outfitPet = { coins: Math.floor(+ns.coins || 0), owned: petOutfitsOf(ns) }; else await loadOutfitPet();
         if(result === "bought"){ SFX.level(); burst(); notifyPartner(`${me.name} 用貓幣買了「${def.name}」🧣`); }
@@ -5726,7 +5726,7 @@ const App = (function(){
     const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid, pick) || "";
       hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null,outfit:outfitOf(me.uid)})}<i>不戴</i></button>`]
         .concat(Pix.HAT_IDS.map(id=>{ const def=Pix.HATS[id], locked=!paidOwned(id,def);
-          return `<button class="${cur===id?"on":""}${locked?" lock":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${locked?`<span class="oName">${def.name}</span><span class="oPrice">🪙${def.price}</span>`:def.name}</i></button>`; })).join("");
+          return `<button class="${cur===id?"on":""}${locked?" lock":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${locked?`<span class="oName">${def.name}</span><span class="oPrice">${(window.PetDeco||{}).coin||""}${def.price}</span>`:def.name}</i></button>`; })).join("");
       hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return;
         if(id && !(await buyPaid(id, Pix.HATS[id]))) { drawHat(); return; }
         SFX.select();
@@ -5742,7 +5742,7 @@ const App = (function(){
         hp.innerHTML = [`<button class="${!cur[slot]?"on":""}" data-outfit="">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:withSlot("")})}<i>${none}</i></button>`]
           .concat(Object.keys(Pix.OUTFITS[slot]).map(id=>{ const def = Pix.OUTFITS[slot][id];
             const locked = slot === "clothes" && !paidOwned(id, def);
-            const label = locked ? `<span class="oName">${def.name}</span><span class="oPrice">🪙${def.price}</span>` : def.name;
+            const label = locked ? `<span class="oName">${def.name}</span><span class="oPrice">${(window.PetDeco||{}).coin||""}${def.price}</span>` : def.name;
             return `<button class="${cur[slot]===id?"on":""}${locked?" lock":""}" data-outfit="${id}">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:withSlot(id)})}<i>${label}</i></button>`; })).join("");
         hp.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.outfit; if((cur[slot]||"")===id) return;
           const def = id ? Pix.OUTFITS[slot][id] : null;

@@ -1422,7 +1422,7 @@ App.registerGame({
     async function grantCoins(n){
       if(n<=0) return;
       try{ await ctx.update("pet", st => { const P = window.PetLogic; let w = P ? P.wallet(st?clone(st):null) : (st||{v:2,cats:[]});
-        w.coins = (w.coins||0) + n; return w; }); ctx.toast(`🪙 便利商店獎勵 +${n} 貓幣！`); }catch(e){}
+        w.coins = (w.coins||0) + n; return w; }); ctx.toast(`${(window.PetDeco||{}).coin||""} 便利商店獎勵 +${n} 貓幣！`); }catch(e){}
     }
 
     // ----------客人尋路：先走到正確貨架前站好、拿貨，才走去收銀台排隊結帳----------

@@ -60,7 +60,7 @@ App.registerGame({
         ${unread ? `<button class="btn srOpen" id="srOpen">💌 拆一顆 ${esc(pp.name)} 的星星（還有 ${unread} 顆沒拆）</button>` : tN ? `<button class="btn sub" id="srRead" style="width:100%">📖 看 ${esc(pp.name)} 摺給你的星星</button>` : ""}
         ${full ? `<div class="srFull">罐子滿了（${mN}/${cap} 顆）<br>刪掉一些舊星星，就能再摺新的</div><button class="btn" id="srGo">🧹 整理我的罐子</button>` : `<button class="btn" id="srGo">⭐ 摺一顆星星</button>${cap - mN <= 100 ? `<div class="k" style="text-align:center;color:var(--pinkT)">罐子快滿了，還可以放 ${cap - mN} 顆</div>` : ""}`}
         ${mN ? `<button class="btn sub" id="srMine" style="width:100%">📝 看我摺給 ${esc(pp ? pp.name : "ta")} 的星星</button>` : ""}
-        <div class="k" style="text-align:center">今天摺了 ${todayN} 顆・每天前 10 顆各送 1 個貓幣 🪙</div></div>`;
+        <div class="k" style="text-align:center">今天摺了 ${todayN} 顆・每天前 10 顆各送 1 個貓幣 ${(window.PetDeco||{}).coin||""}</div></div>`;
       el.querySelector("#srGo").addEventListener("click", () => { SFX.tap(); if(full){ listView(true); return; } step = 1; paper = null; wraps = 0; puff = 0; fold(); });
       const op = el.querySelector("#srOpen"); if(op) op.addEventListener("click", openOne);
       const rd = el.querySelector("#srRead"); if(rd) rd.addEventListener("click", () => { SFX.tap(); listView(false); });

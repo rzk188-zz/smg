@@ -156,7 +156,7 @@ App.registerGame({
       list.sort((a,b)=>RAR_ORDER[b.c.rar]-RAR_ORDER[a.c.rar]||CARD_IDX[a.c.id]-CARD_IDX[b.c.id]||(a.shiny?1:0)-(b.shiny?1:0));
       el.innerHTML = `<div class="cgWrap${viewer?" viewerOpen":""}">
         <div class="cgHead"><div><h3>🃏 喵喵抽卡</h3><p>收藏 ${bookGot()}／${bookTotal}（一般 ${normalKinds()}／${CARDS.length}・閃卡 ${shinyKinds()}／${CARDS.length}）・共抽 ${st.total} 張</p></div>
-          <div class="cgCoins">🪙 <b>${petLoaded?coins:"…"}</b><small>貓幣</small></div></div>
+          <div class="cgCoins">${(window.PetDeco||{}).coin||""} <b>${petLoaded?coins:"…"}</b><small>貓幣</small></div></div>
         <div class="cgTabs">
           <button class="${tab==="draw"?"on":""}" data-tab="draw">抽卡</button>
           <button class="${tab==="book"?"on":""}" data-tab="book">圖鑑 ${bookGot()}/${bookTotal}</button>
@@ -355,7 +355,7 @@ App.registerGame({
       if(busy) return;
       const count = kind==="10"?10:1, free = kind==="free", cost = free?0:(count===10?COST10:COST1);
       if(free && !freeLeft()){ ctx.toast("今天的免費一抽已經抽過了，明天再來 🎁"); return; }
-      if(!free && petLoaded && coins<cost){ ctx.toast(`🪙 貓幣不夠，還差 ${cost-coins} 個～去玩遊戲賺貓幣吧`); SFX.tap&&SFX.tap(); return; }
+      if(!free && petLoaded && coins<cost){ ctx.toast(`${(window.PetDeco||{}).coin||""} 貓幣不夠，還差 ${cost-coins} 個～去玩遊戲賺貓幣吧`); SFX.tap&&SFX.tap(); return; }
       busy=true; reveal=null; summon={phase:"charging"}; render(); SFX.select&&SFX.select();
       const summonStart=Date.now();
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -367,7 +367,7 @@ App.registerGame({
             const r = await ctx.rpc("card_gacha_draw_v5",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
-            else if(j && j.err==="not_enough_coins"){ ctx.toast("🪙 貓幣不夠～去玩遊戲賺貓幣吧"); busy=false; summon=null; render(); return; }
+            else if(j && j.err==="not_enough_coins"){ ctx.toast(`${(window.PetDeco||{}).coin||""} 貓幣不夠～去玩遊戲賺貓幣吧`); busy=false; summon=null; render(); return; }
             else if(j && j.err==="free_used"){ ctx.toast("今天的免費一抽已經抽過了，明天再來 🎁"); busy=false; summon=null; render(); return; }
             else if(j && j.err) throw new Error(j.err);
           }catch(e){
@@ -394,7 +394,7 @@ App.registerGame({
               if((s.coins|0)<cost) return undefined;
               s.coins=(s.coins|0)-cost; s.log=s.log.concat([{by:ctx.me.uid,a:"cardgacha",t:"喵喵抽卡",cgOp:op,at:Date.now()}]).slice(-24);
               paid=true; return s; });
-            if(!paid && !already){ ctx.toast("🪙 貓幣不夠或同步中，請再試一次"); busy=false; summon=null; render(); return; }
+            if(!paid && !already){ ctx.toast(`${(window.PetDeco||{}).coin||""} 貓幣不夠或同步中，請再試一次`); busy=false; summon=null; render(); return; }
             if(nsPet && typeof nsPet.coins==="number"){coins=nsPet.coins; petLoaded=true;}
           }
           let applied=null;

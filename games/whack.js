@@ -41,7 +41,7 @@ App.registerGame({
         <p class="skIntro">老鼠從洞裡冒出來就<b>點牠</b>，用貓爪拍下去！🐾<br><b>金老鼠 +3 分</b>，一般老鼠 +1 分<br>小心別打到<b>睡覺的貓咪</b>，會 -2 分！</p>
         ${K.bestRows(ctx, s, v => `${v} 分`)}
         <button class="btn" id="wkGo">🐾 開始！（${TIME} 秒）</button>
-        <div class="k" style="text-align:center">每 10 分得 1 個貓幣 🪙</div></div>`;
+        <div class="k" style="text-align:center">每 10 分得 1 個貓幣 ${(window.PetDeco||{}).coin||""}</div></div>`;
       el.querySelector("#wkGo").addEventListener("click", start);
     };
     function start(){
@@ -100,7 +100,7 @@ App.registerGame({
         if(!alive) return;
         const end = document.createElement("div"); end.className = "m3End";
         end.innerHTML = `<div class="m3EndBox">${Pix.sprite(ctx.me.cat || "orange", rec ? "love" : "happy")}<h3>${rec ? "🎉 新紀錄！" : "時間到！"}</h3><div class="m3Big2">${score} 分</div>
-          <div class="k">拍到 ${hits} 隻老鼠</div>${foe != null ? `<div class="k">${esc(p.name)} 的最高分：${foe} 分</div>` : ""}${coins ? `<div class="k">得到 ${coins} 個貓幣 🪙</div>` : ""}
+          <div class="k">拍到 ${hits} 隻老鼠</div>${foe != null ? `<div class="k">${esc(p.name)} 的最高分：${foe} 分</div>` : ""}${coins ? `<div class="k">得到 ${coins} 個貓幣 ${(window.PetDeco||{}).coin||""}</div>` : ""}
           <button class="btn" id="wkAgain">再玩一次</button><button class="btn sub" id="wkLob">回到大廳</button></div>`;
         el.querySelector(".wk").appendChild(end);
         end.querySelector("#wkAgain").addEventListener("click", () => { playing = false; start(); });

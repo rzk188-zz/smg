@@ -1078,7 +1078,7 @@ const REAL_HORROR_SRC = [
           <h3>${title}</h3><div class="m3Big2">${rescued} / 15 人</div>
           <div class="k">${sub}</div>
           ${foe != null ? `<div class="k">${esc(p.name)} 的紀錄：救出 ${foe} 人</div>` : ""}
-          ${coins ? `<div class="k">得到 ${coins} 個貓幣 🪙</div>` : ""}
+          ${coins ? `<div class="k">得到 ${coins} 個貓幣 ${(window.PetDeco||{}).coin||""}</div>` : ""}
           <button class="btn" id="elAgain">再搭一次</button><button class="btn sub" id="elLob">回到大廳</button></div>`;
         wrap.appendChild(end);
         end.querySelector("#elAgain").addEventListener("click", () => { playing = false; start(); });

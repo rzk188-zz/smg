@@ -26,7 +26,7 @@ App.registerGame({
         <p class="skIntro">把相鄰的兩格<b>換位置</b>（滑一下或先後點兩格），<br><b>三個一樣</b>的連成一線就消掉 🐾<br>連鎖越多分數越高，一次消 <b>4 個以上多 2 秒</b>！</p>
         ${K.bestRows(ctx, s, v => `${v} 分`)}
         <button class="btn" id="m3Go">🐱 開始！（${TIME} 秒）</button>
-        <div class="k" style="text-align:center">每 400 分得 1 個貓幣 🪙</div></div>`;
+        <div class="k" style="text-align:center">每 400 分得 1 個貓幣 ${(window.PetDeco||{}).coin||""}</div></div>`;
       el.querySelector("#m3Go").addEventListener("click", start);
     };
     function start(){
@@ -114,7 +114,7 @@ App.registerGame({
         if(!alive) return;
         const end = document.createElement("div"); end.className = "m3End";
         end.innerHTML = `<div class="m3EndBox">${Pix.sprite(ctx.me.cat || "orange", rec ? "love" : "happy")}<h3>${rec ? "🎉 新紀錄！" : "時間到！"}</h3><div class="m3Big2">${score} 分</div>
-          ${foe != null ? `<div class="k">${esc(p.name)} 的最高分：${foe} 分</div>` : ""}${coins ? `<div class="k">得到 ${coins} 個貓幣 🪙</div>` : ""}
+          ${foe != null ? `<div class="k">${esc(p.name)} 的最高分：${foe} 分</div>` : ""}${coins ? `<div class="k">得到 ${coins} 個貓幣 ${(window.PetDeco||{}).coin||""}</div>` : ""}
           <button class="btn" id="m3Again">再玩一次</button><button class="btn sub" id="m3Lob">回到大廳</button></div>`;
         el.querySelector(".m3").appendChild(end);
         end.querySelector("#m3Again").addEventListener("click", () => { playing = false; start(); });
