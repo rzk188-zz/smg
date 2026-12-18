@@ -2063,7 +2063,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 縮到 10m/18m；動畫速度不變只是更新率降），次要動作/裝備物理
   // 遠處跳過，投射陰影遠處關閉。玩家與近處怪物完全不動。
   .split("Re(E);let M=")
-    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=_d2>_near;if(_far&&E!==null){e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip||0)+1;if(e.__lsAnimSkip<(_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
+    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip||0)+1;if(e.__lsAnimSkip<(_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
     .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
@@ -2118,6 +2118,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // （橋接 __lsQualityLow，見上方 LOD patch）。
   .split('low:{pixelRatioCap:1,shadows:!1,shadowSize:1024,bloom:!1,lights:2,effectsDensity:.35}').join('low:{pixelRatioCap:.7,shadows:!1,shadowSize:512,bloom:!1,lights:1,effectsDensity:.2}')
   .split('medium:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.7}').join('medium:{pixelRatioCap:1.1,shadows:!0,shadowSize:1024,bloom:!0,lights:3,effectsDensity:.55}')
+  // 一隻怪也卡（2026-12-18）：v1100 把 desktop releaseOtherZones 打開後，
+  // render 跳過 qDt（shader program 釘住 usedTimes），換區 dispose 材質
+  // 後 program 被釋放，新怪/新模型出現就要重新編譯 shader 卡一下。
+  // qDt 本身有快取早退、每幀呼叫很便宜，改永遠呼叫釘住 program。
+  .split('n.releaseOtherZones||qDt(r)').join('qDt(r)')
   // 頓卡修復（2026-12-18 使用者回報有時突然卡一下）：自適應解析度
   // 原本 window20/dropShare.08 太神經質，2 幀慢就降一階（重配 render
   // target 本身就頓一下），6 秒後又升回來再頓一次，來回震盪。改
