@@ -1116,7 +1116,8 @@ background:
 .stLetters{letter-spacing:3px;font-weight:800}
 
 /* 左右抽搐修復：進商店鎖水平橡皮筋捲動，左右滑只轉相機、整頁不跟著左右晃 */
-body.stOn,html:has(body.stOn){overscroll-behavior-x:none}
+body.stOn,html:has(body.stOn){overscroll-behavior-x:none;overflow-anchor:none}
+.stFsHost,.stWrap,#stTab{overflow-anchor:none}
 .stFsHost{overflow-x:clip}
 .stWrap{border-radius:18px 18px 0 0;overflow:hidden;box-shadow:0 8px 24px rgba(120,70,60,.3);background:#fff8ee}
 .stHud{background:linear-gradient(#2f7f8c,#3d9aa5);color:#fff;display:flex;align-items:center;gap:8px;padding:8px}
@@ -1300,7 +1301,7 @@ body.stOn,html:has(body.stOn){overscroll-behavior-x:none}
  /* 橫向模式（2026-12-18，照小城市）：手機/平板橫放或全螢幕橫向時場景變寬填滿，
     HUD/導覽收小，3D 相機依容器比例自動調整（store3d fitCamera/ResizeObserver） */
  .stLand>.box{padding:4px 8px!important}
- .stLand .stScene2{aspect-ratio:auto;height:calc(100dvh - 176px);min-height:200px}
+ .stLand .stScene2{aspect-ratio:auto;height:calc(100dvh - 176px);height:calc(100svh - 176px);min-height:200px}
  .stLand.stFakeRot .stScene2{height:calc(100dvw - 176px)}
  .stLand .stHud{padding:5px 8px}
  .stLand .stLv{width:36px;height:36px}
@@ -1312,10 +1313,10 @@ body.stOn,html:has(body.stOn){overscroll-behavior-x:none}
     overflow-y:auto 沒有捲動範圍、內容被螢幕裁掉看起來完全捲不動。明確給滿版寬高＋
     pan-y 原生捲動；假全螢幕/橫放填滿同理給 100dvh 高度。場景直滑仍由 store3d 轉交。 */
  .stFsHost:fullscreen,.stFsHost:-webkit-full-screen{width:100%!important;height:100%!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:#fff8ec}
- .stFill{height:calc(100dvh / var(--z,1));max-height:calc(100dvh / var(--z,1));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+ .stFill{height:calc(100dvh / var(--z,1));height:calc(100svh / var(--z,1));max-height:calc(100svh / var(--z,1));overflow-anchor:none;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
  .stFill>.box{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
  .stDeskFs>.box{max-width:960px!important;width:100%;margin:0 auto}
- .stDeskFs .stScene2{aspect-ratio:auto;height:min(520px,calc(100dvh - 158px));min-height:320px}
+ .stDeskFs .stScene2{aspect-ratio:auto;height:min(520px,calc(100svh - 158px));min-height:320px}
  }
 `;
 
@@ -1340,7 +1341,7 @@ App.registerGame({
     let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0, fsAlive = true;
     // 手機捲動卡住修復：tick 每 0.9 秒 paintTab 整段重建 #stTab，手指捲動/慣性捲動中
     // DOM 被換掉會讓 iOS 捲動直接卡死。捲動中先擱置重建，停下來才補畫一次。
-    let tabHoldUntil = 0, tabDownY = null, tabRepaintTimer = 0;
+    let tabHoldUntil = 0, tabDownY = null, tabRepaintTimer = 0, tabDragging = false;
     // 按鈕延遲修復（2026-12-18）：捲動擱置原本 900ms 且連使用者按按鈕觸發的
     // paintTab 一起延後，捲完馬上按分頁/訂貨要等近 1 秒才換畫面。改為：擱置只
     // 擋背景 tick 重建（停捲 300ms 就補畫，scroll 事件會持續續期所以慣性捲動仍受保護），
@@ -1348,12 +1349,15 @@ App.registerGame({
     const holdTabPaint = () => { tabHoldUntil = Date.now() + 300; };
     const clearTabHold = () => { tabHoldUntil = 0; clearTimeout(tabRepaintTimer); };
     // 場景直向滑動轉交捲頁（store3d onScroll）＋放開慣性；捲的是填滿容器或整頁
-    let inertiaRaf = 0;
-    const cancelInertia = () => { if(inertiaRaf) cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; };
+    let inertiaRaf = 0, scrollRem = 0;
+    const cancelInertia = () => { if(inertiaRaf) cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; scrollRem = 0; };
     const storeScroller = () => (fakeFs || el.style.position === "fixed" || document.fullscreenElement === el ||
       document.webkitFullscreenElement === el) ? el : null;
+    // 小數捲動累積：iOS scrollTop 會四捨五入，逐筆小量直接加會被吃掉造成上下頓挫
     const applyStoreScroll = delta => { const sc = storeScroller();
-      if(sc) sc.scrollTop += delta; else window.scrollBy(0, delta); holdTabPaint(); };
+      scrollRem += delta; const whole = Math.trunc(scrollRem); scrollRem -= whole;
+      if(whole){ if(sc) sc.scrollTop += whole; else window.scrollBy(0, whole); }
+      holdTabPaint(); };
     const onSceneScrollEnd = vel => { cancelInertia();
       let v = Math.max(-3, Math.min(3, vel || 0)); if(Math.abs(v) < 0.05) return;
       let last = performance.now();
@@ -1366,8 +1370,8 @@ App.registerGame({
       if(!storeScroller()) window.scrollTo(0, Math.max(0, docTopOf(el) - 8)); };
     const onTabPointerDown = e => { tabDownY = e.clientY; cancelInertia();
       if(e.target && e.target.closest && e.target.closest("button")) clearTabHold(); };
-    const onTabPointerMove = e => { if(tabDownY != null && Math.abs(e.clientY - tabDownY) > 6) holdTabPaint(); };
-    const onTabPointerEnd = () => { tabDownY = null; };
+    const onTabPointerMove = e => { if(tabDownY != null && Math.abs(e.clientY - tabDownY) > 6){ tabDragging = true; holdTabPaint(); } };
+    const onTabPointerEnd = () => { tabDownY = null; tabDragging = false; };
     const onTabScroll = () => { if(fsAlive) holdTabPaint(); };
     el.addEventListener("pointerdown", onTabPointerDown, { passive:true });
     el.addEventListener("pointermove", onTabPointerMove, { passive:true });
@@ -1391,7 +1395,7 @@ App.registerGame({
       el.style.webkitOverflowScrolling = on ? "touch" : ""; el.style.overscrollBehavior = on ? "contain" : "";
       el.style.touchAction = on ? "pan-y" : "";
       el.style.background = on ? "#fff8ec" : "";
-      el.style.width = on ? "100%" : ""; el.style.height = on ? "calc(100dvh / var(--z,1))" : "";
+      el.style.width = on ? "100%" : ""; el.style.height = on ? "calc(100svh / var(--z,1))" : "";
       el.style.left = ""; el.style.top = "";
       el.style.transform = ""; el.style.transformOrigin = "";
       syncFsBtn(); };
@@ -2069,9 +2073,9 @@ App.registerGame({
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
       const box = $("#stTab"); if(!box || !s) return;
-      if(Date.now() < tabHoldUntil){ // 捲動中不重建 DOM，停下後補畫
+      if(tabDragging || Date.now() < tabHoldUntil){ // 拖曳/捲動中不重建 DOM（手指停頓超過擱置時間也不重建，免得上下抽搐），放開停下後補畫
         clearTimeout(tabRepaintTimer);
-        tabRepaintTimer = setTimeout(()=>{ if(fsAlive) paintTab(); }, tabHoldUntil - Date.now() + 80);
+        tabRepaintTimer = setTimeout(()=>{ if(fsAlive) paintTab(); }, Math.max(120, tabHoldUntil - Date.now() + 80));
         return; }
       let sig = "";
       try{ sig = JSON.stringify([mode, tab, selId, previewStyle, locatedShelfId,
@@ -2298,7 +2302,7 @@ App.registerGame({
           box.querySelectorAll("[data-shelf-card]").forEach(c=>c.classList.toggle("located", c.dataset.shelfCard===locatedShelfId));
           shelfPanelSig = ""; // 下次 paint 依新標示重建，class 不被舊 sig 吃掉
           push3D();
-          if(locatedShelfId){ const sc = $("#stScene"); if(sc) sc.scrollIntoView({ behavior:"smooth", block:"center" });
+          if(locatedShelfId){ /* 點擊不自動調整位置：只高亮貨架，不捲動畫面 */
             sfx().select && sfx().select(); }
         }));
       } else if(tab==="order"){
@@ -2572,10 +2576,7 @@ App.registerGame({
         if(b.dataset.tab==="arrange"){ if(mode!=="arrange") setMode("arrange"); }
         else { if(mode==="arrange") setMode("open");
           tab=b.dataset.tab; if(tab!=="shelf") locatedShelfId = null; paint(); }
-        requestAnimationFrame(()=>{ const nv = el.querySelector(".stNav"), tb = $("#stTab"); if(!nv || !tb) return;
-          const sc = storeScroller();
-          if(sc) sc.scrollTo({ top: Math.max(0, tb.offsetTop + (tb.offsetParent === el ? 0 : (el.querySelector(".box")||{}).offsetTop || 0) - nv.offsetHeight - 8), behavior:"smooth" });
-          else window.scrollTo({ top: Math.max(0, docTopOf(tb) - nv.offsetHeight - 8), behavior:"smooth" }); });
+        // 點擊不自動調整位置：切分頁只換內容，不捲動畫面
       }));
       $("#stCamReset").addEventListener("click", ()=>{ if(store3d) store3d.resetView(); });
       $("#stPauseBtn").addEventListener("click", togglePause);

@@ -139,17 +139,17 @@
         };
         camInertiaRaf = requestAnimationFrame(step);
       }
-      function softDelta(cur, delta, min, max) {
+      function softDelta(cur, delta, min, max, zone) {
         var room = delta > 0 ? max - cur : cur - min;
         if (room <= 0) return 0; // 已到邊界：往外推完全不動，不累積
-        var f = 0.22 + 0.78 * Math.min(1, room / 0.16); // 接近邊界逐漸變重，軟停不撞牆
+        var f = 0.15 + 0.85 * Math.min(1, room / (zone || 0.16)); // 接近邊界逐漸變重，軟停不撞牆
         var d = delta * f;
         return Math.max(-room, Math.min(room, d));
       }
       function rotateBy(dxPx, dyPx) {
         var sen = camSens(), nowMs = performance.now();
         var dAz = softDelta(camAz, -dxPx * sen.az, AZ_MIN, AZ_MAX);
-        var dPol = softDelta(camPol, -dyPx * sen.pol, POL_MIN, POL_MAX);
+        var dPol = softDelta(camPol, -dyPx * sen.pol, POL_MIN, POL_MAX, 0.26); // 上下範圍小、緩衝區放寬，拖到底不抽搐
         camAz += dAz; camPol += dPol;
         var dt = Math.max(8, nowMs - camMoveT) / 1000; camMoveT = nowMs;
         // 速度取最近一段拖曳的平滑值，放開時慣性才不會暴衝
@@ -189,6 +189,11 @@
         }
       });
       el.addEventListener('pointermove', function (e) {
+        var list = (e.getCoalescedEvents && e.getCoalescedEvents()) || null;
+        if (list && list.length > 1) { for (var ci = 0; ci < list.length; ci++) handlePointerMove(list[ci]); return; }
+        handlePointerMove(e);
+      });
+      function handlePointerMove(e) {
         if (furnPointerMove(e)) return;
         if (!pointers[e.pointerId]) return;
         if (scrollGesture && e.pointerId === scrollGesture.id &&
@@ -248,7 +253,7 @@
           }
         }
         applyCamera();
-      });
+      }
       function endPointer(e) {
         var wasSingleCam = Object.keys(pointers).length === 1 && pointers[e.pointerId] &&
           !(scrollGesture && scrollGesture.mode === 'scroll') && e.type === 'pointerup';
