@@ -2401,7 +2401,7 @@ document.addEventListener('fullscreenchange',sync);document.addEventListener('we
 // innerWidth/innerHeight 一併對調，搖桿判定與標籤定位才會用橫向尺寸。
 ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mousemove','mouseup','click'].forEach(function(type){
   window.addEventListener(type,function(e){
-    if(!fakeLand||e.target===b)return;
+    if(!fakeLand||e.target===b||e.__lsFwd)return; // 轉發事件座標已是遊戲座標，不二次改寫
     var vx=e.clientX, vy=e.clientY;
     try{
       Object.defineProperty(e,'clientX',{value:vy,configurable:true});
@@ -2511,43 +2511,153 @@ function setFakeLand(on){
   document.addEventListener('touchend',clearStuck,{passive:true,capture:true});
   document.addEventListener('touchcancel',clearStuck,{passive:true,capture:true});
 })();
-// 按鍵失靈修復（2026-12-18）：iOS 來電/手勢中斷/pinch 後 pointerup
-// 可能遺失，原作觸控狀態表留著舊 stick/button——搖桿殘影、按鍵按了
-// 沒反應、選單鈕只剩 focus 框。手指全放開後若按下狀態還在，派發
-// blur 讓原作清空觸控表自癒；選單鈕 click 被吃掉時 pointerup 救援
-// 補發（去重，不雙觸發；正常 click 路徑不受影響、無延遲）。
+// 手指轉視角卡鍵修復（2026-12-18）：原作觸控表 D 在 .tc 元素上收
+// pointerdown/move/up，但沒做 setPointerCapture。手指拖視角/pinch 時
+// 滑到 HUD、面板、全螢幕鈕上方放開，pointerup 的 target 不在 .tc 內、
+// 事件不經過 .tc，D 裡就留著已死的 world/stick/button pointer：下一按
+// 被當成第二指 pinch、搖桿 se() 被死搖桿佔住、技能 o 集合一直 held，
+// 就是「轉視角後卡鍵」。舊自癒只在所有手指都放開後才清，邊移動邊轉
+// 視角、雙指 pinch 放開一指時都清不到，所以沒修好。
+// 修法三層：1) 起點在 .tc 的 pointer，up/cancel 一律轉發一份給 .tc
+// （D 的 de() 對重複 up 是 no-op，不會雙觸發）；move 滑出 .tc 也轉發，
+// 拖視角不中斷。2) Touch Events 當地面真相逐指對帳：touchstart/move/
+// end 的 e.touches 是當下所有手指，known touch 不在清單裡＝已放開，
+// 立刻結束它綁定的 pointer，不等其他手指。3) watchdog：沒有任何手指
+// 卻還留著 touch pointer，取消掉（touchend 整個遺失時）。
 (function(){
-  var activePointers=new Set();
+  var pointers=new Map(), touches=new Map(), lastTouchAt=0;
+  function gameXY(vx,vy){return fakeLand?{x:vy,y:realW-vx}:{x:vx,y:vy};}
+  function tcEl(){return document.querySelector('.tc');}
+  function clearVisuals(){
+    document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
+      el.classList.remove('down');el.classList.remove('held');});
+    document.querySelectorAll('.tc-stick.on').forEach(function(el){
+      el.classList.remove('on');el.style.transform='';});
+  }
+  function dispatchTc(type,id,gx,gy){
+    var tc=tcEl(); if(!tc)return;
+    try{
+      var ev=new PointerEvent(type,{pointerId:id,pointerType:'touch',
+        clientX:gx,clientY:gy,bubbles:true,cancelable:true,isPrimary:false});
+      ev.__lsFwd=true; tc.dispatchEvent(ev);
+    }catch(e){}
+  }
+  function endPointer(id,type,gx,gy){
+    var rec=pointers.get(id); if(!rec)return false;
+    pointers.delete(id);
+    if(rec.touchId!==null&&touches.has(rec.touchId)&&touches.get(rec.touchId).pointerId===id)
+      touches.get(rec.touchId).pointerId=null;touches.get(rec.touchId).hadPointer=true;
+    if(rec.originTc)dispatchTc(type||'pointercancel',id,
+      gx===undefined?rec.x:gx,gy===undefined?rec.y:gy);
+    if(pointers.size===0)clearVisuals();
+    return true;
+  }
+  function bindTouch(rec){
+    var best=null,bestD=90;
+    touches.forEach(function(t,tid){
+      if(t.pointerId!==null||t.endedAt)return;
+      var g=gameXY(t.x,t.y),d=Math.hypot(g.x-rec.x,g.y-rec.y);
+      if(d<bestD){bestD=d;best=tid;}
+    });
+    if(best!==null){rec.touchId=best;touches.get(best).pointerId=rec.id;touches.get(best).hadPointer=true;}
+  }
   document.addEventListener('pointerdown',function(e){
-    if(e.pointerType!=='mouse')activePointers.add(e.pointerId);
+    if(e.pointerType==='mouse'||e.__lsFwd)return;
+    var rec={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY,
+      at:Date.now(),last:Date.now(),touchId:null,
+      originTc:!!(e.target&&e.target.closest&&e.target.closest('.tc'))};
+    pointers.set(e.pointerId,rec); bindTouch(rec);
   },true);
-  ['pointerup','pointercancel'].forEach(function(t){
-    document.addEventListener(t,function(e){activePointers.delete(e.pointerId);},true);
+  document.addEventListener('pointermove',function(e){
+    if(e.pointerType==='mouse'||e.__lsFwd)return;
+    var rec=pointers.get(e.pointerId); if(!rec)return;
+    rec.x=e.clientX;rec.y=e.clientY;rec.last=Date.now();
+    // 拖視角滑出 .tc（HUD/面板上方）：原作收不到 move，轉發一份維持拖曳
+    if(rec.originTc&&!(e.target&&e.target.closest&&e.target.closest('.tc')))
+      dispatchTc('pointermove',e.pointerId,e.clientX,e.clientY);
+  },true);
+  ['pointerup','pointercancel'].forEach(function(type){
+    document.addEventListener(type,function(e){
+      if(e.pointerType==='mouse'||e.__lsFwd)return;
+      // 一律轉發給 .tc：target 在 .tc 外或中途被 stopPropagation 都保證
+      // 原作 de() 收到放開；真的事件之後到 .tc 時 D 已無此 id、no-op。
+      endPointer(e.pointerId,type,e.clientX,e.clientY);
+    },true);
   });
+  document.addEventListener('lostpointercapture',function(e){
+    if(e.pointerType!=='mouse'&&!e.__lsFwd)endPointer(e.pointerId,'pointercancel');
+  },true);
+  function syncTouches(e){
+    lastTouchAt=Date.now();
+    var current=new Set();
+    for(var i=0;i<e.touches.length;i++){
+      var t=e.touches[i]; current.add(t.identifier);
+      var known=touches.get(t.identifier);
+      if(known){known.x=t.clientX;known.y=t.clientY;known.endedAt=0;}
+      else touches.set(t.identifier,{x:t.clientX,y:t.clientY,pointerId:null,endedAt:0});
+    }
+    // changedTouches 是這次放開/取消的手指，座標是最後位置
+    var changed={};
+    if(e.changedTouches)for(var j=0;j<e.changedTouches.length;j++)
+      changed[e.changedTouches[j].identifier]=e.changedTouches[j];
+    touches.forEach(function(t,tid){
+      if(current.has(tid)||t.endedAt)return;
+      t.endedAt=Date.now();
+      var ct=changed[tid],g=gameXY(ct?ct.clientX:t.x,ct?ct.clientY:t.y);
+      var pid=t.pointerId;
+      if(pid===null&&!t.hadPointer){ // 從沒綁到才找最近的未綁 pointer（已用 pointerup 結束的不誤殺鄰指）
+        var bestD=90;
+        pointers.forEach(function(rec,id){
+          if(rec.touchId!==null)return;
+          var d=Math.hypot(rec.x-g.x,rec.y-g.y);
+          if(d<bestD){bestD=d;pid=id;}
+        });
+      }
+      if(pid!==null)endPointer(pid,e.type==='touchcancel'?'pointercancel':'pointerup',g.x,g.y);
+      setTimeout(function(){touches.delete(tid);},1000);
+    });
+    // 新手指綁定 pointer（pointerdown 先於 touchstart 時靠這裡補綁）
+    pointers.forEach(function(rec){if(rec.touchId===null)bindTouch(rec);});
+  }
+  ['touchstart','touchend','touchcancel'].forEach(function(type){
+    document.addEventListener(type,syncTouches,{passive:true,capture:true});
+  });
+  document.addEventListener('touchmove',function(e){
+    syncTouches(e);
+    // pointermove 遺失但 touchmove 還在：補轉發 move，視角/搖桿不凍結
+    var now=Date.now();
+    for(var i=0;i<e.touches.length;i++){
+      var t=e.touches[i],known=touches.get(t.identifier);
+      if(!known||known.pointerId===null)continue;
+      var rec=pointers.get(known.pointerId);
+      if(!rec||!rec.originTc||now-rec.last<40)continue;
+      var g=gameXY(t.clientX,t.clientY);
+      if(Math.hypot(g.x-rec.x,g.y-rec.y)<2)continue;
+      rec.x=g.x;rec.y=g.y;rec.last=now;
+      dispatchTc('pointermove',rec.id,g.x,g.y);
+    }
+  },{passive:true,capture:true});
+  setInterval(function(){
+    if(!lastTouchAt)return;
+    var anyTouch=false;
+    touches.forEach(function(t){if(!t.endedAt)anyTouch=true;});
+    if(anyTouch)return;
+    var now=Date.now(),dead=[];
+    pointers.forEach(function(rec,id){
+      if(rec.type==='touch'&&now-rec.last>400)dead.push(id);});
+    dead.forEach(function(id){endPointer(id,'pointercancel');});
+  },700);
   // 定向取消指定 pointer：只清轉向前那批已死的觸控，不誤殺轉向後新按的搖桿/技能
   window.__lsCancelPointers=function(ids){
-    var tc=document.querySelector('.tc');
-    (ids||[]).forEach(function(id){
-      activePointers.delete(id);
-      if(tc){try{tc.dispatchEvent(new PointerEvent('pointercancel',
-        {pointerId:id,pointerType:'touch',bubbles:true,cancelable:true}));}catch(e){}}
-    });
-    if(activePointers.size===0){
-      document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
-        el.classList.remove('down');el.classList.remove('held');});
-      document.querySelectorAll('.tc-stick.on').forEach(function(el){
-        el.classList.remove('on');el.style.transform='';});
-    }
+    (ids||[]).forEach(function(id){endPointer(id,'pointercancel');});
+    if(pointers.size===0)clearVisuals();
   };
-  window.__lsActivePointers=function(){return Array.from(activePointers);};
+  window.__lsActivePointers=function(){return Array.from(pointers.keys());};
   function stuck(){return document.querySelector('.tc-stick.on,.tc-btn.down,.tc-btn.held');}
   function heal(){
-    if(!stuck())return;
+    if(!stuck()||pointers.size>0)return;
     try{window.dispatchEvent(new Event('blur'));}catch(e){}
-    document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
-      el.classList.remove('down'); el.classList.remove('held'); });
-    document.querySelectorAll('.tc-stick.on').forEach(function(el){
-      el.classList.remove('on'); el.style.transform=''; });
+    clearVisuals();
     if(document.activeElement&&document.activeElement.blur&&
       /ls-social|ls-fs/.test(document.activeElement.id||''))
       document.activeElement.blur();
@@ -2555,12 +2665,7 @@ function setFakeLand(on){
   ['touchend','touchcancel','gestureend'].forEach(function(t){
     document.addEventListener(t,function(e){
       if(e.touches&&e.touches.length>0)return;
-      // 手指全放開但 pointer 表還留著＝pointerup 遺失（轉視角/pinch 後常見），
-      // 就算沒有按鍵亮著（world 視角拖曳）也要清，不然下一按被舊 pointer 卡住
-      setTimeout(function(){
-        if(activePointers.size>0)window.__lsCancelPointers(Array.from(activePointers));
-        heal();
-      },120);
+      setTimeout(heal,150);
     },{passive:true,capture:true});
   });
   document.addEventListener('visibilitychange',function(){
@@ -2572,7 +2677,7 @@ function setFakeLand(on){
     if(b)lastClick.set(b,Date.now());
   },true);
   document.addEventListener('pointerup',function(e){
-    if(e.pointerType==='mouse')return;
+    if(e.pointerType==='mouse'||e.__lsFwd)return;
     var b=e.target&&e.target.closest&&e.target.closest('.tc-menu-btn,.hud-menu-btn');
     if(!b)return;
     setTimeout(function(){
