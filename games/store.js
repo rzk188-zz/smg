@@ -255,7 +255,7 @@ const FURN_STYLES = [
   { id:"mint",       n:"H 薄荷綠清新", e:"🌿", cost:4000, desc:"薄荷綠機身＋白遮棚＋清新葉飾" },
   { id:"galaxy",     n:"I 宇宙星空", e:"🌌", cost:8000,  desc:"深藍紫機身＋星星月亮＋星雲燈" },
   { id:"strawberry", n:"J 草莓甜點", e:"🍓", cost:5000,  desc:"草莓粉機身＋草莓徽章＋奶油邊" },
-  { id:"cabin",      n:"L 暖爐木屋", e:"🪵", cost:5000,  desc:"深棕木屋＋暖爐火光＋木紋邊" },
+  { id:"cabin",      n:"L 暖爐木屋", e:"🪵", cost:5000,  desc:"深棕木屋＋吊燈＋木紋邊" },
   { id:"japanese",   n:"日式和風", e:"⛩️", cost:4000,  desc:"鳥居暖簾＋榻榻米地板＋障子牆（原有風格保留）" },
   { id:"tech",       n:"科技未來", e:"🛸", cost:8000,  desc:"LED 金屬＋發光格地板＋深色光牆（原有風格保留）" },
 ];
@@ -409,17 +409,7 @@ function styleOverlaySvg(style, t){
   // 桌椅也套造型 overlay（不只改色）
   const star = (x,y,r,c)=>`<polygon points="${x},${y-r} ${x+r*.3},${y-r*.3} ${x+r},${y} ${x+r*.3},${y+r*.3} ${x},${y+r} ${x-r*.3},${y+r*.3} ${x-r},${y} ${x-r*.3},${y-r*.3}" fill="${c}"/>`;
   const paw = (x,y,c)=>`<ellipse cx="${x}" cy="${y}" rx="7" ry="5.5" fill="${c}"/>${[-8,-3,3,8].map(dx=>`<circle cx="${x+dx}" cy="${y-7}" r="2.6" fill="${c}"/>`).join("")}`;
-  if(t==="rug"){ // 地毯：花紋邊框＋主題圖案，不加屋頂
-    const ring = c=>`<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="${c}" stroke-width="5" stroke-dasharray="9 6"/>`;
-    switch(style){
-      case "japanese": case "popjapan": return ring("#c73e2e")+`<circle cx="60" cy="52" r="13" fill="#c73e2e" opacity=".85"/>`;
-      case "mint": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#4aa98a" stroke-width="3"/>`;
-      case "popretro": return ring("#3a6ea5")+star(60,52,13,"#e63946");
-      case "tech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22a7ee" stroke-width="3"/>`+star(60,52,11,"#22a7ee");
-      case "xmas": return ring("#2e6b43")+star(60,52,14,"#ffd166")+`<circle cx="60" cy="52" r="5" fill="#c73e2e"/>`;
-      default: { const p=STYLE_PAL[style]; return p?ring(p[2])+star(60,52,12,p[2]):""; }
-    }
-  }
+  if(t==="rug") return ""; // 地毯只換色，不加花紋／圖案 overlay
   if(t==="table") return ""; // 桌椅只換色，不加造型 overlay
   const awn=(c1,c2,y=8)=>Array.from({length:9},(_,i)=>`<path d="M${6+i*12} ${y} h12 v13 a6 6 0 0 1 -12 0Z" fill="${i%2?c2:c1}"/>`).join("");
   const flower=(x,y,r,c)=>[0,1,2,3,4].map(i=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${x+Math.cos(a)*r*.62}" cy="${y+Math.sin(a)*r*.62}" r="${r*.58}" fill="${c}"/>`;}).join("")+`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="#ffd166"/>`;
@@ -461,8 +451,7 @@ function styleOverlaySvg(style, t){
       <rect x="6" y="20" width="8" height="68" fill="#54381f"/><rect x="106" y="20" width="8" height="68" fill="#54381f"/>
       <circle cx="94" cy="38" r="6" fill="#ffc98a"/><path d="M94 22 v10" stroke="#2b2b2b" stroke-width="2.5"/>
       <rect x="2" y="52" width="16" height="22" fill="#2b2b2b"/><circle cx="10" cy="63" r="5" fill="#ffc98a"/>
-      <rect x="34" y="58" width="52" height="34" fill="#8a7a68"/><rect x="42" y="64" width="36" height="26" fill="#2b1a10"/>
-      <path d="M60 66 q13 13 5 23 q-5 5-10 0 q-8-9 5-23Z" fill="#ff8a3c"/><path d="M60 76 q7 7 2 13 q-6 2-7-5 q0-5 5-8Z" fill="#ffd166"/>`;
+      `;
     default: return "";
   }
 }

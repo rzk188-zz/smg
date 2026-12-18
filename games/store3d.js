@@ -3411,15 +3411,7 @@
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = type==='popcorn' ? 2.34 : dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       if (type === 'table') return g; // 桌椅只換色，不加屋頂/裝飾模型（使用者定版）
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
-      if (type === 'rug') { // 地毯：只留平面圖案（平貼圓環＋圓心），不要任何凸起物（無圓錐/球/徽章/刺）
-        var ringCols = { popretro:0x3a6ea5, popjapan:0xc73e2e, xmas:0x2e6b43, sakura:0xef6f9c, blackgold:0xd9a441, mint:0x4aa98a, galaxy:0x8b7cf6, strawberry:0xe63946, cabin:0xff8a3c, japanese:0xc73e2e, tech:0x22d3ee };
-        var flatMat = new THREE.MeshBasicMaterial({ color: ringCols[style] || accent, side: THREE.DoubleSide });
-        var flatRing = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.16, 48), flatMat);
-        flatRing.rotation.x = -Math.PI / 2; flatRing.position.y = 0.056; flatRing.receiveShadow = true; g.add(flatRing);
-        var flatDot = new THREE.Mesh(new THREE.CircleGeometry(0.3, 36), flatMat);
-        flatDot.rotation.x = -Math.PI / 2; flatDot.position.y = 0.056; flatDot.receiveShadow = true; g.add(flatDot);
-        return g;
-      }
+      if (type === 'rug') return g; // 地毯只換色，不加圖案／凸起物（使用者定版）
       // ── 照候選圖逐款造型 helpers ──
       var awning = function(c1,c2,y){ y=y||H+0.02; var n=Math.max(6,Math.round(W/0.22));
         for(var i=0;i<n;i++){var x=-hw+(i+.5)*W/n,cc=i%2?c2:c1;
@@ -3541,7 +3533,7 @@
           berry(0,Math.min(0.62,H*0.32),hd+0.1,1.2);
           berry(Math.min(0.48,W*0.3),Math.min(0.68,H*0.35),hd+0.09,1.05);
           break;
-        case 'cabin': { // L：深木平頂＋松枝＋吊燈＋側燈籠＋石砌暖爐
+        case 'cabin': { // L：深木平頂＋吊燈＋側燈籠（上方葉子與下方暖爐已移除）
           box(W+0.24,0.18,D+0.2,M(0x472512,0.9),0,H+0.2,0,g);
           box(W+0.28,0.06,D+0.24,M(0x6e4a32,0.9),0,H+0.08,0,g,false);
           [-hw-0.02,hw+0.02].forEach(function(x){box(0.12,H,0.12,M(0x54381f,0.9),x,H/2,hd+0.02,g);});
@@ -3550,11 +3542,6 @@
           sph(0.075,glowMat(0xffc98a),hw-0.3,H-0.28,hd+0.05,g);
           box(0.2,0.3,0.2,M(0x2b2b2b,0.6,0.4),-hw-0.16,Math.min(0.95,H*0.52),hd+0.02,g);
           sph(0.07,glowMat(0xffc98a),-hw-0.16,Math.min(0.95,H*0.52),hd+0.08,g);
-          box(Math.min(W*0.58,1.15),0.62,0.07,M(0x8a7a68,0.95),0,0.38,hd+0.06,g,false);
-          box(Math.min(W*0.42,0.82),0.42,0.08,M(0x2b1a10,0.95),0,0.36,hd+0.08,g,false);
-          cone(0.16,0.36,glowMat(0xff8a3c),0,0.36,hd+0.14,g);
-          cone(0.09,0.24,glowMat(0xffd166),0,0.32,hd+0.17,g);
-          box(0.52,0.09,0.09,M(0x54381f,0.9),0,0.18,hd+0.14,g,false).rotation.z=0.18;
           break; }
         default:
           box(W+0.18,0.12,D+0.14,M(main,0.7),0,H+0.08,0,g);
