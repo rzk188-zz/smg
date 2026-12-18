@@ -2113,7 +2113,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
   // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
   // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
-  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!1,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:null,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!1,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
   // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
   // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
@@ -2210,7 +2210,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 手機幀率上限可選（2026-12-18）：原 mobile profile 寫死 frameRate:30，
   // 手機玩家在設定→圖形選 30/60 fps，預設 30（維持原行為），選擇存進
   // the-lost-storm.settings.v1 的 graphics.frameRateCap；主迴圈 pacer 與
-  // 自適應解析度 pace 即時套用，不用重進。桌機維持原 60 封頂、不顯示此列。
+  // 自適應解析度 pace 即時套用，不用重進。桌機不鎖幀率（frameRate:null，跟螢幕刷新率走，2026-12-18 使用者定案）、不顯示此列。
   .split('Wz={quality:`high`,showFps:!1,lensWater:!0,streakEffects:!0}')
     .join('Wz={quality:`high`,showFps:!1,lensWater:!0,streakEffects:!0,frameRateCap:30}')
   .split('function s$e(e,t){let n=Kz(e);if(n===void 0)return QQe;let r=Gz(n,`graphics`),i=Gz(r,`showFps`),a=Gz(r,`lensWater`),o=Gz(r,`streakEffects`);return{graphics:{quality:r$e(Gz(r,`quality`)),showFps:typeof i==`boolean`?i:Wz.showFps,lensWater:typeof a==`boolean`?a:Wz.lensWater,streakEffects:typeof o==`boolean`?o:Wz.streakEffects},')
@@ -2224,7 +2224,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split('Z(c,c$e(n),!0),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
     .join('Z(c,c$e(n),!0),_frSeg&&(_frSeg.style.setProperty(`--index`,String(t.get().graphics.frameRateCap===60?1:0)),_frBtns.forEach((_b,_v)=>_b.setAttribute(`aria-checked`,String(_v===(t.get().graphics.frameRateCap===60?60:30))))),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
   .split('Pt=Qxt(c.quality.tier.frameRate);c.quality.subscribe(e=>{Pt.setRate(e.frameRate),ze.pace(e.frameRate)});let Ft=e=>{')
-    .join('Pt=Qxt(c.quality.tier.frameRate);let _lsRate=()=>c.quality.tier.name===`mobile`?(x.get().graphics.frameRateCap===60?60:30):c.quality.tier.frameRate,_lsApplyRate=()=>{Pt.setRate(_lsRate()),ze.pace(_lsRate())};_lsApplyRate(),c.quality.subscribe(_lsApplyRate),x.subscribe(_lsApplyRate);let Ft=e=>{')
+    .join('Pt=Qxt(c.quality.tier.frameRate);let _lsRate=()=>c.quality.tier.name===`mobile`?(x.get().graphics.frameRateCap===60?60:30):null,_lsApplyRate=()=>{Pt.setRate(_lsRate()),ze.pace(_lsRate())};_lsApplyRate(),c.quality.subscribe(_lsApplyRate),x.subscribe(_lsApplyRate);let Ft=e=>{')
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
