@@ -988,6 +988,13 @@ function applyStoreOp(st, op, local){
       const it = st.layout.find(i=>i.id===op.itemId);
       if(!it || isFixedDecor(it.type) || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽換款式，其餘所有家具都能換風格
       it.style = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
+    case "styleApplyAll": { // 一鍵套用：同一筆操作套全部已解鎖家具＋地板＋牆壁（盆栽不換風格）；未解鎖的種類不動、不扣錢
+      if(!SBY[op.style]) return false;
+      let changed = 0;
+      ["floor","wall"].forEach(kind=>{ if(styleUnlocked(st, op.style, kind) && st[kind+"Style"]!==op.style){ st[kind+"Style"]=op.style; changed++; } });
+      st.layout.forEach(it=>{ if(!isFixedDecor(it.type) && styleUnlocked(st, op.style, it.type) && it.style!==op.style){ it.style=op.style; changed++; } });
+      if(!changed) return false;
+      st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "plantBuy": { const d = PVBY[op.variant]; if(!d || d.id==="classic" || plantUnlocked(st, d.id)) return false;
       if(st.money<d.cost) return false; st.money-=d.cost;
       if(!st.plants || typeof st.plants!=="object") st.plants = {};
@@ -2305,13 +2312,23 @@ App.registerGame({
             <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,kind), cur = (s[kind+"Style"]||"classic")===d.id,
                 pvOn = pv && pv.kind===kind && pv.style===d.id;
               return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-room-style="${kind}:${d.id}">${roomSvg(kind,d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":d.cost?`👁 預覽・單件 $${styleSingleCost(d).toLocaleString()}`:"免費"}</small></button>`; }).join("")}</div>`).join("");
+        const styleAllState = d => { // 一鍵套用狀態：已解鎖種類是否全部已是這個風格
+          const targets = [];
+          ["floor","wall"].forEach(kind=>{ if(styleUnlocked(s,d.id,kind)) targets.push((s[kind+"Style"]||"classic")===d.id); });
+          s.layout.forEach(it=>{ if(!isFixedDecor(it.type) && styleUnlocked(s,d.id,it.type)) targets.push((it.style||"classic")===d.id); });
+          return { owned:styleOwnedCount(s,d.id), total:STYLE_ITEMS.length, all:targets.length>0 && targets.every(Boolean),
+                   todo:targets.filter(x=>!x).length }; };
+        const oneClick = `<div class="stDexHd">⚡ 一鍵套用風格</div>
+            <div class="stHint" style="text-align:left">點一下，全部家具＋地板＋牆壁一起換（盆栽不換風格）。只套已解鎖的種類，未解鎖的不會動、也不扣錢；還沒解鎖的點了先預覽整套。</div>
+            <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const stt = styleAllState(d), pvOn = pv && pv.kind==="pack" && pv.style===d.id;
+              return `<button class="stStyleBtn${stt.all||pvOn?" on":""}${stt.owned?"":" lock"}" data-style-apply-all="${d.id}">${furnSvg("shelf",d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":stt.all?"✅ 已全部套用":stt.owned>=stt.total?"⚡ 一鍵套用全部":stt.owned?`⚡ 套用已解鎖 ${stt.owned}/${stt.total}`:"👁 預覽整套"}</small></button>`; }).join("")}</div>`;
         const packShop = `<div class="stDexHd">🎁 風格主題包（整套購買較優惠）</div>
             <div class="stHint" style="text-align:left">單件買齊所有家具＋地板＋牆壁比較貴（盆栽不含，盆栽換款式）；一次買整套全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
           + FURN_STYLES.filter(d=>d.cost).map(d=>{ const owned = styleOwnedCount(s,d.id), whole = !!(s.furnStyles && s.furnStyles[d.id]);
               const price = styleSetPrice(s,d), singleAll = styleSingleCost(d)*STYLE_ITEMS.length;
               return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${roomSvg("floor",d.id)}${roomSvg("wall",d.id)}</div>
                 <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?`✅ 整套已擁有（${STYLE_ITEMS.length}/${STYLE_ITEMS.length}）`:owned?`已單件解鎖 ${owned}/${STYLE_ITEMS.length}・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
-                ${whole?"":`<div class="stPackBtns"><button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套 $${price.toLocaleString()}</button></div>`}</div>`; }).join("");
+                ${whole?`<div class="stPackBtns"><button data-style-apply-all="${d.id}">${styleAllState(d).all?"✅ 已全部套用":"⚡ 一鍵套用"}</button></div>`:`<div class="stPackBtns"><button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套 $${price.toLocaleString()}</button></div>`}</div>`; }).join("");
         box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置（家具裝飾不能重疊在一起），布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
@@ -2321,6 +2338,7 @@ App.registerGame({
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>{
               const guide = (f.type==="counter" && !hasCounter()) || (f.type==="shelf" && !hasShelf()); // 新手引導：還沒放收銀台/貨架時閃爍粗框，放好就停
               return `<button data-add="${f.type}"${guide?' class="stGuide"':""} ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${guide?'<em class="stGuideTag">👈 先放這個</em>':""}${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`; }).join("")}</div>`
+          + oneClick
           + roomPicker
           + packShop
           + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>`;
@@ -2359,6 +2377,22 @@ App.registerGame({
           previewStyle = null;
           dispatch({ t:"styleSet", target:kind, style:d.id }, true);
           sfx().level && sfx().level(); paintLayout(); paint();
+        }));
+        box.querySelectorAll("[data-style-apply-all]").forEach(b=>b.addEventListener("click", ()=>{
+          const d = SBY[b.dataset.styleApplyAll]; if(!d) return;
+          const owned = styleOwnedCount(s,d.id);
+          if(!owned){ // 還沒解鎖任何種類：先預覽整套，喜歡再買（不扣錢）
+            previewStyle = { kind:"pack", style:d.id };
+            ctx.toast(`👁 預覽「${d.n}」整套主題包，喜歡再按購買`, 3600);
+            sfx().tap && sfx().tap(); paintLayout(); paint(); return; }
+          const todo = ["floor","wall"].filter(kind=>styleUnlocked(s,d.id,kind) && (s[kind+"Style"]||"classic")!==d.id).length
+            + s.layout.filter(it=>!isFixedDecor(it.type) && styleUnlocked(s,d.id,it.type) && (it.style||"classic")!==d.id).length;
+          if(!todo){ ctx.toast(`✅ 「${d.n}」已經全部套用了`); sfx().tap && sfx().tap(); return; }
+          previewStyle = null;
+          dispatch({ t:"styleApplyAll", style:d.id }, true); // 一筆操作原子套用，多人同步只算一次
+          ctx.toast(owned>=STYLE_ITEMS.length ? `⚡ 已一鍵套用「${d.n}」到全部家具、地板與牆壁！`
+            : `⚡ 已套用「${d.n}」已解鎖的 ${owned}/${STYLE_ITEMS.length} 種，未解鎖的沒動`, 4200);
+          sfx().level && sfx().level(); ctx.burst && ctx.burst(); paintLayout(); paint();
         }));
         box.querySelectorAll("[data-pack-preview]").forEach(b=>b.addEventListener("click", ()=>{
           const d = SBY[b.dataset.packPreview]; if(!d) return;
