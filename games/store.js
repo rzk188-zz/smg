@@ -410,6 +410,7 @@ function styleOverlaySvg(style, t){
   const paw = (x,y,c)=>`<ellipse cx="${x}" cy="${y}" rx="7" ry="5.5" fill="${c}"/>${[-8,-3,3,8].map(dx=>`<circle cx="${x+dx}" cy="${y-7}" r="2.6" fill="${c}"/>`).join("")}`;
   if(t==="rug") return ""; // 地毯只換色，不加花紋／圖案 overlay
   if(t==="table") return ""; // 桌椅只換色，不加造型 overlay
+  if(t==="shelf") return ""; // 零食貨架只換色，不加屋頂／遮棚／徽章等造型 overlay，避免多餘奇怪模型
   const awn=(c1,c2,y=8)=>Array.from({length:9},(_,i)=>`<path d="M${6+i*12} ${y} h12 v13 a6 6 0 0 1 -12 0Z" fill="${i%2?c2:c1}"/>`).join("");
   const flower=(x,y,r,c)=>[0,1,2,3,4].map(i=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${x+Math.cos(a)*r*.62}" cy="${y+Math.sin(a)*r*.62}" r="${r*.58}" fill="${c}"/>`;}).join("")+`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="#ffd166"/>`;
   const snow=(x,y,r)=>[0,60,120].map(a=>`<path d="M${x-r} ${y} H${x+r}" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(${a} ${x} ${y})"/>`).join("");
@@ -573,7 +574,7 @@ function furnSvg(t, style, variant){
   const [main,dark,accent,light] = STYLE_PAL[style];
   const map = { "#b07a45":main, "#8a5a2e":dark, "#c98d5a":main, "#e8b07d":light, "#a96f3f":dark,
     "#f78fb0":accent, "#dfeef5":light, "#8fc7dd":accent, "#bfe3f2":light, "#f9c6d4":light,
-    "#fdeef2":light, "#fff3dd":light, "#8fc7dd":main, "#6ea8bd":dark, "#f9a8c0":accent, "#d98aa5":dark, "#d98a5a":main, "#b96f3f":dark, "#a8ccd8":dark, "#e8f4f8":light, "#fff3dd":light };
+    "#fdeef2":light, "#fff3dd":light, "#fff7ec":light, "#d9b48f":dark, "#8fc7dd":main, "#6ea8bd":dark, "#f9a8c0":accent, "#d98aa5":dark, "#d98a5a":main, "#b96f3f":dark, "#a8ccd8":dark, "#e8f4f8":light, "#fff3dd":light };
   for(const k in map) svg = svg.split(k).join(map[k]);
   return svg.replace("</svg>", styleOverlaySvg(style,t)+"</svg>");
 }

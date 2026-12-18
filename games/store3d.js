@@ -3399,6 +3399,7 @@
       var exact = {popretro:[0x24476e,0xc8ccd2,0xffffff],popjapan:[0x9a5a34,0x6e3b22,0xf3e2c7],xmas:[0xa81c24,0x2e6b43,0xd9a441],sakura:[0xfff0f5,0xf9c6d4,0xef6f9c],blackgold:[0x171717,0xd9a441,0xd9a441],mint:[0x8fd8c0,0x4aa98a,0xffffff],galaxy:[0x241a52,0xd9a441,0xffd166],strawberry:[0xf78fb0,0xffffff,0xfff7ec],cabin:[0x5c3a22,0x472512,0xff8a3c],japanese:[0x9a5a34,0x6e3b22,0xf3e2c7],tech:[0x8a97a5,0x2b3442,0x22d3ee]}[style];
       if (exact) { cmap[0xa81c24]=exact[0]; cmap[0x7d1219]=exact[0]; cmap[0xd9a441]=exact[1]; cmap[0xf0c46a]=exact[2]; }
       cmap[0x8a6844]=main; cmap[0xf5efe2]=light; cmap[0x54381f]=dark;
+      if (type === 'shelf') { cmap[0x8a97a5]=dark; cmap[0xffd9a0]=accent; } // 貨架支架／燈條也只換色
       if (type === 'popcorn') g.children.forEach(function(o){ if(o.isMesh && o.position.y>2.32) o.visible=false; }); // 移除A圓頂/遮棚，換該款屋頂
       g.traverse(function (o) {
         if (o.material && o.material.color && cmap[o.material.color.getHex()] != null)
@@ -3407,6 +3408,7 @@
       // 桌椅也套造型（下方 switch 加頂飾/桌邊裝飾，不只改色）
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = type==='popcorn' ? 2.34 : dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       if (type === 'table') return g; // 桌椅只換色，不加屋頂/裝飾模型（使用者定版）
+      if (type === 'shelf') return g; // 零食貨架只換色，不加屋頂/遮棚/徽章等模型，避免多餘奇怪造型（使用者定版）
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') return g; // 地毯只換色，不加圖案／凸起物（使用者定版）
       // ── 照候選圖逐款造型 helpers ──
