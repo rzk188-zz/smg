@@ -52,7 +52,7 @@
     var scene = new THREE.Scene();
     scene.background = new THREE.Color(0x20243a); // 店後方不放藍色牆/藍背景
     var camera = new THREE.PerspectiveCamera(38,
-      Math.max(50, container.clientWidth) / Math.max(50, container.clientHeight), 0.1, 300);
+      Math.max(50, container.clientWidth) / Math.max(50, container.clientHeight), 1.5, 160);
 
     /* ═══════════ 相機控制：旋轉＋平移＋縮放（辦公室原碼） ═══════════ */
       var camTarget = new THREE.Vector3(0, 0.4, -0.3);
@@ -883,9 +883,9 @@
     function makeCounter() {
       var g = new THREE.Group();
       box(2.6, 1.02, 0.9, mat(0x8a5a6b, 0.75), 0, 0.51, 0, g);
-      box(2.8, 0.07, 1.05, mat(0xd9b98c, 0.55), 0, 1.06, 0, g);
-      box(2.6, 0.14, 0.04, mat(PINK, 0.6), 0, 0.88, 0.46, g, false);
-      box(0.5, 0.34, 0.04, mat(PINK, 0.6), 0, 0.45, 0.46, g, false);
+      box(2.8, 0.07, 1.05, mat(0xd9b98c, 0.55), 0, 1.09, 0, g); // 檯面抬高離本體頂面，避免共面閃爍粗框
+      box(2.6, 0.14, 0.04, mat(PINK, 0.6), 0, 0.88, 0.49, g, false);
+      box(0.5, 0.34, 0.04, mat(PINK, 0.6), 0, 0.45, 0.49, g, false);
       (function register() { // 辦公室 register() 原碼改結帳畫面
         var rg = new THREE.Group();
         rg.position.set(0.65, 1.1, -0.12);
@@ -910,7 +910,7 @@
         var tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.33), new THREE.MeshBasicMaterial({ map: tex }));
-        scr.position.set(0, 0.32, -0.05);
+        scr.position.set(0, 0.32, -0.02);
         scr.rotation.x = -0.28;
         scr.rotation.y = Math.PI; // 面向店員
         rg.add(scr);
@@ -930,13 +930,13 @@
       box(0.12, 2.05, 0.6, mat(WOOD, 0.8), -1.12, 1.03, 0, g);
       box(0.12, 2.05, 0.6, mat(WOOD, 0.8), 1.12, 1.03, 0, g);
       box(2.36, 0.16, 0.66, mat(PINK, 0.65), 0, 2.12, 0, g);
-      addSign('零食・飲料', '', 1.7, 0, 2.12, 0.35, g);
+      addSign('零食・飲料', '', 1.7, 0, 2.12, 0.40, g); // 招牌離頂板正面遠一點，避免閃爍
       [0.32, 0.92, 1.52].forEach(function (y, row) {
         box(2.14, 0.06, 0.56, mat(WOOD_D, 0.8), 0, y - 0.2, 0.02, g);
         for (var i = 0; i < 6; i++) {
           box(0.3, 0.38, 0.3, mat(PK_COLS[(i + row * 2) % PK_COLS.length], 0.75),
-            -0.9 + i * 0.36, y + 0.02, 0.04, g);
-          box(0.3, 0.08, 0.31, mat(0xffffff, 0.6), -0.9 + i * 0.36, y + 0.16, 0.04, g, false);
+            -0.9 + i * 0.36, y + 0.04, 0.04, g);
+          box(0.3, 0.08, 0.36, mat(0xffffff, 0.6), -0.9 + i * 0.36, y + 0.18, 0.04, g, false);
         }
       });
       box(2.2, 0.24, 0.58, mat(WOOD_D, 0.8), 0, 0.12, 0, g);
@@ -4016,7 +4016,7 @@
       sun.shadow.camera.bottom = -14;
       sun.shadow.camera.near = 1;
       sun.shadow.camera.far = 70;
-      sun.shadow.bias = -0.0004;
+      sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; // 減少陰影痤瘡造成的邊緣閃爍
       scene.add(sun);
       scene.add(sun.target);
       var moon = new THREE.DirectionalLight(0x8fb4e8, 0);
