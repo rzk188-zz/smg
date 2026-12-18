@@ -16,3 +16,7 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 ## 駿馬坐騎（CC0）
 
 - Quaternius（quaternius.com）— Ultimate Animated Animals「Horse」，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/），來源 https://quaternius.com/packs/ultimateanimatedanimals.html
+
+## 武器外觀 B 星紫電焰・大劍（CC0）
+
+- KayKit（Kay Lousberg）— Character Pack: Adventurers「sword_2handed_color」，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/），來源 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 ；小窩版改紫色材質＋原創紫焰/電弧/星環/粒子特效。

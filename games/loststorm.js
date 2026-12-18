@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=997${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=998${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -451,6 +451,13 @@ App.registerGame({
         let mountState = lsGet("meow-ls-mount", { id:"wolf", on:false });
         if(!MOUNTS.some(m => m.id === mountState.id)) mountState = { id:"wolf", on:false };
         const sendMount = () => postFrame({ k:"mount", mount: mountState.on ? mountState.id : null });
+        // 武器外觀（2026-12-18）：不新增武器裝備、套用外觀；先用 B 星紫電焰・大劍，
+        // 社交面板「外觀」分頁更換，預設套用 B，可卸下回原本武器，不改數值。
+        const SKINS = [ { id:"skinB", icon:"🗡️", name:"星紫電焰・大劍",
+          desc:"3D 大劍模型＋紫焰纏繞、雷電弧光、星環與星塵粒子" } ];
+        let skinState = lsGet("meow-ls-skin", { id:"skinB", on:true });
+        if(!SKINS.some(x => x.id === skinState.id)) skinState = { id:"skinB", on:true };
+        const sendSkin = () => postFrame({ k:"skin", skin: skinState.on ? skinState.id : null });
         // A 組隊狀態
         let party = null; // {id, leaderSid, members:[{sid,name,level}]}
         let pendingInvite = null; // {partyId, leaderSid, leaderName, at}
@@ -639,7 +646,7 @@ App.registerGame({
           switch(p.k){
             case "pose": online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
               name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
-              hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, at:Date.now() });
+              hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, skin:p.skin || null, at:Date.now() });
               presence.set(p.sid || p.from, { name:p.name || "喵友", at:Date.now() });
               scheduleRender(); return false; // pose 照舊轉發 iframe
             case "presence": presence.set(p.sid || p.from,
@@ -855,15 +862,32 @@ App.registerGame({
               <button data-act="mountPick" data-arg="${m.id}" style="${sel ? btnGold : btnSt}">
               ${sel ? (mountState.on ? "下馬" : "上馬") : "選這隻上馬"}</button></div>`; }
           return h; }
+        function renderSkin(){ let h = `<div style="color:#9aa7b8;margin-bottom:8px">
+            套用武器外觀，不新增武器裝備、不改數值，其他玩家也看得到</div>`;
+          h += `<div style="${rowSt};${!skinState.on ? "background:rgba(232,184,102,.10);border-radius:4px" : ""}">
+            <span style="font-size:28px">⚔️</span>
+            <div style="flex:1;min-width:0"><b>原本武器</b>
+            <div style="color:#9aa7b8;font-size:12px">照裝備的武器外觀顯示</div></div>
+            <button data-act="skinPick" data-arg="none" style="${!skinState.on ? btnGold : btnSt}">
+            ${!skinState.on ? "使用中" : "換回原本"}</button></div>`;
+          for(const sk of SKINS){ const sel = skinState.on && skinState.id === sk.id;
+            h += `<div style="${rowSt};${sel ? "background:linear-gradient(90deg,rgba(109,40,217,.28),rgba(59,130,246,.14));border:1px solid rgba(167,139,250,.55);border-radius:6px" : ""}">
+              <span style="font-size:28px;filter:drop-shadow(0 0 6px rgba(167,139,250,.95))">${sk.icon}</span>
+              <div style="flex:1;min-width:0"><b style="color:#e9d5ff">${sk.name}</b>${sel ? "（使用中）" : ""}
+              <div style="color:#b7a8d8;font-size:12px">${sk.desc}</div></div>
+              <button data-act="skinPick" data-arg="${sk.id}" style="${sel ? btnGold : btnSt}">
+              ${sel ? "卸下" : "套用"}</button></div>`; }
+          return h; }
         function renderPanel(){ if(!socOpen) return;
           const tabs = [["party","組隊"],["friends","好友" + (totalUnread() ? " 🔴" : "")],
-            ["mount","坐騎"]];
+            ["mount","坐騎"],["skin","外觀"]];
           const tabsHtml = tabs.map(([k, label]) =>
             `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
             `border-radius:4px 4px 0 0;font-size:14px;letter-spacing:.12em;background:${socTab === k ? "rgba(232,184,102,.14)" : "transparent"};` +
             `color:${socTab === k ? "#f3d9a4" : "#9aa7b8"};border-bottom:2px solid ${socTab === k ? "#e8b866" : "transparent"}">${label}</button>`).join("");
           const bodyHtml = socTab === "party" ? renderParty() :
-            socTab === "friends" ? renderFriends() : renderMount();
+            socTab === "friends" ? renderFriends() :
+            socTab === "skin" ? renderSkin() : renderMount();
           // 社交介面在遊戲內（iframe）：全螢幕也看得到；外層面板不再顯示
           postFrame({ k:"socialHtml", open:true, html:
             `<div style="display:flex;align-items:center;padding:8px 12px 0">
@@ -919,6 +943,10 @@ App.registerGame({
               frameToast(mountState.on
                 ? mountIcon(mountState.id) + " 上馬！移速 +45%" : "已下馬");
               renderPanel(); break;
+            case "skinPick": if(arg === "none") skinState = { id:skinState.id, on:false };
+              else if(skinState.on && skinState.id === arg) skinState = { id:arg, on:false };
+              else skinState = { id:arg, on:true };
+              lsSet("meow-ls-skin", skinState); sendSkin(); renderPanel(); break;
             case "roomCreate": break; break;
             case "roomRefresh": break; scheduleRender(); break;
             case "roomJoin": return true; case "roomJoinOff": { const r = rooms.get(arg);
@@ -932,7 +960,7 @@ App.registerGame({
         const onSocKey = e => { if(e.key !== "Enter") return;
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
-        const onFrameLoadMount = () => { if(mountState.on){ mountSent = true; sendMount(); }
+        const onFrameLoadMount = () => { sendSkin(); if(mountState.on){ mountSent = true; sendMount(); }
           pushOnlineNames(); renderInviteBar(); if(socOpen) renderPanel(); };
         function socialInit(wrap){
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
@@ -1013,7 +1041,8 @@ App.registerGame({
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
-              hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null }); }
+              hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null,
+              skin:skinState.on ? skinState.id : null }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
