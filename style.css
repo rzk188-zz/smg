@@ -1205,8 +1205,8 @@ body[data-kbsize="l"] .ime .k{height:59px}body[data-kbsize="l"] .ime .kv{font-si
 .pdBar{width:80%;height:6px;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:#0001}
 .pdBar i{display:block;height:100%;background:var(--mint,#7fd4a8)}
 /* coins, shop, mini game */
-.pdCoin{display:inline-block;width:1em;height:1em;vertical-align:-.12em;margin-right:2px}
-.pdCoin svg{width:100%;height:100%;display:block}
+i.pdCoin{display:inline-block;width:1em;height:1em;min-height:0;flex:none;position:static;transform:none;background:none;border:0;padding:0;font-style:normal;vertical-align:-.12em;margin-right:2px}
+i.pdCoin>svg{width:100%;height:100%;display:block;flex:none;aspect-ratio:auto}
 .ptCoins{font-size:12px;color:var(--muted);margin-top:6px;text-align:center}
 .ptCoins b{color:var(--ink);font-weight:400;font-size:14px}
 .ptMoreRow .btn{padding-left:4px;padding-right:4px;font-size:15px;white-space:nowrap}
@@ -5826,7 +5826,7 @@ body:has(.careModal){overflow:hidden}
 
 .outfitLbl{font-size:14px;margin:10px 0 5px;color:var(--ink)}
 /* 服飾選單標籤放格子下方獨立一列，不壓貓圖（衣服才看得到）；長名稱換行不溢出 */
-.hatPick button{position:relative;display:flex;flex-direction:column;aspect-ratio:auto;overflow:hidden}.hatPick button.lock svg{filter:grayscale(.3) opacity(.8)}.hatPick button.lock i{background:#b8323f}.hatPick svg{flex:1 1 auto;height:auto;aspect-ratio:1/1}.hatPick i{position:static;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;min-height:40px;box-sizing:border-box;font-style:normal;font-size:10px;line-height:1.35;white-space:nowrap;text-align:center;background:#8a5a2e;color:#fff;padding:2px 1px;border-top:1.5px solid #5a3b2e}.hatPick i .oName,.hatPick i .oPrice{display:block;white-space:nowrap;line-height:1.35}
+.hatPick button{position:relative;display:flex;flex-direction:column;aspect-ratio:auto;overflow:hidden}.hatPick button.lock>svg{filter:grayscale(.3) opacity(.8)}.hatPick button.lock>i{background:#b8323f}.hatPick button>svg{flex:1 1 auto;height:auto;aspect-ratio:1/1}.hatPick button>i{position:static;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;min-height:40px;box-sizing:border-box;font-style:normal;font-size:10px;line-height:1.35;white-space:nowrap;text-align:center;background:#8a5a2e;color:#fff;padding:2px 1px;border-top:1.5px solid #5a3b2e}.hatPick button>i .oName{display:block;white-space:nowrap;line-height:1.35}.hatPick button>i .oPrice{display:inline-flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;line-height:1.35}.hatPick .pdCoin{display:inline-block;width:1em;height:1em;min-height:0;flex:none;background:none;border:0;padding:0}.hatPick .pdCoin svg{width:100%;height:100%;display:block;flex:none;aspect-ratio:auto}
 /* 格子標籤不能撐寬格線、也不能跑出框外（iOS Safari 會用標籤寬度算格子最小寬） */
 .picks .svPk i{font-size:9px;padding:0 2px}
 .picks button:nth-child(6n+1) i{left:-3px;transform:none}
