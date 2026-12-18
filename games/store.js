@@ -1812,14 +1812,14 @@ App.registerGame({
         const cands = [];
         shelfItems(s).forEach(i=>SHELF_PROD[i.type].forEach(pid=>{ if(PBY[pid].lv>s.lv || !(s.storage[pid]>0)) return;
           const n = stockOf(s,i.id,pid); if(n<capOf(s)) cands.push({ itemId:i.id, prod:pid, n }); }));
-        cands.sort((a,b)=>a.n-b.n); // 最空的先補，客人最容易撲空的先有貨
+        cands.sort((a,b)=>((PBY[b.prod].machine?1:0)-(PBY[a.prod].machine?1:0))||a.n-b.n); // 爆米花優先：六種口味不要排隊等1分鐘
         const whLeft = { ...s.storage };
         let doneShelves = 0;
         for(const c of cands){
           if(doneShelves >= maxShelves) break;
-          const mv = Math.min(whLeft[c.prod]||0, capOf(s)-c.n, perShelf);
+          const mv = Math.min(whLeft[c.prod]||0, capOf(s)-c.n, PBY[c.prod].machine ? capOf(s) : perShelf); // 爆米花一 tick 補滿該口味
           if(mv<=0) continue;
-          whLeft[c.prod] -= mv; doneShelves++;
+          whLeft[c.prod] -= mv; if(!PBY[c.prod].machine) doneShelves++; // 爆米花不佔小雪一般補貨名額，六口味同 tick 上架
           dispatch({ t:"restock", prod:c.prod, itemId:c.itemId, mv });
         }
       }
