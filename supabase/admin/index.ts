@@ -415,7 +415,7 @@ function dungeonView(st0: any) {
   for (const k of DG_SKILLS) { skills[k] = Math.min(10, dgNum(st.skills?.[k], 10)); skillFrag[k] = dgNum(st.skillFrag?.[k], 9999); }
   return {
     lv: Math.max(1, dgNum(st.lv, 99999) || 1), exp: dgNum(st.exp),
-    gold: dgNum(st.gold, 999999999999999), tickets: dgNum(st.tickets, 999999),
+    gold: dgNum(st.gold, 1000000000000000), tickets: dgNum(st.tickets, 999999),
     stage: Math.min(6000, Math.max(1, dgNum(st.stage) || 1)), maxStage: Math.min(6000, Math.max(1, dgNum(st.maxStage) || dgNum(st.stage) || 1)),
     stageKills: dgNum(st.stageKills), kills: dgNum(st.kills), loot: dgNum(st.loot),
     salvage: dgNum(st.salvage), summons: dgNum(st.summons), trainCount: dgNum(st.trainCount),
@@ -971,7 +971,7 @@ Deno.serve(async (req) => {
       const cur: any = row?.state && typeof row.state === "object" ? { ...row.state } : { v: 7, tickets: 10, skills: { whirl: 1 }, skillEq: "whirl" };
       const setNum = (k: string, max = 999999999) => { if (body[k] !== undefined) cur[k] = dgNum(body[k], max); };
       if (body.lv !== undefined) cur.lv = Math.max(1, dgNum(body.lv, 99999) || 1);
-      setNum("exp"); setNum("gold", 999999999999999); setNum("tickets", 999999); setNum("stageKills");
+      setNum("exp"); setNum("gold", 1000000000000000); setNum("tickets", 999999); setNum("stageKills");
       setNum("kills"); setNum("loot"); setNum("salvage"); setNum("summons"); setNum("trainCount");
       if (body.summonPity !== undefined) cur.summonPity = Math.min(99, dgNum(body.summonPity, 99));
       if (body.stage !== undefined) cur.stage = Math.min(6000, Math.max(1, dgNum(body.stage) || 1));
