@@ -64,11 +64,41 @@ App.registerGame({
     let alive = true, baseHash = null, uploading = false, pendingUpload = false;
     let conflict = false, toastedNewer = false, lastSeenLocal = null, changeAt = 0;
 
-    el.innerHTML = `<div style="position:relative;width:100%;height:calc(100dvh - 64px);background:#f2ede3;overflow:hidden">
+    el.innerHTML = `<div id="lcWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#f2ede3;overflow:hidden">
       <div id="lcSync" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#6b5a4a;font-size:15px">
         <div style="font-size:34px">🏙️</div><div>同步小鎮中…</div></div>
-      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe></div>`;
+      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe>
+      <button id="lcFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:5;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
     const frame = el.querySelector("iframe"), syncBox = el.querySelector("#lcSync");
+    // 全螢幕（2026-12-18，照暗黑錄右上 ⛶ 鈕）：點了才進，不自動全螢幕。
+    // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕把遊戲
+    // 蓋滿整個畫面（底部導覽也蓋掉），再點一次 ✕ 回來。
+    const wrap = el.querySelector("#lcWrap"), fsBtn = el.querySelector("#lcFs");
+    let fakeFs = false, fsLast = 0;
+    const syncFsBtn = () => { fsBtn.textContent =
+      (document.fullscreenElement || document.webkitFullscreenElement || fakeFs) ? "✕" : "⛶"; };
+    const setFakeFs = on => { fakeFs = on;
+      wrap.style.position = on ? "fixed" : "relative";
+      wrap.style.inset = on ? "0" : "";
+      wrap.style.height = on ? "100dvh" : "calc(100dvh - 64px)";
+      wrap.style.zIndex = on ? "9998" : "";
+      syncFsBtn();
+      setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
+    const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now;
+      fsBtn.blur();
+      if(fakeFs){ setFakeFs(false); return; }
+      if(document.fullscreenElement || document.webkitFullscreenElement){
+        (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
+      const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+      if(req){ let pr; try{ pr = req.call(wrap); }catch(e){ pr = null; }
+        if(pr && pr.then){ pr.catch(() => setFakeFs(true)); return; }
+        setTimeout(() => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) setFakeFs(true); }, 350);
+        return; }
+      setFakeFs(true); };
+    fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
+    fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
+    document.addEventListener("fullscreenchange", syncFsBtn);
+    document.addEventListener("webkitfullscreenchange", syncFsBtn);
     const startGame = () => { if(!alive) return; syncBox.style.display = "none"; frame.style.display = "block"; frame.src = "games/littlecity/index.html"; };
 
     const fetchShared = async () => {
@@ -176,6 +206,11 @@ App.registerGame({
 
     this._stop = () => {
       alive = false; clearInterval(poll); if(offState) offState();
+      document.removeEventListener("fullscreenchange", syncFsBtn);
+      document.removeEventListener("webkitfullscreenchange", syncFsBtn);
+      if(fakeFs) setFakeFs(false);
+      if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap)
+        (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
       document.removeEventListener("visibilitychange", onHide);
       onHide();
     };
