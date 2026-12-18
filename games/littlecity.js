@@ -99,7 +99,13 @@ App.registerGame({
     fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
     document.addEventListener("fullscreenchange", syncFsBtn);
     document.addEventListener("webkitfullscreenchange", syncFsBtn);
-    const startGame = () => { if(!alive) return; syncBox.style.display = "none"; frame.style.display = "block"; frame.src = "games/littlecity/index.html"; };
+    const startGame = () => { if(!alive) return;
+      // 畫質階梯已改（2026-12-18 平板模糊/卡頓）：清掉舊的自動降檔紀錄一次，
+      // 不然舊的粗糙檔位會對應到新階梯、進遊戲還是糊的
+      try{ if(!localStorage.getItem("lc-meow-quality-v2")){
+        localStorage.removeItem("lc:quality.2");
+        localStorage.setItem("lc-meow-quality-v2", "1"); } }catch(e){}
+      syncBox.style.display = "none"; frame.style.display = "block"; frame.src = "games/littlecity/index.html"; };
 
     const fetchShared = async () => {
       const r = await ctx.getState(MANIFEST);
