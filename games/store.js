@@ -1228,6 +1228,10 @@ background:
 .stPal button svg{width:100%;height:46px}
 .stPal button small{display:block;color:#b97a00}
 .stPal button:disabled{opacity:.4}
+.stPal button.stGuide{position:relative;border:4px solid #ff8a00;background:#fff3d6;opacity:1;animation:stGuideBlink .7s ease-in-out infinite alternate}
+.stPal button.stGuide .stGuideTag{position:absolute;left:50%;top:-13px;transform:translateX(-50%);background:#ff8a00;color:#fff;font-size:11px;font-weight:900;font-style:normal;border-radius:99px;padding:2px 9px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(180,90,0,.4)}
+@keyframes stGuideBlink{from{border-color:#ff8a00;box-shadow:0 0 0 2px rgba(255,138,0,.25)}to{border-color:#ffd23f;box-shadow:0 0 0 7px rgba(255,190,0,.55)}}
+@media(prefers-reduced-motion:reduce){.stPal button.stGuide{animation:none}}
 .stEditBar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .stEditBar button{flex:1;min-width:64px;padding:9px 4px;border-radius:12px;border:2px solid #e8c9d4;background:var(--card,#fff);font-weight:900;cursor:pointer;color:#6b4632}
 .stEditBar button.main{background:#f0708d;color:#fff;border-color:#f0708d}
@@ -1935,8 +1939,9 @@ App.registerGame({
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
               <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:DECOR_INFO[sel.type]?DECOR_INFO[sel.type][1]:SBY[sel.style||"classic"].n}）</div>` + stylePicker
             : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（家具+裝飾 ${furnCountOf(s)}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
-          + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>
-              `<button data-add="${f.type}" ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`).join("")}</div>`
+          + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>{
+              const guide = (f.type==="counter" && !hasCounter()) || (f.type==="shelf" && !hasShelf()); // 新手引導：還沒放收銀台/貨架時閃爍粗框，放好就停
+              return `<button data-add="${f.type}"${guide?' class="stGuide"':""} ${s.money<f.cost||!canAddFurn(s,f.type)?"disabled":""}>${guide?'<em class="stGuideTag">👈 先放這個</em>':""}${furnSvg(f.type,furnStyleOfType(f.type),f.type==="plant"?plantVariantOf():"classic")}${f.n}<small>$${f.cost.toLocaleString()}</small></button>`; }).join("")}</div>`
           + roomPicker
           + packShop
           + `<div class="stEditBar"><button data-ed="done" class="main" ${readyOpen()?"":"disabled style=\"opacity:.45\""}>🏪 布置完成，開店營業</button></div>`;
