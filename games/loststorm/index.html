@@ -2200,6 +2200,24 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("window.__lsUnidentified=Cc;function Cc(e){return e.unidentified===!0}")
   .split("function ap(e,t,n,r,i=[],a=nf(e,n)){")
     .join("window.__lsStats=ap;function ap(e,t,n,r,i=[],a=nf(e,n)){")
+  // 手機幀率上限可選（2026-12-18）：原 mobile profile 寫死 frameRate:30，
+  // 手機玩家在設定→圖形選 30/60 fps，預設 30（維持原行為），選擇存進
+  // the-lost-storm.settings.v1 的 graphics.frameRateCap；主迴圈 pacer 與
+  // 自適應解析度 pace 即時套用，不用重進。桌機維持原 60 封頂、不顯示此列。
+  .split('Wz={quality:`high`,showFps:!1,lensWater:!0,streakEffects:!0}')
+    .join('Wz={quality:`high`,showFps:!1,lensWater:!0,streakEffects:!0,frameRateCap:30}')
+  .split('function s$e(e,t){let n=Kz(e);if(n===void 0)return QQe;let r=Gz(n,`graphics`),i=Gz(r,`showFps`),a=Gz(r,`lensWater`),o=Gz(r,`streakEffects`);return{graphics:{quality:r$e(Gz(r,`quality`)),showFps:typeof i==`boolean`?i:Wz.showFps,lensWater:typeof a==`boolean`?a:Wz.lensWater,streakEffects:typeof o==`boolean`?o:Wz.streakEffects},')
+    .join('function s$e(e,t){let n=Kz(e);if(n===void 0)return QQe;let r=Gz(n,`graphics`),i=Gz(r,`showFps`),a=Gz(r,`lensWater`),o=Gz(r,`streakEffects`),_fr=Gz(r,`frameRateCap`);return{graphics:{quality:r$e(Gz(r,`quality`)),showFps:typeof i==`boolean`?i:Wz.showFps,lensWater:typeof a==`boolean`?a:Wz.lensWater,streakEffects:typeof o==`boolean`?o:Wz.streakEffects,frameRateCap:_fr===60?60:30},')
+  .split('function Yz(e,t){return e.quality===t.quality&&e.showFps===t.showFps&&e.lensWater===t.lensWater&&e.streakEffects===t.streakEffects}')
+    .join('function Yz(e,t){return e.quality===t.quality&&e.showFps===t.showFps&&e.lensWater===t.lensWater&&e.streakEffects===t.streakEffects&&(e.frameRateCap===60?60:30)===(t.frameRateCap===60?60:30)}')
+  .split('setShowFps(e){f({...a.graphics,showFps:e})},')
+    .join('setShowFps(e){f({...a.graphics,showFps:e})},setFrameRateCap(e){f({...a.graphics,frameRateCap:e===60?60:30})},')
+  .split('let c=X(`set-detail`,``,e),l=s2(e,q(`Show frame rate`),()=>t.setShowFps(!t.get().graphics.showFps))')
+    .join('let c=X(`set-detail`,``,e),_frSeg=null,_frBtns=new Map();if(document.body.classList.contains(`touch`)){let _fr=Y(`div`,`set-row`,e);X(`set-name`,`幀率上限`,_fr);_frSeg=Y(`div`,`set-seg`,_fr);_frSeg.setAttribute(`role`,`radiogroup`);_frSeg.style.setProperty(`--count`,`2`);Y(`div`,`set-seg-thumb`,_frSeg);for(let _v of[30,60]){let _b=Y(`button`,`set-seg-btn`,_frSeg);_b.type=`button`;_b.textContent=_v+` fps`;_b.setAttribute(`role`,`radio`);_b.addEventListener(`click`,()=>t.setFrameRateCap(_v));_frBtns.set(_v,_b)}}let l=s2(e,q(`Show frame rate`),()=>t.setShowFps(!t.get().graphics.showFps))')
+  .split('Z(c,c$e(n),!0),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
+    .join('Z(c,c$e(n),!0),_frSeg&&(_frSeg.style.setProperty(`--index`,String(t.get().graphics.frameRateCap===60?1:0)),_frBtns.forEach((_b,_v)=>_b.setAttribute(`aria-checked`,String(_v===(t.get().graphics.frameRateCap===60?60:30))))),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
+  .split('Pt=Qxt(c.quality.tier.frameRate);c.quality.subscribe(e=>{Pt.setRate(e.frameRate),ze.pace(e.frameRate)});let Ft=e=>{')
+    .join('Pt=Qxt(c.quality.tier.frameRate);let _lsRate=()=>c.quality.tier.name===`mobile`?(x.get().graphics.frameRateCap===60?60:30):c.quality.tier.frameRate,_lsApplyRate=()=>{Pt.setRate(_lsRate()),ze.pace(_lsRate())};_lsApplyRate(),c.quality.subscribe(_lsApplyRate),x.subscribe(_lsApplyRate);let Ft=e=>{')
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
@@ -2253,7 +2271,17 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       #ls-title-auth .ls-ta-row { display: flex; gap: 14px; justify-content: center; }
       #ls-title-auth .ls-ta-link { background: none; border: 0; color: #a9c6e8; font-size: 13px; cursor: pointer; padding: 2px; }
       .pause-links, .community-nudge, .chat-invite { display: none !important; }
-      /* 幀率依遊戲設定「顯示幀率」開關顯示（預設關）；不要強制隱藏，否則開了也看不到 */
+      /* 幀率依遊戲設定「顯示幀率」開關顯示（預設關）；不要強制隱藏，否則開了也看不到。
+         手機原位置在畫面中央偏左三行除錯字擋畫面（2026-12-18 使用者回報）：
+         改底部中央小膠囊只留一行幀率，tier/DPS/輸入除錯字手機不顯示。 */
+      body.touch .hud-fps { left: 50% !important; right: auto !important; top: auto !important;
+        bottom: calc(34px + env(safe-area-inset-bottom)) !important;
+        transform: translateX(-50%) !important; max-width: 72vw; height: auto;
+        padding: 3px 10px; border-radius: 999px; background: rgba(5,7,11,.55);
+        font-size: 11px; line-height: 16px; text-align: center; }
+      body.touch .hud-fps.shown { transform: translateX(-50%) !important; }
+      body.touch .hud-fps-rate { display: block; overflow: hidden; text-overflow: ellipsis; }
+      body.touch .hud-fps-tier, body.touch .hud-fps-dps, body.touch .hud-fps-input { display: none !important; }
       /* 表情列點擊確保不被覆蓋層吃掉（手機觸控） */
       .emote-bar.shown { z-index: 40 !important; }
       .emote-bar.shown .emote-toggle, .emote-bar.expanded .emote-tray { pointer-events: auto !important; touch-action: manipulation; }
