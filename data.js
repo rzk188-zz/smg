@@ -25,7 +25,12 @@
         history.replaceState(null, "", location.pathname + location.search + "#home"); } } catch (e) {}
     const sb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth", detectSessionInUrl: false },
-      realtime: { params: { eventsPerSecond: 10 } },
+      // 看不到其他玩家根因（2026-12-18）：eventsPerSecond 是整條 socket
+      // 共用的送出限流，10 代表每秒只能送 10 則。暗黑錄 pose 本身就
+      // 10Hz，再加小窩備援 pose 1Hz、presence/hello、技能 fx 全部擠
+      // 同一條 socket，超限的座標被排隊/丟棄，對方整場看不到人。
+      // 拉到 50 讓 pose＋備援＋社交封包都送得出去。
+      realtime: { params: { eventsPerSecond: 50 } },
     });
     const B = { kind: "supabase", uid: null, coupleId: null, code: null, _ch: null,
       _h: { msg: [], state: [], members: [], presence: [], status: [], bc: [] } };
@@ -463,8 +468,13 @@
       const go = async () => {
         if (!alive() || connecting) return;
         if (B._lswch && B._lswOk) { if (B._lsSt) B._lsSt(true); return; }
-        // 正在加入中（20 秒內）不要拆掉重來，避免 watchdog 一直 churn
-        if (B._lswch && Date.now() - (B._lswAt || 0) < 20000) return;
+        // 正在加入中（6 秒內）不要拆掉重來，避免 watchdog 一直 churn；
+        // 但要排一個再檢查：重進遊戲時舊 mount 的訂閱回呼已被世代守衛
+        // 擋掉，新 mount 若只 return 就永遠等不到 SUBSCRIBED、整場看不到人。
+        if (B._lswch && Date.now() - (B._lswAt || 0) < 6000) {
+          if (!timer) timer = setTimeout(() => { timer = null; go(); },
+            6200 - (Date.now() - (B._lswAt || 0)));
+          return; }
         connecting = true;
         try {
           if (B._lswch) { const old = B._lswch; B._lswch = null; B._lswOk = false;
@@ -499,7 +509,13 @@
         } finally { connecting = false; }
       };
       B._lsGo = go;
-      B._lsKick = () => { if (alive() && !B._lswOk) go(); };
+      // force：頻道顯示已連上但實際收不到訊息（殭屍頻道）時強制拆掉重連
+      B._lsKick = (force) => { if (!alive()) return;
+        if (force && B._lswch) { const c = B._lswch; B._lswch = null; B._lswOk = false;
+          if (B._lsSt) B._lsSt(false);
+          try { B._lswRemoving = Promise.resolve(sb.removeChannel(c)).catch(() => {}); } catch (e) {}
+          go(); }
+        else if (!B._lswOk) go(); };
       go();
       return () => { if (!alive()) return; B._lsGen++;
         if (timer) { clearTimeout(timer); timer = null; }

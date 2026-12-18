@@ -369,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1030${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1031${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -407,6 +407,9 @@ App.registerGame({
         // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。
         // 兩條頻道可能同時收到同一則，用 seq 去重；名字隨封包帶（跨小窩查不到暱稱）。
         let worldOk = false, seq = 0, lastNestPoseAt = 0;
+        // 殭屍頻道偵測：同小窩頻道收得到對方 pose（備援 1Hz）、全站頻道
+        // 卻 30 秒一則都沒收到，代表全站頻道假連上，強制拆掉重連。
+        let lastNestRecvAt = 0, lastWorldRecvAt = Date.now();
         // 每台裝置一個 session id：同帳號開手機＋電腦時，舊版用 uid 判斷
         // 「自己」把另一台過濾掉，永遠看不到對方；seq 也會撞號被去重吃掉。
         const sid = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -1293,7 +1296,11 @@ App.registerGame({
             // 回 presence＋重播最後座標），全站頻道沒連上就踢它重連。
             if(tickN % 15 === 0){ sendBc({ g:"ls", k:"hello" });
               const Bw = ctx.backend;
-              if(!worldOk && Bw && Bw._lsKick) Bw._lsKick(); }
+              if(Bw && Bw._lsKick){
+                if(!worldOk) Bw._lsKick();
+                else if(now - lastNestRecvAt < 20000 && now - lastWorldRecvAt > 30000)
+                  Bw._lsKick(true); // 小窩頻道有收到、全站沒有：殭屍頻道強制重連
+              } }
             pushOnlineNames(); // 天梯綠點名單（iframe 開天梯當下就有）
             for(const [k, r] of rooms) if(now - r.at > 35000 && !(myRoom && myRoom.id === k)) rooms.delete(k);
             if(pendingInvite && now - pendingInvite.at > 30000){
@@ -1405,10 +1412,11 @@ App.registerGame({
           try { frame.contentWindow.postMessage(
             Object.assign({ ls:1 }, p, { name: p.name || (ctx.nameOf ? ctx.nameOf(p.from) : "喵友") }), "*"); } catch(e){}
         };
-        const offBc = ctx.onBroadcast(recv);
+        const offBc = ctx.onBroadcast(p => { lastNestRecvAt = Date.now(); recv(p); });
         let offWorld = null;
         try { const B = ctx.backend;
-          if(B && B.lsWorldConnect) offWorld = B.lsWorldConnect(recv, ok => {
+          if(B && B.lsWorldConnect) offWorld = B.lsWorldConnect(
+            p => { lastWorldRecvAt = Date.now(); recv(p); }, ok => {
             const was = worldOk; worldOk = !!ok;
             if(worldOk && !was) sendBc({ g:"ls", k:"hello" }); // 切到全站頻道：請大家重送座標
           });

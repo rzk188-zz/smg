@@ -623,8 +623,7 @@
         window.__lsSkin=(skin&&SKIN_NAMES[skin])?skin:null;
         try{ localStorage.setItem('meow-ls-skin-id',window.__lsSkin||''); }catch(e){}
         lastSent=0; lastKey='';
-        if(announce!==false)lsToast(window.__lsSkin?
-          '已套用外觀「'+SKIN_NAMES[window.__lsSkin]+'」':'已卸下外觀，回到原本武器');
+        // 外觀套用/卸下不顯示提示（2026-12-18 使用者要求）
         return window.__lsSkin;
       }
       window.__lsSetSkin=lsSetSkin;
@@ -796,8 +795,7 @@
         window.__lsWing=wingValid(wing)?wing:null;
         try{ localStorage.setItem('meow-ls-wing-id',window.__lsWing||''); }catch(e){}
         lastSent=0; lastKey='';
-        if(announce!==false)lsToast(window.__lsWing?
-          '已套用翅膀「'+WING_DEFS[window.__lsWing].name+'」':'已卸下翅膀');
+        // 翅膀同屬外觀介面，套用/卸下不顯示提示
         return window.__lsWing;
       }
       window.__lsSetWing=lsSetWing;
