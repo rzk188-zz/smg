@@ -1321,6 +1321,7 @@ App.registerGame({
   solo: true,
   icon: () => Pix.sprite("orange","wave"),
   mount(el, ctx){
+    document.body.classList.add("stOn"); // 商店上方成員列移除：小貓列佔空間，進商店不顯示（同深淵/切水果），離開恢復
     const { sprite, esc, SFX } = ctx;
     el.classList.add("stFsHost"); // :fullscreen 明確寬高/捲動（見 CSS .stFsHost）
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
@@ -2626,12 +2627,12 @@ App.registerGame({
     const un = ctx.onState ? ctx.onState("store", handleRemote) : null;
     const unPet = ctx.onState ? ctx.onState("pet", st => { if(!alive || !st) return;
       if(Array.isArray(st.cats)){ petCats = st.cats; petCat = st.cats[0] || null; if(s){ push3D(); if(tab==="up") paintTab(); } } }) : null; // 養貓改名/換貓，駐店顯示跟著更新
-    this._stop = () => { fsCleanup(); if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
+    this._stop = () => { document.body.classList.remove("stOn"); fsCleanup(); if(ctx.broadcast) ctx.broadcast({ g:"store", k:"bye", sid:session });
       alive = false;
       if(timer) clearInterval(timer); if(beatTimer) clearInterval(beatTimer); if(deliveryTimer) clearInterval(deliveryTimer);
       if(un) un(); if(unP) unP(); if(unPet) unPet(); if(unBc) unBc();
       if(store3d){ store3d.unmount(); store3d = null; } flush(); };
   },
-  unmount(){ if(this._stop) this._stop(); }
+  unmount(){ document.body.classList.remove("stOn"); if(this._stop) this._stop(); }
 });
 })();
