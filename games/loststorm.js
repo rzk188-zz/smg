@@ -357,7 +357,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1021${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1022${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -556,6 +556,19 @@ App.registerGame({
           return a && achState.unlocked[a.id] ? a : null; };
         const titleText = t => { const a = t ? achById(t) : null;
           return a ? `「${a.icon} ${a.title}」` : ""; };
+        // 29 個稱號各有專屬圖（2026-12-18 使用者要求直接做）：傳奇頁遊風，
+        // 每款不同翼型/配色/徽記；圖內嵌 titles.js 懶載入（用到才載，不拖首頁）。
+        let titleImgLoading = false;
+        const loadTitleImgs = () => { if(window.__LS_TITLE_IMG || titleImgLoading) return;
+          titleImgLoading = true; const sc = document.createElement("script");
+          sc.src = "games/loststorm/titles.js?v=1022";
+          sc.onload = () => { if(socOpen) renderPanel(); };
+          document.head.appendChild(sc); };
+        const titleImg = (t, w) => { const a = t ? achById(t) : null; if(!a) return "";
+          const src = window.__LS_TITLE_IMG && window.__LS_TITLE_IMG[a.id];
+          if(!src){ loadTitleImgs();
+            return `<span style="display:inline-block;width:${w}px;text-align:center;color:#f3d9a4;font-size:12px;vertical-align:middle">「${a.icon} ${a.title}」</span>`; }
+          return `<img alt="${a.title}" src="${src}" style="width:${w}px;height:${Math.round(w/4)}px;object-fit:contain;vertical-align:middle;filter:drop-shadow(0 2px 4px rgba(0,0,0,.65))">`; };
         setInterval(() => { try { achCheck(); } catch(e){} }, 30000);
         // 裝備外觀先移除（2026-12-18 使用者要求），武器外觀保留。
         // 預覽改每款小圖（2026-12-18）：武器 A–L 各一張小圖放該列，
@@ -844,7 +857,7 @@ App.registerGame({
         function scheduleRender(){ if(!socOpen || renderTimer) return;
           renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
         const playerRow = (p, extraBtns) => `<div style="${rowSt}">
-          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` <span style="color:#f3d9a4;font-size:12px">${esc(titleText(p.title))}</span>` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
+          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` ${titleImg(p.title, 96)}` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
             <span style="color:#9aa7b8;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
             <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
         function renderParty(){ let h = "";
@@ -888,7 +901,7 @@ App.registerGame({
           if(!friends.length) h += `<div style="color:#9aa7b8">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
           for(const name of friends){ const p = onlineByName(name);
             h += `<div style="${rowSt}"><div style="flex:1;min-width:0">
-              <b>${esc(name)}</b>${p && p.title ? ` <span style="color:#f3d9a4;font-size:12px">${esc(titleText(p.title))}</span>` : ""}${p && p.mount ? " " + mountIcon(p.mount) : ""}
+              <b>${esc(name)}</b>${p && p.title ? ` ${titleImg(p.title, 96)}` : ""}${p && p.mount ? " " + mountIcon(p.mount) : ""}
               ${unread[name] ? `<span style="background:#e5484d;color:#fff;border-radius:999px;padding:0 6px;font-size:11px">${unread[name]}</span>` : ""}
               <div style="color:#9aa7b8;font-size:12px">${p
                 ? `🟢 在線・Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}`
@@ -1000,7 +1013,7 @@ App.registerGame({
           const cur = myTitle();
           let h = `<div style="color:#9aa7b8;margin-bottom:8px">完成成就解鎖稱號，裝備後其他玩家在組隊/好友名單看得到（不改數值）</div>
             <div style="font-weight:bold;margin-bottom:8px">🏅 已解鎖 ${done}/${ACHS.length}` +
-            (cur ? `・目前稱號：<span style="color:#f3d9a4">「${cur.icon} ${cur.title}」</span>
+            (cur ? `・目前稱號：${titleImg(cur.id, 168)}
               <button data-act="titlePick" data-arg="none" style="${btnSt};margin-left:6px">卸下稱號</button>`
               : "・還沒裝備稱號") + `</div>`;
           for(const a of ACHS){ const un = !!achState.unlocked[a.id];
@@ -1008,7 +1021,7 @@ App.registerGame({
             const pct = Math.round(cur2 / a.goal * 100);
             const equipped = cur && cur.id === a.id;
             h += `<div style="${rowSt};${equipped ? "background:rgba(232,184,102,.12);border:1px solid #e8b866;border-radius:6px" : ""}${un ? "" : ";opacity:.62"}">
-              <span style="font-size:26px">${un ? a.icon : "🔒"}</span>
+              <span style="flex:none;${un ? "" : "filter:grayscale(1) brightness(.65)"}">${titleImg(a.id, 148)}</span>
               <div style="flex:1;min-width:0"><b style="color:${un ? "#f3d9a4" : "#9aa7b8"}">${a.title}</b>${equipped ? "（裝備中）" : ""}
               <div style="color:#9aa7b8;font-size:12px">${a.desc}・${fmtNum(cur2)}/${fmtNum(a.goal)}</div>
               <div style="height:6px;background:#232a3a;border-radius:3px;margin-top:3px">

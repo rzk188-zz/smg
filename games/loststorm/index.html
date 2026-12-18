@@ -529,10 +529,21 @@
             // 稱號顯示在名字上方（2026-12-18 使用者要求）：兩行，
             // 稱號金色在上、名字白色在下；錨點 translate(-50%,-100%)
             // 讓整塊往頭頂上方長，名字位置不變。沒稱號只顯示名字一行。
-            if(title){ var ts=document.createElement('div');
-              ts.style.cssText='color:#f3d9a4;font-size:12px;line-height:1.3';
-              ts.textContent='\u300c'+title+'\u300d';
-              selfTagEl.appendChild(ts); }
+            if(title){ var tsrc=window.__LS_TITLE_IMG&&window.__LS_TITLE_IMG[tid];
+              if(!tsrc&&!window.__lsTitleImgLoading){ window.__lsTitleImgLoading=true;
+                var tsc=document.createElement('script'); tsc.src='titles.js?v=1022';
+                tsc.onload=function(){ selfTagText=''; };
+                document.head.appendChild(tsc); }
+              if(tsrc){ var ts=document.createElement('img');
+                // 稱號用專屬圖顯示在名字上方（29 款各不同，2026-12-18）
+                ts.src=tsrc; ts.alt=title;
+                ts.style.cssText='display:block;width:168px;height:42px;object-fit:contain;'+
+                  'margin:0 auto -3px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))';
+                selfTagEl.appendChild(ts);
+              } else { var ts2=document.createElement('div');
+                ts2.style.cssText='color:#f3d9a4;font-size:12px;line-height:1.3';
+                ts2.textContent='\u300c'+title+'\u300d';
+                selfTagEl.appendChild(ts2); } }
             var ns=document.createElement('div');
             ns.style.cssText='line-height:1.3';
             ns.textContent=name;
