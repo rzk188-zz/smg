@@ -2229,6 +2229,67 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 改只顯示「X 幀」；tier/DPS/輸入除錯字上方 CSS 全平台隱藏。
   .split('function yut(e){return q(`{fps} fps · {worst} ms worst · {long} long`,{fps:Math.round(e.fps),worst:Math.round(e.worstMs),long:e.longFrames})}')
     .join('function yut(e){return Math.round(e.fps)+` 幀`}')
+  // 原作者同步（2026-12-18 晚 197fc80＋10dc2e7）：BOSS 倒下且場上無其他
+  // BOSS 時，旁邊空地開單向回藏身處傳送門（way_home 實心拱門＋藏身處標籤、
+  // 點拱門/標籤走 enter_portal、藏身處不留回程端、用掉或離開該區即關、
+  // 存檔保留 way:boss）；裝備預覽 studio 每次 compile 後釘住 shader
+  // program，hover 預覽不再每次重連結英雄 program。目標皆全文恰好 1 次。
+  .split("roles:{waypoint:`waypoint_obelisk`,checkpoint:`checkpoint`,down:`way_down`,up:`way_up`}")
+    .join("roles:{waypoint:`waypoint_obelisk`,checkpoint:`checkpoint`,down:`way_down`,up:`way_up`,home:`way_home`}")
+  .split("{id:`way_duel`,model:`models/world/way_up.glb`")
+    .join("{id:`way_home`,model:`models/world/way_up.glb`,surfaces:{stone:`ashlar`,monument:`ashlar`},solid:[],color:`#9a86ff`,glow:[`glyph`],focal:null,seal:{node:`seal`,sink:3.6},veil:{node:`veil`,shape:`arch`,flow:`rise`,edge:`#7b63f0`,core:`#e4dcff`},light:{intensity:2.4,distance:5.5,height:1.4},shadow:0,pick:{radius:1.9,height:4.2},label:4.6,facing:`camera`,levels:{dormant:0,awake:.9,aimed:1.2,used:1.9}},{id:`way_duel`,model:`models/world/way_up.glb`")
+  .split("var WVe=[`waypoint`,`checkpoint`,`down`,`up`]")
+    .join("var WVe=[`waypoint`,`checkpoint`,`down`,`up`,`home`]")
+  .split("a={waypoint:``,checkpoint:``,down:``,up:``}")
+    .join("a={waypoint:``,checkpoint:``,down:``,up:``,home:``}")
+  .split("function Zh(e){return e.type===`waypoint`?`waypoint`:e.type===`exit`?`exit:${e.exit}`:`checkpoint:${e.checkpoint}`}")
+    .join("function Zh(e){return e.type===`exit`?`exit:${e.exit}`:e.type===`checkpoint`?`checkpoint:${e.checkpoint}`:e.type}")
+  .split("var ZM={arriveOffset:1.4,ahead:[2.2,1.7,1.2],turns:[0,25,-25,50,-50,80,-80]}")
+    .join("var ZM={arriveOffset:1.4,ahead:[2.2,1.7,1.2],turns:[0,25,-25,50,-50,80,-80],boss:{reach:1.6,away:[3.2,2.6,4,2],turns:[0,35,-35,70,-70,110,-110,145,-145,180],clearance:1.1,room:[0,90,180,270],near:1,far:6,step:.5}}")
+  .split("function HLe(e){let t=e.portal;if(t===null)return[];if(e.zone.id===t.zone)return[{kind:`out`,zone:t.zone,pos:{x:t.pos.x,z:t.pos.z},reach:t.reach}];let n=Vb(e.content);return e.zone.id===n.id?[{kind:`home`,zone:n.id,pos:$M(n),reach:t.reach}]:[]}")
+    .join("function HLe(e){let t=e.portal;if(t===null)return[];if(e.zone.id===t.zone)return[{kind:`out`,way:t.way,zone:t.zone,pos:{x:t.pos.x,z:t.pos.z},reach:t.reach}];let n=Vb(e.content);return e.zone.id===n.id&&t.way===`scroll`?[{kind:`home`,way:t.way,zone:n.id,pos:$M(n),reach:t.reach}]:[]}function lsWayHome(e){let t=eN(e);return t!==null&&t.way===`boss`?t:null}")
+  .split("function WLe(e,t,n=rN(e)){nN(e);let r={x:n.x,z:n.z};e.portal={zone:e.zone.id,pos:r,respawn:e.player.respawn,reach:t,kept:null},QM(e,`opened`,e.zone.id,r)}")
+    .join("function WLe(e,t,n=rN(e),i=`scroll`){nN(e);let r={x:n.x,z:n.z};e.portal={way:i,zone:e.zone.id,pos:r,respawn:e.player.respawn,reach:t,kept:null},QM(e,`opened`,e.zone.id,r)}function lsBossSpot(e,t){let n={x:t.x,z:t.z},r=Math.atan2(e.player.pos.x-n.x,e.player.pos.z-n.z),i=J(e.player.pos,n)>0?{x:Math.sin(r),z:Math.cos(r)}:{x:0,z:1},q=t=>ZM.boss.room.every(n=>{let r=ou({x:1,z:0},n*Math.PI/180);return fh(e.grid,t.x+r.x*ZM.boss.clearance,t.z+r.z*ZM.boss.clearance)}),w=[];for(let e=ZM.boss.near;e<=ZM.boss.far;e+=ZM.boss.step)w.push(e);for(let[t,r]of[[ZM.boss.away,!0],[ZM.boss.away,!1],[w,!1]])for(let a of t)for(let t of ZM.boss.turns){let d=ou(i,t*Math.PI/180),s={x:n.x+d.x*a,z:n.z+d.z*a};if(fh(e.grid,s.x,s.z)&&Th(e.grid,n,s)&&(!r||q(s)))return s}return n}function lsOpenBossPortal(e,t){if(e.zone.kind===`town`||e.zone.duel!==null||e.monsters.some(e=>e.alive&&e.def.boss!==null))return;WLe(e,ZM.boss.reach,lsBossSpot(e,t),`boss`)}function lsStepBossPortals(e){for(let t of e.events)if(t.type===`boss_defeated`){let n=e.monsters.find(e=>e.id===t.monsterId);n!==void 0&&lsOpenBossPortal(e,n.pos)}}")
+  .split("function JLe(e,t){let n=Vb(e.content),r=e.zone.id;Wb(e,n,VLe(n),!0);let i=$M(n);iN(e,{x:i.x,z:i.z+ZM.arriveOffset}),e.events.push({type:`zone_changed`,from:r,to:n.id}),QM(e,`entered`,r,t.pos),QM(e,`arrived`,n.id,i)}")
+    .join("function JLe(e,t){let n=Vb(e.content),r=e.zone.id,a=t.way===`boss`;a&&(e.portal=null),Wb(e,n,VLe(n),!0);let i=$M(n);iN(e,{x:i.x,z:i.z+ZM.arriveOffset}),e.events.push({type:`zone_changed`,from:r,to:n.id}),QM(e,`entered`,r,t.pos),QM(e,`arrived`,n.id,i),a&&QM(e,`closed`,r,t.pos)}")
+  .split("bxe(e,n),Jpe(e),yXe(e)")
+    .join("bxe(e,n),Jpe(e),lsStepBossPortals(e),yXe(e)")
+  .split("for(let t of Du(e))Cg(e,`left`,t);Zxe(e),")
+    .join("for(let t of Du(e))Cg(e,`left`,t);e.portal?.way===`boss`&&(e.portal=null),Zxe(e),")
+  .split("function SCe(e){let t=e.portal,n=t===null?void 0:e.content.zones.get(t.zone);if(t===null||n===void 0)return null;let r=e.zone.id===t.zone?eSe(n,Xxe(e)):t.kept===null?null:t.kept.type===`saved`?t.kept:eSe(n,t.kept);return{zone:t.zone,x:t.pos.x,z:t.pos.z,respawn:t.respawn,reach:t.reach,kept:r}}")
+    .join("function SCe(e){let t=e.portal,n=t===null?void 0:e.content.zones.get(t.zone);if(t===null||n===void 0)return null;let r=e.zone.id===t.zone?eSe(n,Xxe(e)):t.kept===null?null:t.kept.type===`saved`?t.kept:eSe(n,t.kept);return{...(t.way===`boss`?{way:`boss`}:{}),zone:t.zone,x:t.pos.x,z:t.pos.z,respawn:t.respawn,reach:t.reach,kept:r}}")
+  .split("function CCe(e){return e===null?null:{zone:e.zone,pos:{x:e.x,z:e.z},respawn:e.respawn,reach:e.reach,kept:e.kept}}")
+    .join("function CCe(e){return e===null?null:{way:e.way??`scroll`,zone:e.zone,pos:{x:e.x,z:e.z},respawn:e.respawn,reach:e.reach,kept:e.kept}}")
+  .split("return{zone:i.id,x:a,z:o,respawn:lSe(i,c)?c:{type:`start`},reach:s,kept:DCe(e,i,t.kept,n)}")
+    .join("return{...(t.way===`boss`?{way:`boss`}:{}),zone:i.id,x:a,z:o,respawn:lSe(i,c)?c:{type:`start`},reach:s,kept:DCe(e,i,t.kept,n)}")
+  .split("function YUt(e,t){switch(t.type){case`waypoint`:")
+    .join("function YUt(e,t){switch(t.type){case`portal`:{let n=lsWayHome(e)!==null;return{shown:n,open:n,awake:n,busy:n&&e.player.intent.type===`portal`}}case`waypoint`:")
+  .split("return{shown:!1,open:!1,awake:!1,busy:!1}}function XUt")
+    .join("return{shown:!1,open:!1,awake:!1,busy:!1}}function lsViewState(e,t){let n=YUt(e,t.ref);if(t.ref.type!==`portal`)return n;let r=lsWayHome(e);return r!==null&&r.pos.x===t.x&&r.pos.z===t.z?n:{shown:!1,open:!1,awake:!1,busy:!1}}function XUt")
+  .split("e.add(a);let l=!1;return{ready:Promise.all(c.map(async e=>{let i=await uq(t,e.place.kind.model);l||(e.parts=nWt(i,n,r,e.place.kind,e.root),iWt(e,e.parts,0,0,rWt(e)))})).then(()=>void 0),update(e,t,n){let r=0;for(let i of c){let a=YUt(n,i.place.ref)")
+    .join("e.add(a);let l=!1,lsDrop=e=>{e.root.removeFromParent(),e.light.dispose();for(let t of e.parts?.glows??[])t.dispose();e.parts?.veil?.material.dispose()},lsDress=async e=>{let i=await uq(t,e.place.kind.model);if(l||!c.includes(e))return;e.parts=nWt(i,n,r,e.place.kind,e.root),iWt(e,e.parts,0,0,rWt(e))},lsFailed=new Map,lsRaise=(e,t)=>{let i=e.zone===r?lsWayHome(e):null;if(i===null)return;let k=i.pos.x+`,`+i.pos.z,o=lsFailed.get(k);if(o!==void 0&&(o.wait-=t,o.wait>0||o.tries>=3))return;if(c.some(e=>e.place.ref.type===`portal`&&e.place.x===i.pos.x&&e.place.z===i.pos.z))return;let s=qh(n,`home`,null);if(s===null)return;let d={ref:{type:`portal`},role:`home`,kind:s,x:i.pos.x,z:i.pos.z,facing:null,yaw:Mde(n.markers,s,null)},u=aWt(d,{shown:!1,open:!1,awake:!1,busy:!1},a);uWt(u,0),c.push(u),lsDress(u).catch(()=>{lsFailed.set(k,{wait:4,tries:(lsFailed.get(k)?.tries??0)+1});let e=c.indexOf(u);e>=0&&c.splice(e,1),lsDrop(u)})},lsSink=()=>{for(let e=c.length-1;e>=0;e-=1){let t=c[e];t!==void 0&&t.place.ref.type===`portal`&&t.shown.target<=0&&t.shown.value<=f7.gone&&t.shown.velocity<=0&&(lsDrop(t),c.splice(e,1))}};return{ready:Promise.all(c.map(lsDress)).then(()=>void 0),update(e,t,n){lsRaise(n,e);let r=0;for(let i of c){let a=lsViewState(n,i.place)")
+  .split("return lWt(o,c,n.player.pos.x,n.player.pos.z),r},aim(e)")
+    .join("lsSink();return lWt(o,c,n.player.pos.x,n.player.pos.z),r},aim(e)")
+  .split("for(let e of c){e.light.dispose();for(let t of e.parts?.glows??[])t.dispose();e.parts?.veil?.material.dispose()}")
+    .join("for(let e of c)lsDrop(e)")
+  .split("update(e,t){g+=e;let n=eN(t);")
+    .join("update(e,t){g+=e;let n=eN(t);n?.way===`boss`&&(n=null);")
+  .split("shown:!0})},fe=e=>{for(let e of c)e.element.remove();d=e.zone")
+    .join("shown:!0})},lsLabelWayHome=e=>{let t=lsWayHome(e);if(t===null||c.some(e=>e.id===`way:home`&&e.x===t.pos.x&&e.z===t.pos.z))return;let r={x:t.pos.x,z:t.pos.z},i=document.createElement(`div`);i.className=`exit-label way-home secret`;let a=document.createElement(`span`);a.textContent=Vb(e.content).name,i.append(a),i.addEventListener(`pointerdown`,e=>{e.preventDefault(),e.stopPropagation(),e.button===0&&n.onPortal()}),ie.append(i);let o=e=>{let t=lsWayHome(e);return t!==null&&t.pos.x===r.x&&t.pos.z===r.z};c.push({element:i,id:`way:home`,x:r.x,z:r.z,open:o,secret:!0,lift:qh(e.content,`home`,null)?.label??dH.exitLift,glide:QV(),stack:QV(),pinned:!1})},fe=e=>{for(let e of c)e.element.remove();d=e.zone")
+  .split("update(e,o,u,f=[],p=[]){d!==o.zone&&fe(o),")
+    .join("update(e,o,u,f=[],p=[]){d!==o.zone&&fe(o),lsLabelWayHome(o);")
+  .split("onUse:e=>o({type:`use`,prop:e})},a.targets)")
+    .join("onUse:e=>o({type:`use`,prop:e}),onPortal:()=>o({type:`enter_portal`})},a.targets)")
+  .split("Te=oe===null&&se===null&&ue===null&&fe===null&&Ce===null&&we===null?xe(P):null")
+    .join("Te=oe===null&&se===null&&ue===null&&fe===null&&Ce===null&&we===null?xe(P)??(de?.type===`portal`?eN(n):null):null")
+  .split("o.aimPlace(fe===null?Ee?{type:`waypoint`}:null:{type:`exit`,exit:fe.id})")
+    .join("o.aimPlace(fe===null?Te?.way===`boss`?{type:`portal`}:Ee?{type:`waypoint`}:null:{type:`exit`,exit:fe.id})")
+  .split("aimPlace:e=>{Qe.aimExit(e===null?null:e.type===`exit`?e.exit:e.type===`waypoint`?dH.waypointId:null),he.aim(e)}")
+    .join("aimPlace:e=>{Qe.aimExit(e===null?null:e.type===`exit`?e.exit:e.type===`waypoint`?dH.waypointId:e.type===`portal`?`way:home`:null),he.aim(e)}")
+  .split("await p.renderer.compileAsync(s,c).catch(()=>s),await y2(p.renderer,WSt(s),p.uploaded,r)")
+    .join("await p.renderer.compileAsync(s,c).catch(()=>s),qDt(p.renderer),await y2(p.renderer,WSt(s),p.uploaded,r)")
+  .split("await s.compileAsync(l,u).catch(()=>l);let h=WSt(l);")
+    .join("await s.compileAsync(l,u).catch(()=>l),qDt(s);let h=WSt(l);")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
@@ -2243,6 +2304,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
          面板或暫停選單開啟時先隱藏全螢幕鈕，技能樹 × 在觸控模式也強制顯示並加大。 */
       body:has(.hud-panel.open) #ls-fs, body:has(.pause.open) #ls-fs { display: none !important; }
       .chart-close { display: block !important; width: 38px !important; height: 32px !important; font-size: 22px !important; }
+      .exit-label.way-home span { color: #d9cfff; }
       /* 手機橫向全螢幕：iPhone Safari 不支援網頁元素全螢幕（只有影片），
          全螢幕鈕在直向時改假橫向——整個遊戲旋轉 90° 填滿畫面，指標座標由 JS 映射回遊戲座標。 */
       body.ls-land #app { inset: auto; left: 50%; top: 50%;
