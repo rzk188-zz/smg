@@ -369,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1109${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1110${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -415,7 +415,9 @@ App.registerGame({
           if(window.visualViewport) visualViewport.removeEventListener("resize", fitWrap); };
         // 全站同世界：iframe 橋送出本地座標/外觀/技能 fx，經全站頻道 loststorm-world
         // （更新 197）廣播給所有小窩的人，看到所有玩家一起打怪（怪物各自模擬）。
-        // 不限人數、不限區域篩選（2026-12-17 使用者定案），不要加回 20 人/同區限制。
+        // 不限人數、全站廣播收全部玩家（在線名單/好友/傳送看得到所有人），
+        // 不要加回 20 人限制；但 3D 顯示只 joined 同世界/同區的人，
+        // 不同區不顯示在旁邊（2026-12-18 使用者定案，iframe applyRemote 過濾）。
         // 資料庫還沒跑更新 197、全站頻道連不上時，自動退回同小窩頻道（雙人同屏照舊）。
         // 兩條頻道可能同時收到同一則，用 seq 去重；名字隨封包帶（跨小窩查不到暱稱）。
         let worldOk = false, seq = 0, lastNestPoseAt = 0;

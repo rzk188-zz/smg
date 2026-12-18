@@ -461,7 +461,14 @@
       try{localStorage.removeItem('meow-ls-cat-hero');}catch(e){}
       function applyRemote(id,force){
         var r=remote[id]; if(!r||!window.__lsB)return;
-        if(!curZone)return; // 自己還沒進世界（標題/大廳）先記著，進世界後全部 joined
+        // 不同世界/區域不顯示在旁邊（2026-12-18）：廣播收全部玩家供
+        // 在線名單/好友/傳送用，但 3D 只 joined 同區的人。對方切區離開
+        // 或自己切區後不在同區，立刻 left 移除；之前從沒比對 r.zone，
+        // 所有人都被 joined 進自己目前的區，別區的人也站在旁邊。
+        if(!curZone||r.zone!==curZone){
+          if(r.applied){ window.__lsB.handle({type:'left',id:id}); r.applied=null; }
+          return;
+        }
         if(r.applied===curZone&&!force)return; // 已顯示，不重複 joined
         if(r.app&&r.hero)window.__lsApp[r.hero]=r.app;
         window.__lsB.handle({type:'joined',player:{id:id,name:r.name||'喵友',hero:r.hero||null,
@@ -570,7 +577,7 @@
           var ctl=window.__lsCamCtl,host=lsHost(); if(!host)return;
           var seen={};
           if(curZone&&ctl)for(var id in remote){ var r=remote[id];
-            if(!r||!r.title||Date.now()-r.at>60000)continue;
+            if(!r||!r.title||r.zone!==curZone||Date.now()-r.at>60000)continue;
             var td=LS_TITLES[r.title]; if(!td)continue;
             seen[id]=1;
             var el=remoteTagEls[id];
@@ -1844,11 +1851,11 @@
           remote[rid].appKey=ak;
           if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.appKey!==ak||prev.mount!==m.mount||remote[rid].applied!==curZone)
             applyRemote(rid,!!(prev&&prev.mount!==m.mount));
-          else if(window.__lsB&&curZone)
+          else if(window.__lsB&&curZone&&m.zone===curZone&&remote[rid].applied===curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
               moves:[{id:rid,x:m.x,z:m.z,facing:m.facing,act:actOf(m)}]});
         }
-        else if(m.k==='fx'){ if(window.__lsB&&remote[rid]&&remote[rid].applied===curZone)
+        else if(m.k==='fx'){ if(window.__lsB&&remote[rid]&&remote[rid].zone===curZone&&remote[rid].applied===curZone)
           window.__lsB.handle({type:'fx',at:performance.now(),
             frame:{from:rid,at:performance.now(),fx:m.fx}}); }
         else if(m.k==='bye'){ delete remote[rid];
