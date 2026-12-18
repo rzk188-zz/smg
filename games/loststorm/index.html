@@ -2225,6 +2225,10 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join('Z(c,c$e(n),!0),_frSeg&&(_frSeg.style.setProperty(`--index`,String(t.get().graphics.frameRateCap===60?1:0)),_frBtns.forEach((_b,_v)=>_b.setAttribute(`aria-checked`,String(_v===(t.get().graphics.frameRateCap===60?60:30))))),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
   .split('Pt=Qxt(c.quality.tier.frameRate);c.quality.subscribe(e=>{Pt.setRate(e.frameRate),ze.pace(e.frameRate)});let Ft=e=>{')
     .join('Pt=Qxt(c.quality.tier.frameRate);let _lsRate=()=>c.quality.tier.name===`mobile`?(x.get().graphics.frameRateCap===60?60:30):null,_lsApplyRate=()=>{Pt.setRate(_lsRate()),ze.pace(_lsRate())};_lsApplyRate(),c.quality.subscribe(_lsApplyRate),x.subscribe(_lsApplyRate);let Ft=e=>{')
+  // 只顯示幀（2026-12-18）：幀率文字原本「X 幀・最差 Y 毫秒・Z 次卡頓」，
+  // 改只顯示「X 幀」；tier/DPS/輸入除錯字上方 CSS 全平台隱藏。
+  .split('function yut(e){return q(`{fps} fps · {worst} ms worst · {long} long`,{fps:Math.round(e.fps),worst:Math.round(e.worstMs),long:e.longFrames})}')
+    .join('function yut(e){return Math.round(e.fps)+` 幀`}')
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
@@ -2288,7 +2292,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         font-size: 11px; line-height: 16px; text-align: center; pointer-events: none !important; }
       body.touch .hud-fps.shown { transform: translateX(-50%) !important; }
       body.touch .hud-fps-rate { display: block; overflow: hidden; text-overflow: ellipsis; }
-      body.touch .hud-fps-tier, body.touch .hud-fps-dps, body.touch .hud-fps-input { display: none !important; }
+      .hud-fps-tier, .hud-fps-dps, .hud-fps-input { display: none !important; } /* 只顯示幀（2026-12-18） */
       /* 表情列點擊確保不被覆蓋層吃掉（手機觸控） */
       .emote-bar.shown { z-index: 40 !important; }
       .emote-bar.shown .emote-toggle, .emote-bar.expanded .emote-tray { pointer-events: auto !important; touch-action: manipulation; }
