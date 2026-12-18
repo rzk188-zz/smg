@@ -740,7 +740,7 @@ const dungeonGame = {
     // 深淵 render 會整頁重繪 el.innerHTML，鈕做成固定節點、每次 render 後重新掛回 el（真全螢幕時鈕要在 el 裡才看得到）。
     const fsBtn=document.createElement("button");
     fsBtn.type="button"; fsBtn.textContent="⛶"; fsBtn.setAttribute("aria-label","全螢幕"); fsBtn.title="全螢幕";
-    fsBtn.style.cssText="position:fixed;top:calc(56px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
+    fsBtn.style.cssText="position:fixed;top:calc(112px + env(safe-area-inset-top));right:max(calc(8px + env(safe-area-inset-right)),calc(50vw / var(--z,1) - 236px));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
     let fakeFs=false, fsLast=0;
     const syncFsBtn=()=>{ const on=!!(document.fullscreenElement||document.webkitFullscreenElement||fakeFs);
       fsBtn.textContent=on?"✕":"⛶";
