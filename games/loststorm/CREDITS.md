@@ -28,3 +28,8 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 
 - vinish.dev — Gargoyle 模型，CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），來源 https://vinish.dev
 - 小窩版自原模型分離翼面（石質蝠翼），掛角色背部套用。
+
+## 高品質翅膀 A/B/D/H/I/J（CC0）
+
+- Mint（mint.gg）— White Angel Wings／Dark Angel with Black Wings／Horned Red Demon／Red Winged Dragon／Blue Ice Dragon／Golden Dragon，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/），來源 https://mint.gg
+- 小窩版自原模型分離翼面（A 為獨立翅膀模型），掛角色背部套用、左右拍動。

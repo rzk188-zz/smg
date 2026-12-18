@@ -298,8 +298,8 @@
                   return /^skin[A-L]$/.test(lk.skin||'')?lk.skin:null; })(),
                 wing:(function(){ if(pname===lsMyName()){ try{
                     var wv=localStorage.getItem('meow-ls-wing-id');
-                    return wv===null?'wingG':(wv==='wingG'?'wingG':null); }catch(e){} }
-                  return lk.wing==='wingG'?'wingG':null; })()}),
+                    return wv===null?'wingG':(/^(wingG|wing2[ABDHIJ])$/.test(wv)?wv:null); }catch(e){} }
+                  return /^(wingG|wing2[ABDHIJ])$/.test(lk.wing||'')?lk.wing:null; })()}),
                 {status:200,headers:{'Content-Type':'application/json'}}));
             };
             var onProf=function(e){ var m=e.data;
@@ -673,45 +673,74 @@
       }
       window.__lsSkinSync=skinSync;
 
-      // ── 翅膀 G 石像鬼翼（2026-12-18）：vinish.dev Gargoyle（CC BY 4.0，
-      // CREDITS 署名）翼面分離模型 wing-g.js 懶載入，掛角色背部左右拍動，
-      // 外觀介面可卸下，其他玩家看得到，不改數值。
+      // ── 翅膀（2026-12-18）：G 石像鬼翼（vinish.dev，CC BY 4.0）＋
+      // 高品質 A 聖白羽翼/B 墮天使黑翼/D 赤魔蝠翼/H 紅龍翼/I 冰龍翼/
+      // J 黃金龍翼（Mint，CC0，見 CREDITS.md）。翼面分離模型懶載入，
+      // 掛角色背部骨骼左右拍動，外觀介面切換/卸下，其他玩家看得到，
+      // 大廳/天梯面板同步，不改數值。未選款（C/E/F/G/K/L 高品質批）不加入。
+      var WING_DEFS={
+        wingG:{name:'G 石像鬼翼',src:'./wing-g.js?v=1007',global:'__lsWingGModel',
+          scale:0.55,y:-0.90,z:0.10,flap:0.20,vertexColors:true,tint:'#7d8798',emissive:'#141a26'},
+        wing2A:{name:'A 聖白羽翼',src:'./wing-2a.js?v=1016',global:'__lsWing2AModel',
+          scale:0.84,y:0.04,z:-0.04,flap:0.14,emissive:'#383838'},
+        wing2B:{name:'B 墮天使黑翼',src:'./wing-2b.js?v=1016',global:'__lsWing2BModel',
+          scale:1.00,y:0.14,z:-0.03,flap:0.20,emissive:'#3a3a44'},
+        wing2D:{name:'D 赤魔蝠翼',src:'./wing-2d.js?v=1016',global:'__lsWing2DModel',
+          scale:1.16,y:0.14,z:-0.03,flap:0.20,emissive:'#383030'},
+        wing2H:{name:'H 紅龍翼',src:'./wing-2h.js?v=1016',global:'__lsWing2HModel',
+          scale:1.22,y:0.14,z:-0.03,flap:0.20,emissive:'#383030'},
+        wing2I:{name:'I 冰龍翼',src:'./wing-2i.js?v=1016',global:'__lsWing2IModel',
+          scale:1.08,y:0.14,z:-0.03,flap:0.20,emissive:'#303a40'},
+        wing2J:{name:'J 黃金龍翼',src:'./wing-2j.js?v=1016',global:'__lsWing2JModel',
+          scale:1.18,y:0.02,z:-0.03,flap:0.14,emissive:'#38342c'}
+      };
+      function wingValid(w){ return !!(w&&WING_DEFS[w]); }
       window.__lsWing='wingG';
       try{ var savedWing=localStorage.getItem('meow-ls-wing-id');
-        if(savedWing!==null)window.__lsWing=savedWing==='wingG'?'wingG':null; }catch(e){}
+        if(savedWing!==null)window.__lsWing=wingValid(savedWing)?savedWing:null; }catch(e){}
       function lsSetWing(wing,announce){
-        window.__lsWing=wing==='wingG'?'wingG':null;
+        window.__lsWing=wingValid(wing)?wing:null;
         try{ localStorage.setItem('meow-ls-wing-id',window.__lsWing||''); }catch(e){}
         lastSent=0; lastKey='';
         if(announce!==false)lsToast(window.__lsWing?
-          '已套用翅膀「G 石像鬼翼」':'已卸下翅膀');
+          '已套用翅膀「'+WING_DEFS[window.__lsWing].name+'」':'已卸下翅膀');
         return window.__lsWing;
       }
       window.__lsSetWing=lsSetWing;
-      var wingTpl=null,wingLoading=false,anyRemoteWing=false;
-      function wingLoadTpl(){
-        if(wingTpl||wingLoading||!window.__lsGLTF)return;
-        wingLoading=true;
+      var wingTpls={},wingLoading={},anyRemoteWing=false;
+      function wingLoadTpl(kind){
+        var def=WING_DEFS[kind];
+        if(!def||wingTpls[kind]||wingLoading[kind]||!window.__lsGLTF)return;
+        wingLoading[kind]=true;
         var sc=document.createElement('script');
-        sc.src='./wing-g.js?v=1007';
+        sc.src=def.src;
         sc.onload=function(){
           try{
             var loader=new window.__lsGLTF();
-            loader.parse(window.__lsWingGModel,'',function(g){
-              wingLoading=false;
+            loader.parse(window[def.global],'',function(g){
+              wingLoading[kind]=false;
               g.scene.traverse(function(o){ if(o.isMesh){ o.castShadow=true;
                 o.frustumCulled=false;
                 if(o.material&&o.material.clone){ o.material=o.material.clone();
-                  o.material.vertexColors=true;
-                  if(o.material.color&&o.material.color.set)o.material.color.set('#7d8798');
-                  if(o.material.emissive&&o.material.emissive.set)
-                    o.material.emissive.set('#141a26');
-                  o.material.emissiveIntensity=0.25; } } });
-              wingTpl=g.scene;
-            },function(){ wingLoading=false; });
-          }catch(e){ wingLoading=false; }
+                  o.material.side=2; // DoubleSide：翼面背面也看得到
+                  if(def.vertexColors){ o.material.vertexColors=true;
+                    if(o.material.color&&o.material.color.set)o.material.color.set(def.tint);
+                    if(o.material.emissive&&o.material.emissive.set)
+                      o.material.emissive.set(def.emissive);
+                    o.material.emissiveIntensity=0.25;
+                  }else{
+                    // 高品質貼圖翼：原貼圖＋同圖微自發光，暗場景也看得清羽毛/翼膜
+                    if(o.material.map)o.material.emissiveMap=o.material.map;
+                    if(o.material.emissive&&o.material.emissive.set)
+                      o.material.emissive.set(def.emissive);
+                    o.material.emissiveIntensity=1;
+                    o.material.metalness=0; o.material.roughness=0.82;
+                  } } } });
+              wingTpls[kind]=g.scene;
+            },function(){ wingLoading[kind]=false; });
+          }catch(e){ wingLoading[kind]=false; }
         };
-        sc.onerror=function(){ wingLoading=false; };
+        sc.onerror=function(){ wingLoading[kind]=false; };
         document.head.appendChild(sc);
       }
       function wingKindFor(rig,state){
@@ -723,7 +752,7 @@
           for(var id in remote){ var r=remote[id]; if(!r||!r.wing)continue;
             var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
             if(d<bd){ bd=d; best=r; } }
-          return (bd<6.25&&best&&best.wing==='wingG')?'wingG':null;
+          return (bd<6.25&&best&&wingValid(best.wing))?best.wing:null;
         }catch(e){ return null; }
       }
       function wingBone(rig){
@@ -749,18 +778,24 @@
           var kind=(state&&state.deadTime>0)?null:wingKindFor(rig,state||{pos:{x:0,z:0}});
           if(!kind&&!rig.__lsWingGroup)return;
           if(kind&&!rig.__lsWingGroup){
-            wingLoadTpl();
             var holder=new window.__lsGroup();
             holder.position.set(0,1.30,-0.16);
-            holder.scale.setScalar(0.55);
             rig.__lsWingGroup=holder; rig.root.add(holder);
           }
           var g=rig.__lsWingGroup;
           if(!g)return;
           if(!kind){ g.removeFromParent(); rig.__lsWingGroup=null; return; }
-          if(wingTpl&&!g.userData.added){
+          var def=WING_DEFS[kind];
+          if(g.userData.kind!==kind){ // 切換翅膀款式：清舊翼面、套新款縮放
+            while(g.children.length)g.remove(g.children[0]);
+            g.userData={kind:kind,added:false,left:null,right:null};
+            g.scale.setScalar(def.scale);
+          }
+          wingLoadTpl(kind);
+          var tpl=wingTpls[kind];
+          if(tpl&&!g.userData.added){
             g.userData.added=true;
-            var m=wingTpl.clone(true); m.position.set(0,-0.90,0.10); g.add(m);
+            var m=tpl.clone(true); m.position.set(0,def.y,def.z); g.add(m);
             g.userData.left=m.children[0]||null;
             g.userData.right=m.children[1]||null;
           }
@@ -778,7 +813,7 @@
               g.position.set(lp.x,lp.y+0.02,lp.z-0.18);
           }
           // 左右拍動：翼尖上下扇（幅度加大看得出拍），兩翼對稱
-          var flap=Math.sin(performance.now()/1000*3.4)*0.20;
+          var flap=Math.sin(performance.now()/1000*3.4)*(def.flap||0.20);
           if(g.userData.left)g.userData.left.rotation.z=flap;
           if(g.userData.right)g.userData.right.rotation.z=-flap;
         }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
@@ -791,7 +826,7 @@
       window.__lsProfileApply=function(rig,look){
         try{
           rig.__lsForcedSkin=(look&&SKIN_NAMES[look.skin])?look.skin:null;
-          rig.__lsForcedWing=(look&&look.wing==='wingG')?'wingG':null;
+          rig.__lsForcedWing=(look&&wingValid(look.wing))?look.wing:null;
           window.__lsProfileRig=rig;
           var st={deadTime:0,pos:{x:0,z:0}};
           skinSync(rig,st,0.016); wingSync(rig,st);
@@ -1658,7 +1693,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`").join("{id:`grindstone_token`,name:`Grindstone Token`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:1,visual:null,wear:[`tidestone_charm`],wearByRig:{hero_mage:[`mage_tidestone_charm`]},implicit:[{stat:`maxLife`,op:`add`,value:10},{stat:`attackSpeed`,op:`add`,value:.03}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`millwheel`,text:`Spinning reaches 15% wider, and every enemy a spin strikes heals you for 2 Life.`,skillMods:[{group:`spin`,field:`areaPercent`,value:.15},{group:`spin`,field:`lifeOnHit`,value:2}]}},{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`")
   .split("{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`").join("{id:`hushfoot_boots`,name:`Hushfoot Boots`,slot:`feet`,material:`leather`,icon:`boots`,dropWeight:1,minLevel:6,visual:null,wear:[`leather_boots`],wearByRig:{hero_mage:[`mage_stormrunner_boots`]},implicit:[{stat:`armour`,op:`add`,value:10},{stat:`critChance`,op:`add`,value:.02}],ground:{model:`worn`,scale:1.3,pitch:0,roll:0,yawJitter:180},power:{family:`quietshot`,text:`Quarrels pass through one more enemy, and for 2 s after a Dodge Roll you move 20% faster.`,skillMods:[{skill:`quarrel`,field:`pierce`,value:1}],triggers:[{on:`use`,skill:{group:`roll`},effect:{type:`buff`,stat:`moveSpeed`,op:`percent`,value:.2,duration:2,stacks:1}}]}},{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`")
   .split("{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`").join("{id:`faultline_idol`,name:`Faultline Idol`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:6,visual:null,wear:[`storm_idol`],wearByRig:{hero_mage:[`mage_storm_idol`]},implicit:[{stat:`maxLife`,op:`add`,value:14},{stat:`armour`,op:`add`,value:8}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`groundbreaker`,text:`Thunderclap hits 25% harder and staggers what it strikes for 50% longer.`,skillMods:[{skill:`thunderclap`,field:`damagePercent`,value:.25},{skill:`thunderclap`,field:`staggerPercent`,value:.5}]}},{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`")
-  .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1015")
+  .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1016")
   .split("function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}").join("function lsSkinMats(e){let t=e.skeleton;return t?t.bones.map((e,n)=>new sn().multiplyMatrices(e.matrixWorld,t.boneInverses[n])):null}function lsSkinY(e,t,n){let r=e.geometry,i=new I().fromBufferAttribute(r.attributes.position,t),a=r.morphAttributes.position,o=r.morphTargetsRelative,l=e.morphTargetInfluences;if(a&&l){ci.set(0,0,0);for(let e=0,n=a.length;e<n;e++){let n=l[e],r=a[e];n!==0&&(si.fromBufferAttribute(r,t),o?ci.addScaledVector(si,n):ci.addScaledVector(si.sub(i),n))}i.add(ci)}if(!n)return i.applyMatrix4(e.matrixWorld).y;pi.set(i.x,i.y,i.z,1).applyMatrix4(e.bindMatrix);mi.fromBufferAttribute(r.attributes.skinIndex,t);hi.fromBufferAttribute(r.attributes.skinWeight,t);let s=new I(0,0,0);for(let e=0;e<4;e++){let t=hi.getComponent(e);t!==0&&s.addScaledVector(Oee.copy(pi).applyMatrix4(n[mi.getComponent(e)]),t)}return s.applyMatrix4(e.bindMatrixInverse).applyMatrix4(e.matrixWorld).y}function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}")
   .split("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t)for(let t of r){let r=sAt(e,t);r<n&&(n=r)}return n}").join("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t){let t=lsSkinMats(e);for(let i of r){let r=lsSkinY(e,i,t);r<n&&(n=r)}}return n}")
   .split("for(let{mesh:e,heights:t}of r){let r=[],s=[];for(let a=0;a<t.length;a+=1){if((t[a]??1/0)>i+n)continue;let c=sAt(e,a);").join("for(let{mesh:e,heights:t}of r){let r=[],s=[],m=lsSkinMats(e);for(let a=0;a<t.length;a+=1){if((t[a]??1/0)>i+n)continue;let c=lsSkinY(e,a,m);")
