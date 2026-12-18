@@ -107,6 +107,18 @@ App.registerGame({
         // 天梯同步：取名/進大廳/存檔上傳就上榜（以前只在進世界 pose 才上傳，
         // 只在大廳取名的人後台永遠「未上天梯」）；名字用角色名不用小窩暱稱。
         let lastLadderSig = "", lastLadderAt = 0, liveStats = null, ladderSeedTried = false, charNameCache = "";
+        // 線上偵測修復（2026-12-18）：presence/pose 名字以前用 charNameCache，
+        // 還沒 syncLadder 前是空的就退回小窩暱稱，跟天梯角色名對不上，
+        // 綠點/在線名單永遠亮不起來。改直接讀本機角色名（同 iframe lsMyName）。
+        const charName = () => { try {
+            const c = JSON.parse(localStorage.getItem("the-lost-storm.characters.v1") || "null");
+            const slots = ((c && c.slots) || []).filter(x => x && x.name);
+            const act = slots.find(x => x.key === (c && c.active)) || slots[0];
+            const nm = act ? String(act.name).trim()
+              : String(localStorage.getItem("lost-storm.hero-name") || "").trim();
+            if(nm) charNameCache = nm.slice(0, 32);
+          } catch(e){}
+          return charNameCache; };
         try { liveStats = JSON.parse(localStorage.getItem("meow-ls-figure") || "null"); } catch(e){}
         // 存檔統計（時間/擊殺/死亡）：the-lost-storm.*.save.v1 的 tally/kills
         const saveStats = keys => { let best = null;
@@ -357,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1023${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1024${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -401,7 +413,7 @@ App.registerGame({
         const seen = new Map();
         const sendBc = p => { try {
           const o = Object.assign({ from: ctx.me.uid, sid,
-            name: charNameCache || ctx.me.name || "喵友", seq: ++seq }, p);
+            name: charName() || ctx.me.name || "喵友", seq: ++seq }, p);
           const B = ctx.backend;
           // 兩條頻道都送（收端用 sid+seq 去重）：以前二選一，一台連上全站
           // 頻道、另一台退回小窩頻道時，座標送到不同頻道互相看不到。
@@ -433,7 +445,7 @@ App.registerGame({
           if(n >= 1e8) return (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + "億";
           if(n >= 1e4) return (n / 1e4).toFixed(1).replace(/\.0$/, "") + "萬";
           return String(n); };
-        const myName = () => charNameCache || ctx.me.name || "喵友";
+        const myName = () => charName() || ctx.me.name || "喵友";
         const postFrame = o => { try { frame.contentWindow.postMessage(Object.assign({ ls:1 }, o), "*"); } catch(e){} };
         const frameToast = text => postFrame({ k:"toast", text });
         const teleportTo = (zone, x, z) => { const o = { k:"teleport", zone };
@@ -442,18 +454,19 @@ App.registerGame({
           return v == null ? d : v; } catch(e){ return d; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
 
-        let myPose = null, mountSent = false;
+        let myPose = null, mountSent = false, lastOwnPose = null;
         const online = new Map(); // sid -> {sid,from,name,zone,x,z,level,hp,maxhp,mount,at}
         // 天梯在線綠點（2026-12-18）：presence 心跳讓大廳/標題玩家也算在線
         // （pose 只有進世界才有）；名單每秒推給 iframe 天梯組列用。
         const presence = new Map(); // sid -> {name,at}
         let lastOnlineKey = "";
-        const pushOnlineNames = () => { const now = Date.now(), names = new Set();
+        const pushOnlineNames = force => { const now = Date.now(), names = new Set();
           if(myName()) names.add(myName());
-          for(const p of presence.values()) if(now - p.at < 25000 && p.name) names.add(p.name);
-          for(const p of online.values()) if(now - p.at < 25000 && p.name) names.add(p.name);
+          // 背景分頁 timer/rAF 被節流，心跳會遲到；25 秒就判離線太短，改 90 秒
+          for(const p of presence.values()) if(now - p.at < 90000 && p.name) names.add(p.name);
+          for(const p of online.values()) if(now - p.at < 90000 && p.name) names.add(p.name);
           const arr = [...names].sort(), key = arr.join("\n");
-          if(key === lastOnlineKey) return; // 卡頓修復：名單沒變不每秒 postMessage
+          if(!force && key === lastOnlineKey) return; // 卡頓修復：名單沒變不每秒 postMessage
           lastOnlineKey = key;
           postFrame({ k:"onlineNames", names:arr }); };
         // H 坐騎狀態
@@ -618,7 +631,10 @@ App.registerGame({
           const arrows = ["→","↘","↓","↙","←","↖","↑","↗"];
           const a = arrows[Math.round(((Math.atan2(dz, dx) * 180 / Math.PI) + 360) % 360 / 45) % 8];
           return ` ${a} ${d < 10 ? d.toFixed(1) : Math.round(d)}m`; };
-        const onlineByName = name => { for(const p of online.values()) if(p.name === name) return p; return null; };
+        const onlineByName = name => { for(const p of online.values()) if(p.name === name) return p;
+          for(const [k, v] of presence) if(v.name === name && Date.now() - v.at < 90000)
+            return { sid:k, name:v.name, zone:"", lobby:true };
+          return null; };
         const totalUnread = () => Object.values(unread).reduce((a, b) => a + b, 0);
         const updateBadge = () => { const n = totalUnread() + (pendingInvite ? 1 : 0);
           try { frame.contentWindow.postMessage({ ls:1, k:"socialBadge", n }, "*"); } catch(e){} };
@@ -755,22 +771,29 @@ App.registerGame({
         const socialRecv = p => {
           const targeted = p.to && p.to !== sid;
           switch(p.k){
-            case "pose": online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
+            case "pose": { const isNew = !online.has(p.sid || p.from);
+              online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
               name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
               hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, skin:p.skin || null,
               title:p.title || null,
               at:Date.now() });
               presence.set(p.sid || p.from, { name:p.name || "喵友", at:Date.now() });
-              scheduleRender(); return false; // pose 照舊轉發 iframe
-            case "presence": presence.set(p.sid || p.from,
-              { name:p.name || "喵友", at:Date.now() }); return true;
+              if(isNew) pushOnlineNames();
+              scheduleRender(); return false; } // pose 照舊轉發 iframe
+            case "presence": { const isNew = !presence.has(p.sid || p.from);
+              presence.set(p.sid || p.from,
+                { name:p.name || "喵友", at:Date.now() });
+              if(isNew){ pushOnlineNames(); scheduleRender(); } return true; }
             case "hello": presence.set(p.sid || p.from,
                 { name:p.name || "喵友", at:Date.now() });
+              pushOnlineNames();
               sendBc({ g:"ls", k:"presence" }); // 回報自己在線，讓新人天梯亮綠點
+              // 新人進來立刻看得到我：把自己最後座標重播一次，不等下一幀 pose
+              if(lastOwnPose) sendBc(Object.assign({ g:"ls", k:"pose" }, lastOwnPose));
               if(party && party.leaderSid === sid) partyBroadcast();
               return false;
             case "bye": online.delete(p.sid || p.from);
-              presence.delete(p.sid || p.from); scheduleRender(); return false;
+              presence.delete(p.sid || p.from); pushOnlineNames(); scheduleRender(); return false;
             case "fx": return false;
             case "partyInvite": if(targeted) return true;
               pendingInvite = { partyId:p.partyId, leaderSid:p.sid, leaderName:p.name, at:Date.now() };
@@ -850,7 +873,7 @@ App.registerGame({
           renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
         const playerRow = (p, extraBtns) => `<div style="${rowSt}">
           <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` ${titleHtml(p.title)}` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
-            <span style="color:#9aa7b8;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
+            <span style="color:#9aa7b8;font-size:12px">${p.level ? "Lv." + p.level + "・" : ""}${p.zone ? esc(zoneName(p.zone)) : "大廳/標題中"}${esc(distText(p))}</span>
             <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
         function renderParty(){ let h = "";
           if(party){ h += `<div style="font-weight:bold;margin:4px 0">我的隊伍（${party.members.length}/6）` +
@@ -865,13 +888,19 @@ App.registerGame({
             h += `<button data-act="partyLeave" style="${btnSt};margin:6px 0">` +
               `${party.leaderSid === sid ? "解散隊伍" : "離開隊伍"}</button>`; }
           else h += `<div style="color:#9aa7b8;margin:4px 0">還沒組隊，從下面在線玩家邀請吧</div>`;
-          h += `<div style="font-weight:bold;margin:10px 0 2px">在線玩家（${online.size}）</div>`;
-          if(!online.size) h += `<div style="color:#9aa7b8">目前沒有其他玩家在線</div>`;
-          for(const p of online.values())
+          // 線上偵測：大廳/標題玩家只有 presence 沒有 pose，以前不算在線、
+          // 名單看不到也邀請不到。合併顯示（沒座標就不給傳送）。
+          const lobbyOnly = [...presence.entries()]
+            .filter(([k, v]) => !online.has(k) && Date.now() - v.at < 90000)
+            .map(([k, v]) => ({ sid:k, name:v.name, zone:"", lobby:true }));
+          const allOnline = [...online.values(), ...lobbyOnly];
+          h += `<div style="font-weight:bold;margin:10px 0 2px">在線玩家（${allOnline.length}）</div>`;
+          if(!allOnline.length) h += `<div style="color:#9aa7b8">目前沒有其他玩家在線</div>`;
+          for(const p of allOnline)
             h += playerRow(p,
               `<button data-act="invite" data-arg="${esc(p.sid)}" style="${btnSt}">邀請</button>` +
               `<button data-act="addFriend" data-arg="${esc(p.name)}" style="${btnSt}">加好友</button>` +
-              `<button data-act="tp" data-arg="${esc(p.sid)}" style="${btnSt}">傳送</button>`);
+              (p.lobby ? "" : `<button data-act="tp" data-arg="${esc(p.sid)}" style="${btnSt}">傳送</button>`));
           return h; }
         function renderFriends(){
           if(chatWith){ const list = chats[chatWith] || [];
@@ -1048,7 +1077,8 @@ App.registerGame({
           pullOfflineMsgs(); syncFriendsCloud(); renderPanel(); };
         const closePanel = () => { socOpen = false;
           postFrame({ k:"socialHtml", open:false, html:"" }); };
-        function socAction(act, arg){ const p = online.get(arg);
+        function socAction(act, arg){ const p = online.get(arg) ||
+          (presence.has(arg) ? { sid:arg, name:presence.get(arg).name } : null);
           switch(act){
             case "tab": socTab = arg; if(arg !== "friends") chatWith = null; renderPanel(); break;
             case "close": closePanel(); break;
@@ -1059,7 +1089,8 @@ App.registerGame({
             case "tp": if(p){ teleportTo(p.zone, (p.x || 0) + 1.5, (p.z || 0) + 1.5);
               frameToast("傳送到 " + p.name + " 身邊"); closePanel(); } break;
             case "tpFriend": { const f = onlineByName(arg);
-              if(f){ teleportTo(f.zone, (f.x || 0) + 1.5, (f.z || 0) + 1.5);
+              if(f && f.lobby){ frameToast(arg + " 還在大廳/標題，進世界後才能傳送"); }
+              else if(f){ teleportTo(f.zone, (f.x || 0) + 1.5, (f.z || 0) + 1.5);
                 frameToast("傳送到 " + arg + " 身邊"); closePanel(); } } break;
             case "chat": chatWith = arg; unread[arg] = 0; updateBadge(); renderPanel(); break;
             case "chatBack": chatWith = null; renderPanel(); break;
@@ -1156,8 +1187,8 @@ App.registerGame({
           sendBc({ g:"ls", k:"presence" }); pushOnlineNames();
           socTick = setInterval(() => { tickN++;
             const now = Date.now();
-            for(const [k, p] of online) if(now - p.at > 20000) online.delete(k);
-            for(const [k, p] of presence) if(now - p.at > 25000) presence.delete(k);
+            for(const [k, p] of online) if(now - p.at > 60000) online.delete(k);
+            for(const [k, p] of presence) if(now - p.at > 90000) presence.delete(k);
             if(tickN % 5 === 0) sendBc({ g:"ls", k:"presence" });
             pushOnlineNames(); // 天梯綠點名單（iframe 開天梯當下就有）
             for(const [k, r] of rooms) if(now - r.at > 35000 && !(myRoom && myRoom.id === k)) rooms.delete(k);
@@ -1165,7 +1196,7 @@ App.registerGame({
               pendingInvite = null; updateBadge(); renderInviteBar(); }
             if(party && party.leaderSid === sid){ const before = party.members.length;
               party.members = party.members.filter(m => m.sid === sid ||
-                (online.get(m.sid) && now - online.get(m.sid).at < 30000));
+                ((online.get(m.sid) && now - online.get(m.sid).at < 90000) || (presence.get(m.sid) && now - presence.get(m.sid).at < 90000)));
               if(party.members.length !== before) partyBroadcast(); }
             if(myRoom && myRoom.hostSid === sid && now - lastRoomBcAt >= 10000) roomBroadcast();
             if(bossDirty) bossBroadcast(false);
@@ -1198,12 +1229,13 @@ App.registerGame({
           if(m.k === "skinToggle"){ (socOpen && socTab === "skin") ? closePanel() : openPanel("skin"); return; }
           if(m.k === "socialAct"){ socInputs = m.inputs || {}; socAction(m.act, m.arg); return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
-            sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,
+            lastOwnPose = { zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
               hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null,
               skin:skinState.on ? skinState.id : null,
               wing:wingState.on ? wingState.id : null,
-              title:achState.title || null }); }
+              title:achState.title || null };
+            sendBc(Object.assign({ g:"ls", k:"pose" }, lastOwnPose)); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
@@ -1267,7 +1299,12 @@ App.registerGame({
             if(worldOk && !was) sendBc({ g:"ls", k:"hello" }); // 切到全站頻道：請大家重送座標
           });
         } catch(e){}
-        frame.addEventListener("load", () => { sendBc({ g:"ls", k:"hello" }); sendAuthState(); updateBadge(); });
+        frame.addEventListener("load", () => { sendBc({ g:"ls", k:"hello" });
+          sendBc({ g:"ls", k:"presence" });
+          // iframe 重載後在線名單要重送：以前 lastOnlineKey 沒變就跳過，
+          // 新 iframe 永遠收不到名單，天梯綠點只剩自己。
+          lastOnlineKey = ""; pushOnlineNames(true);
+          sendAuthState(); updateBadge(); });
         // 存檔狀態小標籤＋定時/關閉自動上傳（天梯用原作大廳 UI，不自創按鈕）
         const wrap = el.querySelector("#lsWrap");
         saveStatusEl = document.createElement("div");

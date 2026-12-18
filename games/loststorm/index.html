@@ -295,11 +295,13 @@
                 skin:(function(){ if(pname===lsMyName()){ try{
                     var sv=localStorage.getItem('meow-ls-skin-id');
                     return sv===null?'skinB':(/^skin[A-L]$/.test(sv)?sv:null); }catch(e){} }
-                  return /^skin[A-L]$/.test(lk.skin||'')?lk.skin:null; })(),
+                  // 舊天梯列 look 沒有 skin/wing 鍵（外觀同步前上傳）：遊戲內預設
+                  // 是開的（skinB/wingG），面板照預設顯示；明確 null 才是卸下。
+                  return lk.skin===undefined?'skinB':(/^skin[A-L]$/.test(lk.skin||'')?lk.skin:null); })(),
                 wing:(function(){ if(pname===lsMyName()){ try{
                     var wv=localStorage.getItem('meow-ls-wing-id');
                     return wv===null?'wingG':(/^(wingG|wing2[ABDHIJ])$/.test(wv)?wv:null); }catch(e){} }
-                  return /^(wingG|wing2[ABDHIJ])$/.test(lk.wing||'')?lk.wing:null; })()}),
+                  return lk.wing===undefined?'wingG':(/^(wingG|wing2[ABDHIJ])$/.test(lk.wing||'')?lk.wing:null); })()}),
                 {status:200,headers:{'Content-Type':'application/json'}}));
             };
             var onProf=function(e){ var m=e.data;
@@ -548,6 +550,38 @@
             out.y.toFixed(1)+'px) translate(-50%,-100%)';
         }catch(e){}
       })();
+      // 其他玩家頭上稱號（顏色字、不用符號）：原作 resident 標籤只顯示名字，
+      // 稱號另外畫一行在名字上方，跟著對方座標走；沒稱號/離線/不在世界就隱藏。
+      var remoteTagEls={},remoteTagAt=0;
+      (function remoteTagLoop(){
+        requestAnimationFrame(remoteTagLoop);
+        var now=performance.now(); if(now-remoteTagAt<100)return; remoteTagAt=now;
+        try{
+          var ctl=window.__lsCamCtl,host=lsHost(); if(!host)return;
+          var seen={};
+          if(curZone&&ctl)for(var id in remote){ var r=remote[id];
+            if(!r||!r.title||Date.now()-r.at>60000)continue;
+            var td=LS_TITLES[r.title]; if(!td)continue;
+            seen[id]=1;
+            var el=remoteTagEls[id];
+            if(!el){ el=document.createElement('div');
+              el.style.cssText='position:absolute;left:0;top:0;z-index:6;pointer-events:none;'+
+                'white-space:nowrap;text-align:center;font-size:12px;font-weight:700;will-change:transform';
+              remoteTagEls[id]=el; }
+            if(el.parentNode!==host)host.appendChild(el);
+            if(el.textContent!==td[0]){ el.textContent=td[0];
+              el.style.color=td[1];
+              el.style.textShadow='0 1px 3px #000,0 0 8px '+td[1]+'88'; }
+            var out={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
+            var vis=ctl.project(r.x||0,2.95+(r.mount?0.85:0),r.z||0,out);
+            el.style.display=vis?'block':'none';
+            if(vis)el.style.transform='translate('+out.x.toFixed(1)+'px,'+
+              out.y.toFixed(1)+'px) translate(-50%,-100%)';
+          }
+          for(var k in remoteTagEls)if(!seen[k]){
+            remoteTagEls[k].remove(); delete remoteTagEls[k]; }
+        }catch(e){}
+      })();
       function lsVignette(on){
         if(on===vigOn&&vigEl&&vigEl.parentNode)return;
         try{
@@ -650,16 +684,31 @@
         g.userData={flames:flames,parts:parts,arcs:arcs,ring:ring,modelAdded:false};
         return g;
       }
+      // 遠端玩家外觀判定（2026-12-18 修）：以前每幀用「最近距離 <2.5m」
+      // 猜 rig 是誰，移動/傳送時 rig 位置跟 pose 差超過就外觀閃爍消失、
+      // 兩人靠近還會套到別人的。改黏住：近距離配對一次記住 remote id，
+      // 之後直接用該玩家資料（5m 內都算，配錯/人離開才重新配對）。
+      function remoteForRig(rig,state){
+        try{
+          var cur=rig.__lsRemoteId?remote[rig.__lsRemoteId]:null;
+          if(cur){ var dx=(cur.x||0)-state.pos.x,dz=(cur.z||0)-state.pos.z;
+            if(dx*dx+dz*dz<25)return cur; }
+          var best=null,bd=9,bid=null;
+          for(var id in remote){ var r=remote[id]; if(!r)continue;
+            var ddx=(r.x||0)-state.pos.x,ddz=(r.z||0)-state.pos.z,d=ddx*ddx+ddz*ddz;
+            if(d<bd){ bd=d; best=r; bid=id; } }
+          if(bd<6.25&&best){ rig.__lsRemoteId=bid; return best; }
+          if(!cur)rig.__lsRemoteId=null;
+          return cur||null;
+        }catch(e){ return null; }
+      }
       function skinKindFor(rig,state){
         try{
           if(rig.__lsForcedSkin!==undefined)return rig.__lsForcedSkin;
           if((window.__lsPlayerView&&window.__lsPlayerView.rig===rig)||rig===window.__lsLobbyRig)
             return window.__lsSkin||null;
-          var best=null,bd=9;
-          for(var id in remote){ var r=remote[id]; if(!r)continue;
-            var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
-            if(d<bd){ bd=d; best=r; } }
-          return (bd<6.25&&best&&best.skin&&SKIN_NAMES[best.skin])?best.skin:null;
+          var r=remoteForRig(rig,state);
+          return (r&&r.skin&&SKIN_NAMES[r.skin])?r.skin:null;
         }catch(e){ return null; }
       }
       function skinSync(rig,state,dt){
@@ -798,11 +847,8 @@
           if(rig.__lsForcedWing!==undefined)return rig.__lsForcedWing;
           if((window.__lsPlayerView&&window.__lsPlayerView.rig===rig)||rig===window.__lsLobbyRig)
             return window.__lsWing||null;
-          var best=null,bd=9;
-          for(var id in remote){ var r=remote[id]; if(!r||!r.wing)continue;
-            var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
-            if(d<bd){ bd=d; best=r; } }
-          return (bd<6.25&&best&&wingValid(best.wing))?best.wing:null;
+          var r=remoteForRig(rig,state);
+          return (r&&wingValid(r.wing))?r.wing:null;
         }catch(e){ return null; }
       }
       function wingBone(rig){
@@ -1100,11 +1146,8 @@
         try{
           if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
             return window.__lsMount||null;
-          var best=null,bd=9;
-          for(var id in remote){ var r=remote[id]; if(!r||!r.mount)continue;
-            var dx=(r.x||0)-state.pos.x,dz=(r.z||0)-state.pos.z,d=dx*dx+dz*dz;
-            if(d<bd){ bd=d; best=r.mount; } }
-          return bd<6.25?best:null;
+          var r=remoteForRig(rig,state);
+          return (r&&r.mount)||null;
         }catch(e){ return null; }
       }
       window.__lsMountSync=function(rig,state,dt){
@@ -1502,6 +1545,9 @@
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示
         if(m.k==='pose'){
           var prev=remote[rid];
+          // 舊版玩家 pose 沒帶 skin/wing：遊戲內預設開（skinB/wingG），照預設顯示
+          if(m.skin===undefined)m.skin='skinB';
+          if(m.wing===undefined)m.wing='wingG';
           if(m.mount&&!m.act){ m.act='sit'; m.actAt=1; } // 遠端騎乘蹲姿
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
           if(m.mount)anyRemoteMount=true;
@@ -1509,7 +1555,9 @@
           if(m.wing)anyRemoteWing=true;
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
-          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.mount!==m.mount||remote[rid].applied!==curZone)
+          var ak=m.app?((m.app.hairStyle||'')+'/'+(m.app.beardStyle||'')):'';
+          remote[rid].appKey=ak;
+          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.appKey!==ak||prev.mount!==m.mount||remote[rid].applied!==curZone)
             applyRemote(rid,!!(prev&&prev.mount!==m.mount));
           else if(window.__lsB&&curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
@@ -1528,7 +1576,7 @@
         var now=Date.now();
         anyRemoteMount=Object.keys(remote).some(function(k){return remote[k].mount;});
         for(var id in remote){
-          if(now-remote[id].at>20000){ delete remote[id]; // 背景分頁 pose 會被節流，20 秒沒訊息才算離開
+          if(now-remote[id].at>60000){ delete remote[id]; // 背景分頁 pose/rAF 被節流，60 秒沒訊息才算離開（bye 會即時移除）
             if(window.__lsB)window.__lsB.handle({type:'left',id:id}); }
           // 同區重生/傳送時原作會 clear residents，橋接以為還顯示著就永遠
           // 不再 joined；每 6 秒強制重 joined 一次自我修復（已顯示者無副作用）
