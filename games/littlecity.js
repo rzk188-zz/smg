@@ -67,8 +67,7 @@ App.registerGame({
     el.innerHTML = `<div style="position:relative;width:100%;height:calc(100dvh - 64px);background:#f2ede3;overflow:hidden">
       <div id="lcSync" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#6b5a4a;font-size:15px">
         <div style="font-size:34px">🏙️</div><div>同步小鎮中…</div></div>
-      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe>
-      <div style="position:absolute;left:8px;bottom:6px;z-index:5;color:rgba(60,50,40,.55);font-size:11px;pointer-events:none">Little City by Derek Yao（MIT）・小窩共用</div></div>`;
+      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe></div>`;
     const frame = el.querySelector("iframe"), syncBox = el.querySelector("#lcSync");
     const startGame = () => { if(!alive) return; syncBox.style.display = "none"; frame.style.display = "block"; frame.src = "games/littlecity/index.html"; };
 
