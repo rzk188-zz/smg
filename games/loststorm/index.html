@@ -1153,6 +1153,7 @@
           if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
             return window.__lsMount||null;
           var r=remoteForRig(rig,state);
+          if(r&&typeof r.hp==='number'&&r.hp<=0)return null; // 對方死亡：坐騎卸下、姿勢不卡坐姿
           return (r&&r.mount)||null;
         }catch(e){ return null; }
       }
@@ -1168,7 +1169,33 @@
               try{ rig.mixer.clipAction(window.__lsSitClip).stop(); }catch(e){}
               rig.__lsSitForced=false; }
             rig.__lsMounted=false; return; }
-          var kind=(state.deadTime>0||state.flightTime!==undefined)?null
+          var dead=state.deadTime>0;
+          // 死亡坐騎姿勢卡住修復（2026-12-18）：死亡時原作 die() 不清
+          // gesture 坐姿 Ee、橋接 pose 又持續 applyLocalEmote(sit)，復活後
+          // Ee/強制坐姿/抬升殘留，角色姿勢卡住。死亡瞬間完整清理
+          // （停強制坐姿、抬升與律動歸零、model 回原點、清本地坐姿
+          // gesture key），復活瞬間停死亡 clip 並重置坐姿 action，
+          // 之後照常重新上馬套坐姿，不殘留混播。
+          if(dead!==!!rig.__lsWasDead){
+            rig.__lsWasDead=dead;
+            try{
+              if(window.__lsSitClip&&rig.mixer)
+                rig.mixer.clipAction(window.__lsSitClip).stop();
+              rig.__lsSitForced=false;
+              rig.__lsMountLift=0; rig.__lsRideAmp=0;
+              if(rig.root&&rig.root.userData)rig.root.userData.__lsSitY=0;
+              if(rig.model){ rig.model.position.set(0,0,0);
+                rig.model.rotation.x=0; rig.model.rotation.z=0; }
+              if(!dead&&rig.clips&&rig.clips.death&&rig.mixer)
+                for(var di=0;di<rig.clips.death.length;di++)
+                  rig.mixer.clipAction(rig.clips.death[di]).stop();
+              if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig){
+                if(dead)applyLocalEmote(null);
+                lastEmoteKey=''; seated=false;
+              }
+            }catch(e){}
+          }
+          var kind=(dead||state.flightTime!==undefined)?null
             :mountKindFor(rig,state);
           rig.__lsMounted=!!kind; // 給 locomotion patch：騎乘時不播跑步、坐姿優先
           // 騎乘移動動畫再修（2026-12-18）：坐姿原本只靠 gesture Ee，
@@ -1714,8 +1741,9 @@
               var _sc=_g.clip(_ld,'Sitting_Idle_Loop');
               if(_sc)window.__lsSitClip=_sc; } }catch(e){}
         }
-        applyLocalEmote(v.act?{id:v.act,at:v.actAt||0}
-          :(window.__lsMount?{id:'sit',at:1}:null));
+        var _pp0=world&&world.player,_dead=_pp0&&_pp0.alive===false;
+        applyLocalEmote(_dead?null:(v.act?{id:v.act,at:v.actAt||0}
+          :(window.__lsMount?{id:'sit',at:1}:null)));
         if(v.zone!==curZone){ curZone=v.zone;
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
@@ -1764,7 +1792,7 @@
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
           zones:p?Array.from(new Set([].concat(p.visited||[],p.waypoints||[]))):[],
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:v.act||null,actAt:v.actAt||0,stats:st,
-          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:window.__lsMount||null,skin:window.__lsSkin||null,wing:window.__lsWing||null,
+          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:(p&&p.alive===false)?null:(window.__lsMount||null),skin:window.__lsSkin||null,wing:window.__lsWing||null,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
