@@ -154,6 +154,8 @@ App.registerGame({
             appearance: sv.appearance || null, worn,
             skin: !skinSt ? "skinB" : (skinSt.on && /^skin[A-L]$/.test(skinSt.id || "") ? skinSt.id : null),
             wing: !wingSt ? "wingG" : (wingSt.on && /^(wingG|wing2[ABDHIJ])$/.test(wingSt.id || "") ? wingSt.id : null),
+            title: (() => { try { const t = localStorage.getItem("meow-ls-title-id") || "";
+              return /^[a-z0-9]+$/.test(t) ? t : null; } catch(e){ return null; } })(),
             build: { bar: (Array.isArray(sv.bar) ? sv.bar : []).slice(0, 12)
                 .map(x => typeof x === "string" ? x : null),
               places: Array.isArray(sv.allocated) ? sv.allocated.length : 0,
@@ -191,7 +193,7 @@ App.registerGame({
             look.appearance ? (look.appearance.hairStyle || "") + "/" + (look.appearance.beardStyle || "") : "",
             (look.worn || []).map(w => w.slot + ":" + w.base + ":" + w.level).join(","),
             look.build ? (look.build.bar || []).join(",") + "/" + (look.build.places || 0) : "",
-            look.zone || "", look.skin || "", look.wing || ""].join(";") : "";
+            look.zone || "", look.skin || "", look.wing || "", look.title || ""].join(";") : "";
           const sig = [ci.name, lv, hr || "", st.damage, st.life, st.played_ms, st.kills, st.deaths,
             lookSig].join("|");
           if(sig === lastLadderSig) return;
@@ -488,6 +490,73 @@ App.registerGame({
         let wingState = lsGet("meow-ls-wing", { id:"wingG", on:true });
         if(!WINGS.some(x => x.id === wingState.id)) wingState = { id:"wingG", on:true };
         const sendWing = () => postFrame({ k:"wing", wing: wingState.on ? wingState.id : null });
+        // I 成就稱號（2026-12-18 使用者選 I）：29 個成就，進度由存檔統計
+        // （等級/擊殺/BOSS/任務/金幣/最大一擊/時數/死亡）＋好友數＋DPS 自動算，
+        // 換裝置登入存檔回來就自動解鎖，不用 SQL。解鎖後可在社交→成就
+        // 裝備稱號，稱號隨 pose 廣播與天梯 look 同步，其他玩家看得到。
+        const ACHS = [
+          { id:"lv10", icon:"🌱", title:"初出茅廬", metric:"level", goal:10, desc:"角色達到 Lv.10" },
+          { id:"lv25", icon:"🌩️", title:"風暴行者", metric:"level", goal:25, desc:"角色達到 Lv.25" },
+          { id:"lv40", icon:"🏹", title:"暗黑獵手", metric:"level", goal:40, desc:"角色達到 Lv.40" },
+          { id:"lv60", icon:"🌌", title:"深淵挑戰者", metric:"level", goal:60, desc:"角色達到 Lv.60" },
+          { id:"lv80", icon:"👑", title:"傳奇英雄", metric:"level", goal:80, desc:"角色達到 Lv.80" },
+          { id:"kill100", icon:"⚔️", title:"百人斬", metric:"kills", goal:100, desc:"累計擊殺 100 隻怪物" },
+          { id:"kill1000", icon:"🗡️", title:"千人斬", metric:"kills", goal:1000, desc:"累計擊殺 1,000 隻怪物" },
+          { id:"kill5000", icon:"🔥", title:"萬夫莫敵", metric:"kills", goal:5000, desc:"累計擊殺 5,000 隻怪物" },
+          { id:"kill20000", icon:"💀", title:"屠戮之王", metric:"kills", goal:20000, desc:"累計擊殺 20,000 隻怪物" },
+          { id:"boss1", icon:"🎯", title:"首領殺手", metric:"bosses", goal:1, desc:"擊敗 1 隻首領（BOSS）" },
+          { id:"boss10", icon:"🏆", title:"首領剋星", metric:"bosses", goal:10, desc:"擊敗 10 隻首領" },
+          { id:"boss50", icon:"👹", title:"首領夢魘", metric:"bosses", goal:50, desc:"擊敗 50 隻首領" },
+          { id:"quest5", icon:"🤝", title:"助人為樂", metric:"quests", goal:5, desc:"完成 5 個任務" },
+          { id:"quest20", icon:"📜", title:"任務大師", metric:"quests", goal:20, desc:"完成 20 個任務" },
+          { id:"gold1w", icon:"💰", title:"小富翁", metric:"gold", goal:10000, desc:"累計拾取 10,000 金幣" },
+          { id:"gold10w", icon:"💎", title:"富甲一方", metric:"gold", goal:100000, desc:"累計拾取 100,000 金幣" },
+          { id:"gold100w", icon:"🏦", title:"金庫之王", metric:"gold", goal:1000000, desc:"累計拾取 1,000,000 金幣" },
+          { id:"hit1k", icon:"💥", title:"一擊千鈞", metric:"biggestHit", goal:1000, desc:"單次傷害達到 1,000" },
+          { id:"hit1w", icon:"☄️", title:"破萬一擊", metric:"biggestHit", goal:10000, desc:"單次傷害達到 10,000" },
+          { id:"hit10w", icon:"🌋", title:"毀天滅地", metric:"biggestHit", goal:100000, desc:"單次傷害達到 100,000" },
+          { id:"dps500", icon:"✨", title:"鋒芒畢露", metric:"damage", goal:500, desc:"DPS 達到 500" },
+          { id:"dps2000", icon:"🚀", title:"輸出狂人", metric:"damage", goal:2000, desc:"DPS 達到 2,000" },
+          { id:"play1h", icon:"🐾", title:"初來乍到", metric:"hours", goal:1, desc:"累計遊玩 1 小時" },
+          { id:"play10h", icon:"🌙", title:"暗黑常客", metric:"hours", goal:10, desc:"累計遊玩 10 小時" },
+          { id:"play50h", icon:"⏳", title:"風暴老手", metric:"hours", goal:50, desc:"累計遊玩 50 小時" },
+          { id:"death10", icon:"🪳", title:"不死小強", metric:"deaths", goal:10, desc:"累計死亡 10 次還在打" },
+          { id:"death50", icon:"🔁", title:"越挫越勇", metric:"deaths", goal:50, desc:"累計死亡 50 次還在打" },
+          { id:"friend1", icon:"👋", title:"結交新友", metric:"friends", goal:1, desc:"加 1 位好友" },
+          { id:"friend5", icon:"🎉", title:"朋友滿天下", metric:"friends", goal:5, desc:"加 5 位好友" } ];
+        const achById = id => ACHS.find(a => a.id === id) || null;
+        let achState = lsGet("meow-ls-ach", { unlocked:{}, title:null });
+        if(!achState || typeof achState !== "object") achState = { unlocked:{}, title:null };
+        if(!achState.unlocked || typeof achState.unlocked !== "object") achState.unlocked = {};
+        const achMetrics = () => { try {
+            const keys = collectSave(), ci = charInfo(keys), ss = saveStats(keys) || {};
+            const look = profileLook(keys, ci, liveStats && liveStats.record);
+            const st = (look && look.stats) || {};
+            return { level: Math.max(ci ? ci.level || 1 : 1, ss.level || 0),
+              kills: Math.max(ss.kills || 0, (liveStats && liveStats.kills) || 0),
+              deaths: Math.max(ss.deaths || 0, (liveStats && liveStats.deaths) || 0),
+              hours: Math.floor(Math.max(ss.played_ms || 0,
+                (liveStats && liveStats.played_ms) || 0) / 3600000),
+              bosses: st.bosses || 0, quests: st.quests || 0,
+              gold: st.goldLooted || 0, biggestHit: st.biggestHit || 0,
+              damage: (liveStats && liveStats.damage) || 0,
+              friends: (typeof friends !== "undefined" && Array.isArray(friends)) ? friends.length : 0 };
+          } catch(e){ return {}; } };
+        // 檢查新解鎖：第一次跑只登記不跳提示（老玩家一進來不洗版），
+        // 之後新達成才跳 toast。回傳目前指標供面板畫進度。
+        let achPrimed = false;
+        const achCheck = () => { const m = achMetrics(); let changed = false;
+          for(const a of ACHS){ if((m[a.metric] || 0) >= a.goal && !achState.unlocked[a.id]){
+            achState.unlocked[a.id] = Date.now(); changed = true;
+            if(achPrimed) frameToast(`🏅 成就解鎖：${a.icon} ${a.title}（社交→成就可裝備稱號）`); } }
+          if(achState.title && !achState.unlocked[achState.title]) achState.title = null;
+          if(changed) lsSet("meow-ls-ach", achState);
+          achPrimed = true; return m; };
+        const myTitle = () => { const a = achState.title ? achById(achState.title) : null;
+          return a && achState.unlocked[a.id] ? a : null; };
+        const titleText = t => { const a = t ? achById(t) : null;
+          return a ? `「${a.icon} ${a.title}」` : ""; };
+        setInterval(() => { try { achCheck(); } catch(e){} }, 30000);
         // 裝備外觀先移除（2026-12-18 使用者要求），武器外觀保留。
         // 預覽改每款小圖（2026-12-18）：武器 A–L 各一張小圖放該列，
         // 不再額外放大圖。小圖裁自原預覽圖每款格子。
@@ -684,6 +753,7 @@ App.registerGame({
             case "pose": online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
               name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
               hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, skin:p.skin || null,
+              title:p.title || null,
               at:Date.now() });
               presence.set(p.sid || p.from, { name:p.name || "喵友", at:Date.now() });
               scheduleRender(); return false; // pose 照舊轉發 iframe
@@ -774,7 +844,7 @@ App.registerGame({
         function scheduleRender(){ if(!socOpen || renderTimer) return;
           renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
         const playerRow = (p, extraBtns) => `<div style="${rowSt}">
-          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.mount ? " " + mountIcon(p.mount) : ""}
+          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` <span style="color:#f3d9a4;font-size:12px">${esc(titleText(p.title))}</span>` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
             <span style="color:#9aa7b8;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
             <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
         function renderParty(){ let h = "";
@@ -783,7 +853,7 @@ App.registerGame({
             for(const m of party.members){ const p = m.sid === sid
                 ? { name:myName() + "（我）", zone:myPose && myPose.zone, level:(myPose && myPose.level) || m.level,
                     hp:myPose && myPose.hp, maxhp:myPose && myPose.maxhp,
-                    mount:mountState.on ? mountState.id : null }
+                    mount:mountState.on ? mountState.id : null, title:achState.title || null }
                 : (online.get(m.sid) || { name:m.name, level:m.level, zone:"" });
               h += playerRow(p, m.sid !== sid && online.get(m.sid)
                 ? `<button data-act="tp" data-arg="${esc(m.sid)}" style="${btnSt}">傳送</button>` : ""); }
@@ -818,7 +888,7 @@ App.registerGame({
           if(!friends.length) h += `<div style="color:#9aa7b8">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
           for(const name of friends){ const p = onlineByName(name);
             h += `<div style="${rowSt}"><div style="flex:1;min-width:0">
-              <b>${esc(name)}</b>${p && p.mount ? " " + mountIcon(p.mount) : ""}
+              <b>${esc(name)}</b>${p && p.title ? ` <span style="color:#f3d9a4;font-size:12px">${esc(titleText(p.title))}</span>` : ""}${p && p.mount ? " " + mountIcon(p.mount) : ""}
               ${unread[name] ? `<span style="background:#e5484d;color:#fff;border-radius:999px;padding:0 6px;font-size:11px">${unread[name]}</span>` : ""}
               <div style="color:#9aa7b8;font-size:12px">${p
                 ? `🟢 在線・Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}`
@@ -925,16 +995,38 @@ App.registerGame({
               <button data-act="wingPick" data-arg="${wg.id}" style="${sel ? btnGold : btnSt}">
               ${sel ? "卸下" : "套用"}</button></div>`; }
           return h; }
+        function renderAch(){ const m = achCheck();
+          const done = ACHS.filter(a => achState.unlocked[a.id]).length;
+          const cur = myTitle();
+          let h = `<div style="color:#9aa7b8;margin-bottom:8px">完成成就解鎖稱號，裝備後其他玩家在組隊/好友名單看得到（不改數值）</div>
+            <div style="font-weight:bold;margin-bottom:8px">🏅 已解鎖 ${done}/${ACHS.length}` +
+            (cur ? `・目前稱號：<span style="color:#f3d9a4">「${cur.icon} ${cur.title}」</span>
+              <button data-act="titlePick" data-arg="none" style="${btnSt};margin-left:6px">卸下稱號</button>`
+              : "・還沒裝備稱號") + `</div>`;
+          for(const a of ACHS){ const un = !!achState.unlocked[a.id];
+            const cur2 = Math.min(m[a.metric] || 0, a.goal);
+            const pct = Math.round(cur2 / a.goal * 100);
+            const equipped = cur && cur.id === a.id;
+            h += `<div style="${rowSt};${equipped ? "background:rgba(232,184,102,.12);border:1px solid #e8b866;border-radius:6px" : ""}${un ? "" : ";opacity:.62"}">
+              <span style="font-size:26px">${un ? a.icon : "🔒"}</span>
+              <div style="flex:1;min-width:0"><b style="color:${un ? "#f3d9a4" : "#9aa7b8"}">${a.title}</b>${equipped ? "（裝備中）" : ""}
+              <div style="color:#9aa7b8;font-size:12px">${a.desc}・${fmtNum(cur2)}/${fmtNum(a.goal)}</div>
+              <div style="height:6px;background:#232a3a;border-radius:3px;margin-top:3px">
+                <div style="height:100%;width:${pct}%;background:${un ? "#e8b866" : "#5a6e8a"};border-radius:3px"></div></div></div>
+              ${un ? `<button data-act="titlePick" data-arg="${a.id}" style="${equipped ? btnGold : btnSt}">${equipped ? "卸下" : "裝備"}</button>` : ""}
+              </div>`; }
+          return h; }
         function renderPanel(){ if(!socOpen) return;
           const tabs = [["party","組隊"],["friends","好友" + (totalUnread() ? " 🔴" : "")],
-            ["mount","坐騎"],["skin","外觀"]];
+            ["mount","坐騎"],["skin","外觀"],["ach","成就"]];
           const tabsHtml = tabs.map(([k, label]) =>
             `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
             `border-radius:4px 4px 0 0;font-size:14px;letter-spacing:.12em;background:${socTab === k ? "rgba(232,184,102,.14)" : "transparent"};` +
             `color:${socTab === k ? "#f3d9a4" : "#9aa7b8"};border-bottom:2px solid ${socTab === k ? "#e8b866" : "transparent"}">${label}</button>`).join("");
           const bodyHtml = socTab === "party" ? renderParty() :
             socTab === "friends" ? renderFriends() :
-            socTab === "skin" ? renderSkin() : renderMount();
+            socTab === "skin" ? renderSkin() :
+            socTab === "ach" ? renderAch() : renderMount();
           // 社交介面在遊戲內（iframe）：全螢幕也看得到；外層面板不再顯示
           postFrame({ k:"socialHtml", open:true, html:
             `<div style="display:flex;align-items:center;padding:8px 12px 0">
@@ -998,6 +1090,16 @@ App.registerGame({
               wingState = (wingState.on && wingState.id === arg)
                 ? { id:arg, on:false } : { id:arg, on:true };
               lsSet("meow-ls-wing", wingState); sendWing(); syncLadder(collectSave()); renderPanel(); break;
+            case "titlePick": achCheck();
+              if(arg === "none" || achState.title === arg) achState.title = null;
+              else if(achById(arg) && achState.unlocked[arg]) achState.title = arg;
+              else break;
+              lsSet("meow-ls-ach", achState);
+              try { if(achState.title) localStorage.setItem("meow-ls-title-id", achState.title);
+                else localStorage.removeItem("meow-ls-title-id"); } catch(e){}
+              syncLadder(collectSave());
+              frameToast(achState.title ? `🏅 稱號裝備：${titleText(achState.title)}` : "已卸下稱號");
+              renderPanel(); break;
             case "roomCreate": break; break;
             case "roomRefresh": break; scheduleRender(); break;
             case "roomJoin": return true; case "roomJoinOff": { const r = rooms.get(arg);
@@ -1012,6 +1114,7 @@ App.registerGame({
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
         const onFrameLoadMount = () => { sendSkin(); sendWing(); mountSent = true; sendMount(true);
+          try { achCheck(); } catch(e){} // 成就先登記已達成（不跳提示），之後新解鎖才跳
           pushOnlineNames(); renderInviteBar(); if(socOpen) renderPanel(); };
         function socialInit(wrap){
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
@@ -1095,7 +1198,8 @@ App.registerGame({
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
               hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null,
               skin:skinState.on ? skinState.id : null,
-              wing:wingState.on ? wingState.id : null }); }
+              wing:wingState.on ? wingState.id : null,
+              title:achState.title || null }); }
           else if(m.k === "fx") sendBc({ g:"ls", k:"fx", fx:m.fx });
           else if(m.k === "profile"){ // 天梯點玩家：回專用專案該玩家天梯列給資料面板
             const reply = row => { try { frame.contentWindow.postMessage(
