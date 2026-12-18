@@ -530,7 +530,7 @@ function norm(st){
     avatarFrame: AVATAR_FRAME_BY[st.avatarFrame] ? st.avatarFrame : "basic",
     skillEqs, skillEq: skillEqs.find(Boolean)||"whirl",
     tickets: st.tickets==null ? 10 : Math.max(0, st.tickets|0),
-    summonPity: Math.max(0, Math.min(29, st.summonPity|0)),
+    summonPity: Math.max(0, Math.min(99, st.summonPity|0)), // 100抽保底：進度上限99（舊版誤夾29，保底會卡在29）
     summonDay: typeof st.summonDay==="string" ? st.summonDay : "",
     summons: Math.max(0, st.summons|0), trainCount: Math.max(0, st.trainCount|0), quest, exp:(()=>{const _lv=Math.max(1,st.lv|0||1); return Math.min(Math.max(0,Math.floor(+st.exp||0)),expNeed(_lv)-1);})(), lv:Math.max(1,st.lv|0||1), // 等級不上限：已滿200經驗保留直接繼續升，進度夾在需求內不跳級
     gold:Math.max(0,Math.floor(+st.gold||0))+paragonRefund,

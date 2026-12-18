@@ -1,7 +1,7 @@
 // 喵喵抽卡：卡牌收藏＋E 閃卡全息膜
 // 收藏小窩共用一份（game_state「cardgacha」）；貓幣用小窩共用錢包 pet.coins。
-// 抽卡優先走伺服器 RPC card_gacha_draw_v6（update_211，扣幣/機率/29抽SSR保底/防重送都在伺服器；十連不保證 SR）；
-// SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器；不會退回舊 v5 的 80 抽保底。
+// 抽卡優先走伺服器 RPC card_gacha_draw_v5（update_153，扣幣/機率/80抽SSR保底/防重送都在伺服器；十連不保證 SR）；
+// SQL 還沒部署時退回共用存檔 CAS 備援（操作 id 防重送、扣幣失敗不發卡），部署後自動改走伺服器。
 // 個人收藏期間（cardgacha:<uid>）抽到的卡，進遊戲時自動併回共用收藏一次（ops 記 merge:<uid> 防重複併）。
 // 贊助限定貓（銀河披風/鳳凰）不進卡池；抽卡只收藏卡面，不解鎖貓咪本體，貓幣不能儲值。
 (function(){
@@ -57,7 +57,7 @@ const CARDS = [
 const BYID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
 const CARD_IDX = Object.fromEntries(CARDS.map((c,i)=>[c.id,i])); // 圖鑑同稀有度內的固定順序
 const POOL = { N:CARDS.filter(c=>c.rar==="N"), R:CARDS.filter(c=>c.rar==="R"), SR:CARDS.filter(c=>c.rar==="SR"), SSR:CARDS.filter(c=>c.rar==="SSR"), UR:CARDS.filter(c=>c.rar==="UR") };
-const COST1 = 1, COST10 = 10, PITY_MAX = 29; // SSR 保底：第 29 抽必出 SSR（連續 28 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算；舊進度不歸零）
+const COST1 = 1, COST10 = 10, PITY_MAX = 80; // SSR 保底：第 80 抽必出 SSR（連續 79 抽沒出 SSR/UR 時觸發，抽到 SSR 或 UR 後重新計算；舊進度不歸零）
 const SHINY_RATE = r => r==="UR" ? .10 : r==="SSR" ? .05 : .01; // 閃卡很稀有：N/R/SR 1%・SSR 5%・UR 10%（整體約 1.1%/抽，十連至少一張約 11%）
 const dayKey = () => { const d=new Date(Date.now()+8*3600e3); return d.toISOString().slice(0,10); }; // 台灣日期
 const norm = st => { st = st && typeof st==="object" ? st : {};
@@ -66,7 +66,7 @@ const norm = st => { st = st && typeof st==="object" ? st : {};
     ops:Array.isArray(st.ops)?st.ops.slice(-24):[], last:Array.isArray(st.last)?st.last.slice(0,10):[],
     lastOp:(st.lastOp&&typeof st.lastOp==="object")?st.lastOp:null }; };
 // 每一張照機率抽（UR .5%／SSR 2%／SR 10%／R 28%／N 59.5%），十連不保證 SR 以上；
-// SSR 保底：pity 是連續沒出 SSR/UR 的抽數，累積到 28 時下一抽（第 29 抽）必出 SSR，抽到 SSR 或 UR 就歸零重算（十連逐張計算）；舊版已累積 28 以上者下一抽直接保底
+// SSR 保底：pity 是連續沒出 SSR/UR 的抽數，累積到 79 時下一抽（第 80 抽）必出 SSR，抽到 SSR 或 UR 就歸零重算（十連逐張計算）；舊版已累積超過 79 者下一抽直接保底
 function rollOne(pity){
   let rar, pityHit=false; const r = Math.random();
   if(pity >= PITY_MAX-1){ rar = "SSR"; pityHit = true; }
@@ -169,7 +169,7 @@ App.registerGame({
           <button class="btn cgDraw" data-draw="1" ${busy?"disabled":""}>單抽・${COST1} 貓幣</button>
           <button class="btn cgDraw gold" data-draw="10" ${busy?"disabled":""}>十連抽・${COST10} 貓幣</button>
         </div>
-        <p class="cgNote">👑 保底說明：連續 28 抽沒出 SSR 或 UR，第 29 抽必出 SSR；抽到 SSR 或 UR 後重新計算，十連也逐張計算、免費抽也算。<br>收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
+        <p class="cgNote">👑 保底說明：連續 79 抽沒出 SSR 或 UR，第 80 抽必出 SSR；抽到 SSR 或 UR 後重新計算，十連也逐張計算、免費抽也算。<br>收藏小窩共用一份，單人／雙人都能抽、一起集圖鑑。抽卡只收藏卡面、不解鎖貓咪本體；貓幣玩遊戲賺、不能儲值。</p>
         ${reveal?`<div class="cgReveal rar${bestOf(reveal).rar} ${reveal.some(x=>x.shiny)?"hasHolo":""}"><h4>${bestOf(reveal).rar==="UR"?(reveal.some(x=>x.rar==="UR"&&x.shiny)?"🖤🌈 UR 閃卡降臨！！！！":"🖤👑 UR 隱藏卡降臨！！！！"):reveal.some(x=>x.shiny)?"✨ 閃卡出現！全息膜閃閃發亮 ✨":bestOf(reveal).rar==="SSR"?"👑 SSR 出現！！":"抽到了！"}</h4>
           <div class="cgGrid reveal">${reveal.map((x,i)=>`<span class="cgFlip" style="animation-delay:${i*90}ms">${cardHtml(BYID[x.id],{force:true,shiny:x.shiny,reveal:true,isNew:x.isNew})}</span>`).join("")}</div></div>`:""}
         ${st.last.length?`<div class="cgLast"><h4>最近抽到</h4><div>${st.last.map(x=>BYID[x.id]?`<span class="cgChip" style="--cgc:${RAR[BYID[x.id].rar].c}">${x.isNew?"🆕 NEW ":""}${x.shiny?"✨":""}${esc(BYID[x.id].name)}・${BYID[x.id].rar}</span>`:"").join("")}</div></div>`:""}
@@ -201,7 +201,7 @@ App.registerGame({
         <div class="cgStage" data-stage>
           <div class="cgTilt" data-tilt>${cardHtml(c,{force:got,shiny:!!item.shiny,reveal:!!viewer.fromDraw,isNew:!!item.isNew})}</div>
         </div>
-        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}${viewer.fromDraw&&item.pityHit?`<br><b class="cgNewTxt">👑 保底 SSR！第 29 抽必出</b>`:""}${viewer.fromDraw&&item.isNew?`<br><b class="cgNewTxt">🆕 NEW！第一次抽到這一版</b>`:""}</span></div>
+        <div class="cgViewerInfo"><b>${got?esc(c.name):"？？？"}</b><span>${c.rar}・${RAR[c.rar].n}・${esc(c.series)}系列${item.shiny?"・✨閃卡":"・一般卡"}<br>${item.shiny?`閃卡 ×${shinyN(c.id)}`:`一般卡 ×${normalN(c.id)}`}${viewer.fromDraw&&item.pityHit?`<br><b class="cgNewTxt">👑 保底 SSR！第 80 抽必出</b>`:""}${viewer.fromDraw&&item.isNew?`<br><b class="cgNewTxt">🆕 NEW！第一次抽到這一版</b>`:""}</span></div>
         <div class="cgViewerBtns">
           <button type="button" data-view-prev ${viewer.list.length<2?"disabled":""}>‹ 上一張</button>
           <button type="button" data-view-next ${viewer.list.length<2?"disabled":""}>下一張 ›</button>
@@ -361,10 +361,10 @@ App.registerGame({
       const op = "cg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{
         let result=null;
-        // 1) 伺服器抽卡（部署 update_211 後走 v6；未部署退回備援，價格與 29 抽保底一樣生效，不會用舊 v5 的 80 抽保底結算）
+        // 1) 伺服器抽卡（部署 update_153 後走 v5；未部署退回備援，新價格與 80 抽保底一樣生效，不會用舊 v4 的舊價格結算）
         if(serverMode!==false && ctx.rpc){
           try{
-            const r = await ctx.rpc("card_gacha_draw_v6",{p_count:count,p_free:free,p_op:op});
+            const r = await ctx.rpc("card_gacha_draw_v5",{p_count:count,p_free:free,p_op:op});
             const j = typeof r==="string"?JSON.parse(r):r;
             if(j && j.ok){ serverMode=true; result=j; }
             else if(j && j.err==="not_enough_coins"){ ctx.toast(`貓幣不夠～去玩遊戲賺貓幣吧`); busy=false; summon=null; render(); return; }
