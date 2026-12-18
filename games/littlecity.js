@@ -86,11 +86,16 @@ App.registerGame({
       setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
     const setFakeFs = on => { fakeFs = on; setFill(on || autoLand); syncFsBtn(); };
     // 橫向模式（2026-12-18）：手機／平板橫放自動轉向填滿、直放自動還原，不用按全螢幕。
-    // 安卓 PWA 被 manifest 鎖直向，先 unlock 讓它能跟著轉；離開遊戲再鎖回直向。
-    // 平板短邊 >500，原本只解鎖手機，平板因此轉不了（2026-12-18 修）：觸控裝置都解鎖。
-    // iPhone／iPad 沒有 orientation lock API，靠 viewport resize 偵測橫放。
-    const isTouch = () => matchMedia("(pointer:coarse)").matches;
-    try{ if(isTouch() && screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+    // 真因（第二輪）：unlock() 只是回到 manifest 預設方向，manifest 鎖 portrait 時
+    // unlock 根本沒解鎖，安卓平板 PWA 因此轉不了。manifest 已改 orientation:"any"
+    // （安卓更新 manifest 後生效）；這裡再補 lock("any")，全螢幕中立刻可轉，
+    // 不必等 manifest 更新。iPhone／iPad 沒有 orientation lock API，靠 resize 偵測。
+    const isTouch = () => matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0;
+    const freeRotate = () => { try{
+      if(screen.orientation && screen.orientation.lock){
+        const lp = screen.orientation.lock("any"); if(lp && lp.catch) lp.catch(() => {});
+      } }catch(e){} };
+    freeRotate();
     let landTimer = 0;
     const applyLand = () => { if(!alive) return;
       const land = isTouch() && window.innerWidth > window.innerHeight;
@@ -125,6 +130,9 @@ App.registerGame({
     fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
     const onFsChange = () => { syncFsBtn();
+      // 進真全螢幕後 lock("any") 才被安卓允許：manifest 還沒更新的平板
+      // 按 ⛶ 全螢幕後就能橫放轉向，不用等 manifest 同步
+      if(document.fullscreenElement || document.webkitFullscreenElement) freeRotate();
       // 退出真全螢幕但還橫放：維持橫向填滿，不要縮回直向版面
       if(autoLand && !fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(true); };
     document.addEventListener("fullscreenchange", onFsChange);
@@ -249,8 +257,8 @@ App.registerGame({
       if(window.visualViewport) visualViewport.removeEventListener("resize", onResize);
       clearTimeout(landTimer); autoLand = false;
       if(fakeFs) setFakeFs(false); else setFill(false);
-      try{ if(isTouch() && screen.orientation && screen.orientation.lock){
-        const lp = screen.orientation.lock("portrait"); if(lp && lp.catch) lp.catch(() => {}); } }catch(e){}
+      // 離開遊戲解除 lock("any")，回到 manifest 預設（any＝跟著裝置轉）
+      try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
       if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap)
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
       document.removeEventListener("visibilitychange", onHide);
