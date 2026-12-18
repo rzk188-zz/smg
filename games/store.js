@@ -12,12 +12,12 @@ const PROD = [ // 毛利約四成：賣得動但要慢慢存錢升級，不能�
   { id:"cake",  n:"草莓蛋糕", e:"🍰", cost:26, price:42, lv:4 },
   { id:"coffee",n:"貓掌咖啡", e:"☕", cost:23, price:38, lv:5 },
   // 爆米花（布置爆米花機後機器自動製作、不用訂貨；甜鹹口味輪流生產，客人到機器前挑口味）
-  { id:"popbutter",  n:"奶油爆米花", e:"🍿", cost:8,  price:22, lv:1, machine:true, taste:"原味" },
-  { id:"popcaramel", n:"焦糖爆米花", e:"🍿", cost:10, price:28, lv:1, machine:true, taste:"甜" },
-  { id:"popberry",   n:"草莓爆米花", e:"🍿", cost:11, price:30, lv:1, machine:true, taste:"甜" },
-  { id:"popsalt",    n:"海鹽爆米花", e:"🍿", cost:8,  price:22, lv:1, machine:true, taste:"鹹" },
-  { id:"popcheese",  n:"起司爆米花", e:"🍿", cost:11, price:30, lv:1, machine:true, taste:"鹹" },
-  { id:"popseaweed", n:"海苔爆米花", e:"🍿", cost:10, price:28, lv:1, machine:true, taste:"鹹" },
+  { id:"popbutter",  n:"奶油爆米花", e:"🍿", col:"#f6c453", cost:8,  price:22, lv:1, machine:true, taste:"原味" },
+  { id:"popcaramel", n:"焦糖爆米花", e:"🍯", col:"#c47b2a", cost:10, price:28, lv:1, machine:true, taste:"甜" },
+  { id:"popberry",   n:"草莓爆米花", e:"🍓", col:"#f78fb0", cost:11, price:30, lv:1, machine:true, taste:"甜" },
+  { id:"popsalt",    n:"海鹽爆米花", e:"🧂", col:"#eef4f8", cost:8,  price:22, lv:1, machine:true, taste:"鹹" },
+  { id:"popcheese",  n:"起司爆米花", e:"🧀", col:"#ff9f2e", cost:11, price:30, lv:1, machine:true, taste:"鹹" },
+  { id:"popseaweed", n:"海苔爆米花", e:"🌿", col:"#3f9e5f", cost:10, price:28, lv:1, machine:true, taste:"鹹" },
   // 節日限定商品（只在對應月份能訂貨，售價較高；過季後倉庫/貨架剩的還能賣完）
   { id:"xmascookie",n:"聖誕薑餅", e:"🍪", cost:14, price:26, lv:1, season:[12] },
   { id:"sakuramochi",n:"櫻花麻糬", e:"🌸", cost:15, price:28, lv:1, season:[3,4] },
@@ -2321,7 +2321,7 @@ App.registerGame({
               const n = stockOf(s,i.id,pid), wh = s.storage[pid]||0;
               const coming = s.orders.filter(o=>o.id===pid).reduce((a,o)=>a+o.n,0);
               const can = Math.min(wh, cap-n);
-              return `<div class="stStockRow"><span class="e">${pr.e}</span>
+              return `<div class="stStockRow"><span class="e"${pr.col?` style="background:${pr.col}33;border:2px solid ${pr.col};border-radius:50%"`:""}>${pr.e}</span>
                 <div class="grow"><b>${pr.n}${pr.taste?`（${pr.taste}）`:""}</b><small>${pr.machine?`🍿 機器自動製作・成本 $${pr.cost}・售價 $${pr.price}`:`倉庫 ${wh}${coming?`・🚚 進貨中 ${coming}`:""}`}</small>
                 <div class="stStockBar"><i class="${n===0?"low":""}" style="width:${Math.round(n/cap*100)}%"></i></div></div>
                 <span class="cnt ${n===0?"low":""}">剩 ${n}/${cap}</span>
@@ -2347,7 +2347,7 @@ App.registerGame({
         const alerts = stockAlerts(s), critN = alerts.filter(a=>a.level==="crit").length;
         box.innerHTML = (alerts.length ? `<div class="stAlertBanner"><span>⚠️</span><div class="grow">庫存警示 ${alerts.length} 樣${critN?`・${critN} 樣貨架已空`:"・快沒了"}，先補貨/訂貨客人比較不會撲空</div><button data-goto-report>看報表</button></div>` : "")
           + unlocked(s).map(p=> p.machine
-          ? `<div class="stRow stOrderRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}（${p.taste}）</b><small><span>🍿 爆米花機自動製作・成本 $${p.cost}・售價 $${p.price}</span><span>機器裡：共 ${s.shelf[p.id]} 包</span></small></div>
+          ? `<div class="stRow stOrderRow"><span class="e" style="background:${p.col}33;border:2px solid ${p.col};border-radius:50%">${p.e}</span><div class="grow"><b>${p.n}（${p.taste}）</b><small><span>🍿 爆米花機自動製作・成本 $${p.cost}・售價 $${p.price}</span><span>機器裡：共 ${s.shelf[p.id]} 包</span></small></div>
            <div class="stOrderBtns"><button class="sub" disabled>不用訂貨</button></div></div>`
           : `<div class="stRow stOrderRow"><span class="e">${p.e}</span><div class="grow"><b>${p.n}</b><small><span>進價 $${p.cost}・售價 $${p.price}</span><span>倉庫：${s.storage[p.id]} 件</span><span>貨架上：共 ${s.shelf[p.id]} 件</span><span>貨架：${shelfItems(s,p.id).length} 座（每座最多 ${capOf(s)} 件）</span></small></div>
            <div class="stOrderBtns"><button class="sub" data-order="${p.id}:10">訂10 $${p.cost*10}</button><button data-order="${p.id}:30">訂30 $${p.cost*30}</button></div></div>`).join("")
@@ -2568,7 +2568,7 @@ App.registerGame({
           `<div class="stDexHd">📖 圖鑑收集 ${got}/${all}</div><div class="stDexBar"><i style="width:${Math.round(got/all*100)}%"></i><span>${Math.round(got/all*100)}%</span></div>`
           + `<div class="stDexHd">🛒 商品 ${prodGot}/${PROD.length}</div><div class="stDexGrid">`
           + PROD.map(p=>{ const un = p.lv<=s.lv && (!p.machine || s.layout.some(i=>i.type==="popcorn") || s.shelf[p.id]>0 || s.storage[p.id]>0);
-              return un ? card(p.e,p.n+(p.taste?`（${p.taste}）`:""),`售價 $${p.price}<br>${p.machine?`機器裡 ${s.shelf[p.id]} 包・自動製作`:`貨架合計 ${s.shelf[p.id]}・倉庫 ${s.storage[p.id]}`}`)
+              return un ? card(p.col?`<span style="display:inline-block;background:${p.col}33;border:2px solid ${p.col};border-radius:50%;padding:2px 6px">${p.e}</span>`:p.e,p.n+(p.taste?`（${p.taste}）`:""),`售價 $${p.price}<br>${p.machine?`機器裡 ${s.shelf[p.id]} 包・自動製作`:`貨架合計 ${s.shelf[p.id]}・倉庫 ${s.storage[p.id]}`}`)
                         : card("🔒",p.n,p.machine?"布置爆米花機解鎖":`店面 Lv${p.lv} 解鎖`,1); }).join("") + `</div>`
           + `<div class="stDexHd">🐱 熟客 ${regGot}/${REGULARS.length}</div><div class="stDexGrid">`
           + REGULARS.map(r=>{ const n=Math.min(s.reg[r.id]||0,r.goal), met=n>0||s.regDone[r.id];

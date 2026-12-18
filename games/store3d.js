@@ -3213,7 +3213,7 @@
       var bucket = cyl(0.19, 0.13, 0.3, goldL, 0, 0.62, 0.57, g, 4); bucket.rotation.y = Math.PI / 4; bucket.scale.z = 0.45;
       [-0.09, 0, 0.09].forEach(function (dx) { box(0.035, 0.26, 0.02, redM, dx, 0.62, 0.66, g, false); });
       [[-0.12, 0.8], [-0.04, 0.84], [0.05, 0.85], [0.13, 0.8], [0, 0.79]].forEach(function (p, i) {
-        var k = sph(0.065, mat(i % 2 ? 0xf6c453 : 0xfff3d6, 0.85), p[0], p[1], 0.6, g); k.scale.set(1, 0.85, 0.6);
+        var k = sph(0.065, mat([0xf6c453,0xc47b2a,0xf78fb0,0xeef4f8,0xff9f2e][i % 5], 0.85), p[0], p[1], 0.6, g); k.scale.set(1, 0.85, 0.6);
       });
       // 側面鑲板與金把手
       [-0.79, 0.79].forEach(function (dx) {
@@ -3233,7 +3233,7 @@
       });
       box(1.56, 0.06, 1.04, goldM, 0, 1.16, 0, g, false);
       // 爆米花堆（奶油白＋奶油黃，堆成小山）
-      var popCols = [0xfff3d6, 0xffe9b8, 0xf6c453, 0xfffaf0, 0xf2d492];
+      var popCols = [0xf6c453, 0xfff3d6, 0xc47b2a, 0xffe9b8, 0xf78fb0, 0xfffaf0, 0xff9f2e, 0xf2d492, 0x7fc98f, 0xeef4f8]; // 甜鹹口味色混堆
       for (var i = 0; i < 110; i++) {
         var a = i * 2.399963, rr = Math.sqrt(((i * 37) % 100) / 100);
         var px = Math.cos(a) * rr * 0.62, pz = Math.sin(a) * rr * 0.36;
@@ -3291,7 +3291,7 @@
       // 跳出的爆米花＋蒸氣
       var pcPops = [], pcSteam = [];
       for (var pi = 0; pi < 9; pi++) {
-        var pp = sph(0.055, mat(pi % 2 ? 0xf6c453 : 0xfff3d6, 0.9), 0, 1.9, 0, g);
+        var pp = sph(0.055, mat([0xf6c453,0xc47b2a,0xf78fb0,0xeef4f8,0xff9f2e,0x7fc98f][pi % 6], 0.9), 0, 1.9, 0, g); // 跳出的每顆一種口味色
         pp.castShadow = false; pp.scale.set(1.15, 0.85, 1);
         pcPops.push({ m: pp, off: pi / 9, dx: ((pi * 41) % 70 - 35) / 100, dz: ((pi * 23) % 44 - 22) / 100, h: 0.3 + ((pi * 31) % 30) / 100 });
       }
