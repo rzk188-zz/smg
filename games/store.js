@@ -175,9 +175,9 @@ const FURN = [
   { type:"wishing", n:"許願池",   cost:2800, w:36 },
   { type:"popcorn", n:"爆米花機", cost:2400, w:28 },
 ];
-const FIXED_DECOR = ["plant","xmastree","aquarium","gacha","claw","fireplace","wishing","popcorn"]; // 固定造型裝飾：不進風格主題包（盆栽換款式、其餘固定造型）
+const FIXED_DECOR = ["plant"]; // 只有盆栽不進風格主題包（盆栽換款式）；其餘所有家具含爆米花機與裝飾都能套 B–L 風格
 const isFixedDecor = t => FIXED_DECOR.includes(t);
-const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","電影院造型","紅金機身、紅白遮棚、玻璃櫃爆米花和吊鍋；開店後自動製作奶油／焦糖／草莓（甜）與海鹽／起司／海苔（鹹）爆米花，客人會到機器前買"] };
+const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","聖誕 E 造型","已套用 E 聖誕紅綠花圈（雪頂、花環、拐杖糖柱）；布置時可換 A 經典紅金或 B–L 任一風格。開店後自動製作奶油／焦糖／草莓（甜）與海鹽／起司／海苔（鹹）爆米花，客人會到機器前買"] };
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee","popcorn"];
 const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"], popcorn:["popbutter","popcaramel","popberry","popsalt","popcheese","popseaweed"] }; // 每種貨架賣的商品（爆米花機賣自己做的爆米花）
@@ -236,19 +236,26 @@ function ensureShelfStock(st){
   syncShelfTotals(st);
 }
 // ----------風格主題包（換造型不是只換色；單件購買解鎖，也可一次買整套較優惠；每件家具、地板、牆壁分開換）----------
-// cost = 整套主題包價（8 種家具＋地板＋牆壁共 10 件全解鎖；盆栽不進主題包，改不同樣子的盆栽款式）；單件價 = 整套/10 再加四成取整百，單件買齊比整套貴，整套明顯優惠。
+// cost = 整套主題包價（所有家具＋地板＋牆壁全解鎖；盆栽不進主題包，改不同樣子的盆栽款式）；單件價 = 整套/件數再加四成取整百，單件買齊比整套貴，整套明顯優惠。
 // 已單件買過幾件再補整套，只收整套價扣掉已付單件的錢（總花費不超過整套價）。
 const FURN_STYLES = [
-  { id:"classic",    n:"原木經典", e:"🪵", cost:0,     desc:"原木地板＋奶油牆，現在的樣子" },
-  { id:"japanese",   n:"日式和風", e:"⛩️", cost:4000,  desc:"鳥居暖簾＋榻榻米地板＋障子牆" },
-  { id:"nordic",     n:"北歐簡約", e:"🌿", cost:4000,  desc:"拱門貨架＋淺木地板＋留白牆" },
-  { id:"retro",      n:"復古美式", e:"🪩", cost:5000,  desc:"霓虹招牌＋棋盤格地板＋粉紅牆" },
-  { id:"tech",       n:"科技未來", e:"🛸", cost:8000,  desc:"LED 金屬＋發光格地板＋深色光牆" },
+  { id:"classic",    n:"A 經典紅金", e:"🍿", cost:0,     desc:"原本的樣子（爆米花機 A 經典電影院紅金）" },
+  { id:"popcat",     n:"B 貓掌粉紅", e:"🐾", cost:4000,  desc:"粉紅機身＋貓掌徽章＋粉白遮棚" },
+  { id:"popretro",   n:"C 復古美式藍白", e:"🇺🇸", cost:5000, desc:"藍白推車＋紅白條紋＋復古招牌" },
+  { id:"popjapan",   n:"D 日式木質暖簾", e:"🏮", cost:4000, desc:"木質機身＋暖簾＋燈籠" },
+  { id:"xmas",       n:"E 聖誕紅綠花圈", e:"🎄", cost:5000, desc:"紅綠金＋雪屋頂花環拐杖糖柱＋深木地板紅地毯＋奶油牆花環燈串" },
+  { id:"sakura",     n:"F 櫻花粉白", e:"🌸", cost:5000,  desc:"粉白機身＋櫻花花瓣＋櫻花燈串" },
+  { id:"blackgold",  n:"G 黑金高級", e:"👑", cost:8000,  desc:"黑金機身＋金色徽章＋皇冠頂飾" },
+  { id:"mint",       n:"H 薄荷綠清新", e:"🌿", cost:4000, desc:"薄荷綠機身＋白遮棚＋清新葉飾" },
+  { id:"galaxy",     n:"I 宇宙星空", e:"🌌", cost:8000,  desc:"深藍紫機身＋星星月亮＋星雲燈" },
+  { id:"strawberry", n:"J 草莓甜點", e:"🍓", cost:5000,  desc:"草莓粉機身＋草莓徽章＋奶油邊" },
+  { id:"poptech",    n:"K 科技未來銀白藍", e:"🛸", cost:8000, desc:"銀白機身＋藍色 LED＋全息螢幕" },
+  { id:"cabin",      n:"L 暖爐木屋", e:"🪵", cost:5000,  desc:"深棕木屋＋暖爐火光＋木紋邊" },
   { id:"industrial", n:"工業風",   e:"🏭", cost:5000,  desc:"黑鐵紅磚＋水泥地板＋紅磚牆" },
-  { id:"xmas",       n:"經典聖誕", e:"🎄", cost:5000,  desc:"紅綠金＋雪屋頂花環拐杖糖柱＋深木地板紅地毯＋奶油牆花環燈串" },
 ];
+const STYLE_REMOVED_MAP = { japanese:"popjapan", nordic:"mint", retro:"popretro", tech:"poptech" }; // 移除四風格：已買/已套用的自動轉對應新款，不吃虧
 const SBY = Object.fromEntries(FURN_STYLES.map(x=>[x.id,x]));
-const STYLE_ITEMS = [...FURN.filter(f=>!isFixedDecor(f.type)).map(f=>f.type), "floor", "wall"]; // 主題包 10 件：8 種家具（盆栽與固定造型裝飾除外）＋地板＋牆壁
+const STYLE_ITEMS = [...FURN.filter(f=>!isFixedDecor(f.type)).map(f=>f.type), "floor", "wall"]; // 主題包：所有家具（盆栽除外）＋地板＋牆壁
 const STYLE_ITEM_N = { ...Object.fromEntries(FURN.map(f=>[f.type,f.n])), floor:"地板", wall:"牆壁" };
 const styleSingleCost = d => d.cost ? Math.round(d.cost/STYLE_ITEMS.length*1.4/100)*100 : 0; // 單件價（買齊 10 件比整套貴約四成）
 
@@ -385,9 +392,12 @@ function furnSvgBase(t){
 
 // 家具圖示換風格：主體配色換材質 + 每款專屬造型 overlay（鳥居/拱門/霓虹/LED/X支撐），不是只換色
 const STYLE_PAL = { // [主體, 深色, 強調, 淺色]
-  japanese:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"], nordic:["#d9c3a5","#b59a78","#9db8a4","#f7f1e6"],
-  retro:["#e85d75","#b83a4e","#2a9d8f","#fde8e0"],    tech:["#2b3442","#171d28","#22d3ee","#3d4a5f"],
-  industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"], xmas:["#8a4a32","#5c2e1e","#c73e2e","#f7ead2"],
+  popcat:["#f78fb0","#d94f7a","#ff5f9e","#ffe3ee"], popretro:["#3a6ea5","#24476e","#e63946","#f4f7fb"],
+  popjapan:["#9a5a34","#6e3b22","#c73e2e","#f3e2c7"], xmas:["#8a4a32","#5c2e1e","#c73e2e","#f7ead2"],
+  sakura:["#f9c6d4","#e58bb0","#ef6f9c","#fff0f5"], blackgold:["#2b2b2b","#111111","#d9a441","#f7ead2"],
+  mint:["#8fd8c0","#4aa98a","#2a9d8f","#e8fff6"], galaxy:["#2b2350","#171233","#8b7cf6","#d9d2ff"],
+  strawberry:["#ef6f9c","#c94f6d","#e63946","#fff0f3"], poptech:["#c8ccd2","#8a97a5","#22a7ee","#f4f8fb"],
+  cabin:["#6e4a32","#472512","#ff8a3c","#f3e2c7"], industrial:["#6b4a35","#3a3a3a","#b5533c","#8a7a6a"],
 };
 function styleOverlaySvg(style, t){
   if(t==="table") return ""; // 桌椅風格只需要改顏色，不加多餘模型/裝飾
@@ -396,28 +406,26 @@ function styleOverlaySvg(style, t){
   if(t==="rug"){ // 地毯：花紋邊框＋主題圖案，不加屋頂
     const ring = c=>`<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="${c}" stroke-width="5" stroke-dasharray="9 6"/>`;
     switch(style){
-      case "japanese": return ring("#c73e2e")+`<circle cx="60" cy="52" r="13" fill="#c73e2e" opacity=".85"/>`;
-      case "nordic": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#b59a78" stroke-width="3"/>`;
-      case "retro": return ring("#2a9d8f")+star(60,52,13,"#e85d75");
-      case "tech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22d3ee" stroke-width="3"/>`+star(60,52,11,"#22d3ee");
+      case "popjapan": return ring("#c73e2e")+`<circle cx="60" cy="52" r="13" fill="#c73e2e" opacity=".85"/>`;
+      case "mint": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#4aa98a" stroke-width="3"/>`;
+      case "popretro": return ring("#3a6ea5")+star(60,52,13,"#e63946");
+      case "poptech": return `<ellipse cx="60" cy="52" rx="53" ry="33" fill="none" stroke="#22a7ee" stroke-width="3"/>`+star(60,52,11,"#22a7ee");
       case "industrial": return ring("#3a3a3a");
       case "xmas": return ring("#2e6b43")+star(60,52,14,"#ffd166")+`<circle cx="60" cy="52" r="5" fill="#c73e2e"/>`;
-      default: return "";
+      default: { const p=STYLE_PAL[style]; return p?ring(p[2])+star(60,52,12,p[2]):""; }
     }
   }
   switch(style){
-    case "japanese": return `<rect x="6" y="1" width="108" height="7" rx="3" fill="#c73e2e"/><rect x="15" y="11" width="90" height="5" rx="2" fill="#a93226"/>
+    case "popjapan": return `<rect x="6" y="1" width="108" height="7" rx="3" fill="#c73e2e"/><rect x="15" y="11" width="90" height="5" rx="2" fill="#a93226"/>
       <rect x="17" y="1" width="7" height="38" fill="#c73e2e"/><rect x="96" y="1" width="7" height="38" fill="#c73e2e"/>
       ${[30,47,64,81].map(x=>`<rect x="${x}" y="16" width="13" height="13" fill="#35507a"/><circle cx="${x+6.5}" cy="22.5" r="3.4" fill="#fff"/>`).join("")}
       <circle cx="110" cy="34" r="7" fill="#f6c453"/><rect x="104" y="25" width="12" height="4" fill="#6e3b22"/>`;
-    case "nordic": return `<path d="M13 90 V40 Q13 4 60 4 Q107 4 107 40 V90" fill="none" stroke="#c8ab84" stroke-width="7"/>
-      <path d="M24 90 V46 Q24 16 60 16 Q96 16 96 46 V90" fill="none" stroke="#e3d2b8" stroke-width="3"/>
-      <path d="M22 88 l-4 7M98 88 l4 7" stroke="#8a6a45" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="97" cy="18" r="8" fill="#7fb08a"/><rect x="91" y="24" width="12" height="9" rx="2" fill="#d98a5a"/>`;
-    case "retro": return `<ellipse cx="60" cy="11" rx="31" ry="10" fill="#fff" stroke="#ff4d8d" stroke-width="4"/>
+    case "mint": return `<path d="M13 90 V40 Q13 4 60 4 Q107 4 107 40 V90" fill="none" stroke="#8fd8c0" stroke-width="7"/>
+      ${[24,42,60,78,96].map(x=>`<path d="M${x} 16 q7-9 14-7 q-2 8-9 10 q-5 1-5-3Z" fill="#2a9d8f"/>`).join("")}`;
+    case "popretro": return `<ellipse cx="60" cy="11" rx="31" ry="10" fill="#fff" stroke="#ff4d8d" stroke-width="4"/>
       <text x="60" y="15.5" font-size="11" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>
       ${Array.from({length:10},(_,i)=>`<rect x="${6+i*11}" y="86" width="11" height="9" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}`+star(104,30,8,"#ffd166");
-    case "tech": return `<polygon points="10,90 10,22 30,6 110,6 110,90" fill="none" stroke="#22d3ee" stroke-width="4"/>
+    case "poptech": return `<polygon points="10,90 10,22 30,6 110,6 110,90" fill="none" stroke="#22d3ee" stroke-width="4"/>
       <path d="M10 70 H110M10 30 L34 14" stroke="#22d3ee" stroke-width="3" opacity=".8"/>
       <rect x="72" y="14" width="30" height="20" rx="3" fill="rgba(34,211,238,.28)" stroke="#22d3ee" stroke-width="2"/>
       <path d="M77 27 l7-7 6 5 8-8" stroke="#a5f3fc" stroke-width="2.5" fill="none"/><circle cx="18" cy="82" r="4" fill="#22d3ee"/>`;
@@ -438,7 +446,18 @@ function styleOverlaySvg(style, t){
         star(60,7,7,"#ffd166")+
         `<rect x="34" y="86" width="52" height="8" rx="4" fill="#c73e2e"/><rect x="34" y="86" width="52" height="2.5" fill="#ffd166"/>`;
     }
-    default: return "";
+    default: { const p = STYLE_PAL[style]; if(!p) return "";
+      const garland = Array.from({length:9},(_,i)=>{const x=16+i*11, y=12+Math.sin(i/8*Math.PI)*6;
+        return `<circle cx="${x}" cy="${y}" r="4.4" fill="${i%2?p[3]:p[2]}" stroke="${p[1]}" stroke-width="1"/>`;}).join("");
+      const badge = style==="popcat" ? paw(60,74,"#ff5f9e")
+        : style==="sakura" ? [0,1,2,3,4].map(i=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${60+Math.cos(a)*8}" cy="${72+Math.sin(a)*8}" r="6" fill="#f9c6d4" stroke="#ef6f9c"/>`;}).join("")+`<circle cx="60" cy="72" r="3.4" fill="#ffd166"/>`
+        : style==="strawberry" ? `<path d="M60 84 C46 74 48 60 60 60 C72 60 74 74 60 84Z" fill="#e63946"/><path d="M48 62 q12-8 24 0 q-6 5-12 2 q-6 3-12-2Z" fill="#2a9d5f"/>`
+        : style==="galaxy" ? star(60,72,12,"#ffd166")+`<path d="M88 22 a10 10 0 1 0 8 16 a12 12 0 1 1-8-16Z" fill="#f7ead2"/>`
+        : style==="blackgold" ? `<path d="M44 76 L50 60 L60 70 L70 60 L76 76Z" fill="#d9a441"/><rect x="44" y="76" width="32" height="5" fill="#d9a441"/>`
+        : style==="cabin" ? `<path d="M60 58 q12 14 4 24 q-4 5-9 1 q-10-7 5-25Z" fill="#ff8a3c"/><path d="M60 70 q6 7 1 13 q-6 2-7-5 q0-5 6-8Z" fill="#ffd166"/>`
+        : star(60,72,11,p[2]);
+      return `<rect x="4" y="2" width="112" height="10" rx="5" fill="${p[0]}" stroke="${p[1]}" stroke-width="2"/>`+garland+badge+
+        `<rect x="10" y="86" width="100" height="7" rx="3.5" fill="${p[1]}"/><rect x="10" y="86" width="100" height="2.4" fill="${p[2]}"/>`; }
   }
 }
 
@@ -554,7 +573,7 @@ function plantSvg(v){
 }
 function furnSvg(t, style, variant){
   if(t==="plant") return plantSvg(variant || "classic"); // 盆栽不換風格，換不同樣子的款式
-  if(isFixedDecor(t)) return furnSvgBase(t); // 固定造型裝飾不換風格
+  if(isFixedDecor(t)) return furnSvgBase(t); // 只有盆栽不換風格（上方已處理款式）
   let svg = furnSvgBase(t);
   if(!style || style==="classic" || !STYLE_PAL[style]) return svg;
   const [main,dark,accent,light] = STYLE_PAL[style];
@@ -569,23 +588,28 @@ function furnSvg(t, style, variant){
 function roomSvg(kind, style){
   const F = {
     classic:`<rect width="120" height="96" fill="#c98d5a"/>${[0,1,2,3].map(i=>`<rect y="${i*24}" width="120" height="24" fill="${i%2?"#bd814f":"#d29a66"}"/><rect y="${i*24}" width="120" height="2.5" fill="#8a5a2e"/><rect x="${(i*47)%90+10}" y="${i*24}" width="2.5" height="24" fill="#8a5a2e"/>`).join("")}`,
-    japanese:`<rect width="120" height="96" fill="#5f7a4a"/>${[0,1].map(r=>[0,1].map(c=>`<rect x="${4+c*58}" y="${4+r*46}" width="54" height="42" fill="#d8cf9e"/><rect x="${4+c*58}" y="${4+r*46}" width="54" height="42" fill="none" stroke="#5f7a4a" stroke-width="5"/>${[0,1,2,3].map(i=>`<rect x="${8+c*58}" y="${11+r*46+i*9}" width="46" height="1.6" fill="#b8ad7c"/>`).join("")}`).join("")).join("")}`,
-    nordic:`<rect width="120" height="96" fill="#e8dcc4"/>${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="32" fill="${i%2?"#e2d2b2":"#efe3cb"}"/><rect y="${i*32}" width="120" height="2" fill="#c8ab84"/><rect x="${(i*53)%80+15}" y="${i*32}" width="2" height="32" fill="#c8ab84"/>`).join("")}`,
-    retro:`${Array.from({length:48},(_,i)=>{const x=i%8,y=Math.floor(i/8);return `<rect x="${x*15}" y="${y*16}" width="15" height="16" fill="${(x+y)%2?"#2a9d8f":"#fdf3e3"}"/>`;}).join("")}`,
-    tech:`<rect width="120" height="96" fill="#1b2432"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="2.5" height="96" fill="#22d3ee"/><rect y="${i*24}" width="120" height="2.5" fill="#22d3ee"/>`).join("")}${[[15,12],[75,36],[45,60],[105,84],[15,84]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#a5f3fc"/>`).join("")}`,
+    popjapan:`<rect width="120" height="96" fill="#5f7a4a"/>${[0,1].map(r=>[0,1].map(c=>`<rect x="${4+c*58}" y="${4+r*46}" width="54" height="42" fill="#d8cf9e"/><rect x="${4+c*58}" y="${4+r*46}" width="54" height="42" fill="none" stroke="#5f7a4a" stroke-width="5"/>${[0,1,2,3].map(i=>`<rect x="${8+c*58}" y="${11+r*46+i*9}" width="46" height="1.6" fill="#b8ad7c"/>`).join("")}`).join("")).join("")}`,
+    mint:`<rect width="120" height="96" fill="#dff5ec"/>${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="32" fill="${i%2?"#e2d2b2":"#efe3cb"}"/><rect y="${i*32}" width="120" height="2" fill="#c8ab84"/><rect x="${(i*53)%80+15}" y="${i*32}" width="2" height="32" fill="#c8ab84"/>`).join("")}`,
+    popretro:`${Array.from({length:48},(_,i)=>{const x=i%8,y=Math.floor(i/8);return `<rect x="${x*15}" y="${y*16}" width="15" height="16" fill="${(x+y)%2?"#2a9d8f":"#fdf3e3"}"/>`;}).join("")}`,
+    poptech:`<rect width="120" height="96" fill="#e8f2f8"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="2.5" height="96" fill="#22d3ee"/><rect y="${i*24}" width="120" height="2.5" fill="#22d3ee"/>`).join("")}${[[15,12],[75,36],[45,60],[105,84],[15,84]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#a5f3fc"/>`).join("")}`,
     xmas:`<rect width="120" height="96" fill="#6e3b22"/>${[0,1,2,3].map(i=>`<rect y="${i*24}" width="120" height="24" fill="${i%2?"#63331d":"#7a4527"}"/><rect y="${i*24}" width="120" height="2.5" fill="#472512"/><rect x="${(i*47)%90+10}" y="${i*24}" width="2.5" height="24" fill="#472512"/>`).join("")}<rect x="26" y="18" width="68" height="60" rx="8" fill="#b83a2e"/><rect x="26" y="18" width="68" height="60" rx="8" fill="none" stroke="#ffd166" stroke-width="3"/><rect x="34" y="26" width="52" height="44" rx="6" fill="none" stroke="#2e6b43" stroke-width="3" stroke-dasharray="7 5"/>`,
     industrial:`<rect width="120" height="96" fill="#9a958c"/>${[0,1].map(r=>[0,1].map(c=>`<rect x="${3+c*59}" y="${3+r*46}" width="55" height="42" fill="${(r+c)%2?"#a39d93":"#8f8a81"}"/>`).join("")).join("")}<rect x="58" width="4" height="96" fill="#5c574f"/><rect y="46" width="120" height="4" fill="#5c574f"/>${[[14,14],[106,14],[14,82],[106,82]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#4a463f"/>`).join("")}`,
   };
   const W = {
     classic:`<rect width="120" height="96" fill="#f2ecdf"/><rect y="70" width="120" height="26" fill="#e8b07d"/><rect y="67" width="120" height="4" fill="#c98d5a"/>`,
-    japanese:`<rect width="120" height="96" fill="#f7efdc"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="5" height="96" fill="#6e3b22"/>`).join("")}${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="5" fill="#6e3b22"/>`).join("")}<rect x="88" y="36" width="24" height="22" fill="#c73e2e"/><circle cx="100" cy="47" r="6" fill="#f6c453"/>`,
-    nordic:`<rect width="120" height="96" fill="#faf6ec"/><path d="M18 96 V44 Q18 12 46 12 Q74 12 74 44 V96Z" fill="#dfe8dc"/><path d="M82 96 V52 Q82 26 100 26 Q118 26 118 52 V96Z" fill="#efe3cb"/>${[0,1,2,3,4,5].map(i=>`<rect x="${6+i*20}" y="78" width="3" height="18" fill="#c8ab84"/>`).join("")}`,
-    retro:`<rect width="120" height="96" fill="#f9c6d4"/><rect y="58" width="120" height="7" fill="#2a9d8f"/>${Array.from({length:8},(_,i)=>`<rect x="${i*15}" y="81" width="15" height="15" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}<ellipse cx="60" cy="28" rx="34" ry="14" fill="none" stroke="#ff4d8d" stroke-width="4"/><text x="60" y="33" font-size="13" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>`,
-    tech:`<rect width="120" height="96" fill="#232e3f"/>${[0,1,2].map(i=>`<rect x="${8+i*38}" y="8" width="32" height="80" fill="#2b3442" stroke="#3d4a5f" stroke-width="2"/>`).join("")}<rect y="30" width="120" height="3" fill="#22d3ee"/><rect y="66" width="120" height="3" fill="#22d3ee" opacity=".65"/><circle cx="60" cy="48" r="5" fill="#22d3ee"/>`,
+    popjapan:`<rect width="120" height="96" fill="#f7efdc"/>${[0,1,2,3].map(i=>`<rect x="${i*30}" width="5" height="96" fill="#6e3b22"/>`).join("")}${[0,1,2].map(i=>`<rect y="${i*32}" width="120" height="5" fill="#6e3b22"/>`).join("")}<rect x="88" y="36" width="24" height="22" fill="#c73e2e"/><circle cx="100" cy="47" r="6" fill="#f6c453"/>`,
+    mint:`<rect width="120" height="96" fill="#f2fff9"/><path d="M18 96 V44 Q18 12 46 12 Q74 12 74 44 V96Z" fill="#dfe8dc"/><path d="M82 96 V52 Q82 26 100 26 Q118 26 118 52 V96Z" fill="#efe3cb"/>${[0,1,2,3,4,5].map(i=>`<rect x="${6+i*20}" y="78" width="3" height="18" fill="#c8ab84"/>`).join("")}`,
+    popretro:`<rect width="120" height="96" fill="#dbe9f5"/><rect y="58" width="120" height="7" fill="#2a9d8f"/>${Array.from({length:8},(_,i)=>`<rect x="${i*15}" y="81" width="15" height="15" fill="${i%2?"#2b2b2b":"#fff"}"/>`).join("")}<ellipse cx="60" cy="28" rx="34" ry="14" fill="none" stroke="#ff4d8d" stroke-width="4"/><text x="60" y="33" font-size="13" font-weight="900" fill="#ff4d8d" text-anchor="middle">OPEN</text>`,
+    poptech:`<rect width="120" height="96" fill="#eef4f8"/>${[0,1,2].map(i=>`<rect x="${8+i*38}" y="8" width="32" height="80" fill="#2b3442" stroke="#3d4a5f" stroke-width="2"/>`).join("")}<rect y="30" width="120" height="3" fill="#22d3ee"/><rect y="66" width="120" height="3" fill="#22d3ee" opacity=".65"/><circle cx="60" cy="48" r="5" fill="#22d3ee"/>`,
     xmas:`<rect width="120" height="96" fill="#f7ead2"/>${Array.from({length:13},(_,i)=>{const x=5+i*9.2,y=12+Math.sin(i/12*Math.PI)*13;return `<circle cx="${x}" cy="${y}" r="5" fill="#2e6b43"/>`+(i%2?`<circle cx="${x}" cy="${y+1}" r="2.4" fill="${i%4===1?"#e85d75":"#ffd166"}"/>`:"");}).join("")}<rect y="64" width="120" height="32" fill="#245c39"/><rect y="61" width="120" height="3" fill="#a93226"/><rect y="64" width="120" height="2" fill="#ffd166"/><circle cx="60" cy="44" r="14" fill="none" stroke="#2e6b43" stroke-width="8"/>${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${60+Math.cos(a)*14}" cy="${44+Math.sin(a)*14}" r="2.8" fill="${i%2?"#ffd166":"#e85d75"}"/>`;}).join("")}<path d="M60 58 l-8-6 v12 Z M60 58 l8-6 v12 Z" fill="#c73e2e"/><circle cx="60" cy="58" r="3.4" fill="#ffd166"/>`,
     industrial:`<rect width="120" height="96" fill="#8a6a58"/>${Array.from({length:6},(_,r)=>Array.from({length:4},(_,c)=>`<rect x="${c*32+(r%2?-16:0)}" y="${r*16+2}" width="29" height="12" fill="${(r+c)%2?"#b5533c":"#a84a34"}"/>`).join("")).join("")}<rect width="120" height="9" fill="#2f2f2f"/>${[24,60,96].map(x=>`<circle cx="${x}" cy="22" r="5" fill="#ffcf87"/>`).join("")}`,
   };
-  return `<svg viewBox="0 0 120 96">${(kind==="floor"?F:W)[style]||(kind==="floor"?F:W).classic}</svg>`;
+  const hit = (kind==="floor"?F:W)[style]; if(hit) return `<svg viewBox="0 0 120 96">${hit}</svg>`;
+  const p = STYLE_PAL[style]||["#c98d5a","#8a5a2e","#f78fb0","#fff3dd"];
+  const generic = kind==="floor"
+    ? `<rect width="120" height="96" fill="${p[3]}"/>${[0,1,2,3].map(i=>`<rect y="${i*24}" width="120" height="24" fill="${i%2?p[0]:p[3]}" opacity="${i%2?.55:1}"/><rect y="${i*24}" width="120" height="2.5" fill="${p[1]}"/>`).join("")}<rect x="26" y="18" width="68" height="60" rx="8" fill="${p[2]}" opacity=".35"/><rect x="26" y="18" width="68" height="60" rx="8" fill="none" stroke="${p[2]}" stroke-width="3"/>`
+    : `<rect width="120" height="96" fill="${p[3]}"/><rect y="64" width="120" height="32" fill="${p[0]}"/><rect y="61" width="120" height="3" fill="${p[2]}"/>${[20,40,60,80,100].map(x=>`<circle cx="${x}" cy="30" r="7" fill="${p[2]}" opacity=".5"/>`).join("")}`;
+  return `<svg viewBox="0 0 120 96">${generic}</svg>`;
 }
 
 const dayKey = () => { const d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
@@ -662,13 +686,17 @@ function norm(st){
   if(s.petCats.length) s.petCat = s.petCats[0]; // 相容舊版/後台只看第一隻
   // 家具風格解鎖：整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
   s.furnStyles = (s.furnStyles && typeof s.furnStyles==="object") ? Object.fromEntries(
-    Object.entries(s.furnStyles).filter(([k,v])=>{ if(!v) return false;
-      const [sty,ty] = k.split(":"); return SBY[sty] && sty!=="classic" && (ty===undefined || STYLE_ITEMS.includes(ty)); })
-    .map(([k])=>[k,true])) : {};
+    Object.entries(s.furnStyles).filter(([k,v])=>!!v).map(([k])=>{ // 移除四風格的已購解鎖轉到對應新款
+      const [sty0,ty] = k.split(":"); const sty = STYLE_REMOVED_MAP[sty0] || sty0;
+      return [ty===undefined ? sty : sty+":"+ty, true]; })
+    .filter(([k])=>{ const [sty,ty] = k.split(":");
+      return SBY[sty] && sty!=="classic" && (ty===undefined || STYLE_ITEMS.includes(ty)); })) : {};
   // 盆栽款式解鎖：只留合法款式（經典免費不用記）
   s.plants = (s.plants && typeof s.plants==="object") ? Object.fromEntries(
     Object.entries(s.plants).filter(([k,v])=>v && PVBY[k] && k!=="classic").map(([k])=>[k,true])) : {};
   // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
+  s.floorStyle = STYLE_REMOVED_MAP[s.floorStyle] || s.floorStyle;
+  s.wallStyle = STYLE_REMOVED_MAP[s.wallStyle] || s.wallStyle;
   s.floorStyle = styleUnlocked(s, s.floorStyle, "floor") ? s.floorStyle : "classic";
   s.wallStyle = styleUnlocked(s, s.wallStyle, "wall") ? s.wallStyle : "classic";
   // 新增系統欄位正規化（每日/熟客好感/活動/店員升級/配方/招牌/音效/成就）
@@ -697,9 +725,13 @@ function norm(st){
     id:String(i.id||furnId()), type:i.type,
     x:Math.min(96,Math.max(4,+i.x||50)), y:Math.min(97,Math.max(6,+i.y||50)),
     r:((+i.r||0)%360+360)%360, sc:1, z:Math.floor(+i.z||0),
-    style: isFixedDecor(i.type) ? "classic" : (styleUnlocked(s, i.style, i.type) ? i.style : "classic"),
+    style: isFixedDecor(i.type) ? "classic" : (styleUnlocked(s, STYLE_REMOVED_MAP[i.style]||i.style, i.type) ? (STYLE_REMOVED_MAP[i.style]||i.style) : "classic"),
     variant: i.type==="plant" && plantUnlocked(s, i.variant) ? i.variant : "classic" })) : []; // 每件家具自己的風格（盆栽改款式 variant）；未解鎖退回經典
   s.layout = s.layout.filter((i,ix,a)=>a.findIndex(x=>x.id===i.id)===ix);
+  if(!s.popXmasApplied && s.layout.some(i=>i.type==="popcorn")){ // 聖誕 E 直接套用到爆米花機（免費解鎖這一件，之後可換回 A 或 B–L）
+    s.furnStyles["xmas:popcorn"] = true;
+    s.layout.forEach(i=>{ if(i.type==="popcorn") i.style = "xmas"; });
+    s.popXmasApplied = true; }
   { const ids = new Set(s.layout.filter(i=>i.type==="popcorn").map(i=>i.id)); // 爆米花機上次製作時間（防重複生產）
     s.popAt = (s.popAt && typeof s.popAt==="object") ? Object.fromEntries(Object.entries(s.popAt)
       .filter(([k,v])=>ids.has(k) && +v>0).map(([k,v])=>[k, Math.min(Date.now(), +v)])) : {}; }
@@ -908,11 +940,11 @@ function applyStoreOp(st, op, local){
       const price = styleSingleCost(d);
       if(st.money<price) return false; st.money-=price; st.furnStyles[d.id+":"+op.type]=true; return true; }
     case "styleSet": { const target = op.target || (op.itemId==="floor" || op.itemId==="wall" ? op.itemId : null);
-      if(target==="floor" || target==="wall"){ // 地板／牆壁換風格（單件解鎖 japanese:floor 或整套都算）
+      if(target==="floor" || target==="wall"){ // 地板／牆壁換風格（單件解鎖 popjapan:floor 或整套都算）
         if(!SBY[op.style] || !styleUnlocked(st, op.style, target)) return false;
         st[target+"Style"] = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
       const it = st.layout.find(i=>i.id===op.itemId);
-      if(!it || isFixedDecor(it.type) || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽換款式、固定造型裝飾不換風格
+      if(!it || isFixedDecor(it.type) || !SBY[op.style] || !styleUnlocked(st, op.style, it.type)) return false; // 盆栽換款式，其餘所有家具都能換風格
       it.style = op.style; st.layoutRev = Math.max(st.layoutRev||0, op.at); return true; }
     case "plantBuy": { const d = PVBY[op.variant]; if(!d || d.id==="classic" || plantUnlocked(st, d.id)) return false;
       if(st.money<d.cost) return false; st.money-=d.cost;
@@ -1991,7 +2023,7 @@ App.registerGame({
     }
     // 預覽套用：只改送進 3D 的顯示資料，不動存檔 s（取消預覽就回到原樣）
     const effLayout = () => !previewStyle ? s.layout
-      : previewStyle.kind==="pack" ? s.layout.map(i=>isFixedDecor(i.type) ? i : { ...i, style:previewStyle.style }) // 固定造型裝飾不進主題包，預覽整套也不換它
+      : previewStyle.kind==="pack" ? s.layout.map(i=>isFixedDecor(i.type) ? i : { ...i, style:previewStyle.style }) // 盆栽不進主題包，預覽整套也不換它
       : previewStyle.kind==="item" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, style:previewStyle.style } : i)
       : previewStyle.kind==="plant" ? s.layout.map(i=>i.id===previewStyle.itemId ? { ...i, variant:previewStyle.variant } : i)
       : s.layout;
@@ -2133,7 +2165,7 @@ App.registerGame({
         const sel = s.layout.find(i=>i.id===selId);
         const pv = previewStyle, pvPlant = pv && pv.kind==="plant" ? PVBY[pv.variant] : null, pvD = pv && !pvPlant ? SBY[pv.style] : null;
         const pvPrice = pvPlant ? pvPlant.cost : pv ? (pv.kind==="pack" ? styleSetPrice(s,pvD) : styleSingleCost(pvD)) : 0;
-        const pvWhat = pvPlant ? "盆栽款式（解鎖後每盆都能換）" : pv ? (pv.kind==="pack" ? "整套主題包（8 種家具＋地板＋牆壁，固定造型裝飾不含）"
+        const pvWhat = pvPlant ? "盆栽款式（解鎖後每盆都能換）" : pv ? (pv.kind==="pack" ? `整套主題包（所有家具＋地板＋牆壁共 ${STYLE_ITEMS.length} 件，盆栽不含）`
           : pv.kind==="item" ? `${FBY[pv.type].n}風格` : `${STYLE_ITEM_N[pv.kind]}風格`) : "";
         const previewBar = pv ? `<div class="stPreviewBar"><div class="grow"><b>👁 預覽中：${(pvPlant||pvD).e} ${(pvPlant||pvD).n}・${pvWhat}</b>
             <small>這是預覽效果，還沒購買、沒有扣錢。喜歡再買，不喜歡取消就回到原樣。</small></div>
@@ -2144,7 +2176,6 @@ App.registerGame({
             <div class="stStyleGrid">${PLANT_VARIANTS.map(d=>{ const un = plantUnlocked(s,d.id), cur = (sel.variant||"classic")===d.id,
                 pvOn = pv && pv.kind==="plant" && pv.itemId===sel.id && pv.variant===d.id;
               return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-plant-pick="${d.id}">${plantSvg(d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":`👁 預覽・$${d.cost.toLocaleString()}`}</small></button>`; }).join("")}</div>`
-          : sel && DECOR_INFO[sel.type] ? `<div class="stDexHd">${DECOR_INFO[sel.type][0]} ${FBY[sel.type].n}</div><div class="stHint" style="text-align:left">${FBY[sel.type].n}固定是${DECOR_INFO[sel.type][1]}（${DECOR_INFO[sel.type][2]}），不換風格主題；可以拖曳、旋轉、複製或移除。</div>`
           : sel ? `<div class="stDexHd">🎨 ${FBY[sel.type].n}的風格（每件家具分開換）</div>
             <div class="stHint" style="text-align:left">已解鎖的點了就換；未解鎖的點了先預覽效果，喜歡再單件購買，或在下面預覽／購買整套主題包（整套較優惠）。</div>
             <div class="stStyleGrid">${FURN_STYLES.map(d=>{ const un = styleUnlocked(s,d.id,sel.type), cur = (sel.style||"classic")===d.id,
@@ -2156,17 +2187,17 @@ App.registerGame({
                 pvOn = pv && pv.kind===kind && pv.style===d.id;
               return `<button class="stStyleBtn${cur||pvOn?" on":""}${un?"":" lock"}" data-room-style="${kind}:${d.id}">${roomSvg(kind,d.id)}${d.e} ${d.n}<small>${pvOn?"👁 預覽中":cur?"✅ 使用中":un?"點了換上":d.cost?`👁 預覽・單件 $${styleSingleCost(d).toLocaleString()}`:"免費"}</small></button>`; }).join("")}</div>`).join("");
         const packShop = `<div class="stDexHd">🎁 風格主題包（整套購買較優惠）</div>
-            <div class="stHint" style="text-align:left">單件買齊 8 種家具＋地板＋牆壁共 10 件比較貴（盆栽不含，盆栽換款式）；一次買整套 10 件全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
+            <div class="stHint" style="text-align:left">單件買齊所有家具＋地板＋牆壁比較貴（盆栽不含，盆栽換款式）；一次買整套全解鎖。已單件買過的，補整套會扣掉已付的錢。</div>`
           + FURN_STYLES.filter(d=>d.cost).map(d=>{ const owned = styleOwnedCount(s,d.id), whole = !!(s.furnStyles && s.furnStyles[d.id]);
               const price = styleSetPrice(s,d), singleAll = styleSingleCost(d)*STYLE_ITEMS.length;
               return `<div class="stPack"><div class="pv">${furnSvg("shelf",d.id)}${furnSvg("counter",d.id)}${roomSvg("floor",d.id)}${roomSvg("wall",d.id)}</div>
-                <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?"✅ 整套已擁有（10/10）":owned?`已單件解鎖 ${owned}/10・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
+                <div class="grow"><b>${d.e} ${d.n}</b><small>${d.desc}<br>${whole?`✅ 整套已擁有（${STYLE_ITEMS.length}/${STYLE_ITEMS.length}）`:owned?`已單件解鎖 ${owned}/${STYLE_ITEMS.length}・補整套 $${price.toLocaleString()}`:`整套 $${d.cost.toLocaleString()}（單件買齊 $${singleAll.toLocaleString()}）`}</small></div>
                 ${whole?"":`<div class="stPackBtns"><button data-pack-preview="${d.id}">${pv && pv.kind==="pack" && pv.style===d.id?"👁 預覽中":"👁 預覽整套"}</button><button data-pack-buy="${d.id}" ${s.money<price?"disabled":""}>買整套 $${price.toLocaleString()}</button></div>`}</div>`; }).join("");
         box.innerHTML = previewBar + `<div class="stHint">🏗️ 空店面布置：先放收銀台和貨架，拖曳到喜歡的位置（家具裝飾不能重疊在一起），布置好按「開店營業」。<br>${hasCounter()?"✅":"⬜"} 收銀台　${hasShelf()?"✅":"⬜"} 貨架（至少一座）　${readyOpen()?"✅ 可以開店了！":""}</div>`
           + (sel ? `<div class="stEditBar"><button data-ed="rotL">⟲ 左轉</button><button data-ed="rotR">⟳ 右轉</button>
               <button data-ed="dup">⧉ 複製</button>
               <button data-ed="del" class="danger">🗑 移除${FBY[sel.type].cost?` +$${FBY[sel.type].cost}`:""}</button></div>
-              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:DECOR_INFO[sel.type]?DECOR_INFO[sel.type][1]:SBY[sel.style||"classic"].n}）</div>` + stylePicker
+              <div class="stHint">已選：${FBY[sel.type].n}（${Math.round(sel.x)}%, ${Math.round(sel.y)}%・${sel.r}°・${sel.type==="plant"?PVBY[sel.variant||"classic"].n:SBY[sel.style||"classic"].n}）</div>` + stylePicker
             : `<div class="stHint">點一件家具開始編輯與換風格，或從下面新增 👇（家具+裝飾 ${furnCountOf(s)}/${furnCapOf(s)} 件・店面 Lv${s.lv}）</div>`)
           + `<div class="stPal">${FURN.filter(f=>f.type!=="counter"||!hasCounter()).map(f=>{
               const guide = (f.type==="counter" && !hasCounter()) || (f.type==="shelf" && !hasShelf()); // 新手引導：還沒放收銀台/貨架時閃爍粗框，放好就停
@@ -2237,7 +2268,7 @@ App.registerGame({
             dispatch({ t:"styleBuy", style:d.id, scope:"set" }, true);
             dispatch({ t:"styleSet", target:"floor", style:d.id }, true);
             dispatch({ t:"styleSet", target:"wall", style:d.id }, true);
-            s.layout.slice().filter(i=>!isFixedDecor(i.type)).forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 固定造型裝飾不進主題包
+            s.layout.slice().filter(i=>!isFixedDecor(i.type)).forEach(i=>dispatch({ t:"styleSet", itemId:i.id, style:d.id }, true)); // 所有家具都進主題包（盆栽除外）
             ctx.toast(`🎁 「${d.n}」整套主題包解鎖並全部套用！`, 4200);
           } else {
             const type = pv2.kind==="item" ? pv2.type : pv2.kind;
