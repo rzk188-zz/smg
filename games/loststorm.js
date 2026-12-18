@@ -369,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1027${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1029${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -623,7 +623,7 @@ App.registerGame({
 
         // ----- UI 元素（socialInit 建立） -----
         let socPanel = null, socBody = null, inviteBar = null;
-        let socTab = "party", socOpen = false, socTick = null, renderTimer = null, socInputs = {};
+        let socTab = "party", socOpen = false, socTick = null, renderTimer = null, socInputs = {}, socVisHandler = null;
         const btnSt = "background:linear-gradient(180deg,#1e283a,#0c1018);color:#efe6d6;" +
           "border:1px solid rgba(232,184,102,.38);border-radius:4px;padding:4px 10px;" +
           "font-size:13px;letter-spacing:.06em;cursor:pointer";
@@ -1273,11 +1273,27 @@ App.registerGame({
           if(lsDungeonUntil) endDungeonEvent(); // 副本移除：清掉進行中的副本加成
           let tickN = 0;
           sendBc({ g:"ls", k:"presence" }); pushOnlineNames();
+          // 切背景回來：頻道可能已被 sleep 斷掉/殭屍化，立刻踢重連＋
+          // hello 讓其他玩家重播座標，不等 15 秒 watchdog。
+          socVisHandler = () => { if(document.visibilityState !== "visible") return;
+            const Bw = ctx.backend;
+            if(Bw && Bw._lsKick) Bw._lsKick();
+            sendBc({ g:"ls", k:"hello" });
+            sendBc({ g:"ls", k:"presence" });
+            if(lastOwnPose) sendBc(Object.assign({ g:"ls", k:"pose" }, lastOwnPose)); };
+          document.addEventListener("visibilitychange", socVisHandler);
           socTick = setInterval(() => { tickN++;
             const now = Date.now();
             for(const [k, p] of online) if(now - p.at > 60000) online.delete(k);
             for(const [k, p] of presence) if(now - p.at > 90000) presence.delete(k);
             if(tickN % 5 === 0) sendBc({ g:"ls", k:"presence" });
+            // 看不到其他玩家自癒（2026-12-18）：hello 以前只在進遊戲/
+            // 頻道剛連上送一次，送出當下頻道還沒訂閱好就被吃掉，之後
+            // 再也不問、對方也不重播座標。每 15 秒 hello 一次（對方會
+            // 回 presence＋重播最後座標），全站頻道沒連上就踢它重連。
+            if(tickN % 15 === 0){ sendBc({ g:"ls", k:"hello" });
+              const Bw = ctx.backend;
+              if(!worldOk && Bw && Bw._lsKick) Bw._lsKick(); }
             pushOnlineNames(); // 天梯綠點名單（iframe 開天梯當下就有）
             for(const [k, r] of rooms) if(now - r.at > 35000 && !(myRoom && myRoom.id === k)) rooms.delete(k);
             if(pendingInvite && now - pendingInvite.at > 30000){
@@ -1301,6 +1317,7 @@ App.registerGame({
         }
         function socialCleanup(){
           if(socTick){ clearInterval(socTick); socTick = null; }
+          if(socVisHandler){ document.removeEventListener("visibilitychange", socVisHandler); socVisHandler = null; }
           if(renderTimer){ clearTimeout(renderTimer); renderTimer = null; }
           try { if(myRoom && myRoom.hostSid === sid)
               sendBc({ g:"ls", k:"roomClose", roomId:myRoom.id });

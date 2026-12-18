@@ -452,31 +452,60 @@
     // 所有小窩的人進同區域都看得到彼此。資料庫還沒跑更新 197 時頻道會被拒，
     // 試幾次就放棄並回報 false，遊戲那邊退回同小窩頻道，不會斷線。
     B.lsWorldConnect = (h, onStatus) => {
-      B._lsH = h; B._lsSt = onStatus; let tries = 0, dead = false;
+      // 看不到其他玩家再修（2026-12-18）：sb.channel(同名) 會回傳還在
+      // 移除中的舊頻道，立刻重進遊戲/登入重載時新訂閱掛到舊頻道上，
+      // 之後整場收不到 pose。改世代守衛＋等舊頻道 removeChannel 完成
+      // 才建新頻道；舊 mount 的清理/重連計時器不能殺掉新 mount 的頻道。
+      const gen = B._lsGen = (B._lsGen || 0) + 1;
+      const alive = () => gen === B._lsGen;
+      B._lsH = h; B._lsSt = onStatus;
+      let tries = 0, timer = null, connecting = false;
       const go = async () => {
-        if (dead || B._lswch) return;
-        try { const { data } = await sb.auth.getSession(); if (data && data.session) sb.realtime.setAuth(data.session.access_token); } catch (e) {}
-        if (dead) return;
-        const ch = sb.channel("loststorm-world", { config: { private: true } });
-        ch.on("broadcast", { event: "g" }, m => { if (m && m.payload && B._lsH) B._lsH(m.payload); });
-        let ok = false;
-        ch.subscribe(st => {
-          if (B._lswch !== ch || dead) return;
-          if (st === "SUBSCRIBED") { ok = true; tries = 0; if (B._lsSt) B._lsSt(true); return; }
-          if (st !== "CHANNEL_ERROR" && st !== "TIMED_OUT" && st !== "CLOSED") return;
-          if (B._lsSt) B._lsSt(false);
-          B._lswch = null; try { sb.removeChannel(ch); } catch (e) {}
-          // 不放棄重連：冷啟動/憑證刷新時前幾次可能失敗，以前試 3 次就停，
-          // 之後整場都看不到其他玩家。退避重試到連上為止（最多 30 秒一次）。
-          tries++;
-          setTimeout(go, Math.min(30000, 2000 * Math.pow(2, Math.min(tries, 4))));
-        });
-        B._lswch = ch;
+        if (!alive() || connecting) return;
+        if (B._lswch && B._lswOk) { if (B._lsSt) B._lsSt(true); return; }
+        // 正在加入中（20 秒內）不要拆掉重來，避免 watchdog 一直 churn
+        if (B._lswch && Date.now() - (B._lswAt || 0) < 20000) return;
+        connecting = true;
+        try {
+          if (B._lswch) { const old = B._lswch; B._lswch = null; B._lswOk = false;
+            try { await sb.removeChannel(old); } catch (e) {} }
+          // 上一個 mount/sleep 移除中的同名頻道也要等它完全離開，
+          // 不然 sb.channel 會把那條正在關閉的舊頻道回傳給我們，
+          // 新訂閱立刻被 CLOSED、整場收不到其他玩家座標。
+          if (B._lswRemoving) { try { await B._lswRemoving; } catch (e) {} B._lswRemoving = null; }
+          if (!alive()) return;
+          try { const { data } = await sb.auth.getSession(); if (data && data.session) sb.realtime.setAuth(data.session.access_token); } catch (e) {}
+          if (!alive()) return;
+          const ch = sb.channel("loststorm-world", { config: { private: true } });
+          B._lswch = ch; B._lswOk = false; B._lswAt = Date.now();
+          ch.on("broadcast", { event: "g" }, m => { if (m && m.payload && alive() && B._lsH) B._lsH(m.payload); });
+          ch.subscribe(st => {
+            if (!alive() || B._lswch !== ch) return;
+            if (st === "SUBSCRIBED") { tries = 0; B._lswOk = true; if (B._lsSt) B._lsSt(true); return; }
+            if (st !== "CHANNEL_ERROR" && st !== "TIMED_OUT" && st !== "CLOSED") return;
+            B._lswOk = false; if (B._lsSt) B._lsSt(false);
+            // 不放棄重連：冷啟動/憑證刷新/背景回來前幾次可能失敗，
+            // 退避重試到連上為止（最多 30 秒一次）；重試前先等舊頻道
+            // 完全移除，避免同名頻道被 sb.channel 回傳舊的那條。
+            tries++;
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(async () => { timer = null;
+              if (!alive()) return;
+              if (B._lswch === ch) { B._lswch = null; B._lswOk = false;
+                try { await sb.removeChannel(ch); } catch (e) {} }
+              go();
+            }, Math.min(30000, 2000 * Math.pow(2, Math.min(tries, 4))));
+          });
+        } finally { connecting = false; }
       };
       B._lsGo = go;
+      B._lsKick = () => { if (alive() && !B._lswOk) go(); };
       go();
-      return () => { dead = true; B._lsH = null; B._lsSt = null; B._lsGo = null;
-        if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} } };
+      return () => { if (!alive()) return; B._lsGen++;
+        if (timer) { clearTimeout(timer); timer = null; }
+        B._lsH = null; B._lsSt = null; B._lsGo = null; B._lsKick = null; B._lswOk = false;
+        if (B._lswch) { const c = B._lswch; B._lswch = null;
+          try { B._lswRemoving = sb.removeChannel(c); } catch (e) {} } };
     };
     B.lsWorldSend = (payload) => { try { if (B._lswch) B._lswch.send({ type: "broadcast", event: "g", payload }); } catch (e) {} };
     // 喵喵暗黑錄信箱帳號（更新 198）：獨立 Supabase Auth 帳號，跟小窩登入分開存
@@ -879,10 +908,10 @@
       B._gen = (B._gen || 0) + 1; clearTimeout(B._rtRetry);
       if (B._ch) { const c = B._ch; B._ch = null; try { sb.removeChannel(c); } catch (e) {} }
       if (B._lch && B._lch !== 1) { const c = B._lch; B._lch = null; try { sb.removeChannel(c); } catch (e) {} }
-      if (B._lswch) { const c = B._lswch; B._lswch = null; try { sb.removeChannel(c); } catch (e) {} }
+      if (B._lswch) { const c = B._lswch; B._lswch = null; B._lswOk = false; try { B._lswRemoving = sb.removeChannel(c); } catch (e) {} }
       B._slept = true;
     };
-    B.wake = () => { if (!B._slept) return false; B._slept = false; if (B.coupleId) B.connect(); if (B._lobH && !B._lch) B.lobbyConnect(B._lobH); if (B._lsH && !B._lswch && B._lsGo) B._lsGo(); return true; };
+    B.wake = () => { if (!B._slept) return false; B._slept = false; if (B.coupleId) B.connect(); if (B._lobH && !B._lch) B.lobbyConnect(B._lobH); if (B._lsH && B._lsKick) B._lsKick(); else if (B._lsH && !B._lswch && B._lsGo) B._lsGo(); return true; };
     // 登入憑證更新時，即時頻道也要換新的（不然大約一小時後私人頻道會被斷掉）
     try { sb.auth.onAuthStateChange((ev, session) => { if (session) saveRt(session); if (session && (ev === "TOKEN_REFRESHED" || ev === "SIGNED_IN")) { try { sb.realtime.setAuth(session.access_token); } catch (e) {} } }); } catch (e) {}
     return B;
@@ -903,7 +932,7 @@
     B.bcast = (payload) => { call("bc", { cid: B.coupleId, uid: B.uid, payload }); };
     B.lobbyConnect = (h) => { window.__lobby = h; };
     B.lsWorldConnect = (h) => { window.__lsworld = h; return () => { window.__lsworld = null; }; };
-    B.lsWorldSend = () => {};
+    B.lsWorldSend = () => {}; B._lsKick = () => {};
     B.lsLadderUp = async () => {};
     B.lsLadderTop = async () => [];
     B.lsLadderMine = async () => null;

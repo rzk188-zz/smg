@@ -1765,8 +1765,8 @@
           if(now-remote[id].at>60000){ delete remote[id]; // 背景分頁 pose/rAF 被節流，60 秒沒訊息才算離開（bye 會即時移除）
             if(window.__lsB)window.__lsB.handle({type:'left',id:id}); }
           // 同區重生/傳送時原作會 clear residents，橋接以為還顯示著就永遠
-          // 不再 joined；每 6 秒強制重 joined 一次自我修復（已顯示者無副作用）
-          else applyRemote(id,now-(remote[id].joinedAt||0)>6000);
+          // 不再 joined；每 3 秒強制重 joined 一次自我修復（已顯示者無副作用）
+          else applyRemote(id,now-(remote[id].joinedAt||0)>3000);
         }
       },2000);
     })();
@@ -2035,6 +2035,11 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("l=Array.from({length:Math.min(72,Math.max(e.player.inventorySize,Math.ceil((t?.inventory.length||0)/6)*6))},(e,n)=>t?.inventory[n]??null)")
   .split("for(let r=0;r<t.api.world.content.player.inventorySize;r+=1)")
     .join("for(let r=0;r<72;r+=1)")
+  // 看不到其他玩家再修（2026-12-18）：residents 遠端玩家模型載入
+  // 一次失敗（網路抖動/素材慢）就被原作記進失敗清單 c，之後永遠
+  // 不再重試、那位玩家整場隱形。改失敗後等 5 秒再放行重試。
+  .split("catch{c.add(n.key)}s.delete(n.key)")
+    .join("catch{await new Promise(r=>setTimeout(r,5000))}s.delete(n.key)")
   // 拾取更好裝備提示（2026-12-18）：露出原作 equip Wh、部位 Bc、物品名
   // Wc、未鑑定 Cc、屬性計算 ap 給橋接比強弱與一鍵更換，規則照原作。
   .split("function Wh(e,t){").join("window.__lsEquip=Wh;function Wh(e,t){")
