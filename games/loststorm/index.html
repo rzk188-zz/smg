@@ -2278,7 +2278,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         bottom: calc(34px + env(safe-area-inset-bottom)) !important;
         transform: translateX(-50%) !important; max-width: 72vw; height: auto;
         padding: 3px 10px; border-radius: 999px; background: rgba(5,7,11,.55);
-        font-size: 11px; line-height: 16px; text-align: center; }
+        font-size: 11px; line-height: 16px; text-align: center; pointer-events: none !important; }
       body.touch .hud-fps.shown { transform: translateX(-50%) !important; }
       body.touch .hud-fps-rate { display: block; overflow: hidden; text-overflow: ellipsis; }
       body.touch .hud-fps-tier, body.touch .hud-fps-dps, body.touch .hud-fps-input { display: none !important; }
@@ -2687,8 +2687,13 @@ function setFakeLand(on){
   function endPointer(id,type,gx,gy){
     var rec=pointers.get(id); if(!rec)return false;
     pointers.delete(id);
-    if(rec.touchId!==null&&touches.has(rec.touchId)&&touches.get(rec.touchId).pointerId===id)
-      touches.get(rec.touchId).pointerId=null;touches.get(rec.touchId).hadPointer=true;
+    // 失靈真因（2026-12-18）：舊寫法第二句在 if 外，touchId 為 null
+    // （pointerdown 先於 touchstart、綁定失敗或 touch 已被清）時
+    // touches.get(null) 是 undefined、.hadPointer 直接丟 TypeError，
+    // endPointer 中斷、放開事件永遠沒轉發給 .tc，原作觸控表留死
+    // pointer，之後搖桿/技能/視角全部失靈。改完整守衛。
+    var _t=rec.touchId!==null?touches.get(rec.touchId):null;
+    if(_t){if(_t.pointerId===id)_t.pointerId=null;_t.hadPointer=true;}
     if(rec.originTc)dispatchTc(type||'pointercancel',id,
       gx===undefined?rec.x:gx,gy===undefined?rec.y:gy);
     if(pointers.size===0)clearVisuals();
@@ -2705,10 +2710,21 @@ function setFakeLand(on){
   }
   document.addEventListener('pointerdown',function(e){
     if(e.pointerType==='mouse'||e.__lsFwd)return;
+    var inTc=!!(e.target&&e.target.closest&&e.target.closest('.tc'));
     var rec={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY,
-      at:Date.now(),last:Date.now(),touchId:null,
-      originTc:!!(e.target&&e.target.closest&&e.target.closest('.tc'))};
+      at:Date.now(),last:Date.now(),touchId:null,originTc:inTc};
     pointers.set(e.pointerId,rec); bindTouch(rec);
+    // 起點落在非互動覆蓋層（幀率膠囊、名字牌、HUD 標籤）時原作 .tc
+    // 收不到 pointerdown，該指整段操控失靈；遊戲進行中且目標不是
+    // 按鈕/面板/輸入等互動元素，就轉發一份 down 給 .tc，之後 move/up
+    // 照 originTc 轉發。互動元素不轉發，避免按選單同時移動/攻擊。
+    if(!inTc&&document.body.classList.contains('playing')&&
+       !(e.target&&e.target.closest&&e.target.closest(
+         'button,input,textarea,select,a[href],[role=button],[role=slider],'+
+         '.hud-panel,.pause,.emote-bar,#ls-social-panel,#ls-invite-panel,#ls-fs,.title-card,.lobby-screen'))){
+      rec.originTc=true;
+      dispatchTc('pointerdown',e.pointerId,e.clientX,e.clientY);
+    }
   },true);
   document.addEventListener('pointermove',function(e){
     if(e.pointerType==='mouse'||e.__lsFwd)return;
@@ -2788,6 +2804,12 @@ function setFakeLand(on){
     pointers.forEach(function(rec,id){
       if(rec.type==='touch'&&now-rec.last>400)dead.push(id);});
     dead.forEach(function(id){endPointer(id,'pointercancel');});
+    // 自癒：沒有任何手指、追蹤表也空，但搖桿/按鍵還亮著＝原作觸控表
+    // 有殘留（任何路徑漏掉放開都算），派 blur 讓原作 pe() 全清。
+    if(pointers.size===0&&document.querySelector('.tc-stick.on,.tc-btn.down,.tc-btn.held')){
+      try{window.dispatchEvent(new Event('blur'));}catch(e){}
+      clearVisuals();
+    }
   },700);
   // 定向取消指定 pointer：只清轉向前那批已死的觸控，不誤殺轉向後新按的搖桿/技能
   window.__lsCancelPointers=function(ids){
