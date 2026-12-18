@@ -498,6 +498,47 @@
         }catch(e){}
       }
       window.__lsToast=lsToast;
+      // 自己頭上名字＋稱號（2026-12-18 使用者要求）：原作只給遠端玩家
+      // resident 名字標籤，自己看不到自己的。橋接自己畫一個 DOM 標籤，
+      // 每幀用鏡頭 project 投影到角色頭上（高度同原作 tagHeight 2.55，
+      // 騎乘再抬高）；名字讀 hero-name、稱號讀 meow-ls-title-id 即時反映
+      // 裝備/卸下。只在世界內顯示，大廳/標題不顯示。
+      var LS_TITLES={"lv10": "🌱 初出茅廬", "lv25": "🌩️ 風暴行者", "lv40": "🏹 暗黑獵手", "lv60": "🌌 深淵挑戰者", "lv80": "👑 傳奇英雄", "kill100": "⚔️ 百人斬", "kill1000": "🗡️ 千人斬", "kill5000": "🔥 萬夫莫敵", "kill20000": "💀 屠戮之王", "boss1": "🎯 首領殺手", "boss10": "🏆 首領剋星", "boss50": "👹 首領夢魘", "quest5": "🤝 助人為樂", "quest20": "📜 任務大師", "gold1w": "💰 小富翁", "gold10w": "💎 富甲一方", "gold100w": "🏦 金庫之王", "hit1k": "💥 一擊千鈞", "hit1w": "☄️ 破萬一擊", "hit10w": "🌋 毀天滅地", "dps500": "✨ 鋒芒畢露", "dps2000": "🚀 輸出狂人", "play1h": "🐾 初來乍到", "play10h": "🌙 暗黑常客", "play50h": "⏳ 風暴老手", "death10": "🪳 不死小強", "death50": "🔁 越挫越勇", "friend1": "👋 結交新友", "friend5": "🎉 朋友滿天下"};
+      var selfTagEl=null,selfTagText='';
+      (function selfTagLoop(){
+        requestAnimationFrame(selfTagLoop);
+        try{
+          var view=window.__lsPlayerView,ctl=window.__lsCamCtl;
+          var rig=view&&view.rig,root=rig&&rig.root;
+          if(!curZone||!root||!ctl||!root.visible){
+            if(selfTagEl)selfTagEl.style.display='none'; return; }
+          var host=lsHost(); if(!host)return;
+          if(!selfTagEl){ selfTagEl=document.createElement('div');
+            selfTagEl.style.cssText='position:absolute;left:0;top:0;z-index:6;'+
+              'pointer-events:none;white-space:nowrap;text-align:center;'+
+              'font-size:13px;font-weight:700;color:#fff;'+
+              'text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);will-change:transform';
+            host.appendChild(selfTagEl); }
+          if(selfTagEl.parentNode!==host)host.appendChild(selfTagEl);
+          var name=''; try{ name=String(localStorage.getItem('lost-storm.hero-name')||'').trim(); }catch(e){}
+          var tid=''; try{ tid=localStorage.getItem('meow-ls-title-id')||''; }catch(e){}
+          var title=LS_TITLES[tid]||'';
+          var text=(title?'\u300c'+title+'\u300d ':'')+name;
+          if(text!==selfTagText){ selfTagText=text;
+            selfTagEl.innerHTML='';
+            if(title){ var ts=document.createElement('span');
+              ts.style.color='#f3d9a4'; ts.textContent='\u300c'+title+'\u300d ';
+              selfTagEl.appendChild(ts); }
+            selfTagEl.appendChild(document.createTextNode(name)); }
+          if(!name){ selfTagEl.style.display='none'; return; }
+          var pos=root.position,out={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
+          var seen=ctl.project(pos.x,pos.y+2.55+(window.__lsMount?0.85:0),pos.z,out);
+          if(!seen){ selfTagEl.style.display='none'; return; }
+          selfTagEl.style.display='block';
+          selfTagEl.style.transform='translate('+out.x.toFixed(1)+'px,'+
+            out.y.toFixed(1)+'px) translate(-50%,-100%)';
+        }catch(e){}
+      })();
       function lsVignette(on){
         if(on===vigOn&&vigEl&&vigEl.parentNode)return;
         try{
@@ -1693,7 +1734,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`").join("{id:`grindstone_token`,name:`Grindstone Token`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:1,visual:null,wear:[`tidestone_charm`],wearByRig:{hero_mage:[`mage_tidestone_charm`]},implicit:[{stat:`maxLife`,op:`add`,value:10},{stat:`attackSpeed`,op:`add`,value:.03}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`millwheel`,text:`Spinning reaches 15% wider, and every enemy a spin strikes heals you for 2 Life.`,skillMods:[{group:`spin`,field:`areaPercent`,value:.15},{group:`spin`,field:`lifeOnHit`,value:2}]}},{id:`quietshot`,name:`Quietshot`,slot:`weapon`,material:null,weaponKind:`crossbow`")
   .split("{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`").join("{id:`hushfoot_boots`,name:`Hushfoot Boots`,slot:`feet`,material:`leather`,icon:`boots`,dropWeight:1,minLevel:6,visual:null,wear:[`leather_boots`],wearByRig:{hero_mage:[`mage_stormrunner_boots`]},implicit:[{stat:`armour`,op:`add`,value:10},{stat:`critChance`,op:`add`,value:.02}],ground:{model:`worn`,scale:1.3,pitch:0,roll:0,yawJitter:180},power:{family:`quietshot`,text:`Quarrels pass through one more enemy, and for 2 s after a Dodge Roll you move 20% faster.`,skillMods:[{skill:`quarrel`,field:`pierce`,value:1}],triggers:[{on:`use`,skill:{group:`roll`},effect:{type:`buff`,stat:`moveSpeed`,op:`percent`,value:.2,duration:2,stacks:1}}]}},{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`")
   .split("{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`").join("{id:`faultline_idol`,name:`Faultline Idol`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:6,visual:null,wear:[`storm_idol`],wearByRig:{hero_mage:[`mage_storm_idol`]},implicit:[{stat:`maxLife`,op:`add`,value:14},{stat:`armour`,op:`add`,value:8}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`groundbreaker`,text:`Thunderclap hits 25% harder and staggers what it strikes for 50% longer.`,skillMods:[{skill:`thunderclap`,field:`damagePercent`,value:.25},{skill:`thunderclap`,field:`staggerPercent`,value:.5}]}},{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`")
-  .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1019")
+  .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1020")
   .split("function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}").join("function lsSkinMats(e){let t=e.skeleton;return t?t.bones.map((e,n)=>new sn().multiplyMatrices(e.matrixWorld,t.boneInverses[n])):null}function lsSkinY(e,t,n){let r=e.geometry,i=new I().fromBufferAttribute(r.attributes.position,t),a=r.morphAttributes.position,o=r.morphTargetsRelative,l=e.morphTargetInfluences;if(a&&l){ci.set(0,0,0);for(let e=0,n=a.length;e<n;e++){let n=l[e],r=a[e];n!==0&&(si.fromBufferAttribute(r,t),o?ci.addScaledVector(si,n):ci.addScaledVector(si.sub(i),n))}i.add(ci)}if(!n)return i.applyMatrix4(e.matrixWorld).y;pi.set(i.x,i.y,i.z,1).applyMatrix4(e.bindMatrix);mi.fromBufferAttribute(r.attributes.skinIndex,t);hi.fromBufferAttribute(r.attributes.skinWeight,t);let s=new I(0,0,0);for(let e=0;e<4;e++){let t=hi.getComponent(e);t!==0&&s.addScaledVector(Oee.copy(pi).applyMatrix4(n[mi.getComponent(e)]),t)}return s.applyMatrix4(e.bindMatrixInverse).applyMatrix4(e.matrixWorld).y}function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}")
   .split("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t)for(let t of r){let r=sAt(e,t);r<n&&(n=r)}return n}").join("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t){let t=lsSkinMats(e);for(let i of r){let r=lsSkinY(e,i,t);r<n&&(n=r)}}return n}")
   .split("for(let{mesh:e,heights:t}of r){let r=[],s=[];for(let a=0;a<t.length;a+=1){if((t[a]??1/0)>i+n)continue;let c=sAt(e,a);").join("for(let{mesh:e,heights:t}of r){let r=[],s=[],m=lsSkinMats(e);for(let a=0;a<t.length;a+=1){if((t[a]??1/0)>i+n)continue;let c=lsSkinY(e,a,m);")
@@ -1718,6 +1759,15 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 每事件最多約 ±29% 距離變化，正常雙指滑動不受影響。
   .split("function wFe(e,t,n){return e<=0||t<=0||n<=0?0:(e/t-1)/n}")
     .join("function wFe(e,t,n){return e<=0||t<=0||n<=0?0:Math.max(-180,Math.min(180,(e/t-1)/n))}")
+  // 放大玩家置中（2026-12-18）：lookHeight 固定 -1.2，預設距離 20 時
+  // 玩家在畫面上方約一成（看前方），但 pinch 放大到 12 時同一偏移佔
+  // 畫面比例變大、玩家被推到上方邊緣不在中間。放大時視線高度往玩家
+  // 身體中心（+0.9）收，越放大越置中；預設/縮小距離維持原構圖。
+  .split("r=zt.lerp(tA.lookHeight,tA.vistaHeight,t);if(v===null)return S(tA.yawDegrees,n),y=r,b=0,x=0,p;")
+    .join("r=zt.lerp(tA.lookHeight,tA.vistaHeight,t);if(v===null){if(p<tA.distance)r=zt.lerp(.9,r,zt.smoothstep(p,tA.minDistance,tA.distance));return S(tA.yawDegrees,n),y=r,b=0,x=0,p;}")
+  // 自己名字稱號（2026-12-18）：露出鏡頭控制（project 投影）給橋接，
+  // 自己頭上名字/稱號標籤跟著角色位置走。
+  .split("let D=tFe(E.camera,dU(e))").join("let D=window.__lsCamCtl=tFe(E.camera,dU(e))")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
