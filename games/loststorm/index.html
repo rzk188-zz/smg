@@ -166,7 +166,7 @@
     // clip 以 base64 文字檔自架（推送管線只收 UTF-8），fetch 攔截後解碼成 mp3 交給遊戲。
     (function(){
       var origFetch=window.fetch.bind(window);
-      var cache={};
+      var cache={},cacheBytes=0; window.__lsSfxCap=12*1048576; // 效能包 v1125：橋接音效快取位元組上限 12MB（原 96 檔約 26MB）
       // 天梯在線綠點（2026-12-18）：原作 dot.on = row.online，之前寫死 false
       // 所以只有自己那列亮。父層每秒推送在線角色名（presence 心跳＋pose），
       // 這裡存起來，天梯/資料面板組列時照名單給 online:true。
@@ -375,17 +375,26 @@
         var m=url.match(/\/games\/loststorm\/sounds\/cc0\/([a-z0-9_]+)\.mp3/);
         if(!m)return origFetch(input,init);
         var name=m[1];
-        if(!cache[name]){
-          // 快取 32→96：超過 32 種音效就互相踢出，之後再播要重新抓檔＋
-          // 同步 atob 解碼，戰鬥中突然頓一下；每檔最大約 385KB，96 檔
-          // 上限約 30MB 以內，換不頓值得。
-          var cks=Object.keys(cache); if(cks.length>=96)delete cache[cks[0]];
-          cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=1121')
+        var ent=cache[name];
+        if(!ent){
+          // 效能包 v1125：LRU 位元組上限（__lsSfxCap 12MB）取代 96 檔
+          // 計數上限；存 Blob，每次播放 new Response(blob) 不再 slice
+          // 複製整檔（原每播複製最多約 288KB，戰鬥連播製造 GC）。
+          ent=cache[name]={at:Date.now(),bytes:0,p:null};
+          ent.p=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=1121')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
-            .then(decode);
+            .then(decode)
+            .then(function(buf){ ent.bytes=buf.byteLength; cacheBytes+=ent.bytes;
+              var keys=Object.keys(cache).sort(function(a,b){return cache[a].at-cache[b].at;});
+              for(var i=0;i<keys.length&&cacheBytes>window.__lsSfxCap;i++){
+                if(keys[i]===name)continue;
+                cacheBytes-=cache[keys[i]].bytes; delete cache[keys[i]]; }
+              return new Blob([buf],{type:'audio/mpeg'}); });
+          ent.p.catch(function(){ if(cache[name]===ent){cacheBytes-=ent.bytes; delete cache[name];} });
         }
-        return cache[name].then(function(buf){
-          return new Response(buf.slice(0),{status:200,headers:{'Content-Type':'audio/mpeg'}});
+        ent.at=Date.now();
+        return ent.p.then(function(blob){
+          return new Response(blob,{status:200,headers:{'Content-Type':'audio/mpeg'}});
         });
       };
     })();
@@ -517,7 +526,7 @@
       // 騎乘再抬高）；名字讀 hero-name、稱號讀 meow-ls-title-id 即時反映
       // 裝備/卸下。只在世界內顯示，大廳/標題不顯示。
       var LS_TITLES={"lv10": ["初出茅廬", "#8fe388"], "lv25": ["風暴行者", "#7fd4ff"], "lv40": ["暗黑獵手", "#c39bff"], "lv60": ["深淵挑戰者", "#8f9bff"], "lv80": ["傳奇英雄", "#ffd34d"], "kill100": ["百人斬", "#ffb27f"], "kill1000": ["千人斬", "#ff9d7f"], "kill5000": ["萬夫莫敵", "#ff7f5c"], "kill20000": ["屠戮之王", "#ff5c7a"], "boss1": ["首領殺手", "#ffe27f"], "boss10": ["首領剋星", "#ffd34d"], "boss50": ["首領夢魘", "#ff8fb3"], "quest5": ["助人為樂", "#9fe8c1"], "quest20": ["任務大師", "#d8c49a"], "gold1w": ["小富翁", "#ffe98a"], "gold10w": ["富甲一方", "#8fe8ff"], "gold100w": ["金庫之王", "#f3d9a4"], "hit1k": ["一擊千鈞", "#ffb35c"], "hit1w": ["破萬一擊", "#c9a7ff"], "hit10w": ["毀天滅地", "#ff6b4a"], "dps500": ["鋒芒畢露", "#fff3a6"], "dps2000": ["輸出狂人", "#7ff0d4"], "play1h": ["初來乍到", "#ffc7dd"], "play10h": ["暗黑常客", "#aebfff"], "play50h": ["風暴老手", "#d9b38c"], "death10": ["不死小強", "#b8e986"], "death50": ["越挫越勇", "#7fd4c1"], "friend1": ["結交新友", "#a6e8ff"], "friend5": ["朋友滿天下", "#ff9de2"]};
-      var selfTagEl=null,selfTagText='',selfTagName='',selfTagTitle='',selfTagReadAt=0,selfTagX=-9999,selfTagY=-9999;
+      var selfTagEl=null,selfTagText='',selfTagName='',selfTagTitle='',selfTagReadAt=0,selfTagX=-9999,selfTagY=-9999,selfTagOut={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
       (function selfTagLoop(){
         requestAnimationFrame(selfTagLoop);
         try{
@@ -557,7 +566,7 @@
             ns.textContent=name;
             selfTagEl.appendChild(ns); }
           if(!name){ selfTagEl.style.display='none'; return; }
-          var pos=root.position,out={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
+          var pos=root.position,out=selfTagOut;
           var seen=ctl.project(pos.x,pos.y+2.55+(window.__lsMount?0.85:0),pos.z,out);
           if(!seen){ selfTagEl.style.display='none'; return; }
           selfTagEl.style.display='block';
@@ -569,7 +578,7 @@
       })();
       // 其他玩家頭上稱號（顏色字、不用符號）：原作 resident 標籤只顯示名字，
       // 稱號另外畫一行在名字上方，跟著對方座標走；沒稱號/離線/不在世界就隱藏。
-      var remoteTagEls={},remoteTagAt=0;
+      var remoteTagEls={},remoteTagAt=0,remoteTagOut={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
       (function remoteTagLoop(){
         requestAnimationFrame(remoteTagLoop);
         var now=performance.now(); if(now-remoteTagAt<100)return; remoteTagAt=now;
@@ -589,7 +598,7 @@
             if(el.textContent!==td[0]){ el.textContent=td[0];
               el.style.color=td[1];
               el.style.textShadow='0 1px 3px #000,0 0 8px '+td[1]+'88'; }
-            var out={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
+            var out=remoteTagOut;
             var vis=ctl.project(r.x||0,2.95+(r.mount?0.85:0),r.z||0,out);
             el.style.display=vis?'block':'none';
             if(vis)el.style.transform='translate('+out.x.toFixed(1)+'px,'+
@@ -1889,8 +1898,8 @@
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
-await import('./act4-data.js?v=1124');
-await import('./sync13-data.js?v=1124');
+await import('./act4-data.js?v=1125');
+await import('./sync13-data.js?v=1125');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
@@ -2075,7 +2084,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 縮到 10m/18m；動畫速度不變只是更新率降），次要動作/裝備物理
   // 遠處跳過，投射陰影遠處關閉。玩家與近處怪物完全不動。
   .split("Re(E);let M=")
-    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip||0)+1;if(e.__lsAnimSkip<(_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
+    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?10:8):_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
     .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
@@ -2118,7 +2127,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
   // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
   // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
-  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:null,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!1,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:null,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
   // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
   // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
@@ -2151,8 +2160,54 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 區域資料快取 6 區→2 區、地表陣列貼圖 anisotropy 8→4。
   .split('function fq(e,t,n=rq,r,i=`foreground`){return dq.add(t),uq(e,t,n,r,i)}')
     .join('function fq(e,t,n=rq,r,i=`foreground`){return uq(e,t,n,r,i)}')
-  .split('var kse={most:6,numberBytes:8}').join('var kse={most:2,numberBytes:8}')
+  .split('var kse={most:6,numberBytes:8}').join('var kse={most:3,numberBytes:8}')
   .split('b4={size:1024,smallSize:512,anisotropy:8}').join('b4={size:1024,smallSize:512,anisotropy:4}')
+  // ── 大效能包 v1125（2026-12-19，使用者同意直接做）──
+  // 1 分區串流：只保留當前＋相鄰區（TYt 原本只留當前區、相鄰區模型/
+  // 地表全釋放，跨區要重載重解析；Lqt 原本 releaseOtherZones 時保留集
+  // 為空、區資料快取全清）。改保留當前＋相鄰（出口/閃現/回程區），
+  // 超出相鄰才釋放；相鄰區預載走背景車道（原 foreground 搶主載入），
+  // 背景並行 4→2 不跟戰鬥搶 CPU。桌機 preloadNearZones 已在上方開啟。
+  .split("function TYt(e,t){PEt(new Set([...Pqt(e,t),...Fqt(e)]));let n=c9(e,t);for(let r of e.zones.values())if(r.id!==t.id)for(let t of c9(e,r))n.has(t)||F9e(t)}")
+    .join("function TYt(e,t){let lsKeepZones=[t,...Iqt(e,t,null)],lsSurf=new Set(Fqt(e)),lsMod=new Set;for(let z of lsKeepZones){for(let x of Pqt(e,z))lsSurf.add(x);for(let x of c9(e,z))lsMod.add(x)}PEt(lsSurf);for(let r of e.zones.values())if(!lsKeepZones.includes(r))for(let x of c9(e,r))lsMod.has(x)||F9e(x)}")
+  .split("function Lqt(e,t,n,r){return new Set(n?[]:[t,...Iqt(e,t,r)])}")
+    .join("function Lqt(e,t,n,r){let lsKeepAdj=[t,...Iqt(e,t,r)];return new Set(lsKeepAdj)}")
+  .split("async function wYt(e,t,n){let r=new Set,i=new Set;for(let e of n){for(let n of c9(t,e))r.add(n);for(let n of Pqt(t,e))i.add(n)}await Promise.allSettled([MEt(t,i),...[...r].map(t=>uq(e,t))])}")
+    .join("async function wYt(e,t,n){let lsPreloadBg=1,r=new Set,i=new Set;for(let e of n){for(let n of c9(t,e))r.add(n);for(let n of Pqt(t,e))i.add(n)}await Promise.allSettled([MEt(t,i),...[...r].map(t=>uq(e,t,void 0,void 0,`background`))])}")
+  .split("var B7e={backgroundAtOnce:4}").join("var B7e={backgroundAtOnce:2}")
+  // 2 貼圖分級（KTX2 不可行：bundle 無 KTX2Loader 實例、遠端 GLB 貼圖
+  // 非 KTX2，無法在 loader 端轉碼）：color/emissive 維持上限 1024，
+  // normal/roughness/metalness/ao/alpha 半尺寸（512），顯存約降 4 成，
+  // 顏色貼圖不降、畫面不明顯變差。mipmap 維持原作開啟。
+  .split("function TK(e,t){let n=new Set;e.traverse(e=>{if(!(e instanceof di))return;let r=e.material,i=Array.isArray(r)?r:[r];for(let e of i)if(typeof e==`object`&&e)for(let r of I7e(e))n.has(r)||(n.add(r),CK(r,t))})}")
+    .join("function lsTexGrade(k,t){return k===`map`||k===`emissiveMap`?t:Math.max(256,t>>1)}function TK(e,t){let n=new Set;e.traverse(e=>{if(!(e instanceof di))return;let r=e.material;for(let m of Array.isArray(r)?r:[r])if(m&&typeof m==`object`)for(let k of wK){let x=Reflect.get(m,k);F7e(x)&&!n.has(x)&&(n.add(x),CK(x,lsTexGrade(k,t)))}})}")
+  // 3 繪製合併：場景 prop/岩石/小生物原作已 instancing（骨骼怪物無法
+  // instancing，不硬做）；靜態 instanced 物件凍結 matrixAutoUpdate，
+  // 每幀不再重算世界矩陣（instanceMatrix 獨立更新，浮動/搖晃不受影響）。
+  // 陰影圖改隔幀更新（60fps 下 30Hz，影子慢 1 幀看不出來），陰影
+  // draw call 平均減半；首幀必更新避免無影子圖。
+  .split("let O=new Oi(D,_,i.length);if(i.forEach((e,t)=>{O.setMatrixAt(t,new sn().multiplyMatrices(e.matrix,n.matrixWorld))}),O.instanceMatrix.needsUpdate=!0,O.castShadow=e.castShadow,O.receiveShadow=!0,O.computeBoundingSphere()")
+    .join("let O=new Oi(D,_,i.length);O.matrixAutoUpdate=!1,O.updateMatrix(),window.__lsFreezeStatic=(window.__lsFreezeStatic||0)+1;if(i.forEach((e,t)=>{O.setMatrixAt(t,new sn().multiplyMatrices(e.matrix,n.matrixWorld))}),O.instanceMatrix.needsUpdate=!0,O.castShadow=e.castShadow,O.receiveShadow=!0,O.computeBoundingSphere()")
+  .split("function vWt(e,t,n,r,i){let a=new Oi(n,r,t.length),o=i?null:UJ(),s=o===null?null:new Oi(o.geometry,o.material,t.length);s!==null&&(s.renderOrder=1);")
+    .join("function vWt(e,t,n,r,i){let a=new Oi(n,r,t.length),o=i?null:UJ(),s=o===null?null:new Oi(o.geometry,o.material,t.length);a.matrixAutoUpdate=!1,a.updateMatrix(),window.__lsFreezeStatic=(window.__lsFreezeStatic||0)+1,s!==null&&(s.matrixAutoUpdate=!1,s.updateMatrix(),s.renderOrder=1);")
+  .split("let l=new Oi(s,wJt(i),o);l.instanceMatrix.setUsage(Qe),l.castShadow=!1,l.receiveShadow=!1,l.frustumCulled=!1,l.count=0,r.add(l)")
+    .join("let l=new Oi(s,wJt(i),o);l.matrixAutoUpdate=!1,l.updateMatrix(),window.__lsFreezeStatic=(window.__lsFreezeStatic||0)+1,l.instanceMatrix.setUsage(Qe),l.castShadow=!1,l.receiveShadow=!1,l.frustumCulled=!1,l.count=0,r.add(l)")
+  .split("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),P===null?r.render(s,A):P.render()")
+    .join("r.shadowMap.enabled&&(r.shadowMap.autoUpdate=!1,r.shadowMap.needsUpdate=(window.__lsShadowTick=(window.__lsShadowTick||0)+1)%2===1,i.sweep(s)),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),P===null?r.render(s,A):P.render()")
+  // 6 HUD 只在需要時更新：生命/魔力/技能/藥水維持每幀；Boss 條/XP/
+  // 光環改隔幀（30Hz）， surge/深淵/任務/提示改每 4 幀（15Hz，事件
+  // 仍即時 handle、提示事件在 se 累積不遺失）。小地圖 canvas 改每
+  // 3 幀重繪（20Hz），展開大地圖/轉場期間維持每幀。
+  .split("update(e,n){let r=t.world;ye&&be--<=0&&(be=Fbt.retryFrames,N.warm()&&(ye=!1)),de?.update(Date.now()),fe?.update(Date.now()),u.frame(performance.now(),n),s.update(r.player,e),c.update(r.player.tailwind,r.content.tailwind,e),t.auction?.watch(Date.now(),r.service?.kind===`auction`),s.setWaiting(qst(t.auction?.waitingGold()??0)),l.update(r.player),me.update(r.player),x.update(r,r.player,e),E.update(r.player,r.content),d.update(r),f.update(r),m.update(r),g.update(r),oe.update(r,se.splice(0,se.length)),y.update(r)")
+    .join("update(e,n){let r=t.world,__lsHudTick=window.__lsHudTick=(window.__lsHudTick||0)+1;ye&&be--<=0&&(be=Fbt.retryFrames,N.warm()&&(ye=!1)),de?.update(Date.now()),fe?.update(Date.now()),u.frame(performance.now(),n),s.update(r.player,e),c.update(r.player.tailwind,r.content.tailwind,e),t.auction?.watch(Date.now(),r.service?.kind===`auction`),s.setWaiting(qst(t.auction?.waitingGold()??0)),l.update(r.player),me.update(r.player),__lsHudTick%2===0&&(x.update(r,r.player,e),E.update(r.player,r.content)),__lsHudTick%4===0&&(d.update(r),f.update(r),g.update(r),oe.update(r,se.splice(0,se.length))),m.update(r),__lsHudTick%2===0&&y.update(r)")
+  .split("(b===`corner`||w>0)&&M(),(b===`overlay`||w>0)&&re(t)")
+    .join("(b===`corner`&&(w>0||(window.__lsMapTick=(window.__lsMapTick||0)+1)%3===0))&&M(),(b===`overlay`||w>0)&&re(t)")
+  // 7 音效解碼快取上限 64MB→24MB、預熱車道 4→2（橋接層另改 12MB
+  // LRU＋Blob 免複製，見上方 fetch 攔截）。串流解碼維持原作
+  // decodeAudioData＋LRU（d3e），只降上限不改路徑。
+  // cacheBytes 64MB→24MB 改在下方 soundstage join 尾端（該 patch
+  // 以 var HU={cacheBytes:67108864 為 split 目標，先改值會讓它失效）
+  .split("warmLanes:4").join("warmLanes:2")
   .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1020")
   .split("function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}").join("function lsSkinMats(e){let t=e.skeleton;return t?t.bones.map((e,n)=>new sn().multiplyMatrices(e.matrixWorld,t.boneInverses[n])):null}function lsSkinY(e,t,n){let r=e.geometry,i=new I().fromBufferAttribute(r.attributes.position,t),a=r.morphAttributes.position,o=r.morphTargetsRelative,l=e.morphTargetInfluences;if(a&&l){ci.set(0,0,0);for(let e=0,n=a.length;e<n;e++){let n=l[e],r=a[e];n!==0&&(si.fromBufferAttribute(r,t),o?ci.addScaledVector(si,n):ci.addScaledVector(si.sub(i),n))}i.add(ci)}if(!n)return i.applyMatrix4(e.matrixWorld).y;pi.set(i.x,i.y,i.z,1).applyMatrix4(e.bindMatrix);mi.fromBufferAttribute(r.attributes.skinIndex,t);hi.fromBufferAttribute(r.attributes.skinWeight,t);let s=new I(0,0,0);for(let e=0;e<4;e++){let t=hi.getComponent(e);t!==0&&s.addScaledVector(Oee.copy(pi).applyMatrix4(n[mi.getComponent(e)]),t)}return s.applyMatrix4(e.bindMatrixInverse).applyMatrix4(e.matrixWorld).y}function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}")
   .split("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t)for(let t of r){let r=sAt(e,t);r<n&&(n=r)}return n}").join("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t){let t=lsSkinMats(e);for(let i of r){let r=lsSkinY(e,i,t);r<n&&(n=r)}}return n}")
@@ -2710,7 +2765,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 早期反射（4 tap delay）、atmosphere 高通去泥加空氣感、master 後軟削峰 limiter。
   // 路由表讀 sync13-data 的 soundstage 分組，未列入走 world。音檔/manifest 不動。
   .split("var HU={cacheBytes:67108864")
-    .join("function lsSoundstage(ctx,effects,ambience,master){var COL={steel:[195,1.6,3200,1.2,.38],creature:[155,1.9,470,-1.4,.65],magic:[380,-1.6,6900,1.4,.92],weight:[88,2.6,310,-2,1],world:[300,-1,4100,.6,.3]};var filt=function(type,hz,db){var n=ctx.createBiquadFilter();n.type=type;n.frequency.value=Math.min(hz,ctx.sampleRate/2);n.gain.value=db||0;n.Q.value=.8;return n};var roomIn=filt('highpass',175),roomDamp=filt('lowpass',4200);roomIn.connect(roomDamp);[[.024,-.48,.12],[.039,.57,.1],[.071,-.31,.063],[.113,.27,.039]].forEach(function(tap){var d=ctx.createDelay(tap[0]);d.delayTime.value=tap[0];var p=ctx.createStereoPanner();p.pan.value=tap[1];var g=ctx.createGain();g.gain.value=tap[2];roomDamp.connect(d);d.connect(p);p.connect(g);g.connect(effects)});var channels={dry:effects};Object.keys(COL).forEach(function(name){var c=COL[name];var body=filt('peaking',c[0],c[1]),pres=filt('peaking',c[2],c[3]);var send=ctx.createGain();send.gain.value=c[4];body.connect(pres);pres.connect(effects);pres.connect(send);send.connect(roomIn);channels[name]=body});var routing={};try{var groups=(window.__lsSync13&&window.__lsSync13.soundstage)||{};['dry','steel','creature','magic','weight'].forEach(function(ch){(groups[ch]||[]).forEach(function(s){routing[s]=ch})})}catch(e){}var atmosphere=filt('highpass',32);atmosphere.connect(filt('peaking',285,-1.7)).connect(filt('highshelf',6700,.9)).connect(ambience);var output=ctx.createWaveShaper();var curve=new Float32Array(2049);for(var i=0;i<=2048;i++){var x=2*i/2048-1,extra=Math.abs(x)-.63;curve[i]=extra<=0?x:Math.sign(x)*(.63+.33*Math.tanh(extra/.33))}output.curve=curve;master.connect(output);output.connect(ctx.destination);return{effect:function(sound){return channels[routing[sound]||'world']},atmosphere:atmosphere,output:output}}var HU={cacheBytes:67108864")
+    .join("function lsSoundstage(ctx,effects,ambience,master){var COL={steel:[195,1.6,3200,1.2,.38],creature:[155,1.9,470,-1.4,.65],magic:[380,-1.6,6900,1.4,.92],weight:[88,2.6,310,-2,1],world:[300,-1,4100,.6,.3]};var filt=function(type,hz,db){var n=ctx.createBiquadFilter();n.type=type;n.frequency.value=Math.min(hz,ctx.sampleRate/2);n.gain.value=db||0;n.Q.value=.8;return n};var roomIn=filt('highpass',175),roomDamp=filt('lowpass',4200);roomIn.connect(roomDamp);[[.024,-.48,.12],[.039,.57,.1],[.071,-.31,.063],[.113,.27,.039]].forEach(function(tap){var d=ctx.createDelay(tap[0]);d.delayTime.value=tap[0];var p=ctx.createStereoPanner();p.pan.value=tap[1];var g=ctx.createGain();g.gain.value=tap[2];roomDamp.connect(d);d.connect(p);p.connect(g);g.connect(effects)});var channels={dry:effects};Object.keys(COL).forEach(function(name){var c=COL[name];var body=filt('peaking',c[0],c[1]),pres=filt('peaking',c[2],c[3]);var send=ctx.createGain();send.gain.value=c[4];body.connect(pres);pres.connect(effects);pres.connect(send);send.connect(roomIn);channels[name]=body});var routing={};try{var groups=(window.__lsSync13&&window.__lsSync13.soundstage)||{};['dry','steel','creature','magic','weight'].forEach(function(ch){(groups[ch]||[]).forEach(function(s){routing[s]=ch})})}catch(e){}var atmosphere=filt('highpass',32);atmosphere.connect(filt('peaking',285,-1.7)).connect(filt('highshelf',6700,.9)).connect(ambience);var output=ctx.createWaveShaper();var curve=new Float32Array(2049);for(var i=0;i<=2048;i++){var x=2*i/2048-1,extra=Math.abs(x)-.63;curve[i]=extra<=0?x:Math.sign(x)*(.63+.33*Math.tanh(extra/.33))}output.curve=curve;master.connect(output);output.connect(ctx.destination);return{effect:function(sound){return channels[routing[sound]||'world']},atmosphere:atmosphere,output:output}}var HU={cacheBytes:25165824")
   // 6836725 graph 建立改走 soundstage：master 不再直連 destination，改經 limiter 輸出。
   .split("a.connect(o),o.connect(t),t.connect(e.destination),g={context:e,master:t,effects:r,voice:i,ambience:a,muffle:o}")
     .join("a.connect(o),o.connect(t),g={context:e,master:t,effects:r,voice:i,ambience:a,muffle:o,stage:lsSoundstage(e,r,a,t)}")
