@@ -709,14 +709,14 @@ function applySettle(st, out, advanceStage){
 // 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +5%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
-const upgradeCostAt = (ilvl,rar,enh) => Math.max(10,
-  Math.round(Math.pow(ilvl,3)*0.5*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 強化大幅校準 ilvl^3：Lv149神話+0約827萬、+10累計約3.81億、+50累計約2630億、+100累計約162兆；已強化不重置
+const upgradeCostAt = (ilvl,rar,enh) => Math.max(5,
+  Math.round(Math.pow(ilvl,3)*0.25*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 2026-12-18 強化費用減半：Lv149神話+0約413萬；已強化不重置
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
-// 累計強化花費（閉式解，不用迴圈）：Σ ilvl^3*0.5*(rar+1)*(1+0.3i)*1.12^i，i=0..enh-1
+// 累計強化花費（閉式解，不用迴圈）：Σ ilvl^3*0.25*(rar+1)*(1+0.3i)*1.12^i，i=0..enh-1（費用減半後同步）
 const upgradeSpent = it => { const n=enhOf(it); if(!n) return 0; const r=1.12, rn=Math.pow(r,n);
   const s1=(rn-1)/(r-1), s2=(r - n*rn + (n-1)*rn*r)/Math.pow(1-r,2);
-  return Math.pow(it.ilvl,3)*0.5*(it.rar+1)*(s1+0.3*s2); };
-// 分解金幣大幅提高：基礎值=強化費(+0)的10%（ilvl^3*0.05*(rar+1)，Lv149神話約82.7萬、普通約16.5萬，舊版只有3,380/241）
+  return Math.pow(it.ilvl,3)*0.25*(it.rar+1)*(s1+0.3*s2); };
+// 分解金幣：基礎值維持原公式（ilvl^3*0.05*(rar+1)），不因強化減半跟著砍分解收入
 // ＋強化花費退30%（強化後分解淨虧70%強化費，不會刷錢循環）＋舊公式保底（前期不倒退）。伺服器結算同公式（update_194）。
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]
   + Math.pow(it.ilvl,3)*0.05*(it.rar+1) + upgradeSpent(it)*0.3);
