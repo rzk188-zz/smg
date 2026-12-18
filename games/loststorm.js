@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1000${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1001${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -451,10 +451,10 @@ App.registerGame({
         let mountState = lsGet("meow-ls-mount", { id:"wolf", on:false });
         if(!MOUNTS.some(m => m.id === mountState.id)) mountState = { id:"wolf", on:false };
         const sendMount = () => postFrame({ k:"mount", mount: mountState.on ? mountState.id : null });
-        // 武器外觀（2026-12-18）：不新增武器裝備、套用外觀；先用 B 星紫電焰・大劍，
-        // 社交面板「外觀」分頁更換，預設套用 B，可卸下回原本武器，不改數值。
-        const SKINS = [ { id:"skinB", icon:"🗡️", name:"星紫電焰・大劍",
-          desc:"3D 大劍模型＋紫焰纏繞、雷電弧光、星環與星塵粒子" } ];
+        // 武器外觀 A–L（2026-12-18）：不新增武器裝備、套用發光外觀，
+        // 裝備介面✨外觀／社交面板「外觀」分頁更換，預設 B，可卸下回原本，不改數值。
+        // 預覽圖照原圖放（loststorm-glow-skins.png 原檔 base64 分兩檔，不裁不改）。
+        const SKINS = [{"id": "skinA", "icon": "🗡️", "name": "A 藍紫金焰・長劍", "desc": "最接近參考圖：藍紫焰＋金星環＋電弧", "pri": "#5a6eff"}, {"id": "skinB", "icon": "🗡️", "name": "B 星紫電焰・大劍", "desc": "紫焰纏繞＋雷電弧光", "pri": "#9650ff"}, {"id": "skinC", "icon": "🗡️", "name": "C 冰藍霜焰・單手劍", "desc": "冰藍冷焰＋霜星粒子", "pri": "#46beff"}, {"id": "skinD", "icon": "🗡️", "name": "D 赤金烈焰・雙手斧", "desc": "橘紅烈焰＋金色火星", "pri": "#ff5a1e"}, {"id": "skinE", "icon": "🗡️", "name": "E 翡翠靈焰・武士刀", "desc": "青綠靈焰＋流光拖尾", "pri": "#28e6aa"}, {"id": "skinF", "icon": "🗡️", "name": "F 櫻粉幻焰・匕首", "desc": "粉紫幻焰＋花瓣星塵", "pri": "#ff6ec8"}, {"id": "skinG", "icon": "🗡️", "name": "G 幽紫冥焰・骷髏魔劍", "desc": "暗紫冥火＋幽魂光暈", "pri": "#823ce6"}, {"id": "skinH", "icon": "🗡️", "name": "H 聖金光焰・騎士劍", "desc": "金白聖焰＋光環", "pri": "#ffbe3c"}, {"id": "skinI", "icon": "🗡️", "name": "I 深藍星焰・法師長杖", "desc": "深藍星雲＋法球輝光", "pri": "#3c78ff"}, {"id": "skinJ", "icon": "🗡️", "name": "J 紫金星環・骷髏法杖", "desc": "紫金雙色＋旋轉星環", "pri": "#aa5aff"}, {"id": "skinK", "icon": "🗡️", "name": "K 青白雷焰・長矛", "desc": "青白雷光＋電弧竄動", "pri": "#5adcff"}, {"id": "skinL", "icon": "🗡️", "name": "L 血紅黑焰・骷髏戰斧", "desc": "血紅黑焰＋暗紅火星", "pri": "#e6283c"}];
         let skinState = lsGet("meow-ls-skin", { id:"skinB", on:true });
         if(!SKINS.some(x => x.id === skinState.id)) skinState = { id:"skinB", on:true };
         const sendSkin = () => postFrame({ k:"skin", skin: skinState.on ? skinState.id : null });
@@ -862,7 +862,21 @@ App.registerGame({
               <button data-act="mountPick" data-arg="${m.id}" style="${sel ? btnGold : btnSt}">
               ${sel ? (mountState.on ? "下馬" : "上馬") : "選這隻上馬"}</button></div>`; }
           return h; }
-        function renderSkin(){ let h = `<div style="color:#9aa7b8;margin-bottom:8px">
+        let skinPreviewLoading=false;
+        function loadSkinPreview(){
+          if(window.__lsSkinPreview1&&window.__lsSkinPreview2)return;
+          if(skinPreviewLoading)return; skinPreviewLoading=true;
+          let done=0;
+          [1,2].forEach(n=>{ const sc=document.createElement("script");
+            sc.src="games/loststorm/skin-preview-"+n+".js?v=1001";
+            sc.onload=sc.onerror=()=>{ if(++done===2&&socOpen&&socTab==="skin")renderPanel(); };
+            document.head.appendChild(sc); });
+        }
+        function renderSkin(){ loadSkinPreview();
+          const preview=(window.__lsSkinPreview1&&window.__lsSkinPreview2)
+            ? `<img alt="發光特效武器外觀 A–L 預覽圖" src="data:image/png;base64,${window.__lsSkinPreview1}${window.__lsSkinPreview2}" style="width:100%;height:auto;display:block;border-radius:6px;margin-bottom:10px">`
+            : `<div style="color:#9aa7b8;margin-bottom:10px">預覽圖載入中…</div>`;
+          let h = preview + `<div style="color:#9aa7b8;margin-bottom:8px">
             套用武器外觀，不新增武器裝備、不改數值，其他玩家也看得到</div>`;
           h += `<div style="${rowSt};${!skinState.on ? "background:rgba(232,184,102,.10);border-radius:4px" : ""}">
             <span style="font-size:28px">⚔️</span>
@@ -871,8 +885,8 @@ App.registerGame({
             <button data-act="skinPick" data-arg="none" style="${!skinState.on ? btnGold : btnSt}">
             ${!skinState.on ? "使用中" : "換回原本"}</button></div>`;
           for(const sk of SKINS){ const sel = skinState.on && skinState.id === sk.id;
-            h += `<div style="${rowSt};${sel ? "background:linear-gradient(90deg,rgba(109,40,217,.28),rgba(59,130,246,.14));border:1px solid rgba(167,139,250,.55);border-radius:6px" : ""}">
-              <span style="font-size:28px;filter:drop-shadow(0 0 6px rgba(167,139,250,.95))">${sk.icon}</span>
+            h += `<div style="${rowSt};${sel ? "background:linear-gradient(90deg,${sk.pri}44,transparent);border:1px solid ${sk.pri};border-radius:6px" : ""}">
+              <span style="font-size:28px;filter:drop-shadow(0 0 6px ${sk.pri})">${sk.icon}</span>
               <div style="flex:1;min-width:0"><b style="color:#e9d5ff">${sk.name}</b>${sel ? "（使用中）" : ""}
               <div style="color:#b7a8d8;font-size:12px">${sk.desc}</div></div>
               <button data-act="skinPick" data-arg="${sk.id}" style="${sel ? btnGold : btnSt}">
