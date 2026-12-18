@@ -291,7 +291,15 @@
                   moments:+ls.moments||0,quests:+ls.quests||0,found:ls.found||{}},
                 worn:Array.isArray(lk.worn)?lk.worn:[],
                 build:(lk.build&&Array.isArray(lk.build.bar))?lk.build:null,
-                appearance:lk.appearance||null}),
+                appearance:lk.appearance||null,
+                skin:(function(){ if(pname===lsMyName()){ try{
+                    var sv=localStorage.getItem('meow-ls-skin-id');
+                    return sv===null?'skinB':(/^skin[A-L]$/.test(sv)?sv:null); }catch(e){} }
+                  return /^skin[A-L]$/.test(lk.skin||'')?lk.skin:null; })(),
+                wing:(function(){ if(pname===lsMyName()){ try{
+                    var wv=localStorage.getItem('meow-ls-wing-id');
+                    return wv===null?'wingG':(wv==='wingG'?'wingG':null); }catch(e){} }
+                  return lk.wing==='wingG'?'wingG':null; })()}),
                 {status:200,headers:{'Content-Type':'application/json'}}));
             };
             var onProf=function(e){ var m=e.data;
@@ -586,6 +594,7 @@
       }
       function skinKindFor(rig,state){
         try{
+          if(rig.__lsForcedSkin!==undefined)return rig.__lsForcedSkin;
           if((window.__lsPlayerView&&window.__lsPlayerView.rig===rig)||rig===window.__lsLobbyRig)
             return window.__lsSkin||null;
           var best=null,bd=9;
@@ -699,6 +708,7 @@
       }
       function wingKindFor(rig,state){
         try{
+          if(rig.__lsForcedWing!==undefined)return rig.__lsForcedWing;
           if((window.__lsPlayerView&&window.__lsPlayerView.rig===rig)||rig===window.__lsLobbyRig)
             return window.__lsWing||null;
           var best=null,bd=9;
@@ -736,6 +746,19 @@
         }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
       }
       window.__lsWingSync=wingSync;
+      // 天梯玩家資料面板外觀（2026-12-18）：turntable rig 不是世界/大廳
+      // 角色，以前 skin/wing 同步不到，面板永遠原本武器、沒翅膀。bundle
+      // patch 在 turntable 建 rig 後呼叫這裡，依 profile 的 skin/wing 套用；
+      // rAF 迴圈續跑讓模型懶載入完成後補上、特效會動。
+      window.__lsProfileApply=function(rig,look){
+        try{
+          rig.__lsForcedSkin=(look&&SKIN_NAMES[look.skin])?look.skin:null;
+          rig.__lsForcedWing=(look&&look.wing==='wingG')?'wingG':null;
+          window.__lsProfileRig=rig;
+          var st={deadTime:0,pos:{x:0,z:0}};
+          skinSync(rig,st,0.016); wingSync(rig,st);
+        }catch(e){}
+      };
       // 大廳外觀修復（2026-12-18）：大廳角色不跑世界 view.sync，
       // skinSync 只在遊戲內被 mountSync 呼叫，大廳手上沒外觀。
       // rAF 補跑本地角色 skin+wing（冪等），大廳/標題/遊戲內都套用。
@@ -747,6 +770,8 @@
           if(rig){ skinSync(rig,st,0.016); wingSync(rig,st); }
           var lr=window.__lsLobbyRig;
           if(lr&&lr!==rig&&lr.root&&lr.root.parent){ skinSync(lr,st,0.016); wingSync(lr,st); }
+          var pr=window.__lsProfileRig;
+          if(pr&&pr.root&&pr.root.parent){ skinSync(pr,st,0.016); wingSync(pr,st); }
         }catch(e){}
       })();
 
@@ -1433,9 +1458,15 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 玩家資料照本人角色（2026-12-17）：profile 回應帶 appearance（髮型/鬍鬚），
   // qbt 原本丟掉、hxt 角色圖也沒套，面板永遠預設男子。補傳 appearance 並套進 Xl。
   .split("stats:Bbt(e,t.stats),worn:Wbt(e,t.worn),build:Kbt(e,t.build)}}")
-    .join("stats:Bbt(e,t.stats),worn:Wbt(e,t.worn),build:Kbt(e,t.build),appearance:t.appearance}}")
+    .join("stats:Bbt(e,t.stats),worn:Wbt(e,t.worn),build:Kbt(e,t.build),appearance:t.appearance,skin:t.skin,wing:t.wing}}")
   .split("let i=Zl(e,n,Xl(e,n),Ul(r));return{rig:n,look:i,key:`${n}#${i.wearables.join(`|`)}#${i.held.join(`|`)}`}")
-    .join("let i=Zl(e,n,Xl(e,n,t.appearance),Ul(r));return{rig:n,look:i,key:`${n}#${i.wearables.join(`|`)}#${i.held.join(`|`)}#${JSON.stringify(t.appearance||null)}`}")
+    .join("let i=Zl(e,n,Xl(e,n,t.appearance),Ul(r));i.skin=t.skin||null,i.wing=t.wing||null;return{rig:n,look:i,key:`${n}#${i.wearables.join(`|`)}#${i.held.join(`|`)}#${JSON.stringify(t.appearance||null)}#${t.skin||``}#${t.wing||``}`}")
+  // 天梯面板套武器外觀＋翅膀（2026-12-18）：turntable rig 建好、setGear
+  // 後（bbox 計算前）套 skin/wing，面板角色跟大廳/遊戲內同一外觀。
+  .split("l.setWear(n.wearables,n.hidden),l.setGear(n.held),l.mixer.clipAction(DVt(l)).play(),l.mixer.update(0);")
+    .join("l.setWear(n.wearables,n.hidden),l.setGear(n.held),window.__lsProfileApply&&window.__lsProfileApply(l,n),l.mixer.clipAction(DVt(l)).play(),l.mixer.update(0);")
+  .split("dispose(){m||(m=!0,u.removeFromParent(),l.dispose())}")
+    .join("dispose(){m||(m=!0,window.__lsProfileRig===l&&(window.__lsProfileRig=null),u.removeFromParent(),l.dispose())}")
   // 選單/大廳原音樂保留；遊戲內各區恢復原背景層次（loops/stingers/score
   // 全照原作），只移除藏身處火聲 ambience_hideout_fire——火聲爆裂約每
   // 1–2 秒一簇，就是那個奇怪聲音。其餘風雨/雷聲/號角等都保留。
@@ -2008,14 +2039,8 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
         try{ parent.postMessage({ls:1,k:'skinToggle'},'*'); }catch(err){}});
       invHead.appendChild(sk);
     }
-    var dock=document.querySelector('.lobby-dock');
-    if(dock&&!dock.querySelector('.ls-ladder-btn')){
-      var btn=document.createElement('button');
-      btn.type='button'; btn.className='ls-ladder-btn'; btn.textContent='🏆 天梯';
-      btn.addEventListener('mousedown',function(e){e.preventDefault();});
-      btn.addEventListener('click',function(){btn.blur();document.body.classList.toggle('ls-ladder-open');});
-      dock.appendChild(btn);
-    }
+    // 主頁下方天梯/社交按鈕移除（2026-12-18 使用者要求）：天梯面板
+    // 本來就在大廳右側，社交進遊戲後 HUD/手機圖示列還有，不再加 dock 鈕。
     var lad=document.querySelector('.lobby-ladder');
     if(lad&&!lad.querySelector('.ls-ladder-close')){
       var x=document.createElement('button');
@@ -2121,8 +2146,7 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
     return btn;
   }
   function ensure(){
-    var dock=document.querySelector('.lobby-dock');
-    if(dock&&!dock.querySelector('.ls-social-btn'))dock.appendChild(makeSocial('ls-social-btn'));
+    // 大廳 dock 社交鈕移除（2026-12-18 使用者要求），遊戲內社交保留。
     // 手機版（2026-12-18）：body.touch 的 .hud-row 被原作隱藏，選單是
     // .tc-menu 圖示列；社交👥 加進那一列，手機才按得到。全螢幕用原本浮動鈕。
     var tc=document.querySelector('.tc-menu');

@@ -146,8 +146,14 @@ App.registerGame({
           const t = sv.tally || {};
           const quests = sv.quests && typeof sv.quests === "object"
             ? Object.values(sv.quests).filter(q => q && (q.done || q.complete || q.state === "done")).length : 0;
+          // 天梯外觀同步（2026-12-18）：武器外觀/翅膀隨 look 上傳，
+          // 別人點天梯玩家資料面板照本人套用（以前只同步裝備，面板沒外觀）
+          const skinSt = (() => { try { return JSON.parse(localStorage.getItem("meow-ls-skin") || "null"); } catch(e){ return null; } })();
+          const wingSt = (() => { try { return JSON.parse(localStorage.getItem("meow-ls-wing") || "null"); } catch(e){ return null; } })();
           return { hero: sv.hero || (ci && ci.hero) || null,
             appearance: sv.appearance || null, worn,
+            skin: !skinSt ? "skinB" : (skinSt.on && /^skin[A-L]$/.test(skinSt.id || "") ? skinSt.id : null),
+            wing: !wingSt ? "wingG" : (wingSt.on && wingSt.id === "wingG" ? "wingG" : null),
             build: { bar: (Array.isArray(sv.bar) ? sv.bar : []).slice(0, 12)
                 .map(x => typeof x === "string" ? x : null),
               places: Array.isArray(sv.allocated) ? sv.allocated.length : 0,
@@ -185,7 +191,7 @@ App.registerGame({
             look.appearance ? (look.appearance.hairStyle || "") + "/" + (look.appearance.beardStyle || "") : "",
             (look.worn || []).map(w => w.slot + ":" + w.base + ":" + w.level).join(","),
             look.build ? (look.build.bar || []).join(",") + "/" + (look.build.places || 0) : "",
-            look.zone || ""].join(";") : "";
+            look.zone || "", look.skin || "", look.wing || ""].join(";") : "";
           const sig = [ci.name, lv, hr || "", st.damage, st.life, st.played_ms, st.kills, st.deaths,
             lookSig].join("|");
           if(sig === lastLadderSig) return;
@@ -349,7 +355,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1007${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1009${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -969,9 +975,9 @@ App.registerGame({
             case "skinPick": if(arg === "none") skinState = { id:skinState.id, on:false };
               else if(skinState.on && skinState.id === arg) skinState = { id:arg, on:false };
               else skinState = { id:arg, on:true };
-              lsSet("meow-ls-skin", skinState); sendSkin(); renderPanel(); break;
+              lsSet("meow-ls-skin", skinState); sendSkin(); syncLadder(collectSave()); renderPanel(); break;
             case "wingPick": wingState = { id:"wingG", on:!wingState.on };
-              lsSet("meow-ls-wing", wingState); sendWing(); renderPanel(); break;
+              lsSet("meow-ls-wing", wingState); sendWing(); syncLadder(collectSave()); renderPanel(); break;
             case "roomCreate": break; break;
             case "roomRefresh": break; scheduleRender(); break;
             case "roomJoin": return true; case "roomJoinOff": { const r = rooms.get(arg);
