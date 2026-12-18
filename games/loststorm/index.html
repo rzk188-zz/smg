@@ -476,7 +476,7 @@
         if(savedMount&&MOUNT_NAMES[savedMount])window.__lsMount=savedMount;
         else if(savedMount){ var sm=JSON.parse(savedMount);
           if(sm&&sm.on&&MOUNT_NAMES[sm.id])window.__lsMount=sm.id; } }catch(e){}
-      var toastEl=null,toastTimer=null,vigEl=null,vigOn=null,pendingGold=0;
+      var toastEl=null,toastTimer=null,vigEl=null,vigOn=null;
       function lsHost(){ return document.getElementById('app')||document.body; }
       function lsToast(text){
         try{
@@ -1328,19 +1328,47 @@
           return moved||alreadyThere;
         }catch(e){ return false; }
       };
-      function lsGrantGold(amount){
-        var n=Math.round(Number(amount));
-        if(!isFinite(n)||n===0)return false;
-        var w=window.__lsWorld;
-        if(w&&w.player&&typeof w.player.gold==='number'){
-          w.player.gold+=n;
-          lsToast((n>0?'金幣 +':'金幣 ')+n.toLocaleString());
-        }else{ // 還沒進世界（標題/大廳）先記著，進世界第一幀 pose 入帳
-          pendingGold+=n;
-          lsToast((n>0?'金幣 +':'金幣 ')+n.toLocaleString()+'（進入世界後入帳）');
+      // 後台即時發放（2026-12-18 使用者要求改即時變更）：父層遊戲中每 5 秒
+      // 查獎勵信箱，領到直接套進正在玩的角色，不用離開重進；還沒進世界
+      // （標題/大廳）先排隊，進世界第一幀 pose 入帳。
+      var pendingRewards=[];
+      function lsApplyReward(pl,kind,payload){
+        payload=payload||{};
+        if(kind==='gold'||kind==='xp'||kind==='skillPoints'){
+          var n=Math.round(Number(payload.amount));
+          if(!isFinite(n)||n===0)return null;
+          var field=kind==='gold'?'gold':kind;
+          pl[field]=Math.max(0,(+pl[field]||0)+n);
+          var zh=kind==='gold'?'金幣':kind==='xp'?'經驗':'技能點';
+          return zh+' '+(n>0?'+':'')+n.toLocaleString();
+        }
+        if(kind==='item'&&payload.base){
+          if(!Array.isArray(pl.inventory))pl.inventory=[];
+          var it={uid:pl.nextItemUid||1,base:String(payload.base),
+            rarity:String(payload.rarity||'rare'),
+            level:Math.max(1,Math.floor(+payload.level||1)),affixes:[],ledger:null};
+          pl.nextItemUid=(pl.nextItemUid||1)+1;
+          var empty=pl.inventory.indexOf(null);
+          if(empty>=0)pl.inventory[empty]=it; else pl.inventory.push(it);
+          return '裝備 Lv.'+it.level;
+        }
+        return null;
+      }
+      function lsGrantReward(kind,payload){
+        var w=window.__lsWorld,pl=w&&w.player;
+        if(pl&&typeof pl.gold==='number'){
+          var label=lsApplyReward(pl,kind,payload);
+          if(!label)return false;
+          if(Array.isArray(w.events))w.events.push({type:'character_changed'});
+          lsToast('🎁 '+label);
+        }else{
+          pendingRewards.push({kind:kind,payload:payload||{}});
+          lsToast('🎁 獎勵已收到，進入世界後入帳');
         }
         return true;
       }
+      window.__lsGrantReward=lsGrantReward;
+      function lsGrantGold(amount){ return lsGrantReward('gold',{amount:amount}); }
       window.__lsGrantGold=lsGrantGold;
       // 背包擴充 A（2026-12-18 使用者選 A 金幣買格子）：原作背包固定 24 格，
       // 擴充直接把 player.inventory 拉長（+6 一列），存檔本來就存整個陣列，
@@ -1678,7 +1706,15 @@
         }
         if(!v.zone){ lsVignette(false); return; }
         var pp=world&&world.player;
-        if(pendingGold&&pp&&typeof pp.gold==='number'){ pp.gold+=pendingGold; pendingGold=0; }
+        if(pendingRewards.length&&pp&&typeof pp.gold==='number'){
+          var _labels=[];
+          pendingRewards.forEach(function(r){ var l=lsApplyReward(pp,r.kind,r.payload);
+            if(l)_labels.push(l); });
+          pendingRewards=[];
+          if(_labels.length){ if(world&&Array.isArray(world.events))
+              world.events.push({type:'character_changed'});
+            lsToast('🎁 '+_labels.join('、')); }
+        }
         // 坐騎速度感：移動中才亮紫色 vignette，停下/下馬淡出（不擋操作）
         lsVignette(!!(window.__lsMount&&pp&&pp.moving));
         var hp=pp&&isFinite(Number(pp.life))?Math.round(pp.life):null;
@@ -1725,6 +1761,7 @@
           else if(m.k==='skin')lsSetSkin(m.skin||null);
           else if(m.k==='wing')lsSetWing(m.wing||null);
           else if(m.k==='grantGold')lsGrantGold(m.amount);
+          else if(m.k==='grantReward')lsGrantReward(m.kind,m.payload);
           else if(m.k==='toast')lsToast(m.text);
           return;
         }

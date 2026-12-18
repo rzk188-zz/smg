@@ -369,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1029${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1030${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -1488,12 +1488,38 @@ App.registerGame({
         }
         sendAuthState();
         const saveTimer = setInterval(() => uploadSave(false), 8000);
-        const onHide = () => { if(document.visibilityState === "hidden") uploadSave(true); };
+        // 後台即時發放（2026-12-18 使用者要求改即時變更）：以前獎勵信箱只在
+        // 進遊戲前領一次，後台給金幣玩家在遊戲中完全沒感覺、還以為給不了。
+        // 現在遊戲中每 5 秒查一次信箱，領到（先登記防重複）直接送進 iframe
+        // 套到正在玩的角色；標題/大廳先排隊，進世界入帳。切回前景立刻查。
+        let mailBusy = false, frameReady = false;
+        frame.addEventListener("load", () => { frameReady = true;
+          setTimeout(pollMailbox, 800); });
+        const pollMailbox = async () => {
+          if(mailBusy || !frameReady || document.hidden) return;
+          const B = ctx.backend;
+          if(!B || !B.lsMailbox) return;
+          mailBusy = true;
+          try {
+            const mails = await B.lsMailbox().catch(() => []);
+            let got = 0;
+            for(const m of mails){
+              try { await B.lsMailClaim(m.id); } catch(e){ continue; }
+              postFrame({ k: "grantReward", kind: m.kind, payload: m.payload || {} });
+              got++;
+            }
+            if(got){ setSaveStatus("🎁 後台獎勵已即時入帳");
+              setTimeout(() => uploadSave(true), 2500); }
+          } catch(e){} finally { mailBusy = false; }
+        };
+        const mailTimer = setInterval(pollMailbox, 5000);
+        const onHide = () => { if(document.visibilityState === "hidden") uploadSave(true);
+          else pollMailbox(); };
         const onPageHide = () => uploadSave(true);
         document.addEventListener("visibilitychange", onHide);
         addEventListener("pagehide", onPageHide);
         if(saveCleanup) saveCleanup();
-        saveCleanup = () => { clearInterval(saveTimer);
+        saveCleanup = () => { clearInterval(saveTimer); clearInterval(mailTimer);
           if(lsCfgTimer){ clearInterval(lsCfgTimer); lsCfgTimer = null; }
           document.removeEventListener("visibilitychange", onHide);
           removeEventListener("pagehide", onPageHide);

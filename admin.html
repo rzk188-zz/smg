@@ -957,7 +957,7 @@ const lsWireReward = (root, pre, send) => {
       rarity: root.querySelector(`[data-${pre}-rarity]`).value,
       level: +root.querySelector(`[data-${pre}-level]`).value,
       note: root.querySelector(`[data-${pre}-note]`).value.trim() };
-    try { await send(body); msg.innerHTML = '<span class="ok">已發放，玩家下次進遊戲自動領 ✓</span>'; }
+    try { await send(body); msg.innerHTML = '<span class="ok">已發放，玩家在遊戲中約 5 秒內即時入帳；沒在線下次進遊戲自動領 ✓</span>'; }
     catch (e) { msg.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; } }); };
 async function loadLoststorm() {
   const el = $("v-loststorm"); el.innerHTML = '<div class="box">讀取中…</div>';
@@ -1014,7 +1014,7 @@ function drawLoststorm(q) {
       <span class="small" id="lsCfgMsg"></span></div>
   </div>
   <div class="box"><b>🎁 全服獎勵</b>
-    <p class="small" style="margin:6px 0">所有已註冊暗黑錄帳號的玩家，下次進遊戲自動領一次（每人一次，不會重複領）。</p>
+    <p class="small" style="margin:6px 0">所有已註冊暗黑錄帳號的玩家，在遊戲中約 5 秒內即時入帳、沒在線下次進遊戲自動領（每人一次，不會重複領）。</p>
     ${lsRewardForm("all", true)}
   </div>
   <div class="box"><b>🧾 操作紀錄</b>
@@ -1058,7 +1058,7 @@ async function loadLsDetail(uid) {
         <label class="small">金幣 <input data-ls-sgold type="number" min="0" value="${d.stats?.gold ?? 0}" style="width:120px"></label>
         <button class="btn mint" data-ls-setstats style="padding:4px 12px">💾 儲存數值</button>
         <span class="small" data-ls-stats-msg></span></div>
-      <p class="small" style="margin:4px 0">直接改雲端存檔（改前自動備份）；玩家正在遊戲中時請他先離開再進，不然會被他的本機存檔蓋回去。</p>
+      <p class="small" style="margin:4px 0">金幣／經驗／技能點改為即時增減：照上面顯示的目前數值算差額發放，玩家在遊戲中約 5 秒內入帳、不用重進（他同時在賺金幣的話最終數值會差一點）。只有改等級才直接改雲端存檔（改前自動備份），改等級請玩家重進遊戲生效。</p>
       <div class="row" style="margin-top:10px"><b class="small">💾 C 存檔備份/還原</b>
         <button class="btn sub" data-ls-bk-create style="padding:4px 10px">＋ 建立備份</button>
         <button class="btn sub" data-ls-bk-download style="padding:4px 10px">⬇ 下載目前存檔</button>
@@ -1098,10 +1098,27 @@ async function loadLsDetail(uid) {
     lsWireReward(box, "give", body => api("ls_give", { uid, name: pname, ...body }));
     q("[data-ls-setstats]").addEventListener("click", async () => {
       const m = q("[data-ls-stats-msg]");
-      try { await api("ls_set_stats", { uid, name: pname,
-          level: +q("[data-ls-slevel]").value, xp: +q("[data-ls-sxp]").value,
-          skillPoints: +q("[data-ls-ssp]").value, gold: +q("[data-ls-sgold]").value });
-        m.innerHTML = '<span class="ok">已儲存，玩家重進遊戲生效 ✓</span>'; }
+      const tgt = { level: +q("[data-ls-slevel]").value, xp: +q("[data-ls-sxp]").value,
+        skillPoints: +q("[data-ls-ssp]").value, gold: +q("[data-ls-sgold]").value };
+      try {
+        // 即時變更（2026-12-18）：金幣/經驗/技能點不直接改雲端存檔（會被
+        // 遊戲中的本機存檔蓋回去、看起來像給不了），改算差額走獎勵信箱，
+        // 玩家遊戲中約 5 秒內入帳；沒在線下次進遊戲自動領，結果一樣。
+        if (d.stats && tgt.level === d.stats.level) {
+          const deltas = [["gold", tgt.gold - d.stats.gold],
+            ["xp", tgt.xp - d.stats.xp],
+            ["skillPoints", tgt.skillPoints - d.stats.skillPoints]]
+            .filter(([, n]) => n !== 0);
+          if (!deltas.length) { m.innerHTML = '<span class="ok">數值沒變，不用改</span>'; return; }
+          for (const [kind, amount] of deltas)
+            await api("ls_give", { uid, name: pname, kind, amount, note: "後台即時調整" });
+          d.stats = { ...d.stats, ...tgt }; // 防重按又發一次差額
+          m.innerHTML = '<span class="ok">已即時變更，玩家在遊戲中約 5 秒內入帳 ✓</span>';
+        } else {
+          await api("ls_set_stats", { uid, name: pname, ...tgt });
+          if (d.stats) d.stats = { ...d.stats, ...tgt };
+          m.innerHTML = '<span class="ok">已儲存（改等級），玩家重進遊戲生效 ✓</span>';
+        } }
       catch (e) { m.innerHTML = '<span class="err">' + esc(lsErr(e.message)) + "</span>"; } });
     const bkMsg = t => { q("[data-ls-bk-msg]").innerHTML = t; };
     const download = (data, label) => { const blob = new Blob(
