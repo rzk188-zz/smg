@@ -718,6 +718,23 @@
           return (bd<6.25&&best&&best.wing==='wingG')?'wingG':null;
         }catch(e){ return null; }
       }
+      function wingBone(rig){
+        // 背部骨骼：hero rig 躯幹 DEF-spine.003 / spine_03（不同 hero 命名）
+        var names=['DEF-spine.003','spine_03','DEF-spine.002','spine_02','DEF-spine.004','spine_04'];
+        var b=rig.__lsWingBone;
+        if(b){ var n=b,ok=false;
+          while(n){ if(n===rig.model){ ok=true; break; } n=n.parent; }
+          if(ok)return b; rig.__lsWingBone=null; }
+        if(!rig.model)return null;
+        var found=null;
+        rig.model.traverse(function(o){
+          if(found||!o.name)return;
+          var i=names.indexOf(o.name);
+          if(i>=0&&(!found||i<found.i))found={o:o,i:i};
+        });
+        rig.__lsWingBone=found?found.o:null;
+        return rig.__lsWingBone;
+      }
       function wingSync(rig,state){
         try{
           if(!rig||!rig.root||!window.__lsGroup)return;
@@ -740,7 +757,20 @@
             g.userData.right=m.children[1]||null;
           }
           g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-          var flap=Math.sin(performance.now()/1000*2.6)*0.055;
+          // 翅膀固定背部（2026-12-18）：holder 每幀貼胸骨世界座標（換算回
+          // root 空間再往背後偏），彎腰/出招/坐下/騎乘抬升都跟著背走，
+          // 不再固定在 root 高度跟身體分離；朝向維持角色朝向不扭轉。
+          var bone=wingBone(rig);
+          if(bone&&bone.getWorldPosition&&rig.root.worldToLocal){
+            bone.updateWorldMatrix(true,false);
+            rig.root.updateWorldMatrix(true,false);
+            var wp=bone.getWorldPosition(bone.position.clone());
+            var lp=rig.root.worldToLocal(wp);
+            if(isFinite(lp.x)&&isFinite(lp.y)&&isFinite(lp.z))
+              g.position.set(lp.x,lp.y+0.02,lp.z-0.18);
+          }
+          // 左右拍動：翼尖上下扇（幅度加大看得出拍），兩翼對稱
+          var flap=Math.sin(performance.now()/1000*3.4)*0.20;
           if(g.userData.left)g.userData.left.rotation.z=flap;
           if(g.userData.right)g.userData.right.rotation.z=-flap;
         }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
