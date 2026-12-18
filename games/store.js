@@ -1729,11 +1729,27 @@ App.registerGame({
         sfx().select && sfx().select(); ctx.toast(s.staffHire.snow ? "🚚 小雪已在東側卸貨區收貨進倉庫，會自動上架" : "🚚 進貨到東側卸貨區了！已進倉庫，到「貨架」分頁補貨上架"); }
       if(s.paused && guests.length) clearGuests(); // 暫停營業：客人直接移除，不待在店裡
       // 小雪自動上架（暫停營業時休息）；沒雇用小雪就要自己點補貨鍵
-      if(!s.paused && s.staffHire.snow){ // 小雪補最空的那座貨架
-        let best = null;
+      // 物流順暢（2026-12-18）：原本每 tick 只補一座貨架，多座空架要排隊等好幾秒、
+      // 倉庫有貨客人卻撲空。改一 tick 依最空優先連補多座（座數隨等級），
+      // 同商品倉庫量逐筆扣帳不超補，總量有上限不洗版操作紀錄。
+      if(!s.paused && s.staffHire.snow){
+        const snowLv = s.staffLv ? s.staffLv.snow : 1;
+        const perShelf = 1 + snowLv;                 // 每座一次補幾件（等級越高越多）
+        const maxShelves = 2 + snowLv;               // 一 tick 連補幾座
+        const cands = [];
         shelfItems(s).forEach(i=>SHELF_PROD[i.type].forEach(pid=>{ if(PBY[pid].lv>s.lv || !(s.storage[pid]>0)) return;
-          const n = stockOf(s,i.id,pid); if(n<capOf(s) && (!best || n<best.n)) best = { itemId:i.id, prod:pid, n }; }));
-        if(best) dispatch({ t:"restock", prod:best.prod, itemId:best.itemId, mv:Math.min(s.storage[best.prod], capOf(s)-best.n, 1+(s.staffLv?s.staffLv.snow:1)) }); } // 小雪等級越高一次補越多
+          const n = stockOf(s,i.id,pid); if(n<capOf(s)) cands.push({ itemId:i.id, prod:pid, n }); }));
+        cands.sort((a,b)=>a.n-b.n); // 最空的先補，客人最容易撲空的先有貨
+        const whLeft = { ...s.storage };
+        let doneShelves = 0;
+        for(const c of cands){
+          if(doneShelves >= maxShelves) break;
+          const mv = Math.min(whLeft[c.prod]||0, capOf(s)-c.n, perShelf);
+          if(mv<=0) continue;
+          whLeft[c.prod] -= mv; doneShelves++;
+          dispatch({ t:"restock", prod:c.prod, itemId:c.itemId, mv });
+        }
+      }
       // 客人挑貨→排隊
       guests.forEach(g=>{
         if(g.stage==="pick" && now-g.at>(g.dur||0)+800){ // 走到正確貨架前站好、停留挑貨後才拿
@@ -1856,9 +1872,10 @@ App.registerGame({
               flip:(b.x-a.x)>0.25?1:(b.x-a.x)<-0.25?-1:1 }; } d -= seg[i]; }
         return pts[pts.length-1]; };
       const f = trip.f;
-      if(f<0.46) return { ...atDist(total*(f/0.46)), phase:"out" };
+      const ease = x => x*0.55 + (x*x*(3-2*x))*0.45; // 緩入緩出混線性：起步到站不頓、中段不暴衝
+      if(f<0.46) return { ...atDist(total*ease(f/0.46)), phase:"out" };
       if(f<0.54) return { ...pts[pts.length-1], flip:1, phase:"pick" };
-      return { ...atDist(total*(1-(f-0.54)/0.46)), phase:"back" };
+      return { ...atDist(total*(1-ease((f-0.54)/0.46))), phase:"back" };
     }
     function catsFor3D(){
       const cats = [];
@@ -1889,7 +1906,7 @@ App.registerGame({
           const rp = snowRoutePos(homeW, dinfo.trip);
           cats.push({ key:c.key, svg:sprite(c.cat,"happy",{hat:c.hat,outfit:c.outfit}),
             x:50+rp.x/ROOM_W[s.lv-1]*100, y:50+rp.z/ROOM_D[s.lv-1]*100,
-            size:1.85, always:true, clerk:true, order:i, groundY:rp.g, speed:30, flip:rp.flip,
+            size:1.85, always:true, clerk:true, order:i, groundY:rp.g, speed:8.5, flip:rp.flip,
             carry:rp.phase==="back",
             bubble: rp.phase==="out" ? "去東側收貨 🚚" : rp.phase==="pick" ? "收到了 📦" : "搬回店裡 📦",
             name:c.name });
