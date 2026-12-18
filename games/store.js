@@ -166,10 +166,11 @@ const FURN = [
   { type:"claw",    n:"夾娃娃機", cost:3000, w:28 },
   { type:"fireplace",n:"暖爐",    cost:1600, w:34 },
   { type:"wishing", n:"許願池",   cost:2800, w:36 },
+  { type:"popcorn", n:"爆米花機", cost:2400, w:28 },
 ];
-const FIXED_DECOR = ["plant","xmastree","aquarium","gacha","claw","fireplace","wishing"]; // 固定造型裝飾：不進風格主題包（盆栽換款式、其餘固定造型）
+const FIXED_DECOR = ["plant","xmastree","aquarium","gacha","claw","fireplace","wishing","popcorn"]; // 固定造型裝飾：不進風格主題包（盆栽換款式、其餘固定造型）
 const isFixedDecor = t => FIXED_DECOR.includes(t);
-const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"] };
+const DECOR_INFO = { xmastree:["🎄","聖誕造型","彩球、燈串、星星和禮物盒"], aquarium:["🐠","水族造型","彩色魚、水草、城堡和寶箱"], gacha:["🎰","扭蛋造型","透明圓頂、彩色扭蛋和燈泡圈"], claw:["🧸","娃娃機造型","貓咪娃娃、抓爪和跑馬燈"], fireplace:["🔥","暖爐造型","磚造爐身、火焰、花環和聖誕襪"], wishing:["⛲","許願池造型","石造水池、貓咪雕像、燈籠和金幣"], popcorn:["🍿","電影院造型","紅金機身、紅白遮棚、玻璃櫃爆米花和吊鍋"] };
 const FBY = Object.fromEntries(FURN.map(f=>[f.type,f]));
 const SHELF_TYPES = ["shelf","fridge","bakery","ice","coffee"];
 const SHELF_PROD = { shelf:["onigiri","fishcan","xmascookie","halloweencandy","seaonigiri"], fridge:["milk","drink","summersoda","matcha"], bakery:["bread","cake","sakuramochi","cheesecake"], ice:["pudding","caramel"], coffee:["coffee"] }; // 每種貨架賣的商品
@@ -362,6 +363,15 @@ function furnSvgBase(t){
     <circle cx="60" cy="28" r="15" fill="#e8eef2"/><polygon points="48,20 50,8 58,16" fill="#e8eef2"/><polygon points="72,20 70,8 62,16" fill="#e8eef2"/><circle cx="54" cy="28" r="2.2" fill="#333"/><circle cx="66" cy="28" r="2.2" fill="#333"/><ellipse cx="60" cy="33" rx="3" ry="2" fill="#e85d75"/>
     <path d="M42 44 Q28 52 26 68 M78 44 Q92 52 94 68" stroke="#8fd4f2" stroke-width="4" fill="none" stroke-linecap="round"/>
     <circle cx="14" cy="48" r="8" fill="#f9c6d4"/><circle cx="106" cy="48" r="8" fill="#fff0bd"/><path d="M60 2 l2.5 6 6 .8-4.5 4.2 1.2 6-5.2-3.2L54.8 19 56 13l-4.5-4.2 6-.8Z" fill="#ffd166"/></svg>`;
+  case "popcorn": return `<svg viewBox="0 0 120 96">${shadow}
+    <path d="M28 22 Q60 2 92 22 L88 30 H32Z" fill="#b01e28"/><path d="M38 18 Q60 6 82 18" stroke="#d9a441" stroke-width="3" fill="none"/><circle cx="60" cy="8" r="5" fill="#d9a441"/><path d="M60 3 v-3" stroke="#d9a441" stroke-width="3"/>
+    ${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${28+i*8} 30 h8 v9 a4 4 0 0 1 -8 0Z" fill="${i%2?"#fff7ec":"#c1272d"}"/>`).join("")}
+    <rect x="30" y="38" width="60" height="34" fill="rgba(255,244,214,.35)" stroke="#d9a441" stroke-width="4"/>
+    <path d="M60 38 v6" stroke="#8a97a5" stroke-width="3"/><ellipse cx="60" cy="50" rx="13" ry="8" fill="#c8ccd2" stroke="#8a97a5" stroke-width="2"/><rect x="50" y="43" width="20" height="5" rx="2" fill="#9aa3ad"/>
+    ${[[38,66],[48,62],[58,66],[68,62],[78,66],[43,58],[63,57],[73,59],[53,60]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="#fff3d6"/><circle cx="${p[0]+2}" cy="${p[1]-2}" r="3.4" fill="#f6c453"/>`).join("")}
+    <circle cx="36" cy="44" r="3" fill="#ffd98a"/><circle cx="84" cy="44" r="3" fill="#ffd98a"/>
+    <rect x="26" y="72" width="68" height="20" rx="3" fill="#a81c24" stroke="#d9a441" stroke-width="3"/>
+    <path d="M52 78 h16 l-3 11 h-10Z" fill="#d9a441"/><circle cx="56" cy="77" r="4" fill="#fff3d6"/><circle cx="62" cy="76" r="4" fill="#f6c453"/><circle cx="67" cy="78" r="3.4" fill="#fff3d6"/></svg>`;
   default: return `<svg viewBox="0 0 120 96">${shadow}<rect x="24" y="24" width="72" height="56" rx="10" fill="#f6e8ee"/></svg>`;
   }
 }
@@ -743,7 +753,7 @@ const layoutReady = layout => layout.some(i=>i.type==="counter") && layout.some(
 // 用旋轉矩形（OBB）做 SAT 碰撞，旋轉 15° 的家具也算得準；佔地縮 2% 讓貨架可以貼齊排成一排。
 const FURN_FOOT = { shelf:[2.36,.66], fridge:[1.74,.79], bakery:[2.6,1.05], ice:[2.14,1.04], coffee:[2,.95],
   counter:[2.8,1.05], plant:[.85,.85], table:[1.9,1.9], xmastree:[1.56,1.56], aquarium:[2.5,1.15],
-  gacha:[1.58,1.06], claw:[1.7,1.2], fireplace:[2.5,1.5], wishing:[2.67,2.67] };
+  gacha:[1.58,1.06], claw:[1.7,1.2], fireplace:[2.5,1.5], wishing:[2.67,2.67], popcorn:[1.7,1.15] };
 function furnObb(it, lv){
   const f = FURN_FOOT[it.type]; if(!f) return null; // rug 等平面裝飾不佔地
   const idx = Math.min(5,Math.max(1,lv||1))-1, rad = ((+it.r||0)%360)*Math.PI/180;
