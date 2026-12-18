@@ -129,6 +129,8 @@
         var step = function (now) {
           var dt = Math.min(0.05, (now - last) / 1000); last = now;
           camAz += camVelAz * dt; camPol += camVelPol * dt;
+          if ((camAz <= AZ_MIN && camVelAz < 0) || (camAz >= AZ_MAX && camVelAz > 0)) camVelAz = 0;
+          if ((camPol <= POL_MIN && camVelPol < 0) || (camPol >= POL_MAX && camVelPol > 0)) camVelPol = 0;
           var decay = Math.pow(0.06, dt); // 約 0.35 秒滑停
           camVelAz *= decay; camVelPol *= decay;
           applyCamera();
@@ -137,9 +139,17 @@
         };
         camInertiaRaf = requestAnimationFrame(step);
       }
+      function softDelta(cur, delta, min, max) {
+        var room = delta > 0 ? max - cur : cur - min;
+        if (room <= 0) return 0; // 已到邊界：往外推完全不動，不累積
+        var f = 0.22 + 0.78 * Math.min(1, room / 0.16); // 接近邊界逐漸變重，軟停不撞牆
+        var d = delta * f;
+        return Math.max(-room, Math.min(room, d));
+      }
       function rotateBy(dxPx, dyPx) {
         var sen = camSens(), nowMs = performance.now();
-        var dAz = -dxPx * sen.az, dPol = -dyPx * sen.pol;
+        var dAz = softDelta(camAz, -dxPx * sen.az, AZ_MIN, AZ_MAX);
+        var dPol = softDelta(camPol, -dyPx * sen.pol, POL_MIN, POL_MAX);
         camAz += dAz; camPol += dPol;
         var dt = Math.max(8, nowMs - camMoveT) / 1000; camMoveT = nowMs;
         // 速度取最近一段拖曳的平滑值，放開時慣性才不會暴衝
@@ -271,12 +281,15 @@
         applyCamera();
       }, { passive: false });
       /* 重置視角改由 Store3D.resetView 提供 */
+      var fitW = 0, fitH = 0;
       function fitCamera() {
         var w = Math.max(50, container.clientWidth), h = Math.max(50, container.clientHeight);
+        if (Math.abs(w - fitW) < 1 && Math.abs(h - fitH) < 1) return;
+        fitW = w; fitH = h;
         camera.aspect = w / h;
         camera.fov = camera.aspect < 1 ? 55 : 38; // 直式加寬垂直視角，店面左右不被裁掉
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        renderer.setSize(w, h, false);
         applyCamera();
       }
       addWin('resize', fitCamera);
@@ -1339,7 +1352,7 @@
           var im = new THREE.InstancedMesh(grp.geo, grp.mat, grp.mats.length);
           grp.mats.forEach(function (m, i) { im.setMatrixAt(i, m); });
           im.instanceMatrix.needsUpdate = true;
-          im.castShadow = grp.shadow; im.receiveShadow = true; g.add(im);
+          im.castShadow = grp.shadow; im.receiveShadow = true; im.frustumCulled = false; g.add(im);
         });
         instGroups = [];
       }
@@ -2449,7 +2462,7 @@
             var inst = new THREE.InstancedMesh(geo, material, mats.length);
             mats.forEach(function (m, i) { inst.setMatrixAt(i, m); });
             inst.instanceMatrix.needsUpdate = true;
-            inst.castShadow = shadow !== false; inst.receiveShadow = true; g.add(inst);
+            inst.castShadow = shadow !== false; inst.receiveShadow = true; inst.frustumCulled = false; g.add(inst);
           };
           [0xffffff, 0xfff0f4, 0xfbdce5].forEach(function (tint, i) {
             addInstanced(petalGeo, new THREE.MeshStandardMaterial({

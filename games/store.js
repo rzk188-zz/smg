@@ -1115,6 +1115,9 @@ background:
 .stHint{font-size:13px;color:#9a7a84;text-align:center;margin:6px 0}
 .stLetters{letter-spacing:3px;font-weight:800}
 
+/* 左右抽搐修復：進商店鎖水平橡皮筋捲動，左右滑只轉相機、整頁不跟著左右晃 */
+body.stOn,html:has(body.stOn){overscroll-behavior-x:none}
+.stFsHost{overflow-x:clip}
 .stWrap{border-radius:18px 18px 0 0;overflow:hidden;box-shadow:0 8px 24px rgba(120,70,60,.3);background:#fff8ee}
 .stHud{background:linear-gradient(#2f7f8c,#3d9aa5);color:#fff;display:flex;align-items:center;gap:8px;padding:8px}
 .stLv{width:44px;height:44px;flex:none;border-radius:50%;background:#ffcd4b;border:3px solid #fff;color:#8c5a0a;text-align:center;font-weight:900;line-height:1.05;padding-top:4px;font-size:12px;box-sizing:border-box}
