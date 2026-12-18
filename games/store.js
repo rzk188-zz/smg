@@ -1314,8 +1314,7 @@ App.registerGame({
     const { sprite, esc, SFX } = ctx;
     { let st = document.getElementById("stCss"); if(!st){ st = document.createElement("style"); st.id = "stCss"; document.head.appendChild(st); } st.textContent = CSS; }
     // 全螢幕＋橫向（2026-12-18，照小城市）：手機/平板橫放自動轉向填滿、直放還原，
-    // 不用按全螢幕；按 ⛶ 直接 lock("landscape") 強制橫向，系統仍不轉（Redmi 舊
-    // WebAPK/HyperOS）800ms 後 CSS 旋轉 90° 假橫向（store3d 觸控座標同步換算）。
+    // 不用按全螢幕；按 ⛶ 跟隨目前方向，直向就直向全螢幕，不強制轉橫向或假橫向。
     // 電腦/安卓真全螢幕；iPhone 假全螢幕。鈕掛店面場景右上角（暫停鈕上方）。
     const fsBtn = document.createElement("button");
     fsBtn.type = "button"; fsBtn.textContent = "⛶"; fsBtn.setAttribute("aria-label", "全螢幕"); fsBtn.title = "全螢幕";
@@ -1337,10 +1336,6 @@ App.registerGame({
       el.style.transform = ""; el.style.transformOrigin = "";
       syncFsBtn(); };
     const freeRotate = () => { try{ if(window.__meowFreeRotate) window.__meowFreeRotate(); }catch(e){} };
-    const lockLandscape = () => { try{
-      if(screen.orientation && screen.orientation.lock){
-        const lp = screen.orientation.lock("landscape"); if(lp && lp.catch) lp.catch(() => {});
-      } }catch(e){} };
     const setFakeRotate = on => { fakeRotate = on;
       if(on){
         el.style.position = "fixed"; el.style.zIndex = "9998"; el.style.inset = "auto";
@@ -1350,15 +1345,10 @@ App.registerGame({
         el.style.transform = "translate(-50%,-50%) rotate(90deg)";
       }else setFill(fakeFs || autoLand);
       syncFsBtn(); };
-    const maybeFakeRotate = () => { clearTimeout(rotateTimer);
-      rotateTimer = setTimeout(() => { if(!fsAlive) return;
-        if(inFs() && isTouch() && window.innerWidth <= window.innerHeight && !fakeRotate) setFakeRotate(true);
-        if(fakeRotate && window.innerWidth > window.innerHeight) setFakeRotate(false);
-      }, 800); };
     const setFakeFs = on => { fakeFs = on;
       if(!on && fakeRotate) setFakeRotate(false);
       setFill(on || autoLand);
-      if(on && isTouch()){ lockLandscape(); maybeFakeRotate(); } };
+      if(on) freeRotate(); };
     let landTimer = 0;
     const applyLand = () => { if(!fsAlive) return;
       const land = isTouch() && window.innerWidth > window.innerHeight;
@@ -1391,7 +1381,7 @@ App.registerGame({
     fsBtn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     const onFsChange = () => { syncFsBtn();
       if(document.fullscreenElement || document.webkitFullscreenElement){
-        if(isTouch()){ lockLandscape(); maybeFakeRotate(); }
+        freeRotate(); // 直向維持直向、橫放維持橫向，不強制轉向
       }else{
         clearTimeout(rotateTimer);
         if(fakeRotate) setFakeRotate(false);

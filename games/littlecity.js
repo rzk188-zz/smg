@@ -87,7 +87,7 @@ App.registerGame({
       wrap.style.transformOrigin = "";
       wrap.style.zIndex = on ? "9998" : "";
       setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
-    const setFakeFs = on => { fakeFs = on; if(!on && fakeRotate) setFakeRotate(false); setFill(on || autoLand); syncFsBtn(); if(on && isTouch()){ lockLandscape(); maybeFakeRotate(); } };
+    const setFakeFs = on => { fakeFs = on; if(!on && fakeRotate) setFakeRotate(false); setFill(on || autoLand); syncFsBtn(); if(on) freeRotate(); };
     // 橫向模式（2026-12-18）：手機／平板橫放自動轉向填滿、直放自動還原，不用按全螢幕。
     // 真因（第二輪）：unlock() 只是回到 manifest 預設方向，manifest 鎖 portrait 時
     // unlock 根本沒解鎖，安卓平板 PWA 因此轉不了。manifest 已改 orientation:"any"
@@ -99,14 +99,8 @@ App.registerGame({
         const lp = screen.orientation.lock("any"); if(lp && lp.catch) lp.catch(() => {});
       } }catch(e){} };
     freeRotate();
-    // 第三輪（Redmi 平板）：舊 WebAPK 的 manifest 仍鎖 portrait，Chrome 更新
-    // WebAPK 要等充電+Wi-Fi+關閉 app，lock("any") 壓不過舊鎖定。按全螢幕改
-    // 直接 lock("landscape") 強制橫向；若系統仍不轉（HyperOS 鎖定），800ms 後
-    // 用 CSS 把遊戲旋轉 90° 假橫向，平板橫放就正好填滿。退出全螢幕解除。
-    const lockLandscape = () => { try{
-      if(screen.orientation && screen.orientation.lock){
-        const lp = screen.orientation.lock("landscape"); if(lp && lp.catch) lp.catch(() => {});
-      } }catch(e){} };
+    // 全螢幕跟隨目前方向（2026-12-18）：直向按 ⛶ 就直向全螢幕，不強制
+    // 轉橫向、也不做假橫向；裝置本來橫放才橫向填滿，之後轉向自由跟隨。
     const setFakeRotate = on => { fakeRotate = on;
       if(on){
         wrap.style.position = "fixed"; wrap.style.zIndex = "9998";
@@ -119,12 +113,6 @@ App.registerGame({
       }
       setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60);
       syncFsBtn(); };
-    const maybeFakeRotate = () => { clearTimeout(rotateTimer);
-      rotateTimer = setTimeout(() => { if(!alive) return;
-        const inFs = document.fullscreenElement || document.webkitFullscreenElement || fakeFs;
-        if(inFs && isTouch() && window.innerWidth <= window.innerHeight && !fakeRotate) setFakeRotate(true);
-        if(fakeRotate && window.innerWidth > window.innerHeight) setFakeRotate(false);
-      }, 800); };
     let landTimer = 0;
     const applyLand = () => { if(!alive) return;
       const land = isTouch() && window.innerWidth > window.innerHeight;
@@ -163,10 +151,9 @@ App.registerGame({
     fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
     const onFsChange = () => { syncFsBtn();
-      // 進真全螢幕後 lock("any") 才被安卓允許：manifest 還沒更新的平板
-      // 按 ⛶ 全螢幕後就能橫放轉向，不用等 manifest 同步
+      // 進真全螢幕後只解除方向鎖定：直向維持直向，橫放維持橫向
       if(document.fullscreenElement || document.webkitFullscreenElement){
-        if(isTouch()){ lockLandscape(); maybeFakeRotate(); } else freeRotate();
+        freeRotate();
       }else{
         clearTimeout(rotateTimer);
         if(fakeRotate) setFakeRotate(false);
