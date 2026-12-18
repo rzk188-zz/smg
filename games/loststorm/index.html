@@ -376,7 +376,10 @@
         if(!m)return origFetch(input,init);
         var name=m[1];
         if(!cache[name]){
-          var cks=Object.keys(cache); if(cks.length>=32)delete cache[cks[0]];
+          // 快取 32→96：超過 32 種音效就互相踢出，之後再播要重新抓檔＋
+          // 同步 atob 解碼，戰鬥中突然頓一下；每檔最大約 385KB，96 檔
+          // 上限約 30MB 以內，換不頓值得。
+          var cks=Object.keys(cache); if(cks.length>=96)delete cache[cks[0]];
           cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=948')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
@@ -1393,12 +1396,17 @@
         var size=bagSize(pl),price=bagPrice(size);
         return price===null?'🎒 '+size+'格（已滿）'
           :'🎒 +6格 '+price.toLocaleString()+'金'; };
+      var bagCells=null,bagPaintSize=-1;
       function bagPaint(){ try{
         var w=window.__lsWorld,pl=w&&w.player; if(!pl)return;
         var size=bagSize(pl);
-        document.querySelectorAll('.inventory-panel .inv-grid .cell[data-pack-slot]')
-          .forEach(function(c){ var disp=Number(c.dataset.packSlot)<size?'':'none';
-            if(c.style.display!==disp)c.style.display=disp; });
+        // 效能：lootPoll 每 700ms 呼叫，格子清單快取、容量沒變不重掃 DOM
+        if(!bagCells||!bagCells.length||!bagCells[0].isConnected){
+          bagCells=document.querySelectorAll('.inventory-panel .inv-grid .cell[data-pack-slot]');
+          bagPaintSize=-1; }
+        if(size!==bagPaintSize){ bagPaintSize=size;
+          bagCells.forEach(function(c){ var disp=Number(c.dataset.packSlot)<size?'':'none';
+            if(c.style.display!==disp)c.style.display=disp; }); }
         var btn=document.getElementById('ls-bag-btn');
         if(btn){ var label=window.__lsBagLabel();
           if(btn.textContent!==label)btn.textContent=label; }
@@ -1737,9 +1745,10 @@
         if(p&&p.equipped)for(var s in p.equipped){ var it=p.equipped[s]; if(it&&it.base)worn[s]=it.base; }
         var st=null;
         // 效能：DPS/戰績計算（__lsFigure/__lsRecord）很重，pose 每 100ms 算一次會卡。
-        // 改 5 秒算一次（等級/擊殺變了立刻算），中間 pose 不帶 stats，父層保留上次值。
+        // 改 15 秒算一次（等級/死亡變了立刻算），中間 pose 不帶 stats，父層保留上次值；
+        // 5 秒一次在戰鬥中會規律頓一下（2026-12-18 頓卡修復）。
         var statKey=p?(p.level+'|'+((p.tally&&p.tally.deaths)||0)):'';
-        if(p&&statKey!==window.__lsStatKey||now-(window.__lsStatAt||0)>=5000){
+        if(p&&(statKey!==window.__lsStatKey||now-(window.__lsStatAt||0)>=15000)){
         window.__lsStatKey=statKey; window.__lsStatAt=now;
         try{ if(p&&window.__lsFigure){ var fg=window.__lsFigure(world.content,p);
           st={damage:fg.damage||0,life:fg.life||0,played_ms:Math.floor((p.tally&&p.tally.played||0)*1000),
@@ -2047,7 +2056,14 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
   .split('halfTextures:!1,releaseOtherZones:!1,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!0').join('halfTextures:!0,releaseOtherZones:!0,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!1')
   .split('high:{pixelRatioCap:1.5,shadows:!0,shadowSize:2048,bloom:!0,lights:6,effectsDensity:1}').join('high:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.8}')
-  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:20,dropShare:.08,raiseShare:.03,raiseAfter:360,raiseMost:3600,backoff:2,undoneWithin:180,settle:10,floorRatio:.45,steps:[1,.85,.7,.58,.48]}')
+  // 頓卡修復（2026-12-18 使用者回報有時突然卡一下）：自適應解析度
+  // 原本 window20/dropShare.08 太神經質，2 幀慢就降一階（重配 render
+  // target 本身就頓一下），6 秒後又升回來再頓一次，來回震盪。改
+  // window90/dropShare.16（持續 GPU 跟不上才降）、升回要等 30 秒且
+  // 幾乎沒掉幀、階梯變緩；貼圖縮小 CK 原本 high 品質同步 drawImage，
+  // 4096→1024 每張在主執行緒卡數十 ms，新怪/新模型出現就頓，改 low。
+  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.01,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:45,floorRatio:.55,steps:[1,.9,.8,.7,.6]}')
+  .split('a.imageSmoothingQuality=`high`,a.drawImage(n,0,0,r.width,r.height)').join('a.imageSmoothingQuality=`low`,a.drawImage(n,0,0,r.width,r.height)')
   // 記憶體再降（2026-12-18 使用者實測仍吃 6000MB）：桌機改半尺寸
   // 地表貼圖＋模型/地表貼圖上限 1024（原圖解碼後縮小並關閉）、關
   // bloom/MSAA、像素預算 180 萬；前景模型原本進 dq 永久保護、換區
