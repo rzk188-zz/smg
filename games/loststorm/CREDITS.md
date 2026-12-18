@@ -33,3 +33,9 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 
 - Mint（mint.gg）— White Angel Wings／Dark Angel with Black Wings／Horned Red Demon／Red Winged Dragon／Blue Ice Dragon／Golden Dragon，CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/），來源 https://mint.gg
 - 小窩版自原模型分離翼面（A 為獨立翅膀模型），掛角色背部套用、左右拍動。
+
+## 弩音效（CC BY 3.0／公有領域，2026-12-18 使用者選定）
+
+- crossbow_shot（B 手工木弩乾放）／crossbow_heavy（A 手工木弩另一發）：「crossbow.wav」by mschaefgen，CC BY 3.0，來源 https://freesound.org/people/mschaefgen/sounds/271089/
+- crossbow_reload（B 裝箭，接在發射後播放）：EK Cobra 手槍弩實錄 by Tairblenn，CC BY 3.0，來源 Freesound
+- bolt_impact（A 發射＋撞岩面）：sidequesting，公有領域素材組合，來源 Freesound
