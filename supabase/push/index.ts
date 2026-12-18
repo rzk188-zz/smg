@@ -57,10 +57,12 @@ Deno.serve(async (req) => {
     if (m.kind === "poke") body = "戳了你一下 🐾";
     else if (m.kind === "sticker") body = STICKER[body] || "傳了一張貼圖";
     if (body.length > 120) body = body.slice(0, 117) + "…";
-    const title = m.kind === "game" ? "喵喵小窩 🎮" : `${name} 🐾`;
+    const title = m.kind === "game" ? "喵喵小窩 🎮" : m.kind === "cleanup_warn" ? "喵喵小窩 ⏰" : `${name} 🐾`;
 
     let q = supabase.from("push_subs").select("endpoint, sub, user_id").eq("couple_id", m.couple_id);
-    if (m.kind === "memo") {
+    if (m.kind === "cleanup_warn") {
+      // 每個月一次的清理提醒（update_210）：小窩裡每個人都要收到，含寄件人自己（單人／等人中只有一個人）
+    } else if (m.kind === "memo") {
       // 單人模式只有一個人：備忘錄提醒要送給自己
       const { count } = await supabase.from("members").select("user_id", { count: "exact", head: true }).eq("couple_id", m.couple_id);
       q = (count ?? 0) <= 1 ? q.eq("user_id", m.sender) : q.neq("user_id", m.sender);
@@ -69,7 +71,7 @@ Deno.serve(async (req) => {
     if (error) throw error;
     // 再擋一次：除了單人備忘錄提醒，寄件者自己的裝置永遠不收自己這則通知
     // （即使訂閱資料的 user_id 是舊的、查詢條件漏掉，也不會通知自己）
-    const soloMemo = m.kind === "memo" && (rows || []).length > 0 && (rows || []).every((s) => s.user_id === m.sender);
+    const soloMemo = (m.kind === "cleanup_warn") || (m.kind === "memo" && (rows || []).length > 0 && (rows || []).every((s) => s.user_id === m.sender));
     const subs = soloMemo ? rows : (rows || []).filter((s) => s.user_id !== m.sender);
 
     const msg = JSON.stringify({ title, body: m.kind === "game" ? body : body, tag: "meow-" + m.kind, url: m.kind === "game" ? "./#home" : "./#chat" });

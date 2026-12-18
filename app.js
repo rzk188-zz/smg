@@ -1124,7 +1124,7 @@ const App = (function(){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
     let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
-    if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>30 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
+    if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
     if(false) html += `<div class="box banner ${apct>=.85?"warn":""}"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div>`;
@@ -1162,7 +1162,7 @@ const App = (function(){
     const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
     if(!p && !isSolo() && !store.get("mw_waitWarn")){ store.set("mw_waitWarn","1");
       setTimeout(()=>{ if(route!=="home" || partner() || document.querySelector(".careModal")) { store.set("mw_waitWarn",""); return; }
-        const o = modal(`<h3>⚠️ 重要提醒</h3><p style="text-align:left;line-height:1.8">你的小窩還在等 ${esc(pw())} 加入。<br><b style="color:var(--pinkT);font-weight:400">開了 30 天都沒人加入、你也沒打開的話，小窩會自動刪除</b>，裡面的紀錄也會一起不見。<br><br>記得把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta 喔！只想自己玩的話，可以重新開一個「單人模式」的小窩。</p><button class="btn" id="wwInv" style="width:100%">💌 現在傳邀請給 ta</button><button class="btn sub" id="wwOk" style="width:100%;margin-top:8px">我知道了</button>`, "waitModal");
+        const o = modal(`<h3>⚠️ 重要提醒</h3><p style="text-align:left;line-height:1.8">你的小窩還在等 ${esc(pw())} 加入。<br><b style="color:var(--pinkT);font-weight:400">開了 90 天都沒人加入、你也沒打開的話，小窩會自動刪除</b>，裡面的紀錄也會一起不見。每個月會提醒你一次，偶爾打開一下就沒事。<br><br>記得把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta 喔！只想自己玩的話，可以重新開一個「單人模式」的小窩。</p><button class="btn" id="wwInv" style="width:100%">💌 現在傳邀請給 ta</button><button class="btn sub" id="wwOk" style="width:100%;margin-top:8px">我知道了</button>`, "waitModal");
         o.querySelector("#wwInv").addEventListener("click", ()=>{ o.remove(); shareInvite(); });
         o.querySelector("#wwOk").addEventListener("click", ()=>o.remove()); }, 2200); }
     const ba=$("bAlbum"); if(ba) ba.addEventListener("click", ()=>go("album"));
@@ -1522,6 +1522,7 @@ const App = (function(){
         return `<div class="msg sys watchMsg finvMsg"><div class="bub">${esc(m.body)}${st}</div></div>`; }
       const inIt = o && (o.a === me.uid || o.b === me.uid);
       return `<div class="msg sys watchMsg"><div class="bub">${esc(m.body)}${o && !inIt ? `<button class="btn" data-watch="${esc(m.media)}">去觀戰</button>` : ""}</div></div>`; }
+    if(m.kind==="cleanup_warn") return `<div class="msg sys memoMsg"><div class="bub">${esc(m.body)}</div></div>`;   // 每個月一次的清理提醒（update_210）
     if(m.kind==="memo" && String(m.body||"").startsWith("📮") && m.sender===me.uid && partner()) return "";   // 這則是推播給另一個人的
     // 負責人小窩有好幾個人時，伺服器會給每個人各存一則（為了每支手機都收到推播）：畫面上同一則只顯示一次
     if(m.kind==="memo" && String(m.body||"").startsWith("📮") && messages.some(x => x.kind==="memo" && x.id < m.id && x.sender !== me.uid && x.body===m.body && Math.abs(new Date(x.created_at) - new Date(m.created_at)) < 120000)) return "";
@@ -2598,7 +2599,7 @@ const App = (function(){
         return `<div class="admN ${n.owner?"own":""}" data-id="${esc(n.id)}">
           <div class="admNH"><span class="admMT">${n.owner ? "👑 負責人" : esc(md.name)}</span><b class="cpy" data-c="${esc(n.code||"")}">${esc(n.code||"")}</b><i>開了 ${Math.max(0, idleDays(n.created_at))} 天・${n.msgs||0} 則訊息</i></div>
           ${ms.map(m=>{ const d = idleDays(m.seen); return `<div class="admU" data-uid="${esc(m.uid)}"><span class="admUC">${sprite(m.cat||"orange","normal")}</span><div class="admUN"><b>${esc(m.name||"（沒有暱稱）")}</b><i class="${d>=60?"old":d>=14?"mid":""}">上線：${seenTxt(m.seen)}</i></div>${isBoss() && !n.owner && ms.length>1 ? `<button class="admUX" data-a="rm">移出</button>` : ""}</div>`; }).join("")}
-          ${!n.owner && n.mode!=="solo" && ms.length<2 ? `<div class="k admNote">等另一個人加入中・等了 ${Math.max(0, idleDays(n.created_at))} 天（滿 30 天又沒動靜會自動刪除）</div>` : ""}
+          ${!n.owner && n.mode!=="solo" && ms.length<2 ? `<div class="k admNote">等另一個人加入中・等了 ${Math.max(0, idleDays(n.created_at))} 天（滿 90 天又沒動靜會自動刪除）</div>` : ""}
           ${!n.owner ? `<div class="admFbA"><span class="k admIdle">${idle>=60 ? `⚠ ${idle} 天沒人用，滿 90 天自動刪除` : ""}</span>${isBoss() ? `<button data-a="delnest">🗑 刪除小窩</button>` : ""}</div>` : ""}</div>`; }).join("")
         : `<div class="k" style="text-align:center;padding:10px">${q ? "找不到符合的使用者" : admMode!=="all" ? "這種小窩還沒有人開" : "還沒有人開小窩"}</div>`)
       + (list.length > admShow ? `<button class="btn sub" id="admMore" style="width:100%;margin-top:6px">顯示更多（還有 ${list.length-admShow} 個）</button>` : "");
@@ -3007,7 +3008,7 @@ const App = (function(){
   }
   // 負責人：隨機配對被檢舉的人，可以禁止 ta 配對（更新 68）
   // 負責人後台：快被刪掉的等人小窩＋最近被刪的小窩（update_88）
-  const DEL_WHY = { wait14:"等人超過 14 天", wait30:"等人超過 30 天", idle90:"90 天沒人用", empty:"沒有人的空小窩", self:"自己按刪除", left:"最後一個人離開", join:"加入別的小窩", admin:"負責人刪除" };
+  const DEL_WHY = { wait14:"等人超過 14 天", wait30:"等人超過 30 天", wait90:"等人超過 90 天", idle90:"90 天沒人用", empty:"沒有人的空小窩", self:"自己按刪除", left:"最後一個人離開", join:"加入別的小窩", admin:"負責人刪除" };
   let admDelTab = "soon";
   // 客滿時按「跟負責人抗議」的人數（更新 97）
   async function admKnock(){
@@ -3022,11 +3023,11 @@ const App = (function(){
     if(!r || !$("admDel")) return;
     const soon = r.soon || [], log = r.log || [], wk = r.week || {}, wkN = Object.values(wk).reduce((a, b) => a + b, 0);
     const n = $("admDelN"); if(n) n.textContent = soon.length ? `${soon.length} 個快被刪` : "";
-    const idle = $("admIdleN"); if(idle){ if(idle.dataset.base == null) idle.dataset.base = idle.innerHTML; idle.innerHTML = idle.dataset.base + (soon.length ? `<br>有 <b>${soon.length}</b> 個小窩等人快滿 30 天（5 天內會被刪），在「小窩刪除」看` : "<br>5 天內沒有等人的小窩要被刪"); }
+    const idle = $("admIdleN"); if(idle){ if(idle.dataset.base == null) idle.dataset.base = idle.innerHTML; idle.innerHTML = idle.dataset.base + (soon.length ? `<br>有 <b>${soon.length}</b> 個小窩等人快滿 90 天（5 天內會被刪），在「小窩刪除」看` : "<br>5 天內沒有等人的小窩要被刪"); }
     const md = m => (MODES[m] || MODES.couple).name.replace("模式", "");
     const d = t => t ? new Date(t).toLocaleString("zh-TW", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit", hour12:false }) : "—";
     const left = t => { const h = (new Date(t).getTime() - Date.now()) / 36e5; return h <= 0 ? "今天就會被刪" : h < 24 ? `${Math.ceil(h)} 小時後` : `${Math.ceil(h / 24)} 天後`; };
-    box.innerHTML = `<div class="k">雙人小窩開了 30 天還是只有一個人、而且 30 天沒人打開，會自動刪除；最後一個人離開、加入別的小窩，也會刪掉舊的小窩。</div>
+    box.innerHTML = `<div class="k">小窩自動清理全部是 90 天：90 天沒人打開、雙人小窩開了 90 天還是只有一個人而且 90 天沒人打開、沒有人的空小窩開滿 90 天，都會自動刪除；閒置滿 30 天、60 天會各推播提醒一次。最後一個人離開、加入別的小窩，也會刪掉舊的小窩。</div>
       <div class="admDelWk">這 7 天刪了 <b>${wkN}</b> 個${wkN ? "：" + Object.entries(wk).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${DEL_WHY[k] || k} ${v}`).join("、") : ""}<br><small>（從跑更新 88 開始記錄）</small></div>
       <div class="admTabs"><button data-dt="soon" class="${admDelTab === "soon" ? "on" : ""}">快被刪 ${soon.length}</button><button data-dt="log" class="${admDelTab === "log" ? "on" : ""}">最近被刪 ${log.length}</button></div>
       <div class="admDelL">${admDelTab === "soon"
