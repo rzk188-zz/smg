@@ -1539,9 +1539,9 @@ await import(URL.createObjectURL(new Blob([parts.join('')
         min-height: 40px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
         border: 1px solid rgba(232,196,122,.55); background: rgba(10,14,22,.78);
         color: #f0cf87; font-size: 15px; }
-      #ls-social, #ls-fs-hud, #ls-social-tc, #ls-fs-tc { position: relative; }
-      /* 全螢幕鈕用原本樣式（2026-12-18 使用者指定）：手機列走原作
-         .tc-menu-btn、標題浮動鈕走 inline 原樣，不加金邊大鈕 */
+      #ls-social, #ls-social-tc { position: relative; }
+      /* 全螢幕鈕用原本樣式（2026-12-18 使用者指定）：只留右上 40px
+         半透黑底浮動鈕（inline 原樣），不進 HUD／手機圖示列 */
       #ls-social-tc { font-size: 22px; line-height: 1; width: 46px; height: 46px;
         min-width: 46px; min-height: 46px; border-radius: 12px; cursor: pointer;
         border: 2px solid rgba(232,184,102,.95) !important;
@@ -1707,7 +1707,7 @@ setInterval(function(){if(Date.now()<resurrectUntil)resurrectHeld();},200);
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.focus();},50);});
 window.addEventListener('load',function(){window.focus();});
 var fakeLand=false, realW=0, realH=0;
-function sync(){b.textContent=(document.fullscreenElement||document.webkitFullscreenElement||fakeLand)?'✕':'⛶';var h=document.querySelector('#ls-fs-hud .menu-key');if(h)h.textContent=b.textContent;var h2=document.getElementById('ls-fs-tc');if(h2)h2.textContent=b.textContent;}
+function sync(){b.textContent=(document.fullscreenElement||document.webkitFullscreenElement||fakeLand)?'✕':'⛶';}
 document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
 // 假橫向（iOS）：#app 旋轉 90° 後，視覺座標 (vx,vy) 對應遊戲座標 (vy, W-vx)，
 // 在 capture 階段改寫 clientX/clientY，遊戲邏輯（搖桿/點擊移動/按鈕）不用改。
@@ -1896,9 +1896,8 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
   }).observe(document.documentElement,{childList:true,subtree:true});
   ensure();
 })();
-// 遊戲內介面按鍵：社交👥＋全螢幕⛶ 做進 HUD 選單列（與揹包/角色/技能同列），
-// 大廳 dock 也放社交；右上不再放浮動按鍵，避免社交與全螢幕重疊。
-// 標題畫面沒有 HUD 時才顯示右上全螢幕。桌機另補設定 Esc（手機觸控版不加）。
+// 遊戲內介面按鍵：社交👥 做進 HUD 選單列／大廳 dock。
+// 全螢幕維持原本右上浮動鈕樣式（#ls-fs），不進 HUD／手機列。桌機另補設定 Esc。
 (function(){
   var badgeN=0;
   function paintBadge(){
@@ -1989,32 +1988,13 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
     var dock=document.querySelector('.lobby-dock');
     if(dock&&!dock.querySelector('.ls-social-btn'))dock.appendChild(makeSocial('ls-social-btn'));
     // 手機版（2026-12-18）：body.touch 的 .hud-row 被原作隱藏，選單是
-    // .tc-menu 圖示列；社交👥＋全螢幕⛶ 加進那一列，手機才按得到。
+    // .tc-menu 圖示列；社交👥 加進那一列，手機才按得到。全螢幕用原本浮動鈕。
     var tc=document.querySelector('.tc-menu');
     if(tc&&!tc.querySelector('#ls-social-tc'))tc.appendChild(makeSocial('tc-menu-btn'));
-    if(tc&&!tc.querySelector('#ls-fs-tc')){
-      var tfs=document.createElement('button');
-      tfs.type='button'; tfs.id='ls-fs-tc'; tfs.className='tc-menu-btn';
-      tfs.setAttribute('aria-label','全螢幕'); tfs.title='全螢幕'; tfs.textContent=b.textContent;
-      tfs.addEventListener('mousedown',function(e){e.preventDefault();});
-      tfs.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();tfs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
-      tfs.addEventListener('click',function(e){e.preventDefault();tfs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
-      tc.appendChild(tfs);
-    }
     var row=document.querySelector('.hud-row');
-    b.style.display=row?'none':'';
+    b.style.display=''; // 全螢幕鈕改回原本右上浮動樣式，遊戲內也常駐（2026-12-18）
     if(!row){ paintBadge(); return; }
     if(!row.querySelector('#ls-social'))row.appendChild(makeSocial('hud-menu-btn'));
-    if(!row.querySelector('#ls-fs-hud')){
-      var fs=document.createElement('button');
-      fs.type='button'; fs.id='ls-fs-hud'; fs.className='hud-menu-btn';
-      fs.setAttribute('aria-label','全螢幕'); fs.title='全螢幕';
-      fs.innerHTML='<span class="menu-name">全螢幕</span><span class="menu-key">'+b.textContent+'</span>';
-      fs.addEventListener('mousedown',function(e){e.preventDefault();});
-      fs.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();fs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
-      fs.addEventListener('click',function(e){e.preventDefault();fs.blur();window.__lsToggleFs&&window.__lsToggleFs();});
-      row.appendChild(fs);
-    }
     if(!document.body.classList.contains('touch')&&!row.querySelector('#ls-settings')){
       var btn=document.createElement('button');
       btn.type='button';btn.id='ls-settings';btn.className='hud-menu-btn';
