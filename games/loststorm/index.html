@@ -1889,7 +1889,7 @@
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
-await import('./act4-data.js?v=1116');
+await import('./act4-data.js?v=1117');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
@@ -2195,6 +2195,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("l=Array.from({length:Math.min(72,Math.max(e.player.inventorySize,Math.ceil((t?.inventory.length||0)/6)*6))},(e,n)=>t?.inventory[n]??null)")
   .split("for(let r=0;r<t.api.world.content.player.inventorySize;r+=1)")
     .join("for(let r=0;r<72;r+=1)")
+  // 背包排序（2026-12-18 使用者要求）：原作「整理」是階級→部位→等級，
+  // 改背包專用排序為裝備優先，再依等級高→低、階級高→低、部位、
+  // 已鑑定、傳奇能力、詞綴數、名稱、uid；非裝備排裝備後，空格最後，
+  // 陣列長度不變（擴充格保留）。倉庫排序維持原作，不受影響。
+  .split("function bde(e,t=e.player){let n=Jc(e.content,t.inventory),r=!1;for(let e=0;e<n.length;e+=1)if(n[e]!==(t.inventory[e]??null)){r=!0;break}r&&(t.inventory=n,e.events.push({type:`character_changed`}))}")
+    .join("function lsBagCmp(e,t,n){let r=qc(e,t),i=qc(e,n),a=Bc(e,t)!==null,o=Bc(e,n)!==null;if(a!==o)return a?-1:1;if(a){let s=n.level-t.level;if(s)return s;let c=Kc(e,n.rarity)-Kc(e,t.rarity);if(c)return c;if(r!==i)return r-i;let l=(Cc(t)?1:0)-(Cc(n)?1:0);if(l)return l;let u=(n.ledger?1:0)-(t.ledger?1:0);if(u)return u;let d=(n.affixes?.length||0)-(t.affixes?.length||0);if(d)return d}else{if(r!==i)return r-i;let s=n.level-t.level;if(s)return s;let c=Kc(e,n.rarity)-Kc(e,t.rarity);if(c)return c}let f=Rc(e,t)?.name??t.base,h=Rc(e,n)?.name??n.base;return f===h?t.uid-n.uid:f<h?-1:1}function bde(e,t=e.player){let r=t.inventory.filter(e=>e!==null).toSorted((t,n)=>lsBagCmp(e.content,t,n)),n=Array.from({length:t.inventory.length},(e,t)=>r[t]??null),i=!1;for(let e=0;e<n.length;e+=1)if(n[e]!==(t.inventory[e]??null)){i=!0;break}i&&(t.inventory=n,e.events.push({type:`character_changed`}))}")
   // 看不到其他玩家再修（2026-12-18）：residents 遠端玩家模型載入
   // 一次失敗（網路抖動/素材慢）就被原作記進失敗清單 c，之後永遠
   // 不再重試、那位玩家整場隱形。改失敗後等 5 秒再放行重試。
@@ -3430,6 +3436,15 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
     // 外觀按鍵做在裝備介面（2026-12-18）：揹包/裝備面板標題列「整理」旁
     // 加 ✨外觀，點開外觀更換介面（父層社交面板外觀分頁）。
     var invHead=document.querySelector('.inventory-panel .inv-head');
+    // 背包排序（2026-12-18）：原作「整理」改標「⇅ 排序」，排序規則見
+    // loader patch 的 lsBagCmp（等級→階級→部位→詞綴）。
+    if(invHead){
+      var sortBtn=invHead.querySelector('.trade-sort:not(#ls-skin-btn):not(#ls-bag-btn)');
+      if(sortBtn&&sortBtn.textContent!=='⇅ 排序'){
+        sortBtn.textContent='⇅ 排序';
+        sortBtn.title='依等級→階級→部位→詞綴排序';
+      }
+    }
     if(invHead&&!invHead.querySelector('#ls-skin-btn')){
       var sk=document.createElement('button');
       sk.type='button'; sk.id='ls-skin-btn'; sk.className='trade-sort';
