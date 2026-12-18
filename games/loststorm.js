@@ -355,7 +355,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1012${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1013${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -455,9 +455,16 @@ App.registerGame({
           lastOnlineKey = key;
           postFrame({ k:"onlineNames", names:arr }); };
         // H 坐騎狀態
-        let mountState = lsGet("meow-ls-mount", { id:"wolf", on:false });
-        if(!MOUNTS.some(m => m.id === mountState.id)) mountState = { id:"wolf", on:false };
-        const sendMount = () => postFrame({ k:"mount", mount: mountState.on ? mountState.id : null });
+        // 坐騎存檔格式統一（2026-12-18）：父層與 iframe 共用同一 key，
+        // 舊版 iframe 寫純字串 id、父層讀 JSON 失敗退回風暴狼未騎乘，
+        // 造成剛進遊戲面板顯示錯誤、角色卻騎著別隻。舊純字串視為騎乘中遷移。
+        let mountState = (() => { try { const raw = localStorage.getItem("meow-ls-mount");
+            if(raw && MOUNTS.some(m => m.id === raw)) return { id:raw, on:true };
+            const v = JSON.parse(raw || "null");
+            if(v && MOUNTS.some(m => m.id === v.id)) return { id:v.id, on:!!v.on };
+          } catch(e){} return { id:"wolf", on:false }; })();
+        lsSet("meow-ls-mount", mountState);
+        const sendMount = silent => postFrame({ k:"mount", mount: mountState.on ? mountState.id : null, silent:!!silent });
         // 武器外觀 A–L（2026-12-18）：不新增武器裝備、套用發光外觀，
         // 裝備介面✨外觀／社交面板「外觀」分頁更換，預設 B，可卸下回原本，不改數值。
         // 預覽圖照原圖放（loststorm-glow-skins.png 原檔 base64 分兩檔，不裁不改）。
@@ -750,7 +757,7 @@ App.registerGame({
           } };
         const socialOnOwnPose = m => { myPose = { zone:m.zone, x:m.x, z:m.z, level:m.level,
             hp:m.hp, maxhp:m.maxhp };
-          if(mountState.on && !mountSent){ mountSent = true; sendMount(); }
+          if(mountState.on && !mountSent){ mountSent = true; sendMount(true); }
           };
 
         // ----- 面板渲染 -----
@@ -991,7 +998,7 @@ App.registerGame({
         const onSocKey = e => { if(e.key !== "Enter") return;
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
-        const onFrameLoadMount = () => { sendSkin(); sendWing(); if(mountState.on){ mountSent = true; sendMount(); }
+        const onFrameLoadMount = () => { sendSkin(); sendWing(); mountSent = true; sendMount(true);
           pushOnlineNames(); renderInviteBar(); if(socOpen) renderPanel(); };
         function socialInit(wrap){
           // 社交按鍵在遊戲內 HUD／大廳 dock（iframe 內），右上不再放外層浮動按鍵避免與全螢幕重疊
