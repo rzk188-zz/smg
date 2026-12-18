@@ -294,14 +294,14 @@
                 appearance:lk.appearance||null,
                 skin:(function(){ if(pname===lsMyName()){ try{
                     var sv=localStorage.getItem('meow-ls-skin-id');
-                    return sv===null?'skinB':(/^skin[A-L]$/.test(sv)?sv:null); }catch(e){} }
+                    return sv===null?null:(/^skin[A-L]$/.test(sv)?sv:null); }catch(e){} }
                   // 舊天梯列 look 沒有 skin/wing 鍵（外觀同步前上傳）：遊戲內預設
-                  // 是開的（skinB/wingG），面板照預設顯示；明確 null 才是卸下。
-                  return lk.skin===undefined?'skinB':(/^skin[A-L]$/.test(lk.skin||'')?lk.skin:null); })(),
+                  // 不預設裝外觀/翅膀（2026-12-19）：沒帶就是沒裝，明確值才顯示。
+                  return lk.skin===undefined?null:(/^skin[A-L]$/.test(lk.skin||'')?lk.skin:null); })(),
                 wing:(function(){ if(pname===lsMyName()){ try{
                     var wv=localStorage.getItem('meow-ls-wing-id');
-                    return wv===null?'wingG':(/^(wingG|wing2[ABDHIJ])$/.test(wv)?wv:null); }catch(e){} }
-                  return lk.wing===undefined?'wingG':(/^(wingG|wing2[ABDHIJ])$/.test(lk.wing||'')?lk.wing:null); })()}),
+                    return wv===null?null:(/^(wingG|wing2[ABDHIJ])$/.test(wv)?wv:null); }catch(e){} }
+                  return lk.wing===undefined?null:(/^(wingG|wing2[ABDHIJ])$/.test(lk.wing||'')?lk.wing:null); })()}),
                 {status:200,headers:{'Content-Type':'application/json'}}));
             };
             var onProf=function(e){ var m=e.data;
@@ -633,7 +633,7 @@
       // 更換介面在裝備介面✨外觀／社交面板「外觀」分頁，預設 B，可卸下回原本。
       var SKIN_NAMES={"skinA": "A 藍紫金焰・長劍", "skinB": "B 星紫電焰・大劍", "skinC": "C 冰藍霜焰・單手劍", "skinD": "D 赤金烈焰・雙手斧", "skinE": "E 翡翠靈焰・武士刀", "skinF": "F 櫻粉幻焰・匕首", "skinG": "G 幽紫冥焰・骷髏魔劍", "skinH": "H 聖金光焰・騎士劍", "skinI": "I 深藍星焰・法師長杖", "skinJ": "J 紫金星環・骷髏法杖", "skinK": "K 青白雷焰・長矛", "skinL": "L 血紅黑焰・骷髏戰斧"};
       var SKIN_DEFS={"skinA": {"name": "A 藍紫金焰・長劍", "desc": "最接近參考圖：藍紫焰＋金星環＋電弧", "pri": "#5a6eff", "sec": "#aa5aff", "acc": "#ffcd5a", "scale": 0.46225, "offY": 0.24201, "rotX": 90}, "skinB": {"name": "B 星紫電焰・大劍", "desc": "紫焰纏繞＋雷電弧光", "pri": "#9650ff", "sec": "#50a0ff", "acc": "#e6c8ff", "scale": 1.00008, "offY": 0.0004, "rotX": 0}, "skinC": {"name": "C 冰藍霜焰・單手劍", "desc": "冰藍冷焰＋霜星粒子", "pri": "#46beff", "sec": "#8cf0ff", "acc": "#ffffff", "scale": 1.12659, "offY": 0.06207, "rotX": 0}, "skinD": {"name": "D 赤金烈焰・雙手斧", "desc": "橘紅烈焰＋金色火星", "pri": "#ff5a1e", "sec": "#ffaa28", "acc": "#ffe696", "scale": 1.15967, "offY": 0.10212, "rotX": 0}, "skinE": {"name": "E 翡翠靈焰・武士刀", "desc": "青綠靈焰＋流光拖尾", "pri": "#28e6aa", "sec": "#5affd2", "acc": "#dcfff0", "scale": 0.50702, "offY": 0.1632, "rotX": -90}, "skinF": {"name": "F 櫻粉幻焰・匕首", "desc": "粉紫幻焰＋花瓣星塵", "pri": "#ff6ec8", "sec": "#be6eff", "acc": "#ffdcf5", "scale": 1.11955, "offY": 0.00178, "rotX": 0}, "skinG": {"name": "G 幽紫冥焰・骷髏魔劍", "desc": "暗紫冥火＋幽魂光暈", "pri": "#823ce6", "sec": "#4628a0", "acc": "#c8aaff", "scale": 1.26904, "offY": 0.06806, "rotX": 0}, "skinH": {"name": "H 聖金光焰・騎士劍", "desc": "金白聖焰＋光環", "pri": "#ffbe3c", "sec": "#fff0b4", "acc": "#ffffff", "scale": 1.12659, "offY": 0.06207, "rotX": 0}, "skinI": {"name": "I 深藍星焰・法師長杖", "desc": "深藍星雲＋法球輝光", "pri": "#3c78ff", "sec": "#7850ff", "acc": "#b4e6ff", "scale": 1.02102, "offY": 0.21938, "rotX": 0}, "skinJ": {"name": "J 紫金星環・骷髏法杖", "desc": "紫金雙色＋旋轉星環", "pri": "#aa5aff", "sec": "#ffbe50", "acc": "#fff0c8", "scale": 1.04674, "offY": 0.18583, "rotX": 0}, "skinK": {"name": "K 青白雷焰・長矛", "desc": "青白雷光＋電弧竄動", "pri": "#5adcff", "sec": "#c8f5ff", "acc": "#ffffff", "scale": 0.50631, "offY": 0.07156, "rotX": 0}, "skinL": {"name": "L 血紅黑焰・骷髏戰斧", "desc": "血紅黑焰＋暗紅火星", "pri": "#e6283c", "sec": "#781428", "acc": "#ffaa96", "scale": 1.51752, "offY": 0.03066, "rotX": 0}};
-      window.__lsSkin='skinB';
+      window.__lsSkin=null; // 不預設裝武器外觀（2026-12-19 使用者要求），選過照存檔
       try{ var savedSkin=localStorage.getItem('meow-ls-skin-id');
         if(savedSkin!==null)window.__lsSkin=SKIN_NAMES[savedSkin]?savedSkin:null; }catch(e){}
       function lsSetSkin(skin,announce){
@@ -805,7 +805,7 @@
           scale:1.18,y:0.02,z:-0.03,flap:0.14,emissive:'#38342c'}
       };
       function wingValid(w){ return !!(w&&WING_DEFS[w]); }
-      window.__lsWing='wingG';
+      window.__lsWing=null; // 不預設裝翅膀（2026-12-19 使用者要求），選過照存檔
       try{ var savedWing=localStorage.getItem('meow-ls-wing-id');
         if(savedWing!==null)window.__lsWing=wingValid(savedWing)?savedWing:null; }catch(e){}
       function lsSetWing(wing,announce){
@@ -1055,7 +1055,7 @@
         lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
           idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
       var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
-        '10dc2e7395c6fa0f41be0c9fc08740306a29fcc3/public/';
+        '0ab89143231783879660eaf09548554e338bc5bd/public/';
       var hqCache={};
       function hqLoad(kind){
         if(hqCache[kind])return hqCache[kind];
@@ -1837,9 +1837,9 @@
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示
         if(m.k==='pose'){
           var prev=remote[rid];
-          // 舊版玩家 pose 沒帶 skin/wing：遊戲內預設開（skinB/wingG），照預設顯示
-          if(m.skin===undefined)m.skin='skinB';
-          if(m.wing===undefined)m.wing='wingG';
+          // 舊版玩家 pose 沒帶 skin/wing：不預設裝（2026-12-19），照沒裝顯示
+          if(m.skin===undefined)m.skin=null;
+          if(m.wing===undefined)m.wing=null;
           if(m.mount&&!m.act){ m.act='sit'; m.actAt=1; } // 遠端騎乘蹲姿
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
           if(m.mount)anyRemoteMount=true;
@@ -1889,7 +1889,8 @@
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
-await import('./act4-data.js?v=1117');
+await import('./act4-data.js?v=1122');
+await import('./sync13-data.js?v=1122');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
@@ -2302,7 +2303,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 原作者同步素材 pin（2026-12-18）：public/ 素材改載 10dc2e7（37 把武器
   // 模型、standing_clock、direction 貼圖、light-bake 等靠此同步）。
   .split("6e8f51ea81b7d9abdfac5478a5146bd85847e90e")
-    .join("10dc2e7395c6fa0f41be0c9fc08740306a29fcc3")
+    .join("0ab89143231783879660eaf09548554e338bc5bd")
   // 原作者同步 g1（玩法/數值）：d817aa0 等級上限/越級經驗、1b72aec
   // Inferno 一按、36c5ca9 M/U 地圖鍵、3ff76f6 BOSS 保證命名傳奇底層、
   // f2c2acc 語音對話停頓。插入 loader chain 尾端；目標皆以先前 patch
@@ -2409,15 +2410,15 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // the_landing onward 出口＋13 怪＋28 技能＋6 任務＋66 台詞＋裝備缺件，
   // 資料在 act4-data.js（繁中化），解析前注入 raw content。
   .split("function EJe(e=wJe){lsG2Zones();let t=")
-    .join("function EJe(e=wJe){lsG2Zones();window.__lsAct4Inject&&window.__lsAct4Inject({zones:TJe.zones,world:VBe,quests:ABe,monsters:CBe,skills:RBe,lines:bBe,items:yBe,wearables:zBe,props:jBe,surfaces:LBe,attachments:hBe,runTable:TBe,books:gBe,chart:FBe,npcs:OBe});let t=")
+    .join("function EJe(e=wJe){lsG2Zones();window.__lsAct4Inject&&window.__lsAct4Inject({zones:TJe.zones,world:VBe,quests:ABe,monsters:CBe,skills:RBe,lines:bBe,items:yBe,wearables:zBe,props:jBe,surfaces:LBe,attachments:hBe,runTable:TBe,books:gBe,chart:FBe,npcs:OBe});window.__lsSync13Inject&&window.__lsSync13Inject({zones:TJe.zones,world:VBe});let t=")
   // Act IV 9 區 light-bake（原作 data/light-bakes.json @10dc2e7，貼圖走
   // 素材 pin public/textures/light-bakes/<zone>.webp）
   .split("var gTt={zones:{")
-    .join("var gTt={zones:{open_crossing:{x:0,z:0,width:96,depth:120,texel:.5,fingerprint:`e7b30e23551d1b41`},bleeding_street:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`daccda91713f06ef`},wicks_harbour:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`4fc20a3f15e0338d`},torn_hearth:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`4019f336212768c8`},threads_seam:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`dc3087c30f5894a5`},first_margin:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`5229cf194783dee3`},reeves_archive:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`107a0d412bb966f7`},dam_of_hours:{x:0,z:0,width:108,depth:126,texel:.5,fingerprint:`cb865417db5e14e5`},the_first_book:{x:0,z:0,width:84,depth:90,texel:.5,fingerprint:`2c016c085060daa6`},")
+    .join("var gTt={zones:{open_crossing:{x:0,z:0,width:96,depth:120,texel:.5,fingerprint:`e7b30e23551d1b41`},bleeding_street:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`cd08a50b065bb71d`},wicks_harbour:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`cb1372e968e17317`},torn_hearth:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`cb0b9731c48e2993`},threads_seam:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`7f7c64c0bb0cf83e`},first_margin:{x:0,z:0,width:108,depth:120,texel:.5,fingerprint:`f05336eb9c532679`},reeves_archive:{x:0,z:0,width:84,depth:102,texel:.5,fingerprint:`4b363d21e7e16ce7`},dam_of_hours:{x:0,z:0,width:108,depth:126,texel:.5,fingerprint:`102ccfcf6ef8882d`},the_first_book:{x:0,z:0,width:84,depth:90,texel:.5,fingerprint:`28216d8930d142bf`},")
   // Act IV 音效 cue（Inferno＋新技能/怪物/區域 ambience）：audio 表 qie
   // 定義後由 act4-data.js 補缺的 cue，sound id 皆既有 CC0 對映。
   .split("}]}}},R=class extends Error")
-    .join("}]}}};window.__lsAct4Audio&&window.__lsAct4Audio(qie);var R=class extends Error")
+    .join("}]}}};window.__lsAct4Audio&&window.__lsAct4Audio(qie);window.__lsSync13Audio&&window.__lsSync13Audio(qie);var R=class extends Error")
   // Act IV 支線永久獎勵 boon（原作 player.boons，舊 bundle 無 boon 系統）：
   // Wick 完成 +10% 風暴/寒霜抗（Rh 統計重算時加 statMods）、Reeve 完成
   // 傳奇掉落權重 ×1.25（zoe 傳奇權重乘算，Rh 刷新時記旗標）。
@@ -2672,6 +2673,153 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("for(let n of t.ground){let r=lsRecover(n);e.ground.push({id:e.nextId,pos:r,from:{...r},content:n.content,find:null,age:zb.settledAge,kept:!1,discarded:n.discarded===!0}),e.nextId+=1}}")
   .split("function aSe(e){let t=e.portal;if(t===null||t.zone!==e.zone.id||t.kept===null)return!1;let n=t.kept;return t.kept=null,n.type===`live`?iSe(e,n):rSe(e,n),!0}")
     .join("function aSe(e){let t=e.portal;if(t===null||t.zone!==e.zone.id)return!1;let n=e.grid,r=fh(n,e.player.pos.x,e.player.pos.z)?e.player.pos:xpe(n,n.walkable,e.zone.playerStart,Math.hypot(n.columns,n.rows)*n.cellSize);if(r===null)return e.portal=null,!1;let i=lsPortalRecovery(e,r),a=i(t.pos);if(t.pos.x=a.x,t.pos.z=a.z,t.kept===null)return!1;let o=t.kept;return t.kept=null,o.type===`live`?iSe(e,o):rSe(e,o,i),!0}")
+  // 原作者同步 2026-12-19（10dc2e7..0ab8914）g5：1e92e79 BOSS 門雙向＋c4696ed 關閉規則。
+  // portalEnds：藏身處端不再限 scroll，BOSS 門在藏身處也有回程端（一般傳送門外觀）。
+  .split("return e.zone.id===n.id&&t.way===`scroll`?[{kind:`home`,way:t.way,zone:n.id,pos:$M(n),reach:t.reach}]:[]}")
+    .join("return e.zone.id===n.id?[{kind:`home`,way:t.way,zone:n.id,pos:$M(n),reach:t.reach}]:[]}")
+  // 1e92e79 isWayHome：實心拱門/標籤只認競技場端（kind out），藏身處端走一般傳送門。
+  .split("function lsWayHome(e){let t=eN(e);return t!==null&&t.way===`boss`?t:null}")
+    .join("function lsWayHome(e){let t=eN(e);return t!==null&&t.way===`boss`&&t.kind===`out`?t:null}")
+  // 1e92e79 goHome：走 BOSS 門回藏身處不再關門，競技場原樣保留可再走回來（回來才關，YLe 既有）。
+  .split("function JLe(e,t){let n=Vb(e.content),r=e.zone.id,a=t.way===`boss`;a&&(e.portal=null),Wb(e,n,VLe(n),!0);let i=$M(n);iN(e,{x:i.x,z:i.z+ZM.arriveOffset}),e.events.push({type:`zone_changed`,from:r,to:n.id}),QM(e,`entered`,r,t.pos),QM(e,`arrived`,n.id,i),a&&QM(e,`closed`,r,t.pos)}")
+    .join("function JLe(e,t){let n=Vb(e.content),r=e.zone.id;Wb(e,n,VLe(n),!0);let i=$M(n);iN(e,{x:i.x,z:i.z+ZM.arriveOffset}),e.events.push({type:`zone_changed`,from:r,to:n.id}),QM(e,`entered`,r,t.pos),QM(e,`arrived`,n.id,i)}")
+  // c4696ed enterZone（Wb）：從競技場離開到藏身處以外才關 BOSS 門（走門/死亡回藏身處保留，
+  // 從其他路離開競技場關閉避免凍結重刷）；nN 同步發 closed 事件，parkZone 之前。
+  .split("e.portal?.way===`boss`&&(e.portal=null),Zxe(e),")
+    .join("e.portal?.way===`boss`&&e.portal.zone===e.zone.id&&t.id!==Vb(e.content).id&&nN(e),Zxe(e),")
+  // 1e92e79 portal-view：只藏競技場端拱門（way-home 實體），藏身處端照一般傳送門畫。
+  .split("update(e,t){g+=e;let n=eN(t);n?.way===`boss`&&(n=null);")
+    .join("update(e,t){g+=e;let n=eN(t);n?.way===`boss`&&n.kind===`out`&&(n=null);")
+  // 1e92e79 input aimPlace：只有競技場端 BOSS 門用 portal 瞄準標記，藏身處端走一般傳送門點擊。
+  .split("o.aimPlace(fe===null?Te?.way===`boss`?{type:`portal`}:Ee?{type:`waypoint`}:null:{type:`exit`,exit:fe.id})")
+    .join("o.aimPlace(fe===null?Te?.way===`boss`&&Te.kind===`out`?{type:`portal`}:Ee?{type:`waypoint`}:null:{type:`exit`,exit:fe.id})")
+  // 3534931 crossing_works light-bake fingerprint 更新（貼圖走 pin 0ab8914）。
+  .split("crossing_works:{x:0,z:0,width:108,depth:99,texel:.5,fingerprint:`543681ecdf17f54a`}")
+    .join("crossing_works:{x:0,z:0,width:108,depth:99,texel:.5,fingerprint:`72460da627663b28`}")
+  // 6836725 boss cue 事件：boss_phase（BOSS 存活時在其位置）與 boss_defeated（自己在英雄名單）
+  // 走 world cue，cue 資料由 sync13-data 注入 qie.world，sound id 全既有真實音效。
+  .split("case`brand`:r=pl(e.brand,n.skill,n.pos);break;case`stun`:r=xl(e,`monster_stunned`,n.pos)}")
+    .join("case`brand`:r=pl(e.brand,n.skill,n.pos);break;case`boss_phase`:{let i=_l(t,n.monsterId);i?.alive===!0&&(r=xl(e,`boss_phase`,{x:i.pos.x,z:i.pos.z}));break}case`boss_defeated`:n.heroes.includes(t.player.id)&&(r=xl(e,`boss_defeated`,null));break;case`stun`:r=xl(e,`monster_stunned`,n.pos)}")
+  // 6836725 soundstage 混音 helper：steel/creature/magic/weight/world 五軌 EQ＋共用立體聲
+  // 早期反射（4 tap delay）、atmosphere 高通去泥加空氣感、master 後軟削峰 limiter。
+  // 路由表讀 sync13-data 的 soundstage 分組，未列入走 world。音檔/manifest 不動。
+  .split("var HU={cacheBytes:67108864")
+    .join("function lsSoundstage(ctx,effects,ambience,master){var COL={steel:[195,1.6,3200,1.2,.38],creature:[155,1.9,470,-1.4,.65],magic:[380,-1.6,6900,1.4,.92],weight:[88,2.6,310,-2,1],world:[300,-1,4100,.6,.3]};var filt=function(type,hz,db){var n=ctx.createBiquadFilter();n.type=type;n.frequency.value=Math.min(hz,ctx.sampleRate/2);n.gain.value=db||0;n.Q.value=.8;return n};var roomIn=filt('highpass',175),roomDamp=filt('lowpass',4200);roomIn.connect(roomDamp);[[.024,-.48,.12],[.039,.57,.1],[.071,-.31,.063],[.113,.27,.039]].forEach(function(tap){var d=ctx.createDelay(tap[0]);d.delayTime.value=tap[0];var p=ctx.createStereoPanner();p.pan.value=tap[1];var g=ctx.createGain();g.gain.value=tap[2];roomDamp.connect(d);d.connect(p);p.connect(g);g.connect(effects)});var channels={dry:effects};Object.keys(COL).forEach(function(name){var c=COL[name];var body=filt('peaking',c[0],c[1]),pres=filt('peaking',c[2],c[3]);var send=ctx.createGain();send.gain.value=c[4];body.connect(pres);pres.connect(effects);pres.connect(send);send.connect(roomIn);channels[name]=body});var routing={};try{var groups=(window.__lsSync13&&window.__lsSync13.soundstage)||{};['dry','steel','creature','magic','weight'].forEach(function(ch){(groups[ch]||[]).forEach(function(s){routing[s]=ch})})}catch(e){}var atmosphere=filt('highpass',32);atmosphere.connect(filt('peaking',285,-1.7)).connect(filt('highshelf',6700,.9)).connect(ambience);var output=ctx.createWaveShaper();var curve=new Float32Array(2049);for(var i=0;i<=2048;i++){var x=2*i/2048-1,extra=Math.abs(x)-.63;curve[i]=extra<=0?x:Math.sign(x)*(.63+.33*Math.tanh(extra/.33))}output.curve=curve;master.connect(output);output.connect(ctx.destination);return{effect:function(sound){return channels[routing[sound]||'world']},atmosphere:atmosphere,output:output}}var HU={cacheBytes:67108864")
+  // 6836725 graph 建立改走 soundstage：master 不再直連 destination，改經 limiter 輸出。
+  .split("a.connect(o),o.connect(t),t.connect(e.destination),g={context:e,master:t,effects:r,voice:i,ambience:a,muffle:o}")
+    .join("a.connect(o),o.connect(t),g={context:e,master:t,effects:r,voice:i,ambience:a,muffle:o,stage:lsSoundstage(e,r,a,t)}")
+  // 6836725 播放接線：effects 依 sound id 分軌，ambience 走 atmosphere 軌。
+  .split("let v=t.volume*n.gain*C3e(r,t.volumeJitter),y=O(_,v,n.pan,u[e],u,l);")
+    .join("let v=t.volume*n.gain*C3e(r,t.volumeJitter),y=O(_,v,n.pan,e===`effects`?u.stage.effect(t.sound):u.stage.atmosphere,u,l);")
+  // 6836725 ambience bed（loops＋score）改接 atmosphere 軌。
+  .split("let r=g;if(r===null)return;let i=r.context.createGain();i.connect(r.ambience);")
+    .join("let r=g;if(r===null)return;let i=r.context.createGain();i.connect(r.stage.atmosphere);")
+  // 312952b 法術空中軌跡 helper（spell-trails.ts 逐行移植）：批次錐形緞帶、依施法優先級
+  // （BOSS>玩家>怪物）取捨、dial/weave/fall/tide 等形狀、BOSS 第二波 echo。
+  // THREE alias：Dr=BufferGeometry、mr=BufferAttribute、di=Mesh、Da=ShaderMaterial、L=Color、
+  // OO=floorUp、$v=findActor。reduced motion 時不餵事件並清掉（接線處）。
+  .split("function lsG3Wake(parent){")
+    .join("\nfunction lsSpellTrails(scene){\n  var STEPS=12,LIMIT=144;\n  var TRAILS={mobile:44,volleys:20,count:[3,7,16],dial:24,brief:.24,duration:.43,bossLife:1.42,echoDelay:.2,projectile:1.1,chain:.94,beam:.92,blink:1.13,self:.65,launch:1.45,cast:1.2};\n  var FULL=Math.PI*2;\n  function rankOf(world,id){var a=$v(world,id);return a&&a.kind===`monster`&&a.def.boss!==null?2:a&&a.kind===`player`?1:0}\n  function shapeOf(skill){\n    switch(skill.id){\n      case`loom_every_thread`:case`stitcher_bind_room`:return`weave`;\n      case`colossus_everything_falls`:case`rival_bring_down`:return`fall`;\n      case`reclaimer_reclaim`:case`seeker_shatter_hour`:return`dial`;\n      case`sluice_open`:case`tide_crash`:case`sluice_backwash`:return`tide`;\n    }\n    switch(skill.vfx.style){\n      case`fire`:case`firebird`:case`brand`:case`blaze`:return`cinder`;\n      case`storm`:case`fork`:case`beam`:case`bolt`:return`fork`;\n      case`wind`:case`wave`:case`roll`:case`gale`:return`gust`;\n      case`orb`:case`mend`:case`mist`:return`coil`;\n      case`claw`:case`heave`:case`slash`:case`shockwave`:case`gap`:break;\n    }\n    return`spire`;\n  }\n  var active=[],shots=new Map();\n  var geometry=new Dr();\n  function buffer(name,size){\n    var attr=new mr(new Float32Array(LIMIT*(STEPS+1)*2*size),size).setUsage(35048);\n    geometry.setAttribute(name,attr);return attr;\n  }\n  var position=buffer(`position`,3),along=buffer(`alongTrail`,3),tint=buffer(`tint`,3),edge=buffer(`edge`,2);\n  var indices=[];\n  for(var i=0;i<LIMIT*(STEPS+1);i++){\n    if(i%(STEPS+1)===STEPS)continue;\n    var j=i*2;indices.push(j,j+1,j+2,j+2,j+1,j+3);\n  }\n  geometry.setIndex(indices);geometry.setDrawRange(0,0);\n  var material=new Da({transparent:!0,depthWrite:!1,side:2,blending:2,\n    vertexShader:\"attribute vec3 alongTrail;attribute vec3 tint;attribute vec2 edge;varying vec3 lightTint;varying float across;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec2 d=(modelViewMatrix*vec4(alongTrail,0.)).xy;p.xy+=vec2(-d.y,d.x)*edge.x*inversesqrt(max(dot(d,d),.000001));gl_Position=projectionMatrix*p;across=edge.y;lightTint=tint;}\",\n    fragmentShader:\"varying vec3 lightTint;varying float across;void main(){float a=max(0.,1.-abs(across));float core=pow(a,9.);gl_FragColor=vec4(lightTint*(.54*a*a+1.7*core)+.28*core*lightTint.gbr,1.);#include <colorspace_fragment>}\"});\n  material.forceSinglePass=!0;\n  var mesh=new di(geometry,material);\n  mesh.name=`SpellTrails`;mesh.visible=!1;mesh.frustumCulled=!1;\n  scene.add(mesh);\n  function emit(skill,pos,rank,radius,direction,arc){\n    if(radius<=0)return;\n    var shape=arc!==void 0?`cut`:direction!==void 0?`lance`:shapeOf(skill);\n    var slot=active.findIndex(function(v){return v.rank<rank});\n    if(active.length>=TRAILS.volleys&&slot<0)return;\n    var volley={x:pos.x,z:pos.z,y:OO(pos.x,0,pos.z),shape:shape,rank:rank,age:0,radius:radius,\n      color:new L(skill.vfx.color),\n      seed:Array.from(skill.id).reduce(function(h,c){return(h*31+c.charCodeAt(0))%997},0),\n      angle:direction===void 0?0:Math.atan2(direction.z,direction.x),\n      spread:(arc||0)*Math.PI/180,\n      life:(shape===`cut`||shape===`lance`?TRAILS.brief:TRAILS.duration)*(rank===2?TRAILS.bossLife:1)};\n    active.splice(slot<0?active.length:slot,0,volley);\n    if(active.length>TRAILS.volleys)active.pop();\n  }\n  var count=0;\n  function strand(v,i,n){\n    var boss=v.rank===2,echo=boss&&i>=n/2,phase=i*2.39996+v.seed,noise=Math.sin(phase*17.4);\n    var delay=(echo?TRAILS.echoDelay:0)+.045*(1+noise);\n    var t=(v.age/v.life-delay)/(1-delay);\n    if(t<=0||t>=1)return;\n    var head=1-Math.pow(1-t,3),tail=t*t;\n    var energy=(boss?1.15:v.rank===1?.86:.48)*Math.min(1,t*12)*(1-t*t);\n    var scale=(boss?Math.min(1.65,.44+v.radius*.32):1)*(echo?.56:1)*(1+noise*.24);\n    var height=Math.min(2.1,v.radius*.65)*scale;\n    var px=0,py=0,pz=0;\n    for(var j=0;j<=STEPS;j++){\n      var s=j/STEPS,u=tail+(head-tail)*s,arch=Math.sin(Math.PI*u);\n      var a=phase,r=v.radius*u*(.81+.15*noise),y=.28+height*arch,width=.14;\n      switch(v.shape){\n        case`weave`:{var offset=((i%8)-3.5)/4,across=Math.sqrt(1-offset*offset)*(2*u-1);\n          a=Math.atan2(offset,across)+(echo?1:-1)*.72;r=Math.hypot(offset,across)*v.radius*.94;\n          y=.42+height*arch*(.5+.21*Math.cos(u*FULL+phase));width=.085;break}\n        case`dial`:a=FULL*(i%12)/12+(echo?-u:1-u)*.38;r=v.radius*(1-u*(echo?.55:.93));\n          y=.36+height*(1-u)*(i%3===0?1:.48);width=i%3===0?.25:.1;break;\n        case`fall`:r=v.radius*(.54+.32*noise+u*.12);y=.24+height*(echo?arch*.52:1.5*(1-u*u));\n          width=echo?.14:.31;break;\n        case`tide`:a+=u*(echo?-.92:.92);r=v.radius*(echo?.86-.44*u:.9*u);\n          y=.36+height*arch*u;width=.23;break;\n        case`cut`:a=v.angle+v.spread*(u-.5)*(echo?-1:1);r=v.radius*(.88+noise*.09);\n          y=.98+noise*.26+(u-.5)*(echo?-1:1);width=i===0?.36:.09;break;\n        case`lance`:a=v.angle+Math.min(.54,.6/v.radius)*noise*(1-u);r=u*v.radius;\n          y=1.16+.62*Math.cos(phase)*arch;break;\n        case`fork`:a+=Math.sin(j*43+phase)*.14;\n          y=.52+height*(.35*arch+.14*Math.sin(j*67+phase)+(echo?1-u:0));width=.105;break;\n        case`cinder`:a+=u*.86;y+=height*u*.52;width=.24;break;\n        case`spire`:y=.21+height*(echo?u:arch*.56);\n          if(echo)r=v.radius*(.48+u*.29+.1*noise);break;\n        case`coil`:a+=u*3.8;r=v.radius*(.48+noise*.1)*(1-.83*u);y=.22+height*u*1.38;break;\n        case`gust`:a-=u*2.7;y=.42+height*(.35+.28*noise)*arch;break;\n      }\n      var x=v.x+Math.cos(a)*r,z=v.z+Math.sin(a)*r;y+=v.y;\n      var k=2*(count*(STEPS+1)+j),taper=Math.sin(s*Math.PI)*(.34+s),w=width*scale*taper;\n      var power=energy*taper*(boss?Math.min(1,v.radius*.23):1);\n      for(var b=k;b<=k+1;b++){\n        position.setXYZ(b,x,y,z);\n        tint.setXYZ(b,v.color.r*power,v.color.g*power,v.color.b*power);\n        edge.setXY(b,b===k?-w:w,b===k?-1:1);\n        along.setXYZ(b,x-px,y-py,z-pz);\n      }\n      px=x;py=y;pz=z;\n    }\n    count++;\n  }\n  return{\n    take:function(event,world){\n      if(event.type===`projectile_spawn`){shots.set(event.projectile.id,rankOf(world,event.projectile.ownerId));return}\n      if(event.type===`projectile_end`){\n        var rank=shots.get(event.id)??0;shots.delete(event.id);\n        if(event.hit)emit(event.skill,event.pos,rank,TRAILS.projectile);\n        return;\n      }\n      if(event.type===`chain`){\n        var crank=rankOf(world,event.actorId);\n        for(var point of event.points.slice(1))emit(event.skill,point,crank,TRAILS.chain);\n      }\n      if(event.type===`damage`&&!event.burn&&event.skill.delivery.type===`beam`)\n        emit(event.skill,event.pos,rankOf(world,event.sourceId),TRAILS.beam);\n      if(event.type===`blink`)emit(event.skill,event.to,rankOf(world,event.actorId),TRAILS.blink);\n      if(event.type!==`skill_impact`&&event.type!==`hazard`&&event.type!==`area`)return;\n      if(event.type===`hazard`&&!event.burst)return;\n      if(event.type===`area`&&event.stage!==`start`)return;\n      var source=event.type===`area`?event.area:event.type===`hazard`?event.hazard:event;\n      var srank=rankOf(world,`ownerId` in source?source.ownerId:source.actorId);\n      var skill=source.skill,d=skill.delivery;\n      if(event.type===`hazard`){\n        if(d.type===`mark`)emit(skill,event.hazard.pos,srank,event.hazard.radius);\n        return;\n      }\n      if(event.type===`area`){\n        if(d.type===`area`)emit(skill,event.area.pos,srank,event.area.reach>0?event.area.reach:d.radius,event.area.reach>0?event.area.toward:void 0);\n        return;\n      }\n      switch(d.type){\n        case`arc`:emit(skill,event.origin,srank,d.reach,event.direction,d.arcDegrees);break;\n        case`nova`:emit(skill,event.origin,srank,d.radius>0?d.radius:TRAILS.self);break;\n        case`projectile`:case`beam`:case`chain`:case`dash`:\n          emit(skill,event.origin,srank,TRAILS.launch,event.direction);break;\n        case`field`:case`mark`:case`revive`:case`summon`:case`blink`:\n          emit(skill,event.origin,srank,TRAILS.cast);break;\n        case`area`:break;\n      }\n    },\n    update:function(dt,mobile){\n      count=0;\n      var budget=mobile?TRAILS.mobile:LIMIT;\n      for(var i=0;i<active.length;){\n        var v=active[i];if(v===void 0)break;\n        v.age+=dt;\n        if(v.age>=v.life){active.splice(i,1);continue}\n        var n=v.rank===2&&v.shape===`dial`?TRAILS.dial:TRAILS.count[v.rank];\n        for(var j=0;j<n;j++){\n          if(count>=budget)break;\n          strand(v,j,n);\n        }\n        i++;\n      }\n      mesh.visible=count>0;\n      geometry.setDrawRange(0,count*STEPS*6);\n      if(!mesh.visible)return;\n      for(var attr of[position,along,tint,edge]){\n        attr.clearUpdateRanges();\n        attr.addUpdateRange(0,count*(STEPS+1)*2*attr.itemSize);\n        attr.needsUpdate=!0;\n      }\n    },\n    clear:function(){shots.clear();active.length=0;geometry.setDrawRange(0,0);mesh.visible=!1}\n  };\n}\nfunction lsG3Wake(parent){")
+  // 312952b effects 建立 spell trails。
+  .split("lsWake=lsG3Wake(e),")
+    .join("lsWake=lsG3Wake(e),lsTrails=lsSpellTrails(e),")
+  // 312952b effects 事件迴圈餵 trails（reduced motion 跳過）。
+  .split("handle(e,i){fe.handle(e,i),me(e,i);for(let a of e)switch(te.take(a),ge.handle(a),a.type){")
+    .join("handle(e,i){fe.handle(e,i),me(e,i);for(let a of e)switch(te.take(a),ge.handle(a),w.reduced||lsTrails.take(a,i),a.type){")
+  // 312952b effects clear 同步清 trails。
+  .split("T.clear(),l.clear(),lsWake.clear(),fe.clear(),")
+    .join("T.clear(),l.clear(),lsWake.clear(),lsTrails.clear(),fe.clear(),")
+  // 312952b 每幀 update trails（mobile 預算 44 條，reduced motion 清掉）。
+  .split("update(e,t){l.update(e,t),w.reduced?lsWake.clear():lsWake.update(e,t),")
+    .join("update(e,t){l.update(e,t),w.reduced?(lsWake.clear(),lsTrails.clear()):(lsWake.update(e,t),lsTrails.update(e,fA().name===`mobile`)),")
+  // 3534931 地圖邊緣柔化 helper（ground-edge.ts 移植）：floor mask box filter 覆蓋率、
+  // outside share、shelf fade、near open ground。常數 halfCells 1.2/cover .45-.95/shelf .03-.3。
+  .split("function QWt(e,t){let n=new Map,r=new Map,i=new Map,a={solid:n,fringe:r,overlay:i},")
+    .join("function lsFloorCover(mask,cellSize,x,z,half){var left=x-half,right=x+half,top=z-half,bottom=z+half;var fc=Math.floor(left/cellSize),lc=Math.floor(right/cellSize),fr=Math.floor(top/cellSize),lr=Math.floor(bottom/cellSize);var covered=0;for(var row=fr;row<=lr;row++){var h=Math.max(0,Math.min(bottom,(row+1)*cellSize)-Math.max(top,row*cellSize));if(h<=0)continue;for(var col=fc;col<=lc;col++){if(!mask.floor(col,row))continue;covered+=h*Math.max(0,Math.min(right,(col+1)*cellSize)-Math.max(left,col*cellSize))}}var area=4*half*half;return area<=0?0:Math.min(1,covered/area)}function lsSmoothstep(from,to,value){var t=Math.min(1,Math.max(0,(value-from)/(to-from)));return t*t*(3-2*t)}function lsBlendedOutside(mask,cellSize,x,z){return 1-lsSmoothstep(.45,.95,lsFloorCover(mask,cellSize,x,z,1.2*cellSize))}function lsShelfFade(mask,cellSize,x,z,reach){return lsSmoothstep(.03,.3,lsFloorCover(mask,cellSize,x,z,reach))}function lsNearOpenGround(mask,column,row){var span=2;for(var dr=-span;dr<=span;dr++)for(var dc=-span;dc<=span;dc++)if(!mask.floor(column+dc,row+dr))return!0;return!1}function QWt(e,t){let n=new Map,r=new Map,i=new Map,lsBed=new Map,a={solid:n,fringe:r,overlay:i},")
+  // 3534931 rawGround 地形 rough 早退路徑也帶 bed（空）。
+  .split("return cze(t,{batchFor:(e,t)=>P7(a[t],e),floor:(e,t,n)=>(o=s([...e,...t,...n])?JRe(e,t,n):null,o)},t=>e.surfaces.get(t)?.spill??0),{solid:n,fringe:r,overlay:i,drifting:d,floor:o}}")
+    .join("return cze(t,{batchFor:(e,t)=>P7(a[t],e),floor:(e,t,n)=>(o=s([...e,...t,...n])?JRe(e,t,n):null,o)},t=>e.surfaces.get(t)?.spill??0),{solid:n,fringe:r,overlay:i,bed:lsBed,drifting:d,floor:o}}")
+  // 3534931 outside 邊緣：無牆無地形（open）區改 blended share×shelf fade 進 bed 層
+  // （寫深度＋alpha cutoff，霧不再蓋過岩架），地板邊緣格再疊 overlay share；
+  // 有牆/階地形區照舊。c=grid、tl=floorCells、D7=driftAt。
+  .split("let f=t.outside;if(f!==null){let e=f.reach*t.cellSize,n=Math.ceil(f.reach),r=(r,i)=>k7(1-j7(t,r,i,n,(e,t)=>c.floor(e,t))/e),a=Yoe(t,f.reach);for(let e of a)N7(u,P7(i,f.surface),e.column,e.row,o+w7.outsideLift,w7.outsideShade,r)}return t.terrain!==null&&FWt(t,P7(n,t.terrain.cliff)),{solid:n,fringe:r,overlay:i,drifting:d,floor:null}}")
+    .join("let f=t.outside;if(f!==null){let e=f.reach*t.cellSize,n=Math.ceil(f.reach),lsOpen=t.walls===null&&t.terrain===null,lsShare=(e,n)=>lsBlendedOutside(c,t.cellSize,e,n),r=(r,i)=>lsOpen?lsShare(r,i)*lsShelfFade(c,t.cellSize,r,i,e):k7(1-j7(t,r,i,n,(e,t)=>c.floor(e,t))/e),a=Yoe(t,f.reach),lsShelf=P7(lsOpen?lsBed:i,f.surface);for(let e of a)N7(u,lsShelf,e.column,e.row,o+w7.outsideLift,w7.outsideShade,r);if(lsOpen)for(let e of tl(t))D7(t,e.column,e.row)===null&&lsNearOpenGround(c,e.column,e.row)&&N7(u,P7(i,f.surface),e.column,e.row,o+w7.overlayLift,w7.outsideShade,lsShare)}return t.terrain!==null&&FWt(t,P7(n,t.terrain.cliff)),{solid:n,fringe:r,overlay:i,bed:lsBed,drifting:d,floor:null}}")
+  // 3534931 groundBatches shaping 帶 bed。
+  .split("function ZWt(e,t){let{solid:n,fringe:r,overlay:i,drifting:a,floor:o}=QWt(e,t);return{floor:o===null||o.indices.length===0?null:XRe(o),solid:E7(n),fringe:E7(r),overlay:E7(i),drifting:new Map([...a].map(([e,t])=>[e,E7(t)]))}}")
+    .join("function ZWt(e,t){let{solid:n,fringe:r,overlay:i,bed:lsBed,drifting:a,floor:o}=QWt(e,t);return{floor:o===null||o.indices.length===0?null:XRe(o),solid:E7(n),fringe:E7(r),overlay:E7(i),bed:E7(lsBed),drifting:new Map([...a].map(([e,t])=>[e,E7(t)]))}}")
+  // 3534931 buildGround 建 bed mesh（renderOrder 同 overlay）。
+  .split("function rGt(e,t){let{solid:n,fringe:r,overlay:i,drifting:a,floor:o}=XWt(e,t),")
+    .join("function rGt(e,t){let{solid:n,fringe:r,overlay:i,bed:lsBed,drifting:a,floor:o}=XWt(e,t),")
+  // 3534931 buildGround bed 迴圈。
+  .split("for(let[t,n]of i){let r=F7(e,t,`overlay`,n,c);r!==null&&l.push(r)}let d=[...a].map(([t,n])=>HWt(e,t,n,c));")
+    .join("for(let[t,n]of i){let r=F7(e,t,`overlay`,n,c);r!==null&&l.push(r)}for(let[t,n]of lsBed){let r=F7(e,t,`bed`,n,c,T7.overlay);r!==null&&l.push(r)}let d=[...a].map(([t,n])=>HWt(e,t,n,c));")
+  // 3534931 surfaceMaterial bed：transparent＋depthWrite＋alphaTest .02（bedCutoff）。
+  .split("t===`overlay`&&(s.transparent=!0,s.depthWrite=!1,s.polygonOffset=!0,s.polygonOffsetFactor=S4.overlayOffset,s.polygonOffsetUnits=S4.overlayOffset);")
+    .join("(t===`overlay`||t===`bed`)&&(s.transparent=!0,s.depthWrite=t===`bed`,s.alphaTest=t===`bed`?.02:0,s.polygonOffset=!0,s.polygonOffsetFactor=S4.overlayOffset,s.polygonOffsetUnits=S4.overlayOffset);")
+  // 1043387 各區地形風化 helper（landscape.ts 移植）：43 區 profile 讀 sync13-data、
+  // request/commit 防舊區覆蓋、uniform 共用、shader 注入 lights_physical 前。
+  // L=Color、nn=Vector4。finish moss/rime/ash/gilt/salt=1..5，mobile relief .68。
+  .split("function lsG3Wake(parent){")
+    .join("var lsLandUniforms={uWeathering:{value:new L},uShaft:{value:new L},uLandscape:{value:new nn},uRelief:{value:0}};var lsLandRequested=0,lsLandCommitted=0;function lsLandscapePalette(zone){var list=(window.__lsSync13&&window.__lsSync13.landscapes)||[];for(var i=0;i<list.length;i++)if(list[i].id===zone.id)return list[i];return{id:zone.id,finish:'salt',deposit:zone.ambience.skyColor,shaft:zone.ambience.keyColor,angle:32,span:10}}function lsRequestLandscape(zone,mobile){lsLandRequested+=1;var request=lsLandRequested;return function(){if(request<=lsLandCommitted)return function(){};var p=lsLandscapePalette(zone),rad=p.angle*Math.PI/180;lsLandUniforms.uWeathering.value.set(p.deposit);lsLandUniforms.uShaft.value.set(p.shaft);lsLandUniforms.uLandscape.value.set(Math.cos(rad),Math.sin(rad),1/p.span,{moss:1,rime:2,ash:3,gilt:4,salt:5}[p.finish]||5);lsLandUniforms.uRelief.value=mobile?.68:1;lsLandCommitted=request;return function(){if(lsLandCommitted===request)lsLandUniforms.uRelief.value=0}}}function lsPatchLandscape(shader,prop){var anchor='#include <lights_physical_fragment>';if(!shader.fragmentShader.includes(anchor))return;Object.assign(shader.uniforms,lsLandUniforms);var point=prop?'vPropWorld':'cameraPosition - vViewPosition * mat3(viewMatrix)';var height=prop?'propAbove':'0.';var body=\"\\nvec3 landNormal = inverseTransformDirection(normal, viewMatrix);\\nvec2 landAxis = uLandscape.xy;\\nvec2 landAcross = vec2(-landAxis.y, landAxis.x);\\nvec2 landPlane = landPoint.xz + landPoint.y * vec2(0.47, 0.73);\\nvec2 landUv = vec2(dot(landPlane, landAxis), dot(landPlane, landAcross));\\nfloat landUp = smoothstep(0.12, 0.94, landNormal.y);\\nfloat landFace = max(0., dot(landNormal, vec3(landAxis.x, 0.68, landAxis.y) * 0.825));\\nfloat landBreak = landNoise(landUv * 0.51);\\nvec2 landFaceUv = mix(vec2(landUv.x * 1.9, landPoint.y * 0.63), landPlane, smoothstep(0.2, 0.85, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y));\\nfloat landGrain = uRelief < 1. ? landBreak : landNoise(landFaceUv * 4.2 + landBreak);\\nfloat landDetail = 1. - smoothstep(0.1, 0.34, length(fwidth(landPlane)));\\nfloat landCut = mix(landBreak, landGrain, 0.42 * landDetail);\\nfloat landProfile = uLandscape.w;\\nfloat landMask = smoothstep(0.42, 0.8, landCut);\\nfloat landPolish = 0.;\\nfloat landLeaf = smoothstep(0.012, 0.085, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.91);\\nfloat landCrown = landLeaf * smoothstep(0.45, 2.6, landAbove);\\nfloat landBase = 1. - smoothstep(0.15, 1.55, landAbove);\\nif (landProfile < 1.5) {\\n  landMask *= 0.18 + 0.62 * landBase + 0.38 * landUp;\\n  landPolish = -0.16;\\n} else if (landProfile < 2.5) {\\n  landMask = landUp * smoothstep(0.28, 0.83, landCut);\\n  landPolish = 0.24;\\n} else if (landProfile < 3.5) {\\n  float strata = abs(fract(landPoint.y * 1.6 + landUv.y * 0.57 + landCut * 1.7) - 0.5);\\n  landMask = 0.28 * landMask + (1. - smoothstep(0.012, 0.09, strata)) * landDetail * landBreak;\\n  landPolish = 0.15;\\n} else if (landProfile < 4.5) {\\n  landMask *= 0.3 + 0.7 * landFace;\\n  landPolish = 0.21;\\n} else {\\n  landMask *= 0.27 + 0.73 * max(landBase, landUp);\\n  landPolish = 0.12;\\n}\\nfloat landCoat = clamp(landMask * uRelief * (1. - landCrown), 0., 1.);\\nfloat landValue = dot(diffuseColor.rgb, vec3(0.25, 0.6, 0.15));\\ndiffuseColor.rgb = mix(diffuseColor.rgb, uWeathering * (landValue * 1.7 + 0.035), landCoat * 0.69);\\ndiffuseColor.rgb *= 1. + uRelief * (landCut - 0.5) * 0.34;\\nroughnessFactor = mix(roughnessFactor, clamp(roughnessFactor - landPolish, 0.08, 1.), landCoat);\\nvec2 landSky = landPoint.xz - landAxis * landPoint.y * 0.76;\\nvec2 landBeam = vec2(dot(landSky, landAcross), dot(landSky, landAxis)) * uLandscape.z;\\nfloat landPool = landNoise(landBeam * vec2(2.8, 0.95));\\nfloat landBeamCut = landProfile == 4. ? smoothstep(0.09, 0.19, abs(fract(landBeam.x * 2.) - 0.5)) : 1.;\\nfloat landLight = smoothstep(0.32, 0.82, landPool + 0.17 * (landBreak - 0.5)) * landBeamCut;\\nif (uRelief >= 1.) {\\n  vec2 reliefGrad = vec2(dFdx(landGrain), dFdy(landGrain));\\n  vec2 reliefSpan = max(vec2(length(dFdx(vViewPosition)), length(dFdy(vViewPosition))), vec2(0.001));\\n  vec3 ridge = vec3(clamp(reliefGrad / reliefSpan, -4., 4.), 0.);\\n  normal = normalize(normal - (ridge - normal * dot(normal, ridge)) * landDetail * (0.021 + 0.016 * landCoat));\\n}\\nfloat landRim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);\\nlandRim *= smoothstep(0.003, 0.05, landValue);\\n\".split('landNoise').join(prop?'propNoise':'groundNoise');shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform vec3 uWeathering;\\nuniform vec3 uShaft;\\nuniform vec4 uLandscape;\\nuniform float uRelief;\\nvoid main() {').replace(anchor,'vec3 landPoint = '+point+';\\nfloat landAbove = '+height+';\\n'+body+'\\n'+anchor).replace('#include <lights_fragment_end>','#include <lights_fragment_end>\\n'+\"\\nfloat landBounce = landLight * (0.32 + 0.86 * landFace + landCrown * 0.68);\\nreflectedLight.indirectDiffuse *= 1. + uRelief * (landLight - 0.45) * 0.5;\\nreflectedLight.directDiffuse += uRelief * uShaft * ((diffuseColor.rgb + vec3(0.022)) * landBounce * 0.49\\n  + landRim * (0.014 + landFace * 0.049) * (0.6 + landLight)\\n  + landCoat * landFace * 0.036);\\n\")}function lsG3Wake(parent){")
+  // 1043387 floor-material 套 landscape（AWt=patchFloorShader 後）。
+  .split("a.onBeforeCompile=t=>{Object.assign(t.uniforms,i),AWt(t,e)},a.customProgramCacheKey=()=>o,uK(a),v4(a)")
+    .join("a.onBeforeCompile=t=>{Object.assign(t.uniforms,i),AWt(t,e),lsPatchLandscape(t,!1)},a.customProgramCacheKey=()=>o,uK(a),v4(a)")
+  // 1043387 prop-surface 套 landscape（Zwt=patchPropShader 尾，prop 版用 vPropWorld/propAbove/propNoise）。
+  .split("i=r?i.replace(`#include <normal_fragment_maps>`,`${Jwt}\\n${Ywt}`).replace(`#include <aomap_fragment>`,Xwt):i.replace(`#include <normal_fragment_maps>`,`#include <normal_fragment_maps>\\n${Ywt}`),e.fragmentShader=i}")
+    .join("i=r?i.replace(`#include <normal_fragment_maps>`,`${Jwt}\\n${Ywt}`).replace(`#include <aomap_fragment>`,Xwt):i.replace(`#include <normal_fragment_maps>`,`#include <normal_fragment_maps>\\n${Ywt}`),e.fragmentShader=i,lsPatchLandscape(e,!0)}")
+  // 1043387 wet-ground 套 landscape（oTt=wetGround，aTt=patchGroundShader 後）。
+  .split("function oTt(e,t){e.onBeforeCompile=e=>aTt(e,t),e.customProgramCacheKey=()=>eTt(t)}")
+    .join("function oTt(e,t){e.onBeforeCompile=e=>{aTt(e,t),lsPatchLandscape(e,!1)},e.customProgramCacheKey=()=>eTt(t)}")
+  // 1043387 void shader 珍珠光/漂移色偏（pearl/drift）。
+  .split("  color = mix(color, pale, clearing);")
+    .join("  float pearl = smoothstep(0.68, 0.96, ripple) * smoothstep(0.46, 0.8, fine);\n  float drift = smoothstep(0.38, 0.76, mottle + 0.21 * (warp - 0.5));\n  color *= mix(vec3(0.88, 0.95, 1.06), vec3(1.06, 1.02, 0.97), drift);\n  color += vec3(0.12, 0.16, 0.19) * pearl * (1. - seam);\n  color = mix(color, pale, clearing);")
+  // 1043387 zone-view 入口 request landscape（kYt=buildZoneView，n=zone、i=quality）。
+  .split("async function kYt(e,t,n,r,i,a=null){if(n.kind===`void`){")
+    .join("async function kYt(e,t,n,r,i,a=null){let lsCommitLand=lsRequestLandscape(n,i===`mobile`);if(n.kind===`void`){")
+  // 1043387 void 區 commit landscape 並在 dispose 結束。
+  .split("return l.group.add(u.group),r.add(c.group),{zone:c.zone,group:c.group,torches:c.torches,flames:c.flames,lightsVersion:c.lightsVersion,ready:Promise.all([c.ready,l.ready]).then(()=>void 0),setGraphics(e){c.setGraphics(e),u.setDensity(k9(e.effectsDensity,i===`mobile`))},update(e,t,n,r){l.follow(n),c.update(e,t,n,r);let i=n.shore;i!==null&&u.update(e,t,OYt(i.at,i.facing,n.player.pos),DYt,[])},takeLifeEvents(){return u.takeEvents()},dispose(){a.dispose(),u.dispose(),l.dispose(),c.dispose()}}}")
+    .join("let lsEndLand=lsCommitLand();return l.group.add(u.group),r.add(c.group),{zone:c.zone,group:c.group,torches:c.torches,flames:c.flames,lightsVersion:c.lightsVersion,ready:Promise.all([c.ready,l.ready]).then(()=>void 0),setGraphics(e){c.setGraphics(e),u.setDensity(k9(e.effectsDensity,i===`mobile`))},update(e,t,n,r){l.follow(n),c.update(e,t,n,r);let i=n.shore;i!==null&&u.update(e,t,OYt(i.at,i.facing,n.player.pos),DYt,[])},takeLifeEvents(){return u.takeEvents()},dispose(){lsEndLand(),a.dispose(),u.dispose(),l.dispose(),c.dispose()}}}")
+  // 1043387 一般區 commit landscape（zoneBounce ve 建立後、zoneLight ye 前）。
+  .split("let ge=GRe(g,A),_e=wDt(_),ve=fK(t,n),ye=dEt(n.id),")
+    .join("let ge=GRe(g,A),_e=wDt(_),ve=fK(t,n),lsEndLand=lsCommitLand(),ye=dEt(n.id),")
+  // 1043387 一般區 dispose 結束 landscape。
+  .split("dispose(){ae=!1,ve.dispose(),ye.dispose(),")
+    .join("dispose(){ae=!1,lsEndLand(),ve.dispose(),ye.dispose(),")
+  // 0ab8914 動作銜接 helper（motion-blend.ts 移植）：多層權重混合、restart 時 echo 凍結
+  // 上一姿勢、impactScale 前搖加速進接觸、hitCompression 受擊壓縮回彈。ent=easeInOut。
+  .split("function aY(e,t,n,r=eY.hostileHover")
+    .join("function lsImpactScale(left,duration,step){var start=1-left/duration,end=start+step/duration;return 1+.26*(start*start+start*end+end*end-start-end)}function lsHitCompression(age){if(age>=.21)return 0;if(age<=.105)return .083-(.083+.018)*ent(age/.105);return-.018*(1-ent((age-.105)/(.21-.105)))}function lsMotionBlend(initial){var layers=new Map([[initial,1]]),echoes=new Map(),target=initial,span=0,elapsed=0;function retire(action){var sample=action.time;action.setEffectiveWeight(0).stop();action.time=sample;action.enabled=!1}function advance(step){if(elapsed>=span)return;elapsed=Math.min(span,elapsed+step);var portion=ent(elapsed/span);for(var pair of layers){var action=pair[0],weight=pair[1];if(action===target)action.setEffectiveWeight(weight+(1-weight)*portion);else if(elapsed===span){retire(action);layers.delete(action)}else action.setEffectiveWeight(weight*(1-portion))}}return{advance:advance,enter:function(next,duration,restart){if(duration<=0||(!restart&&next===target&&elapsed>=span)){for(var action of layers.keys())if(action!==next)retire(action);layers.clear();layers.set(next,1);next.setEffectiveWeight(1);span=0;target=next;return}for(var a2 of layers.keys())layers.set(a2,a2.getEffectiveWeight());var incoming=layers.get(next)??0;if(restart&&incoming>0){var echo=echoes.get(next);if(echo===void 0){var clip=next.getClip();echo=next.getMixer().clipAction(new clip.constructor(clip.name,clip.duration,clip.tracks,clip.blendMode));echoes.set(next,echo)}var held=layers.get(echo)??0;if(incoming>=held)echo.time=next.time;echo.enabled=!0;echo.paused=!0;echo.setEffectiveWeight(held+incoming).play();layers.set(echo,held+incoming);incoming=0}layers.set(next,incoming);next.setEffectiveWeight(incoming);target=next;span=duration*(1-incoming);elapsed=0;if(span===0)for(var a3 of layers.keys()){if(a3===target)continue;retire(a3);layers.delete(a3)}}}}function aY(e,t,n,r=eY.hostileHover")
+  // 0ab8914 fallAt 改 easeInOut（tnt，ent）。
+  .split("function tnt(e){return rY(e/eY.fallTime)}")
+    .join("function tnt(e){return ent(e/eY.fallTime)}")
+  // 0ab8914 ACTOR 移除 punchDecay/punchSquash（改 hitCompression 曲線）。
+  .split("flashDecay:9,punchDecay:11,punchSquash:.14,hoverGlow:1")
+    .join("flashDecay:9,hoverGlow:1")
+  // 0ab8914 actor 建立 motion blend 與 punchAge（取代 strideFadeLeft c）。
+  .split("let o=e.mixer.clipAction(DJ(e)),s=null,c=0,l=0,")
+    .join("let o=e.mixer.clipAction(DJ(e)),s=null,lsBlend=lsMotionBlend(o),lsPunchAge=1/0,l=0,")
+  // 0ab8914 advancePose（Re）：blend.advance、follow 前搖 impactScale 加速、fading 時凍結。
+  .split("Re=t=>{if(c>0&&t!==null&&(c=Math.max(0,c-t),o.setEffectiveWeight(1-c/eY.locomotionFade)),s!==null&&t!==null){if(t>=s.left){eJ(e,s.left);let n=t-s.left;o.timeScale=s.speed,s=null,n>0&&eJ(e,n);return}s.left-=t}eJ(e,t)}")
+    .join("Re=t=>{if(t!==null&&!d&&lsBlend.advance(t),s!==null&&t!==null&&!d){o.timeScale=s.rate*lsImpactScale(s.left,s.duration,Math.min(t,s.left));if(t>=s.left){eJ(e,s.left);let n=t-s.left;o.timeScale=s.speed,s=null,n>0&&eJ(e,n);return}s.left-=t}eJ(e,d?null:t)}")
+  // 0ab8914 play（Be）：stride 時間保留改 blend.enter 統一處理（含中斷姿勢混合），
+  // 移除舊 stride fade/crossFade 分支。keepPhase l 仍控制 strideTime 與相位對齊。
+  .split("s=null;let f=!a&&!l&&t===_e&&d.getClip()===DJ(e)&&u.isRunning()&&u.getEffectiveWeight()>0,p=f?u.time:0;c=f?eY.locomotionFade*(1-u.getEffectiveWeight()):0,u.enabled=!0,u.reset(),u.time=p;let m=d.getClip().duration;if(l&&m>0&&(u.time=d.time/m*t.duration),u.setLoop(i?F:Pe,i?1:1/0),u.clampWhenFinished=i,u.timeScale=r,u.setEffectiveWeight(1),c>0){let e=c/eY.locomotionFade;d.setEffectiveWeight(e).fadeOut(c),u.setEffectiveWeight(1-e)}else d!==u&&n>0?u.crossFadeFrom(d,n,!1):d!==u&&d.stop();u.play(),o=u}")
+    .join("s=null;let p=!a&&!l&&u.isRunning()?u.time:0;lsBlend.enter(u,n,a),u.enabled=!0,u.reset(),u.time=p;let m=d.getClip().duration;l&&m>0&&(u.time=d.time/m*t.duration),u.setLoop(i?F:Pe,i?1:1/0),u.clampWhenFinished=i,u.timeScale=r,u.play(),o=u}")
+  // 0ab8914 recover（He）：blend.enter recoverFade restart。
+  .split("ze();let t=o;c=0;let n=e.action;n.reset(),n.setLoop(F,1),n.clampWhenFinished=!0,n.time=e.time,n.timeScale=e.speed,n.setEffectiveWeight(1),t!==n&&n.crossFadeFrom(t,eY.recoverFade,!1),n.play(),o=n,Se=n,l=e.oneShot,s=e.follow===null?null:{...e.follow},xe=!1}")
+    .join("ze();let n=e.action;lsBlend.enter(n,eY.recoverFade,!0),n.reset(),n.setLoop(F,1),n.clampWhenFinished=!0,n.time=e.time,n.timeScale=e.speed,n.play(),o=n,Se=n,l=e.oneShot,s=e.follow===null?null:{...e.follow},xe=!1}")
+  // 0ab8914 sync 受擊壓縮：punchAge 曲線＋體積守恆 widen（ce=flash、le=punch）。
+  .split("ce=Math.max(0,ce-eY.flashDecay*n),le=Math.max(0,le-eY.punchDecay*n);let x=le*eY.punchSquash,S=.35+.65*i.rise;e.root.scale.set(t*S*(1+x),t*S*(1-x),t*S*(1+x));")
+    .join("ce=Math.max(0,ce-eY.flashDecay*n),lsPunchAge+=n;let x=le*lsHitCompression(lsPunchAge),lsWiden=1/Math.sqrt(1-x),S=.35+.65*i.rise;e.root.scale.set(t*S*lsWiden,t*S*(1-x),t*S*lsWiden);")
+  // 0ab8914 follow 記錄 duration/rate 供 impactScale。
+  .split("c&&(s={left:n,speed:nY((i.clip.duration-i.impactTime)/(r+d),eY.minFollowSpeed,eY.maxActionSpeed)})")
+    .join("c&&(s={duration:n,rate:o.timeScale,left:n,speed:nY((i.clip.duration-i.impactTime)/(r+d),eY.minFollowSpeed,eY.maxActionSpeed)})")
+  // 0ab8914 hit：punch 上限 1 並重置 punchAge。
+  .split("hit(e,t,n){Ae.copy(e),ce=Math.max(ce,t),le=Math.max(le,t),!u&&n&&Ve(0)}")
+    .join("hit(e,t,n){Ae.copy(e),ce=Math.max(ce,t),t>0&&(le=Math.min(1,t),lsPunchAge=0),!u&&n&&Ve(0)}")
+  // 0ab8914 revive：punchAge 重置、idle 用 rig idleRate。
+  .split("revive(){u=!1,we=0,Te=null,Ce=null,d&&(d=!1,o.paused=!1,e.setFade(1),Le(1)),h=!1,g.drop(),l=0,Be(DJ(e),eY.locomotionFade,1,!1,!0)}")
+    .join("revive(){u=!1,lsPunchAge=1/0,we=0,Te=null,Ce=null,d&&(d=!1,o.paused=!1,e.setFade(1),Le(1)),h=!1,g.drop(),l=0,Be(DJ(e),eY.locomotionFade,e.def.idleRate,!1,!0)}")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
@@ -2687,6 +2835,311 @@ await import(URL.createObjectURL(new Blob([parts.join('')
       body:has(.hud-panel.open) #ls-fs, body:has(.pause.open) #ls-fs { display: none !important; }
       .chart-close { display: block !important; width: 38px !important; height: 32px !important; font-size: 22px !important; }
       .exit-label.way-home span { color: #d9cfff; }
+      /* 原作者同步 1146451 黃銅星光介面（Beta 1.3）：finish.css 全文，
+         SVG 改 data URI 內嵌；whats-new changelog 官網文案不帶入。 */
+:root {
+  --inlay-edge: linear-gradient(90deg, transparent, #836545 17%, #dfbd82 50%, #836545 83%, transparent);
+  --inlay-wash: linear-gradient(115deg, #a9dfff0d, transparent 42%, #05080d1f), linear-gradient(#fff5da0c, transparent 55%, #01030833);
+  --inlay-surface:
+    var(--inlay-edge) center top / 100% 1px no-repeat,
+    var(--inlay-edge) center bottom / 72% 1px no-repeat,
+    radial-gradient(ellipse 105% 140px at 30% 0%, #34516b59, transparent),
+    linear-gradient(122deg, #111b27f5, #090f18ed 58%, #0e141bee);
+  --inlay-depth: inset 0 0 0 1px #b99a6733, inset 0 0 0 4px #060a104d, inset 0 0 0 5px #d6bf920a, 0 16px 40px #0009;
+  --inlay-jewel: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-90%20-10%20180%2020%22%20fill%3D%22none%22%3E%0A%20%20%3Cg%20id%3D%22quill%22%20stroke%3D%22%23c49658%22%20stroke-width%3D%22.8%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M0%208%2012-4%2024%200H90M7%200h8l6%204%2016-4M46%200l6%202%2014-2%22%20stroke-opacity%3D%22.7%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22m12%200%203-2%203%202-3%202Z%22%20fill%3D%22%23e6ba72%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Cuse%20href%3D%22%23quill%22%2F%3E%0A%20%20%3Cuse%20href%3D%22%23quill%22%20transform%3D%22scale%28-1%201%29%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0-9%207%200%200%209-7%200Z%22%20stroke%3D%22%23e7be79%22%20fill%3D%22%230d1923%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0-6%204%200%200%206-4%200Z%22%20fill%3D%22%2384bacf%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0-6%200%200-4%200Z%22%20fill%3D%22%23e0fdff%22%2F%3E%0A%3C%2Fsvg%3E") center / contain no-repeat;
+  --inlay-azure: linear-gradient(90deg, #306685, #62b9db 75%, #cefbff);
+}
+
+body .hud {
+  --panel-bg: #0b121ded;
+  --row-bg: #101c29bc;
+  --panel-edge: #bc996441;
+  --text: #f6efdf;
+  --text-dim: #c0bdb6;
+  --storm: #9bdfff;
+  --ember: #efc580;
+}
+
+#title .title-card #title-enter,
+body .threshold-button {
+  --threshold-plate: linear-gradient(180deg, #1c3749e6, #0b1723ed);
+  --threshold-label: #f5dbab;
+  --threshold-light: #cfaa6f6b;
+  --threshold-light-lit: #98e0fcc4;
+  --threshold-glow: 0 0 16px #6dcbff30;
+}
+
+body:not(.touch) .hud .hud-panel:not(.tree-panel),
+body .hud .hud-dialogue,
+body .pause .pause-card,
+body .death-screen .death-panel,
+body .whats-new .whats-new-panel,
+body .hud .emote-tray {
+  background: var(--inlay-surface);
+  box-shadow: var(--inlay-depth);
+  border-radius: 4px;
+}
+
+body .hud :is(.hud-tooltip, .atlas-tip, .dropdown-list, .cs-tip) {
+  background: var(--inlay-edge) top center / 92% 1px no-repeat, linear-gradient(145deg, #152332fa, #080e16fa 66%);
+  box-shadow: inset 0 0 0 1px #d0a46340, 0 9px 24px #0009;
+}
+
+.hud .hud-tooltip .tip-headline,
+.hud .chart-card,
+.hud .tip-power {
+  background-image: linear-gradient(105deg, #ffdf9620, transparent 76%);
+}
+
+.hud .hud-tooltip .tip-sep {
+  background: var(--inlay-edge);
+  opacity: 0.45;
+}
+
+.hud .hud-panel .panel-title,
+.hud .tree-head .tree-title,
+.hud .atlas .atlas-title,
+.pause .pause-card .pause-title,
+.hud .hud-boss .boss-name {
+  text-shadow: 0 1px 2px #000, 0 0 14px #efbe753b;
+}
+
+.hud .inv-head,
+.hud .trade-head,
+.hud .cs-head,
+.hud .dialogue-head,
+.hud .chat-head,
+.hud .finder-header,
+.pause .set-head,
+.whats-new .whats-new-head {
+  background-image: linear-gradient(90deg, #bb945457, #c6a87719 64%, transparent);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: bottom;
+}
+
+.hud .hud-panel .equip-row {
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-144%20-125%20288%20250%22%20fill%3D%22none%22%3E%0A%20%20%3Cg%20stroke%3D%22%23d9b06a%22%20stroke-opacity%3D%22.24%22%20stroke-width%3D%22.8%22%3E%0A%20%20%20%20%3Ccircle%20r%3D%22112%22%2F%3E%0A%20%20%20%20%3Ccircle%20r%3D%22109%22%20stroke-dasharray%3D%221%205.85%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%3Ccircle%20r%3D%22105%22%2F%3E%0A%20%20%20%20%3Ccircle%20r%3D%2290%22%20stroke-dasharray%3D%2236%2011.125%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-121%200%200-121%20121%200%200%20121Z%20M-94-94%2094%2094M-94%2094%2094-94M-135%200H135M0-121V121%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-130%200Q0-45%20130%200Q0%2045-130%200ZM0-120Q-55%200%200%20120Q55%200%200-120Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-80-80H80V80H-80Z%22%20stroke-opacity%3D%22.1%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Cg%20id%3D%22star%22%20transform%3D%22translate%2880%20-80%29%22%20stroke%3D%22%23c49f61%22%20stroke-width%3D%22.8%22%3E%0A%20%20%20%20%3Ccircle%20r%3D%2210%22%20fill%3D%22%230c1520%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M0-19%203-3%2017%200%203%203%200%2019-3%203-17%200-3-3Z%22%20fill%3D%22%23725739%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M0-6%204%200%200%206-4%200Z%22%20fill%3D%22%23b2e1ec%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Cuse%20href%3D%22%23star%22%20transform%3D%22scale%28-1%201%29%22%2F%3E%0A%3C%2Fsvg%3E") center / contain no-repeat, radial-gradient(ellipse, #31547433, transparent 73%);
+}
+
+.hud .hud-panel .cell {
+  background-image: linear-gradient(155deg, #49678117, #03070d92 68%);
+  box-shadow: inset 0 2px 6px #0006, 0 1px #d3eaff0c;
+  border-color: #afc6df20;
+  border-radius: 3px;
+}
+
+.hud .equip-row .equip .cell.big {
+  background-color: #0d1721;
+  border-color: #ba965a65;
+  box-shadow: inset 0 0 0 2px #070e16, inset 0 0 0 3px #bc965427, 0 3px 7px #0007;
+}
+
+.hud .equip-row .equip .cell.big:hover {
+  background-color: #293f52;
+}
+
+.hud .equip .equip-name {
+  text-shadow: 0 1px 3px #020507, 0 0 4px #000;
+  letter-spacing: 0.04em;
+  color: #ddd1b9;
+}
+
+.hud .character-panel .cs-heading {
+  color: #edd09a;
+  background: linear-gradient(90deg, #cb964224, transparent);
+  text-indent: 4px;
+}
+
+.hud .character-panel .cs-value {
+  color: #ffebc8;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud .character-panel :is(.cs-row, .cs-skill) {
+  box-shadow: 0 1px #a3cff009;
+  transition: background-color var(--spring-snappy-ms) var(--spring-snappy);
+}
+
+.hud .character-panel :is(.cs-row, .cs-skill):hover {
+  background-color: #78caff18;
+}
+
+.hud .hud-globe::after {
+  content: '';
+  position: absolute;
+  inset: -8%;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-80%20-80%20160%20160%22%20fill%3D%22none%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22brass%22%20x2%3D%22.33%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20stop-color%3D%22%23ffdf9b%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22.22%22%20stop-color%3D%22%23846346%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23c4975e%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22.67%22%20stop-color%3D%22%23503a2b%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22.9%22%20stop-color%3D%22%23f2c67a%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23826346%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3Cg%20id%3D%22wing%22%20stroke%3D%22url%28%23brass%29%22%20stroke-width%3D%22.85%22%20fill%3D%22%23101c26%22%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M-6-72Q25-77%2050-53L41-57Q22-69%206-68Z%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M12-71Q30-69%2043-58L33-65%2028-64Z%22%20fill%3D%22%23856544%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M48-50Q70-33%2072-5L69%200%2067-18Q63-35%2048-50Z%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22m45-54%206%202%202%206-6-2Z%22%20fill%3D%22%23c9a365%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%20%20%3Cg%20id%3D%22pair%22%3E%0A%20%20%20%20%20%20%3Cuse%20href%3D%22%23wing%22%2F%3E%0A%20%20%20%20%20%20%3Cuse%20href%3D%22%23wing%22%20transform%3D%22scale%28-1%201%29%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M-16-70%200-77%2016-70%200-65Z%22%20stroke%3D%22%23a07c51%22%20fill%3D%22%23131921%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M-6-71%200-79%206-71%200-64Z%22%20stroke%3D%22%23d4a86a%22%20fill%3D%22%2318202b%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M-3-71%200-76%203-71%200-67Z%22%20fill%3D%22%23aee6f2%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M0-76%203-71%200-67Z%22%20fill%3D%22%2348819c%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Ccircle%20r%3D%2268%22%20stroke%3D%22%23070b10%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%3Ccircle%20r%3D%2266%22%20stroke%3D%22url%28%23brass%29%22%20stroke-width%3D%221.4%22%2F%3E%0A%20%20%3Ccircle%20r%3D%2268.5%22%20stroke%3D%22%23d3ab74%22%20stroke-dasharray%3D%22.9%205.08%22%20stroke-width%3D%221.7%22%2F%3E%0A%20%20%3Ccircle%20r%3D%2270.5%22%20stroke%3D%22url%28%23brass%29%22%20stroke-width%3D%22.8%22%2F%3E%0A%20%20%3Cuse%20href%3D%22%23pair%22%2F%3E%0A%20%20%3Cuse%20href%3D%22%23pair%22%20transform%3D%22rotate%28180%29%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M-74%200l4-7%203%207-3%207ZM74%200l-4-7-3%207%203%207Z%22%20fill%3D%22%23182632%22%20stroke%3D%22%23bf985a%22%2F%3E%0A%3C%2Fsvg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.hud .hud-globe .globe-readout {
+  color: #fff5df;
+  font-weight: 700;
+  text-shadow: 0 1px 3px #000, 0 0 7px #000;
+}
+
+.hud .hud-globe.life .globe-body {
+  background: radial-gradient(ellipse at 48% 24%, #b6333d, #6b111f 50%, #290913 85%);
+}
+
+.hud .hud-globe.mana .globe-body {
+  background: radial-gradient(ellipse at 48% 24%, #397fb1, #173e70 50%, #091933 85%);
+}
+
+.hud .hud-cluster .hud-skillbar {
+  background: var(--inlay-edge) top center / 100% 1px no-repeat, linear-gradient(#132232e6, #050a12d9);
+  box-shadow: 0 4px 10px #0007, inset 0 0 0 1px #c2a37733;
+}
+
+.hud .hud-cluster .slot:not(.empty) {
+  border-color: #c9ae7857;
+}
+
+.hud .hud-cluster .slot::before {
+  background: radial-gradient(ellipse at 50% 65%, #274059, #101b2a 76%);
+  box-shadow: inset 0 1px #e3d0a82b, inset 0 -4px 7px #02040894;
+}
+
+.hud .hud-cluster .slot-key {
+  background: #080e17db;
+  box-shadow: 0 1px #80674080;
+}
+
+.hud .hud-cluster .slot-cost {
+  color: #acdcff;
+  text-shadow: 0 1px 3px #000;
+}
+
+.hud .hud-cluster :is(.xp-track, .hud-momentum),
+.hud .cs-track,
+.hud .hud-boss .boss-track {
+  box-shadow: 0 1px #c3995852, 0 -1px #03070b, 0 3px 7px #0007;
+}
+
+.hud .hud-xp .xp-fill,
+.hud .cs-track .cs-fill {
+  background: var(--inlay-azure);
+}
+
+.hud .hud-menu .hud-menu-btn,
+.hud .hud-panel .trade-sort,
+.pause .pause-card .pause-btn,
+.hud .emote-bar .emote-toggle,
+body.touch .tc .tc-menu-btn {
+  background-image: var(--inlay-wash);
+  box-shadow: inset 0 1px #ffdaa525, inset 0 -1px #0007;
+}
+
+.hud .hud-menu .hud-menu-btn.open {
+  background-color: #3159748f;
+  color: #fff2d4;
+}
+
+.hud .hud-menu .menu-key {
+  color: #e6c38d;
+}
+
+.hud .hud-quests .quest {
+  background-image: linear-gradient(90deg, #07111c3b, #0a131eaa);
+  box-shadow: inset -1px 0 #cba76e87;
+}
+
+.hud .hud-panel.tree-panel {
+  --tree-lit: #a9ecff;
+  --tree-open: #f2d198;
+  --tree-rim: #92b3cd63;
+  --tree-well: #081423;
+}
+
+.hud .tree-panel .tree-head {
+  background: var(--inlay-edge) center bottom / 100% 1px no-repeat, linear-gradient(100deg, #17293a, #08101b 72%);
+}
+
+.hud .tree-panel .tree-flow.lit {
+  stroke: color-mix(in srgb, var(--tint) 64%, white);
+}
+
+.hud .tree-panel .tree-socket.allocated .tree-socket-well {
+  background-image: radial-gradient(circle at 36% 18%, #fff4d13d, transparent 61%);
+}
+
+.hud .atlas {
+  --atlas-sea: #07141e;
+  --atlas-land: #30271e;
+  --atlas-ink: #d0ae71;
+  --atlas-ink-dim: #bea06b87;
+  --atlas-water: #50849a;
+  --atlas-label: #efdaab;
+  --atlas-unseen: #c1a675ce;
+  --atlas-travel: #90deee;
+}
+
+.hud .atlas .atlas-vignette {
+  box-shadow: inset 0 0 45px #010609aa, inset 0 0 0 5px #05090d80, inset 0 0 0 6px #ba90513b;
+}
+
+.hud .atlas .atlas-node.here .atlas-disc {
+  filter: drop-shadow(0 0 5px #fdc06699);
+}
+
+.hud .atlas .atlas-act-tab.active {
+  background-image: linear-gradient(90deg, #ca9d4e2b, transparent);
+}
+
+.hud .atlas .atlas-act-tab {
+  box-shadow: inset 0 1px #ffd68d14, 0 4px 12px #0008;
+}
+
+@media (min-width: 740px) {
+  .hud .atlas-vignette::before,
+  .hud .atlas-vignette::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 180px;
+    height: 20px;
+    background: var(--inlay-jewel);
+  }
+
+  .hud .atlas-vignette::before {
+    top: 0;
+  }
+
+  .hud .atlas-vignette::after {
+    bottom: 0;
+  }
+}
+
+.hud .hud-cluster > .hud-globe-group > :is(.hud-gold, .hud-tailwind) {
+  bottom: calc(100% + 14px);
+}
+
+.hud .minimap .minimap-frame {
+  background: radial-gradient(ellipse, #173144ad, #060c15ed);
+  box-shadow: 0 0 0 1px #ac88565e, 0 6px 16px #0007;
+}
+
+.hud .minimap .minimap-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 12px #0007;
+  background: var(--inlay-edge) center top / 100% 1px no-repeat,
+    var(--inlay-edge) center bottom / 100% 1px no-repeat;
+}
+
+.hud .minimap .minimap-zone {
+  background: linear-gradient(100deg, #122032c9, #060c15de);
+  color: #f5dbab;
+}
+
+.hud .minimap .minimap-overlay {
+  background: radial-gradient(ellipse, transparent 58%, #02060e70);
+}
+
       /* 手機橫向全螢幕：iPhone Safari 不支援網頁元素全螢幕（只有影片），
          全螢幕鈕在直向時改假橫向——整個遊戲旋轉 90° 填滿畫面，指標座標由 JS 映射回遊戲座標。 */
       body.ls-land #app { inset: auto; left: 50%; top: 50%;
