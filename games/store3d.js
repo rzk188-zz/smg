@@ -3399,7 +3399,7 @@
       var exact = {popretro:[0x24476e,0xc8ccd2,0xffffff],popjapan:[0x9a5a34,0x6e3b22,0xf3e2c7],xmas:[0xa81c24,0x2e6b43,0xd9a441],sakura:[0xfff0f5,0xf9c6d4,0xef6f9c],blackgold:[0x171717,0xd9a441,0xd9a441],mint:[0x8fd8c0,0x4aa98a,0xffffff],galaxy:[0x241a52,0xd9a441,0xffd166],strawberry:[0xf78fb0,0xffffff,0xfff7ec],cabin:[0x5c3a22,0x472512,0xff8a3c],japanese:[0x9a5a34,0x6e3b22,0xf3e2c7],tech:[0x8a97a5,0x2b3442,0x22d3ee]}[style];
       if (exact) { cmap[0xa81c24]=exact[0]; cmap[0x7d1219]=exact[0]; cmap[0xd9a441]=exact[1]; cmap[0xf0c46a]=exact[2]; }
       cmap[0x8a6844]=main; cmap[0xf5efe2]=light; cmap[0x54381f]=dark;
-      if (type === 'shelf') { cmap[0x8a97a5]=dark; cmap[0xffd9a0]=accent; } // 貨架支架／燈條也只換色
+      if (type === 'shelf') { cmap[0x8a97a5]=dark; cmap[0xffd9a0]=accent; } // 貨架支架／燈條換色（造型見下方貨架專屬分支）
       if (type === 'popcorn') g.children.forEach(function(o){ if(o.isMesh && o.position.y>2.32) o.visible=false; }); // 移除A圓頂/遮棚，換該款屋頂
       g.traverse(function (o) {
         if (o.material && o.material.color && cmap[o.material.color.getHex()] != null)
@@ -3408,7 +3408,6 @@
       // 桌椅也套造型（下方 switch 加頂飾/桌邊裝飾，不只改色）
       var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = type==='popcorn' ? 2.34 : dim[1], D = dim[2], hw = W / 2, hd = D / 2;
       if (type === 'table') return g; // 桌椅只換色，不加屋頂/裝飾模型（使用者定版）
-      if (type === 'shelf') return g; // 零食貨架只換色，不加屋頂/遮棚/徽章等模型，避免多餘奇怪造型（使用者定版）
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') return g; // 地毯只換色，不加圖案／凸起物（使用者定版）
       // ── 照候選圖逐款造型 helpers ──
@@ -3439,6 +3438,68 @@
       var leafEmblem = function(x,y,z,sc){ sph(0.16*sc,M(0x2a9d8f,0.85),x,y,z,g).scale.set(0.55,1.25,0.3);
         var l=sph(0.13*sc,M(0x4aa98a,0.85),x-0.14*sc,y-0.05*sc,z,g); l.scale.set(0.5,1.15,0.3); l.rotation.z=0.65;
         var r=sph(0.13*sc,M(0x4aa98a,0.85),x+0.14*sc,y-0.05*sc,z,g); r.scale.set(0.5,1.15,0.3); r.rotation.z=-0.65; };
+      if (type === 'shelf') { // 零食貨架專屬：保留屋頂/遮棚/門楣/邊框主造型，刪下半部徽章/面板/裙邊/雪花草莓與側邊燈籠把手等懸空裝飾
+        var posts = function (c, wdt) { [-hw - 0.03, hw + 0.03].forEach(function (x) { box(wdt || 0.1, H, 0.1, M(c, 0.8), x, H / 2, hd - 0.08, g); }); };
+        switch (style) {
+          case 'popretro': { // C：藍白條紋頂棚＋遮棚（無把手/星徽/裙邊/輪子）
+            var canopy2 = box(W + 0.3, 0.08, D + 0.28, M(0xffffff, 0.75), 0, H + 0.4, 0, g); canopy2.rotation.x = -0.07;
+            for (var ci2 = 0; ci2 < 9; ci2++) box((W + 0.3) / 9 - 0.015, 0.09, D + 0.3, M(ci2 % 2 ? 0xffffff : 0x3a6ea5, 0.75), -hw - 0.15 + (ci2 + 0.5) * (W + 0.3) / 9, H + 0.41, 0, g, false).rotation.x = -0.07;
+            awning(0x3a6ea5, 0xffffff, H + 0.22); break; }
+          case 'japanese': case 'popjapan': { // D/日式：木造雙斜屋頂＋兩側木柱（無暖簾面板/燈籠/下花）
+            var rl2 = box(W * 0.68, 0.1, D + 0.34, M(0x6e4a32, 0.9), -W * 0.27, H + 0.3, 0, g); rl2.rotation.z = 0.42;
+            var rr3 = box(W * 0.68, 0.1, D + 0.34, M(0x7d5638, 0.9), W * 0.27, H + 0.3, 0, g); rr3.rotation.z = -0.42;
+            box(0.16, 0.12, D + 0.38, M(0x54381f, 0.9), 0, H + 0.48, 0, g);
+            posts(0x6e4a32, 0.11); break; }
+          case 'xmas': { // E：紅白遮棚＋頂部松枝花環（無雪花/蝴蝶結/底座花環）
+            box(W + 0.2, 0.12, D + 0.16, M(0x8a1f24, 0.6), 0, H + 0.4, 0, g);
+            awning(0xc1272d, 0xffffff, H + 0.22);
+            for (var gi2 = 0; gi2 <= 12; gi2++) { var gx2 = -hw + gi2 * W / 12, gy2 = H + 0.44 + Math.sin(gi2 / 12 * Math.PI) * 0.08;
+              sph(0.08, M(gi2 % 2 ? 0x2e6b43 : 0x35965e, 0.95), gx2, gy2, hd + 0.08, g).scale.y = 0.8;
+              if (gi2 % 3 === 0) sph(0.038, M(0xe63946, 0.6), gx2, gy2 + 0.04, hd + 0.14, g); }
+            break; }
+          case 'sakura': { // F：粉白平頂＋上方櫻花垂簾（無下半部櫻花）
+            box(W + 0.22, 0.16, D + 0.18, M(0xfff0f5, 0.75), 0, H + 0.24, 0, g);
+            box(W + 0.26, 0.05, D + 0.22, M(0xf9c6d4, 0.75), 0, H + 0.14, 0, g, false);
+            for (var fi2 = 0; fi2 < 9; fi2++) flower5(-hw + fi2 * W / 8, H + 0.04 - (fi2 % 2) * 0.05, hd + 0.1, 0.95, fi2 % 2 ? 0xf9c6d4 : 0xf7a8bf);
+            break; }
+          case 'blackgold': { // G：黑金拱形門楣＋皇冠＋金柱（無下半部凸起/底座）
+            box(W + 0.22, 0.2, D + 0.18, M(0x171717, 0.42, 0.35), 0, H + 0.24, 0, g);
+            var ped2 = sph(Math.min(hw, 0.85), M(0x171717, 0.42, 0.35), 0, H + 0.32, hd - 0.12, g); ped2.scale.set(1, 0.42, 0.32);
+            box(W + 0.24, 0.045, D + 0.2, glowMat(0xd9a441), 0, H + 0.12, 0, g, false);
+            crown(0, H + 0.36, hd + 0.14, 1.0);
+            [-hw - 0.02, hw + 0.02].forEach(function (x) { cyl(0.055, 0.055, H, M(0xd9a441, 0.35, 0.7), x, H / 2, hd - 0.08, g); });
+            break; }
+          case 'mint': // H：薄荷平頂＋薄荷白遮棚（無葉子面板）
+            box(W + 0.24, 0.16, D + 0.2, M(0x8fd8c0, 0.65), 0, H + 0.34, 0, g);
+            box(W + 0.28, 0.05, D + 0.24, M(0xe8fff6, 0.7), 0, H + 0.24, 0, g, false);
+            awning(0x8fd8c0, 0xffffff, H + 0.16); break;
+          case 'galaxy': { // I：深藍星空平頂門楣＋星月（無下方月亮/星星徽章、無橢圓頂）
+            box(W + 0.18, 0.24, D + 0.14, M(0x241a52, 0.55), 0, H + 0.2, 0, g);
+            box(W + 0.2, 0.04, D + 0.16, glowMat(0xd9a441), 0, H + 0.07, 0, g, false);
+            [-0.75, -0.42, 0.42, 0.75].forEach(function (x) { cone(0.05, 0.08, glowMat(0xffd166), x, H + 0.2, hd + 0.09, g, 5).rotation.x = Math.PI / 2; });
+            sph(0.1, glowMat(0xffd166), -hw + 0.22, H + 0.2, hd + 0.09, g).scale.z = 0.35;
+            sph(0.085, M(0x241a52, 0.6), -hw + 0.28, H + 0.23, hd + 0.11, g).scale.z = 0.35;
+            break; }
+          case 'strawberry': { // J：粉白遮棚＋奶油滴落頂（無大草莓/草莓徽章）
+            box(W + 0.2, 0.13, D + 0.16, M(0xfff7ec, 0.85), 0, H + 0.32, 0, g);
+            for (var di2 = 0; di2 < 9; di2++) sph(0.08, M(0xfff7ec, 0.85), -hw + di2 * W / 8, H + 0.2 - (di2 % 3) * 0.05, hd + 0.09, g).scale.y = 1.4;
+            box(W + 0.22, 0.05, D + 0.18, M(0xf78fb0, 0.7), 0, H + 0.08, 0, g, false); break; }
+          case 'cabin': // L：深木平頂＋木柱（無上方葉子/吊燈/側燈籠/下方暖爐）
+            box(W + 0.24, 0.18, D + 0.2, M(0x472512, 0.9), 0, H + 0.24, 0, g);
+            box(W + 0.28, 0.06, D + 0.24, M(0x6e4a32, 0.9), 0, H + 0.12, 0, g, false);
+            posts(0x54381f, 0.12); break;
+          case 'tech': { // 科技未來：邊框＋LED（無下半部裝飾）
+            var silver2 = 0x8a97a5, led2 = glowMat(0x22a7ee);
+            box(W + 0.16, 0.18, D + 0.14, M(silver2, 0.32, 0.72), 0, H + 0.18, 0, g);
+            box(W * 0.72, 0.05, 0.06, led2, 0, H + 0.22, hd + 0.1, g, false);
+            [-hw - 0.03, hw + 0.03].forEach(function (x) { box(0.09, H * 0.98, D * 0.86, M(silver2, 0.35, 0.7), x, H / 2, 0, g);
+              box(0.045, H * 0.8, 0.045, led2, x, H / 2, hd + 0.03, g, false); });
+            break; }
+          default:
+            box(W + 0.18, 0.12, D + 0.14, M(main, 0.7), 0, H + 0.14, 0, g);
+        }
+        return g;
+      }
       switch (style) {
         case 'japanese': case 'popjapan': { // D：木造雙斜屋頂＋米色暖簾櫻花紋＋紙燈籠＋木箱櫃
           var rl=box(W*0.68,0.1,D+0.34,M(0x6e4a32,0.9),-W*0.27,H+0.34,0,g); rl.rotation.z=0.42;

@@ -410,12 +410,30 @@ function styleOverlaySvg(style, t){
   const paw = (x,y,c)=>`<ellipse cx="${x}" cy="${y}" rx="7" ry="5.5" fill="${c}"/>${[-8,-3,3,8].map(dx=>`<circle cx="${x+dx}" cy="${y-7}" r="2.6" fill="${c}"/>`).join("")}`;
   if(t==="rug") return ""; // 地毯只換色，不加花紋／圖案 overlay
   if(t==="table") return ""; // 桌椅只換色，不加造型 overlay
-  if(t==="shelf") return ""; // 零食貨架只換色，不加屋頂／遮棚／徽章等造型 overlay，避免多餘奇怪模型
   const awn=(c1,c2,y=8)=>Array.from({length:9},(_,i)=>`<path d="M${6+i*12} ${y} h12 v13 a6 6 0 0 1 -12 0Z" fill="${i%2?c2:c1}"/>`).join("");
   const flower=(x,y,r,c)=>[0,1,2,3,4].map(i=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${x+Math.cos(a)*r*.62}" cy="${y+Math.sin(a)*r*.62}" r="${r*.58}" fill="${c}"/>`;}).join("")+`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="#ffd166"/>`;
   const snow=(x,y,r)=>[0,60,120].map(a=>`<path d="M${x-r} ${y} H${x+r}" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(${a} ${x} ${y})"/>`).join("");
   const berry=(x,y,r)=>`<path d="M${x} ${y+r} C${x-r} ${y+r*.35} ${x-r*.75} ${y-r*.75} ${x} ${y-r*.55} C${x+r*.75} ${y-r*.75} ${x+r} ${y+r*.35} ${x} ${y+r}Z" fill="#e63946"/><path d="M${x-r*.75} ${y-r*.55} q${r*.75} ${-r*.55} ${r*1.5} 0 q${-r*.4} ${r*.45} ${-r*.75} ${r*.15} q${-r*.35} ${r*.3} ${-r*.75} ${-r*.15}Z" fill="#2a9d5f"/><circle cx="${x-r*.3}" cy="${y}" r="1.8" fill="#ffe9a8"/><circle cx="${x+r*.3}" cy="${y+r*.3}" r="1.8" fill="#ffe9a8"/>`;
   const crownSvg=(x,y,r)=>`<path d="M${x-r} ${y+r*.55} L${x-r*.75} ${y-r*.55} L${x-r*.25} ${y+r*.05} L${x} ${y-r*.8} L${x+r*.25} ${y+r*.05} L${x+r*.75} ${y-r*.55} L${x+r} ${y+r*.55}Z" fill="#d9a441"/><rect x="${x-r}" y="${y+r*.55}" width="${r*2}" height="${r*.28}" fill="#d9a441"/>`;
+  if(t==="shelf"){ // 零食貨架：保留風格主造型（屋頂/遮棚/門楣/邊框），刪下半部徽章/面板/裙邊與側邊懸空裝飾
+    const sign=(y=14,c="#fff")=>`<text x="60" y="${y}" font-size="8" font-weight="900" fill="${c}" stroke="rgba(90,50,30,.35)" stroke-width="1.6" paint-order="stroke" text-anchor="middle">零食</text>`;
+    const posts=c=>`<rect x="3" y="14" width="6" height="74" fill="${c}"/><rect x="111" y="14" width="6" height="74" fill="${c}"/>`;
+    const awnS=(c1,c2,y)=>Array.from({length:9},(_,i)=>`<path d="M${6+i*12} ${y} h12 v6 a6 6 0 0 1 -12 0Z" fill="${i%2?c2:c1}"/>`).join("");
+    const plaque=(bg,fg="#fff")=>`<rect x="40" y="9" width="40" height="11" rx="4" fill="${bg}"/><text x="60" y="17" font-size="8" font-weight="900" fill="${fg}" text-anchor="middle">零食</text>`;
+    switch(style){
+      case "popretro": return `<rect x="2" y="0" width="116" height="8" fill="#fff"/>${Array.from({length:9},(_,i)=>`<rect x="${2+i*13}" y="0" width="13" height="8" fill="${i%2?"#fff":"#3a6ea5"}"/>`).join("")}`+awnS("#3a6ea5","#fff",8)+plaque("#24476e");
+      case "japanese": case "popjapan": return `<path d="M2 17 L60 0 L118 17 L105 17 L60 6 L15 17Z" fill="#6e4a32"/><rect x="56" y="0" width="8" height="7" fill="#54381f"/>`+posts("#6e4a32")+`<rect x="38" y="14" width="44" height="10" rx="3" fill="#f3e2c7" stroke="#c9b48f"/>`+`<text x="60" y="21.5" font-size="8" font-weight="900" fill="#6e3b22" text-anchor="middle">零食</text>`;
+      case "xmas": return `<rect x="4" y="1" width="112" height="8" rx="3" fill="#8a1f24"/>`+awnS("#c1272d","#fff",9)+Array.from({length:11},(_,i)=>{const x=12+i*9.6,y=5+Math.sin(i/10*Math.PI)*2.5;return `<circle cx="${x}" cy="${y}" r="5" fill="${i%2?"#35965e":"#2e6b43"}"/>`+(i%3===0?`<circle cx="${x}" cy="${y-1}" r="2.2" fill="#e63946"/>`:"");}).join("")+plaque("#8a1f24");
+      case "sakura": return `<rect x="4" y="2" width="112" height="11" rx="6" fill="#fff0f5" stroke="#f9c6d4" stroke-width="3"/>`+[14,30,46,74,90,106].map((x,i)=>flower(x,15+(i%2)*2,6,i%2?"#f9c6d4":"#f7a8bf")).join("")+sign(10.5,"#c94f6d");
+      case "blackgold": return `<path d="M8 20 V9 Q60 -6 112 9 V20Z" fill="#171717" stroke="#d9a441" stroke-width="3"/>`+crownSvg(60,7,10)+`<rect x="8" y="20" width="104" height="4" fill="#d9a441"/>`+posts("#d9a441")+`<text x="60" y="19" font-size="7.5" font-weight="900" fill="#f7ead2" text-anchor="middle">零食</text>`;
+      case "mint": return `<rect x="4" y="1" width="112" height="11" rx="6" fill="#8fd8c0"/>`+awnS("#8fd8c0","#fff",11)+sign(10,"#1f7a63");
+      case "galaxy": return `<rect x="4" y="2" width="112" height="17" rx="4" fill="#2b2350" stroke="#d9a441" stroke-width="3"/>`+[[24,10],[40,7],[80,7],[98,11]].map(q=>star(q[0],q[1],4.5,"#ffd166")).join("")+`<path d="M17 5 a6 6 0 1 0 4 9 a7.5 7.5 0 1 1-4-9Z" fill="#ffd166"/>`+sign(14);
+      case "strawberry": return `<rect x="4" y="1" width="112" height="11" rx="6" fill="#fff7ec"/>`+[16,36,56,76,96].map((x,i)=>`<path d="M${x-7} 11 h14 v${4+(i%3)*2} a7 7 0 0 1 -14 0Z" fill="#fff7ec"/>`).join("")+`<rect x="4" y="18" width="112" height="4" fill="#f78fb0"/>`+sign(9,"#c94f6d");
+      case "cabin": return `<rect x="2" y="3" width="116" height="13" fill="#472512"/><rect x="2" y="15" width="116" height="4" fill="#6e4a32"/>`+posts("#54381f")+`<rect x="40" y="13" width="40" height="10" rx="3" fill="#f3e2c7"/>`+`<text x="60" y="20.5" font-size="8" font-weight="900" fill="#472512" text-anchor="middle">零食</text>`;
+      case "tech": return `<path d="M8 20 L24 5 H96 L112 20 V88 H8Z" fill="none" stroke="#8a97a5" stroke-width="7"/><path d="M24 12 H96" stroke="#22a7ee" stroke-width="4"/><path d="M13 28 V78M107 28 V78" stroke="#22a7ee" stroke-width="3"/>`+sign(16);
+      default: return "";
+    }
+  }
   switch(style){
     case "japanese": case "popjapan": return `<path d="M2 18 L60 0 L118 18 L106 18 L60 6 L14 18Z" fill="#6e4a32"/><rect x="56" y="0" width="8" height="8" fill="#54381f"/>
       ${[18,46,74].map((x,i)=>`<rect x="${x}" y="20" width="26" height="20" fill="#f3e2c7" stroke="#c9b48f"/>`+(i===1?flower(59,30,7,"#e8a2b4"):"")).join("")}
@@ -576,6 +594,7 @@ function furnSvg(t, style, variant){
     "#f78fb0":accent, "#dfeef5":light, "#8fc7dd":accent, "#bfe3f2":light, "#f9c6d4":light,
     "#fdeef2":light, "#fff3dd":light, "#fff7ec":light, "#d9b48f":dark, "#8fc7dd":main, "#6ea8bd":dark, "#f9a8c0":accent, "#d98aa5":dark, "#d98a5a":main, "#b96f3f":dark, "#a8ccd8":dark, "#e8f4f8":light, "#fff3dd":light };
   for(const k in map) svg = svg.split(k).join(map[k]);
+  if(t==="shelf") svg = svg.replace(/<rect x="10" y="4"[^>]*\/>/, "").replace(/<text[^>]*>零食<\/text>/, ""); // 貨架造型 overlay 取代原招牌條並重畫字，避免雙字/色條重疊
   return svg.replace("</svg>", styleOverlaySvg(style,t)+"</svg>");
 }
 
