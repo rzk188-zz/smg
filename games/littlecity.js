@@ -85,15 +85,15 @@ App.registerGame({
       wrap.style.zIndex = on ? "9998" : "";
       setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
     const setFakeFs = on => { fakeFs = on; setFill(on || autoLand); syncFsBtn(); };
-    // 手機橫向模式（2026-12-18）：手機橫放自動轉向填滿、直放自動還原，不用按全螢幕。
+    // 橫向模式（2026-12-18）：手機／平板橫放自動轉向填滿、直放自動還原，不用按全螢幕。
     // 安卓 PWA 被 manifest 鎖直向，先 unlock 讓它能跟著轉；離開遊戲再鎖回直向。
-    // iPhone 沒有 orientation lock API，靠 viewport resize 偵測橫放。
-    const isPhone = () => matchMedia("(pointer:coarse)").matches &&
-      Math.min(window.innerWidth, window.innerHeight) <= 500;
-    try{ if(isPhone() && screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+    // 平板短邊 >500，原本只解鎖手機，平板因此轉不了（2026-12-18 修）：觸控裝置都解鎖。
+    // iPhone／iPad 沒有 orientation lock API，靠 viewport resize 偵測橫放。
+    const isTouch = () => matchMedia("(pointer:coarse)").matches;
+    try{ if(isTouch() && screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
     let landTimer = 0;
     const applyLand = () => { if(!alive) return;
-      const land = isPhone() && window.innerWidth > window.innerHeight;
+      const land = isTouch() && window.innerWidth > window.innerHeight;
       if(land === autoLand) return;
       autoLand = land;
       if(!fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(land);
@@ -125,7 +125,7 @@ App.registerGame({
     fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
     const onFsChange = () => { syncFsBtn();
-      // 退出真全螢幕但手機還橫放：維持橫向填滿，不要縮回直向版面
+      // 退出真全螢幕但還橫放：維持橫向填滿，不要縮回直向版面
       if(autoLand && !fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(true); };
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
@@ -249,7 +249,7 @@ App.registerGame({
       if(window.visualViewport) visualViewport.removeEventListener("resize", onResize);
       clearTimeout(landTimer); autoLand = false;
       if(fakeFs) setFakeFs(false); else setFill(false);
-      try{ if(isPhone() && screen.orientation && screen.orientation.lock){
+      try{ if(isTouch() && screen.orientation && screen.orientation.lock){
         const lp = screen.orientation.lock("portrait"); if(lp && lp.catch) lp.catch(() => {}); } }catch(e){}
       if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap)
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
