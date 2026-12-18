@@ -735,6 +735,41 @@ const dungeonGame = {
   mount(el, ctx){
     const { esc, SFX } = ctx;
     document.body.classList.add("dgOn"); // 地牢全屏：聊天浮動鈕不要擋住底部升級鈕
+    // 全螢幕（2026-12-18，照小城市/暗黑錄右上 ⛶ 鈕）：點了才進，不自動全螢幕。
+    // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕蓋滿畫面，再點 ✕ 回來。
+    // 深淵 render 會整頁重繪 el.innerHTML，鈕做成固定節點、每次 render 後重新掛回 el（真全螢幕時鈕要在 el 裡才看得到）。
+    const fsBtn=document.createElement("button");
+    fsBtn.type="button"; fsBtn.textContent="⛶"; fsBtn.setAttribute("aria-label","全螢幕"); fsBtn.title="全螢幕";
+    fsBtn.style.cssText="position:fixed;top:calc(56px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
+    let fakeFs=false, fsLast=0;
+    const syncFsBtn=()=>{ const on=!!(document.fullscreenElement||document.webkitFullscreenElement||fakeFs);
+      fsBtn.textContent=on?"✕":"⛶";
+      if(!on){ el.style.position=""; el.style.inset=""; el.style.zIndex=""; el.style.overflowY=""; el.style.background=""; } };
+    const setFakeFs=on=>{ fakeFs=on;
+      el.style.position=on?"fixed":""; el.style.inset=on?"0":""; el.style.zIndex=on?"9998":"";
+      el.style.overflowY=on?"auto":""; el.style.background=on?"#17100b":"";
+      syncFsBtn(); };
+    const toggleFs=()=>{ const now=Date.now(); if(now-fsLast<600) return; fsLast=now; fsBtn.blur();
+      if(fakeFs){ setFakeFs(false); return; }
+      if(document.fullscreenElement||document.webkitFullscreenElement){
+        (document.exitFullscreen||document.webkitExitFullscreen||(()=>{})).call(document); return; }
+      const req=el.requestFullscreen||el.webkitRequestFullscreen;
+      if(req){ el.style.overflowY="auto"; el.style.background="#17100b";
+        let pr; try{ pr=req.call(el); }catch(e){ pr=null; }
+        if(pr&&pr.then){ pr.then(syncFsBtn).catch(()=>setFakeFs(true)); return; }
+        setTimeout(()=>{ if(!(document.fullscreenElement||document.webkitFullscreenElement)) setFakeFs(true); else syncFsBtn(); },350);
+        return; }
+      setFakeFs(true); };
+    fsBtn.addEventListener("pointerup",e=>{ e.preventDefault(); e.stopPropagation(); toggleFs(); });
+    fsBtn.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); toggleFs(); });
+    document.addEventListener("fullscreenchange",syncFsBtn);
+    document.addEventListener("webkitfullscreenchange",syncFsBtn);
+    const fsCleanup=()=>{ document.removeEventListener("fullscreenchange",syncFsBtn);
+      document.removeEventListener("webkitfullscreenchange",syncFsBtn);
+      if(fakeFs) setFakeFs(false);
+      if(document.fullscreenElement===el||document.webkitFullscreenElement===el)
+        (document.exitFullscreen||document.webkitExitFullscreen||(()=>{})).call(document);
+      fsBtn.remove(); };
     let alive=true, tab="battle", st=norm(null), loaded=false, serverMode=null, settling=false;
     // 所有寫存檔的操作（結算/換裝/召喚/選關/領任務）排隊一個一個做：
     // 以前結算跟操作同時跑，結算結束會把畫面洗回舊狀態（選關被拉回去、換裝/抽獎像沒反應）
@@ -3565,6 +3600,7 @@ const dungeonGame = {
         ${loaded?body:`<p class="dgHint">載入喵喵深淵中…🕯️</p>`}${lastReport?reportHtml(lastReport):""}${nav}
       </div>`;
       try{ bind(); }catch(e){ try{ bindCore(); }catch(e2){} } // bind 中途錯誤不能讓全部按鍵死掉
+      el.appendChild(fsBtn); // 全螢幕鈕：innerHTML 重繪後重新掛回（同一節點，狀態保留）
       const restoreScroll=()=>{ if(keepScroll) window.scrollTo(0,keepScroll);
         keepInner.forEach(([cls,top])=>{ if(!top) return;
           const n=[...el.querySelectorAll("#dgTowerScroll,.dgProfileCard,.dgTitleList,.dgFrameGrid,.dgDexList")].find(x=>x.className===cls);
@@ -4043,7 +4079,7 @@ const dungeonGame = {
     }
     // 已公開：不用密碼，進來直接開始戰鬥
     let cleanup=startGame();
-    const stop=()=>{ document.body.classList.remove("dgOn"); if(!alive) return; alive=false;
+    const stop=()=>{ document.body.classList.remove("dgOn"); fsCleanup(); if(!alive) return; alive=false;
       if(rafId)cancelAnimationFrame(rafId); rafId=0;
       timers.forEach(clearTimeout); timers.clear();
       ivs.forEach(clearInterval); ivs.clear();
