@@ -74,7 +74,7 @@ App.registerGame({
     // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕把遊戲
     // 蓋滿整個畫面（底部導覽也蓋掉），再點一次 ✕ 回來。
     const wrap = el.querySelector("#lcWrap"), fsBtn = el.querySelector("#lcFs");
-    let fakeFs = false, fsLast = 0, autoLand = false;
+    let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0;
     const syncFsBtn = () => { fsBtn.textContent =
       (document.fullscreenElement || document.webkitFullscreenElement || fakeFs) ? "✕" : "⛶"; };
     // 填滿畫面（假全螢幕或手機橫向自動模式共用）：蓋掉上方標題與底部導覽
@@ -82,9 +82,12 @@ App.registerGame({
       wrap.style.position = on ? "fixed" : "relative";
       wrap.style.inset = on ? "0" : "";
       wrap.style.height = on ? "100dvh" : "calc(100dvh - 64px)";
+      wrap.style.width = "100%";
+      wrap.style.transform = "";
+      wrap.style.transformOrigin = "";
       wrap.style.zIndex = on ? "9998" : "";
       setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
-    const setFakeFs = on => { fakeFs = on; setFill(on || autoLand); syncFsBtn(); };
+    const setFakeFs = on => { fakeFs = on; if(!on && fakeRotate) setFakeRotate(false); setFill(on || autoLand); syncFsBtn(); if(on && isTouch()){ lockLandscape(); maybeFakeRotate(); } };
     // 橫向模式（2026-12-18）：手機／平板橫放自動轉向填滿、直放自動還原，不用按全螢幕。
     // 真因（第二輪）：unlock() 只是回到 manifest 預設方向，manifest 鎖 portrait 時
     // unlock 根本沒解鎖，安卓平板 PWA 因此轉不了。manifest 已改 orientation:"any"
@@ -96,9 +99,36 @@ App.registerGame({
         const lp = screen.orientation.lock("any"); if(lp && lp.catch) lp.catch(() => {});
       } }catch(e){} };
     freeRotate();
+    // 第三輪（Redmi 平板）：舊 WebAPK 的 manifest 仍鎖 portrait，Chrome 更新
+    // WebAPK 要等充電+Wi-Fi+關閉 app，lock("any") 壓不過舊鎖定。按全螢幕改
+    // 直接 lock("landscape") 強制橫向；若系統仍不轉（HyperOS 鎖定），800ms 後
+    // 用 CSS 把遊戲旋轉 90° 假橫向，平板橫放就正好填滿。退出全螢幕解除。
+    const lockLandscape = () => { try{
+      if(screen.orientation && screen.orientation.lock){
+        const lp = screen.orientation.lock("landscape"); if(lp && lp.catch) lp.catch(() => {});
+      } }catch(e){} };
+    const setFakeRotate = on => { fakeRotate = on;
+      if(on){
+        wrap.style.position = "fixed"; wrap.style.zIndex = "9998";
+        wrap.style.width = "100dvh"; wrap.style.height = "100dvw";
+        wrap.style.left = "50%"; wrap.style.top = "50%"; wrap.style.right = "auto"; wrap.style.bottom = "auto";
+        wrap.style.transform = "translate(-50%,-50%) rotate(90deg)";
+      }else{
+        wrap.style.left = ""; wrap.style.top = ""; wrap.style.right = ""; wrap.style.bottom = "";
+        setFill(fakeFs || autoLand);
+      }
+      setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60);
+      syncFsBtn(); };
+    const maybeFakeRotate = () => { clearTimeout(rotateTimer);
+      rotateTimer = setTimeout(() => { if(!alive) return;
+        const inFs = document.fullscreenElement || document.webkitFullscreenElement || fakeFs;
+        if(inFs && isTouch() && window.innerWidth <= window.innerHeight && !fakeRotate) setFakeRotate(true);
+        if(fakeRotate && window.innerWidth > window.innerHeight) setFakeRotate(false);
+      }, 800); };
     let landTimer = 0;
     const applyLand = () => { if(!alive) return;
       const land = isTouch() && window.innerWidth > window.innerHeight;
+      if(land && fakeRotate) setFakeRotate(false);
       if(land === autoLand) return;
       autoLand = land;
       if(!fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(land);
@@ -118,8 +148,11 @@ App.registerGame({
     }catch(e){} });
     const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now;
       fsBtn.blur();
+      if(fakeRotate && !document.fullscreenElement && !document.webkitFullscreenElement){ setFakeFs(false); return; }
       if(fakeFs){ setFakeFs(false); return; }
       if(document.fullscreenElement || document.webkitFullscreenElement){
+        if(fakeRotate) setFakeRotate(false);
+        try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
       const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
       if(req){ let pr; try{ pr = req.call(wrap); }catch(e){ pr = null; }
@@ -132,7 +165,13 @@ App.registerGame({
     const onFsChange = () => { syncFsBtn();
       // 進真全螢幕後 lock("any") 才被安卓允許：manifest 還沒更新的平板
       // 按 ⛶ 全螢幕後就能橫放轉向，不用等 manifest 同步
-      if(document.fullscreenElement || document.webkitFullscreenElement) freeRotate();
+      if(document.fullscreenElement || document.webkitFullscreenElement){
+        if(isTouch()){ lockLandscape(); maybeFakeRotate(); } else freeRotate();
+      }else{
+        clearTimeout(rotateTimer);
+        if(fakeRotate) setFakeRotate(false);
+        try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+      }
       // 退出真全螢幕但還橫放：維持橫向填滿，不要縮回直向版面
       if(autoLand && !fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(true); };
     document.addEventListener("fullscreenchange", onFsChange);
@@ -255,7 +294,7 @@ App.registerGame({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
       if(window.visualViewport) visualViewport.removeEventListener("resize", onResize);
-      clearTimeout(landTimer); autoLand = false;
+      clearTimeout(landTimer); clearTimeout(rotateTimer); autoLand = false; if(fakeRotate) setFakeRotate(false);
       if(fakeFs) setFakeFs(false); else setFill(false);
       // 離開遊戲解除 lock("any")，回到 manifest 預設（any＝跟著裝置轉）
       try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
