@@ -503,7 +503,7 @@
       // 每幀用鏡頭 project 投影到角色頭上（高度同原作 tagHeight 2.55，
       // 騎乘再抬高）；名字讀 hero-name、稱號讀 meow-ls-title-id 即時反映
       // 裝備/卸下。只在世界內顯示，大廳/標題不顯示。
-      var LS_TITLES={"lv10": "🌱 初出茅廬", "lv25": "🌩️ 風暴行者", "lv40": "🏹 暗黑獵手", "lv60": "🌌 深淵挑戰者", "lv80": "👑 傳奇英雄", "kill100": "⚔️ 百人斬", "kill1000": "🗡️ 千人斬", "kill5000": "🔥 萬夫莫敵", "kill20000": "💀 屠戮之王", "boss1": "🎯 首領殺手", "boss10": "🏆 首領剋星", "boss50": "👹 首領夢魘", "quest5": "🤝 助人為樂", "quest20": "📜 任務大師", "gold1w": "💰 小富翁", "gold10w": "💎 富甲一方", "gold100w": "🏦 金庫之王", "hit1k": "💥 一擊千鈞", "hit1w": "☄️ 破萬一擊", "hit10w": "🌋 毀天滅地", "dps500": "✨ 鋒芒畢露", "dps2000": "🚀 輸出狂人", "play1h": "🐾 初來乍到", "play10h": "🌙 暗黑常客", "play50h": "⏳ 風暴老手", "death10": "🪳 不死小強", "death50": "🔁 越挫越勇", "friend1": "👋 結交新友", "friend5": "🎉 朋友滿天下"};
+      var LS_TITLES={"lv10": ["初出茅廬", "#8fe388"], "lv25": ["風暴行者", "#7fd4ff"], "lv40": ["暗黑獵手", "#c39bff"], "lv60": ["深淵挑戰者", "#8f9bff"], "lv80": ["傳奇英雄", "#ffd34d"], "kill100": ["百人斬", "#ffb27f"], "kill1000": ["千人斬", "#ff9d7f"], "kill5000": ["萬夫莫敵", "#ff7f5c"], "kill20000": ["屠戮之王", "#ff5c7a"], "boss1": ["首領殺手", "#ffe27f"], "boss10": ["首領剋星", "#ffd34d"], "boss50": ["首領夢魘", "#ff8fb3"], "quest5": ["助人為樂", "#9fe8c1"], "quest20": ["任務大師", "#d8c49a"], "gold1w": ["小富翁", "#ffe98a"], "gold10w": ["富甲一方", "#8fe8ff"], "gold100w": ["金庫之王", "#f3d9a4"], "hit1k": ["一擊千鈞", "#ffb35c"], "hit1w": ["破萬一擊", "#c9a7ff"], "hit10w": ["毀天滅地", "#ff6b4a"], "dps500": ["鋒芒畢露", "#fff3a6"], "dps2000": ["輸出狂人", "#7ff0d4"], "play1h": ["初來乍到", "#ffc7dd"], "play10h": ["暗黑常客", "#aebfff"], "play50h": ["風暴老手", "#d9b38c"], "death10": ["不死小強", "#b8e986"], "death50": ["越挫越勇", "#7fd4c1"], "friend1": ["結交新友", "#a6e8ff"], "friend5": ["朋友滿天下", "#ff9de2"]};
       var selfTagEl=null,selfTagText='';
       (function selfTagLoop(){
         requestAnimationFrame(selfTagLoop);
@@ -522,28 +522,19 @@
           if(selfTagEl.parentNode!==host)host.appendChild(selfTagEl);
           var name=''; try{ name=String(localStorage.getItem('lost-storm.hero-name')||'').trim(); }catch(e){}
           var tid=''; try{ tid=localStorage.getItem('meow-ls-title-id')||''; }catch(e){}
-          var title=LS_TITLES[tid]||'';
-          var text=(title?'\u300c'+title+'\u300d\n':'')+name;
+          var tdef=LS_TITLES[tid]||null; var title=tdef?tdef[0]:'';
+          var text=(title?title+'\n':'')+name;
           if(text!==selfTagText){ selfTagText=text;
             selfTagEl.innerHTML='';
             // 稱號顯示在名字上方（2026-12-18 使用者要求）：兩行，
-            // 稱號金色在上、名字白色在下；錨點 translate(-50%,-100%)
+            // 稱號顏色字在上、名字白色在下；錨點 translate(-50%,-100%)
             // 讓整塊往頭頂上方長，名字位置不變。沒稱號只顯示名字一行。
-            if(title){ var tsrc=window.__LS_TITLE_IMG&&window.__LS_TITLE_IMG[tid];
-              if(!tsrc&&!window.__lsTitleImgLoading){ window.__lsTitleImgLoading=true;
-                var tsc=document.createElement('script'); tsc.src='titles.js?v=1022';
-                tsc.onload=function(){ selfTagText=''; };
-                document.head.appendChild(tsc); }
-              if(tsrc){ var ts=document.createElement('img');
-                // 稱號用專屬圖顯示在名字上方（29 款各不同，2026-12-18）
-                ts.src=tsrc; ts.alt=title;
-                ts.style.cssText='display:block;width:168px;height:42px;object-fit:contain;'+
-                  'margin:0 auto -3px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))';
-                selfTagEl.appendChild(ts);
-              } else { var ts2=document.createElement('div');
-                ts2.style.cssText='color:#f3d9a4;font-size:12px;line-height:1.3';
-                ts2.textContent='\u300c'+title+'\u300d';
-                selfTagEl.appendChild(ts2); } }
+            if(title){ var ts2=document.createElement('div');
+              // 稱號顏色字在名字上方，不用符號/圖（2026-12-18 使用者要求）
+              ts2.style.cssText='color:'+tdef[1]+';font-size:12px;line-height:1.3;'+
+                'text-shadow:0 1px 3px #000,0 0 8px '+tdef[1]+'88';
+              ts2.textContent=title;
+              selfTagEl.appendChild(ts2); }
             var ns=document.createElement('div');
             ns.style.cssText='line-height:1.3';
             ns.textContent=name;

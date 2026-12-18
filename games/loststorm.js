@@ -357,7 +357,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1022${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1023${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -495,35 +495,35 @@ App.registerGame({
         // 換裝置登入存檔回來就自動解鎖，不用 SQL。解鎖後可在社交→成就
         // 裝備稱號，稱號隨 pose 廣播與天梯 look 同步，其他玩家看得到。
         const ACHS = [
-          { id:"lv10", icon:"🌱", title:"初出茅廬", metric:"level", goal:10, desc:"角色達到 Lv.10" },
-          { id:"lv25", icon:"🌩️", title:"風暴行者", metric:"level", goal:25, desc:"角色達到 Lv.25" },
-          { id:"lv40", icon:"🏹", title:"暗黑獵手", metric:"level", goal:40, desc:"角色達到 Lv.40" },
-          { id:"lv60", icon:"🌌", title:"深淵挑戰者", metric:"level", goal:60, desc:"角色達到 Lv.60" },
-          { id:"lv80", icon:"👑", title:"傳奇英雄", metric:"level", goal:80, desc:"角色達到 Lv.80" },
-          { id:"kill100", icon:"⚔️", title:"百人斬", metric:"kills", goal:100, desc:"累計擊殺 100 隻怪物" },
-          { id:"kill1000", icon:"🗡️", title:"千人斬", metric:"kills", goal:1000, desc:"累計擊殺 1,000 隻怪物" },
-          { id:"kill5000", icon:"🔥", title:"萬夫莫敵", metric:"kills", goal:5000, desc:"累計擊殺 5,000 隻怪物" },
-          { id:"kill20000", icon:"💀", title:"屠戮之王", metric:"kills", goal:20000, desc:"累計擊殺 20,000 隻怪物" },
-          { id:"boss1", icon:"🎯", title:"首領殺手", metric:"bosses", goal:1, desc:"擊敗 1 隻首領（BOSS）" },
-          { id:"boss10", icon:"🏆", title:"首領剋星", metric:"bosses", goal:10, desc:"擊敗 10 隻首領" },
-          { id:"boss50", icon:"👹", title:"首領夢魘", metric:"bosses", goal:50, desc:"擊敗 50 隻首領" },
-          { id:"quest5", icon:"🤝", title:"助人為樂", metric:"quests", goal:5, desc:"完成 5 個任務" },
-          { id:"quest20", icon:"📜", title:"任務大師", metric:"quests", goal:20, desc:"完成 20 個任務" },
-          { id:"gold1w", icon:"💰", title:"小富翁", metric:"gold", goal:10000, desc:"累計拾取 10,000 金幣" },
-          { id:"gold10w", icon:"💎", title:"富甲一方", metric:"gold", goal:100000, desc:"累計拾取 100,000 金幣" },
-          { id:"gold100w", icon:"🏦", title:"金庫之王", metric:"gold", goal:1000000, desc:"累計拾取 1,000,000 金幣" },
-          { id:"hit1k", icon:"💥", title:"一擊千鈞", metric:"biggestHit", goal:1000, desc:"單次傷害達到 1,000" },
-          { id:"hit1w", icon:"☄️", title:"破萬一擊", metric:"biggestHit", goal:10000, desc:"單次傷害達到 10,000" },
-          { id:"hit10w", icon:"🌋", title:"毀天滅地", metric:"biggestHit", goal:100000, desc:"單次傷害達到 100,000" },
-          { id:"dps500", icon:"✨", title:"鋒芒畢露", metric:"damage", goal:500, desc:"DPS 達到 500" },
-          { id:"dps2000", icon:"🚀", title:"輸出狂人", metric:"damage", goal:2000, desc:"DPS 達到 2,000" },
-          { id:"play1h", icon:"🐾", title:"初來乍到", metric:"hours", goal:1, desc:"累計遊玩 1 小時" },
-          { id:"play10h", icon:"🌙", title:"暗黑常客", metric:"hours", goal:10, desc:"累計遊玩 10 小時" },
-          { id:"play50h", icon:"⏳", title:"風暴老手", metric:"hours", goal:50, desc:"累計遊玩 50 小時" },
-          { id:"death10", icon:"🪳", title:"不死小強", metric:"deaths", goal:10, desc:"累計死亡 10 次還在打" },
-          { id:"death50", icon:"🔁", title:"越挫越勇", metric:"deaths", goal:50, desc:"累計死亡 50 次還在打" },
-          { id:"friend1", icon:"👋", title:"結交新友", metric:"friends", goal:1, desc:"加 1 位好友" },
-          { id:"friend5", icon:"🎉", title:"朋友滿天下", metric:"friends", goal:5, desc:"加 5 位好友" } ];
+          { id:"lv10", color:"#8fe388", title:"初出茅廬", metric:"level", goal:10, desc:"角色達到 Lv.10" },
+          { id:"lv25", color:"#7fd4ff", title:"風暴行者", metric:"level", goal:25, desc:"角色達到 Lv.25" },
+          { id:"lv40", color:"#c39bff", title:"暗黑獵手", metric:"level", goal:40, desc:"角色達到 Lv.40" },
+          { id:"lv60", color:"#8f9bff", title:"深淵挑戰者", metric:"level", goal:60, desc:"角色達到 Lv.60" },
+          { id:"lv80", color:"#ffd34d", title:"傳奇英雄", metric:"level", goal:80, desc:"角色達到 Lv.80" },
+          { id:"kill100", color:"#ffb27f", title:"百人斬", metric:"kills", goal:100, desc:"累計擊殺 100 隻怪物" },
+          { id:"kill1000", color:"#ff9d7f", title:"千人斬", metric:"kills", goal:1000, desc:"累計擊殺 1,000 隻怪物" },
+          { id:"kill5000", color:"#ff7f5c", title:"萬夫莫敵", metric:"kills", goal:5000, desc:"累計擊殺 5,000 隻怪物" },
+          { id:"kill20000", color:"#ff5c7a", title:"屠戮之王", metric:"kills", goal:20000, desc:"累計擊殺 20,000 隻怪物" },
+          { id:"boss1", color:"#ffe27f", title:"首領殺手", metric:"bosses", goal:1, desc:"擊敗 1 隻首領（BOSS）" },
+          { id:"boss10", color:"#ffd34d", title:"首領剋星", metric:"bosses", goal:10, desc:"擊敗 10 隻首領" },
+          { id:"boss50", color:"#ff8fb3", title:"首領夢魘", metric:"bosses", goal:50, desc:"擊敗 50 隻首領" },
+          { id:"quest5", color:"#9fe8c1", title:"助人為樂", metric:"quests", goal:5, desc:"完成 5 個任務" },
+          { id:"quest20", color:"#d8c49a", title:"任務大師", metric:"quests", goal:20, desc:"完成 20 個任務" },
+          { id:"gold1w", color:"#ffe98a", title:"小富翁", metric:"gold", goal:10000, desc:"累計拾取 10,000 金幣" },
+          { id:"gold10w", color:"#8fe8ff", title:"富甲一方", metric:"gold", goal:100000, desc:"累計拾取 100,000 金幣" },
+          { id:"gold100w", color:"#f3d9a4", title:"金庫之王", metric:"gold", goal:1000000, desc:"累計拾取 1,000,000 金幣" },
+          { id:"hit1k", color:"#ffb35c", title:"一擊千鈞", metric:"biggestHit", goal:1000, desc:"單次傷害達到 1,000" },
+          { id:"hit1w", color:"#c9a7ff", title:"破萬一擊", metric:"biggestHit", goal:10000, desc:"單次傷害達到 10,000" },
+          { id:"hit10w", color:"#ff6b4a", title:"毀天滅地", metric:"biggestHit", goal:100000, desc:"單次傷害達到 100,000" },
+          { id:"dps500", color:"#fff3a6", title:"鋒芒畢露", metric:"damage", goal:500, desc:"DPS 達到 500" },
+          { id:"dps2000", color:"#7ff0d4", title:"輸出狂人", metric:"damage", goal:2000, desc:"DPS 達到 2,000" },
+          { id:"play1h", color:"#ffc7dd", title:"初來乍到", metric:"hours", goal:1, desc:"累計遊玩 1 小時" },
+          { id:"play10h", color:"#aebfff", title:"暗黑常客", metric:"hours", goal:10, desc:"累計遊玩 10 小時" },
+          { id:"play50h", color:"#d9b38c", title:"風暴老手", metric:"hours", goal:50, desc:"累計遊玩 50 小時" },
+          { id:"death10", color:"#b8e986", title:"不死小強", metric:"deaths", goal:10, desc:"累計死亡 10 次還在打" },
+          { id:"death50", color:"#7fd4c1", title:"越挫越勇", metric:"deaths", goal:50, desc:"累計死亡 50 次還在打" },
+          { id:"friend1", color:"#a6e8ff", title:"結交新友", metric:"friends", goal:1, desc:"加 1 位好友" },
+          { id:"friend5", color:"#ff9de2", title:"朋友滿天下", metric:"friends", goal:5, desc:"加 5 位好友" } ];
         const achById = id => ACHS.find(a => a.id === id) || null;
         let achState = lsGet("meow-ls-ach", { unlocked:{}, title:null });
         if(!achState || typeof achState !== "object") achState = { unlocked:{}, title:null };
@@ -548,27 +548,19 @@ App.registerGame({
         const achCheck = () => { const m = achMetrics(); let changed = false;
           for(const a of ACHS){ if((m[a.metric] || 0) >= a.goal && !achState.unlocked[a.id]){
             achState.unlocked[a.id] = Date.now(); changed = true;
-            if(achPrimed) frameToast(`🏅 成就解鎖：${a.icon} ${a.title}（社交→成就可裝備稱號）`); } }
+            if(achPrimed) frameToast(`成就解鎖：${a.title}（社交→成就可裝備稱號）`); } }
           if(achState.title && !achState.unlocked[achState.title]) achState.title = null;
           if(changed) lsSet("meow-ls-ach", achState);
           achPrimed = true; return m; };
         const myTitle = () => { const a = achState.title ? achById(achState.title) : null;
           return a && achState.unlocked[a.id] ? a : null; };
         const titleText = t => { const a = t ? achById(t) : null;
-          return a ? `「${a.icon} ${a.title}」` : ""; };
-        // 29 個稱號各有專屬圖（2026-12-18 使用者要求直接做）：傳奇頁遊風，
-        // 每款不同翼型/配色/徽記；圖內嵌 titles.js 懶載入（用到才載，不拖首頁）。
-        let titleImgLoading = false;
-        const loadTitleImgs = () => { if(window.__LS_TITLE_IMG || titleImgLoading) return;
-          titleImgLoading = true; const sc = document.createElement("script");
-          sc.src = "games/loststorm/titles.js?v=1022";
-          sc.onload = () => { if(socOpen) renderPanel(); };
-          document.head.appendChild(sc); };
-        const titleImg = (t, w) => { const a = t ? achById(t) : null; if(!a) return "";
-          const src = window.__LS_TITLE_IMG && window.__LS_TITLE_IMG[a.id];
-          if(!src){ loadTitleImgs();
-            return `<span style="display:inline-block;width:${w}px;text-align:center;color:#f3d9a4;font-size:12px;vertical-align:middle">「${a.icon} ${a.title}」</span>`; }
-          return `<img alt="${a.title}" src="${src}" style="width:${w}px;height:${Math.round(w/4)}px;object-fit:contain;vertical-align:middle;filter:drop-shadow(0 2px 4px rgba(0,0,0,.65))">`; };
+          return a ? a.title : ""; };
+        // 稱號改回顏色字、不用符號/圖（2026-12-18 使用者要求）：
+        // 每個稱號專屬顏色，純文字顯示在名字上方/名單/成就面板。
+        const titleHtml = (t, size) => { const a = t ? achById(t) : null; if(!a) return "";
+          return `<span style="color:${a.color};font-weight:700;font-size:${size || 13}px;` +
+            `text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 8px ${a.color}55;vertical-align:middle">${a.title}</span>`; };
         setInterval(() => { try { achCheck(); } catch(e){} }, 30000);
         // 裝備外觀先移除（2026-12-18 使用者要求），武器外觀保留。
         // 預覽改每款小圖（2026-12-18）：武器 A–L 各一張小圖放該列，
@@ -857,7 +849,7 @@ App.registerGame({
         function scheduleRender(){ if(!socOpen || renderTimer) return;
           renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
         const playerRow = (p, extraBtns) => `<div style="${rowSt}">
-          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` ${titleImg(p.title, 96)}` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
+          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` ${titleHtml(p.title)}` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
             <span style="color:#9aa7b8;font-size:12px">Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}</span>
             <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
         function renderParty(){ let h = "";
@@ -901,7 +893,7 @@ App.registerGame({
           if(!friends.length) h += `<div style="color:#9aa7b8">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
           for(const name of friends){ const p = onlineByName(name);
             h += `<div style="${rowSt}"><div style="flex:1;min-width:0">
-              <b>${esc(name)}</b>${p && p.title ? ` ${titleImg(p.title, 96)}` : ""}${p && p.mount ? " " + mountIcon(p.mount) : ""}
+              <b>${esc(name)}</b>${p && p.title ? ` ${titleHtml(p.title)}` : ""}${p && p.mount ? " " + mountIcon(p.mount) : ""}
               ${unread[name] ? `<span style="background:#e5484d;color:#fff;border-radius:999px;padding:0 6px;font-size:11px">${unread[name]}</span>` : ""}
               <div style="color:#9aa7b8;font-size:12px">${p
                 ? `🟢 在線・Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}`
@@ -1012,8 +1004,8 @@ App.registerGame({
           const done = ACHS.filter(a => achState.unlocked[a.id]).length;
           const cur = myTitle();
           let h = `<div style="color:#9aa7b8;margin-bottom:8px">完成成就解鎖稱號，裝備後其他玩家在組隊/好友名單看得到（不改數值）</div>
-            <div style="font-weight:bold;margin-bottom:8px">🏅 已解鎖 ${done}/${ACHS.length}` +
-            (cur ? `・目前稱號：${titleImg(cur.id, 168)}
+            <div style="font-weight:bold;margin-bottom:8px">已解鎖 ${done}/${ACHS.length}` +
+            (cur ? `・目前稱號：${titleHtml(cur.id, 15)}
               <button data-act="titlePick" data-arg="none" style="${btnSt};margin-left:6px">卸下稱號</button>`
               : "・還沒裝備稱號") + `</div>`;
           for(const a of ACHS){ const un = !!achState.unlocked[a.id];
@@ -1021,8 +1013,7 @@ App.registerGame({
             const pct = Math.round(cur2 / a.goal * 100);
             const equipped = cur && cur.id === a.id;
             h += `<div style="${rowSt};${equipped ? "background:rgba(232,184,102,.12);border:1px solid #e8b866;border-radius:6px" : ""}${un ? "" : ";opacity:.62"}">
-              <span style="flex:none;${un ? "" : "filter:grayscale(1) brightness(.65)"}">${titleImg(a.id, 148)}</span>
-              <div style="flex:1;min-width:0"><b style="color:${un ? "#f3d9a4" : "#9aa7b8"}">${a.title}</b>${equipped ? "（裝備中）" : ""}
+              <div style="flex:1;min-width:0"><b style="color:${un ? a.color : "#9aa7b8"};font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.85)">${a.title}</b>${equipped ? "（裝備中）" : ""}
               <div style="color:#9aa7b8;font-size:12px">${a.desc}・${fmtNum(cur2)}/${fmtNum(a.goal)}</div>
               <div style="height:6px;background:#232a3a;border-radius:3px;margin-top:3px">
                 <div style="height:100%;width:${pct}%;background:${un ? "#e8b866" : "#5a6e8a"};border-radius:3px"></div></div></div>
@@ -1111,7 +1102,7 @@ App.registerGame({
               try { if(achState.title) localStorage.setItem("meow-ls-title-id", achState.title);
                 else localStorage.removeItem("meow-ls-title-id"); } catch(e){}
               syncLadder(collectSave());
-              frameToast(achState.title ? `🏅 稱號裝備：${titleText(achState.title)}` : "已卸下稱號");
+              frameToast(achState.title ? `稱號裝備：${titleText(achState.title)}` : "已卸下稱號");
               renderPanel(); break;
             case "roomCreate": break; break;
             case "roomRefresh": break; scheduleRender(); break;
