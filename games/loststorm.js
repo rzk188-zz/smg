@@ -348,7 +348,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=998${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=999${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -1037,6 +1037,7 @@ App.registerGame({
           const m = e.data; if(!m || m.ls !== 1) return;
           if(m.k === "auth"){ handleAuth(m); return; }
           if(m.k === "socialToggle"){ socOpen ? closePanel() : openPanel(); return; }
+          if(m.k === "skinToggle"){ (socOpen && socTab === "skin") ? closePanel() : openPanel("skin"); return; }
           if(m.k === "socialAct"){ socInputs = m.inputs || {}; socAction(m.act, m.arg); return; }
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
             sendBc({ g:"ls", k:"pose", zone:m.zone, x:m.x, z:m.z, facing:m.facing,

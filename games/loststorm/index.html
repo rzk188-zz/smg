@@ -1857,6 +1857,21 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
 // 點開天梯 overlay 面板、✕ 或再點按鈕關閉；creator 模式原作藏天梯，overlay 強制顯示。
 (function(){
   function ensure(){
+    // 外觀按鍵做在裝備介面（2026-12-18）：揹包/裝備面板標題列「整理」旁
+    // 加 ✨外觀，點開外觀更換介面（父層社交面板外觀分頁）。
+    var invHead=document.querySelector('.inventory-panel .inv-head');
+    if(invHead&&!invHead.querySelector('#ls-skin-btn')){
+      var sk=document.createElement('button');
+      sk.type='button'; sk.id='ls-skin-btn'; sk.className='trade-sort';
+      sk.textContent='✨ 外觀'; sk.title='更換武器外觀';
+      sk.style.cssText='color:#e9d5ff;border-color:rgba(167,139,250,.7);'+
+        'background:linear-gradient(180deg,rgba(109,40,217,.45),rgba(59,30,120,.45));'+
+        'text-shadow:0 0 8px rgba(167,139,250,.9)';
+      sk.addEventListener('mousedown',function(e){e.preventDefault();e.stopPropagation();});
+      sk.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();sk.blur();
+        try{ parent.postMessage({ls:1,k:'skinToggle'},'*'); }catch(err){}});
+      invHead.appendChild(sk);
+    }
     var dock=document.querySelector('.lobby-dock');
     if(dock&&!dock.querySelector('.ls-ladder-btn')){
       var btn=document.createElement('button');
@@ -2021,7 +2036,7 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
     for(var i=0;i<muts.length;i++){
       var lists=[muts[i].addedNodes,muts[i].removedNodes];
       for(var L=0;L<2;L++)for(var j=0;j<lists[L].length;j++){ var nd=lists[L][j];
-        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('hud-row')||nd.classList.contains('lobby-dock')||nd.classList.contains('tc-menu'))||nd.querySelector&&nd.querySelector('.hud-row,.lobby-dock,.tc-menu'))){ ensure(); return; } } }
+        if(nd.nodeType===1&&(nd.classList&&(nd.classList.contains('hud-row')||nd.classList.contains('lobby-dock')||nd.classList.contains('tc-menu')||nd.classList.contains('inventory-panel'))||nd.querySelector&&nd.querySelector('.hud-row,.lobby-dock,.tc-menu,.inventory-panel'))){ ensure(); return; } } }
   }).observe(document.documentElement,{childList:true,subtree:true});
   ensure();
 })();
