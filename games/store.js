@@ -1627,14 +1627,14 @@ App.registerGame({
         d-=seg; }
       const last=g.route[g.route.length-1]; return { ...last, flip:g.flip||1 };
     }
-    function guestLeave(g, now){ // 依目前位置尋路走出店門，走到了才消失
+    function guestLeave(g, now, happy){ // 依目前位置尋路走出店門，走到了才消失（結帳完開心走、沒買到生氣走）
       const pos = guestPos(g, now) || guestEntrance();
-      g.stage="leave"; g.sad=true;
+      g.stage="leave"; g.sad=!happy;
       setGuestRoute(g, guestRoute(pos, guestEntrance()) || [pos, guestEntrance()], now);
     }
     // ----------客人模擬 ----------
     function spawnGuest(){
-      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.length >= guestCapOf(s)) return;
+      if(!alive || !s || !isLeader() || s.paused || mode==="arrange" || !s.opened || !readyOpen() || guests.filter(g=>g.stage!=="leave").length >= guestCapOf(s)) return; // 離場中的不佔名額，新客人可同時進來
       const pool = unlocked(s).filter(p=>s.shelf[p.id]>0);
       const reg = REGULARS.find(r=>!s.regDone[r.id] && (s.reg[r.id]||0) < r.goal && PBY[r.want].lv<=s.lv && Math.random()<.16);
       const partner = ctx.partner && ctx.partner();
@@ -1705,7 +1705,7 @@ App.registerGame({
       if(!isLeader()){ // 非模擬者點結帳：請模擬者結，客人與拿貨紀錄都在他那邊
         if(ctx.broadcast) ctx.broadcast({ g:"store", k:"checkout", sid:session, guestId:g.id });
         ctx.toast("🧾 結帳中…"); sfx().tap && sfx().tap(); return; }
-      guests = guests.filter(x=>x!==g);
+      guestLeave(g, Date.now(), true); // 結帳完不直接消失：開心走出店門，走到門口才移除
       const p = PBY[g.want];
       let earn = Math.round(p.price * (fever()?1.5:1));
       if(s.deco.music && Math.random()<.2) earn += Math.ceil(p.price*.3);
@@ -1862,7 +1862,7 @@ App.registerGame({
         const pct = worldToPct(pos);
         cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x:pct.x, y:pct.y, size:1.7,
           speed:2.6, flip:pos.flip,
-          bubble:g.sad?"💢":PBY[g.want].e+(g.stage==="pick"?"？":g.stage==="walk"?"…":""), name:g.name||null,
+          bubble:g.sad?"💢":g.stage==="leave"?"👋":PBY[g.want].e+(g.stage==="pick"?"？":g.stage==="walk"?"…":""), name:g.name||null,
           enter:true, leave:g.stage==="leave" });
       });
       return cats;
