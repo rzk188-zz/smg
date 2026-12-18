@@ -1697,7 +1697,12 @@ App.registerGame({
       let cat, name = "", want;
       if(reg){ cat = reg.cat; name = reg.n; want = PBY[reg.want]; }
       else if(partner && !(ctx.isOnline && ctx.isOnline(partner.user_id)) && Math.random()<.12){ cat = partner.cat; name = partner.name; want = pool.length?pool[Math.floor(Math.random()*pool.length)]:PROD[0]; }
-      else { cat = GUEST_CATS[Math.floor(Math.random()*GUEST_CATS.length)]; want = pool.length?pool[Math.floor(Math.random()*pool.length)]:PROD[0]; }
+      else { // 客人外觀固定：進店時定裝、整趟不換；隨機客人避開店內已有外觀，不會一排長一樣
+        const usedCats = new Set(guests.map(z=>z.cat));
+        const freeCats = GUEST_CATS.filter(c=>!usedCats.has(c));
+        const catPool = freeCats.length ? freeCats : GUEST_CATS;
+        cat = catPool[Math.floor(Math.random()*catPool.length)];
+        want = pool.length?pool[Math.floor(Math.random()*pool.length)]:PROD[0]; }
       const stocked = shelfItems(s,want.id).filter(i=>stockOf(s,i.id,want.id)>0);
       const shelfId = stocked.length ? stocked[Math.floor(Math.random()*stocked.length)].id : null; // 客人去有貨的那座貨架拿
       const g = { id:++gid, cat, name, want:want.id, shelfId, reg:reg?reg.id:null, stage:"pick", at:Date.now(), pat:patience() };
@@ -1916,7 +1921,7 @@ App.registerGame({
         if(!pos){ const f = shelfF.find(x=>x.id===g.shelfId) || shelfF[0]; // 舊版廣播的客人沒有路線時退回貨架前
           pos = f ? pctToWorld(f.x, f.y+11) : guestEntrance(); }
         const pct = worldToPct(pos);
-        cats.push({ key:"guest"+g.id, svg:sprite(g.cat, g.sad?"angry":"happy"), x:pct.x, y:pct.y, size:1.7,
+        cats.push({ key:"guest"+g.id, fixed:true, svg:sprite(g.cat, g.sad?"angry":"happy"), x:pct.x, y:pct.y, size:1.7,
           speed:2.6, flip:pos.flip,
           bubble:g.sad?"💢":g.happyLeave?"👋":PBY[g.want].e+(g.stage==="pick"?"？":g.stage==="walk"?"…":""), name:g.name||null,
           enter:true, leave:g.stage==="leave" });
@@ -2601,7 +2606,12 @@ App.registerGame({
         unBc = ctx.onBroadcast(m => { if(!alive || !m || m.g!=="store" || !m.sid || m.sid===session) return;
           peers.set(m.sid, Date.now());
           if(m.k==="guests" && !isLeader() && Array.isArray(m.guests)){
-            guests = m.guests.slice(0,GUEST_CAPS[4]).filter(g=>g && PBY[g.want]);
+            // 客人外觀固定：同一位客人（同 id）廣播再來也保留第一次的外觀/名字，
+            // 換模擬者或 id 撞號時客人不會在眼前變成另一隻貓
+            const prevGuests = new Map(guests.map(g=>[g.id, g]));
+            guests = m.guests.slice(0,GUEST_CAPS[4]).filter(g=>g && PBY[g.want])
+              .map(g=>{ const prev = prevGuests.get(g.id);
+                return prev ? { ...g, cat:prev.cat, name:prev.name } : g; });
             gid = Math.max(gid, ...guests.map(g=>+g.id||0), 0);
             if(s && $("#stScene")) paintGuests();
           }

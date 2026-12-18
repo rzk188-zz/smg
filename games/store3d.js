@@ -110,9 +110,48 @@
       // 頁面捲不動、能捲的只剩下面一小條。單指直向滑動改轉交頁面捲動（opts.onScroll），
       // 橫向拖曳照常轉相機、雙指照常縮放平移、布置模式拖家具不受影響。
       var scrollGesture = null; // {id,sx,sy,lastY,lastT,vel,mode:'?'|'scroll'|'camera'}
+      // 旋轉操控修復（2026-12-18）：判定捲頁/旋轉前先緩衝不動相機（原本判定前
+      // 相機已先轉一小段、判定捲頁後又停，起手會抖）；斜拖以旋轉優先（原本
+      // |dy|>=|dx| 就捲頁，斜著轉視野常被誤判成捲頁）；靈敏度依畫面長邊正規化
+      // （原本固定 rad/px，橫向全螢幕一滑就撞到角度上限）；放開帶慣性滑行。
+      var camVelAz = 0, camVelPol = 0, camInertiaRaf = 0, camMoveT = 0;
+      function camSens() {
+        var m = Math.max(320, container.clientWidth || 0, container.clientHeight || 0);
+        return { az: 2.0 / m, pol: 1.55 / m };
+      }
+      function stopCamInertia() {
+        if (camInertiaRaf) cancelAnimationFrame(camInertiaRaf);
+        camInertiaRaf = 0; camVelAz = 0; camVelPol = 0;
+      }
+      function startCamInertia() {
+        if (Math.hypot(camVelAz, camVelPol) < 0.12) { stopCamInertia(); return; }
+        var last = performance.now();
+        var step = function (now) {
+          var dt = Math.min(0.05, (now - last) / 1000); last = now;
+          camAz += camVelAz * dt; camPol += camVelPol * dt;
+          var decay = Math.pow(0.06, dt); // 約 0.35 秒滑停
+          camVelAz *= decay; camVelPol *= decay;
+          applyCamera();
+          camInertiaRaf = Math.hypot(camVelAz, camVelPol) > 0.03
+            ? requestAnimationFrame(step) : 0;
+        };
+        camInertiaRaf = requestAnimationFrame(step);
+      }
+      function rotateBy(dxPx, dyPx) {
+        var sen = camSens(), nowMs = performance.now();
+        var dAz = -dxPx * sen.az, dPol = -dyPx * sen.pol;
+        camAz += dAz; camPol += dPol;
+        var dt = Math.max(8, nowMs - camMoveT) / 1000; camMoveT = nowMs;
+        // 速度取最近一段拖曳的平滑值，放開時慣性才不會暴衝
+        camVelAz = camVelAz * 0.65 + (dAz / dt) * 0.35;
+        camVelPol = camVelPol * 0.65 + (dPol / dt) * 0.35;
+        var cap = 2.4, sp = Math.hypot(camVelAz, camVelPol);
+        if (sp > cap) { camVelAz *= cap / sp; camVelPol *= cap / sp; }
+      }
       var panPointerId = null; // 以右鍵／中鍵／Shift 開始的那隻指標改為平移
       var el = renderer.domElement;
       function clearPointers() {
+        stopCamInertia();
         pointers = {};
         pinchDist = 0;
         pinchMid = null;
@@ -120,6 +159,7 @@
         scrollGesture = null;
       }
       el.addEventListener('pointerdown', function (e) {
+        stopCamInertia(); camMoveT = performance.now();
         if (furnPointerDown(e)) return; // 布置模式拖家具／營業模式點收銀台貨架：不進相機拖曳
         if (e.pointerType === 'touch' && !window.__stFakeRot && opts.onScroll &&
             Object.keys(pointers).length === 0) {
@@ -146,8 +186,21 @@
           var g = scrollGesture, nowMs = performance.now();
           if (g.mode === '?') {
             var tdx = e.clientX - g.sx, tdy = e.clientY - g.sy;
-            if (Math.hypot(tdx, tdy) > 8)
-              g.mode = Math.abs(tdy) >= Math.abs(tdx) ? 'scroll' : 'camera'; // 直向為主就捲頁（全螢幕場景佔滿畫面，門檻太嚴會覺得捲不動）
+            if (Math.hypot(tdx, tdy) <= 12) {
+              // 判定前緩衝：相機與頁面都不動，起手不抖；判定後一次補上累積量
+              pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+              return;
+            }
+            // 明顯直向才捲頁；斜拖（轉視野常見手勢）判旋轉，不被捲頁搶走
+            g.mode = Math.abs(tdy) >= Math.abs(tdx) * 1.25 ? 'scroll' : 'camera';
+            if (g.mode === 'camera') {
+              tapCand = null;
+              rotateBy(tdx, tdy); // 補上緩衝段，旋轉不缺一截
+              pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+              applyCamera();
+              return;
+            }
+            g.lastY = g.sy; // 捲頁同理補上緩衝段
           }
           if (g.mode === 'scroll') {
             tapCand = null; // 捲頁不是點收銀台/貨架
@@ -181,13 +234,14 @@
           if (e.pointerId === panPointerId || (e.buttons & 6)) {
             panBy(dx, dy);
           } else {
-            camAz -= dx * 0.0052;
-            camPol -= dy * 0.0042;
+            rotateBy(dx, dy);
           }
         }
         applyCamera();
       });
       function endPointer(e) {
+        var wasSingleCam = Object.keys(pointers).length === 1 && pointers[e.pointerId] &&
+          !(scrollGesture && scrollGesture.mode === 'scroll') && e.type === 'pointerup';
         if (scrollGesture && e.pointerId === scrollGesture.id) {
           if (scrollGesture.mode === 'scroll' && opts.onScrollEnd)
             opts.onScrollEnd(scrollGesture.vel); // 放開後慣性捲動
@@ -198,6 +252,9 @@
         if (e.pointerId === panPointerId) panPointerId = null;
         pinchDist = 0;
         pinchMid = null;
+        // 旋轉放開慣性：停頓超過 90ms 才放開視為刻意停住，不滑行
+        if (wasSingleCam && performance.now() - camMoveT < 90) startCamInertia();
+        else if (!Object.keys(pointers).length) stopCamInertia();
       }
       el.addEventListener('pointerup', endPointer);
       el.addEventListener('pointercancel', endPointer);
@@ -3957,7 +4014,11 @@
         var u0 = g.userData;
         u0.wander = !!c.wander;
         if (u0.wander) { u0.svgIdle = c.svg; u0.svgWalk = c.svgWalk || c.svg; u0.home = w; }
-        var wantSvg = u0.wander && u0.pose === 'walk' ? u0.svgWalk : c.svg;
+        // 客人外觀固定：同一 key 第一次定裝後貼圖鎖定，同步資料再來也不變身
+        // （生氣改由 💢 泡泡表示）；客人離場移除後新客人同 id 才重新定裝
+        if (c.fixed && !u0.fixedSvg) u0.fixedSvg = c.svg;
+        var wantSvg = c.fixed && u0.fixedSvg ? u0.fixedSvg
+          : u0.wander && u0.pose === 'walk' ? u0.svgWalk : c.svg;
         if (u0.svgKey !== wantSvg) {
           u0.svgKey = wantSvg;
           u0.plane.material.map = catTexture(wantSvg);
