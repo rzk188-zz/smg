@@ -2563,6 +2563,37 @@ window.addEventListener('resize',function(){
   if(fakeLand&&window.matchMedia('(orientation: landscape)').matches){setFakeLand(false);return;}
   if(fakeLand&&measure())setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);
 });
+// 轉向後操作修復（2026-12-18）：手機實體旋轉時 iOS 會取消進行中的
+// 觸控，但 touchend/touchcancel 不保證送達，原作觸控表留著已死的
+// pointerId，轉向後搖桿/技能/選單全部按了沒反應（畫面正常）。
+// 方向真的翻轉時（直↔橫）強制自癒：派 blur 清原作觸控表、清按下
+// 視覺狀態、尺寸安定後補派 resize 讓 HUD/搖桿區用新尺寸重算。
+(function(){
+  var landMq=window.matchMedia('(orientation: landscape)');
+  var wasLand=landMq.matches, healTimer=0;
+  function healRotate(){
+    if(fakeLand&&landMq.matches)setFakeLand(false);
+    try{window.dispatchEvent(new Event('blur'));}catch(e){}
+    document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
+      el.classList.remove('down'); el.classList.remove('held'); });
+    document.querySelectorAll('.tc-stick.on').forEach(function(el){
+      el.classList.remove('on'); el.style.transform=''; });
+    measure();
+    window.dispatchEvent(new Event('resize'));
+    try{window.focus();}catch(e){}
+  }
+  function checkFlip(){
+    var nowLand=landMq.matches;
+    if(nowLand===wasLand)return;
+    wasLand=nowLand;
+    clearTimeout(healTimer);
+    healTimer=setTimeout(healRotate,80);
+    setTimeout(healRotate,450); // iOS 旋轉動畫後尺寸才安定，再補一次
+  }
+  window.addEventListener('orientationchange',checkFlip);
+  window.addEventListener('resize',checkFlip);
+  if(landMq.addEventListener)landMq.addEventListener('change',checkFlip);
+})();
 if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){
   if(fakeLand&&measure())setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);
 });

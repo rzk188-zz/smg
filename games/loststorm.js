@@ -369,7 +369,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1031${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1047${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
@@ -381,6 +381,10 @@ App.registerGame({
           w.style.height = Math.max(320, innerHeight - nh) + "px"; };
         fitWrap(); addEventListener("resize", fitWrap);
         if(window.visualViewport) visualViewport.addEventListener("resize", fitWrap);
+        // 轉向後操作修復：iOS 旋轉當下 innerHeight 常是舊方向的值，
+        // 動畫結束後再重算一次 wrap 高度，iframe 才不會停在舊尺寸。
+        const fitLater = () => { setTimeout(fitWrap, 120); setTimeout(fitWrap, 500); };
+        addEventListener("orientationchange", fitLater);
         const focusGame = () => { try{ frame.focus({preventScroll:true}); frame.contentWindow && frame.contentWindow.focus(); }catch(e){} };
         frame.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 300); });
         el.querySelector("#lsWrap").addEventListener("pointerdown", focusGame);
@@ -400,6 +404,7 @@ App.registerGame({
         if(kbCleanup) kbCleanup();
         kbCleanup = () => { document.removeEventListener("keydown", fwd, true); document.removeEventListener("keyup", fwd, true);
           removeEventListener("resize", fitWrap);
+          removeEventListener("orientationchange", fitLater);
           if(window.visualViewport) visualViewport.removeEventListener("resize", fitWrap); };
         // 全站同世界：iframe 橋送出本地座標/外觀/技能 fx，經全站頻道 loststorm-world
         // （更新 197）廣播給所有小窩的人，看到所有玩家一起打怪（怪物各自模擬）。
