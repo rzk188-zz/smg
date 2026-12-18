@@ -74,16 +74,43 @@ App.registerGame({
     // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕把遊戲
     // 蓋滿整個畫面（底部導覽也蓋掉），再點一次 ✕ 回來。
     const wrap = el.querySelector("#lcWrap"), fsBtn = el.querySelector("#lcFs");
-    let fakeFs = false, fsLast = 0;
+    let fakeFs = false, fsLast = 0, autoLand = false;
     const syncFsBtn = () => { fsBtn.textContent =
       (document.fullscreenElement || document.webkitFullscreenElement || fakeFs) ? "✕" : "⛶"; };
-    const setFakeFs = on => { fakeFs = on;
+    // 填滿畫面（假全螢幕或手機橫向自動模式共用）：蓋掉上方標題與底部導覽
+    const setFill = on => {
       wrap.style.position = on ? "fixed" : "relative";
       wrap.style.inset = on ? "0" : "";
       wrap.style.height = on ? "100dvh" : "calc(100dvh - 64px)";
       wrap.style.zIndex = on ? "9998" : "";
-      syncFsBtn();
       setTimeout(() => { try{ frame.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }, 60); };
+    const setFakeFs = on => { fakeFs = on; setFill(on || autoLand); syncFsBtn(); };
+    // 手機橫向模式（2026-12-18）：手機橫放自動轉向填滿、直放自動還原，不用按全螢幕。
+    // 安卓 PWA 被 manifest 鎖直向，先 unlock 讓它能跟著轉；離開遊戲再鎖回直向。
+    // iPhone 沒有 orientation lock API，靠 viewport resize 偵測橫放。
+    const isPhone = () => matchMedia("(pointer:coarse)").matches &&
+      Math.min(window.innerWidth, window.innerHeight) <= 500;
+    try{ if(isPhone() && screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+    let landTimer = 0;
+    const applyLand = () => { if(!alive) return;
+      const land = isPhone() && window.innerWidth > window.innerHeight;
+      if(land === autoLand) return;
+      autoLand = land;
+      if(!fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(land);
+    };
+    const onResize = () => { clearTimeout(landTimer); landTimer = setTimeout(applyLand, 60); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    if(window.visualViewport) visualViewport.addEventListener("resize", onResize);
+    applyLand(); // 進遊戲時已經橫放就直接橫向模式
+    // 復原／重做鍵在遊戲右上角，和全螢幕鈕重疊：把遊戲右上按鍵整排左移 48px 避開
+    frame.addEventListener("load", () => { try{
+      const d = frame.contentDocument; if(!d || d.getElementById("lc-meow-fs-css")) return;
+      const st = d.createElement("style"); st.id = "lc-meow-fs-css";
+      st.textContent = ".lc-corner-right{right:calc(58px + env(safe-area-inset-right))!important}" +
+        ".lc-stats{right:calc(58px + env(safe-area-inset-right))!important}";
+      d.head.appendChild(st);
+    }catch(e){} });
     const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now;
       fsBtn.blur();
       if(fakeFs){ setFakeFs(false); return; }
@@ -97,8 +124,11 @@ App.registerGame({
       setFakeFs(true); };
     fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
-    document.addEventListener("fullscreenchange", syncFsBtn);
-    document.addEventListener("webkitfullscreenchange", syncFsBtn);
+    const onFsChange = () => { syncFsBtn();
+      // 退出真全螢幕但手機還橫放：維持橫向填滿，不要縮回直向版面
+      if(autoLand && !fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(true); };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
     const startGame = () => { if(!alive) return;
       // 畫質階梯已改（2026-12-18 平板模糊/卡頓）：清掉舊的自動降檔紀錄一次，
       // 不然舊的粗糙檔位會對應到新階梯、進遊戲還是糊的
@@ -212,9 +242,15 @@ App.registerGame({
 
     this._stop = () => {
       alive = false; clearInterval(poll); if(offState) offState();
-      document.removeEventListener("fullscreenchange", syncFsBtn);
-      document.removeEventListener("webkitfullscreenchange", syncFsBtn);
-      if(fakeFs) setFakeFs(false);
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+      if(window.visualViewport) visualViewport.removeEventListener("resize", onResize);
+      clearTimeout(landTimer); autoLand = false;
+      if(fakeFs) setFakeFs(false); else setFill(false);
+      try{ if(isPhone() && screen.orientation && screen.orientation.lock){
+        const lp = screen.orientation.lock("portrait"); if(lp && lp.catch) lp.catch(() => {}); } }catch(e){}
       if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap)
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
       document.removeEventListener("visibilitychange", onHide);
