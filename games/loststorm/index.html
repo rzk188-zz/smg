@@ -376,7 +376,7 @@
         if(!m)return origFetch(input,init);
         var name=m[1];
         if(!cache[name]){
-          var cks=Object.keys(cache); if(cks.length>=120)delete cache[cks[0]];
+          var cks=Object.keys(cache); if(cks.length>=32)delete cache[cks[0]];
           cache[name]=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=948')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode);
@@ -2041,13 +2041,23 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
   // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
   // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
-  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.25,frameRate:60,pixelBudget:26e5,bloom:!0,shadows:!0,shadowSize:1024,msaaSamples:2,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:2048,maxModelTextureSize:2048,preloadNearZones:!1,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!1,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
   // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
   // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
-  .split('halfTextures:!1,releaseOtherZones:!1,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!0').join('halfTextures:!1,releaseOtherZones:!0,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!1')
+  .split('halfTextures:!1,releaseOtherZones:!1,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!0').join('halfTextures:!0,releaseOtherZones:!0,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!1')
   .split('high:{pixelRatioCap:1.5,shadows:!0,shadowSize:2048,bloom:!0,lights:6,effectsDensity:1}').join('high:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.8}')
   .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:20,dropShare:.08,raiseShare:.03,raiseAfter:360,raiseMost:3600,backoff:2,undoneWithin:180,settle:10,floorRatio:.45,steps:[1,.85,.7,.58,.48]}')
+  // 記憶體再降（2026-12-18 使用者實測仍吃 6000MB）：桌機改半尺寸
+  // 地表貼圖＋模型/地表貼圖上限 1024（原圖解碼後縮小並關閉）、關
+  // bloom/MSAA、像素預算 180 萬；前景模型原本進 dq 永久保護、換區
+  // 永不釋放，移除保護讓 TYt 真的 dispose 其他區域模型（當前區有
+  // 保護集、在用資源 dispose 後 Three 會自動重上傳，不會壞）；
+  // 區域資料快取 6 區→2 區、地表陣列貼圖 anisotropy 8→4。
+  .split('function fq(e,t,n=rq,r,i=`foreground`){return dq.add(t),uq(e,t,n,r,i)}')
+    .join('function fq(e,t,n=rq,r,i=`foreground`){return uq(e,t,n,r,i)}')
+  .split('var kse={most:6,numberBytes:8}').join('var kse={most:2,numberBytes:8}')
+  .split('b4={size:1024,smallSize:512,anisotropy:8}').join('b4={size:1024,smallSize:512,anisotropy:4}')
   .split("zh-BiVFy0UI.js?v=889").join("zh-BiVFy0UI.js?v=1020")
   .split("function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}").join("function lsSkinMats(e){let t=e.skeleton;return t?t.bones.map((e,n)=>new sn().multiplyMatrices(e.matrixWorld,t.boneInverses[n])):null}function lsSkinY(e,t,n){let r=e.geometry,i=new I().fromBufferAttribute(r.attributes.position,t),a=r.morphAttributes.position,o=r.morphTargetsRelative,l=e.morphTargetInfluences;if(a&&l){ci.set(0,0,0);for(let e=0,n=a.length;e<n;e++){let n=l[e],r=a[e];n!==0&&(si.fromBufferAttribute(r,t),o?ci.addScaledVector(si,n):ci.addScaledVector(si.sub(i),n))}i.add(ci)}if(!n)return i.applyMatrix4(e.matrixWorld).y;pi.set(i.x,i.y,i.z,1).applyMatrix4(e.bindMatrix);mi.fromBufferAttribute(r.attributes.skinIndex,t);hi.fromBufferAttribute(r.attributes.skinWeight,t);let s=new I(0,0,0);for(let e=0;e<4;e++){let t=hi.getComponent(e);t!==0&&s.addScaledVector(Oee.copy(pi).applyMatrix4(n[mi.getComponent(e)]),t)}return s.applyMatrix4(e.bindMatrixInverse).applyMatrix4(e.matrixWorld).y}function sAt(e,t){return e.getVertexPosition(t,aAt).applyMatrix4(e.matrixWorld).y}")
   .split("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t)for(let t of r){let r=sAt(e,t);r<n&&(n=r)}return n}").join("function uAt(e,t){e.updateMatrixWorld(!0);let n=1/0;for(let{mesh:e,indices:r}of t){let t=lsSkinMats(e);for(let i of r){let r=lsSkinY(e,i,t);r<n&&(n=r)}}return n}")
