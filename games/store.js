@@ -1293,8 +1293,13 @@ background:
  /* 橫向模式（2026-12-18，照小城市）：手機/平板橫放或全螢幕橫向時場景變寬填滿，
     HUD/導覽收小，3D 相機依容器比例自動調整（store3d fitCamera/ResizeObserver） */
  .stLand>.box{padding:4px 8px!important}
- .stLand .stScene2{aspect-ratio:auto;height:calc(100dvh - 176px);min-height:200px}
- .stLand.stFakeRot .stScene2{height:calc(100dvw - 176px)}
+ /* 填滿模式（橫放自動/全螢幕，含直向全螢幕）：wrap 精確佔滿一屏，場景 flex 吃掉剩餘高度，
+    不再用寫死 520px 或猜 HUD+導覽高度扣減（直向/平板會留白、比例錯誤）；分頁內容在下方捲動看 */
+ .stFill>.box{padding:4px 8px!important}
+ .stFill .stWrap{display:flex;flex-direction:column;height:calc(100dvh - 8px)}
+ .stFill.stFakeRot .stWrap{height:calc(100dvw - 8px)}
+ .stFill .stScene2{aspect-ratio:auto;height:auto;flex:1;min-height:180px}
+ .stFill .stHud,.stFill .stNav{flex:none}
  .stLand .stHud{padding:5px 8px}
  .stLand .stLv{width:36px;height:36px}
  .stLand .stNav{padding:3px 2px 2px}
@@ -1324,6 +1329,7 @@ App.registerGame({
     const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement || fakeFs);
     const syncLandClass = () => {
       el.classList.toggle("stLand", autoLand || fakeRotate || (inFs() && window.innerWidth > window.innerHeight));
+      el.classList.toggle("stFill", autoLand || fakeRotate || inFs());
       el.classList.toggle("stFakeRot", fakeRotate);
       try{ window.__stFakeRot = fakeRotate; }catch(e){} };
     const syncFsBtn = () => { fsBtn.textContent = inFs() ? "✕" : "⛶"; syncLandClass();
@@ -1357,7 +1363,10 @@ App.registerGame({
       autoLand = land;
       if(!fakeFs && !document.fullscreenElement && !document.webkitFullscreenElement) setFill(land);
       else syncLandClass(); };
-    const onLandResize = () => { clearTimeout(landTimer); landTimer = setTimeout(applyLand, 60); };
+    // 轉向當下 innerWidth/Height 可能還是舊方向且之後不再有 resize，多排幾次重算避免卡在錯方向版面
+    const onLandResize = () => { clearTimeout(landTimer);
+      landTimer = setTimeout(applyLand, 60);
+      setTimeout(applyLand, 300); setTimeout(applyLand, 700); };
     window.addEventListener("resize", onLandResize);
     window.addEventListener("orientationchange", onLandResize);
     if(window.visualViewport) visualViewport.addEventListener("resize", onLandResize);
@@ -1379,7 +1388,7 @@ App.registerGame({
     fsBtn.addEventListener("pointerdown", e => e.stopPropagation());
     fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
     fsBtn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
-    const onFsChange = () => { syncFsBtn();
+    const onFsChange = () => { syncFsBtn(); onLandResize();
       if(document.fullscreenElement || document.webkitFullscreenElement){
         freeRotate(); // 直向維持直向、橫放維持橫向，不強制轉向
       }else{
@@ -1401,7 +1410,7 @@ App.registerGame({
       autoLand = false;
       if(fakeRotate) setFakeRotate(false);
       if(fakeFs) setFakeFs(false); else setFill(false);
-      el.classList.remove("stLand", "stFakeRot");
+      el.classList.remove("stLand", "stFill", "stFakeRot");
       try{ window.__stFakeRot = false; }catch(e){}
       freeRotate();
       if(document.fullscreenElement === el || document.webkitFullscreenElement === el)
