@@ -1176,6 +1176,7 @@ background:
 .stDexBar{height:16px;background:#f3e2d3;border-radius:99px;overflow:hidden;position:relative;margin:6px 0 2px}
 .stDexBar i{display:block;height:100%;background:linear-gradient(90deg,#f78fb0,#ffb4d0)}
 .stDexBar span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:900;color:#7a3b4d;line-height:16px}
+#stTab{touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .stNav{display:flex;background:#fff8ee;border-top:2px solid #f0d7c8;padding:6px 2px 4px}
 .stNav button{flex:1;background:none;border:none;cursor:pointer;text-align:center;font-weight:800;color:#5a3c2d;font-size:13px;padding:2px 0;border-radius:14px;position:relative}
 .stNav button .nic{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 2px;border-radius:13px;background:#fff;border:2.5px solid;box-sizing:border-box}
@@ -1320,6 +1321,20 @@ App.registerGame({
     fsBtn.type = "button"; fsBtn.textContent = "⛶"; fsBtn.setAttribute("aria-label", "全螢幕"); fsBtn.title = "全螢幕";
     fsBtn.style.cssText = "position:absolute;top:8px;right:8px;z-index:10;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
     let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0, fsAlive = true;
+    // 手機捲動卡住修復：tick 每 0.9 秒 paintTab 整段重建 #stTab，手指捲動/慣性捲動中
+    // DOM 被換掉會讓 iOS 捲動直接卡死。捲動中先擱置重建，停下來才補畫一次。
+    let tabHoldUntil = 0, tabDownY = null, tabRepaintTimer = 0;
+    const holdTabPaint = () => { tabHoldUntil = Date.now() + 900; };
+    const onTabPointerDown = e => { tabDownY = e.clientY; };
+    const onTabPointerMove = e => { if(tabDownY != null && Math.abs(e.clientY - tabDownY) > 6) holdTabPaint(); };
+    const onTabPointerEnd = () => { tabDownY = null; };
+    const onTabScroll = () => { if(fsAlive) holdTabPaint(); };
+    el.addEventListener("pointerdown", onTabPointerDown, { passive:true });
+    el.addEventListener("pointermove", onTabPointerMove, { passive:true });
+    el.addEventListener("pointerup", onTabPointerEnd, { passive:true });
+    el.addEventListener("pointercancel", onTabPointerEnd, { passive:true });
+    el.addEventListener("scroll", onTabScroll, { passive:true, capture:true });
+    window.addEventListener("scroll", onTabScroll, { passive:true });
     const isTouch = () => matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0;
     const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement || fakeFs);
     const syncLandClass = () => {
@@ -1331,6 +1346,7 @@ App.registerGame({
     const setFill = on => {
       el.style.position = on ? "fixed" : ""; el.style.inset = on ? "0" : "";
       el.style.zIndex = on ? "9998" : ""; el.style.overflowY = on ? "auto" : "";
+      el.style.webkitOverflowScrolling = on ? "touch" : ""; el.style.overscrollBehavior = on ? "contain" : "";
       el.style.background = on ? "#fff8ec" : "";
       el.style.width = ""; el.style.height = ""; el.style.left = ""; el.style.top = "";
       el.style.transform = ""; el.style.transformOrigin = "";
@@ -1392,6 +1408,13 @@ App.registerGame({
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
     const fsCleanup = () => { fsAlive = false;
+      clearTimeout(tabRepaintTimer);
+      el.removeEventListener("pointerdown", onTabPointerDown);
+      el.removeEventListener("pointermove", onTabPointerMove);
+      el.removeEventListener("pointerup", onTabPointerEnd);
+      el.removeEventListener("pointercancel", onTabPointerEnd);
+      el.removeEventListener("scroll", onTabScroll, { capture:true });
+      window.removeEventListener("scroll", onTabScroll);
       document.removeEventListener("fullscreenchange", onFsChange);
       document.removeEventListener("webkitfullscreenchange", onFsChange);
       window.removeEventListener("resize", onLandResize);
@@ -1968,6 +1991,10 @@ App.registerGame({
     function paintTab(){
       el.querySelectorAll(".stNav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===(mode==="arrange"?"arrange":tab)));
       const box = $("#stTab"); if(!box) return;
+      if(Date.now() < tabHoldUntil){ // 捲動中不重建 DOM，停下後補畫
+        clearTimeout(tabRepaintTimer);
+        tabRepaintTimer = setTimeout(()=>{ if(fsAlive) paintTab(); }, tabHoldUntil - Date.now() + 80);
+        return; }
       if(mode==="arrange"){
         const sel = s.layout.find(i=>i.id===selId);
         const pv = previewStyle, pvPlant = pv && pv.kind==="plant" ? PVBY[pv.variant] : null, pvD = pv && !pvPlant ? SBY[pv.style] : null;
