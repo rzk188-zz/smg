@@ -23,7 +23,20 @@
         history.replaceState(null, "", location.pathname + location.search + "#home"); }
       else if (h.get("error")) { LS.set(/lsreset|lsgoogle/.test(location.search) ? "ls_auth_err" : "nest_auth_err", h.get("error_description") || h.get("error"));
         history.replaceState(null, "", location.pathname + location.search + "#home"); } } catch (e) {}
+    // 開站卡載入真因（2026-12-20）：所有請求都沒逾時，iPhone 上任一請求掛住
+    // （auth 鎖／網路半斷）就永遠停在載入貓。給每個請求逾時：一般 15 秒、
+    // 檔案上傳 90 秒，逾時丟錯讓上層重試／顯示錯誤，不無限等。
+    const timedFetch = (url, opts) => {
+      opts = opts || {};
+      const ms = /\/storage\/v1\//.test(String(url)) ? 90000 : 15000;
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), ms);
+      const sig = opts.signal;
+      if (sig) { if (sig.aborted) ctl.abort(); else sig.addEventListener("abort", () => ctl.abort(), { once: true }); }
+      return fetch(url, Object.assign({}, opts, { signal: ctl.signal })).finally(() => clearTimeout(t));
+    };
     const sb = window.supabase.createClient(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+      global: { fetch: timedFetch },
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "meow-auth", detectSessionInUrl: false },
       // 看不到其他玩家根因（2026-12-18）：eventsPerSecond 是整條 socket
       // 共用的送出限流，10 代表每秒只能送 10 則。暗黑錄 pose 本身就

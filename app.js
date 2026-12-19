@@ -4,6 +4,9 @@ const App = (function(){
   const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}} };
   const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const cfg = window.MEOW_CONFIG || {};
+  // 開機逾時守衛：任一步掛住不能永遠停在載入貓（2026-12-20 開站卡載入）
+  const withTimeout = (p, ms) => Promise.race([Promise.resolve(p),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("boot_timeout")), ms))]);
   const NO_MEDIA = true;   // 公開版：不傳照片、不傳語音、沒有相簿（不用任何儲存空間）
   const { sprite: oldSprite, icon, COLORS, CNAME, palOf } = Pix;   // 舊像素貓已全面移除：sprite 改走下方新款 Pochi 貓
 
@@ -1310,7 +1313,7 @@ const App = (function(){
   const PROF_CAT2ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white" };
   async function profLoad(){
     if(PROF.loaded) return PROF;
-    try{ const r = await B.rpc("profile_me");
+    try{ const r = await withTimeout(B.rpc("profile_me"), 6000);
       PROF.ok = true; PROF.loaded = true;
       if(r){ PROF.name = r.name || ""; PROF.cat = r.cat || ""; PROF.badge = r.badge || null;
         PROF.outfits = Array.isArray(r.outfits) ? r.outfits.filter(x => typeof x === "string") : []; }
@@ -7184,7 +7187,11 @@ const App = (function(){
     // 載入畫面只留一隻貓：enterNest 後面還要 await 成員/訊息/狀態，全部載完、render 前才解除 booting，
     // 不然上方成員框＋底部導覽會先跑出來陪載入貓（2026-12-19 實機回報）
     document.body.classList.add("booting"); $("top").classList.add("hidden"); $("nav").classList.add("hidden");
-    if(!$("view").querySelector(".bootScreen")) $("view").innerHTML = `<div class="bootScreen"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div></div>`;
+    if(!$("view").querySelector(".bootScreen")) $("view").innerHTML = `<div class="bootScreen"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div><div class="help" id="bootWait"></div></div>`;
+    // 看門狗：20 秒還在載入就給重新整理按鈕，不要讓人無限看著載入貓
+    setTimeout(() => { const w = $("bootWait"); if(!w || !document.body.classList.contains("booting")) return;
+      w.innerHTML = `伺服器有點慢，資料都還在。<br><button class="btn" data-reload="1" style="margin-top:10px">重新整理</button>`;
+      const rb = w.querySelector("[data-reload]"); if(rb) rb.addEventListener("click", () => location.reload()); }, 20000);
     B.on("msg", addMessage);
     B.on("bc", p=>{ if(p && p.from !== me.uid && (!p.to || p.to === me.uid)) bcSubs.slice().forEach(h=>{ try{ h(p); }catch(e){} }); });
     setInterval(() => { if(liteGate("flp", 30000)) famLivePoll(); }, 15000); setTimeout(famLivePoll, 3000); finvWatch();
@@ -7218,29 +7225,29 @@ const App = (function(){
         try{ const r = await B.getState(g); if(r && (!stateCache[g] || r.version > stateCache[g].version)){ stateCache[g] = { version:r.version, state:r.state }; emitState(g); } }catch(e){} }
     }, 10000);
     window.addEventListener("online", ()=>{ if(B && B.coupleId) B.reconnect(); });
-    members = await B.members();
+    members = await withTimeout(B.members(), 15000);
     const mine = members.find(m=>m.user_id===me.uid); if(mine){ if(!me.name) me.name=mine.name; if(!me.cat) me.cat=mine.cat; }
     rememberNest(B && B.code, me.name, me.cat); saveKnownNest();
     olderDone = false; olderLoaded = false;
-    try{ messages = await B.messages(); }catch(e){ messages=[]; }
+    try{ messages = await withTimeout(B.messages(), 10000); }catch(e){ messages=[]; }
     if(messages.length < 80) olderDone = true;
-    await getState("moqi").catch(()=>{});
-    try{ const md = await getState("mood"); moodSt = md ? clone(md.state) : null; shownMakeup = moodSt && moodSt.makeup && moodSt.makeup.last ? moodSt.makeup.last.n : 0; }catch(e){}
+    await withTimeout(getState("moqi"), 8000).catch(()=>{});
+    try{ const md = await withTimeout(getState("mood"), 8000); moodSt = md ? clone(md.state) : null; shownMakeup = moodSt && moodSt.makeup && moodSt.makeup.last ? moodSt.makeup.last.n : 0; }catch(e){}
     onState("mood", onMood);
-    try{ const q = await B.quotaMB(); if(q) albumLimit = q*1e6; }catch(e){}
+    try{ const q = await withTimeout(B.quotaMB(), 8000); if(q) albumLimit = q*1e6; }catch(e){}
     setTimeout(loadSite, 5000); setInterval(loadSite, 6*3600e3);
     if(B.touch){ B.touch(); setInterval(()=>B.touch(), 3*3600e3); }
     B.isOwner && B.isOwner().then(async o=>{ if(!o) return; isAdmin = true; document.body.classList.add("admin"); xmasApply(); if(B.adminRole) admRole = await B.adminRole(); document.body.classList.toggle("admsolo", isSolo());
       if(route==="home") render(); }).catch(()=>{});
-    try{ const rm = await getState("room"); roomMode = validMode(rm && rm.state && rm.state.mode); roomWing = rm && rm.state && rm.state.wing === "devil" ? "devil" : "angel"; roomWc = validWc(rm && rm.state && rm.state.wc); roomDc = validDc(rm && rm.state && rm.state.dc); roomTtl = validTtl(rm && rm.state && rm.state.ttl); }catch(e){}
+    try{ const rm = await withTimeout(getState("room"), 8000); roomMode = validMode(rm && rm.state && rm.state.mode); roomWing = rm && rm.state && rm.state.wing === "devil" ? "devil" : "angel"; roomWc = validWc(rm && rm.state && rm.state.wc); roomDc = validDc(rm && rm.state && rm.state.dc); roomTtl = validTtl(rm && rm.state && rm.state.ttl); }catch(e){}
     if(justCreated && pendingMode!=="couple"){ roomMode = pendingMode; await update("room", st=>Object.assign(st||{}, { mode:pendingMode })); }
     finvWatch();
     onState("room", st=>{ const m = validMode(st && st.mode), w = st && st.wing === "devil" ? "devil" : "angel", wc = validWc(st && st.wc), dc = validDc(st && st.dc), tt = validTtl(st && st.ttl); if(m!==roomMode || w!==roomWing || wc!==roomWc || dc!==roomDc || tt!==roomTtl){ roomMode = m; roomWing = w; roomWc = wc; roomDc = dc; roomTtl = tt; lastHdr = ""; render(); dcSyncSoon(true); } });
-    for(const g of ["daily","pet","fishing","album","notes"]) await getState(g).catch(()=>{});
+    await Promise.all(["daily","pet","fishing","album","notes"].map(g => withTimeout(getState(g), 8000).catch(()=>{})));
     onState("album", onAlbumState);
-    await getState("voice").catch(()=>{});
+    await withTimeout(getState("voice"), 8000).catch(()=>{});
     onState("voice", ()=>{ if(chatVisible()) drawList(false); });
-    await getState("pins").catch(()=>{});
+    await withTimeout(getState("pins"), 8000).catch(()=>{});
     onState("pins", ()=>drawPinBar());
     setTimeout(()=>maybeNews(justCreated), 1600);
     setTimeout(()=>maybeSurvey().catch(()=>{}), 4500);
@@ -7381,10 +7388,10 @@ const App = (function(){
     };
     try{
       B = makeBackend(cfg);
-      try{ me.uid = await B.init(); }
+      try{ me.uid = await withTimeout(B.init(), 25000); }
       catch(e){ if(/session_lost/.test(String(e && e.message || e))){ showRecover(); return; } throw e; }
       const code = new URLSearchParams(location.search).get("join");
-      let mem = await B.membership();
+      let mem = await withTimeout(B.membership(), 15000);
       // Google 登入／綁定回來：綁定成功打招呼；登入找回但這個 Google 沒綁過小窩就講清楚，不要誤建新小窩
       const gBind = store.get("nest_google_bind"), gLogin = store.get("nest_google_login"), gErr = store.get("nest_auth_err"), eLogin = store.get("nest_email_login");
       if(gBind) store.set("nest_google_bind",""); if(gLogin) store.set("nest_google_login",""); if(gErr) store.set("nest_auth_err",""); if(eLogin) store.set("nest_email_login","");
