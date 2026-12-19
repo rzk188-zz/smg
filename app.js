@@ -1121,9 +1121,9 @@ const App = (function(){
     cards.forEach(c => { const w = c.indexOf("gWide") >= 0 ? 2 : 1; if(used + w > G_PER){ gp.push(cur); cur = []; used = 0; } cur.push(c); used += w; });
     if(cur.length) gp.push(cur);
     const gamePages = gp.map((pg, k) => `<div class="gHead"><span>遊戲 <b>${k+1}</b> / ${gp.length}</span>${k===0 ? `<button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button>` : ""}</div>${PT.ok ? ptEntryHtml() : ""}<div class="games gPage${pinEdit?" pinEdit":""}">${pg.join("")}</div>${k === gp.length-1 ? note : ""}`);
-    const pages = section==="nest" ? [top] : section==="games" ? gamePages : [top].concat(gamePages);
+    const pages = section==="home" ? [top] : section==="games" ? gamePages : [top].concat(gamePages);
     return `<div class="hPages" id="hPages">${pages.map((h, k)=>`<section class="hPg${k===0?" first":""}" data-p="${k}">${h}</section>`).join("")}</div>`
-      + (section==="nest" ? "" : `<div class="hPgBar" id="hPgBar"><button class="hArr" id="hPrev" aria-label="上一頁">◀</button><span class="hDots">${pages.map((_, k)=>`<i data-pg="${section==="games"?k+1:k}" class="${section!=="games"&&k===0?"home":""}"></i>`).join("")}</span><button class="hArr" id="hNext" aria-label="下一頁"></button></div>`);
+      + (section==="home" ? "" : `<div class="hPgBar" id="hPgBar"><button class="hArr" id="hPrev" aria-label="上一頁">◀</button><span class="hDots">${pages.map((_, k)=>`<i data-pg="${section==="games"?k+1:k}" class="${section!=="games"&&k===0?"home":""}"></i>`).join("")}</span><button class="hArr" id="hNext" aria-label="下一頁"></button></div>`);
   }
   // 第 1 頁撐滿一個畫面：內容少（例如已經開通知、沒有提醒）時，各區塊平均拉開，下面不會空一大塊
   function fitFirst(){
@@ -6950,11 +6950,11 @@ const App = (function(){
     ptLeaveView();
     if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; document.body.classList.remove("kbd"); const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
     route = r.startsWith("game-") ? "game" : r;
-    if(route === "nest" || route === "home") route = "pochi"; // 主頁就是 #home（舊 #nest 連結也照樣進主頁）；後台改 #admin
+    if(route === "home") route = "pochi"; // 主頁就是 #home；後台 #admin
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
     setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
-    document.body.classList.toggle("compact", route!=="home" && route!=="nest"); document.body.classList.toggle("onHome", route==="home" || route==="nest" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
+    document.body.classList.toggle("compact", route!=="home"); document.body.classList.toggle("onHome", route==="home" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
     document.body.classList.toggle("ingame", route==="game");
     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || ((route==="home"||route==="pochi")&&b.dataset.go==="home")));
     const v=$("view");
@@ -6981,10 +6981,9 @@ const App = (function(){
       g.mount($("gArea"), fAll ? famAllCtx(g.id) : ctx); qsGameStart(g);
       const fab=document.createElement("button"); fab.id="fab"; fab.className="fab"; fab.innerHTML=`${icon("chat")}<b id="fabBadge" class="hidden">0</b>`; fab.addEventListener("click", openSheet); document.body.appendChild(fab); if(!curGame || curGame.id !== "notes") stkFab();
     } else if(route==="pochi"){ lastGame = null; viewPochi(v); }
-    else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true, "nest"); // 主頁（遊戲左側）：只顯示主頁，不含遊戲頁
-    } else if(route==="games"){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true, "games"); // 遊戲：只顯示遊戲頁，不含主頁
+    else if(route==="games"){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true, "games"); // 遊戲：只顯示遊戲頁，不含主頁
       }
-    else { if(r==="home") lastGame = null; if(route==="admin" && isAdmin) viewHome(v); else if(isAdmin && route!=="admin") { route="pochi"; viewPochi(v); } else { hPage = 0; viewHome(v, true, "nest"); } }
+    else { if(route==="admin" && isAdmin) viewHome(v); else { route="pochi"; viewPochi(v); } }
     renderHeader(); renderBadge();
     window.scrollTo(0,0);
   }
@@ -7311,10 +7310,10 @@ const App = (function(){
     if(Lock.on()) showLock();
     $("midHeart").innerHTML = icon(MI().mid || "heart");
     // 底部導覽固定四顆：主頁｜遊戲｜聊天｜設定。開機自己重建，就算手機吃到舊版 index.html（缺主頁/遊戲按鈕）也會修回來
-    { const nav = $("nav"); if(nav) nav.innerHTML = `<button data-go="home"><span class="ni" id="niNest"></span>主頁</button><button data-go="games"><span class="ni" id="niGames"></span>遊戲</button><button data-go="chat"><span class="ni" id="niChat"></span>聊天<b id="badge" class="hidden">0</b></button><button data-go="settings"><span class="ni" id="niSet"></span>設定</button>`; }
-    if($("niNest")) $("niNest").innerHTML = icon("home"); if($("niGames")) $("niGames").innerHTML = icon("paw"); $("niChat").innerHTML = icon("chat"); $("niSet").innerHTML = icon("gear"); if($("niAlb")) $("niAlb").innerHTML = icon("camera");
+    { const nav = $("nav"); if(nav) nav.innerHTML = `<button data-go="home"><span class="ni" id="niHome"></span>主頁</button><button data-go="games"><span class="ni" id="niGames"></span>遊戲</button><button data-go="chat"><span class="ni" id="niChat"></span>聊天<b id="badge" class="hidden">0</b></button><button data-go="settings"><span class="ni" id="niSet"></span>設定</button>`; }
+    if($("niHome")) $("niHome").innerHTML = icon("home"); if($("niGames")) $("niGames").innerHTML = icon("paw"); $("niChat").innerHTML = icon("chat"); $("niSet").innerHTML = icon("gear"); if($("niAlb")) $("niAlb").innerHTML = icon("camera");
     $("decos").innerHTML = ""; // 背景舊貓圖已移除
-    document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.go; if(t==="nest") hPage = 0; if(t==="games" && hPage < 1) hPage = 1; if(t==="home" && route!=="game" && lastGame) go(lastGame); else go(t); }));
+    document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.go; if(t==="home"){ hPage = 0; lastGame = null; } if(t==="games" && hPage < 1) hPage = 1; go(t); }));
     window.addEventListener("hashchange", ()=>{ if(B && B.coupleId) render(); });
     let sleepT = 0;
     document.addEventListener("visibilitychange", ()=>{
