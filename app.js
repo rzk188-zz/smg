@@ -1691,8 +1691,7 @@ const App = (function(){
           <button id="pochiReset">重設</button></div>
         <div class="pochiWFPick"><b>牆壁風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pw-${w[0]}${roomCfg.wall===w[0]?" sel":""}" data-pwall="${w[0]}" title="${w[0]} ${w[1]}"><span>${w[0]}</span></button>`).join("")}</div>
           <b>地板風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[0]} ${w[2]}"><span>${w[0]}</span></button>`).join("")}</div>
-          <small>牆壁和地板分開選、可混搭（例：B 牆＋X 地）；目前牆 ${roomCfg.wall||"原房間"}／地 ${roomCfg.floor||"原房間"}</small>
-          <button id="pochiWFReset">牆地回原房間</button></div>
+</div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => { const own = pochiOwned(it.id) || it.on; return `<button class="pochiDecorItem${it.on ? " on" : ""}${own ? "" : " lock"}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : own ? "加入" : "🪙 " + POCHI_PRICE[it.id]}</small></button>`; }).join("")}</div>
       </div>` : ""}
       ${pochiOrigHtml()}
@@ -1775,7 +1774,6 @@ const App = (function(){
       });
       v.querySelectorAll("[data-pwall]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ wall:b.dataset.pwall }); if(route === "pochi") viewPochi(v); }));
       v.querySelectorAll("[data-pfloor]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ floor:b.dataset.pfloor }); if(route === "pochi") viewPochi(v); }));
-      const wfr = $("pochiWFReset"); if(wfr) wfr.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ wall:null, floor:null }); if(route === "pochi") viewPochi(v); });
       v.querySelectorAll("[data-pbedcolor]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); const [uid,color] = b.dataset.pbedcolor.split(":"); pochiSel = "bed:" + uid; await pochiSaveBed(uid, { color }); if(route === "pochi") viewPochi(v); }));
       v.querySelectorAll("[data-pcat]").forEach(b => b.addEventListener("click", async () => {
         const id = b.dataset.pcat, cur = pochiLayout().find(x => x.id === id);
