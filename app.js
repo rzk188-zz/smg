@@ -1169,6 +1169,7 @@ const App = (function(){
     </svg>`;
   }
   function pochiMyColor(){ const saved = store.get("pochi_color"); return ["brown","black","grey","greywhite","orange","white"].includes(saved) ? saved : pochiColor(me.cat); }
+  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat" data-anim="${anim || "happy"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
   function pochiColor(catId){
     if(catId === "orange") return "orange";
     if(catId === "black") return "black";
@@ -6959,7 +6960,7 @@ const App = (function(){
     // 底部導覽固定四顆：主頁｜遊戲｜聊天｜設定。開機自己重建，就算手機吃到舊版 index.html（缺主頁/遊戲按鈕）也會修回來
     { const nav = $("nav"); if(nav) nav.innerHTML = `<button data-go="nest"><span class="ni" id="niNest"></span>主頁</button><button data-go="games"><span class="ni" id="niGames"></span>遊戲</button><button data-go="chat"><span class="ni" id="niChat"></span>聊天<b id="badge" class="hidden">0</b></button><button data-go="settings"><span class="ni" id="niSet"></span>設定</button>`; }
     if($("niNest")) $("niNest").innerHTML = icon("home"); if($("niGames")) $("niGames").innerHTML = icon("paw"); $("niChat").innerHTML = icon("chat"); $("niSet").innerHTML = icon("gear"); if($("niAlb")) $("niAlb").innerHTML = icon("camera");
-    $("decos").innerHTML = [["orange","loaf","left:-8px;top:140px"],["gray","curl","right:-6px;top:340px"],["calico","normal","left:-10px;bottom:150px"],["black","happy","right:-8px;bottom:90px"]].map(([c,k,p])=>`<div class="deco" style="${p}">${sprite(c,k,{soft:true})}</div>`).join("");
+    $("decos").innerHTML = ""; // 背景舊貓圖已移除
     document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.go; if(t==="nest") hPage = 0; if(t==="games" && hPage < 1) hPage = 1; if(t==="home" && route!=="game" && lastGame) go(lastGame); else go(t); }));
     window.addEventListener("hashchange", ()=>{ if(B && B.coupleId) render(); });
     let sleepT = 0;
@@ -6973,7 +6974,7 @@ const App = (function(){
     window.addEventListener("pagehide", ()=>{ try{ B.track({ name: me.name, cat: me.cat, away: Date.now() }); }catch(e){} });
     if("serviceWorker" in navigator && !window.__mock){ navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r=>r.update()).catch(()=>{}); navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); }); }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }
-    $("view").innerHTML = `<div class="box form" id="bootBox"><div class="preview bootCat">${sprite("orange","happy")}</div><div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>喵～載入中…<div class="help" id="bootWait"></div></div>`;
+    $("view").innerHTML = `<div class="box form" id="bootBox"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>喵～載入中…<div class="help" id="bootWait"></div></div>`;
     // 伺服器很慢時不要讓人一直看著「載入中」：8 秒後說明、可以重新整理（載入完成就不會顯示）
     const ntcP = fetch("notice.json", { cache:"no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);   // 有維護公告（card）時，等很久的說明改成維護中
     const bootT = [8000, 20000].map((ms, i) => setTimeout(async () => { const w = $("bootWait"); if(!w) return;
@@ -7023,7 +7024,7 @@ const App = (function(){
     const showRecover = async () => {
       $("nav").classList.add("hidden"); $("top").classList.add("hidden");
       $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
-        <div class="box form"><div class="preview bootCat">${sprite(me.cat||"orange","happy")}</div>
+        <div class="box form"><div class="preview bootCat">${bootPochiCat("happy")}</div>
         <h2>正在自動找回你的小窩…</h2>
         <div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="help">不用打邀請碼，稍等一下就好喵～</div></div>`;
@@ -7032,7 +7033,7 @@ const App = (function(){
         try { if (await autoRecover()) return; } catch (e) { console.error(e); }
       }
       $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
-        <div class="box form"><div class="preview">${sprite(me.cat||"orange","surprised")}</div>
+        <div class="box form"><div class="preview bootCat">${bootPochiCat("excited")}</div>
         <h2>還沒找回來</h2>
         <div class="help">你的小窩和紀錄都還在，只是伺服器現在有點忙。按下面按鈕會自動再試，不用打邀請碼。</div>
         <button class="btn" id="rcAuto" style="width:100%">自動找回我的小窩</button>

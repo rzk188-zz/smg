@@ -7985,7 +7985,7 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .pochiCard span{font-size:30px}.pochiCard b{font-size:16px}.pochiCard small{opacity:.75;font-size:12px}
 .pochiNote{text-align:center;opacity:.8;font-size:13px;margin:14px 6px 2px}
 body.pochiOn #top{display:none}
-body.pochiOn #decos{display:none} /* 新主頁背景不要舊貓圖，格紋雪保留 */
+#decos{display:none} /* 背景舊貓圖全移除，格紋雪保留 */
 body.pochiOn #app{gap:0}
 .pochi{max-width:560px;padding-top:2px}
 .pochiTop{padding:4px 2px 8px;align-items:flex-end}
@@ -8355,3 +8355,9 @@ body.pochiOn #nav button.on{color:#e85a7e}
 
 /* v1209 房子外背景與頁面一模一樣無縫：跟隨風格時房間底透明，直接透出頁面背景（格紋/聖誕格紋同圖案同位置對齊，雪層照舊覆蓋），框線保留；自訂色保留格紋 */
 .pochiRoom{background:transparent}
+
+.preview.bootCat .pochiPaidCat{display:block;width:140px;height:140px}
+.preview.bootCat .pochiPaidCat[data-anim="happy"]{background-size:1400px 140px;animation:pcAnim-happy140 1.6s steps(10) infinite}
+.preview.bootCat .pochiPaidCat[data-anim="excited"]{background-size:420px 140px;animation:pcAnim-excited140 .7s steps(3) infinite}
+@keyframes pcAnim-happy140{to{background-position:-1400px 0}}
+@keyframes pcAnim-excited140{to{background-position:-420px 0}}
