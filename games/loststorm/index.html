@@ -645,7 +645,7 @@
       var selfTagAt=0;
       (function selfTagLoop(){
         requestAnimationFrame(selfTagLoop);
-        var _stNow=performance.now(); if(_stNow-selfTagAt<33)return; selfTagAt=_stNow;
+        var _stNow=performance.now(); if(_stNow-selfTagAt<8)return; selfTagAt=_stNow;
         try{
           var view=window.__lsPlayerView,ctl=window.__lsCamCtl;
           var rig=view&&view.rig,root=rig&&rig.root;
@@ -698,7 +698,7 @@
       var remoteTagEls={},remoteTagAt=0,remoteTagOut={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
       (function remoteTagLoop(){
         requestAnimationFrame(remoteTagLoop);
-        var now=performance.now(); if(now-remoteTagAt<100)return; remoteTagAt=now;
+        var now=performance.now(); if(now-remoteTagAt<33)return; remoteTagAt=now;
         try{
           var ctl=window.__lsCamCtl,host=lsHost(); if(!host)return;
           var seen={};
@@ -1740,7 +1740,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1151').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1152').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
   .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
@@ -2160,7 +2160,19 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split('Z(c,c$e(n),!0),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
     .join('Z(c,c$e(n),!0),_frSeg&&(_frSeg.style.setProperty(`--index`,String(t.get().graphics.frameRateCap===60?1:0)),_frBtns.forEach((_b,_v)=>_b.setAttribute(`aria-checked`,String(_v===(t.get().graphics.frameRateCap===60?60:30))))),l.setAttribute(`aria-checked`,String(t.get().graphics.showFps))')
   .split('Pt=Qxt(c.quality.tier.frameRate);c.quality.subscribe(e=>{Pt.setRate(e.frameRate),ze.pace(e.frameRate)});let Ft=e=>{')
-    .join('Pt=Qxt(c.quality.tier.frameRate);let _lsRate=()=>c.quality.tier.name===`mobile`?(x.get().graphics.frameRateCap===60?60:30):null,_lsApplyRate=()=>{Pt.setRate(_lsRate()),ze.pace(_lsRate())};_lsApplyRate(),c.quality.subscribe(_lsApplyRate),x.subscribe(_lsApplyRate);let Ft=e=>{')
+    .join('Pt=Qxt(c.quality.tier.frameRate);let _lsRate=()=>c.quality.tier.name===`mobile`?(x.get().graphics.frameRateCap===60?60:30):60,_lsApplyRate=()=>{Pt.setRate(_lsRate()),ze.pace(_lsRate())};_lsApplyRate(),c.quality.subscribe(_lsApplyRate),x.subscribe(_lsApplyRate);let Ft=e=>{')
+  // 幀 pacing 平滑（2026-12-19 使用者回報幀數高也卡）：v1151 桌機封頂
+  // 60 被 _lsRate 的 null 覆寫、根本沒套上，桌機仍不限幀，GPU 跟不上
+  // 時幀間隔在 1/2 個 vsync 之間跳、dt 跟著跳，平均幀數高但體感抖。
+  // _lsRate 桌機改回 60 真的套上；原 pacer 用時間 deadline 在 144Hz
+  // 封 60 會交替 13.9/20.8ms 本身就抖，改數 vsync 幀數除數 pacer
+  // （量最小 rAF 間隔推刷新率，144Hz→每 2 幀 72、165Hz→每 3 幀 55、
+  // 120/240/60Hz→60，間隔完全穩定）；主迴圈 dt 加 EMA 平滑（正常範圍內
+  // alpha .35，大 hitch 照原值），模擬/相機/動畫不再被單幀 dt 跳動拉扯。
+  .split('function Qxt(e){let t=e===null||!(e>0)?null:1e3/e,n=null;return{due(e){return t===null?!0:n===null||e-n>t?(n=e+t,!0):e<n-Zxt.earlyMs?!1:(n=Math.max(n+t,e+t-Zxt.earlyMs),!0)},setRate(e){let r=e===null||!(e>0)?null:1e3/e;r!==t&&(t=r,n=null)}}}')
+    .join('function Qxt(e){let t=e===null||!(e>0)?null:1e3/e,n=null,r=0,i=0,a=1;return{due(e){if(t===null)return!0;if(n!==null){let o=e-n;if(o>2&&o<50&&(r===0||o<r))r=o}n=e;if(r>0)a=Math.max(1,Math.round(t/r));i+=1;return i%a===0},setRate(e){let o=e===null||!(e>0)?null:1e3/e;o!==t&&(t=o,i=0)}}}')
+  .split('let t=St>0?e-St:0,n=Math.min(Q9.maxFrame,Math.max(0,(e-St)/1e3));')
+    .join('let t=St>0?e-St:0,n=(()=>{let r=Math.min(Q9.maxFrame,Math.max(0,(e-St)/1e3));if(r<.004||r>.04){window.__lsDtSm=r;return r}let s=window.__lsDtSm;s=s?s+(r-s)*.35:r;window.__lsDtSm=s;return s})();')
   // 只顯示幀（2026-12-18）：幀率文字原本「X 幀・最差 Y 毫秒・Z 次卡頓」，
   // 改只顯示「X 幀」；tier/DPS/輸入除錯字上方 CSS 全平台隱藏。
   .split('function yut(e){return q(`{fps} fps · {worst} ms worst · {long} long`,{fps:Math.round(e.fps),worst:Math.round(e.worstMs),long:e.longFrames})}')
