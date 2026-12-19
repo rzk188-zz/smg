@@ -1658,8 +1658,8 @@
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
-await import('./act4-data.js?v=1127');
-await import('./sync13-data.js?v=1127');
+await import('./act4-data.js?v=1140');
+await import('./sync13-data.js?v=1140');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
