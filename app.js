@@ -849,7 +849,7 @@ const App = (function(){
     if(uid === buddyId) return; buddyId = uid; try{ localStorage.setItem("mw_buddy", uid); }catch(e){}
     lastHdr = ""; wasOnline = null; renderHeader();
     if(route === "game"){ go("home"); }
-    else if(route === "home") render();
+    else if(route === "home" || route === "pochi") render();
     toast(`現在跟 ${esc(nameOf(uid))} 一起玩`);
   }
   function famHtml(){
@@ -875,7 +875,7 @@ const App = (function(){
   function famLiveRows(){ if(FLR.p && Date.now() - FLR.t < 12000) return FLR.p; FLR.t = Date.now(); FLR.p = B.liveGames(WATCHABLE, 30); FLR.p.catch(() => { FLR.t = 0; }); return FLR.p; }
   async function famLiveLoad(){
     clearTimeout(famLiveT);
-    const el = $("famLive"); if(!el || !isFam() || (route !== "home" && route !== "games") || others().length < 2 || !B.liveGames) return;
+    const el = $("famLive"); if(!el || !isFam() || (route !== "home" && route !== "games" && route !== "pochi") || others().length < 2 || !B.liveGames) return;
     if(document.visibilityState === "visible"){
       let rows = null; try{ rows = (await famLiveRows()).filter(r => !r.win); }catch(e){}
       const box = $("famLive"); if(!box) return;
@@ -1429,6 +1429,51 @@ const App = (function(){
       later(behave, 400 + Math.random() * 1600);
     });
   }
+  // 原主頁（nest）全部內容搬到試用主頁房間下方：標題/模式、翅膀稱號列、家人、提醒橫幅、休戰、簽到、小魚乾、想你、定位、聖誕、任務、去玩遊戲、快捷磚、等加入/下載/通知
+  // 不搬：頂部成員卡與頭像（#top 已隱藏）、貓幣（已移除）、試用入口（改回原版按鈕在下方卡片）
+  function pochiOrigHtml(){
+    const p = partner();
+    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
+    const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
+    if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
+    if(!standalone && !store.get("mw_instHide")) html += `<div class="box banner instBan"><span class="bi">📲</span><div style="flex:1">建議下載到手機上遊玩：加到主畫面後從桌面打開像 App，全螢幕更順，也收得到通知</div><button class="btn" id="bInstH">下載</button><button class="instX" id="bInstX" aria-label="關閉">✕</button></div>`;
+    if(pushState()!=="on" && store.get("mw_pushOff")!=="1") html += `<div class="box banner"><span class="bi">${icon("bell")}</span><div style="flex:1">${isSolo() ? "開啟通知，記事本的提醒時間到了手機會跳出來" : "開啟通知，ta 傳訊息時手機會跳出來"}</div><button class="btn mint" id="bPush">開啟</button></div>`;
+    const waitingTa = !p && !isSolo(), ALONE = ["pool","stars","notes","pet"];
+    const canAlone = g => g.solo || ALONE.includes(g.id);
+    const gl = games.filter(g=>!g.hidden && (!isSolo() || g.solo) && !famHides(g));
+    const gAddedAt = g => g.added ? new Date(g.added + "T00:00:00+08:00").getTime() : 0;
+    const gSeq = new Map(games.map((g, i) => [g, i]));
+    gl.sort((a,b)=>gSeq.get(b) - gSeq.get(a));
+    const gNewest = Math.max(0, ...gl.map(gAddedAt));
+    const isNewG = g => gAddedAt(g) === gNewest && Date.now() - gNewest < 14*86400e3;
+    if(waitingTa) gl.sort((a,b)=>(canAlone(b)?1:0)-(canAlone(a)?1:0));
+    const pins = gPins(); gl.sort((a,b)=>{ const x = pins.indexOf(a.id), y = pins.indexOf(b.id); return (x<0?1e9:x) - (y<0?1e9:y); });
+    if(fbUnread > 0) html = html.replace('<div id="truceHome">', `<div class="box banner fbBan" id="fbBan"><span class="bi">📮</span><div style="flex:1">負責人回覆你的回報了！</div><button class="btn" id="bFbH">看看</button></div><div id="truceHome">`);
+    const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
+    const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
+    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
+    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + xmCardHtml() + '<div id="qsCardW"></div><button class="box hGoG');
+    return `<div class="pochiOrig">${html}</div>`;
+  }
+  function bindPochiOrig(v){
+    const p = partner();
+    xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
+    renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
+    const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
+    const gog=$("hGoG"); if(gog) gog.addEventListener("click", ()=>{ SFX.tap(); if(hPage < 1) hPage = 1; go("games"); });
+    bindMiss(); bindTiles();
+    const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
+    if(!p && !isSolo() && !store.get("mw_waitWarn")){ store.set("mw_waitWarn","1");
+      setTimeout(()=>{ if(route!=="pochi" || partner() || document.querySelector(".careModal")) { store.set("mw_waitWarn",""); return; }
+        const o = modal(`<h3>⚠️ 重要提醒</h3><p style="text-align:left;line-height:1.8">你的小窩還在等 ${esc(pw())} 加入。<br><b style="color:var(--pinkT);font-weight:400">開了 90 天都沒人加入、你也沒打開的話，小窩會自動刪除</b>，裡面的紀錄也會一起不見。每個月會提醒你一次，偶爾打開一下就沒事。<br><br>記得把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta 喔！只想自己玩的話，可以重新開一個「單人模式」的小窩。</p><button class="btn" id="wwInv" style="width:100%">💌 現在傳邀請給 ta</button><button class="btn sub" id="wwOk" style="width:100%;margin-top:8px">我知道了</button>`, "waitModal");
+        o.querySelector("#wwInv").addEventListener("click", ()=>{ o.remove(); shareInvite(); });
+        o.querySelector("#wwOk").addEventListener("click", ()=>o.remove()); }, 2200); }
+    const ba=$("bAlbum"); if(ba) ba.addEventListener("click", ()=>go("album"));
+    const bp=$("bPush"); if(bp) bp.addEventListener("click", ()=>enablePush().then(()=>render()));
+    const bih=$("bInstH"); if(bih) bih.addEventListener("click", doInstall);
+    const bix=$("bInstX"); if(bix) bix.addEventListener("click", ()=>{ store.set("mw_instHide","1"); const b=bix.closest(".instBan"); if(b) b.remove(); toast("之後可以在「設定 → 下載 App」下載"); });
+  }
   function viewPochi(v){
     const p = partner();
     const hearts = (stateCache.moqi && stateCache.moqi.state && stateCache.moqi.state.hearts) || 0;
@@ -1470,6 +1515,7 @@ const App = (function(){
         ${pochiSel ? `<div class="pochiDecorSel">已選：<b>${pochiSel.startsWith("bed:") ? ((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).mine ? "我的床" : esc((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).name || "") + "的床") + "（拖曳移動）" : (POCHI_ITEMS.find(x => x[0] === pochiSel) || [])[1] || ""}</b>
           ${pochiSel.startsWith("bed:") ? "" : `<button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRemove">移除這個</button>`}</div>` : ""}
       </div>` : ""}
+      ${pochiOrigHtml()}
       <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
       <p class="pochiHint">在線的貓會自己走動、跑、跳、玩、舔毛；離線就回床上睡覺。</p>
       <div class="pochiCards">
@@ -1486,6 +1532,7 @@ const App = (function(){
     on("pochiPet", () => go("game-pet"));
     on("pochiBack", () => go("nest"));
     on("pochiWing", () => { SFX.tap(); ttlZoom(); }); // 翅膀跟原主頁一樣點開等級/稱號介面
+    bindPochiOrig(v);
     pochiStartRoam(v);
     v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
     // ---- 布置模式 ----
@@ -1751,7 +1798,7 @@ const App = (function(){
     if(LOC.booted) return; LOC.booted = true;
     await locLoad();
     if(LOC.ok && LOC.mine && LOC.mine.sharing) locStartWatch();   // 上次開著：自動恢復（權限已給才會成功）
-    setInterval(()=>{ if(document.visibilityState === "visible" && (route === "home" || route === "chat" || route === "locmap")) locLoad(); }, 30000);
+    setInterval(()=>{ if(document.visibilityState === "visible" && (route === "home" || route === "pochi" || route === "chat" || route === "locmap")) locLoad(); }, 30000);
   }
 
   // ---------- 站內地圖頁（route locmap）：自己畫 OSM 圖磚，不用外部函式庫 ----------
@@ -4750,7 +4797,7 @@ const App = (function(){
     b.addEventListener("click", pokeMiss);
     clearInterval(missTimer);
     // 用畫面上現在這顆按鈕判斷，不要抓舊的：首頁重畫後舊按鈕的 cool class 會讓倒數永遠每秒重畫
-    missTimer = setInterval(()=>{ const cur = $("missBtn"); if(route !== "home" || !cur){ clearInterval(missTimer); return; } if(missWait() > 0 || cur.classList.contains("cool")) paintMiss(); }, 1000);
+    missTimer = setInterval(()=>{ const cur = $("missBtn"); if((route !== "home" && route !== "pochi") || !cur){ clearInterval(missTimer); return; } if(missWait() > 0 || cur.classList.contains("cool")) paintMiss(); }, 1000);
   }
   // 頂部場景兩隻貓靠在一起冒愛心（自己戳、收到戳都播）
   function missFx(){
@@ -4883,7 +4930,7 @@ const App = (function(){
     if(up){ const d = new Date(up.rem.at); return `⏰ ${d.toDateString()===new Date().toDateString() ? "" : (d.getMonth()+1)+"/"+d.getDate()+" "}${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
     return mnNew() ? "記帳存錢" : L.length ? `${L.length} 則` : "寫點什麼"; }
   function bindTiles(){ const h = $("hTiles"); if(!h) return; h.querySelectorAll("[data-tile]").forEach(b=>b.addEventListener("click", ()=>openTile(b.dataset.tile))); }
-  function refreshTiles(){ const h = $("hTiles"); if(!h || route!=="home") return; const html = homeTiles(); if(h._h === html) return; h._h = html; h.innerHTML = html; bindTiles(); }   // 內容沒變不要重畫，不然手指正點下去時按鈕被換掉、點擊就消失（點了沒反應）
+  function refreshTiles(){ const h = $("hTiles"); if(!h || (route!=="home" && route!=="pochi")) return; const html = homeTiles(); if(h._h === html) return; h._h = html; h.innerHTML = html; bindTiles(); }   // 內容沒變不要重畫，不然手指正點下去時按鈕被換掉、點擊就消失（點了沒反應）
   function openTile(k){
     SFX.tap();
     if(k==="weather"){ openWeather(); return; }
