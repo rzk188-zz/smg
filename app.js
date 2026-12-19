@@ -86,7 +86,9 @@ const App = (function(){
   const isFam = () => effMode()==="family";
   const FAM_MAX = 6;        // 單人模式：只有單人遊戲，沒有聊天和邀請
   const pw = () => MI().pw;
-  function modeArt(m){ const d = MODES[m]; if(d.solo) return `<span class="mpArt solo"><span class="mpA">${sprite(me.cat||d.a[0], d.a[1])}</span><span class="mpMid">${icon(d.mid)}</span></span>`; return `<span class="mpArt${d.fam ? " fam" : ""}"><span class="mpA">${sprite(d.a[0], d.a[1])}</span><span class="mpMid">${icon(d.mid)}</span><span class="mpB">${sprite(d.b[0], d.b[1])}</span></span>`; }
+  function modeArt(m){ const d = MODES[m]; const pc = (col) => `<span class="pcat-${col}"><span class="pochiPaidCat" data-anim="happy"></span></span>`;   // 小窩模式四卡＋單人/多人切換：舊像素貓換新 Pochi 貓（happy 動畫）
+    if(d.solo) return `<span class="mpArt solo"><span class="mpA">${pc(pochiMyColor())}</span><span class="mpMid">${icon(d.mid)}</span></span>`;
+    return `<span class="mpArt${d.fam ? " fam" : ""}"><span class="mpA">${pc(pochiColor(d.a[0]))}</span><span class="mpMid">${icon(d.mid)}</span><span class="mpB">${pc(pochiColor(d.b[0]))}</span></span>`; }
   const nameOf = uid => uid===me.uid ? (me.name||"我") : ((members.find(m=>m.user_id===uid)||{}).name || pw());
   const catOf = uid => uid===me.uid ? (me.cat||"orange") : ((members.find(m=>m.user_id===uid)||{}).cat || "white");
   const players = () => { if(isSolo()) return [me.uid]; if(isFam()){ const p = partner(); return (p ? [me.uid, p.user_id] : [me.uid]).sort(); } return members.map(m=>m.user_id).sort(); };

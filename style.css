@@ -8380,6 +8380,12 @@ body.compact #top .famTop .pochiPaidCat{--pcw:56px}
 
 /* 載入畫面只留一隻新貓＋載入字：上下框/成員列/導覽全藏，貓在螢幕正中間 */
 body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
+/* 小窩模式四卡＋單人/多人切換圖：新 Pochi 貓 */
+.mpArt{height:48px}
+.mpArt .pochiPaidCat{--pcw:44px;width:var(--pcw);height:var(--pcw);display:block;margin:0}
+.mpArt .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.mpArt.fam .mpA .pochiPaidCat{--pcw:48px}
+.mpArt.fam .mpB .pochiPaidCat{--pcw:36px}
 .bootScreen{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;text-align:center}
 .bootScreen .preview.bootCat{background:none;border:none;box-shadow:none;padding:0;margin:0}
 .bootText{position:absolute;left:0;right:0;top:calc(50% + 80px);font-size:17px;font-weight:800;color:var(--ink,#5b3a2e)}
