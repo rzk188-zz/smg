@@ -1228,10 +1228,13 @@ const App = (function(){
     const face = opts.moodFace || kind || "normal";
     const anim = NEWCAT_ANIM[face] || "idle";
     const color = newCatColor(c, opts.uid);
-    let glasses = c === "star";
+    let glasses = c === "star" || !!(opts.outfit && opts.outfit.glasses === "round");
     try{
-      const uid = opts.uid || (!opts.uid && me.cat && c === me.cat ? me.uid : null);
-      if(uid && outfitOf(uid)) glasses = true;
+      // 明確傳 outfit（含 null）就以它為準：排行榜其他小窩的貓不能誤套自己的眼鏡
+      if(!("outfit" in opts)){
+        const uid = opts.uid || (me.cat && c === me.cat ? me.uid : null);
+        if(uid && outfitOf(uid)) glasses = true;
+      } else if(opts.uid && outfitOf(opts.uid)) glasses = true;
     }catch(e){}
     if(anim === "sleep" || anim === "groom" || anim === "play") glasses = false;
     const key = color + "|" + anim + "|" + (glasses ? 1 : 0);
@@ -3837,20 +3840,23 @@ const App = (function(){
     const mine = members.map(m=>m.name);
     const row = (x, me) => { const L = lvInfo(x.h), w = x.who || [];
       const sep = isFam() ? "・" : " ♥ ";
-      // 表情跟首頁場景一致：狀態牌姿勢優先（睡覺捲著、上班/吃飯等道具），眼睛依玩家選的心情（36 小時內）。
-      // 自己這列用本機 moodSt（即時同步），其他人用後端回的 status/mood（update_126，含 update_125 的心情）；都沒設定維持原本愛心/開心臉
-      const fb = isFam() ? "happy" : "love";
-      // 服飾跟首頁一致：帽子＋配飾／眼鏡／衣服都套用。自己這列用本機 moodSt 即時顯示，
-      // 其他人用後端回的 hat/outfit（update_131）；hat="" 是玩家選不戴、null/沒回是沒選過（聖誕期間預設聖誕帽，女王維持皇冠）
-      const rankHat = m => typeof m.hat === "string" ? (Pix.HATS[m.hat] ? m.hat : null) : (xmOn() && !Pix.isQn(m.cat) ? "santa" : null);
-      const cl = me ? members.map(m=>({ cat:m.cat, kind:statusFace(m.user_id, fb), mf:moodFaceOf(m.user_id), hat:hatOf(m.user_id, m.cat), outfit:outfitOf(m.user_id) }))
-                    : w.map(m=>{ const mf = (MOOD_BY[m.mood] || [])[3] || null;
-                        return { cat:m.cat, kind:STATUS_FACE[m.status] || mf || fb, mf, hat:rankHat(m), outfit:Pix.validOutfit(m.outfit) }; });
+      // 裝飾＋心情照上方成員列／心情小站同一套：動畫新貓＋圓框眼鏡（睡覺/理毛/玩耍自動藏）。
+      // 自己這列用本機 moodSt 即時顯示；其他人用後端回的 mood/status/outfit（update_183 已含 glasses，不用新 SQL）。
+      // 優先序同上方：狀態睡覺/充電 > 心情動作 > 其他狀態 > 沒設定維持原本開心/跳舞。
+      const rankAnim = (status, mood) => (status === "sleep" || status === "charge") ? "sleep"
+        : mood && CARE_ANIM[mood] ? CARE_ANIM[mood]
+        : status && status !== "free" && STATUS_FACE[status] ? (NEWCAT_ANIM[STATUS_FACE[status]] || "idle")
+        : isFam() || roomMode === "solo" ? "happy" : "dance";
+      const cl = me ? members.map(m=>{ const md = moodOf(m.user_id), st = statusOf(m.user_id);
+                        return { color:newCatColor(m.cat, m.user_id), anim:rankAnim(st && st.def[0], md && md[0]), glasses:!!outfitOf(m.user_id), mood:md }; })
+                    : w.map(m=>{ const md = MOOD_BY[m.mood] || null;
+                        return { color:newCatColor(m.cat || "orange", "rank"), anim:rankAnim(m.status, md && md[0]),
+                                 glasses:!!(m.outfit && m.outfit.glasses === "round"), mood:md }; });
       // 徽章顯示在名字後：自己這列用本機選擇即時顯示，其他人用後端回的 badge（update_133；只剩支持者徽章 🐟）
       const rankBadge = id => id === "fish" ? " 🐟" : "";
-      const names = me ? members.map(m=>esc(m.name) + (spBadge(m.user_id) ? " " + spBadge(m.user_id) : "")).join(sep)
-                       : w.map(m=>esc(m.name) + rankBadge(m.badge)).join(sep);
-      const cats = cl.slice(0, 2).map(c=>`<span>${sprite(c.cat||"orange",c.kind,{plain:true,moodFace:c.mf,hat:c.hat,outfit:c.outfit})}</span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
+      const names = me ? members.map((m,i)=>esc(m.name) + (spBadge(m.user_id) ? " " + spBadge(m.user_id) : "") + (cl[i].mood ? " " + cl[i].mood[2] : "")).join(sep)
+                       : w.map((m,i)=>esc(m.name) + rankBadge(m.badge) + (cl[i].mood ? " " + cl[i].mood[2] : "")).join(sep);
+      const cats = cl.slice(0, 2).map(c=>`<span class="lrCat pcat-${c.color}"><span class="pochiPaidCat${c.glasses ? " pochiGlasses" : ""}" data-anim="${c.anim}"></span></span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
       return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc)), me ? roomTtl : x.ttl); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
     const top = (r && r.top) || [], me = r && r.mine;

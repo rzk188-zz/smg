@@ -8517,3 +8517,18 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .pochiOutfitPrev{--pcw:88px;width:var(--pcw);height:var(--pcw)}
 @supports (width:1cqw){.pochiOutfitPrev{--pcw:92cqw}}
 .pochiSetCat{--pcw:28px;width:28px;height:28px}
+
+/* v1243 排行榜照裝飾和心情：動畫新貓＋圓框眼鏡＋心情動作（同上方/心情小站） */
+.lrCats .lrCat{width:56px;height:56px;display:block;flex:none}
+.lrCats .lrCat+.lrCat{margin-left:-18px}
+.lrCats .pochiPaidCat{--pcw:56px;width:var(--pcw);height:var(--pcw);display:block;margin:0;position:relative}
+.lrCats .pochiPaidCat[data-anim="idle"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+.lrCats .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.lrCats .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+.lrCats .pochiPaidCat[data-anim="dance"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .8s steps(4) infinite}
+.lrCats .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
+.lrCats .pochiPaidCat[data-anim="groom"]{--pcf:8;background-size:calc(var(--pcw)*8) var(--pcw);animation:pcAnimS 1.6s steps(8) infinite}
+.lrCats .pochiPaidCat[data-anim="play"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .9s steps(4) infinite}
+.lrCats .pochiPaidCat[data-anim="box"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS 1.8s steps(12) infinite}
+.lrCats .pochiPaidCat[data-anim="run"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS .6s steps(6) infinite}
+.lrCats .pochiPaidCat[data-anim="jump"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS .85s steps(12) infinite}
