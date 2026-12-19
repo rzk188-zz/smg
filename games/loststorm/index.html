@@ -181,6 +181,58 @@
         for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
         return buf;
       }
+
+      // Splice 授權音效（2026-12-19 使用者自挑）：原檔不得進公開 repo，
+      // 放暗黑錄東京專案私有 bucket loststorm-audio，audio-sign Edge Function
+      // 批次簽名（1 小時），下載後存 Cache API；簽名/下載失敗退回現行 CC0。
+      // 藏身處火聲例外：失敗改靜音，不讓舊爆裂怪聲回來。
+      var SPLICE_FILE={real_sword_swing_light:'sword_swing_light',real_sword_swing_heavy:'sword_swing_heavy',
+        real_sword_slash:'sword_slash',crossbow:'crossbow_shot',real_bolt_flight:'bolt_flight',
+        fx2_bolt_impact:'bolt_impact',real_ambience_hideout_fire:'ambience_hideout_fire',
+        real_ambience_fire:'ambience_fire',real_fire_crack:'fire_crack',real_fire_blast:'fire_blast',
+        real_footstep_dirt:'footstep_dirt',real_footstep_grass:'footstep_grass',
+        real_footstep_gravel:'footstep_gravel',real_footstep_mud:'footstep_mud',
+        real_book_open:'book_open',real_chest_close:'chest_close',real_chest_open:'chest_open',
+        real_coin_drop:'coin_drop'};
+      var spliceUrlsP=null;
+      function spliceUrls(){
+        if(!spliceUrlsP){
+          spliceUrlsP=lsCfg().then(function(c){
+            var ctl=('AbortController' in window)?new AbortController():null;
+            var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
+            return origFetch(c.url+'/functions/v1/audio-sign',{method:'POST',
+              signal:ctl?ctl.signal:undefined,
+              headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'application/json'},
+              body:JSON.stringify({ids:Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];})})})
+              .then(function(r){ if(timer)clearTimeout(timer);
+                if(!r.ok)throw new Error('audio-sign '+r.status); return r.json(); })
+              .then(function(j){ return (j&&j.urls)||{}; });
+          });
+          spliceUrlsP.catch(function(){ spliceUrlsP=null; });
+        }
+        return spliceUrlsP;
+      }
+      function spliceBlob(id){
+        var key='/__splice_audio__/'+id+'.mp3';
+        var fromCache=('caches' in window)?caches.open('ls-splice-audio-v1')
+          .then(function(c){ return c.match(key); })
+          .then(function(r){ return r?r.blob():null; })
+          .catch(function(){ return null; }):Promise.resolve(null);
+        return fromCache.then(function(hit){
+          if(hit)return hit;
+          return spliceUrls().then(function(urls){
+            var u=urls[id]; if(!u)throw new Error('no signed url '+id);
+            return origFetch(u).then(function(r){
+              if(!r.ok)throw new Error('splice dl '+r.status); return r.blob(); });
+          }).then(function(blob){
+            if('caches' in window)caches.open('ls-splice-audio-v1')
+              .then(function(c){ return c.put(key,new Response(blob.slice(),{headers:{'Content-Type':'audio/mpeg'}})); })
+              .catch(function(){});
+            return blob;
+          });
+        });
+      }
+      var SILENT_MP3='SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAfAAeHh4eHh4eHh4eHh4eHh4eJSUlJSUlJSUlJSUlJSUlJSUrq6urq6urq6urq6urq6ursnJycnJycnJycnJycnJycnJ5OTk5OTk5OTk5OTk5OTk5OT/////////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQCowAAAAAAAAHwMjU0JgAAAAAAAAAAAAAAAAD/8yDEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MixCcAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yDETwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MgxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zIMSdAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yLExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
       // 名稱不可重複（2026-12-18）：取名/改名前查天梯名單（不分大小寫），
       // 已有人用就擋下；自己的現名放行；網路失敗放行不擋進遊戲。
       window.__lsNameTaken=function(name,strict){
@@ -212,7 +264,7 @@
       };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1142',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1143',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
         // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
@@ -381,9 +433,13 @@
           // 計數上限；存 Blob，每次播放 new Response(blob) 不再 slice
           // 複製整檔（原每播複製最多約 288KB，戰鬥連播製造 GC）。
           ent=cache[name]={at:Date.now(),bytes:0,p:null};
-          ent.p=origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=1121')
+          var cc0P=function(){ return origFetch('/games/loststorm/sounds/cc0/'+name+'.b64.txt?v=1121')
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
-            .then(decode)
+            .then(decode); };
+          var spliceId=SPLICE_FILE[name];
+          ent.p=(spliceId?spliceBlob(spliceId).then(function(blob){ return blob.arrayBuffer(); })
+              .catch(function(){ return spliceId==='ambience_hideout_fire'?decode(SILENT_MP3):cc0P(); })
+            :cc0P())
             .then(function(buf){ ent.bytes=buf.byteLength; cacheBytes+=ent.bytes;
               var keys=Object.keys(cache).sort(function(a,b){return cache[a].at-cache[b].at;});
               for(var i=0;i<keys.length&&cacheBytes>window.__lsSfxCap;i++){
@@ -1806,7 +1862,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("a.itemChance*(1+n.items)")
     .join("a.itemChance*((window.__lsEvent&&window.__lsEvent.drop)||1)*(1+n.items)")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
-    .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_hideout_fire`&&x.sound!==`ambience_torch_fire`)};this.stopAmbience(i),")
+    .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_torch_fire`)};this.stopAmbience(i),")
   // 喵影深淵背景音：新區 id 不在原作 ambience 對照表，查不到改用 the_threshold 的風雨層
   .split("o=a===null?void 0:n(a.bed)").join("o=a===null?void 0:(n(a.bed)??n(`the_threshold`))")
   // ── ABHKLO bundle patch（以下 5 個目標皆已用 python 在 play-p0..p4
