@@ -6823,6 +6823,7 @@ const App = (function(){
     o.addEventListener("click", e => { if(e.target === o) o.remove(); });
   }
   function onboarding(prefCode, errMsg, recover){   // recover＝找回原本的小窩：不給建立新小窩，避免誤建一個空的
+    document.body.classList.remove("booting");
     $("nav").classList.add("hidden"); $("top").classList.add("hidden");
     let pick = me.cat||"orange";
     const v=$("view");
@@ -6887,6 +6888,7 @@ const App = (function(){
   async function enterNest(justCreated){
     store.set("mw_logged_out", "");
     rememberNest(B && B.code, me.name, me.cat);   // 記住這個小窩，之後登入出問題自動回來、不用邀請碼
+    document.body.classList.remove("booting");
     $("top").classList.remove("hidden"); $("nav").classList.remove("hidden");
     B.on("msg", addMessage);
     B.on("bc", p=>{ if(p && p.from !== me.uid && (!p.to || p.to === me.uid)) bcSubs.slice().forEach(h=>{ try{ h(p); }catch(e){} }); });
@@ -7015,8 +7017,8 @@ const App = (function(){
     window.addEventListener("pagehide", ()=>{ try{ B.track({ name: me.name, cat: me.cat, away: Date.now() }); }catch(e){} });
     if("serviceWorker" in navigator && !window.__mock){ navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r=>r.update()).catch(()=>{}); navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); }); }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }
-    $("top").classList.add("hidden"); // 載入中先藏上方成員列（舊貓框），進小窩 render 後才依頁面顯示
-    $("view").innerHTML = `<div class="box form" id="bootBox"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>喵～載入中…<div class="help" id="bootWait"></div></div>`;
+    document.body.classList.add("booting"); $("top").classList.add("hidden"); $("nav").classList.add("hidden"); // 載入畫面只留一隻新貓＋載入字：上下框/成員列/導覽全藏，貓在螢幕正中間
+    $("view").innerHTML = `<div class="bootScreen" id="bootBox"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div><div class="help" id="bootWait"></div></div>`;
     // 伺服器很慢時不要讓人一直看著「載入中」：8 秒後說明、可以重新整理（載入完成就不會顯示）
     const ntcP = fetch("notice.json", { cache:"no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);   // 有維護公告（card）時，等很久的說明改成維護中
     const bootT = [8000, 20000].map((ms, i) => setTimeout(async () => { const w = $("bootWait"); if(!w) return;
@@ -7064,16 +7066,13 @@ const App = (function(){
       return false;
     };
     const showRecover = async () => {
-      $("nav").classList.add("hidden"); $("top").classList.add("hidden");
-      $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
-        <div class="box form"><div class="preview bootCat">${bootPochiCat("happy")}</div>
-        <h2>正在自動找回你的小窩…</h2>
-        <div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="help">不用打邀請碼，稍等一下就好喵～</div></div>`;
+      document.body.classList.add("booting"); $("nav").classList.add("hidden"); $("top").classList.add("hidden");
+      $("view").innerHTML = `<div class="bootScreen"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div></div>`;
       if (!autoRecTried) {
         autoRecTried = true;
         try { if (await autoRecover()) return; } catch (e) { console.error(e); }
       }
+      document.body.classList.remove("booting");
       $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
         <div class="box form"><div class="preview bootCat">${bootPochiCat("excited")}</div>
         <h2>還沒找回來</h2>
@@ -7115,7 +7114,7 @@ const App = (function(){
       if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = mem.name; me.cat = mem.cat||me.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
       else onboarding(code||"");
     }catch(e){
-      console.error(e);
+      console.error(e); document.body.classList.remove("booting");
       $("view").innerHTML = `<div class="box form"><div class="preview">${sprite("orange","surprised")}</div><h2>連不上小窩</h2><div class="err">${esc(e.message||e)}</div><button class="btn" data-reload="1">再試一次</button>${miniCard()}</div>`; const rl = $("view").querySelector("[data-reload]"); if(rl) rl.addEventListener("click", ()=>location.reload());
     }
   }
