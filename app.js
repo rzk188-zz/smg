@@ -7150,8 +7150,6 @@ const App = (function(){
         if(b.dataset.m!=="solo" || pendingMode==="solo") return pick();
         SFX.tap();
         const o = modal(`<div class="soloWarn">${sprite("orange","cry")}</div><h3>真的要選單人模式嗎？</h3>
-          <ul class="soloList"><li>只能玩 <b>5 個</b>單人遊戲</li><li>沒有<b>聊天</b>和<b>通話</b></li><li>建好後<b>不能邀請</b>別人</li><li>之後也<b>不能改成</b>雙人</li></ul>
-          <p class="soloTip">兩個人一起玩會好玩很多喔 🥺<br>找朋友或另一半一起玩吧！</p>
           <button class="btn" id="swNo" style="width:100%">好，我找人一起玩</button><button class="btn sub" id="swYes" style="width:100%;margin-top:8px">還是要單人模式</button>`);
         o.querySelector("#swNo").addEventListener("click", ()=>{ SFX.tap(); o.remove(); });
         o.querySelector("#swYes").addEventListener("click", ()=>{ o.remove(); pick(); });
