@@ -4444,14 +4444,13 @@ const App = (function(){
   }
   // ---- 贊助（update_128）：收款方式後台設定、回饋後台發放；沒設定顯示「即將開放」 ----
   const SPON = { tier: 0, tiers: [], amount: 0, ok: false, badges: {} };   // tiers＝已發放累積擁有的全部級距；tier＝其中最高（相容舊顯示）
-  const SP_TIERS = [   // 贊助只留 NT$99（299/599 已刪除）；已發放過的限定貓保留不收回
+  const SP_TIERS = [   // 贊助只留 NT$99；舊級距已刪除、不再顯示（已發放紀錄保留不收回）
     { tier:1, amt:99, icon:"🐟", name:"小魚乾支持者", desc:"名字旁顯示支持者徽章＋贊助名單留名＋喵喵深淵限定外觀「天使聖爪」", badge:"🐟 支持者徽章" },
   ];
-  const SP_LEGACY = { 2:{ icon:"🌌", name:"銀河守護者", desc:"限定貓「銀河披風喵」" }, 3:{ icon:"🔥", name:"鳳凰守護者", desc:"鳳凰喵六款全解鎖任選" } };   // 舊級距只供已發放通知/顯示
-  const spTierInfo = t => SP_TIERS.find(x => x.tier === t) || SP_LEGACY[t] || SP_TIERS[0];
+  const spTierInfo = t => SP_TIERS.find(x => x.tier === t) || SP_TIERS[0];   // 只認 NT$99 這一級，舊級距不再顯示
   // ---- 徽章（獨立選擇區：設定 → 我的徽章）：之後新增徽章只要往 BADGES 加一筆（icon/name/src 來源＋owned 判斷）----
   // 選擇存 mood state.badges[uid]（跟帽子一樣同步給對方看）；"none"＝不使用；沒選過預設用自己那一級的。
-  // 已發放過的舊級距（299/599）累積保留：發過的徽章／限定貓都還在，不收回。
+  // 已發放過的舊紀錄保留不收回，但通知／贊助頁／設定只顯示 NT$99 這一級。
   const BADGES = [
     { id:"fish", icon:"🐟", name:"支持者徽章", tier:1, src:"贊助 NT$99「小魚乾支持者」" },
   ];
@@ -4467,7 +4466,7 @@ const App = (function(){
   // 贊助發放通知：後台發放後，玩家下次打開小窩跳彈窗（沒開手機推播也看得到，只跳一次）
   let spNotifyKey = "";
   function spNotify(){
-    if(!SPON.tiers.length || !me.uid) return;
+    if(!SPON.tiers.includes(1) || !me.uid) return;   // 只有 NT$99 發放才跳通知，舊級距不跳
     const key = me.uid + "|" + SPON.tiers.slice().sort().join(",") + "|" + (SPON.at || "");
     const seen = store.get("mw_sp_seen") || "";
     if(seen === key || spNotifyKey === key) return;
@@ -4477,8 +4476,8 @@ const App = (function(){
     if(!atMs && !seen){ store.set("mw_sp_seen", key); return; }
     spNotifyKey = key;
     const prev = seen.split("|")[0] === me.uid ? (seen.split("|")[1] || "").split(",").map(Number) : [];
-    const fresh = SPON.tiers.filter(t => !prev.includes(t));
-    const show = fresh.length ? fresh : SPON.tiers;
+    const fresh = SPON.tiers.filter(t => t === 1 && !prev.includes(t));
+    const show = fresh.length ? fresh : [1];
     const tryShow = (n) => {
       if(document.querySelector(".newsModal,.spModal,.spNotifyModal")){ if(n < 40) setTimeout(() => tryShow(n + 1), 900); return; }
       store.set("mw_sp_seen", key);
@@ -4486,7 +4485,7 @@ const App = (function(){
         <h3 style="margin:6px 0">贊助回饋已發放！</h3>
         <div class="k">謝謝你支持喵喵小窩 💖 負責人已經把回饋發到你的小窩了：</div>
         ${show.map(t => { const x = spTierInfo(t); return `<div class="k" style="margin-top:8px"><b>${x.icon} ${x.name}</b><br>${x.desc}</div>`; }).join("")}
-        <div class="k" style="margin-top:10px">${show.includes(1) ? "支持者徽章可以在「設定 → 我的徽章」選用。" : ""}${show.some(t => t >= 2) ? "限定貓在「設定 → 我的貓」就可以換上。" : ""}</div>
+        <div class="k" style="margin-top:10px">支持者徽章可以在「設定 → 我的徽章」選用。</div>
         <button class="btn" id="spNotifyGo" style="width:100%;margin-top:12px">去看看 ✨</button>
         <button class="btn sub" id="spNotifyOk" style="width:100%;margin-top:8px">知道了</button></div>`, "spNotifyModal");
       SFX.select();
@@ -4537,7 +4536,7 @@ const App = (function(){
         <button class="spX" aria-label="關閉">×</button>
         <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助喵喵小窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
         <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性徽章與外觀為主，不影響排行榜公平。</div>
-        ${SPON.tiers.length ? `<div class="spMine">你已經擁有「${SPON.tiers.slice().sort().map(t => spTierInfo(t).name).join("＋")}」的回饋了，謝謝你 💖</div>` : ""}
+        ${SPON.tiers.includes(1) ? `<div class="spMine">你已經擁有「${spTierInfo(1).name}」的回饋了，謝謝你 💖</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
         ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
         <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b></span><span class="spAmt">自訂</span></button>
@@ -4582,7 +4581,7 @@ const App = (function(){
     pcOwned().forEach(c => out.push(c));
     if(QS.got) Pix.QN_IDS.forEach(c => out.push(c));
     Pix.Q2_IDS.forEach(c => { if(Q2.cats[c] && Q2.cats[c].got) out.push(c); });
-    if(SPON.tiers.includes(2) || PC.cats) out.push("spGalaxy");   // 發放過 299 就保留（599 本身不含，但分次發放累積擁有）
+    if(SPON.tiers.includes(2) || PC.cats) out.push("spGalaxy");   // 舊級距已發放的保留不收回
     if(SPON.tiers.includes(3) || PC.cats) Pix.PH_IDS.forEach(c => out.push(c));
     if(me.cat) out.push(me.cat);
     return [...new Set(out)];
@@ -6569,7 +6568,7 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的貓": me.name||"", "貓咪服飾": outfitOf(me.uid) ? "圓框眼鏡" : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => spTierInfo(t).name).join("＋") : "自願贊助" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.includes(1) ? spTierInfo(1).name : "自願贊助" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>`<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiSetCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span>`, "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
     "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "帳號綁定":()=>icon("lock"), "其他":()=>icon("gear") };
