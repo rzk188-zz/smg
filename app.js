@@ -3169,7 +3169,12 @@ const App = (function(){
       <div class="k">綁了信箱或 Google，換手機直接登入就回到這個小窩，不用邀請碼。綁定不會換帳號，資料全保留。</div>
       <div class="lkSet"><b>📧 綁定信箱找回</b><div class="k" id="nestMailInfo">綁了信箱＋密碼，換手機直接用信箱登入就回到這個小窩，不用邀請碼。</div><button class="btn" id="bNestMail">綁定信箱</button></div>
       <div class="lkSet"><b>綁定 Google 找回</b><div class="k" id="nestGoogleInfo">綁了 Google，換手機在入口按「用 Google 登入找回」就回到這個小窩，不用邀請碼、不用記密碼。</div><button class="btn" id="bNestGoogle"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>綁定 Google</button></div>
-      <div class="lkSet"><b>登出</b><div class="k">登出後回到入口，可以用 Google／信箱／邀請碼重新登入。還沒綁定信箱或 Google 的話，登出後要用邀請碼＋一模一樣的暱稱才能回來喔。</div><button class="btn sub" id="bNestLogout" style="width:100%">登出這個帳號</button></div></div>`;
+</div>`;
+  }
+  function logoutBox(){
+    return `<div class="box set"><h2>登出</h2>
+      <div class="k">登出後回到入口，可以用 Google／信箱／邀請碼重新登入。還沒綁定信箱或 Google 的話，登出後要用邀請碼＋一模一樣的暱稱才能回來喔。</div>
+      <button class="btn sub" id="bNestLogout" style="width:100%">登出這個帳號</button></div>`;
   }
   function nestLogoutShow(){
     const o = modal(`<h3>登出這個帳號？</h3><p class="k" style="margin:0 0 8px">小窩和紀錄都留著，不會不見。登出後回到入口，用 Google／信箱／邀請碼重新登入就能回來。</p>
@@ -6443,6 +6448,7 @@ const App = (function(){
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
       ${accountBox()}
+      ${logoutBox()}
       ${lockBox()}
       <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁與排行榜名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
       <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助只留 NT$99「小魚乾支持者」：支持者徽章＋天使聖爪，贊助 NT$99 以上，負責人確認後會手動放上贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
