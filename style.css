@@ -8513,3 +8513,12 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 
 .pochiPickCat{--pcw:64px;width:64px;height:64px;display:block;margin:0 auto}
 .pochiPickCat[data-anim="idle"]{background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+
+/* v1240 設定頁異常修復：選貓/服飾格貓圖跟著格子縮放不裁切、服飾列圖示不溢出、服飾兩格加寬標籤不切字 */
+.picks button{container-type:inline-size;overflow:hidden}
+.pochiPickCat{--pcw:48px;width:var(--pcw);height:var(--pcw)}
+@supports (width:1cqw){.pochiPickCat{--pcw:96cqw}}
+#glassPk{grid-template-columns:repeat(2,104px)}
+.pochiOutfitPrev{--pcw:88px;width:var(--pcw);height:var(--pcw)}
+@supports (width:1cqw){.pochiOutfitPrev{--pcw:92cqw}}
+.pochiSetCat{--pcw:28px;width:28px;height:28px}
