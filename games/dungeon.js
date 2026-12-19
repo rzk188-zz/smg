@@ -4056,6 +4056,12 @@ const dungeonGame = {
         st=guardLvExp(norm(s)); loaded=true; renderSoft(); });
       (async()=>{
         let rawState=null;
+        // 重登入換帳號接回小窩時，舊 uid 的深淵存檔會變孤兒（update_214）：
+        // 進遊戲先請伺服器認暱稱把比目前強的舊存檔搬回來；SQL 沒跑就靜默跳過。
+        try{ const rec=await ctx.rpc("abyss_recover_orphan",{});
+          const j=typeof rec==="string"?JSON.parse(rec):rec;
+          if(j&&j.ok) setTimeout(()=>ctx.toast(`🎉 找回之前的深淵進度了！Lv.${j.lv}・最高第 ${j.stage} 關`,6000),600);
+        }catch(e){}
         try{
           const r=await ctx.getState(DG_KEY);
           if(r&&r.state){ st=norm(r.state); rawState=r.state; }
