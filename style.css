@@ -8256,3 +8256,6 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiRoom.fs .pochiFsExit{display:block}
 .pochiFsHint{display:none;position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:rgba(60,38,28,.72);color:#fff;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;pointer-events:none;white-space:nowrap}
 .pochiRoom.fs .pochiFsHint{display:block}
+
+.pochiOrig{margin-top:14px;text-align:left}
+.pochiOrig .title{text-align:center}
