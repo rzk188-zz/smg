@@ -1382,33 +1382,20 @@ const App = (function(){
     if(pochiOwned(id)) return true;
     if(petCoins() < price){ SFX.tap(); toast(`還差 ${price - petCoins()} 個貓幣～玩遊戲賺貓幣吧！`); return false; }
     if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，${id === "glasses" ? "只有你自己能戴，對方要另外買；綁定帳號後離開小窩也還在。" : "兩個人共用。"}\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
-    let bought = false, buyErr = null;
-    pochiBuying = true;
-    try{
-      for(let attempt = 0; attempt < 3 && !bought; attempt++){
-        // 先讀伺服器最新 pet 存檔再買：快取版本舊了 CAS 會一直衝突，看起來像同步失敗
-        const fresh = await B.getState("pet").catch(() => null);
-        if(fresh) stateCache.pet = { version:fresh.version, state:fresh.state };
-        if(pochiOwned(id)){ bought = true; break; }
-        if(petCoins() < price) break;
-        const ns = await update("pet", st => { st = st || {}; st.pochiOwned = st.pochiOwned || [];
-          if(st.pochiOwned.includes(pochiOwnId(id)) || (st.owned || []).includes(pochiOwnId(id))) return undefined;
-          if((st.coins || 0) < price) return undefined;
-          st.coins -= price; st.pochiOwned.push(pochiOwnId(id));
-          st.log = (st.log || []).concat([{ by:me.name, a:"buy", t:name, at:Date.now() }]).slice(-24); return st; })
-          .catch(e => { buyErr = e; return null; });
-        bought = pochiOwned(id) || !!(ns && (ns.pochiOwned || []).includes(pochiOwnId(id)));   // 伺服器真的存進去才算買到，不誤報
-        if(!bought) await new Promise(r => setTimeout(r, 600 * (attempt + 1)));
-      }
-    } finally { pochiBuying = false; }
-    if(!bought && buyErr) console.error("pochiBuy", buyErr);
+    let bought = false;
+    const ns = await update("pet", st => { st = st || {}; st.pochiOwned = st.pochiOwned || [];
+      if(st.pochiOwned.includes(pochiOwnId(id)) || (st.owned || []).includes(pochiOwnId(id))) return undefined;
+      if((st.coins || 0) < price) return undefined;
+      st.coins -= price; st.pochiOwned.push(pochiOwnId(id));
+      st.log = (st.log || []).concat([{ by:me.name, a:"buy", t:name, at:Date.now() }]).slice(-24); return st; }).catch(() => null);
+    bought = pochiOwned(id) || !!(ns && (ns.pochiOwned || []).includes(pochiOwnId(id)));   // 伺服器真的存進去才算買到，不誤報
     if(bought){ if(id === "glasses") profSave({ outfits:["glasses"] });
       if(SFX.level) SFX.level(); burst(); toast(`買了「${name}」！`); return true; }
     toast("貓幣不夠或同步失敗，請再試一次"); return false;
   }
-  let pochiGrantDone = false, pochiGranting = false, pochiBuying = false;
+  let pochiGrantDone = false, pochiGranting = false;
   async function pochiGrantPlaced(){ // 改版前已放房間的家具算共用擁有；已戴眼鏡的人算自己擁有（各買各的），不收回、不收錢
-    if(pochiGrantDone || pochiGranting || pochiBuying) return;   // 購買中不要同時寫 pet，避免 CAS 互相衝突
+    if(pochiGrantDone || pochiGranting) return;
     const ids = [];
     // 放過的家具都算擁有：items 裡有紀錄＝曾經放上房間（改版前免費放的、或買了放的），移除後紀錄還在
     if(pochiRoomSt && pochiRoomSt.v >= 2) pochiLayout().filter(it => pochiRoomSt.items && pochiRoomSt.items[it.id]).forEach(it => ids.push(it.id));
