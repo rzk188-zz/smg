@@ -44,7 +44,7 @@ App.registerGame({
     const cv = full.querySelector("#rnC"), g = cv.getContext("2d"), stage = full.querySelector("#rnStage");
     const me = () => ctx.me.uid;
     let scale = 1;
-    const img = (svg, w, h) => { const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg.replace("<svg ", `<svg width="${w}" height="${h}" `)); return i; };
+    const img = (svg, w, h) => { const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg.replace(/<svg([^>]*)>/, (m,a)=>`<svg width="${w}" height="${h}"`+a.replace(/\s(?:width|height)="[^"]*"/g,"")+">")); return i; }; // sprite 已有 width/height，先剝掉避免重複屬性讓 SVG 解析失敗
     const IM = { run1: img(sprite(ctx.me.cat,"happy"),80,80), run2: img(sprite(ctx.me.cat,"normal"),80,80), hurt: img(sprite(ctx.me.cat,"surprised"),80,80), fish: img(icon("fish"),48,32), heart: img(icon("heart"),40,40) };
     function layout(){
       if(full.classList.contains("hidden")) return;

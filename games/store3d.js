@@ -3649,7 +3649,10 @@
       var img = new Image();
       // 防護：重複屬性會讓 SVG 以圖片載入時整張失敗（貓消失），載入前清掉重複的 style
       var clean = svg.replace(/(<svg[^>]*?)\sstyle="[^"]*"(?=[^>]*\sstyle=)/, '$1');
-      var sized = clean.replace('<svg ', '<svg width="256" height="256" ');
+      // 新貓 sprite 本身已有 width/height="64"，直接再加會變重複屬性、SVG 整張解析失敗（便利商店貓消失）；先剝掉舊尺寸再加 256
+      var sized = clean.replace(/<svg([^>]*)>/, function (m, a) {
+        return '<svg width="256" height="256"' + a.replace(/\s(?:width|height)="[^"]*"/g, '') + '>';
+      });
       var url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }));
       img.onload = function () { tex.image = img; tex.needsUpdate = true; URL.revokeObjectURL(url); };
       img.src = url;
