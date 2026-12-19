@@ -1176,21 +1176,21 @@ const App = (function(){
     const myName = me.name || "我", pName = p ? (p.name || "ta") : "";
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
-        <span class="pochiAva">${pochiCat(me.cat || "orange", false)}</span>
+        <span class="pochiAva"><span class="pochiAvaSpr"></span></span>
         <div class="pochiLv"><div class="pochiLvPill"><span class="pochiLvCat">🐱</span> Lv. ${L.n}</div>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
         <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
       <div class="pochiRoom">
-        <div class="pochiWin"><i class="pochiSky"></i><i class="pochiCurtain"></i><span class="pochiSill">🪴</span></div>
-        <div class="pochiPic">🐱</div>
-        <div class="pochiHang">🌿</div>
-        <div class="pochiTree"><i></i></div>
+        <div class="pochiSpr pochiWinSpr"></div>
+        <div class="pochiSpr pochiPicSpr"></div>
+        <div class="pochiSpr pochiPicPlantSpr"></div>
+        <div class="pochiSpr pochiScratcher"></div>
         <div class="pochiHeart h1">💗</div><div class="pochiHeart h2">💗</div>
-        ${p ? `<div class="pochiBed"><span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep">${pochiCat(p.cat || "white", true)}</div><span class="pochiName">${esc(pName)}</span></div>` : ""}
+        ${p ? `<div class="pochiBedSpr"><div class="pochiSpr pochiBedImg"></div><span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep"><div class="pochiSleepAnim"></div></div><span class="pochiName">${esc(pName)}</span></div>` : ""}
         <div class="pochiRug"></div>
-        <div class="pochiCatWrap main">${pochiCat(me.cat || "orange", false)}<span class="pochiName">${esc(myName)}</span></div>
-        <div class="pochiBowl">🍚</div><div class="pochiPlant">🪴</div><div class="pochiMouse">🐭</div><div class="pochiBall">🧶</div>
+        <div class="pochiCatWrap main"><div class="pochiIdleAnim"></div><span class="pochiName">${esc(myName)}</span></div>
+        <div class="pochiSpr pochiBowlSpr"></div><div class="pochiSpr pochiPlantSpr"></div><div class="pochiSpr pochiBallSpr"></div>
       </div>
       <div class="pochiCards">
         <button class="pochiCard" id="pochiGames"><span>🎮</span><b>來玩遊戲</b><small>全部遊戲都在這</small></button>
