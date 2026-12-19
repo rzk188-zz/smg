@@ -8073,13 +8073,13 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiEditBtn.on svg circle{fill:#ffc9d9}
 .pochiEditDone{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;display:grid;place-items:center;border:2px solid #6b4232;border-radius:50%;background:#fff8ec;color:#d94f78;font-size:11px;font-weight:900;line-height:1}
 .pochiEditBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4232}
-.pochiDecorPanel{margin-top:12px;border:3px solid #6b4232;border-radius:20px;background:#fff8ec;padding:12px}
+.pochiDecorPanel{margin-top:12px;border:3px solid var(--line);border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:4px 4px 0 var(--shadow);padding:12px}
 .pochiDecorHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pochiDecorHead span{flex:1;font-size:12px;opacity:.75;min-width:140px}
-.pochiDecorHead button,.pochiDecorSel button{border:3px solid #6b4232;border-radius:999px;background:#ffc9d9;color:#5b3a2e;font-weight:800;padding:4px 14px;cursor:pointer}
+.pochiDecorHead button,.pochiDecorSel button{border:3px solid var(--line);border-radius:999px;background:var(--pinkL);color:var(--ink);font-weight:800;padding:4px 14px;cursor:pointer}
 .pochiDecorGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.pochiDecorItem{border:3px solid #d9b48c;border-radius:14px;background:#fff;color:#5b3a2e;padding:6px 2px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;opacity:.55}
-.pochiDecorItem.on{opacity:1;border-color:#6b4232}
+.pochiDecorItem{border:3px solid var(--shadow);border-radius:14px;background:var(--card);color:var(--ink);padding:6px 2px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;opacity:.55}
+.pochiDecorItem.on{opacity:1;border-color:var(--line)}
 .pochiDecorItem.sel{box-shadow:0 0 0 3px #e85a7e}
 .pochiDecorItem i{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:48px;height:48px;transform:none}
 .pochiDecorItem span{font-size:12px;font-weight:800}
@@ -8178,14 +8178,14 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiRoomBg.room15,.pochiRoomThumb.room15{background-image:url(data:image/png;base64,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)}
 
 .pochiRoomPick{margin-top:10px}
-.pochiRoomPick>b{font-size:13px;color:#5b3a2e}
+.pochiRoomPick>b{font-size:13px;color:var(--ink)}
 .pochiRoomGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0}
-.pochiRoomThumb{position:relative;height:52px;border:3px solid #d9b48c;border-radius:12px;background-color:#f7e3cf;background-size:cover;background-position:center 62%;cursor:pointer;padding:0}
+.pochiRoomThumb{position:relative;height:52px;border:3px solid var(--shadow);border-radius:12px;background-color:#f7e3cf;background-size:cover;background-position:center 62%;cursor:pointer;padding:0}
 .pochiRoomThumb span{position:absolute;right:4px;bottom:2px;font-size:11px;font-weight:900;color:#5b3a2e;background:rgba(255,248,236,.85);border-radius:6px;padding:0 4px}
 .pochiRoomThumb.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
-.pochiRoomPick label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#5b3a2e;margin-top:4px}
+.pochiRoomPick label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--ink);margin-top:4px}
 .pochiRoomPick input[type=range]{flex:1;accent-color:#e85a7e}
-#pochiRoomReset{margin-top:6px;border:3px solid #6b4232;border-radius:999px;background:#ffc9d9;color:#5b3a2e;font-weight:800;padding:3px 12px;cursor:pointer}
+#pochiRoomReset{margin-top:6px;border:3px solid var(--line);border-radius:999px;background:var(--pinkL);color:var(--ink);font-weight:800;padding:3px 12px;cursor:pointer}
 
 .pochiIt_carrier_1{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAAAsCAYAAAA0NKuuAAAC/ElEQVR42u2aXWvaUBjH/5EULOvLZh2FvWFxMgorlLIPsU/gvYyJXgqF0k8wBoNeKo7h5aCfYFeD3Q8ZZGBLGgx2HRQyceqY0KC7KEdO4smL2TmJrT5XJ48Jnj95fv/niVGCwNh6uDYKcl3zoivx3oskUuRuJuV6zvbjBDP/8XOdu1gpKpFe4nmLlRFCfFN1X+ftZlJonLeF7EEOQ6T/O6MHrgSviGFOYm6ESjzbwiyFHReJJXInneH6pYqmolYphyo0VyhaxDqaUUIecPvSnXQGuUIRtUoZd2ID4SL/DOMLM7KULc+76RXZfAnZfElYnskoLfTTaY+LkJfPVgEAbTM+ZpWUbzZfAvEDRVNxXD3ikq9VyhOMupbuXmoFe6kVy9rpOJ2UkU7KE+uoolYpW7pHpIweV4+gaKqwPJNRFp91vY+63resnY41w4RmmBPraZyZxViQfK5QnM51/ZQqq1yT8Ssk41cT7YpsgmX/t34EFFm+tUoZL54/Gi2Gej+MEg5ZXBqDJRiDpUATlChOZbdBgfBY1/uWdqEZpuOxZphjPu1iaU7t46CTa/LKy7NQVqTx888P8O7NW+wfHozmhlHZbb4lPJKSpMPtOAifwoW6fUhz58UozaUTo16PU69f5bH9dMvx/MZZE+8/VH1fQ58fOqO0IQUxDKabusT+4UE0QslTDOtXjMbJCRpnTc8WNM01DxKb+Nm+dBdKc+fFKF2mfhn9/evSuqn794RcAwDy9TObyjQkN0bpWdbO5WrsLwCgN1y+GZPRTY/1jc3ZE9rqdNHqdLnm6TKPeTFqn2Xt8yzhkV73hsvMsqWNiN5Eq9NlmtP/5tc3ro3o6/cfku8+6sQki8uZZbR50ZUUTUXbjEdSsiLu5syakaKpeHJ3TVjedx+190b7MV2m0/Ap0nEVTR3/5DkWyuqnrPnVziSLy0UfjYhPz9J1G+vsd8urdKPk01UoeZUQhgmJzJNwfD/K+0XTl9PzyIzo1s+6vkpX1PBAD9phxtz8h+EfLzN0K1QDxgcAAAAASUVORK5CYII=)}
 .pochiIt_carrier_2{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAAAsCAYAAAA0NKuuAAAC4UlEQVR42u2av2/aQBTHv0ZGChIsFWqbTlFpEndBVf4CNpA6VP0zWOBvgYU/o+pQiWxR1a4IOQPXGiOm0FQWC0ggBUEHeuhszneOe/6RwpvuHnfCj/t+3nu20RChvXn2dhNm33A60FRfix5lkCXDEK55mX3O/+AWG9XBakkFKQv+++1XpSerIwazCQm0rmQY+PXwO5Jr0OMIMvDJEIRWgswyOBA7mEA1lWUhTebFReMFeV5Wy4llEtQbzVgD7bRbrmB9k9GLzE9131o20Gm3UG808eH9x8iD/Pzl0zEZuWSr9DQlVqtWUKtWIvNLpdv9MVMTyGVh+8P9lS+AnXxr1Qpo3axVK+he3yjx8/KBULpXZ3lcneVdY795qaijVNT3xklZvdF0VY9EGe1e33DbQ1V+7ony+OyN5+iN566x39x2VrCd1d44qJUMg8tYGD9FJHCvS2XZG893YzpnpWk7q93cdlYonjwAAJxl1l2uOJweTAsYpXxZTo9NvYxRyiGPS2eZdck2DZzqokaBZdSPyaCMyjj1y5qq/HoaZEULf1T+Tru1ORhGdVF/S3mkknRJRDAPw2fkgQqTA8OdjFGWSz9GZbdTnXYLp6evfNdPJnd7faxoD7s+dka9CSnMDXWY9bEHer++gGUS8J5iWCbBZHIn3O/dJ9tzXjZgmUQcKMudjFFWpkEZzc1P3A8iXr+Tb5rjUXsWWG5PdDgdaDCxASchiRilHPK4LGQWAIDZOvc0OqOnbov8Mn2BmqM+zFFfqZ9FIyNj1NvLevtZyiM7nq1zXNmyiYi9CHPUB+9VxL/6F/klLHP7SiRwHfVjksdlahkdTgeaZRLcry8SkWwUp5naZGQTwi0VqvyB66i3NnrnrEwfw2eUGZfy6QqUV095/auXSR6XxzqaEJ9S6YraOu9pyaSbJJ/CQGuXhdiSUJR+ar7vR1W/aPrWXyeWiP77XjeQdNU3D2Sv0Y7TDuY/DH8AzvRlUcGblcUAAAAASUVORK5CYII=)}
@@ -8278,7 +8278,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiRoomBg{background-size:150% auto;background-position:50% 50%}
 
 /* 已選家具控制移到房間內最下方浮層 */
-.pochiRoom .pochiSelOverlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:300;margin:0;background:rgba(255,248,236,.97);border:3px solid #6b4232;border-radius:18px;padding:8px 12px;box-shadow:0 4px 0 rgba(107,66,50,.45);color:#5b3a2e}
+.pochiRoom .pochiSelOverlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:300;margin:0;background:var(--paper);border:3px solid var(--line);border-radius:18px;padding:8px 12px;box-shadow:0 4px 0 var(--shadow);color:var(--ink)}
 .pochiRoom .pochiSelOverlay .pochiSizeCtl{flex:1 1 100%}
 .pochiRoom .pochiSelOverlay .pochiSizeCtl input[type=range]{flex:1;width:auto;min-width:60px}
 .pochiRoom .pochiSelOverlay>button{flex:1;padding:6px 10px}
@@ -8392,11 +8392,11 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .pochiFloor{clip-path:polygon(0 56.3%,50% 38.8%,100% 56.3%,100% 69.3%,50% 86.7%,0 69.3%)}
 .pochiWFPick{margin-top:10px}.pochiWFPick b{display:block;margin:8px 0 6px}
 .pochiWFGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.pochiWFThumb{position:relative;height:44px;border:3px solid #d9b48c;border-radius:10px;cursor:pointer;padding:0;overflow:hidden}
+.pochiWFThumb{position:relative;height:44px;border:3px solid var(--shadow);border-radius:10px;cursor:pointer;padding:0;overflow:hidden}
 .pochiWFThumb span{position:absolute;right:3px;bottom:1px;font-size:11px;font-weight:900;color:#5b3a2e;background:rgba(255,248,236,.88);border-radius:5px;padding:0 4px}
 .pochiWFThumb.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
 .pochiWFPick small{display:block;margin-top:8px;opacity:.75}
-#pochiWFReset{margin-top:6px;border:3px solid #6b4232;border-radius:999px;background:#ffc9d9;color:#5b3a2e;font-weight:800;padding:4px 14px;cursor:pointer}
+#pochiWFReset{margin-top:6px;border:3px solid var(--line);border-radius:999px;background:var(--pinkL);color:var(--ink);font-weight:800;padding:4px 14px;cursor:pointer}
 .pw-A{background:linear-gradient(180deg,#f7ecd7,#efe0c6)}
 .pw-B{background-color:#fdeef2;background-image:repeating-linear-gradient(90deg,transparent 0 26px,#f3b8c8 26px 34px),repeating-linear-gradient(0deg,transparent 0 26px,#f6cdd8 26px 34px)}
 .pw-C{background:repeating-linear-gradient(90deg,#eafaf2 0 18px,#a9dcc4 18px 34px)}
