@@ -1654,10 +1654,10 @@ const App = (function(){
       a.play().catch(()=>{});
     }catch(e){}
   }
-  function homeCatMeow(){ homeCatSound("sounds/meow.mp3?v=1", .45); }
+  function homeCatMeow(){ homeCatSound("sounds/meow.mp3?v=1", .25); }
   let homePurrSrc = null;
   function homeCatPurr(){ // 呼嚕音檔以 b64.txt 存放（同 UI 音效，推送工具不吃二進位）
-    const play = src => { try{ const a = new Audio(src); a.volume = .6; a.playbackRate = .94 + Math.random() * .14; a.play().catch(()=>{}); }catch(e){} };
+    const play = src => { try{ const a = new Audio(src); a.volume = .35; a.playbackRate = .94 + Math.random() * .14; a.play().catch(()=>{}); }catch(e){} };
     if(homePurrSrc){ play(homePurrSrc); return; }
     fetch("sounds/purr.b64.txt?v=1").then(r => r.text()).then(t => { homePurrSrc = "data:audio/mpeg;base64," + t.trim(); play(homePurrSrc); }).catch(()=>{});
   }
