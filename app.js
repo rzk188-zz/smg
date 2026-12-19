@@ -1277,23 +1277,24 @@ const App = (function(){
 
   ];
 
-  // 家具／服飾改貓幣買（B 中等版）：小件30／中件60／大件100／特大150，眼鏡100；買一次永久擁有、雙人共用
-  // 擁有紀錄存共用貓幣存檔 pet.owned（pochi_ 前綴），扣款與解鎖同一筆 CAS，不會重複扣
+  // 家具／服飾改貓幣買（B 中等版）：小件30／中件60／大件100／特大150，眼鏡100；買一次永久擁有
+  // 家具雙人共用（pet.owned 的 pochi_<id>）；服飾各買各的（pochi_glasses_<uid>，只算買的人擁有）
+  // 扣款與解鎖同一筆 CAS，不會重複扣；貓幣錢包本身仍是小窩共用
   const POCHI_PRICE = { curtain:100, picplant:30, tag1:30, hearttag:30, shelf:100, plant:60, scratch:60, roundscratch:100,
     table:60, foodbag:30, bowl2:30, catfood:30, carrier:100, home:150, bowl:30, stripescratch:60, playground:150,
     blinds:60, bigwin:100, tower3:150, stairs:150, pole:60, smallframe:30 };
   const GLASSES_PRICE = 100;
-  const pochiOwnId = id => "pochi_" + id;
+  const pochiOwnId = (id, uid) => id === "glasses" ? "pochi_glasses_" + (uid || me.uid) : "pochi_" + id;
   const petCoins = () => Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
-  function pochiOwned(id){
+  function pochiOwned(id, uid){
     if(ctx.testAll && ctx.testAll()) return true;
     const o = (stateCache.pet && stateCache.pet.state && stateCache.pet.state.owned) || [];
-    return o.includes(pochiOwnId(id));
+    return o.includes(pochiOwnId(id, uid));
   }
   async function pochiBuy(id, name, price){
     if(pochiOwned(id)) return true;
     if(petCoins() < price){ SFX.tap(); toast(`還差 ${price - petCoins()} 個貓幣～玩遊戲賺貓幣吧！`); return false; }
-    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，兩個人共用。\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
+    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，${id === "glasses" ? "只有你自己能戴，對方要另外買。" : "兩個人共用。"}\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
     let bought = false;
     const ns = await update("pet", st => { bought = false; st = st || {}; st.owned = st.owned || [];
       if(st.owned.includes(pochiOwnId(id))){ bought = true; return undefined; }
@@ -1304,22 +1305,32 @@ const App = (function(){
     toast("貓幣不夠或同步失敗，請再試一次"); return false;
   }
   let pochiGrantDone = false, pochiGranting = false;
-  async function pochiGrantPlaced(){ // 改版前已放房間的家具／已戴的眼鏡直接算擁有，不收回、不收錢
+  async function pochiGrantPlaced(){ // 改版前已放房間的家具算共用擁有；已戴眼鏡的人算自己擁有（各買各的），不收回、不收錢
     if(pochiGrantDone || pochiGranting) return;
     const ids = [];
     if(pochiRoomSt && pochiRoomSt.v >= 2) pochiLayout().filter(it => it.on).forEach(it => ids.push(it.id));
-    try{ if(moodSt && moodSt.outfits && Object.values(moodSt.outfits).some(o => o && o.glasses === "round")) ids.push("glasses"); }catch(e){}
+    const wearers = [];
+    try{ if(moodSt && moodSt.outfits) Object.entries(moodSt.outfits).forEach(([uid, o]) => { if(o && o.glasses === "round") wearers.push(uid); }); }catch(e){}
+    const petSt = (stateCache.pet && stateCache.pet.state) || {};
+    const legacy = (petSt.owned || []).includes("pochi_glasses");
+    if(legacy){ // 舊版共用眼鏡紀錄轉給實際戴著／買的人，轉完刪掉共用紀錄
+      try{ const buys = (petSt.log || []).filter(l => l && l.a === "buy" && l.t === "圓框眼鏡");
+        const buyer = buys.length && members.find(m => m.name === buys[buys.length - 1].by);
+        if(buyer && !wearers.includes(buyer.user_id)) wearers.push(buyer.user_id); }catch(e){}
+    }
     const missing = [...new Set(ids)].filter(id => !pochiOwned(id));
-    if(!missing.length){ if(pochiRoomSt) pochiGrantDone = true; return; }
+    const missingWearers = [...new Set(wearers)].filter(uid => !pochiOwned("glasses", uid));
+    if(!missing.length && !missingWearers.length && !(legacy && wearers.length)){ if(pochiRoomSt) pochiGrantDone = true; return; }
     pochiGranting = true;
     await update("pet", st => { st = st || {}; st.owned = st.owned || [];
-      const add = missing.filter(id => !st.owned.includes(pochiOwnId(id)));
-      if(!add.length) return undefined;
-      add.forEach(id => st.owned.push(pochiOwnId(id))); return st; }).catch(() => null);
+      let changed = false;
+      missing.filter(id => !st.owned.includes(pochiOwnId(id))).forEach(id => { st.owned.push(pochiOwnId(id)); changed = true; });
+      missingWearers.filter(uid => !st.owned.includes(pochiOwnId("glasses", uid))).forEach(uid => { st.owned.push(pochiOwnId("glasses", uid)); changed = true; });
+      if(wearers.length && st.owned.includes("pochi_glasses")){ st.owned = st.owned.filter(x => x !== "pochi_glasses"); changed = true; }
+      return changed ? st : undefined; }).catch(() => null);
     pochiGranting = false;
     if(pochiRoomSt) pochiGrantDone = true;
   }
-
   // 同款多色合併成一件：選取後浮層色票換色，顏色存 items[id].color
   const POCHI_VARIANTS = {
     carrier:[["carrier-1","棕","pochiIt_carrier_1","#8a6a42"],["carrier-2","紫","pochiIt_carrier_2","#7a5aa0"],["carrier-3","粉","pochiIt_carrier_3","#c09a58"],["carrier-4","紅","pochiIt_carrier_4","#9a4a4a"],["carrier-5","綠","pochiIt_carrier_5","#4a7a4a"],["carrier-6","藍","pochiIt_carrier_6","#5aa0c8"],["carrier-7","黑","pochiIt_carrier_7","#3a3a3a"],["carrier-8","深藍","pochiIt_carrier_8","#5a5ac8"]],
