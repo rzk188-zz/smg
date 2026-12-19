@@ -7965,7 +7965,7 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .pochiBed .pochiCatWrap{position:absolute;left:50%;bottom:16%;width:62%;transform:translateX(-50%) rotate(-4deg)}
 .pochiBed .pochiName{position:absolute;left:50%;top:-16px;transform:translateX(-50%)}
 .pochiZzz{position:absolute;right:6%;top:-24px;color:#c65b7c;font-weight:900;animation:pochiFloat 2.6s ease-in-out infinite}
-.pochiCatWrap{cursor:pointer;text-align:center}
+.pochiCatWrap{text-align:center}
 .pochiCatWrap.main{position:absolute;left:38%;bottom:6%;width:34%;max-width:180px;z-index:3;animation:pochiBob 2.8s ease-in-out infinite}
 .pochiCatSvg{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 0 rgba(107,66,50,.18))}
 .pochiName{display:inline-block;background:#fff8ec;border:3px solid #6b4232;border-radius:999px;padding:1px 14px;font-weight:800;font-size:15px;margin-top:-6px;position:relative;z-index:2}
