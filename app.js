@@ -60,7 +60,7 @@ const App = (function(){
     let del = []; try { del = JSON.parse(store.get("mw_known_del") || "[]"); } catch (e) {}
     del = Array.isArray(del) ? del : [];
     list = (Array.isArray(list) ? list : []).filter(n => n && /^[A-Z0-9]{6}$/.test(String(n.code || "")) && String(n.name || "").trim() && !del.includes(n.code));
-    const rec = recallNestSync();   // 舊版還沒存清單的人，用自動找回的紀錄補一筆（✕ 刪過的不補回來）
+    const rec = recallNestSync();   // 舊版還沒存清單的人，用自動找回的紀錄補一筆（以前刪過的不補回來）
     if (rec && !del.includes(rec.code) && !list.some(n => n.code === rec.code))
       list.unshift({ code: rec.code, name: rec.name, cat: rec.cat, members: [{ name: rec.name, cat: rec.cat }], mode: "", at: 0 });
     return list.slice(0, 6);
@@ -6433,7 +6433,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">圓框眼鏡（買一次，兩個人共用）</div><div class="picks hatPick" id="glassPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">圓框眼鏡（買一次，各買各的）</div><div class="picks hatPick" id="glassPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -7007,7 +7007,7 @@ const App = (function(){
       const form=v.querySelector(".form");
       const stepTag=document.createElement("div"); stepTag.className="k"; stepTag.style.cssText="text-align:center;font-weight:700";
       form.insertBefore(stepTag, form.firstChild);
-      let knownBox=null, restoreCreate=null;
+      let knownBox=null;
       if(opts && opts.boundLogin && !prefCode){   // 已登入綁定帳號才顯示已有小窩卡片；登出後沒有登入帳號，絕不顯示
         const known = knownNests();
         if(known.length){
@@ -7018,7 +7018,6 @@ const App = (function(){
                 <span style="display:flex">${(n.members||[]).slice(0,6).map(m=>`<span style="width:38px;height:38px;display:inline-block">${sprite(m.cat||"orange","happy")}</span>`).join("")}</span>
                 <span style="flex:1;min-width:0"><b>${esc((n.members||[]).map(m=>m.name).join("、") || n.name)}</b><br><small>代碼 ${esc(n.code)}${n.mode && MODES[n.mode] ? "・" + esc(MODES[n.mode].name) : ""}・點了進去</small></span>
               </button>
-              <button class="btn sub" data-known-del="${i}" aria-label="從清單移除" style="width:44px">✕</button>
             </div>`).join("");
           knownBox=kb; form.insertBefore(kb, form.firstChild);   // 已有小窩卡片放最上面
           kb.querySelectorAll("[data-known]").forEach(btn=>btn.addEventListener("click", async ()=>{
@@ -7033,15 +7032,6 @@ const App = (function(){
                 : m.includes("too_many_tries") ? "輸錯太多次了，請 1 小時後再試"
                 : m.includes("full") ? "這個小窩已經滿了，請用信箱／Google 登入原本帳號"
                 : "進不去這個小窩：" + m; }
-          }));
-          kb.querySelectorAll("[data-known-del]").forEach(btn=>btn.addEventListener("click", ()=>{
-            const n=known[+btn.dataset.knownDel]; if(!n) return;
-            let list=[]; try{ list=JSON.parse(store.get("mw_known_nests")||"[]"); }catch(e){}
-            store.set("mw_known_nests", JSON.stringify((Array.isArray(list)?list:[]).filter(x=>x && x.code!==n.code)));
-            let del=[]; try{ del=JSON.parse(store.get("mw_known_del")||"[]"); }catch(e){}
-            store.set("mw_known_del", JSON.stringify([...new Set([...(Array.isArray(del)?del:[]), n.code])].slice(-20)));   // 記住刪過，重新整理不要又被自動找回紀錄補回來
-            btn.closest("div").remove();
-            if(!kb.querySelector("[data-known]")){ kb.remove(); knownBox=null; if(restoreCreate) restoreCreate(); }
           }));
         }
       }
@@ -7094,10 +7084,9 @@ const App = (function(){
         $("err").textContent=""; SFX.select(); setStep(2); });
       backBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(1); $("nm").focus(); });
       setStep(1);   // 登出後也回一開始的第 1 步選貓頁
-      // 已登入且有小窩卡片：只顯示卡片（點了用綁定帳號進去、✕ 移除後才出現建立）；沒卡片才顯示建立流程
+      // 已登入且有小窩卡片：只顯示卡片（點了用綁定帳號進去）；沒卡片才顯示建立流程
       if(knownBox){
         [...form.children].forEach(el=>{ if(el!==knownBox && el.id!=="err") el.classList.add("hidden"); });
-        restoreCreate=()=>{ [...form.children].forEach(el=>el.classList.remove("hidden")); setStep(1); };
       }
     }
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
