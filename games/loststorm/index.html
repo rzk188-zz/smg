@@ -1265,48 +1265,15 @@
             m.castShadow=far?false:!!m.userData.__lsCast; }
         }catch(e){}
       };
-      // 真騎乘動畫（2026-12-19 三版，使用者批准上線）：原作 universal 動畫庫
-      // 76 個 clip 沒有 riding/horse，改 sit clip 之上疊骨骼程序姿勢——
-      // 大腿外張跨坐（依坐騎寬度）、小腿後收踩鐙、雙手前伸握韁繩、
-      // 上身前傾隨步伐律動；idle/move 幅度不同。自己與遠端同走
-      // mountSync 路徑。目標骨骼皆為 sit clip 有動畫的骨骼，mixer
-      // 每幀覆寫、不累積；關閉開關下一幀自動回原坐姿。
-      // 穿模修正（2026-12-19 二版）：舊 lift 沿用
-      // 坐姿座高，骨盆/大腿沉進背部 0.2~0.4。逐隻量背線最高點與
-      // 臀部下緣（模型原點上方約 0.45）重算 lift/seatZ，臀部貼背、
-      // 大腿外張加大垂在身體兩側、小腿近垂直踩鐙；back* 為 gallop
-      // 背高曲線一階諧波，移動起伏跟背同步不穿入。關閉開關時
-      // lift/seatZ/起伏全走舊值，現行行為不變。
-      // 前傾靠脖版（2026-12-19 三版）：上身
-      // 明顯前傾靠向脖子、雙手前下方伸抓脖子兩側/鬃毛（逐隻依脖寬
-      // 高度調 arm/elbow/armOut，手貼脖面不懸空），頭反向抬起看前方；
-      // idle 前傾較小、move 加大隨步伐律動。lift/seatZ 沿用二版。
+      // 騎乘姿勢（2026-12-19 使用者決定改回去）：退回簡單坐姿——
+      // 強制 Sitting clip＋律動起伏、座高不穿模；前傾靠脖/抓握/
+      // 跨坐程序骨骼 offset 已移除不要加回。lift/seatZ 為 root 歸正
+      // 後校準值，back* 為 gallop 背高曲線，起伏跟背同步。
       var RIDE_POSE={
-        wolf:{spread:24,thighDown:16,calfBack:-10,leanIdle:30,leanMove:42,
-          armIdle:72,armMove:82,elbowIdle:-70,elbowMove:-80,armOut:4,
-          lift:0.69,seatZ:-0.78,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
-        panther:{spread:30,thighDown:16,calfBack:-10,leanIdle:32,leanMove:44,
-          armIdle:74,armMove:84,elbowIdle:-72,elbowMove:-82,armOut:5,
-          lift:1.00,seatZ:-0.73,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
-        horse:{spread:34,thighDown:18,calfBack:-12,leanIdle:32,leanMove:44,
-          armIdle:76,armMove:86,elbowIdle:-74,elbowMove:-82,armOut:4,
-          lift:1.28,seatZ:-0.68,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
-        lion:{spread:46,thighDown:18,calfBack:-12,leanIdle:28,leanMove:38,
-          armIdle:82,armMove:92,elbowIdle:-72,elbowMove:-84,armOut:0,
-          lift:1.21,seatZ:-1.13,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
-      function rideOffset(rig,bone,ax,ay,az,deg){
-        var b=rig.__lsRideBones&&rig.__lsRideBones[bone];
-        if(!b||!b.parent||!deg)return;
-        try{
-          var pq=b.parent.getWorldQuaternion(b.quaternion.clone());
-          var mq=rig.model.getWorldQuaternion(b.quaternion.clone());
-          var rq=b.quaternion.clone().setFromAxisAngle(
-            b.position.clone().set(ax,ay,az),deg*Math.PI/180);
-          rq=mq.clone().multiply(rq).multiply(mq.clone().invert());
-          b.quaternion.premultiply(
-            pq.clone().invert().multiply(rq).multiply(pq));
-        }catch(e){}
-      }
+        wolf:{lift:0.69,seatZ:-0.78,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
+        panther:{lift:1.00,seatZ:-0.73,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
+        horse:{lift:1.28,seatZ:-0.68,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
+        lion:{lift:1.21,seatZ:-1.13,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
       function ridePoseSync(rig,kind,moving,phase){
         if(!kind||!rig.model)return;
         var p=RIDE_POSE[kind]; if(!p)return;
@@ -1357,28 +1324,9 @@
           if(!rig.__lsRideRootBind)rig.__lsRideRootBind=_rb.quaternion.clone();
           _rb.quaternion.identity();
         }
-        // X 軸符號實機校正：遊戲 rig 面朝 -Z，正 X 是後仰（量測人物
-        // 後仰 60°、腿翹起），前傾/抓脖/踩鐙取負號才朝坐騎頭方向。
-        var amp=moving?1:0;
-        var lean=p.leanIdle+(p.leanMove-p.leanIdle)*amp+
-          Math.sin(phase*2+0.7)*3.2*amp;
-        var arm=p.armIdle+(p.armMove-p.armIdle)*amp+
-          Math.sin(phase*2)*2.0*amp;
-        var elbow=p.elbowIdle+(p.elbowMove-p.elbowIdle)*amp-
-          Math.sin(phase*2)*2.0*amp;
-        rideOffset(rig,'pelvis',1,0,0,-lean*0.30);
-        rideOffset(rig,'spine_02',1,0,0,-lean*0.35);
-        rideOffset(rig,'spine_03',1,0,0,-lean*0.35);
-        rideOffset(rig,'neck_01',1,0,0,lean*0.62);
-        [['l',1],['r',-1]].forEach(function(s){
-          rideOffset(rig,'thigh_'+s[0],0,1,0,s[1]*p.spread);
-          rideOffset(rig,'thigh_'+s[0],1,0,0,p.thighDown);
-          rideOffset(rig,'calf_'+s[0],1,0,0,p.calfBack);
-          rideOffset(rig,'foot_'+s[0],1,0,0,-9);
-          rideOffset(rig,'upperarm_'+s[0],1,0,0,arm);
-          rideOffset(rig,'upperarm_'+s[0],0,0,1,-s[1]*p.armOut);
-          rideOffset(rig,'lowerarm_'+s[0],1,0,0,elbow);
-        });
+        // 簡單坐姿（2026-12-19 使用者決定改回去）：不再疊前傾靠脖/
+        // 抓握/跨坐程序 offset，只還原 sit clip 基準骨骼＋root 歸正，
+        // 人物直立坐著，律動由 model 起伏負責。
       }
       window.__lsMountSync=function(rig,state,dt){
         skinSync(rig,state,dt); wingSync(rig,state);
@@ -1512,7 +1460,7 @@
             }
             lift=0; seatZ=0;
           }
-          // 真騎乘座位：換新 lift/seatZ，並依 gallop clip 相位
+          // 騎乘座位：lift/seatZ，並依 gallop clip 相位
           // 算背高變化給起伏同步。
           var rideBackDelta=null;
           if(kind&&g&&RIDE_POSE[kind]){
