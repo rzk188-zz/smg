@@ -1368,7 +1368,7 @@ const App = (function(){
           <button id="pochiRemove">移除這個</button></div>` : ""}
       </div>` : ""}
       <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
-      <p class="pochiHint">在線的貓會自己走動、跑、跳、玩、舔毛；離線就回床上睡覺。點貓逗牠一下</p>
+      <p class="pochiHint">在線的貓會自己走動、跑、跳、玩、舔毛；離線就回床上睡覺。</p>
       <div class="pochiCards">
         <button class="pochiCard" id="pochiGames"><span>🎮</span><b>來玩遊戲</b><small>全部遊戲都在這</small></button>
         ${isSolo() ? `<button class="pochiCard" id="pochiPet"><span>🐾</span><b>我的貓</b><small>照顧牠一下</small></button>`
@@ -1383,9 +1383,6 @@ const App = (function(){
     on("pochiPet", () => go("game-pet"));
     on("pochiBack", () => go("nest"));
     on("pochiCoinGo", () => go("games"));
-    v.querySelectorAll(".pochiCatWrap").forEach(c => c.addEventListener("click", () => { SFX.meow && SFX.meow();
-      const spr = c.querySelector(".pochiPaidCat");
-      if(spr && spr.dataset.anim !== "sleep"){ spr.dataset.anim = Math.random() < 0.5 ? "play" : "happy"; spr.style.animationDuration = ""; } }));
     pochiStartRoam(v);
     v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
     // ---- 布置模式 ----
