@@ -1331,9 +1331,9 @@ const App = (function(){
   function pochiPath(room, from, to){
     // 簡單格子 A*：格子中心落在家具（加寬）裡就不能走
     const obs = pochiObstacles(room);
-    const GX = 45, GY = 34, X0 = 4, X1 = 96, Y0 = 40, Y1 = 93;
+    const GX = 45, GY = 34, X0 = 4, X1 = 96, Y0 = 38, Y1 = 88;
     const cx = i => X0 + (X1 - X0) * i / (GX - 1), cy = j => Y0 + (Y1 - Y0) * j / (GY - 1);
-    const blocked = (i, j) => Math.abs(cx(i) - 50) / 72 + Math.abs(cy(j) - 65) / 26 > 1 // 只在地板菱形範圍內活動，不爬牆
+    const blocked = (i, j) => Math.abs(cx(i) - 50) / 72 + Math.abs(cy(j) - 63) / 24 > 1 // 只在地板菱形範圍內活動，不爬牆
       || obs.some(o => cx(i) > o.x0 - 4 && cx(i) < o.x1 + 4 && cy(j) > o.y0 - 2 && cy(j) < o.y1 + 3);
     const near = pt => { let bi = 0, bj = 0, bd = 1e9;
       for(let j = 0; j < GY; j++) for(let i = 0; i < GX; i++){ if(blocked(i, j)) continue;
@@ -1405,11 +1405,11 @@ const App = (function(){
         if(!alive()) return;
         if(pochiEditing){ setAnim("idle"); later(behave, 1500); return; }
         const r = Math.random();
-        const ty = 45 + Math.random() * 44, txr = 68 * (1 - Math.abs(ty - 65) / 26); const target = { x:50 + (Math.random() * 2 - 1) * Math.max(4, txr), y:ty };
+        const ty = 44 + Math.random() * 40, txr = 68 * (1 - Math.abs(ty - 63) / 24); const target = { x:50 + (Math.random() * 2 - 1) * Math.max(4, txr), y:ty };
         if(r < 0.34) moveTo(target, 52, "run", 0.85, () => later(behave, 300 + Math.random() * 900));        // 走動（跑步圖放慢）
         else if(r < 0.52) moveTo(target, 135, "run", 0.42, () => later(behave, 200 + Math.random() * 700)); // 跑
         else if(r < 0.64){ // 跳：往附近跳一小段，帶拋物線
-          const pos = pochiCatPos[who], goal = { x:Math.max(8, Math.min(92, pos.x + (Math.random() * 36 - 18))), y:Math.max(45, Math.min(90, pos.y + (Math.random() * 16 - 8))) };
+          const pos = pochiCatPos[who], goal = { x:Math.max(8, Math.min(92, pos.x + (Math.random() * 36 - 18))), y:Math.max(44, Math.min(84, pos.y + (Math.random() * 16 - 8))) };
           const path = pochiPath(room, pos, goal);
           if(!path){ later(behave, 400); return; }
           const end = path[path.length - 1], sx = pos.x, sy = pos.y, t0 = performance.now(), T = 850;
