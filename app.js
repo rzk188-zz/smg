@@ -1168,6 +1168,7 @@ const App = (function(){
       <ellipse cx="78" cy="112" rx="10" ry="5" fill="${pal.W}" stroke="${pal.O}" stroke-width="3"/>
     </svg>`;
   }
+  function pochiMyColor(){ const saved = store.get("pochi_color"); return ["brown","black","grey","greywhite","orange","white"].includes(saved) ? saved : pochiColor(me.cat); }
   function pochiColor(catId){
     if(catId === "orange") return "orange";
     if(catId === "black") return "black";
@@ -1475,7 +1476,7 @@ const App = (function(){
   // 不搬：標題/模式＋翅膀稱號列（房間上方已有大貓＋可點翅膀，重複移除）、頂部成員卡與頭像（#top 已隱藏）、貓幣（已移除）、試用入口（改回原版按鈕在下方卡片）
   function pochiOrigHtml(){
     const p = partner();
-    let html = `${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml(true)}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
@@ -1501,7 +1502,7 @@ const App = (function(){
   function bindPochiOrig(v){
     const p = partner();
     xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
-    renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
+    renderMeter(); if(p) ckRefresh(true); if(isFam()){ famBind(v); famLiveLoad(); }
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     const gog=$("hGoG"); if(gog) gog.addEventListener("click", ()=>{ SFX.tap(); if(hPage < 1) hPage = 1; go("games"); });
     bindMiss(); bindTiles();
@@ -1559,20 +1560,8 @@ const App = (function(){
       </div>` : ""}
       ${pochiOrigHtml()}
       <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
-      <p class="pochiHint">在線的貓會自己走動、跑、跳、玩、舔毛；離線就回床上睡覺。</p>
-      <div class="pochiCards">
-        <button class="pochiCard" id="pochiGames"><span>🎮</span><b>來玩遊戲</b><small>全部遊戲都在這</small></button>
-        ${isSolo() ? `<button class="pochiCard" id="pochiPet"><span>🐾</span><b>我的貓</b><small>照顧牠一下</small></button>`
-                   : `<button class="pochiCard" id="pochiChat"><span>💬</span><b>聊天</b><small>跟 ${esc(pName || "ta")} 說說話</small></button>`}
-        <button class="pochiCard" id="pochiBack"><span>🏠</span><b>回原版主頁</b><small>試用版隨時可切回</small></button>
-      </div>
-      <p class="pochiNote">🧪 試用版新主頁（付費版素材），原版主頁還在，點上面「回原版主頁」就切回去。</p>
     </div>`;
     const on = (id, fn) => { const el = $(id); if(el) el.addEventListener("click", () => { SFX.tap(); fn(); }); };
-    on("pochiGames", () => go("games"));
-    on("pochiChat", () => go("chat"));
-    on("pochiPet", () => go("game-pet"));
-    on("pochiBack", () => go("nest"));
     on("pochiWing", () => { SFX.tap(); ttlZoom(); }); // 翅膀跟原主頁一樣點開等級/稱號介面
     bindPochiOrig(v);
     pochiStartRoam(v);
@@ -3650,19 +3639,21 @@ const App = (function(){
   // 印章：粉色小翅膀（天使翅膀左右各一隻）
   let WING_STAMP = null;
   const wingStamp = () => WING_STAMP || (WING_STAMP = pix(ANGEL_W1.map(r => r.split("").reverse().join("") + ".." + r), { O:"#ff7fa6", W:"#ffffff" }, { pad:1 }));
-  function ckHtml(){
+  function ckHtml(pochi){
     const p = partner(); if(!p) return "";
     const ins = (CK && CK.in) || [], meIn = ins.includes(me.uid) || !CK, taIn = ins.includes(p.user_id);
     const st = (CK && CK.streak) || 0, both = CK && CK.both, inWeek = both ? ((st - 1) % 7) + 1 : st % 7, left = 7 - inWeek;
-    const cat = (c, ok) => `<span class="ckC ${ok?"":"no"}">${sprite(c||"orange", ok?"happy":"sleep")}</span>`;
+    const cat = (c, ok, mine) => pochi
+      ? `<span class="ckC ckPochi ${ok?"":"no"} pcat-${mine ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat" data-anim="${ok?"happy":"sleep"}"></span></span>`
+      : `<span class="ckC ${ok?"":"no"}">${sprite(c||"orange", ok?"happy":"sleep")}</span>`;
     return `<div class="ckT">今日簽到<small>${both ? "今天親密小魚乾 +2 拿到了！" : "兩個人今天都來，親密小魚乾 +2"}</small></div>
-      <div class="ckCats">${cat(me.cat, meIn)}<span class="ckH">${icon("heart")}</span>${cat(p.cat, taIn)}</div>
+      <div class="ckCats">${cat(me.cat, meIn, true)}<span class="ckH">${icon("heart")}</span>${cat(p.cat, taIn)}</div>
       <div class="ckLab">${meIn ? `<b>${esc(me.name)} 來了</b>` : `<i>${esc(me.name)} 還沒來</i>`}${taIn ? `<b>${esc(p.name)} 來了</b>` : `<i>${esc(p.name)} 還沒來</i>`}</div>
       <div class="ckPaws">${Array.from({length:7},(_,i)=>`<span class="${i<inWeek?"on":""} ${i===6?"gift":""}">${i===6 ? icon("gift") : i<inWeek ? wingStamp() : ""}</span>`).join("")}</div>
       <div class="ckS">已連續 <b>${st}</b> 天${left === 0 && both ? "・今天拿到 7 天大獎 +5！" : `・再 <b>${left}</b> 天拿大獎 +5`}</div>`;
   }
-  async function ckRefresh(){
-    try{ const r = await B.rpc("lv_status"); if(r && Array.isArray(r.in)){ CK = r; const el = $("ckCard"); if(el) el.innerHTML = ckHtml(); } }catch(e){}
+  async function ckRefresh(pochi){
+    try{ const r = await B.rpc("lv_status"); if(r && Array.isArray(r.in)){ CK = r; const el = $("ckCard"); if(el) el.innerHTML = ckHtml(pochi || route === "pochi"); } }catch(e){}
   }
 
   // ---------- 親密小魚乾的其他拿法（更新 50）：簽到、一起玩、連續 7 天 ----------
