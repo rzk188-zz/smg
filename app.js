@@ -1794,8 +1794,8 @@ const App = (function(){
       ${pochiEditing ? `<div class="pochiDecorPanel">
         <div class="pochiDecorHead"><b>布置模式</b><span>貓幣 <b>${petCoins()}</b>・買一次永久擁有、兩個人共用</span>
           <button id="pochiReset">重設</button></div>
-        <div class="pochiWFPick"><b>牆壁風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pw-${w[0]}${roomCfg.wall===w[0]?" sel":""}" data-pwall="${w[0]}" title="${w[0]} ${w[1]}"><span>${w[0]}</span></button>`).join("")}</div>
-          <b>地板風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[0]} ${w[2]}"><span>${w[0]}</span></button>`).join("")}</div>
+        <div class="pochiWFPick"><b>牆壁風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pw-${w[0]}${roomCfg.wall===w[0]?" sel":""}" data-pwall="${w[0]}" title="${w[1]}" aria-label="${w[1]}"></button>`).join("")}</div>
+          <b>地板風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[2]}" aria-label="${w[2]}"></button>`).join("")}</div>
 </div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => { const own = pochiOwned(it.id) || it.on; return `<button class="pochiDecorItem${it.on ? " on" : ""}${own ? "" : " lock"}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${own ? "已擁有" : "🪙 " + POCHI_PRICE[it.id]}</small></button>`; }).join("")}</div>
       </div>` : ""}
