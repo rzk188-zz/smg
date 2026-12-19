@@ -1774,7 +1774,7 @@ const App = (function(){
     if(fbUnread > 0) html = html.replace('<div id="truceHome">', `<div class="box banner fbBan" id="fbBan"><span class="bi">📮</span><div style="flex:1">負責人回覆你的回報了！</div><button class="btn" id="bFbH">看看</button></div><div id="truceHome">`);
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
-    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${pinGames.concat(restGames).slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
+    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
     html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div><button class="box hGoG');
     return `<div class="pochiOrig">${html}</div>`;
   }
