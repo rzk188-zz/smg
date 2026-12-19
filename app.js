@@ -1533,7 +1533,7 @@ const App = (function(){
         <div class="pochiLv"><button class="pochiWing" id="pochiWing" title="點一下放大看" aria-label="等級稱號">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</button>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
       </div>
-      <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}" id="pochiRoom"${roomCfg.bg !== "theme" ? ` style="background-color:${roomCfg.bg}"` : ""}>
+      <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}${roomCfg.bg !== "theme" ? " bgCustom" : ""}" id="pochiRoom"${roomCfg.bg !== "theme" ? ` style="background-color:${roomCfg.bg}"` : ""}>
         <div class="pochiScene" id="pochiScene">
         <div class="pochiRoomBg room${roomCfg.id}" style="filter:hue-rotate(${roomCfg.hue}deg) saturate(${roomCfg.sat}%) brightness(${roomCfg.bri}%)"></div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
@@ -1603,7 +1603,7 @@ const App = (function(){
       v.querySelectorAll("[data-proom]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ id:+b.dataset.proom }); if(route === "pochi") viewPochi(v); }));
       v.querySelectorAll("[data-pbg]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ bg:b.dataset.pbg }); if(route === "pochi") viewPochi(v); }));
       const bgc = $("pochiBgColor");
-      if(bgc){ bgc.addEventListener("input", () => { if(room) room.style.backgroundColor = bgc.value; });
+      if(bgc){ bgc.addEventListener("input", () => { if(room){ room.classList.add("bgCustom"); room.style.backgroundColor = bgc.value; } });
         bgc.addEventListener("change", async () => { await pochiSaveRoom({ bg:bgc.value }); if(route === "pochi") viewPochi(v); }); }
       const bgEl = room.querySelector(".pochiRoomBg");
       [["pochiHue","hue"],["pochiSat","sat"],["pochiBri","bri"]].forEach(([id,key]) => { const inp = $(id); if(!inp) return;
