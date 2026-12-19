@@ -7333,37 +7333,28 @@ const App = (function(){
         + (i ? `<div style="margin-top:10px"><button class="btn" data-reload="1">重新整理</button></div>${miniCard()}` : "");
       const rb = w.querySelector("[data-reload]"); if(rb) rb.addEventListener("click", () => location.reload()); }, ms));
     // 以前進過小窩、這次卻讀不到登入狀態：先自動找回（重試救憑證＋用手機記住的小窩自動重新加入），
-    // 使用者不用打邀請碼、不用填暱稱；真的不行才顯示一個按鈕的簡化畫面，不要丟回選貓誤建新小窩。
+    // 使用者不用打邀請碼、不用填暱稱；真的不行就直接進登入畫面（選貓頁的信箱／Google 登入），
+    // 不要再丟「還沒找回來」頁讓人卡在那邊按按鈕（2026-12-20 使用者指定）。
     let autoRecTried = false;
     const autoRecover = async () => {
       const rec0 = await recallNest();
-      // 1) 先多給登入憑證幾次機會（伺服器忙時刷新會暫時失敗，隔幾秒再試常常就回來了）。
-      //    手機有記住小窩時只再試一次就走自動重新加入，不要讓人等太久；沒記住才多等幾輪救憑證。
-      const initTries = rec0 ? 1 : 4;
-      for (let i = 0; i < initTries; i++) {
-        try {
-          me.uid = await B.init();
-          const mem = await B.membership().catch(() => null);
-          if (mem) { me.name = mem.name; me.cat = mem.cat || me.cat; await enterNest(false); return true; }
-        } catch (e) { if (!/session_lost/.test(String(e && e.message || e))) throw e; }
-        if (i < initTries - 1) await new Promise(r => setTimeout(r, 4000 * (i + 1)));
-      }
+      // 1) 登入憑證只快速試一次（開機要快進登入畫面，不要多輪等候卡在載入貓，
+      //    2026-12-20 使用者指定）；救不回就走自動重新加入，再不行直接登入畫面。
+      try {
+        me.uid = await withTimeout(B.init(), 12000);
+        const mem = await withTimeout(B.membership(), 8000).catch(() => null);
+        if (mem) { me.name = mem.name; me.cat = mem.cat || me.cat; await enterNest(false); return true; }
+      } catch (e) { if (!/session_lost|boot_timeout/.test(String(e && e.message || e))) throw e; }
       // 2) 憑證真的沒了：用這支手機記住的小窩自動重新加入（同暱稱接回原本的位置／創立人／贊助）
       const rec = rec0;
       if (!rec) return false;
       me.name = rec.name; me.cat = rec.cat || me.cat;
-      for (let i = 0; i < 4; i++) {
-        try {
-          if (B.ensureAnon) me.uid = await B.ensureAnon();
-          await B.joinCouple(rec.code, rec.name, rec.cat);
-          await enterNest(false);
-          return true;
-        } catch (e) {
-          const m = String(e && e.message || e);
-          if (/code_not_found|full|solo_nest|too_many_tries/.test(m)) return false;   // 小窩不存在／滿了就不要一直試
-          if (i < 3) await new Promise(r => setTimeout(r, 3000 * (i + 1)));
-        }
-      }
+      try {   // 自動重新加入只試一次，失敗立刻去登入畫面，不要讓人等在載入貓
+        if (B.ensureAnon) me.uid = await withTimeout(B.ensureAnon(), 12000);
+        await withTimeout(B.joinCouple(rec.code, rec.name, rec.cat), 10000);
+        await enterNest(false);
+        return true;
+      } catch (e) { /* 滿了／不存在／逾時都直接去登入畫面 */ }
       return false;
     };
     const showRecover = async () => {
@@ -7373,25 +7364,26 @@ const App = (function(){
         autoRecTried = true;
         try { if (await autoRecover()) return; } catch (e) { console.error(e); }
       }
-      document.body.classList.remove("booting");
-      $("view").innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>
-        <div class="box form"><div class="preview bootCat">${bootPochiCat("excited")}</div>
-        <h2>還沒找回來</h2>
-        <div class="help">你的小窩和紀錄都還在，只是伺服器現在有點忙。按下面按鈕會自動再試，不用打邀請碼。</div>
-        <button class="btn" id="rcAuto" style="width:100%">自動找回我的小窩</button>
-        <button class="btn sub" id="rcOther" style="width:100%">其他方法（裝置連結／新玩家）</button></div>`;
-      $("rcAuto").addEventListener("click", () => { autoRecTried = false; showRecover(); });
-      $("rcOther").addEventListener("click", async () => {
-        try { if (B.ensureAnon) me.uid = await B.ensureAnon(); } catch (e) {}
-        onboarding("", "", true);
-      });
+      // 自動找回不行：直接登入畫面，不顯示「還沒找回來」頁。
+      // 先確保有登入身分（救得回舊帳號就用舊的、救不回才匿名），登入畫面的建立／加入才有身分可用；
+      // 已是信箱／Google 登入（非匿名）才顯示已有小窩卡片，匿名／登出絕不顯示卡片。
+      try { if (B.ensureAnon) me.uid = await B.ensureAnon(); } catch (e) {}
+      try {
+        const mem = await B.membership().catch(() => null);
+        if (mem) { me.name = mem.name; me.cat = mem.cat || me.cat; await enterNest(false); return; }
+      } catch (e) {}
+      await profPrefill().catch(() => {});
+      const info = B.nestAuthInfo ? await B.nestAuthInfo().catch(() => null) : null;
+      const bound = !!(info && !info.anon);
+      if (bound) store.set("mw_logged_out", "");
+      onboarding("", "", false, { boundLogin: bound });
     };
     try{
       B = makeBackend(cfg);
-      try{ me.uid = await withTimeout(B.init(), 25000); }
-      catch(e){ if(/session_lost/.test(String(e && e.message || e))){ showRecover(); return; } throw e; }
+      try{ me.uid = await withTimeout(B.init(), 12000); }
+      catch(e){ if(/session_lost|boot_timeout/.test(String(e && e.message || e))){ showRecover(); return; } throw e; }
       const code = new URLSearchParams(location.search).get("join");
-      let mem = await withTimeout(B.membership(), 15000);
+      let mem = await withTimeout(B.membership(), 8000).catch(e => { if(/boot_timeout/.test(String(e && e.message || e))) return null; throw e; });
       // Google 登入／綁定回來：綁定成功打招呼；登入找回但這個 Google 沒綁過小窩就講清楚，不要誤建新小窩
       const gBind = store.get("nest_google_bind"), gLogin = store.get("nest_google_login"), gErr = store.get("nest_auth_err"), eLogin = store.get("nest_email_login");
       if(gBind) store.set("nest_google_bind",""); if(gLogin) store.set("nest_google_login",""); if(gErr) store.set("nest_auth_err",""); if(eLogin) store.set("nest_email_login","");
@@ -7417,11 +7409,8 @@ const App = (function(){
         onboarding("", "", false, { boundLogin: bound }); return;
       }
       if(!mem && me.name && !code){
-        // 有暱稱＝以前進過小窩。查不到人先刷新憑證重試，不要馬上當新玩家丟回選貓畫面
-        for(let i=0;i<2 && !mem;i++){ await new Promise(r=>setTimeout(r, 900*(i+1)));
-          if(B.reauth) await B.reauth().catch(()=>{});
-          mem = await B.membership().catch(()=>null); }
-        if(!mem){ showRecover(); return; }
+        // 有暱稱＝以前進過小窩但查不到人：快速自動找回一次，不行直接登入畫面，不多輪重試等候
+        showRecover(); return;
       }
       if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = mem.name; me.cat = mem.cat||me.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
       else { await profPrefill().catch(() => {});

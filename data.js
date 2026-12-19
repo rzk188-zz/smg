@@ -28,7 +28,7 @@
     // 檔案上傳 90 秒，逾時丟錯讓上層重試／顯示錯誤，不無限等。
     const timedFetch = (url, opts) => {
       opts = opts || {};
-      const ms = /\/storage\/v1\//.test(String(url)) ? 90000 : 15000;
+      const ms = /\/storage\/v1\//.test(String(url)) ? 90000 : /\/auth\/v1\//.test(String(url)) ? 10000 : 15000;   // 登入請求逾時短一點，開機快速進登入畫面
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), ms);
       const sig = opts.signal;
@@ -83,7 +83,7 @@
       } catch (e) {}
       if (!session) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
       if (session) saveRt(session);
-      else if (known && !LS.get("mw_logged_out")) session = await recoverSession(5);
+      else if (known && !LS.get("mw_logged_out")) session = await recoverSession(2)   // 開機快速進登入：救憑證只試兩輪，不要久等;
       if (!session) {
         // 主動登出過：不要自動找回／不要丟 session_lost，給一個新的匿名身分回入口選登入方式
         if (known && !LS.get("mw_logged_out")) throw new Error("session_lost");
