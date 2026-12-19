@@ -1277,6 +1277,68 @@ const App = (function(){
 
   ];
 
+
+  // ===== 玩家檔案（B：服飾＋貓＋名字＋徽章跟著帳號走，不跟著小窩走）=====
+  // 存後端 player_profiles（update_212），key 是登入帳號 uid：有綁信箱／Google，
+  // 離開小窩、進別的小窩、換手機登入同帳號，服飾擁有／貓／暱稱／徽章選擇都還在。
+  // 家具與貓幣錢包維持小窩共用，不進玩家檔案。SQL 還沒跑時全部靜默失敗、維持舊行為。
+  const PROF = { ok:false, loaded:false, name:"", cat:"", badge:null, outfits:[] };
+  const PROF_CAT2ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white" };
+  async function profLoad(){
+    if(PROF.loaded) return PROF;
+    try{ const r = await B.rpc("profile_me");
+      PROF.ok = true; PROF.loaded = true;
+      if(r){ PROF.name = r.name || ""; PROF.cat = r.cat || ""; PROF.badge = r.badge || null;
+        PROF.outfits = Array.isArray(r.outfits) ? r.outfits.filter(x => typeof x === "string") : []; }
+    }catch(e){ PROF.ok = false; }
+    return PROF;
+  }
+  async function profSave(patch){
+    patch = patch || {};
+    if(patch.name) PROF.name = patch.name;
+    if(patch.cat) PROF.cat = patch.cat;
+    if(patch.badge) PROF.badge = patch.badge;
+    if(Array.isArray(patch.outfits)) PROF.outfits = [...new Set([...PROF.outfits, ...patch.outfits])];
+    if(!B || !B.rpc) return;
+    try{ const r = await B.rpc("profile_save", { p_name:PROF.name || null, p_cat:PROF.cat || null,
+        p_badge:PROF.badge || null, p_outfits:PROF.outfits });
+      PROF.ok = true; PROF.loaded = true;
+      if(r && Array.isArray(r.outfits)) PROF.outfits = r.outfits;
+    }catch(e){ /* update_212 還沒跑：先不擋遊玩，跑完 SQL 後下次進小窩自動同步 */ }
+  }
+  // 進小窩後：玩家檔案的服飾／徽章帶進這個小窩（不收錢），再把目前狀態寫回玩家檔案（舊紀錄遷移）
+  let profSynced = false;
+  async function profSyncNest(){
+    if(profSynced) return; profSynced = true;
+    await profLoad();
+    try{
+      if(PROF.outfits.includes("glasses") && !pochiOwned("glasses")){
+        await update("pet", st => { st = st || {}; st.owned = st.owned || [];
+          if(st.owned.includes(pochiOwnId("glasses"))) return undefined;
+          st.owned.push(pochiOwnId("glasses")); return st; }).catch(() => null);
+      }
+      if(PROF.badge && badgeChoice(me.uid) !== PROF.badge){
+        moodSt = moodSt || {}; moodSt.badges = moodSt.badges || {}; moodSt.badges[me.uid] = PROF.badge;
+        store.set("mw_sp_badge", PROF.badge === "none" ? "0" : "1");
+        await update("mood", st => { st = st || {}; st.badges = st.badges || {};
+          if(st.badges[me.uid] === PROF.badge) return undefined;
+          st.badges[me.uid] = PROF.badge; return st; }).catch(() => null);
+        lastHdr = ""; renderHeader();
+      }
+    }catch(e){}
+    const outfits = [];
+    if(pochiOwned("glasses") || outfitOf(me.uid)) outfits.push("glasses");
+    const ch = badgeChoice(me.uid);
+    await profSave({ name: me.name || PROF.name, cat: pochiMyColor(),
+      badge: ch || PROF.badge || undefined, outfits });
+  }
+  // 還沒進小窩（離開後／換手機登入回來）：用玩家檔案預填暱稱與貓，不用重選
+  async function profPrefill(){
+    await profLoad();
+    if(PROF.name && !me.name) me.name = PROF.name;
+    if(PROF.cat && PROF_CAT2ID[PROF.cat]){ me.cat = PROF_CAT2ID[PROF.cat]; store.set("pochi_color", PROF.cat); }
+  }
+
   // 家具／服飾改貓幣買（B 中等版）：小件30／中件60／大件100／特大150，眼鏡100；買一次永久擁有
   // 家具雙人共用（pet.owned 的 pochi_<id>）；服飾各買各的（pochi_glasses_<uid>，只算買的人擁有）
   // 扣款與解鎖同一筆 CAS，不會重複扣；貓幣錢包本身仍是小窩共用
@@ -1288,20 +1350,22 @@ const App = (function(){
   const petCoins = () => Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
   function pochiOwned(id, uid){
     if(ctx.testAll && ctx.testAll()) return true;
+    if(id === "glasses" && (!uid || uid === me.uid) && PROF.outfits.includes("glasses")) return true;   // 玩家檔案裡有＝這個帳號買過，進哪個小窩都算擁有
     const o = (stateCache.pet && stateCache.pet.state && stateCache.pet.state.owned) || [];
     return o.includes(pochiOwnId(id, uid));
   }
   async function pochiBuy(id, name, price){
     if(pochiOwned(id)) return true;
     if(petCoins() < price){ SFX.tap(); toast(`還差 ${price - petCoins()} 個貓幣～玩遊戲賺貓幣吧！`); return false; }
-    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，${id === "glasses" ? "只有你自己能戴，對方要另外買。" : "兩個人共用。"}\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
+    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，${id === "glasses" ? "只有你自己能戴，對方要另外買；綁定帳號後離開小窩也還在。" : "兩個人共用。"}\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
     let bought = false;
     const ns = await update("pet", st => { bought = false; st = st || {}; st.owned = st.owned || [];
       if(st.owned.includes(pochiOwnId(id))){ bought = true; return undefined; }
       if((st.coins || 0) < price) return undefined;
       st.coins -= price; st.owned.push(pochiOwnId(id)); bought = true;
       st.log = (st.log || []).concat([{ by:me.name, a:"buy", t:name, at:Date.now() }]).slice(-24); return st; }).catch(() => null);
-    if(bought){ if(SFX.level) SFX.level(); burst(); toast(`買了「${name}」！`); return true; }
+    if(bought){ if(id === "glasses") profSave({ outfits:["glasses"] });
+      if(SFX.level) SFX.level(); burst(); toast(`買了「${name}」！`); return true; }
     toast("貓幣不夠或同步失敗，請再試一次"); return false;
   }
   let pochiGrantDone = false, pochiGranting = false;
@@ -4703,7 +4767,7 @@ const App = (function(){
     for(let i = 0; i < 600; i++){ if(route === "home" && !document.querySelector(".careModal, .pcGift, .lockOv") && !document.hidden) break; await new Promise(r => setTimeout(r, 1000)); }
     if(route === "home") pcGiftOpen(false);
   }
-  async function wearCat(c){ me.cat = c; store.set("mw_cat", c); try{ await B.updateMe({ cat: c }); }catch(e){} B.track({ name: me.name, cat: c }); lastHdr = ""; renderHeader(); }
+  async function wearCat(c){ me.cat = c; store.set("mw_cat", c); try{ await B.updateMe({ cat: c }); }catch(e){} profSave({ cat: pochiColor(c) }); B.track({ name: me.name, cat: c }); lastHdr = ""; renderHeader(); }
   function giftHtml(n){
     if(!n.gift) return "";
     const live = Date.now() < (GIFT_END[n.gift]||0) || GIFT.has.has(n.gift);
@@ -6390,6 +6454,7 @@ const App = (function(){
         lastHdr=""; lastFamTop=""; renderHeader(); drawOutfit();
         try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next;
           if(st.hats) delete st.hats[me.uid]; return st; }); }catch(e){}
+        if(id) profSave({ outfits:["glasses"] });
         toast(id ? "戴上「圓框眼鏡」了 👓" : "眼鏡拿下來了"); })); };
     drawOutfit();
     pochiGrantPlaced().then(()=>drawOutfit());
@@ -6405,12 +6470,13 @@ const App = (function(){
         if(id===cur) return; SFX.select(); store.set("mw_sp_badge", id==="none"?"0":"1");
         moodSt=moodSt||{}; moodSt.badges=moodSt.badges||{}; moodSt.badges[me.uid]=id;
         lastHdr=""; lastFamTop=""; renderHeader(); drawBadge();
+        profSave({ badge:id });
         try{ await update("mood", st=>{ st=st||{}; st.badges=st.badges||{}; st.badges[me.uid]=id; return st; }); }catch(e){}
         toast(id==="none"?"名字旁不顯示徽章了":`換上「${b.name}」${b.icon}`); })); };
     drawBadge();
     spLoad().then(()=>{ drawBadge(); });
     drawPk();
-    $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; const cat=NEWCAT_ID[pick]||"orange"; me.name=n; me.cat=cat; store.set("pochi_color",pick); store.set("mw_name",n); store.set("mw_cat",cat); try{ await B.updateMe({name:n,cat}); }catch(e){} B.track({name:n,cat}); lastHdr=""; renderHeader(); toast(`${sprite(cat,"wave")} 已儲存！`); });
+    $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; const cat=NEWCAT_ID[pick]||"orange"; me.name=n; me.cat=cat; store.set("pochi_color",pick); store.set("mw_name",n); store.set("mw_cat",cat); try{ await B.updateMe({name:n,cat}); }catch(e){} profSave({ name:n, cat:pick }); B.track({name:n,cat}); lastHdr=""; renderHeader(); toast(`${sprite(cat,"wave")} 已儲存！`); });
     const b2=$("bPush2"); if(b2) b2.addEventListener("click", ()=>enablePush().then(()=>render()));
     const bst=$("bSelfTest"); if(bst) bst.addEventListener("click", async ()=>{
       SFX.tap(); bst.disabled = true;
@@ -6902,7 +6968,7 @@ const App = (function(){
     const drawPk=()=>{ $("pv").innerHTML=sprite(pick,"wave"); $("pk").innerHTML=COLORS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}">${sprite(c,"normal")}</button>`).join(""); $("pk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();})); };
     drawPk();
     const getName=()=>{ const n=$("nm").value.trim().slice(0,10); if(!n){ $("err").textContent="先取個暱稱吧～"; $("nm").focus(); return null; } return n; };
-    const save=(n)=>{ me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); };
+    const save=(n)=>{ me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); store.set("pochi_color",pochiColor(pick)); };
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
         const pick = ()=>{ pendingMode=b.dataset.m; mp.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); SFX.select(); const bc2=$("bCreate"); if(bc2) bc2.textContent = pendingMode==="solo" ? "建立我的小窩" : "建立我們的小窩"; };
         if(b.dataset.m!=="solo" || pendingMode==="solo") return pick();
@@ -7033,6 +7099,7 @@ const App = (function(){
       if(rc){ try{ localStorage.setItem("mw_ptJoin", rc.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)); }catch(e){}
         try{ const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u.pathname + u.search + "#party"); }catch(e){}
         location.hash = "party"; } }
+    profSyncNest().catch(() => {});   // 玩家檔案：服飾／徽章帶進來、目前狀態寫回去（不擋畫面）
     document.body.classList.remove("booting"); $("top").classList.remove("hidden"); $("nav").classList.remove("hidden"); // 資料載完了，這時才顯示上方框＋導覽
     render();
     dcOAuthBack(); dcSyncSoon();
@@ -7157,6 +7224,7 @@ const App = (function(){
       if(gBind) store.set("nest_google_bind",""); if(gLogin) store.set("nest_google_login",""); if(gErr) store.set("nest_auth_err","");
       if(mem && gBind && !gErr) setTimeout(()=>toast("Google 綁定好了！換手機用 Google 登入就能找回這個小窩 🎉", 6000), 1200);
       if(!mem && (gLogin || gBind || gErr) && !code){
+        await profPrefill().catch(() => {});
         onboarding("", gErr ? "Google 登入沒成功："+gErr
           : "這個 Google 還沒綁過任何小窩。先用邀請碼或信箱回到原本的小窩，再到「設定 → 換手機」綁定 Google 喔。", true);
         return;
@@ -7173,7 +7241,7 @@ const App = (function(){
         if(!mem){ showRecover(); return; }
       }
       if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = mem.name; me.cat = mem.cat||me.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
-      else onboarding(code||"");
+      else { await profPrefill().catch(() => {}); onboarding(code||""); }
     }catch(e){
       console.error(e); document.body.classList.remove("booting");
       $("view").innerHTML = `<div class="box form"><div class="preview">${sprite("orange","surprised")}</div><h2>連不上小窩</h2><div class="err">${esc(e.message||e)}</div><button class="btn" data-reload="1">再試一次</button>${miniCard()}</div>`; const rl = $("view").querySelector("[data-reload]"); if(rl) rl.addEventListener("click", ()=>location.reload());
