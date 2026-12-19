@@ -1437,8 +1437,7 @@ const App = (function(){
     const beds = pochiBeds(), myBed = pochiMyBed(), allBeds = [myBed].concat(beds), roomCfg = pochiRoomCfg(); // 全部成員（含自己）的床＋貓；在線活動、離線睡自己床
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
-        <span class="pochiAva pcat-${myColor}"><span class="pochiAvaSpr"></span></span>
-        <div class="pochiLv"><div class="pochiLvPill"><span class="pochiLvCat">🐱</span> Lv. ${L.n}</div>
+        <div class="pochiLv"><div class="pochiWing">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</div>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
         <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
