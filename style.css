@@ -7984,6 +7984,14 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .pochiCard:active{transform:translateY(3px);box-shadow:0 1px 0 #6b4232}
 .pochiCard span{font-size:30px}.pochiCard b{font-size:16px}.pochiCard small{opacity:.75;font-size:12px}
 .pochiNote{text-align:center;opacity:.8;font-size:13px;margin:14px 6px 2px}
+body.pochiOn #top{display:none}
+body.pochiOn #app{gap:0}
+.pochi{max-width:560px;padding-top:2px}
+.pochiTop{padding:4px 2px 8px;align-items:flex-end}
+.pochiWing{display:flex;justify-content:center;padding:2px 0}
+.pochiWing>.ttlW{zoom:1.05}
+.pochiRoom{height:calc(100dvh - 225px);min-height:440px;max-height:720px}
+@media(max-height:700px){.pochiRoom{height:calc(100dvh - 205px);min-height:380px}}
 body.pochiOn #nav{background:#fff3e4;border-top:3px solid #6b4232}
 body.pochiOn #nav button{color:#8a5a44}
 body.pochiOn #nav button.on{color:#e85a7e}
