@@ -49,7 +49,7 @@ self.addEventListener("push", e => {
  try { await self.registration.showNotification(title, {
  body,
  icon: `icons/n/${love ? "love" : (ICON[kind] ? kind : "text")}.png`,
- badge: "icons/badge-96.png?v=logoD1219",
+ badge: "icons/logo.svg?v=logoD1219",
  tag: d.tag || "meow",
  renotify: true,
  timestamp: Date.now(),
