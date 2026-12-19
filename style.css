@@ -8377,3 +8377,10 @@ body.compact #top .famTop .pochiPaidCat{--pcw:56px}
 .pochiRoom.zoomed{touch-action:none;cursor:grab}
 .pochiZoomReset{position:absolute;left:10px;top:10px;z-index:6;border:3px solid #6b4232;border-radius:999px;background:#fff8ec;color:#5b3a2e;font-weight:800;font-size:12px;padding:4px 12px;cursor:pointer;box-shadow:0 3px 0 #6b4232}
 .pochiZoomReset[hidden]{display:none}
+
+/* 載入畫面只留一隻新貓＋載入字：上下框/成員列/導覽全藏，貓在螢幕正中間 */
+body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
+.bootScreen{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;text-align:center}
+.bootScreen .preview.bootCat{background:none;border:none;box-shadow:none;padding:0;margin:0}
+.bootText{position:absolute;left:0;right:0;top:calc(50% + 80px);font-size:17px;font-weight:800;color:var(--ink,#5b3a2e)}
+.bootScreen #bootWait{position:absolute;left:50%;transform:translateX(-50%);top:calc(50% + 116px);width:min(92vw,420px);max-height:38dvh;overflow:auto}
