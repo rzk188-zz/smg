@@ -6768,7 +6768,7 @@ const App = (function(){
         hs.textContent = !sub ? "沒有訂閱（這個瀏覽器收不到通知）" : /fcm\.googleapis/.test(sub.endpoint) ? "Google（Chrome 系）" : /push\.apple/.test(sub.endpoint) ? "Apple" : /mozilla/.test(sub.endpoint) ? "Firefox" : new URL(sub.endpoint).host; }catch(e){ hs.textContent = "查不到"; } })();
       btn.addEventListener("click", async e => { e.stopPropagation();
         try{ const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("背景程式（Service Worker）沒有在跑，請重新整理再試")), 4000))]);
-          await reg.showNotification("喵喵小窩 本機測試", { body:"看得到這則，代表手機可以顯示喵喵小窩的通知", tag:"meow-localtest", icon:"icons/n/text.png", badge:"icons/logo.svg?v=logoE1220", vibrate:[60,40,60], renotify:true });
+          await reg.showNotification("喵喵小窩 本機測試", { body:"看得到這則，代表手機可以顯示喵喵小窩的通知", tag:"meow-localtest", icon:"icons/n/text.png", badge:"icons/logo.svg?v=logo2cat1220", vibrate:[60,40,60], renotify:true });
           out.textContent = "已經叫手機顯示了：有跳出來嗎？（沒有的話，是手機或瀏覽器把它藏起來了）";
         }catch(err){ out.textContent = "顯示失敗：" + (err && err.message || err); } });
       speedTestUI(box);

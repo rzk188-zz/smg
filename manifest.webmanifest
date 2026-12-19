@@ -11,13 +11,13 @@
   "lang": "zh-Hant",
   "icons": [
     {
-      "src": "icons/logo.svg?v=logoE1220",
+      "src": "icons/logo.svg?v=logo2cat1220",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "icons/logo-maskable.svg?v=logoE1220",
+      "src": "icons/logo-maskable.svg?v=logo2cat1220",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
