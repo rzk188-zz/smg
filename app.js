@@ -1168,37 +1168,49 @@ const App = (function(){
       <ellipse cx="78" cy="112" rx="10" ry="5" fill="${pal.W}" stroke="${pal.O}" stroke-width="3"/>
     </svg>`;
   }
+  function pochiColor(catId){
+    if(catId === "orange") return "orange";
+    if(catId === "black") return "black";
+    if(catId === "gray" || catId === "blue") return "grey";
+    if(catId === "white" || catId === "pink" || catId === "pj") return "white";
+    if(catId === "calico" || catId === "cow") return "greywhite";
+    return "brown";
+  }
   function viewPochi(v){
     const p = partner();
     const hearts = (stateCache.moqi && stateCache.moqi.state && stateCache.moqi.state.hearts) || 0;
     const L = lvInfo(hearts), frac = L.next > L.cur ? Math.max(0, Math.min(1, (hearts - L.cur) / (L.next - L.cur))) : 1;
     const coins = Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
     const myName = me.name || "我", pName = p ? (p.name || "ta") : "";
+    const PCOLORS = [["brown","棕"],["black","黑"],["grey","灰"],["greywhite","灰白"],["orange","橘"],["white","白"]];
+    const savedColor = store.get("pochi_color");
+    const myColor = PCOLORS.some(c => c[0] === savedColor) ? savedColor : pochiColor(me.cat);
+    const pColor = pochiColor(p && p.cat);
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
-        <span class="pochiAva"><span class="pochiAvaSpr"></span></span>
+        <span class="pochiAva pcat-${myColor}"><span class="pochiAvaSpr"></span></span>
         <div class="pochiLv"><div class="pochiLvPill"><span class="pochiLvCat">🐱</span> Lv. ${L.n}</div>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
         <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
       <div class="pochiRoom">
-        <div class="pochiSpr pochiWinSpr"></div>
-        <div class="pochiSpr pochiPicSpr"></div>
-        <div class="pochiSpr pochiPicPlantSpr"></div>
-        <div class="pochiSpr pochiScratcher"></div>
+        <div class="pochiRoomBg"></div>
+        <div class="pochiSpr pochiHomeSpr"></div>
+        <div class="pochiSpr pochiPlaySpr"></div>
         <div class="pochiHeart h1">💗</div><div class="pochiHeart h2">💗</div>
-        ${p ? `<div class="pochiBedSpr"><div class="pochiSpr pochiBedImg"></div><span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep"><div class="pochiSleepAnim"></div></div><span class="pochiName">${esc(pName)}</span></div>` : ""}
-        <div class="pochiRug"></div>
-        <div class="pochiCatWrap main"><div class="pochiIdleAnim"></div><span class="pochiName">${esc(myName)}</span></div>
-        <div class="pochiSpr pochiBowlSpr"></div><div class="pochiSpr pochiPlantSpr"></div><div class="pochiSpr pochiBallSpr"></div>
+        ${p ? `<div class="pochiBedSpr"><div class="pochiBedImg"></div><span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pColor}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div><span class="pochiName">${esc(pName)}</span></div>` : ""}
+        <div class="pochiCatWrap main pcat-${myColor}"><div class="pochiPaidCat" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)}</span></div>
+        <div class="pochiSpr pochiBowlSpr"></div><div class="pochiSpr pochiFishSpr"></div><div class="pochiSpr pochiMouseSpr"></div><div class="pochiSpr pochiBallSpr"></div><div class="pochiSpr pochiCarrierSpr"></div>
       </div>
+      <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
+      <p class="pochiHint">點主貓換動作：待機 → 開心 → 跳舞 → 躲紙箱 → 興奮</p>
       <div class="pochiCards">
         <button class="pochiCard" id="pochiGames"><span>🎮</span><b>來玩遊戲</b><small>全部遊戲都在這</small></button>
         ${isSolo() ? `<button class="pochiCard" id="pochiPet"><span>🐾</span><b>我的貓</b><small>照顧牠一下</small></button>`
                    : `<button class="pochiCard" id="pochiChat"><span>💬</span><b>聊天</b><small>跟 ${esc(pName || "ta")} 說說話</small></button>`}
         <button class="pochiCard" id="pochiBack"><span>🏠</span><b>回原版主頁</b><small>試用版隨時可切回</small></button>
       </div>
-      <p class="pochiNote">🧪 這是試用版新主頁，原版主頁還在，點上面「回原版主頁」就切回去。</p>
+      <p class="pochiNote">🧪 試用版新主頁（付費版素材），原版主頁還在，點上面「回原版主頁」就切回去。</p>
     </div>`;
     const on = (id, fn) => { const el = $(id); if(el) el.addEventListener("click", () => { SFX.tap(); fn(); }); };
     on("pochiGames", () => go("games"));
@@ -1206,7 +1218,10 @@ const App = (function(){
     on("pochiPet", () => go("game-pet"));
     on("pochiBack", () => go("nest"));
     on("pochiCoinGo", () => go("games"));
-    v.querySelectorAll(".pochiCatWrap").forEach(c => c.addEventListener("click", () => { SFX.meow && SFX.meow(); c.classList.remove("boing"); void c.offsetWidth; c.classList.add("boing"); }));
+    const PANIMS = ["idle","happy","dance","box","excited"]; let pAnimI = 0;
+    v.querySelectorAll(".pochiCatWrap").forEach(c => c.addEventListener("click", () => { SFX.meow && SFX.meow(); c.classList.remove("boing"); void c.offsetWidth; c.classList.add("boing");
+      if(c.classList.contains("main")){ pAnimI = (pAnimI + 1) % PANIMS.length; const mc = $("pochiMainCat"); if(mc) mc.dataset.anim = PANIMS[pAnimI]; } }));
+    v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
   }
 
   function viewHome(v, force, section){
