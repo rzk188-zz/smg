@@ -6608,10 +6608,10 @@ const App = (function(){
     $("bNews").addEventListener("click", ()=>{ SFX.tap(); showNews(true); });
     collapseSettings(v); // 同步折疊：setTimeout 會讓展開版先被畫出來再跳成折疊版（閃一下）
     { const vp=$("vPick"); if(vp) vp.querySelectorAll("[data-vs]").forEach(b=>b.addEventListener("click", ()=>{ const on=b.dataset.vs==="1"; if(on===viewSoloOn()) return; viewSolo=on; store.set("mw_viewSolo", on?"1":"0"); SFX.select(); setOpen.add("單人／多人切換"); render(); toast(on ? "切到單人畫面了，這支手機現在跟單人模式一樣" : "切回多人畫面了"); setTimeout(()=>{ const h=document.querySelector('.setHd[data-t="單人／多人切換"]'); if(h) h.scrollIntoView({block:"start"}); }, 90); })); }
-    $("mSet").querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", async ()=>{ const m=b.dataset.m; if(m===roomMode) return;
+    { const ms=$("mSet"); if(ms) ms.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", async ()=>{ const m=b.dataset.m; if(m===roomMode) return;
       if(roomMode==="family" && members.length > 2){ SFX.miss(); toast(`家裡有 ${members.length} 個人，其他模式最多 2 個人，所以不能換喔`); return; }
       SFX.select();
-      await update("room", st=>Object.assign(st||{}, { mode:m })); roomMode = m; $("mSet").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); toast(`換成${MODES[m].name}了`); }));
+      await update("room", st=>Object.assign(st||{}, { mode:m })); roomMode = m; ms.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); toast(`換成${MODES[m].name}了`); })); }
     $("wBook") && $("wBook").addEventListener("click", ()=>{ SFX.tap(); lvBook(); });
     $("wPick") && $("wPick").querySelectorAll("[data-w]").forEach(b=>b.addEventListener("click", async ()=>{ const w = b.dataset.w; if(w===roomWing) return; SFX.select();
       roomWing = w; $("wPick").querySelectorAll("[data-w]").forEach(x=>x.classList.toggle("on", x===b)); lastHdr = ""; renderHeader();
