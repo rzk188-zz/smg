@@ -6997,7 +6997,7 @@ const App = (function(){
       const form=v.querySelector(".form");
       const stepTag=document.createElement("div"); stepTag.className="k"; stepTag.style.cssText="text-align:center;font-weight:700";
       form.insertBefore(stepTag, form.firstChild);
-      let knownBox=null;
+      let knownBox=null, restoreCreate=null;
       if(store.get("mw_logged_out") && !prefCode){
         const known = knownNests();
         if(known.length){
@@ -7029,7 +7029,7 @@ const App = (function(){
             let list=[]; try{ list=JSON.parse(store.get("mw_known_nests")||"[]"); }catch(e){}
             store.set("mw_known_nests", JSON.stringify((Array.isArray(list)?list:[]).filter(x=>x && x.code!==n.code)));
             btn.closest("div").remove();
-            if(!kb.querySelector("[data-known]")) kb.remove();
+            if(!kb.querySelector("[data-known]")){ kb.remove(); knownBox=null; if(restoreCreate) restoreCreate(); }
           }));
         }
       }
@@ -7081,7 +7081,12 @@ const App = (function(){
         save(n); profSave({ name:n, cat:pochiColor(pick) });   // 先存進玩家檔案，之後離開小窩也還在
         $("err").textContent=""; SFX.select(); setStep(2); });
       backBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(1); $("nm").focus(); });
-      setStep(1);   // 登出後也回一開始的第 1 步選貓頁（已有小窩卡片在最上面、登入按鈕也在這步）
+      setStep(1);   // 登出後也回一開始的第 1 步選貓頁
+      // 有小窩只顯示卡片（點了進去、✕ 移除後才出現建立）；沒小窩才顯示建立流程
+      if(knownBox){
+        [...form.children].forEach(el=>{ if(el!==knownBox && el.id!=="err") el.classList.add("hidden"); });
+        restoreCreate=()=>{ [...form.children].forEach(el=>el.classList.remove("hidden")); setStep(1); };
+      }
     }
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
         const pick = ()=>{ pendingMode=b.dataset.m; mp.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); SFX.select(); const bc2=$("bCreate"); if(bc2) bc2.textContent = pendingMode==="solo" ? "建立我的小窩" : "建立我們的小窩"; };
