@@ -8342,3 +8342,9 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiDecorSel .pochiSwatch.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
 .pochiBedColor{border:3px solid #d9b48c}
 .pochiBedColor.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
+
+/* v1207 新主頁簽到圖改 Pochi 貓（各自貓色；原主頁不變） */
+.pochiOrig .ckC.ckPochi{width:56px;height:56px;flex:0 0 56px}
+.pochiOrig .ckPochi .pochiPaidCat{--pcw:56px;width:56px;height:56px;display:block;margin:0}
+.pochiOrig .ckPochi .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.pochiOrig .ckPochi .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
