@@ -678,7 +678,6 @@
     };
     B.lsGoogleLogin = async () => {
       if (!lsSeparate) throw new Error("ls_not_separate");
-      if ((await B.lsGoogleEnabled()) === false) throw new Error("google_not_enabled");
       const { error } = await gsb.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname + "?lsgoogle=1" } });
       if (error) throw error;
@@ -721,14 +720,12 @@
     B.nestGoogleEnabled = async () =>
       googleEnabled(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
     B.nestGoogleLogin = async () => {
-      if ((await B.nestGoogleEnabled()) === false) throw new Error("google_not_enabled");
       LS.set("nest_google_login", "1");
       const { error } = await sb.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname } });
       if (error) { LS.set("nest_google_login", ""); throw error; }
     };
     B.nestBindGoogle = async () => {
-      if ((await B.nestGoogleEnabled()) === false) throw new Error("google_not_enabled");
       LS.set("nest_google_bind", "1");
       const { error } = await sb.auth.linkIdentity({ provider: "google",
         options: { redirectTo: location.origin + location.pathname } });
