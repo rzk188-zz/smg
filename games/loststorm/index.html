@@ -1044,22 +1044,26 @@
             var an=g.userData.anim;
             if(!an)an=g.userData.anim={phase:Math.random()*6.28,last:now,
               move:0,castT:9,wasBusy:false};
-            var dt=Math.min(0.05,Math.max(0,now-an.last)); an.last=now;
+            var dt=Math.min(0.1,Math.max(0,now-an.last)); an.last=now;
             var busy=!!(state&&state.busy);
             if(busy&&!an.wasBusy)an.castT=0;
             an.wasBusy=busy; an.castT+=dt;
             var mv=(state&&state.motion==='stride')?1:0;
             an.move+=(mv-an.move)*Math.min(1,dt*4);
-            var freq=1.75+(7.0-1.75)*an.move;
+            // 幅度加大（2026-12-19 手機實機回報看不出變更）：舊 idle
+            // 翼根 ±4°、騎乘再減半，手機小畫面等於靜止。改 idle 翼根
+            // ±8°/翼尖 ±13°、move 翼根 ±24°/翼尖 ±32°，騎乘只收
+            // 0.8 倍不折疊，兩翼保持展開看得到拍動。
+            var freq=2.2+(8.5-2.2)*an.move;
             an.phase+=freq*dt;
             var castE=an.castT<1.0?
               Math.pow(Math.sin(Math.min(1,an.castT)*Math.PI),0.7):0;
-            var base=0.10+(-0.04-0.10)*an.move-0.34*castE;
-            var rootAmp=0.07+(0.28-0.07)*an.move;
-            var tipAmp=(0.12+(0.38-0.12)*an.move)*(def.tip||0.8);
+            var base=0.06+(-0.10-0.06)*an.move-0.40*castE;
+            var rootAmp=0.14+(0.42-0.14)*an.move;
+            var tipAmp=(0.22+(0.55-0.22)*an.move)*(def.tip||0.8);
             var sweep=0.04+(0.10-0.04)*an.move+0.10*castE;
-            if(rig.__lsMounted){ rootAmp*=0.45; tipAmp*=0.45;
-              base+=0.14; sweep+=0.10; }
+            if(rig.__lsMounted){ rootAmp*=0.8; tipAmp*=0.8;
+              base+=0.02; sweep+=0.06; }
             var root=base+Math.sin(an.phase)*rootAmp*(1-0.6*castE);
             if(g.userData.left)g.userData.left.rotation.z=root;
             if(g.userData.right)g.userData.right.rotation.z=-root;
@@ -1280,16 +1284,16 @@
       var RIDE_POSE={
         wolf:{spread:24,thighDown:16,calfBack:-10,leanIdle:30,leanMove:42,
           armIdle:72,armMove:82,elbowIdle:-70,elbowMove:-80,armOut:4,
-          lift:0.69,seatZ:0.28,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
+          lift:0.69,seatZ:-0.78,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
         panther:{spread:30,thighDown:16,calfBack:-10,leanIdle:32,leanMove:44,
           armIdle:74,armMove:84,elbowIdle:-72,elbowMove:-82,armOut:5,
-          lift:1.00,seatZ:0.33,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
+          lift:1.00,seatZ:-0.73,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
         horse:{spread:34,thighDown:18,calfBack:-12,leanIdle:32,leanMove:44,
           armIdle:76,armMove:86,elbowIdle:-74,elbowMove:-82,armOut:4,
-          lift:1.28,seatZ:0.38,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
+          lift:1.28,seatZ:-0.68,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
         lion:{spread:46,thighDown:18,calfBack:-12,leanIdle:28,leanMove:38,
           armIdle:82,armMove:92,elbowIdle:-72,elbowMove:-84,armOut:0,
-          lift:1.21,seatZ:-0.07,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
+          lift:1.21,seatZ:-1.13,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
       function rideOffset(rig,bone,ax,ay,az,deg){
         var b=rig.__lsRideBones&&rig.__lsRideBones[bone];
         if(!b||!b.parent||!deg)return;
@@ -1306,6 +1310,10 @@
       function ridePoseSync(rig,kind,moving,phase){
         if(!kind||!rig.model)return;
         var p=RIDE_POSE[kind]; if(!p)return;
+        if(rig.__lsRideBones&&rig.__lsRideBones.pelvis){
+          var _n=rig.__lsRideBones.pelvis,_ok=false;
+          while(_n){ if(_n===rig.model){_ok=true;break;} _n=_n.parent; }
+          if(!_ok){ rig.__lsRideBones=null; rig.__lsRideBase=null; } }
         if(!rig.__lsRideBones){ rig.__lsRideBones={};
           ['pelvis','spine_02','spine_03','neck_01',
            'thigh_l','calf_l','foot_l','upperarm_l','lowerarm_l',
@@ -1313,6 +1321,44 @@
           .forEach(function(n){
             rig.__lsRideBones[n]=rig.model.getObjectByName(n)||null; });
         }
+        // 翻轉真因（2026-12-19 手機實機＋離線重現）：sit clip 軌道只有
+        // pelvis.position、沒有 pelvis.quaternion，其餘骨骼都有
+        // quaternion 軌道 mixer 每幀覆寫，唯獨 pelvis 的前傾 offset
+        // 每幀 premultiply 累積一路轉滿 360°（量測 pelvisUpY 在
+        // -0.97~+1 間翻轉、人物翻到馬脖子前）。改 pelvis 每幀先還原
+        // 首次捕捉的基準 quaternion 再疊 offset，其餘骨骼不動。
+        // 全部騎乘骨骼每幀還原 sit clip 基準再疊 offset：pelvis 無
+        // quaternion 軌道會累積翻轉，腿部又被 gait/IK 帶翹（量測 foot
+        // y2.5 高於 pelvis 1.95），還原基準一次擋掉兩者。
+        if(!rig.__lsRideBase){
+          rig.__lsRideBase={};
+          var _tracks=(window.__lsSitClip&&window.__lsSitClip.tracks)||[];
+          Object.keys(rig.__lsRideBones).forEach(function(n){
+            var b=rig.__lsRideBones[n]; if(!b)return;
+            var base=null;
+            for(var ti=0;ti<_tracks.length;ti++){
+              var tr=_tracks[ti];
+              if(tr.name===n+'.quaternion'&&tr.values&&tr.values.length>=4){
+                base=b.quaternion.clone().set(
+                  tr.values[0],tr.values[1],tr.values[2],tr.values[3]);
+                break; } }
+            rig.__lsRideBase[n]=base||b.quaternion.clone();
+          });
+        }
+        Object.keys(rig.__lsRideBones).forEach(function(n){
+          var b=rig.__lsRideBones[n],base=rig.__lsRideBase[n];
+          if(b&&base)b.quaternion.copy(base);
+        });
+        // root 骨骼 bind 是 -90° X（Z-up 骨架轉 Y-up），sit clip 沒有
+        // root 軌道，整個人被 pitch 前倒 90°（量測頭 z-0.86 同高、膝
+        // y2.41 腿翹起）。騎乘時 root 歸 identity 讓坐姿直立，下馬還原。
+        var _rb=rig.model.getObjectByName('root');
+        if(_rb){
+          if(!rig.__lsRideRootBind)rig.__lsRideRootBind=_rb.quaternion.clone();
+          _rb.quaternion.identity();
+        }
+        // X 軸符號實機校正：遊戲 rig 面朝 -Z，正 X 是後仰（量測人物
+        // 後仰 60°、腿翹起），前傾/抓脖/踩鐙取負號才朝坐騎頭方向。
         var amp=moving?1:0;
         var lean=p.leanIdle+(p.leanMove-p.leanIdle)*amp+
           Math.sin(phase*2+0.7)*3.2*amp;
@@ -1320,18 +1366,18 @@
           Math.sin(phase*2)*2.0*amp;
         var elbow=p.elbowIdle+(p.elbowMove-p.elbowIdle)*amp-
           Math.sin(phase*2)*2.0*amp;
-        rideOffset(rig,'pelvis',1,0,0,lean*0.30);
-        rideOffset(rig,'spine_02',1,0,0,lean*0.35);
-        rideOffset(rig,'spine_03',1,0,0,lean*0.35);
-        rideOffset(rig,'neck_01',1,0,0,-lean*0.62);
+        rideOffset(rig,'pelvis',1,0,0,-lean*0.30);
+        rideOffset(rig,'spine_02',1,0,0,-lean*0.35);
+        rideOffset(rig,'spine_03',1,0,0,-lean*0.35);
+        rideOffset(rig,'neck_01',1,0,0,lean*0.62);
         [['l',1],['r',-1]].forEach(function(s){
           rideOffset(rig,'thigh_'+s[0],0,1,0,s[1]*p.spread);
           rideOffset(rig,'thigh_'+s[0],1,0,0,p.thighDown);
           rideOffset(rig,'calf_'+s[0],1,0,0,p.calfBack);
           rideOffset(rig,'foot_'+s[0],1,0,0,-9);
-          rideOffset(rig,'upperarm_'+s[0],1,0,0,-arm);
+          rideOffset(rig,'upperarm_'+s[0],1,0,0,arm);
           rideOffset(rig,'upperarm_'+s[0],0,0,1,-s[1]*p.armOut);
-          rideOffset(rig,'lowerarm_'+s[0],1,0,0,-elbow);
+          rideOffset(rig,'lowerarm_'+s[0],1,0,0,elbow);
         });
       }
       window.__lsMountSync=function(rig,state,dt){
@@ -1388,17 +1434,14 @@
               var wantSit=!!kind&&!state.busy&&!(state.knockTime>0)&&
                 state.motion!=='knocked'&&state.motion!=='dash'&&state.motion!=='lunge';
               if(wantSit){
-                var gaits=(rig.clips&&rig.clips.gaits)||[];
-                for(var gi=0;gi<gaits.length;gi++){
-                  var ga=rig.mixer.clipAction(gaits[gi].clip);
-                  if(ga!==sitAct&&ga.isRunning())ga.stop();
+                // 停全部其他 action（2026-12-19 量測：Walk/Jog 不在
+                // gaits 清單內，Sitting+Walk+Jog 三個 weight=1 混播，
+                // 腿被 gait 帶到 pelvis 上方 y2.55、人物像翻轉）。
+                var _acts=rig.mixer._actions||[];
+                for(var gi=0;gi<_acts.length;gi++){
+                  if(_acts[gi]!==sitAct&&_acts[gi].isRunning())
+                    _acts[gi].stop();
                 }
-                var stanceRun=null;
-                try{ var stc=rig.stance&&rig.stance(); stanceRun=stc&&stc.run; }catch(e){}
-                if(stanceRun){ var sa=rig.mixer.clipAction(stanceRun);
-                  if(sa!==sitAct&&sa.isRunning())sa.stop(); }
-                if(rig.clips&&rig.clips.idle){ var ia=rig.mixer.clipAction(rig.clips.idle);
-                  if(ia!==sitAct&&ia.isRunning())ia.stop(); }
                 sitAct.enabled=true; sitAct.clampWhenFinished=false;
                 sitAct.setLoop(2201,Infinity); sitAct.timeScale=1;
                 sitAct.setEffectiveWeight(1); sitAct.play();
@@ -1437,7 +1480,9 @@
           }else if(!kind&&g){
             if(g.userData.hq)hqRelease(rig.__lsMountKind,g);
             else { g.removeFromParent(); }
-            rig.__lsMountGroup=null; rig.__lsMountKind=null; g=null;
+            rig.__lsMountGroup=null; rig.__lsMountKind=null; g=null; rig.__lsRideBase=null;
+            if(rig.__lsRideRootBind){ var _rb2=rig.model&&rig.model.getObjectByName('root');
+              if(_rb2)_rb2.quaternion.copy(rig.__lsRideRootBind); }
           }
           var lift=0,seatZ=0;
           if(g&&g.userData.hq){
@@ -1507,33 +1552,11 @@
             rig.model.position.x=Math.sin(rph)*0.010*ramp;
             rig.model.rotation.x=Math.sin(rph*2+0.7)*0.055*ramp;
             rig.model.rotation.z=Math.sin(rph)*0.020*ramp;
-            // 騎乘朝向鎖定（2026-12-19 使用者附圖人物自己旋轉）：原作
-            // 瞄準 facing 會轉 pelvis 骨骼，root/坐騎不動、人物在馬上
-            // 轉身（離線實測瞄準反方向 pelvis yaw 偏 root 180°）。
-            // 騎乘中（非出招/擊退/衝刺）量 pelvis 世界 yaw 與 root 的
-            // 偏差，model.rotation.y 反向補償，人物永遠與坐騎同向；
-            // 出招時不鎖（下馬出招規則不變），下馬歸零。遠端同路徑。
-            if(kind&&!state.busy&&!(state.knockTime>0)&&
-              state.motion!=='knocked'&&state.motion!=='dash'&&
-              state.motion!=='lunge'){
-              try{
-                if(!rig.__lsPelvis){ var _pv=null;
-                  rig.model.traverse(function(o){
-                    if(!_pv&&o.isBone&&/pelvis|hips/i.test(o.name))_pv=o; });
-                  rig.__lsPelvis=_pv; }
-                var _pb=rig.__lsPelvis;
-                if(_pb&&_pb.getWorldQuaternion){
-                  if(!rig.__lsPelvisQ)rig.__lsPelvisQ=_pb.quaternion.clone();
-                  var _q=_pb.getWorldQuaternion(rig.__lsPelvisQ);
-                  var _hy=Math.atan2(2*(_q.w*_q.y+_q.x*_q.z),
-                    1-2*(_q.y*_q.y+_q.x*_q.x));
-                  var _dev=_hy-rig.root.rotation.y;
-                  while(_dev>Math.PI)_dev-=Math.PI*2;
-                  while(_dev<-Math.PI)_dev+=Math.PI*2;
-                  rig.model.rotation.y-=_dev;
-                }
-              }catch(e){}
-            }else if(!kind)rig.model.rotation.y=0;
+            // 騎乘朝向鎖定（2026-12-19 再修）：舊版量 pelvis yaw 反向
+            // 補償 model.rotation.y 是回授累積（量測 -180→-360→-720），
+            // 加上骨骼 offset 累積造成人物翻轉。現改 ridePoseSync 每幀
+            // 還原坐姿基準骨骼，model 朝向固定歸零、與 root/坐騎同向。
+            rig.model.rotation.y=0;
             if(kind&&!state.busy&&!(state.knockTime>0)&&
               state.motion!=='knocked'&&state.motion!=='dash'&&
               state.motion!=='lunge')
@@ -2334,7 +2357,9 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("Re(E);let M=")
     .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?10:8):_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
-    .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
+    // 騎乘跳過次要動作（2026-12-19 量測：foot IK/secondary 把腳拉到
+    // pelvis 上方 y2.5、腿翹起像翻轉；sit clip 本身姿勢正確）
+    .join("(e.__lsFar||e.__lsMounted||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
     .join("(e.__lsFar||e.stepWear(n)),p&&m!==null")
   // 傷害統計：命中扣血處 n=被打者、v=原始傷害、y=min(v,n.life) 實際
