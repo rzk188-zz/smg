@@ -1186,7 +1186,7 @@ const App = (function(){
     ["scratch","貓抓柱","pochiDecScratchPost",43,29,48,83],["roundscratch","圓形跳台","pochiDecRoundScratch",68,40,52,87],
     ["table","小桌子","pochiDecTable",82,55,58,58],
     ["foodbag","飼料袋","pochiDecFoodBag",13,85,30,57],
-    ["bowl2","食碗2","pochiDecBowl2",34,90,44,38],["toyfish","玩具魚","pochiDecToyFish",56,72,44,35],
+    ["bowl2","食碗2","pochiDecBowl2",34,90,44,38],
     ["ball","毛線球","pochiBallSpr",85,68,32,32]
 ,
     ["carrier-1", "外出籠·棕", "pochiIt_carrier_1", 40, 60, 92, 92],
@@ -1283,7 +1283,7 @@ const App = (function(){
     if(r) pochiRoomSt = r;
     return r;
   }
-  const POCHI_REMOVED = ["dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","home","play","carrier","cans","fish","mouse","bowl","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
+  const POCHI_REMOVED = ["toyfish","dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","home","play","carrier","cans","fish","mouse","bowl","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
   let pochiCleaning = false;
   async function pochiCleanRemoved(st){ // 已移除的 7 件物品從存檔清掉（含已放的）
     if(!st || !st.items || pochiCleaning || !POCHI_REMOVED.some(id => id in st.items)) return;
