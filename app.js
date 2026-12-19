@@ -1566,7 +1566,6 @@ const App = (function(){
           <b>地板風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[0]} ${w[2]}"><span>${w[0]}</span></button>`).join("")}</div>
           <small>牆壁和地板分開選、可混搭（例：B 牆＋X 地）；目前牆 ${roomCfg.wall||"原房間"}／地 ${roomCfg.floor||"原房間"}</small>
           <button id="pochiWFReset">牆地回原房間</button></div>
-        <div class="pochiBedList"><b>成員的床</b>${allBeds.map(b => `<div class="pochiBedRow"><button class="pochiBedBtn${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbedsel="${b.uid}">🛏 ${b.mine ? "我的床" : esc(b.name) + "的床"}${b.online ? "" : "（離線睡覺中）"}</button></div>`).join("")}<small>點床名或直接點房間裡的床選取，顏色在房間下方浮層換（跟家具一樣）</small></div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
       </div>` : ""}
       ${pochiOrigHtml()}
@@ -1661,7 +1660,6 @@ const App = (function(){
       const rr = $("pochiRoomReset");
       if(rr) rr.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ hue:0, sat:100, bri:100 }); if(route === "pochi") viewPochi(v); });
       v.querySelectorAll("[data-pbedcolor]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); const [uid,color] = b.dataset.pbedcolor.split(":"); pochiSel = "bed:" + uid; await pochiSaveBed(uid, { color }); if(route === "pochi") viewPochi(v); }));
-      v.querySelectorAll("[data-pbedsel]").forEach(b => b.addEventListener("click", () => { SFX.tap(); pochiSel = "bed:" + b.dataset.pbedsel; viewPochi(v); }));
       v.querySelectorAll("[data-pcat]").forEach(b => b.addEventListener("click", async () => {
         const id = b.dataset.pcat, cur = pochiLayout().find(x => x.id === id);
         SFX.tap(); pochiSel = (cur && cur.on) ? null : id; // 移除後清選取，浮層立刻關
