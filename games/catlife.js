@@ -439,7 +439,7 @@ App.registerGame({
       el.innerHTML = `<div class="box clMake">
         <h3 class="clTitle">${heir ? `第 ${heir.gen} 代的喵生` : "一隻新的貓出生了"}</h3>
         ${heir ? `<p class="clIntro">${esc(heir.parent)}的孩子「${esc(heir.n)}」長大了，<br>接下來換牠過自己的一生。</p><div class="clHeirCat">${Pix.sprite(c, "happy")}</div>`
-          : `<div class="clPick" id="clCol">${COLORS.map(x => `<button data-c="${x}" class="${x === c ? "on" : ""}">${Pix.sprite(x, "happy")}<small>${CNAME[x]}</small></button>`).join("")}</div>`}
+          : `<div class="clPick" id="clCol">${COLORS.map(x => `<button data-c="${x}" class="${x === c ? "on" : ""}">${Pix.sprite(x, "happy")}</button>`).join("")}</div>`}
         <label class="clNm"><span>名字</span><input id="clName" maxlength="6" value="${esc(nm0)}" autocomplete="off">${heir ? "" : `<button class="clDice" id="clRand">換一個</button>`}</label>
         ${heir ? "" : `<div class="clOH">出身</div>
         <div class="clOrig" id="clOrig">${Object.entries(ORIGIN).map(([k, v]) => `<button data-o="${k}" class="${k === o ? "on" : ""}"><b>${v.name}</b><small>${v.desc}</small></button>`).join("")}</div>`}

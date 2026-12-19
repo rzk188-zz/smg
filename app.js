@@ -1569,12 +1569,12 @@ const App = (function(){
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
     html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
-    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + '<div id="qsCardW"></div><button class="box hGoG');
+    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div><button class="box hGoG');
     return `<div class="pochiOrig">${html}</div>`;
   }
   function bindPochiOrig(v){
     const p = partner();
-    xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
+    xmCardBind(); locPaint(); locLoad();
     renderMeter(); if(p) ckRefresh(true); if(isFam()){ famBind(v); famLiveLoad(); }
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     const gog=$("hGoG"); if(gog) gog.addEventListener("click", ()=>{ SFX.tap(); if(hPage < 1) hPage = 1; go("games"); });
@@ -1785,9 +1785,9 @@ const App = (function(){
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
     html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
-    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + '<div id="qsCardW"></div><button class="box hGoG');
+    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div><button class="box hGoG');
     v.innerHTML = homePagesHtml(html, gCards, gNote, section);
-    xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
+    xmCardBind(); locPaint(); locLoad();
     renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
@@ -3330,14 +3330,6 @@ const App = (function(){
         <div class="admTabs admSort"><button data-s="recent" class="${admSort==="recent"?"on":""}">最近上線</button><button data-s="idle" class="${admSort==="idle"?"on":""}">很久沒上線</button><button data-s="new" class="${admSort==="new"?"on":""}">最新加入</button></div>
         <div id="admUL"></div>` : `<div class="k" style="text-align:center;padding:8px">資料庫還沒加上使用者名單（更新 15）</div>`}</div></div>
       <div class="box admBox admFold ${admOpen("test", false) ? "open" : ""}" data-fold="test"><h3 class="admFH">🧪 負責人測試模式<small>${ctx.testAll() ? "開著" : "關著"}</small><i class="admArr">▾</i></h3><div class="admFB"><div class="k">打開後，你這支手機會看到全部解鎖：家具、飾品、臥室和院子、龍舟賽道都能直接用，不用花貓幣。<br>只影響你自己的畫面，伺服器上的資料不會改，關掉就恢復成一般使用者的樣子。</div><button class="btn ${ctx.testAll() ? "" : "sub"}" id="admTest" style="width:100%;margin-top:8px">${ctx.testAll() ? "✔ 測試模式開著（點一下關掉）" : "打開測試模式"}</button></div></div>
-      <div class="box admBox admFold ${admOpen("bday", false) ? "open" : ""}" data-fold="bday"><h3 class="admFH">🎂 壽星貓<small>重設生日・預覽</small><i class="admArr">▾</i></h3><div class="admFB"><div class="k">有人生日填錯：輸入 ta 的邀請碼和暱稱，選好正確的生日，按「改成這天」就幫 ta 改好（已經領到的壽星貓會留著）。</div>
-        <div class="bdAdm"><input id="admBdC" placeholder="邀請碼" maxlength="8" autocomplete="off"><input id="admBdN" placeholder="暱稱" maxlength="10" autocomplete="off"></div>
-        <div class="bdAdm bdMD"><select id="admBdM">${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1} 月</option>`).join("")}</select><select id="admBdD">${Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1} 日</option>`).join("")}</select></div>
-        <button class="btn" id="admBdS" style="width:100%;margin-top:6px">改成這天</button>
-        <button class="btn sub" id="admBdR" style="width:100%;margin-top:6px">清掉 ta 的生日（讓 ta 自己重填）</button>
-        <div class="bdLH"><b>大家的生日</b><button class="btn sub" id="admBdL">看列表</button></div><div id="admBdList"></div><button class="btn sub" id="admBdP" style="width:100%;margin-top:6px">預覽生日領取畫面</button></div></div>
-      <div class="box admBox admFold ${admOpen("gift", false) ? "open" : ""}" data-fold="gift"><h3 class="admFH">🎁 限定小貓<small>查詢・補發睡衣小貓</small><i class="admArr">▾</i></h3><div class="admFB"><div class="k">有人說換手機後限定小貓不見了：輸入 ta 的邀請碼，看看小窩裡每個人什麼時候加入、有沒有領過。</div>
-        <div class="bdAdm"><input id="admGfC" placeholder="邀請碼" maxlength="8" autocomplete="off" autocapitalize="characters"><button class="btn" id="admGfQ" style="flex:none;width:auto;padding:6px 16px">查詢</button></div><div id="admGfR"></div></div></div>
       <div class="box admBox admFold ${admOpen("ndel", false) ? "open" : ""}" data-fold="ndel"><h3 class="admFH">🗑 小窩刪除<small id="admDelN"></small><i class="admArr">▾</i></h3><div class="admFB" id="admDel"><div class="k">讀取中…</div></div></div>
       <div class="box admBox admFold ${admOpen("prep", false) ? "open" : ""}" data-fold="prep"><h3 class="admFH">🚩 配對檢舉<small id="admPrN"></small><i class="admArr">▾</i></h3><div class="admFB" id="admPr"><div class="k">讀取中…</div></div></div>
       <div class="box admBox admFold ${admOpen("survey", true) ? "open" : ""}" data-fold="survey"><h3 class="admFH">📋 意見問卷<small id="admSvN"></small><i class="admArr">▾</i></h3><div class="admFB" id="admSv"><div class="k">讀取中…</div></div></div>`;
@@ -6273,7 +6265,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">E・圓框眼鏡</div><div class="picks hatPick" id="glassPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">E・圓框眼鏡</div><div class="picks hatPick" id="glassPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -6300,29 +6292,13 @@ const App = (function(){
         ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}${B && B.creatorUid === m.user_id ? "（創立人）" : ""}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : creatorLeft() ? `創立人${B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能移除成員和刪除小窩，你可以隨時離開小窩。` : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
         <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : !isCreator() ? `<button class="btn sub" id="bLeaveNest">離開小窩</button><div class="k">創立人${B && B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能刪除小窩，你可以隨時離開小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
         </div>`;
-    let pick = me.cat||"orange";
-    const drawPk=()=>{ const pk=$("pk"); if(!pk) return; const star = SV.done || me.cat==="star" || PC.cats;
-      pk.innerHTML=COLORS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}">${sprite(c,"normal")}</button>`).join("")
-        + (star ? `<button class="${pick==="star"?"on":""} svPk" data-c="star">${sprite("star","normal")}<i>限定</i></button>` : SV.on ? `<button class="svPk lock" data-sv="1">${sprite("star","normal")}<i>填問卷</i></button>` : "")
-        + (GIFT.has.has("pj") || me.cat==="pj" || PC.cats ? `<button class="${pick==="pj"?"on":""} svPk" data-c="pj">${sprite("pj","normal")}<i>限定</i></button>` : "")
-        + [...new Set((PC.cats ? [1,2,3,4,5,6,7,8,9] : BD.cols).map(i=>"bd"+i).concat(Pix.isBd(me.cat) ? [me.cat] : []))].map(c=>`<button class="${pick===c?"on":""} svPk bdPk" data-c="${c}">${sprite(c,"normal")}<i>壽星</i></button>`).join("")
-        + (BD.ok && !PC.cats && !BD.cols.length && !Pix.isBd(me.cat) ? `<button class="svPk lock bdPk" data-bdl="1">${sprite("bd1","normal")}<i>生日限定</i></button>` : "")
-        + [...new Set(pcOwned().concat(Pix.isPc(me.cat) ? [me.cat] : []))].map(c=>`<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${PC.all ? Pix.PC_N[+c.slice(2)-1] : "乞丐貓"}</i></button>`).join("")
-        + (PC.ok && !PC.all && !PC.col ? `<button class="svPk lock" data-pcg="1">${sprite("pc1","normal")}<i>禮物盒</i></button>` : "")
-        + (QS.got ? Pix.QN_IDS.map((c, i) => `<button class="${pick===c?"on":""} svPk qnPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.QN_COL[i][0]}</i></button>`).join("")
-          : Pix.isQn(pick) ? `<button class="on svPk qnPk" data-c="${pick}">${sprite(pick,"normal")}<i>女王</i></button>` : QS.on ? `<button class="svPk lock qnPk" data-qs="1">${sprite("qn1","normal")}<i>任務限定</i></button>` : "")
-        + (Q2.on ? Pix.Q2_IDS.map(c => (Q2.cats[c] && Q2.cats[c].got) || pick === c
-            ? `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${Pix.Q2_META[c][0]}</i></button>`
-            : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "")
-        + Pix.SP_IDS.filter(c => SPON.tiers.includes(Pix.SP_TIER[c]) || PC.cats || pick === c)
-            .map(c => `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${CNAME[c]}</i></button>`).join("");   // 299/599 已刪：未擁有的贊助限定貓不再展示，已發放的保留
-      pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawOutfit==="function") drawOutfit();}));
-      const lk=pk.querySelector("[data-sv]"); if(lk) lk.addEventListener("click", ()=>{ SFX.tap(); svDeclined = true; svForm(false); });
-      const pg=pk.querySelector("[data-pcg]"); if(pg) pg.addEventListener("click", ()=>{ SFX.tap(); pcGiftOpen(true); });
-      const qg=pk.querySelector("[data-qs]"); if(qg) qg.addEventListener("click", ()=>{ SFX.tap(); questOpen(); });
-      pk.querySelectorAll("[data-q2]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); q2Open(); }));
-      pk.querySelectorAll("[data-sp]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); }));
-      const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
+    // 貓只留新款：6 種新貓色，無名稱標籤；舊貓（生日/乞丐/女王/成就/贊助/限定）全刪
+    const NEWCATS = ["brown","black","grey","greywhite","orange","white"];
+    const NEWCAT_ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white" };
+    let pick = pochiMyColor();
+    const drawPk=()=>{ const pk=$("pk"); if(!pk) return;
+      pk.innerHTML = NEWCATS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}" aria-label="新貓"><span class="pcat-${c}"><span class="pochiPaidCat pochiPickCat${c===pick?pochiGlassesCls(me.uid):""}" data-anim="idle"></span></span></button>`).join("");
+      pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{ pick=b.dataset.c; store.set("pochi_color",pick); drawPk(); if(typeof drawOutfit==="function") drawOutfit(); })); };
     // 新貓服飾測試 E：圓框眼鏡（原本的服飾已全刪）
     const drawOutfit=()=>{ const hp=$("glassPk"); if(!hp) return; const on = !!outfitOf(me.uid);
       const prev = g => `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiOutfitPrev${g ? " pochiGlasses" : ""}" data-anim="idle"></span></span>`;
@@ -6352,15 +6328,9 @@ const App = (function(){
         try{ await update("mood", st=>{ st=st||{}; st.badges=st.badges||{}; st.badges[me.uid]=id; return st; }); }catch(e){}
         toast(id==="none"?"名字旁不顯示徽章了":`換上「${b.name}」${b.icon}`); })); };
     drawBadge();
-    bdSetBox(); bdLoad().then(()=>{ if($("pk")) drawPk(); bdSetBox(); });
-    giftLoad().then(()=>{ if($("pk")) drawPk(); });
-    pcLoad().then(()=>{ if($("pk")) drawPk(); });
-    qsLoad().then(()=>{ if($("pk")) drawPk(); });
-    q2Load().then(()=>{ if($("pk")) drawPk(); });
-    spLoad().then(()=>{ if($("pk")) drawPk(); drawBadge(); });
-    drawPk(); svLoad().then(()=>{ if($("pk")) drawPk(); const sb=$("svSet"); if(sb) sb.classList.toggle("hidden", !(SV.on && !SV.done)); });
-    $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); try{ await B.updateMe({name:n,cat:pick}); }catch(e){} B.track({name:n,cat:pick}); lastHdr=""; renderHeader(); toast(`${sprite(pick,"wave")} 已儲存！`); });
-    const svo=$("svOpen"); if(svo) svo.addEventListener("click", ()=>{ SFX.select(); svDeclined = true; svForm(false); });
+    spLoad().then(()=>{ drawBadge(); });
+    drawPk();
+    $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; const cat=NEWCAT_ID[pick]||"orange"; me.name=n; me.cat=cat; store.set("pochi_color",pick); store.set("mw_name",n); store.set("mw_cat",cat); try{ await B.updateMe({name:n,cat}); }catch(e){} B.track({name:n,cat}); lastHdr=""; renderHeader(); toast(`${sprite(cat,"wave")} 已儲存！`); });
     const b2=$("bPush2"); if(b2) b2.addEventListener("click", ()=>enablePush().then(()=>render()));
     const bst=$("bSelfTest"); if(bst) bst.addEventListener("click", async ()=>{
       SFX.tap(); bst.disabled = true;
@@ -6452,10 +6422,10 @@ const App = (function(){
   function setSummary(t){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
-    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": outfitOf(me.uid) ? "圓框眼鏡" : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋") : "自願贊助・限定貓" })[t] || "";
+    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的貓": me.name||"", "貓咪服飾": outfitOf(me.uid) ? "圓框眼鏡" : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋") : "自願贊助" })[t] || "";
   }
-  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>`<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiSetCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span>`, "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
+  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>`<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiSetCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span>`, "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
     "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
@@ -6963,9 +6933,6 @@ const App = (function(){
     setTimeout(()=>maybeNews(justCreated), 1600);
     setTimeout(()=>maybeSurvey().catch(()=>{}), 4500);
     setTimeout(()=>lvCheckin().catch(()=>{}), 1500);
-    bdLoad().then(()=>setTimeout(()=>maybeBday().catch(()=>{}), 2500)).catch(()=>{});
-    setTimeout(()=>maybePcGift().catch(()=>{}), 3200);
-    setTimeout(()=>qsBoot().catch(()=>{}), 2600);
     setTimeout(()=>locBoot().catch(()=>{}), 2800);
     setTimeout(checkFb, 2400);
     setInterval(refreshTiles, 60000);

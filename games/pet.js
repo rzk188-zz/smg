@@ -70,7 +70,7 @@ App.registerGame({
       el.innerHTML = `<div class="box petAdopt">
         <h2>${second ? `🐾 幫 ${esc(cats()[0].name)} 找個伴` : (solo ? "🐾 領養我的貓" : "🐾 領養我們的貓")}</h2>
         <p>${second ? "兩隻貓會一起玩、互相蹭蹭、一起睡覺～" : (ctx.partner() ? "你們兩個一起養，" : "") + "用小魚乾餵牠、摸摸牠，牠會慢慢長大～<br>先領養第一隻，等等可以再領養第二隻！"}</p>
-        <div class="paCats" id="paCats">${COLORS.map(c=>`<button data-c="${c}" class="${c===pick?"on":""}">${sprite(c,"normal")}<i>${Pix.CNAME[c]}</i></button>`).join("")}</div>
+        <div class="paCats" id="paCats">${COLORS.map(c=>`<button data-c="${c}" class="${c===pick?"on":""}">${sprite(c,"normal")}</button>`).join("")}</div>
         <label class="paName">名字 <input id="paNm" maxlength="8" value="${esc(name)}"></label>
         <div class="paSug">${NAMES.filter(n=>!used.includes(n)).map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join("")}</div>
         <button class="btn" id="paGo" style="width:100%">🏠 帶牠回家</button>

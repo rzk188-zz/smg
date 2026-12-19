@@ -8515,3 +8515,6 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .stkBtnCat{display:block;line-height:0}
 .stkBtnCat .pochiPaidCat{--pcw:32px;width:var(--pcw);height:var(--pcw);display:block;margin:0 auto;position:relative}
 .stkBtnCat .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+
+.pochiPickCat{--pcw:64px;width:64px;height:64px;display:block;margin:0 auto}
+.pochiPickCat[data-anim="idle"]{background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
