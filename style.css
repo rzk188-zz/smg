@@ -8358,3 +8358,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBgTheme.sel,.pochiBgSw.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
 .pochiBgCustom{display:inline-flex!important;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#5b3a2e;margin:0!important}
 .pochiBgCustom input[type=color]{width:34px;height:30px;border:3px solid #d9b48c;border-radius:10px;background:#fff8ec;padding:1px;cursor:pointer}
+
+/* v1209 房子外背景與頁面一模一樣無縫：跟隨風格時房間底透明，直接透出頁面背景（格紋/聖誕格紋同圖案同位置對齊，雪層照舊覆蓋），框線保留；自訂色保留格紋 */
+.pochiRoom{background:transparent}
+.pochiRoom.bgCustom{background-image:linear-gradient(var(--grid) 2px,transparent 2px),linear-gradient(90deg,var(--grid) 2px,transparent 2px);background-size:24px 24px}
