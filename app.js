@@ -515,7 +515,7 @@ const App = (function(){
     b.className = "famTop n" + list.length;
     b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
       const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
-      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}"><span class="pcat-${m.me ? pochiMyColor() : pochiColor(m.cat)}"><span class="pochiPaidCat" data-anim="${face === "curl" || face === "loaf" ? "sleep" : "idle"}"></span></span></div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}"><span class="pcat-${m.me ? pochiMyColor() : pochiColor(m.cat)}"><span class="pochiPaidCat${pochiGlassesCls(m.user_id)}" data-anim="${face === "curl" || face === "loaf" ? "sleep" : "idle"}"></span></span></div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
   }
   function renderHeader(){
@@ -525,7 +525,7 @@ const App = (function(){
     const k = (xmOn()?"x":"")+pochiMyColor()+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{})+JSON.stringify(moodSt&&moodSt.badges||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
-      const put = (el, c, f, uid) => { el._pc = null; el.innerHTML = `<span class="pcat-${uid === me.uid ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat" data-anim="${f === "curl" || f === "loaf" ? "sleep" : "idle"}"></span></span>`; }; // 上方成員列換新 Pochi 貓（設定/聊天/遊戲頁上方）
+      const put = (el, c, f, uid) => { el._pc = null; el.innerHTML = `<span class="pcat-${uid === me.uid ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat${pochiGlassesCls(uid)}" data-anim="${f === "curl" || f === "loaf" ? "sleep" : "idle"}"></span></span>`; }; // 上方成員列換新 Pochi 貓（設定/聊天/遊戲頁上方）
       put($("catMe"), me.cat||"orange", fMe, me.uid);
       if(p) put($("catThem"), p.cat, fTh, p.user_id, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = `<span class="pcat-white" style="opacity:.55"><span class="pochiPaidCat" data-anim="sleep"></span></span>`; }
       $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
@@ -823,7 +823,7 @@ const App = (function(){
       if(k && STATUS_BY[k]) status["card" + i] = { s: k, at: now, until: now + 3600e3 };
       if(m && m.mood && MOOD_BY[m.mood]) moods["card" + i] = { m: m.mood, at: now };
       if(m && typeof m.hat === "string") hats["card" + i] = m.hat;   // ""＝不戴；沒傳＝沒選過（聖誕期間卡片預設聖誕帽）
-      if(m && Pix.validOutfit(m.outfit)) outfits["card" + i] = Pix.validOutfit(m.outfit);
+      if(m && m.outfit && m.outfit.glasses === "round") outfits["card" + i] = { glasses:"round" };
     });
     moodSt = { status, moods, hats, outfits };
     roomWing = data && data.wing === "devil" ? "devil" : "angel";
@@ -1169,7 +1169,7 @@ const App = (function(){
     </svg>`;
   }
   function pochiMyColor(){ const saved = store.get("pochi_color"); return ["brown","black","grey","greywhite","orange","white"].includes(saved) ? saved : pochiColor(me.cat); }
-  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat" data-anim="${anim || "happy"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
+  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="${anim || "happy"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
   function pochiColor(catId){
     if(catId === "orange") return "orange";
     if(catId === "black") return "black";
@@ -1529,7 +1529,7 @@ const App = (function(){
     const beds = pochiBeds(), myBed = pochiMyBed(), allBeds = [myBed].concat(beds), roomCfg = pochiRoomCfg(); // 全部成員（含自己）的床＋貓；在線活動、離線睡自己床
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
-        <div class="pochiLvCatWrap pcat-${myColor}" aria-hidden="true"><div class="pochiPaidCat pochiLvCat" id="pochiLvCat" data-anim="idle"></div></div>
+        <div class="pochiLvCatWrap pcat-${myColor}" aria-hidden="true"><div class="pochiPaidCat pochiLvCat${pochiGlassesCls(me.uid)}" id="pochiLvCat" data-anim="idle"></div></div>
         <div class="pochiLv"><button class="pochiWing" id="pochiWing" title="點一下放大看" aria-label="等級稱號">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</button>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
       </div>
@@ -1537,10 +1537,10 @@ const App = (function(){
         <div class="pochiScene" id="pochiScene" style="transform:translate(${pochiZoom.x}px,${pochiZoom.y}px) scale(${pochiZoom.s})">
         <div class="pochiRoomBg room1">${roomCfg.wall ? `<div class="pochiWallL pw-${roomCfg.wall}"></div><div class="pochiWallR pw-${roomCfg.wall}"></div>` : ""}${roomCfg.floor ? `<div class="pochiFloor pf-${roomCfg.floor}"></div>` : ""}</div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
-        ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
+        ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(b.uid)}" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || (pochiCatPos[b.uid] = { x:30 + Math.random() * 40, y:62 + Math.random() * 20 });
-          return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat" data-anim="idle"></div><span class="pochiName">${esc(b.name)} <i class="pochiOnDot"></i></span></div>`; }).join("")}
-        <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)} <i class="pochiOnDot"></i></span></div>
+          return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat${pochiGlassesCls(b.uid)}" data-anim="idle"></div><span class="pochiName">${esc(b.name)} <i class="pochiOnDot"></i></span></div>`; }).join("")}
+        <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)} <i class="pochiOnDot"></i></span></div>
         </div>
         <button class="pochiEditBtn${pochiEditing ? " on" : ""}" id="pochiEditBtn" title="${pochiEditing ? "完成布置" : "布置房間"}" aria-label="${pochiEditing ? "完成布置" : "布置房間"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>${pochiEditing ? '<span class="pochiEditDone" aria-hidden="true">✓</span>' : ""}</button>
         <button class="pochiZoomReset" id="pochiZoomReset" title="重置縮放位置" aria-label="重置縮放位置" ${pochiZoom.s > 1 || pochiZoom.x || pochiZoom.y ? "" : "hidden"}>⟲ 重置</button>
@@ -2682,13 +2682,13 @@ const App = (function(){
   const MOOD_BY = Object.fromEntries(MOODS.map(m=>[m[0],m]));
   let moodSt = null, truceTimer = null;
   // 貓咪帽子：選擇存 mood state.hats[uid]（""＝不戴）；沒選過的人聖誕期間預設戴聖誕帽，可以換掉或不戴，不再強制
-  const hatOf = (uid, c) => { const h = moodSt && moodSt.hats && moodSt.hats[uid];
-    if(typeof h === "string") return Pix.HATS[h] ? h : null;
-    if(Pix.isQn(c)) return null;   // 雪之女王喵沒選帽子維持冰晶皇冠，不預設聖誕帽；自己選的帽子才取代皇冠
-    return xmOn() ? "santa" : null; };
-  const outfitOf = uid => Pix.validOutfit(moodSt && moodSt.outfits && moodSt.outfits[uid]);
-  const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: hatOf(uid, c), outfit: outfitOf(uid) }));
-  ctx.hatSprite = hatSprite; // 遊戲裡的自己的貓也套用小窩服飾（帽子＋圍巾/眼鏡/衣服），例如喵喵深淵
+  const hatOf = () => null;   // 原本的服飾（帽子/配飾/衣服）已全刪
+  // 新貓服飾測試 E：只認圓框眼鏡，存 mood.outfits[uid]={glasses:"round"}，其他成員同步看得到
+  const outfitOf = uid => { const o = moodSt && moodSt.outfits && moodSt.outfits[uid];
+    return o && o.glasses === "round" ? { glasses:"round" } : null; };
+  function pochiGlassesCls(uid){ return outfitOf(uid) ? " pochiGlasses" : ""; }
+  const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: null, outfit: null }));
+  ctx.hatSprite = hatSprite; // 舊像素貓不再套任何服飾
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
   const moodFaceOf = uid => { const m = moodOf(uid); return m ? m[3] : null; };   // 場景用：心情只換臉，狀態姿勢/道具不動（36 小時過期自動消失）
@@ -3679,7 +3679,7 @@ const App = (function(){
     const ins = (CK && CK.in) || [], meIn = ins.includes(me.uid) || !CK, taIn = ins.includes(p.user_id);
     const st = (CK && CK.streak) || 0, both = CK && CK.both, inWeek = both ? ((st - 1) % 7) + 1 : st % 7, left = 7 - inWeek;
     const cat = (c, ok, mine) => pochi
-      ? `<span class="ckC ckPochi ${ok?"":"no"} pcat-${mine ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat" data-anim="${ok?"happy":"sleep"}"></span></span>`
+      ? `<span class="ckC ckPochi ${ok?"":"no"} pcat-${mine ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat${pochiGlassesCls(mine ? me.uid : p.user_id)}" data-anim="${ok?"happy":"sleep"}"></span></span>`
       : `<span class="ckC ${ok?"":"no"}">${sprite(c||"orange", ok?"happy":"sleep")}</span>`;
     return `<div class="ckT">今日簽到<small>${both ? "今天親密小魚乾 +2 拿到了！" : "兩個人今天都來，親密小魚乾 +2"}</small></div>
       <div class="ckCats">${cat(me.cat, meIn, true)}<span class="ckH">${icon("heart")}</span>${cat(p.cat, taIn)}</div>
@@ -6190,7 +6190,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">帽子</div><div class="picks hatPick" id="hatPk"></div><div class="outfitLbl">配飾</div><div class="picks hatPick" id="neckPk"></div><div class="outfitLbl">眼鏡</div><div class="picks hatPick" id="glassPk"></div><div class="outfitLbl">衣服</div><div class="picks hatPick" id="clothPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set svSetBox ${SV.on && !SV.done ? "" : "hidden"}" id="svSet"><div class="svGift">${sprite("star","happy")}<div><b>填問卷，拿限定「博士貓」</b><small>大約 1～2 分鐘，幫小窩變得更好～</small></div></div><button class="btn" id="svOpen">去填問卷</button></div><div class="box set bdSetBox ${BD.ok ? "" : "hidden"}" id="bdSet"><h2>我的生日</h2><div id="bdIn"></div></div><div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">E・圓框眼鏡（測試）</div><div class="picks hatPick" id="glassPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -6233,85 +6233,27 @@ const App = (function(){
             : `<button class="svPk lock" data-q2="1">${sprite(c,"normal")}<i>${q2Ready(c) ? "可領取" : "成就限定"}</i></button>`).join("") : "")
         + Pix.SP_IDS.filter(c => SPON.tiers.includes(Pix.SP_TIER[c]) || PC.cats || pick === c)
             .map(c => `<button class="${pick===c?"on":""} svPk" data-c="${c}">${sprite(c,"normal")}<i>${CNAME[c]}</i></button>`).join("");   // 299/599 已刪：未擁有的贊助限定貓不再展示，已發放的保留
-      pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawHat==="function") drawHat(); if(typeof drawOutfit==="function") drawOutfit();}));
+      pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk(); if(typeof drawOutfit==="function") drawOutfit();}));
       const lk=pk.querySelector("[data-sv]"); if(lk) lk.addEventListener("click", ()=>{ SFX.tap(); svDeclined = true; svForm(false); });
       const pg=pk.querySelector("[data-pcg]"); if(pg) pg.addEventListener("click", ()=>{ SFX.tap(); pcGiftOpen(true); });
       const qg=pk.querySelector("[data-qs]"); if(qg) qg.addEventListener("click", ()=>{ SFX.tap(); questOpen(); });
       pk.querySelectorAll("[data-q2]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); q2Open(); }));
       pk.querySelectorAll("[data-sp]").forEach(b=>b.addEventListener("click", ()=>{ SFX.tap(); sponsorOpen(); }));
       const bl=pk.querySelector("[data-bdl]"); if(bl) bl.addEventListener("click", ()=>{ SFX.tap(); const b=$("bdSet"); if(b){ setOpen.add("我的生日"); const h=b.querySelector(".setHd"); if(h && h._paint) h._paint(); b.scrollIntoView({behavior:"smooth",block:"center"}); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); } toast(BD.md ? "生日前後 7 天就能挑一隻壽星貓喔" : "先在上面填生日，生日前後 7 天就能挑一隻喔"); }); };
-    // 付費服飾（聖誕毛衣／睡衣／睡帽）：貓幣扣共用錢包 pet.coins，擁有存 pet.outfitOwned（id 清單）
-    // 不能存 pet.owned（伺服器白名單會擋）；outfitOwned 與扣款同一次 CAS，原子完成不用 SQL。舊 owned 的 outfit_* 也認。
-    let outfitPet = null, outfitBuying = false;
-    const petOutfitsOf = st => { const a = st && Array.isArray(st.outfitOwned) ? st.outfitOwned.slice() : [];
-      ((st && Array.isArray(st.owned)) ? st.owned : []).forEach(x=>{ if(typeof x === "string" && x.startsWith("outfit_")) a.push(x.slice(7)); });
-      return [...new Set(a)]; };
-    const paidOwned = (id, def) => { if(!def || !def.price) return true;
-      return ctx.testAll() || !!(outfitPet && outfitPet.owned.includes(id)); };
-    const loadOutfitPet = async () => { try{ const r = await B.getState("pet");
-        if(r && (!stateCache.pet || r.version > stateCache.pet.version)) stateCache.pet = { version:r.version, state:r.state };
-        outfitPet = { coins: Math.floor(+(r && r.state && r.state.coins) || 0), owned: petOutfitsOf(r && r.state) };
-      }catch(e){}
-      if($("hatPk")) drawHat(); if($("clothPk")) drawOutfit(); return outfitPet; };
-    const buyPaid = async (id, def) => {   // 回 true＝已擁有可穿；false＝沒買成（已提示）
-      if(paidOwned(id, def)) return true;
-      if(outfitBuying) return false;
-      outfitBuying = true;
-      try{
-        await loadOutfitPet();
-        if(!outfitPet){ toast("讀不到貓幣餘額，請檢查網路後再點一次購買（沒有扣貓幣）", 4200); return false; }
-        if(paidOwned(id, def)) return true;
-        if(outfitPet.coins < def.price){ SFX.tap(); toast(`貓幣不夠買「${def.name}」，還差 ${def.price - outfitPet.coins} 個～去玩遊戲賺貓幣吧`, 4200); return false; }
-        if(!confirm(`用 ${def.price} 貓幣買「${def.name}」嗎？\n買了永久擁有，之後自由穿脫。\n目前有 ${outfitPet.coins} 個貓幣（小窩共用）。`)) return false;
-        let result = "";
-        const ns = await update("pet", st=>{ result = "";
-          st = st && typeof st === "object" ? st : { v:2, cats:[] };
-          if(petOutfitsOf(st).includes(id)){ result = "owned"; return undefined; }
-          if(Math.floor(+st.coins || 0) < def.price){ result = "poor"; return undefined; }
-          st.coins = Math.floor(+st.coins || 0) - def.price;
-          st.outfitOwned = [...new Set((Array.isArray(st.outfitOwned) ? st.outfitOwned : []).concat(id))];
-          st.log = (Array.isArray(st.log) ? st.log : []).concat([{ by:me.uid, a:"buy", t:def.name, at:Date.now() }]).slice(-24);
-          result = "bought"; return st; });
-        if(result === "poor"){ await loadOutfitPet(); SFX.tap(); toast(`貓幣不夠買「${def.name}」～去玩遊戲賺貓幣吧`, 4200); return false; }
-        if(result !== "bought" && result !== "owned"){ toast("購買沒有成功（同步失敗），請再點一次購買（沒有扣貓幣）", 4200); return false; }
-        if(ns) outfitPet = { coins: Math.floor(+ns.coins || 0), owned: petOutfitsOf(ns) }; else await loadOutfitPet();
-        if(result === "bought"){ SFX.level(); burst(); notifyPartner(`${me.name} 用貓幣買了「${def.name}」🧣`); }
-        return true;
-      }catch(e){ console.error("outfit buy", e);
-        const why = /bad_item|not_enough_coins|bad_coins/.test(String(e && e.message || e)) ? "伺服器擋下了這次購買" : "網路或同步出了問題";
-        toast(`購買「${def.name}」失敗：${why}，請再點一次購買（沒有扣貓幣）`, 5200); return false;
-      }finally{ outfitBuying = false; } };
-    const drawHat=()=>{ const hp=$("hatPk"); if(!hp) return; const cur = hatOf(me.uid, pick) || "";
-      hp.innerHTML = [`<button class="${cur===""?"on":""}" data-hat="">${sprite(pick,"normal",{hat:null,outfit:outfitOf(me.uid)})}<i>不戴</i></button>`]
-        .concat(Pix.HAT_IDS.map(id=>{ const def=Pix.HATS[id], locked=!paidOwned(id,def);
-          return `<button class="${cur===id?"on":""}${locked?" lock":""}" data-hat="${id}">${sprite(pick,"normal",{hat:id,outfit:outfitOf(me.uid)})}<i>${locked?`<span class="oName">${def.name}</span><span class="oPrice">${(window.PetDeco||{}).coin||""}${def.price}</span>`:def.name}</i></button>`; })).join("");
-      hp.querySelectorAll("[data-hat]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.hat; if(id===cur) return;
-        if(id && !(await buyPaid(id, Pix.HATS[id]))) { drawHat(); return; }
-        SFX.select();
-        moodSt = moodSt || {}; moodSt.hats = moodSt.hats || {}; moodSt.hats[me.uid] = id;
-        lastHdr=""; lastFamTop=""; renderHeader(); drawHat(); drawOutfit();
-        try{ await update("mood", st=>{ st = st || {}; st.hats = st.hats || {}; st.hats[me.uid] = id; return st; }); }catch(e){}
-        toast(id ? `戴上「${Pix.HATS[id].name}」了 🎩` : "帽子拿下來了"); })); };
-    drawHat();
-    const drawOutfit=()=>{ const cur = outfitOf(me.uid) || {};
-      [["neck","neckPk","不戴"],["glasses","glassPk","不戴"],["clothes","clothPk","不穿"]].forEach(([slot,elId,none])=>{
-        const hp=$(elId); if(!hp) return;
-        const withSlot = id => { const o = Object.assign({}, cur); if(id) o[slot]=id; else delete o[slot]; return Pix.validOutfit(o); };
-        hp.innerHTML = [`<button class="${!cur[slot]?"on":""}" data-outfit="">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:withSlot("")})}<i>${none}</i></button>`]
-          .concat(Object.keys(Pix.OUTFITS[slot]).map(id=>{ const def = Pix.OUTFITS[slot][id];
-            const locked = slot === "clothes" && !paidOwned(id, def);
-            const label = locked ? `<span class="oName">${def.name}</span><span class="oPrice">${(window.PetDeco||{}).coin||""}${def.price}</span>` : def.name;
-            return `<button class="${cur[slot]===id?"on":""}${locked?" lock":""}" data-outfit="${id}">${sprite(pick,"normal",{hat:hatOf(me.uid,pick),outfit:withSlot(id)})}<i>${label}</i></button>`; })).join("");
-        hp.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.outfit; if((cur[slot]||"")===id) return;
-          const def = id ? Pix.OUTFITS[slot][id] : null;
-          if(slot === "clothes" && def && !(await buyPaid(id, def))){ drawOutfit(); return; }
-          SFX.select();
-          const next = Object.assign({}, cur); if(id) next[slot]=id; else delete next[slot];
-          moodSt = moodSt || {}; moodSt.outfits = moodSt.outfits || {}; moodSt.outfits[me.uid] = next;
-          lastHdr=""; lastFamTop=""; renderHeader(); drawHat(); drawOutfit();
-          try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next; return st; }); }catch(e){}
-          toast(id ? `穿上「${Pix.OUTFITS[slot][id].name}」了 🧣` : "脫下來了"); })); }); };
-    loadOutfitPet();
+    // 新貓服飾測試 E：圓框眼鏡（原本的服飾已全刪）
+    const drawOutfit=()=>{ const hp=$("glassPk"); if(!hp) return; const on = !!outfitOf(me.uid);
+      const prev = g => `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiOutfitPrev${g ? " pochiGlasses" : ""}" data-anim="idle"></span></span>`;
+      hp.innerHTML = `<button class="${on?"":"on"}" data-glasses="">${prev(false)}<i>不戴</i></button>`
+        + `<button class="${on?"on":""}" data-glasses="round">${prev(true)}<i>圓框眼鏡</i></button>`;
+      hp.querySelectorAll("[data-glasses]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.glasses;
+        if(!!id === on) return; SFX.select();
+        const next = id ? { glasses:"round" } : {};
+        moodSt = moodSt || {}; moodSt.outfits = moodSt.outfits || {}; moodSt.outfits[me.uid] = next;
+        if(moodSt.hats) delete moodSt.hats[me.uid];
+        lastHdr=""; lastFamTop=""; renderHeader(); drawOutfit();
+        try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next;
+          if(st.hats) delete st.hats[me.uid]; return st; }); }catch(e){}
+        toast(id ? "戴上「圓框眼鏡」了 👓" : "眼鏡拿下來了"); })); };
     drawOutfit();
     const drawBadge=()=>{ const bp=$("badgePk"); if(!bp) return; const cur=myBadgeId();
       const card=(id,icon,name,sub,owned)=>`<button class="${cur===id?"on":""} ${owned?"":"lock"}" data-badge="${id}" ${owned?"":"data-bsrc=\"1\""}><span class="bdgIco">${icon}</span><b>${name}</b><i>${sub}</i></button>`;
@@ -6332,7 +6274,7 @@ const App = (function(){
     pcLoad().then(()=>{ if($("pk")) drawPk(); });
     qsLoad().then(()=>{ if($("pk")) drawPk(); });
     q2Load().then(()=>{ if($("pk")) drawPk(); });
-    spLoad().then(()=>{ if($("pk")) drawPk(); if($("hatPk")) drawHat(); drawBadge(); });
+    spLoad().then(()=>{ if($("pk")) drawPk(); drawBadge(); });
     drawPk(); svLoad().then(()=>{ if($("pk")) drawPk(); const sb=$("svSet"); if(sb) sb.classList.toggle("hidden", !(SV.on && !SV.done)); });
     $("bSave").addEventListener("click", async()=>{ const n=$("nm").value.trim().slice(0,10); if(!n) return; me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); try{ await B.updateMe({name:n,cat:pick}); }catch(e){} B.track({name:n,cat:pick}); lastHdr=""; renderHeader(); toast(`${sprite(pick,"wave")} 已儲存！`); });
     const svo=$("svOpen"); if(svo) svo.addEventListener("click", ()=>{ SFX.select(); svDeclined = true; svForm(false); });
@@ -6427,10 +6369,10 @@ const App = (function(){
   function setSummary(t){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
-    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": (()=>{ const h=hatOf(me.uid, me.cat), o=outfitOf(me.uid), parts=[h ? Pix.HATS[h].name : (Pix.isQn(me.cat) ? "冰晶皇冠" : "")].concat(o ? Object.keys(o).map(k=>Pix.OUTFITS[k][o[k]].name) : []).filter(Boolean); return parts.join("・"); })(), "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
+    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的生日": BD.md ? bdTxt(BD.md) + (BD.can && !BD.got ? "・可以領壽星貓！" : "") : "還沒填", "我的貓": me.name||"", "貓咪服飾": outfitOf(me.uid) ? "圓框眼鏡" : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
       "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋") : "自願贊助・限定貓" })[t] || "";
   }
-  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>hatSprite(me.cat||"orange","happy",me.uid), "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
+  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的生日":()=>sprite(Pix.isBd(me.cat) ? me.cat : "bd1","happy",{plain:true}), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>`<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiSetCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span>`, "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
     "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
