@@ -504,6 +504,14 @@ const App = (function(){
   let lastHdr="", wasOnline=null;
   // 家人模式：最上面一次排出全家的貓（不用選一個人）
   let lastFamTop = "";
+  // 上方成員貓同步心情動作：離線睡覺優先，狀態牌睡覺/充電次之，其餘照心情小站同一套動畫（開心 happy/超愛你 dance/普通 idle/好累 sleep/難過 groom/生氣 play/需要抱抱 excited）
+  function topAnim(uid, on, face){
+    if(!on) return "sleep";
+    if(face === "curl" || face === "loaf" || face === "charge") return "sleep";
+    const md = moodOf(uid);
+    return md ? (CARE_ANIM[md[0]] || "idle") : "idle";
+  }
+  const topBob = anim => anim === "idle" || anim === "happy" || anim === "excited";
   function famTopRender(){
     const box = $("famTop"), duo = document.querySelector("#top .duo");
     if(!isFam()){ if(box) box.remove(); if(duo) duo.hidden = false; lastFamTop = ""; return; }
@@ -513,9 +521,9 @@ const App = (function(){
     let b = box; if(!b){ b = document.createElement("div"); b.id = "famTop"; document.getElementById("top").prepend(b); }
     if(k === lastFamTop) return; lastFamTop = k;
     b.className = "famTop n" + list.length;
-    b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
+    b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl"), anim = topAnim(m.user_id, on, face);
       const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
-      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}"><span class="pcat-${m.me ? pochiMyColor() : pochiColor(m.cat)}"><span class="pochiPaidCat${pochiGlassesCls(m.user_id)}" data-anim="${face === "curl" || face === "loaf" ? "sleep" : "idle"}"></span></span></div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+      return `<div class="ftW"><div class="ftC ${topBob(anim) ? (i % 2 ? "bob2" : "bob") : ""}" data-ft="${i}"><span class="pcat-${m.me ? pochiMyColor() : pochiColor(m.cat)}"><span class="pochiPaidCat${pochiGlassesCls(m.user_id)}" data-anim="${anim}"></span></span></div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
   }
   function renderHeader(){
@@ -525,11 +533,12 @@ const App = (function(){
     const k = (xmOn()?"x":"")+pochiMyColor()+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{})+JSON.stringify(moodSt&&moodSt.badges||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
-      const put = (el, c, f, uid) => { el._pc = null; el.innerHTML = `<span class="pcat-${uid === me.uid ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat${pochiGlassesCls(uid)}" data-anim="${f === "curl" || f === "loaf" ? "sleep" : "idle"}"></span></span>`; }; // 上方成員列換新 Pochi 貓（設定/聊天/遊戲頁上方）
-      put($("catMe"), me.cat||"orange", fMe, me.uid);
-      if(p) put($("catThem"), p.cat, fTh, p.user_id, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = `<span class="pcat-white" style="opacity:.55"><span class="pochiPaidCat" data-anim="sleep"></span></span>`; }
-      $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
-      $("catThem").classList.toggle("bob2", fTh !== "curl" && fTh !== "loaf" && fTh !== "charge");
+      const aMe = topAnim(me.uid, true, fMe), aTh = p ? topAnim(p.user_id, here, fTh) : "sleep";
+      const put = (el, c, anim, uid) => { el._pc = null; el.innerHTML = `<span class="pcat-${uid === me.uid ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat${pochiGlassesCls(uid)}" data-anim="${anim}"></span></span>`; }; // 上方成員列換新 Pochi 貓＋同步心情動作（設定/聊天/遊戲頁上方）
+      put($("catMe"), me.cat||"orange", aMe, me.uid);
+      if(p) put($("catThem"), p.cat, aTh, p.user_id); else { $("catThem")._pc = null; $("catThem").innerHTML = `<span class="pcat-white" style="opacity:.55"><span class="pochiPaidCat" data-anim="sleep"></span></span>`; }
+      $("catMe").classList.toggle("bob", topBob(aMe));   // 睡覺/理毛/玩耍/跳舞就不要再上下彈跳
+      $("catThem").classList.toggle("bob2", topBob(aTh));
     }
     $("nmMe").textContent = (me.name||"我") + (spBadge(me.uid) ? " " + spBadge(me.uid) : "");
     $("nmThem").textContent = p ? p.name + (spBadge(p.user_id) ? " " + spBadge(p.user_id) : "") : "???";
