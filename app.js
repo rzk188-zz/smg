@@ -3247,7 +3247,11 @@ const App = (function(){
     try{ await navigator.clipboard.writeText(moveText()); toast("複製好了！貼到記事本或備忘錄存起來吧"); SFX.select(); }
     catch(e){ toast("沒辦法自動複製，請把邀請碼和暱稱抄下來", 4000); }
   }
-  function showMoveTip(){
+  async function showMoveTip(){
+    // 已綁信箱／Google 的換手機登入就回得來，不用再記邀請碼＋暱稱，不跳這個
+    if(B.nestAuthInfo){ const info = await B.nestAuthInfo().catch(() => null);
+      const ps = (info && info.providers) || [];
+      if(info && (ps.includes("google") || ps.includes("email") || (info.email && !info.anon))) return; }
     const o = modal(`<h3>📱 先記下來，換手機會用到</h3><p class="k" style="margin:0 0 8px">沒有帳號密碼，換手機時要用這兩個：</p>${moveCard()}
       <button class="btn" id="mvCopy" style="width:100%;margin-top:6px">📋 複製起來</button><button class="btn sub" id="mvOk" style="width:100%;margin-top:8px">我記好了</button>
       <div class="k" style="margin-top:8px;text-align:center">之後也可以在「設定 → 換手機」看到</div>`);
