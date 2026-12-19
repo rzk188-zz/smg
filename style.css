@@ -8285,7 +8285,8 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBedSpr .pochiName{bottom:-4px;font-size:11px;padding:0 7px;border-width:2px}
 .pochiBedSpr .pochiZzz{top:8%;font-size:12px}
 
-/* v1189 房間加高延伸到原本簽到卡位置（簽到往下推）：容器 2:3，背景等比放大 190% 裁邊不拉伸，
-   地板菱形同步放大（中心 y65%、半高 26%、半寬 72%），貓/床/家具 px 尺寸不變、相對更好布置 */
+/* v1190 房間比例修正：容器維持 2:3 延伸到簽到區，但背景改等比 cover（150% auto，剛好填滿高度），
+   不再 190% 過度放大裁邊（牆看起來太高、菱形被裁成六邊形）。原圖菱形半寬185/半高91.5，斜率0.495；
+   150% 時菱形中心 y62.6%、半高 23.9%、半寬 72.3%，角度與原圖一致，貓/床/家具 px 不變 */
 .pochiRoom{aspect-ratio:2/3;width:min(100%,calc((100dvh - 190px)*0.6667))}
-.pochiRoomBg{background-size:190% auto;background-position:50% 75%}
+.pochiRoomBg{background-size:150% auto;background-position:50% 50%}
