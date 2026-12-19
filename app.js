@@ -1136,8 +1136,16 @@ const App = (function(){
   let pinEdit = false;
   const gPins = () => { try{ const a = JSON.parse(localStorage.getItem("mw_pins") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0, 40) : []; }catch(e){ return []; } };
   const gPinToggle = id => { const a = gPins(), k = a.indexOf(id); if(k >= 0) a.splice(k, 1); else a.push(id); try{ localStorage.setItem("mw_pins", JSON.stringify(a)); }catch(e){} };
+  // 最近玩（每個人存在自己的手機）：進遊戲時記下來，遊戲頁 B 版排在置頂下面
+  const gRecents = () => { try{ const a = JSON.parse(localStorage.getItem("mw_gRecent") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0, 12) : []; }catch(e){ return []; } };
+  const gRecentPush = id => { const a = gRecents().filter(x=>x!==id); a.unshift(id); try{ localStorage.setItem("mw_gRecent", JSON.stringify(a.slice(0, 12))); }catch(e){} };
   let hPage = 0, hGoFirst = null;   // hGoFirst：遊戲頁快速回第一頁（homePagesBind 設定） try{ hPage = +sessionStorage.getItem("mw_hpg") || 0; }catch(e){}
-  function homePagesHtml(top, cards, note, section){
+  function homePagesHtml(top, cards, note, section, groups){
+    // 遊戲頁 B 版（2026-12-20 使用者選定）：取消翻頁，一頁滑到底——置頂／最近玩在最上，下面全部遊戲
+    if(section === "games" && groups){
+      const sec = groups.filter(g=>g.cards.length).map(g=>`<div class="gSecT">${g.title}</div><div class="games gPage gScroll ${g.cls||""}${pinEdit?" pinEdit":""}">${g.cards.join("")}</div>`).join("");
+      return `<div class="gScrollWrap"><div class="gHead gScrollHead"><span>遊戲</span><button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button></div>${PT.ok ? ptEntryHtml() : ""}${sec}${note}</div>`;
+    }
     // 一頁 G_PER 格；定位卡（.gWide）佔兩格
     const gp = []; let cur = [], used = 0;
     cards.forEach(c => { const w = c.indexOf("gWide") >= 0 ? 2 : 1; if(used + w > G_PER){ gp.push(cur); cur = []; used = 0; } cur.push(c); used += w; });
@@ -1158,6 +1166,12 @@ const App = (function(){
   }
   window.addEventListener("resize", ()=>{ if(route === "home") fitFirst(); });
   function homePagesBind(v, section){
+    if(section === "games"){   // B 版一頁滑到底：沒有翻頁，點最上方回頂部
+      document.body.classList.add("hOnGames");
+      if(!store.get("mw_gSeen")){ store.set("mw_gSeen", "1"); document.querySelectorAll(".hGoG.fresh,#hNext.fresh").forEach(x => x.classList.remove("fresh")); }
+      hGoFirst = () => window.scrollTo({ top:0, behavior:"smooth" });
+      return;
+    }
     const box = $("hPages"); if(!box) return;
     const pgs = [...box.children], n = pgs.length, off = section==="games" ? 1 : 0;
     if(hPage < off || hPage >= off+n) hPage = off;
@@ -1760,7 +1774,7 @@ const App = (function(){
     if(fbUnread > 0) html = html.replace('<div id="truceHome">', `<div class="box banner fbBan" id="fbBan"><span class="bi">📮</span><div style="flex:1">負責人回覆你的回報了！</div><button class="btn" id="bFbH">看看</button></div><div id="truceHome">`);
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
-    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
+    html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${pinGames.concat(restGames).slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
     html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div><button class="box hGoG');
     return `<div class="pochiOrig">${html}</div>`;
   }
@@ -1965,9 +1979,21 @@ const App = (function(){
     const gNewest = Math.max(0, ...gl.map(gAddedAt));
     const isNewG = g => gAddedAt(g) === gNewest && Date.now() - gNewest < 14*86400e3;
     if(waitingTa) gl.sort((a,b)=>(canAlone(b)?1:0)-(canAlone(a)?1:0));
-    // 置頂（每個人存在自己的手機）：照置頂的先後排在最前面
-    const pins = gPins(); gl.sort((a,b)=>{ const x = pins.indexOf(a.id), y = pins.indexOf(b.id); return (x<0?1e9:x) - (y<0?1e9:y); });
-    const gCards = gl.map(g=>g.wip && !isAdmin ? `<div class="gcard soon wip" data-wip="1"><span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span><span class="gn">${esc(g.name)}</span><span class="gd">🚧 待開發中</span></div>` : `<button class="gcard${waitingTa && !canAlone(g) ? " needTa" : ""}${pins.includes(g.id) ? " pinned" : ""}" data-g="${g.id}">${pins.includes(g.id) || pinEdit ? `<span class="gPin">${pins.includes(g.id) ? "置頂" : "＋置頂"}</span>` : ""}<span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span>${isNewG(g) ? `<span class="gNew">NEW</span>` : ""}<span class="gn">${esc(g.name)}</span><span class="gd">${esc(g.desc)}</span>${waitingTa && !canAlone(g) ? `<span class="gb gWait">等 ta 加入</span>` : g.wip?`<span class="gb">🚧 測試中</span>`:g.badge&&g.badge()?`<span class="gb">${esc(g.badge())}</span>`:""}</button>`).concat(`<div class="gcard soon"><span class="gi">${sprite("gray","sleep",{soft:true})}</span><span class="gn">新遊戲</span><span class="gd">敬請期待…</span></div>`);
+    // 置頂（每個人存在自己的手機）：照置頂的先後排在最前面；最近玩排置頂下面（遊戲頁 B 版分區）
+    const pins = gPins(), recents = gRecents();
+    const gCardOf = g=>g.wip && !isAdmin ? `<div class="gcard soon wip" data-wip="1"><span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span><span class="gn">${esc(g.name)}</span><span class="gd">🚧 待開發中</span></div>` : `<button class="gcard${waitingTa && !canAlone(g) ? " needTa" : ""}${pins.includes(g.id) ? " pinned" : ""}" data-g="${g.id}">${pins.includes(g.id) || pinEdit ? `<span class="gPin">${pins.includes(g.id) ? "置頂" : "＋置頂"}</span>` : ""}<span class="gi">${window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon()}</span>${isNewG(g) ? `<span class="gNew">NEW</span>` : ""}<span class="gn">${esc(g.name)}</span><span class="gd">${esc(g.desc)}</span>${waitingTa && !canAlone(g) ? `<span class="gb gWait">等 ta 加入</span>` : g.wip?`<span class="gb">🚧 測試中</span>`:g.badge&&g.badge()?`<span class="gb">${esc(g.badge())}</span>`:""}</button>`;
+    const soonCard = `<div class="gcard soon"><span class="gi">${sprite("gray","sleep",{soft:true})}</span><span class="gn">新遊戲</span><span class="gd">敬請期待…</span></div>`;
+    const pinGames = pins.map(id=>gl.find(g=>g.id===id)).filter(Boolean);
+    const recentGames = recents.map(id=>gl.find(g=>g.id===id)).filter(g=>g && !pins.includes(g.id)).slice(0, 6);
+    const shownIds = new Set([...pinGames, ...recentGames].map(g=>g.id));
+    const restGames = gl.filter(g=>!shownIds.has(g.id));
+    const gGroups = [
+      { title:"置頂", cls:"gPinSec", cards:pinGames.map(gCardOf) },
+      { title:"最近玩", cls:"gRecentSec", cards:recentGames.map(gCardOf) },
+      { title:(pinGames.length || recentGames.length) ? "全部遊戲" : "遊戲", cls:"gAllSec", cards:restGames.map(gCardOf).concat(soonCard) },
+    ];
+    // 主頁／後台舊翻頁版維持置頂在最前、其餘新到舊
+    const gCards = pinGames.concat(gl.filter(g=>!pins.includes(g.id))).map(gCardOf).concat(soonCard);
     const gNote = `<p class="gNote">本站遊戲純屬娛樂，不是賭博。貓幣、股市資金等都是虛擬的，不能儲值、不能換成現金或獎品。</p>`;
     if(fbUnread > 0) html = html.replace('<div id="truceHome">', `<div class="box banner fbBan" id="fbBan"><span class="bi">📮</span><div style="flex:1">負責人回覆你的回報了！</div><button class="btn" id="bFbH">看看</button></div><div id="truceHome">`);
     // 第 1 頁最下面：大大的「去玩遊戲」卡片（新來的人才找得到遊戲在第 2 頁），3 個遊戲的小圖＋有幾個遊戲；還沒翻過遊戲頁的人箭頭會跳
@@ -1975,7 +2001,7 @@ const App = (function(){
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
     html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
     html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div><button class="box hGoG');
-    v.innerHTML = homePagesHtml(html, gCards, gNote, section);
+    v.innerHTML = homePagesHtml(html, gCards, gNote, section, gGroups);
     xmCardBind(); locPaint(); locLoad();
     renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
@@ -4188,7 +4214,7 @@ const App = (function(){
   }
   async function ptRefresh(){
     let r; try{ r = await B.rpc("party_mine"); }catch(e){ if(!PT.loaded){ PT.loaded = true; PT.err = ptErr(e); ptPaint(); } return; }
-    PT.loaded = true; PT.err = ""; if(!PT.ok){ PT.ok = true; document.querySelectorAll('#view .hPg:not(.first) .gHead').forEach(h=>{ if(!h.nextElementSibling || !h.nextElementSibling.classList.contains("ptEntry")) h.insertAdjacentHTML("afterend", ptEntryHtml()); }); ptEntryBind(); }
+    PT.loaded = true; PT.err = ""; if(!PT.ok){ PT.ok = true; document.querySelectorAll('#view .hPg:not(.first) .gHead, #view .gScrollHead').forEach(h=>{ if(!h.nextElementSibling || !h.nextElementSibling.classList.contains("ptEntry")) h.insertAdjacentHTML("afterend", ptEntryHtml()); }); ptEntryBind(); }
     const old = PT.room;
     if(!r){ if(old && PT.view) toast(old.pub ? ((old.members||[]).length > 1 ? "喵友離開了，可以再找下一位喔" : "沒有在找了") : "房間已經關掉了"); if(old && old.pub){ ptUnmount(); PT.waitAt = 0; } PT.room = null; }
     else if(old && old.id === r.id){
@@ -7029,7 +7055,7 @@ const App = (function(){
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
     setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
-    document.body.classList.toggle("compact", route!=="home"); document.body.classList.toggle("onHome", route==="home" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
+    document.body.classList.toggle("compact", route!=="home"); document.body.classList.toggle("hOnGames", route==="games"); if(route!=="games") pinEdit = false; document.body.classList.toggle("onHome", route==="home" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
     document.body.classList.toggle("ingame", route==="game");
     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || ((route==="home"||route==="pochi")&&b.dataset.go==="home")));
     const v=$("view");
@@ -7048,7 +7074,7 @@ const App = (function(){
       v.innerHTML = `<div class="gtop"><button class="btn sub" id="bBack">◀ 回小窩</button><span class="gname">${esc(g.id==="pet" && isSolo() ? "我的貓" : g.name)}</span>${pawCallable(g) ? `<button class="pawCall" id="bPaw" aria-label="呼叫 ta">${PAW_SVG}<em>呼叫</em></button>` : ""}</div><div id="gArea"></div>`;
       $("bBack").addEventListener("click", ()=>go(isAdmin ? "games" : "home"));
       if($("bPaw")) $("bPaw").addEventListener("click", ()=>pawCall(g));
-      curGame = g; lastGame = r;
+      curGame = g; lastGame = r; gRecentPush(g.id);
       const fAll = famAllOn(g.id);
       if(famAllOk(g.id)){ $("gArea").insertAdjacentHTML("beforebegin", `<div class="famAllSw"><button data-fa="0" class="${fAll ? "" : "on"}">${g.id === "fishing" ? "自己釣" : `跟 ${esc((partner()||{}).name || "家人")} 兩個人`}</button><button data-fa="1" class="${fAll ? "on" : ""}">全家一起玩</button></div>`);
         v.querySelectorAll("[data-fa]").forEach(b => b.addEventListener("click", () => { if((b.dataset.fa === "1") === fAll) return; SFX.tap(); try{ sessionStorage.setItem("mw_famAll_" + g.id, b.dataset.fa); }catch(e){} render(); })); }

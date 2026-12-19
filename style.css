@@ -8548,3 +8548,16 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* Discord /小窩 卡片頁的房間（card.html）：跟主頁同款房間框，高度固定好截圖 */
 #cardRoom{padding:2px 8px 0}
 #cardRoom .pochiRoom{height:auto;aspect-ratio:2/3;width:100%;min-height:0;max-height:none}
+
+/* 遊戲頁 B 版（2026-12-20）：一頁滑到底，置頂／最近玩／全部遊戲分區 */
+.gScrollWrap .gHead{position:relative;text-align:center;font-size:17px;letter-spacing:2px;margin:2px 0 10px;color:var(--muted);min-height:30px;display:flex;align-items:center;justify-content:center}
+.gScrollWrap .ptEntry{margin:0 4px 16px;width:calc(100% - 8px)}
+.gSecT{font-size:14px;letter-spacing:2px;color:var(--muted);margin:16px 2px 8px}
+.gScrollWrap .gSecT:first-of-type{margin-top:4px}
+.games.gScroll{margin-bottom:4px}
+.games.gPinSec{grid-template-columns:repeat(3,1fr);gap:10px}
+.gPinSec .gcard{padding:8px 4px 8px}
+.gPinSec .gcard .gi{zoom:.55}
+.gPinSec .gcard .gn{font-size:13px}
+.gPinSec .gcard .gd,.gPinSec .gcard .gb{display:none}
+.gScrollWrap .gNote{margin-top:16px}
