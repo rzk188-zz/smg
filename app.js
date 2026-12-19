@@ -1187,7 +1187,7 @@ const App = (function(){
     ["table","小桌子","pochiDecTable",82,55,58,58],
     ["foodbag","飼料袋","pochiDecFoodBag",13,85,30,57],
     ["bowl2","食碗2","pochiDecBowl2",34,90,44,38],["toyfish","玩具魚","pochiDecToyFish",56,72,44,35],
-    ["dice","骰子","pochiDecDice",27,72,46,44],["ball","毛線球","pochiBallSpr",85,68,32,32]
+    ["ball","毛線球","pochiBallSpr",85,68,32,32]
 ,
     ["carrier-1", "外出籠·棕", "pochiIt_carrier_1", 40, 60, 92, 92],
     ["carrier-2", "外出籠·紫", "pochiIt_carrier_2", 40, 60, 92, 92],
@@ -1208,12 +1208,10 @@ const App = (function(){
     ["bowl-2", "食碗·藍", "pochiIt_bowl_2", 40, 60, 44, 36],
     ["bowl-3", "食碗·粉", "pochiIt_bowl_3", 40, 60, 44, 36],
     ["bowl-4", "食碗·橘", "pochiIt_bowl_4", 40, 60, 44, 36],
-    ["mouse-toy", "老鼠玩具", "pochiIt_mouse_toy", 40, 60, 52, 36],
     ["catfood", "貓飼料", "pochiIt_catfood", 40, 60, 44, 44],
-    ["fish-1", "小魚·藍", "pochiIt_fish_1", 40, 60, 44, 28],
-    ["fish-2", "小魚·橘", "pochiIt_fish_2", 40, 60, 44, 28],
-    ["fish-3", "小魚·灰", "pochiIt_fish_3", 40, 60, 44, 28],
-    ["fish-4", "小魚·黃", "pochiIt_fish_4", 40, 60, 44, 28],
+
+
+
     ["scratch-1", "貓抓柱·綠", "pochiIt_scratch_1", 40, 60, 64, 96],
     ["scratch-2", "貓抓柱·藍", "pochiIt_scratch_2", 40, 60, 64, 96],
     ["scratch-3", "貓抓柱·粉", "pochiIt_scratch_3", 40, 60, 64, 96],
@@ -1285,7 +1283,7 @@ const App = (function(){
     if(r) pochiRoomSt = r;
     return r;
   }
-  const POCHI_REMOVED = ["wand","miniplants","home","play","carrier","cans","fish","mouse","bowl","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
+  const POCHI_REMOVED = ["dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","home","play","carrier","cans","fish","mouse","bowl","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
   let pochiCleaning = false;
   async function pochiCleanRemoved(st){ // 已移除的 7 件物品從存檔清掉（含已放的）
     if(!st || !st.items || pochiCleaning || !POCHI_REMOVED.some(id => id in st.items)) return;
