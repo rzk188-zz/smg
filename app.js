@@ -1222,7 +1222,7 @@ const App = (function(){
     ["playground", "貓跳台·深", "pochiIt_playground", 40, 60, 150, 150],
     ["playground-light", "貓跳台·淺", "pochiIt_playground_light", 40, 60, 150, 150]
   ];
-  let pochiRoomSt = null, pochiEditing = false, pochiFs = false, pochiFsNative = false, pochiPan = null, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
+  let pochiRoomSt = null, pochiEditing = false, pochiFs = false, pochiFsNative = false, pochiPan = null, pochiZoom = 1, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   // 一開始房間只放每位成員自己的床（自己的也放，在線空床、離線睡自己床），其他全部清空，玩家自己加。
   // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
   const pochiDefaultState = () => ({ v:2, items:{}, beds:{} });
@@ -1489,8 +1489,8 @@ const App = (function(){
         <div class="pochiLv"><button class="pochiWing" id="pochiWing" title="點一下放大看" aria-label="等級稱號">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</button>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
       </div>
-      <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}${pochiFs ? " fs" : ""}" id="pochiRoom" title="${pochiFs ? "拖曳平移看房間" : "點一下全螢幕"}">
-        <div class="pochiScene" id="pochiScene"${pochiFs && pochiPan ? ` style="transform:translate(${pochiPan.x}px,${pochiPan.y}px)"` : ""}>
+      <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}${pochiFs ? " fs" : ""}" id="pochiRoom" title="${pochiFs ? "拖曳平移、雙指或滾輪縮放" : "點一下全螢幕"}">
+        <div class="pochiScene" id="pochiScene"${pochiFs && pochiPan ? ` style="transform:translate(${pochiPan.x}px,${pochiPan.y}px) scale(${pochiZoom})"` : ""}>
         <div class="pochiRoomBg room${roomCfg.id}" style="filter:hue-rotate(${roomCfg.hue}deg) saturate(${roomCfg.sat}%) brightness(${roomCfg.bri}%)"></div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
         ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
@@ -1500,7 +1500,7 @@ const App = (function(){
         </div>
         <button class="pochiEditBtn" id="pochiEditBtn">${pochiEditing ? "✔ 完成布置" : "🛋 布置房間"}</button>
         <button class="pochiFsExit" id="pochiFsExit">✕ 退出全螢幕</button>
-        <span class="pochiFsHint">拖曳平移看房間</span>
+        <span class="pochiFsHint">拖曳平移・雙指縮放</span>
       </div>
       ${pochiEditing ? `<div class="pochiDecorPanel">
         <div class="pochiDecorHead"><b>布置模式</b><span>拖曳放位置（離線家人的床也能拖），點清單加入／移除，存檔小窩共用</span>
@@ -1543,34 +1543,59 @@ const App = (function(){
     const eb = $("pochiEditBtn");
     if(eb) eb.addEventListener("click", () => { SFX.tap(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
     const room = $("pochiRoom");
-    if(room && !pochiEditing){ // 點房間全螢幕，滑動平移，可退出
+    if(room && !pochiEditing){ // 點房間全螢幕，拖曳平移＋雙指/滾輪縮放，可退出
       const scene = $("pochiScene");
       const clampPan = () => { const W = room.clientWidth, H = room.clientHeight;
-        pochiPan.x = Math.max(-(scene.offsetWidth - W), Math.min(0, pochiPan.x));
-        pochiPan.y = Math.max(-(scene.offsetHeight - H), Math.min(0, pochiPan.y));
-        scene.style.transform = `translate(${pochiPan.x}px,${pochiPan.y}px)`; };
-      const enterFs = () => { pochiFs = true; room.classList.add("fs");
-        if(!pochiPan) pochiPan = { x:-room.clientWidth * 0.275, y:-room.clientHeight * 0.42 };
+        const ew = scene.offsetWidth * pochiZoom, eh = scene.offsetHeight * pochiZoom;
+        pochiPan.x = ew <= W ? (W - ew) / 2 : Math.max(W - ew, Math.min(0, pochiPan.x));
+        pochiPan.y = eh <= H ? (H - eh) / 2 : Math.max(H - eh, Math.min(0, pochiPan.y));
+        scene.style.transform = `translate(${pochiPan.x}px,${pochiPan.y}px) scale(${pochiZoom})`; };
+      // 以畫面上某點為中心縮放（雙指中點／滑鼠位置），該點底下的房間位置不動
+      const zoomAt = (clientX, clientY, factor) => {
+        const r = room.getBoundingClientRect(), px = clientX - r.left, py = clientY - r.top;
+        const nz = Math.max(0.6, Math.min(3, pochiZoom * factor)); if(nz === pochiZoom) return;
+        pochiPan.x = px - (px - pochiPan.x) * nz / pochiZoom;
+        pochiPan.y = py - (py - pochiPan.y) * nz / pochiZoom;
+        pochiZoom = nz; clampPan(); };
+      const enterFs = () => { pochiFs = true; room.classList.add("fs"); pochiZoom = 1;
+        pochiPan = { x:-room.clientWidth * 0.275, y:-room.clientHeight * 0.42 };
         requestAnimationFrame(clampPan);
         try{ const pr = room.requestFullscreen && room.requestFullscreen(); if(pr && pr.then) pr.then(() => { pochiFsNative = true; }).catch(() => {}); }catch(e){} };
-      const exitFs = () => { pochiFs = false; pochiFsNative = false; room.classList.remove("fs"); scene.style.transform = "";
+      const exitFs = () => { pochiFs = false; pochiFsNative = false; pochiZoom = 1; room.classList.remove("fs"); scene.style.transform = "";
         try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){} };
-      let drag = null, dragged = false;
+      let drag = null, dragged = false, pinch = null;
+      const pointers = new Map();
       room.addEventListener("pointerdown", e => { if(!pochiFs || e.target.closest("button")) return;
-        drag = { sx:e.clientX, sy:e.clientY, ox:pochiPan.x, oy:pochiPan.y }; dragged = false; pochiDragging = true;
-        try{ room.setPointerCapture(e.pointerId); }catch(err){} });
-      room.addEventListener("pointermove", e => { if(!drag) return;
+        pointers.set(e.pointerId, { x:e.clientX, y:e.clientY }); pochiDragging = true;
+        try{ room.setPointerCapture(e.pointerId); }catch(err){}
+        if(pointers.size === 2){ const [a, b] = [...pointers.values()];
+          pinch = { d:Math.hypot(a.x - b.x, a.y - b.y), mx:(a.x + b.x) / 2, my:(a.y + b.y) / 2 };
+          drag = null; dragged = true; }
+        else if(pointers.size === 1){ drag = { sx:e.clientX, sy:e.clientY, ox:pochiPan.x, oy:pochiPan.y }; dragged = false; } });
+      room.addEventListener("pointermove", e => { if(!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+        if(pinch && pointers.size >= 2){ const [a, b] = [...pointers.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          if(pinch.d > 0 && d > 0){ pochiPan.x += mx - pinch.mx; pochiPan.y += my - pinch.my; zoomAt(mx, my, d / pinch.d); }
+          pinch = { d, mx, my }; return; }
+        if(!drag) return;
         const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
         if(Math.abs(dx) + Math.abs(dy) > 6) dragged = true;
         pochiPan.x = drag.ox + dx; pochiPan.y = drag.oy + dy; clampPan(); });
-      const endDrag = () => { drag = null; pochiDragging = false; setTimeout(() => { dragged = false; }, 50); };
-      room.addEventListener("pointerup", endDrag); room.addEventListener("pointercancel", endDrag);
+      const endPointer = e => { pointers.delete(e.pointerId);
+        if(pointers.size < 2) pinch = null;
+        if(pointers.size === 1){ const [pt] = [...pointers.values()]; // 雙指放開一指，剩下一指接著拖不跳
+          drag = { sx:pt.x, sy:pt.y, ox:pochiPan.x, oy:pochiPan.y }; }
+        else { drag = null; pochiDragging = false; setTimeout(() => { dragged = false; }, 50); } };
+      room.addEventListener("pointerup", endPointer); room.addEventListener("pointercancel", endPointer);
+      room.addEventListener("wheel", e => { if(!pochiFs) return; e.preventDefault();
+        zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015))); }, { passive:false });
       room.addEventListener("click", e => { if(pochiEditing || dragged || e.target.closest("button")) return;
         if(!pochiFs){ SFX.tap(); enterFs(); } });
       const xb = $("pochiFsExit"); if(xb) xb.addEventListener("click", e => { e.stopPropagation(); SFX.tap(); exitFs(); });
       if(!room.dataset.fsb){ room.dataset.fsb = "1";
         document.addEventListener("fullscreenchange", () => { if(pochiFsNative && !document.fullscreenElement && route === "pochi"){
-          pochiFs = false; pochiFsNative = false; const r2 = $("pochiRoom"), s2 = $("pochiScene");
+          pochiFs = false; pochiFsNative = false; pochiZoom = 1; const r2 = $("pochiRoom"), s2 = $("pochiScene");
           if(r2) r2.classList.remove("fs"); if(s2) s2.style.transform = ""; } }); }
     }
     if(pochiEditing && room){
