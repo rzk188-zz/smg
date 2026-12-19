@@ -1265,7 +1265,7 @@ const App = (function(){
       return { id, name, cls, w, h,
         x: s && isFinite(+s.x) ? Math.max(0, Math.min(94, +s.x)) : x,
         y: s && isFinite(+s.y) ? Math.max(0, Math.min(92, +s.y)) : y,
-        flip: !!(s && s.flip), rot: s && isFinite(+s.rot) ? ((+s.rot % 360) + 360) % 360 : 0,
+        flip: !!(s && s.flip),
         on: !!(s && s.on !== 0) };
     });
   }
@@ -1443,7 +1443,7 @@ const App = (function(){
       </div>
       <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}" id="pochiRoom">
         <div class="pochiRoomBg room${roomCfg.id}" style="filter:hue-rotate(${roomCfg.hue}deg) saturate(${roomCfg.sat}%) brightness(${roomCfg.bri}%)"></div>
-        ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:rotate(${it.rot}deg) scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
+        ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
         ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || (pochiCatPos[b.uid] = { x:15 + Math.random() * 70, y:78 + Math.random() * 18 });
           return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat" data-anim="idle"></div><span class="pochiName">${esc(b.name)} <i class="pochiOnDot"></i></span></div>`; }).join("")}
@@ -1461,7 +1461,7 @@ const App = (function(){
         <div class="pochiBedList"><b>成員的床</b>${allBeds.map(b => `<div class="pochiBedRow"><button class="pochiBedBtn${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbedsel="${b.uid}">🛏 ${b.mine ? "我的床" : esc(b.name) + "的床"}${b.online ? "" : "（離線睡覺中）"}</button><span class="pochiBedColors">${POCHI_BED_COLORS.map(c => `<button class="pochiBedColor bed-${c[0]}${b.color === c[0] ? " sel" : ""}" data-pbedcolor="${b.uid}:${c[0]}" title="${b.mine ? "我的床" : esc(b.name) + "的床"}改${c[1]}色" aria-label="床改${c[1]}色"></button>`).join("")}</span></div>`).join("")}<small>點床名選取拖曳移動；點旁邊小床直接換這張床的顏色</small></div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
         ${pochiSel ? `<div class="pochiDecorSel">已選：<b>${pochiSel.startsWith("bed:") ? ((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).mine ? "我的床" : esc((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).name || "") + "的床") + "（拖曳移動）" : (POCHI_ITEMS.find(x => x[0] === pochiSel) || [])[1] || ""}</b>
-          ${pochiSel.startsWith("bed:") ? "" : `<button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRotate">↻ 旋轉 45°</button><button id="pochiRemove">移除這個</button>`}</div>` : ""}
+          ${pochiSel.startsWith("bed:") ? "" : `<button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRemove">移除這個</button>`}</div>` : ""}
       </div>` : ""}
       <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
       <p class="pochiHint">在線的貓會自己走動、跑、跳、玩、舔毛；離線就回床上睡覺。</p>
@@ -1533,8 +1533,6 @@ const App = (function(){
       if(rb) rb.addEventListener("click", async () => { SFX.del && SFX.del(); await pochiSaveItem(pochiSel, { on: 0 }); if(route === "pochi") viewPochi(v); });
       const fb = $("pochiFlip");
       if(fb) fb.addEventListener("click", async () => { SFX.tap(); const cur = pochiLayout().find(x => x.id === pochiSel); await pochiSaveItem(pochiSel, { flip: cur && cur.flip ? 0 : 1 }); if(route === "pochi") viewPochi(v); });
-      const rotb = $("pochiRotate");
-      if(rotb) rotb.addEventListener("click", async () => { SFX.tap(); const cur = pochiLayout().find(x => x.id === pochiSel); await pochiSaveItem(pochiSel, { rot: ((cur ? cur.rot : 0) + 45) % 360 }); if(route === "pochi") viewPochi(v); });
       const rs = $("pochiReset");
       if(rs) rs.addEventListener("click", async () => {
         SFX.tap();
