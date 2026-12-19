@@ -2429,7 +2429,7 @@ const App = (function(){
       const cb = e.target.closest("[data-callback]"); if(cb){ startCall(cb.dataset.callback==="1"); return; }
       if(e.target.closest("[data-gonotes]")){ SFX.tap(); go("game-notes"); return; }
       if(e.target.closest("[data-gofb]")){ askFeedback(); return; }
-      if(e.target.closest("[data-goadm]")){ SFX.tap(); go("home"); return; }
+      if(e.target.closest("[data-goadm]")){ SFX.tap(); go("admin"); return; }
       const jq=e.target.closest("[data-jump]"); if(jq){ jumpTo(+jq.dataset.jump); return; }
       const vb=e.target.closest("[data-voice]"); if(vb){ if(vb._lp){ vb._lp=false; return; } playVoice(+vb.dataset.voice); return; }
       const lt=e.target.closest("[data-letter]"); if(lt){ const m=messages.find(x=>x.id===+lt.dataset.letter); if(m) openLetter(m); return; }
@@ -3475,7 +3475,7 @@ const App = (function(){
   async function viewAdmin(v){
     v.innerHTML = `<div class="adm"><div class="box admHead"><div><h2>👑 ${isBoss() ? "負責人後台" : "管理員後台"}</h2><span class="k" id="admAt">讀取中…</span></div><button class="btn sub" id="admRf">🔄 更新</button></div><div id="admBody"><div class="box k" style="text-align:center">讀取中…</div></div></div>`;
     $("admRf").addEventListener("click", ()=>{ SFX.tap(); drawAdmin(); });
-    clearInterval(admTimer); admTimer = setInterval(()=>{ if(route==="home" && isAdmin && document.visibilityState==="visible"){ if(liteGate("adm", 180000)) drawAdmin(true); } else if(route!=="home") clearInterval(admTimer); }, 60000);
+    clearInterval(admTimer); admTimer = setInterval(()=>{ if(route==="admin" && isAdmin && document.visibilityState==="visible"){ if(liteGate("adm", 180000)) drawAdmin(true); } else if(route!=="admin") clearInterval(admTimer); }, 60000);
     drawAdmin();
   }
   let admLastKey = "";
@@ -6611,7 +6611,7 @@ const App = (function(){
         if(buG && hasGoogle){ buG.classList.remove("hidden"); buG.addEventListener("click", ()=>nestUnbindShow("google", info)); }
       }).catch(()=>{}); }
     $("bReload").addEventListener("click", ()=>location.reload());
-    if($("bAdminGo")) $("bAdminGo").addEventListener("click", ()=>{ SFX.tap(); go("home"); });
+    if($("bAdminGo")) $("bAdminGo").addEventListener("click", ()=>{ SFX.tap(); go("admin"); });
     $("bNews").addEventListener("click", ()=>{ SFX.tap(); showNews(true); });
     collapseSettings(v); // 同步折疊：setTimeout 會讓展開版先被畫出來再跳成折疊版（閃一下）
     { const vp=$("vPick"); if(vp) vp.querySelectorAll("[data-vs]").forEach(b=>b.addEventListener("click", ()=>{ const on=b.dataset.vs==="1"; if(on===viewSoloOn()) return; viewSolo=on; store.set("mw_viewSolo", on?"1":"0"); SFX.select(); setOpen.add("單人／多人切換"); render(); toast(on ? "切到單人畫面了，這支手機現在跟單人模式一樣" : "切回多人畫面了"); setTimeout(()=>{ const h=document.querySelector('.setHd[data-t="單人／多人切換"]'); if(h) h.scrollIntoView({block:"start"}); }, 90); })); }
@@ -6950,13 +6950,13 @@ const App = (function(){
     ptLeaveView();
     if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; document.body.classList.remove("kbd"); const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
     route = r.startsWith("game-") ? "game" : r;
-    if((route === "nest" || (route === "home" && !isAdmin)) ) route = "pochi"; // 新主頁直接取代舊主頁（管理員 home 仍後台）
+    if(route === "nest" || route === "home") route = "pochi"; // 主頁就是 #home（舊 #nest 連結也照樣進主頁）；後台改 #admin
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
     setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
     document.body.classList.toggle("compact", route!=="home" && route!=="nest"); document.body.classList.toggle("onHome", route==="home" || route==="nest" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
     document.body.classList.toggle("ingame", route==="game");
-    document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || ((route==="home"||route==="pochi")&&!isAdmin&&b.dataset.go==="nest")));
+    document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || ((route==="home"||route==="pochi")&&b.dataset.go==="home")));
     const v=$("view");
     if(route==="chat" && isSolo()){ route = "pochi"; viewPochi(v); }
     else if(route==="chat") viewChat(v);
@@ -6984,7 +6984,7 @@ const App = (function(){
     else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true, "nest"); // 主頁（遊戲左側）：只顯示主頁，不含遊戲頁
     } else if(route==="games"){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true, "games"); // 遊戲：只顯示遊戲頁，不含主頁
       }
-    else { if(r==="home") lastGame = null; if(isAdmin) viewHome(v); else { hPage = 0; viewHome(v, true, "nest"); } }
+    else { if(r==="home") lastGame = null; if(route==="admin" && isAdmin) viewHome(v); else if(isAdmin && route!=="admin") { route="pochi"; viewPochi(v); } else { hPage = 0; viewHome(v, true, "nest"); } }
     renderHeader(); renderBadge();
     window.scrollTo(0,0);
   }
@@ -7311,7 +7311,7 @@ const App = (function(){
     if(Lock.on()) showLock();
     $("midHeart").innerHTML = icon(MI().mid || "heart");
     // 底部導覽固定四顆：主頁｜遊戲｜聊天｜設定。開機自己重建，就算手機吃到舊版 index.html（缺主頁/遊戲按鈕）也會修回來
-    { const nav = $("nav"); if(nav) nav.innerHTML = `<button data-go="nest"><span class="ni" id="niNest"></span>主頁</button><button data-go="games"><span class="ni" id="niGames"></span>遊戲</button><button data-go="chat"><span class="ni" id="niChat"></span>聊天<b id="badge" class="hidden">0</b></button><button data-go="settings"><span class="ni" id="niSet"></span>設定</button>`; }
+    { const nav = $("nav"); if(nav) nav.innerHTML = `<button data-go="home"><span class="ni" id="niNest"></span>主頁</button><button data-go="games"><span class="ni" id="niGames"></span>遊戲</button><button data-go="chat"><span class="ni" id="niChat"></span>聊天<b id="badge" class="hidden">0</b></button><button data-go="settings"><span class="ni" id="niSet"></span>設定</button>`; }
     if($("niNest")) $("niNest").innerHTML = icon("home"); if($("niGames")) $("niGames").innerHTML = icon("paw"); $("niChat").innerHTML = icon("chat"); $("niSet").innerHTML = icon("gear"); if($("niAlb")) $("niAlb").innerHTML = icon("camera");
     $("decos").innerHTML = ""; // 背景舊貓圖已移除
     document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.go; if(t==="nest") hPage = 0; if(t==="games" && hPage < 1) hPage = 1; if(t==="home" && route!=="game" && lastGame) go(lastGame); else go(t); }));
