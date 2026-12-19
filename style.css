@@ -8116,3 +8116,43 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiRoom.editing .pochiCatWrap.roam{pointer-events:none}
 @media (max-width:420px){.pochiCatWrap.main{bottom:auto}}
 .pochiCatWrap.roam.main{bottom:auto;left:auto}
+/* 家人模式多床：每位成員一張床，布置模式可拖（含離線玩家的床） */
+.pochiBedSpr{left:auto;bottom:auto;width:168px;height:168px;max-width:none}
+.pochiBedSpr.mini{width:132px;height:132px}
+.pochiBedSpr .pochiBedImg{width:100%;height:100%}
+.pochiBedSpr .pochiCatWrap{bottom:26%}
+.pochiBedSpr .pochiSleepAnim{width:112px;height:112px;background-size:448px 112px}
+.pochiBedSpr.mini .pochiSleepAnim{width:92px;height:92px;background-size:368px 92px}
+.pochiBedSpr .pochiName{top:auto;bottom:-6px;font-size:13px;padding:0 10px;white-space:nowrap}
+.pochiRoom.many .pochiCatWrap.roam{width:104px}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat{width:104px;height:104px}
+.pochiRoom.editing .pochiBedSpr{z-index:210!important;cursor:grab;touch-action:none;outline:2px dashed rgba(232,90,126,.55);outline-offset:2px;border-radius:14px}
+.pochiRoom.editing .pochiBedSpr.sel{outline:3px solid #e85a7e}
+.pochiBedList{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.pochiBedList b{font-size:13px;color:#5b3a2e}
+.pochiBedList small{width:100%;font-size:11px;opacity:.7}
+.pochiBedBtn{border:3px solid #d9b48c;border-radius:999px;background:#fff;color:#5b3a2e;font-weight:800;font-size:12px;padding:3px 12px;cursor:pointer}
+.pochiBedBtn.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
+.pochiBedSpr .pochiSleepAnim{animation:pcAnim-sleep112 2.2s steps(4) infinite}
+@keyframes pcAnim-sleep112{to{background-position:-448px 0}}
+.pochiBedSpr.mini .pochiSleepAnim{animation:pcAnim-sleep92 2.2s steps(4) infinite}
+@keyframes pcAnim-sleep92{to{background-position:-368px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="idle"]{background-size:1040px 104px;animation:pcAnim-idle104 1.4s steps(10) infinite}
+@keyframes pcAnim-idle104{to{background-position:-1040px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="run"]{background-size:624px 104px;animation:pcAnim-run104 .6s steps(6) infinite}
+@keyframes pcAnim-run104{to{background-position:-624px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="jump"]{background-size:1248px 104px;animation:pcAnim-jump104 .85s steps(12) infinite}
+@keyframes pcAnim-jump104{to{background-position:-1248px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="groom"]{background-size:832px 104px;animation:pcAnim-groom104 1.6s steps(8) infinite}
+@keyframes pcAnim-groom104{to{background-position:-832px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="play"],.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="happy"],.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="excited"]{background-size:416px 104px;animation:pcAnim-play104 .9s steps(4) infinite}
+@keyframes pcAnim-play104{to{background-position:-416px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="idle"]{background-size:624px 104px;animation:pcAnim-idle104b 1.2s steps(6) infinite}
+@keyframes pcAnim-idle104b{to{background-position:-624px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="happy"]{background-size:1040px 104px;animation:pcAnim-happy104 1.6s steps(10) infinite}
+@keyframes pcAnim-happy104{to{background-position:-1040px 0}}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="excited"]{background-size:312px 104px;animation:pcAnim-excited104 .7s steps(3) infinite}
+@keyframes pcAnim-excited104{to{background-position:-312px 0}}
+.pochiBedSpr.mini{width:120px;height:120px}
+.pochiBedSpr.mini .pochiSleepAnim{width:84px;height:84px;background-size:336px 84px;animation:pcAnim-sleep84 2.2s steps(4) infinite}
+@keyframes pcAnim-sleep84{to{background-position:-336px 0}}
