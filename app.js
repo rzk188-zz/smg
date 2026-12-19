@@ -1191,7 +1191,13 @@ const App = (function(){
     ["home","貓屋","pochiIt_home_1",40,60,104,104],
     ["bowl","食碗","pochiIt_bowl_1",40,60,44,36],
     ["stripescratch","條紋貓抓柱","pochiIt_scratch_1",40,60,64,96],
-    ["playground","貓跳台","pochiIt_playground",40,60,150,150]
+    ["playground","貓跳台","pochiIt_playground",40,60,150,150],
+    ["blinds","百葉窗","pochiDec_blinds_1",55,2,64,123],
+    ["bigwin","大窗框","pochiDec_bigwin_1",8,2,61,95],
+    ["tower3","三層跳台","pochiDec_tower3_1",40,45,85,175],
+    ["stairs","樓梯跳台","pochiDec_stairs_1",40,50,111,158],
+    ["pole","單柱跳台","pochiDec_pole_1",40,60,33,90],
+    ["smallframe","小掛畫框","pochiDec_smallframe_1",30,5,41,63]
 
 
 
@@ -1203,7 +1209,13 @@ const App = (function(){
     home:[["home-1","藍","pochiIt_home_1"],["home-2","綠","pochiIt_home_2"],["home-3","紫","pochiIt_home_3"],["home-4","橘","pochiIt_home_4"]],
     bowl:[["bowl-1","綠","pochiIt_bowl_1"],["bowl-2","藍","pochiIt_bowl_2"],["bowl-3","粉","pochiIt_bowl_3"],["bowl-4","橘","pochiIt_bowl_4"]],
     stripescratch:[["scratch-1","綠","pochiIt_scratch_1"],["scratch-2","藍","pochiIt_scratch_2"],["scratch-3","粉","pochiIt_scratch_3"],["scratch-4","紅","pochiIt_scratch_4"]],
-    playground:[["playground","深","pochiIt_playground"],["playground-light","淺","pochiIt_playground_light"]]
+    playground:[["playground","深","pochiIt_playground"],["playground-light","淺","pochiIt_playground_light"]],
+    blinds:[["blinds-1","紫","pochiDec_blinds_1"],["blinds-2","黑","pochiDec_blinds_2"],["blinds-3","青","pochiDec_blinds_3"],["blinds-4","白","pochiDec_blinds_4"]],
+    bigwin:[["bigwin-1","白","pochiDec_bigwin_1"],["bigwin-2","棕","pochiDec_bigwin_2"],["bigwin-3","灰","pochiDec_bigwin_3"],["bigwin-4","木","pochiDec_bigwin_4"]],
+    tower3:[["tower3-1","白","pochiDec_tower3_1"],["tower3-2","藍","pochiDec_tower3_2"],["tower3-3","紫","pochiDec_tower3_3"]],
+    stairs:[["stairs-1","米黃","pochiDec_stairs_1"],["stairs-2","白","pochiDec_stairs_2"]],
+    pole:[["pole-1","黃綠","pochiDec_pole_1"],["pole-2","薄荷","pochiDec_pole_2"],["pole-3","紫","pochiDec_pole_3"],["pole-4","藍","pochiDec_pole_4"],["pole-5","粉","pochiDec_pole_5"],["pole-6","米","pochiDec_pole_6"]],
+    smallframe:[["smallframe-1","條紋","pochiDec_smallframe_1"],["smallframe-2","晚霞","pochiDec_smallframe_2"]]
   };
   let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   // 一開始房間只放每位成員自己的床（自己的也放，在線空床、離線睡自己床），其他全部清空，玩家自己加。
@@ -1540,7 +1552,7 @@ const App = (function(){
       getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; pochiMigrate(r.state); pochiCleanRemoved(r.state); if(route === "pochi") viewPochi(v); } }).catch(() => {});
     }
     const eb = $("pochiEditBtn");
-    if(eb) eb.addEventListener("click", () => { SFX.tap(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
+    if(eb) eb.addEventListener("click", () => { SFX.select(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
     const room = $("pochiRoom");
     if(pochiEditing && room){
       room.querySelectorAll("[data-pitem],[data-pbed]").forEach(el => {
