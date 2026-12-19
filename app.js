@@ -52,6 +52,26 @@ const App = (function(){
     return validRec({ code: store.get("mw_code") || "", name: me.name, cat: me.cat });
   };
   const recallNest = async () => recallNestSync() || validRec(await idbNest("get").catch(() => null));
+  // 已有小窩清單（登出後入口顯示，點了用原本暱稱直接進去）：進小窩時把代碼＋成員記在這支手機
+  const knownNests = () => {
+    let list = [];
+    try { list = JSON.parse(store.get("mw_known_nests") || "[]"); } catch (e) {}
+    list = (Array.isArray(list) ? list : []).filter(n => n && /^[A-Z0-9]{6}$/.test(String(n.code || "")) && String(n.name || "").trim());
+    const rec = recallNestSync();   // 舊版還沒存清單的人，用自動找回的紀錄補一筆
+    if (rec && !list.some(n => n.code === rec.code))
+      list.unshift({ code: rec.code, name: rec.name, cat: rec.cat, members: [{ name: rec.name, cat: rec.cat }], mode: "", at: 0 });
+    return list.slice(0, 6);
+  };
+  const saveKnownNest = () => {
+    const code = String((B && B.code) || "").toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code) || !me.name || !members.length) return;
+    const rec = { code, name: me.name, cat: me.cat || "orange", mode: roomMode || "",
+      members: members.slice(0, 6).map(m => ({ name: String(m.name || "").slice(0, 10), cat: m.cat || "orange" })), at: Date.now() };
+    let list = [];
+    try { list = JSON.parse(store.get("mw_known_nests") || "[]"); } catch (e) {}
+    list = [rec].concat((Array.isArray(list) ? list : []).filter(n => n && n.code !== code)).slice(0, 6);
+    store.set("mw_known_nests", JSON.stringify(list));
+  };
   let members = [], online = new Set(), messages = [], route = "home", connected = false;
   const games = [];
   const stateCache = {}, stateSubs = {};
@@ -3162,6 +3182,7 @@ const App = (function(){
     }).catch(()=>{});
     o.querySelector("#loGo").addEventListener("click", async ()=>{
       const b=o.querySelector("#loGo"); b.disabled=true; b.textContent="登出中…";
+      saveKnownNest();   // 登出後入口要顯示已有小窩，先把代碼＋成員記好
       try{ await B.nestLogout(); }catch(e){}
       location.reload();
     });
@@ -6976,6 +6997,41 @@ const App = (function(){
       const form=v.querySelector(".form");
       const stepTag=document.createElement("div"); stepTag.className="k"; stepTag.style.cssText="text-align:center;font-weight:700";
       form.insertBefore(stepTag, form.firstChild);
+      if(store.get("mw_logged_out") && !prefCode){
+        const known = knownNests();
+        if(known.length){
+          const kb=document.createElement("div"); kb.style.cssText="display:flex;flex-direction:column;gap:10px;width:100%";
+          kb.innerHTML=`<div class="k" style="text-align:center;font-weight:700">已有小窩</div>` + known.map((n,i)=>`
+            <div style="display:flex;gap:8px;width:100%">
+              <button class="btn sub" data-known="${i}" style="flex:1;text-align:left;display:flex;align-items:center;gap:10px">
+                <span style="display:flex">${(n.members||[]).slice(0,6).map(m=>`<span style="width:38px;height:38px;display:inline-block">${sprite(m.cat||"orange","happy")}</span>`).join("")}</span>
+                <span style="flex:1;min-width:0"><b>${esc((n.members||[]).map(m=>m.name).join("、") || n.name)}</b><br><small>代碼 ${esc(n.code)}${n.mode && MODES[n.mode] ? "・" + esc(MODES[n.mode].name) : ""}・點了進去</small></span>
+              </button>
+              <button class="btn sub" data-known-del="${i}" aria-label="從清單移除" style="width:44px">✕</button>
+            </div>`).join("");
+          stepTag.after(kb);
+          kb.querySelectorAll("[data-known]").forEach(btn=>btn.addEventListener("click", async ()=>{
+            const n=known[+btn.dataset.known]; if(!n) return;
+            btn.disabled=true;
+            try{
+              me.name=n.name; me.cat=n.cat||pick; store.set("mw_name",n.name); store.set("mw_cat",me.cat);
+              await B.joinCouple(n.code, n.name, n.cat||pick);
+              history.replaceState(null,"",location.pathname+"#home"); await enterNest(false);
+            }catch(e){ btn.disabled=false; const m=String(e.message||e);
+              $("err").textContent = m.includes("code_not_found") ? "這個小窩找不到了，可能已經被刪除"
+                : m.includes("too_many_tries") ? "輸錯太多次了，請 1 小時後再試"
+                : m.includes("full") ? "這個小窩已經滿了，請用信箱／Google 登入原本帳號"
+                : "進不去這個小窩：" + m; }
+          }));
+          kb.querySelectorAll("[data-known-del]").forEach(btn=>btn.addEventListener("click", ()=>{
+            const n=known[+btn.dataset.knownDel]; if(!n) return;
+            let list=[]; try{ list=JSON.parse(store.get("mw_known_nests")||"[]"); }catch(e){}
+            store.set("mw_known_nests", JSON.stringify((Array.isArray(list)?list:[]).filter(x=>x && x.code!==n.code)));
+            btn.closest("div").remove();
+            if(!kb.querySelector("[data-known]")) kb.remove();
+          }));
+        }
+      }
       const nextBtn=document.createElement("button"); nextBtn.className="btn"; nextBtn.style.width="100%";
       nextBtn.textContent = prefCode ? "下一步：加入小窩" : "下一步：選玩法";
       const backBtn=document.createElement("button"); backBtn.className="btn sub"; backBtn.style.width="100%";
@@ -6983,8 +7039,7 @@ const App = (function(){
       // 選貓頁直接給信箱／Google 登入：已經有帳號的玩家不用重頭建貓取名字，登入就接回原本小窩和玩家檔案
       const loginBox=document.createElement("div");
       loginBox.style.cssText="display:flex;flex-direction:column;gap:10px;width:100%";
-      loginBox.innerHTML=`<div class="k" style="text-align:center">已經有帳號？直接登入，不用重頭來</div>
-        <button class="btn sub" id="bMailIn1" style="width:100%">📧 用信箱登入</button>
+      loginBox.innerHTML=`<button class="btn sub" id="bMailIn1" style="width:100%">📧 用信箱登入</button>
         <button class="btn sub" id="bGoogleIn1" style="width:100%"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>用 Google 登入</button>
         <div id="mailBox1" class="hidden" style="display:flex;flex-direction:column;gap:10px"><input id="mEm1" type="email" placeholder="信箱" autocomplete="email"><input id="mPw1" type="password" placeholder="密碼" autocomplete="current-password"><button class="btn" id="bMailGo1">登入</button><button class="btn sub" id="bMailForgot1" style="width:100%">忘記密碼，寄重設信</button></div>`;
       $("nm").after(nextBtn, loginBox, backBtn);
@@ -7086,7 +7141,7 @@ const App = (function(){
       if(p.famg && p.famg === FH.g) (FH.bcs || []).slice().forEach(h => { try{ h(p); }catch(e){} }); });
     // 家人觀戰的「加油」
     B.on("bc", p=>{ if(!p || p.t !== "famCheer" || p.from === me.uid || !Array.isArray(p.to) || !p.to.includes(me.uid)) return; const f = members.find(m => m.user_id === p.from); if(!f) return; SFX.heart(); toast(`${sprite(f.cat || "orange", "love")} ${esc(f.name)} 在旁邊看你們玩，幫你加油！`, 3500); });
-    B.on("members", async()=>{ const sig = () => members.map(x=>[x.user_id,x.name,x.cat].join("|")).join(","); const s0 = sig(); members = await B.members(); renderHeader(); if(route==="home"){ if(sig() !== s0) render(); } else if(route==="pochi"){ if(sig() !== s0 && !pochiEditing && !pochiDragging && !document.body.classList.contains("booting")) viewPochi($("view")); } else if(chatVisible()){ if(sig() === s0) markReadDom(); else drawList(false); } });
+    B.on("members", async()=>{ const sig = () => members.map(x=>[x.user_id,x.name,x.cat].join("|")).join(","); const s0 = sig(); members = await B.members(); saveKnownNest(); renderHeader(); if(route==="home"){ if(sig() !== s0) render(); } else if(route==="pochi"){ if(sig() !== s0 && !pochiEditing && !pochiDragging && !document.body.classList.contains("booting")) viewPochi($("view")); } else if(chatVisible()){ if(sig() === s0) markReadDom(); else drawList(false); } });
     B.on("msg", ()=>{ lastRt = Date.now(); }); B.on("bc", ()=>{ lastRt = Date.now(); });
     B.on("state", (game, version, state)=>{ lastRt = Date.now(); },);
     B.on("state", (game, version, state)=>{ if(!stateCache[game] || version > stateCache[game].version){
@@ -7111,7 +7166,7 @@ const App = (function(){
     window.addEventListener("online", ()=>{ if(B && B.coupleId) B.reconnect(); });
     members = await B.members();
     const mine = members.find(m=>m.user_id===me.uid); if(mine){ if(!me.name) me.name=mine.name; if(!me.cat) me.cat=mine.cat; }
-    rememberNest(B && B.code, me.name, me.cat);
+    rememberNest(B && B.code, me.name, me.cat); saveKnownNest();
     olderDone = false; olderLoaded = false;
     try{ messages = await B.messages(); }catch(e){ messages=[]; }
     if(messages.length < 80) olderDone = true;
