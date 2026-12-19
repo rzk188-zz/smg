@@ -1498,7 +1498,7 @@ const App = (function(){
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
     html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
-    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + xmCardHtml() + '<div id="qsCardW"></div><button class="box hGoG');
+    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + '<div id="qsCardW"></div><button class="box hGoG');
     return `<div class="pochiOrig">${html}</div>`;
   }
   function bindPochiOrig(v){
@@ -1545,7 +1545,8 @@ const App = (function(){
         </div>
         <button class="pochiEditBtn${pochiEditing ? " on" : ""}" id="pochiEditBtn" title="${pochiEditing ? "完成布置" : "布置房間"}" aria-label="${pochiEditing ? "完成布置" : "布置房間"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>${pochiEditing ? '<span class="pochiEditDone" aria-hidden="true">✓</span>' : ""}</button>
         ${pochiEditing && pochiSel ? `<div class="pochiDecorSel pochiSelOverlay">已選：<b>${pochiSel.startsWith("bed:") ? ((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).mine ? "我的床" : esc((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).name || "") + "的床") + "（拖曳移動）" : (POCHI_ITEMS.find(x => x[0] === pochiSel) || [])[1] || ""}</b>
-          ${pochiSel.startsWith("bed:") ? "" : (() => { const cur = pochiLayout().find(x => x.id === pochiSel); const pct = Math.round(((cur && cur.scale) || 1) * 100);
+          ${pochiSel.startsWith("bed:") ? (() => { const b = allBeds.find(x => "bed:" + x.uid === pochiSel) || allBeds[0];
+            return `<span class="pochiSwatches">顏色 ${POCHI_BED_COLORS.map(c => `<button class="pochiSwatch${b.color === c[0] ? " sel" : ""}" data-pbedcolor="${b.uid}:${c[0]}" title="${c[1]}" aria-label="床換${c[1]}色" style="background:${c[2]}"></button>`).join("")}</span>`; })() : (() => { const cur = pochiLayout().find(x => x.id === pochiSel); const pct = Math.round(((cur && cur.scale) || 1) * 100);
             const sw = cur && cur.variants ? `<span class="pochiSwatches">顏色 ${cur.variants.map(v => `<button class="pochiSwatch${cur.color === v[0] ? " sel" : ""}" data-pswatch="${v[0]}" title="${v[1]}" aria-label="換${v[1]}色" style="background:${v[3]}"></button>`).join("")}</span>` : "";
             return `${sw}<span class="pochiSizeCtl">大小 <button id="pochiSizeMinus" aria-label="縮小">−</button><input type="range" id="pochiSize" min="100" max="250" step="5" value="${pct}"><button id="pochiSizePlus" aria-label="放大">＋</button><b id="pochiSizeVal">${pct}%</b></span><button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRemove">移除這個</button>`; })()}</div>` : ""}
       </div>
@@ -1557,7 +1558,7 @@ const App = (function(){
           <label>飽和 <input type="range" id="pochiSat" min="50" max="160" value="${roomCfg.sat}"></label>
           <label>亮度 <input type="range" id="pochiBri" min="75" max="125" value="${roomCfg.bri}"></label>
           <button id="pochiRoomReset">色調重設</button></div>
-        <div class="pochiBedList"><b>成員的床</b>${allBeds.map(b => `<div class="pochiBedRow"><button class="pochiBedBtn${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbedsel="${b.uid}">🛏 ${b.mine ? "我的床" : esc(b.name) + "的床"}${b.online ? "" : "（離線睡覺中）"}</button><span class="pochiBedColors">${POCHI_BED_COLORS.map(c => `<button class="pochiBedColor${b.color === c[0] ? " sel" : ""}" data-pbedcolor="${b.uid}:${c[0]}" style="background:${c[2]}" title="${b.mine ? "我的床" : esc(b.name) + "的床"}改${c[1]}色" aria-label="床改${c[1]}色"></button>`).join("")}</span></div>`).join("")}<small>點床名選取拖曳移動；點旁邊小床直接換這張床的顏色</small></div>
+        <div class="pochiBedList"><b>成員的床</b>${allBeds.map(b => `<div class="pochiBedRow"><button class="pochiBedBtn${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbedsel="${b.uid}">🛏 ${b.mine ? "我的床" : esc(b.name) + "的床"}${b.online ? "" : "（離線睡覺中）"}</button></div>`).join("")}<small>點床名或直接點房間裡的床選取，顏色在房間下方浮層換（跟家具一樣）</small></div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
       </div>` : ""}
       ${pochiOrigHtml()}
@@ -1680,7 +1681,7 @@ const App = (function(){
     const gArt = g => window.GameArt && GameArt[g.id] ? `<span class="ga">${GameArt[g.id]()}</span>` : g.icon();
     const gSeen = !!store.get("mw_gSeen"), gNew = gl.find(isNewG);
     html = html.replace('<div class="hTiles" id="hTiles">', () => `<button class="box hGoG${gSeen ? "" : " fresh"}" id="hGoG"><span class="hGoArt">${gl.slice(0, 3).map((g, i) => `<i style="--r:${[-8, 4, -3][i]}deg">${gArt(g)}</i>`).join("")}</span><span class="hGoT"><b>來玩遊戲！</b><small>共 ${gl.length} 個</small>${gNew ? `<em>NEW　${esc(gNew.name)}</em>` : ""}</span><span class="hGoA">▶</span></button><div class="hTiles" id="hTiles">`);
-    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + xmCardHtml() + '<div id="qsCardW"></div><button class="box hGoG');
+    html = html.replace('<button class="box hGoG', () => '<div id="locCardW"></div>' + '<div id="qsCardW"></div><button class="box hGoG');
     v.innerHTML = homePagesHtml(html, gCards, gNote, section);
     xmCardBind(); qsCardRefresh(); locPaint(); locLoad();
     renderMeter(); if(p) ckRefresh(); if(isFam()){ famBind(v); famLiveLoad(); }
@@ -6974,6 +6975,7 @@ const App = (function(){
     window.addEventListener("pagehide", ()=>{ try{ B.track({ name: me.name, cat: me.cat, away: Date.now() }); }catch(e){} });
     if("serviceWorker" in navigator && !window.__mock){ navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r=>r.update()).catch(()=>{}); navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); }); }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }
+    $("top").classList.add("hidden"); // 載入中先藏上方成員列（舊貓框），進小窩 render 後才依頁面顯示
     $("view").innerHTML = `<div class="box form" id="bootBox"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootDots" aria-hidden="true"><i></i><i></i><i></i></div>喵～載入中…<div class="help" id="bootWait"></div></div>`;
     // 伺服器很慢時不要讓人一直看著「載入中」：8 秒後說明、可以重新整理（載入完成就不會顯示）
     const ntcP = fetch("notice.json", { cache:"no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);   // 有維護公告（card）時，等很久的說明改成維護中
