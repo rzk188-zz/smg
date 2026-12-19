@@ -8497,3 +8497,21 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .careModalCat .carePochi .pochiPaidCat{--pcw:64px}
 .lfCat .carePochi .pochiPaidCat{--pcw:120px}
 .lfCat.r .carePochi{transform:scaleX(-1)}
+
+/* v1236 貼圖全面換新 Pochi 貓（聊天面板/訊息/遊戲彈出/生日貼圖/貼圖按鈕） */
+.stkArt{container-type:inline-size}
+.stkPochi .pochiPaidCat{--pcw:84px;width:var(--pcw);height:var(--pcw);display:block;margin:0;position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
+@supports (width:1cqw){.stkPochi .pochiPaidCat{--pcw:82cqw}.stkArt.bdStk .stkPochi .pochiPaidCat{--pcw:96cqw}}
+.stkPochi .pochiPaidCat[data-anim="idle"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+.stkPochi .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.stkPochi .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+.stkPochi .pochiPaidCat[data-anim="dance"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .8s steps(4) infinite}
+.stkPochi .pochiPaidCat[data-anim="box"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS 1.8s steps(12) infinite}
+.stkPochi .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
+.stkPochi .pochiPaidCat[data-anim="run"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS .6s steps(6) infinite}
+.stkPochi .pochiPaidCat[data-anim="jump"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS .85s steps(12) infinite}
+.stkPochi .pochiPaidCat[data-anim="groom"]{--pcf:8;background-size:calc(var(--pcw)*8) var(--pcw);animation:pcAnimS 1.6s steps(8) infinite}
+.stkPochi .pochiPaidCat[data-anim="play"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .9s steps(4) infinite}
+.stkBtnCat{display:block;line-height:0}
+.stkBtnCat .pochiPaidCat{--pcw:32px;width:var(--pcw);height:var(--pcw);display:block;margin:0 auto;position:relative}
+.stkBtnCat .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}

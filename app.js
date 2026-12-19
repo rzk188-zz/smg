@@ -1976,7 +1976,7 @@ const App = (function(){
     ["kiss","love","啾～",[SP("lips","right:2%;top:4%;width:40%",null,"beat"),SP("heart","left:6%;top:8%;width:19%",null,"float")]],
     ["morning","happy","早安",[SP("sun","right:0;top:0;width:46%",null,"spin")]],
     ["night","sleep","晚安",[SP("moon","right:4%;top:2%;width:38%"),SP("star","left:6%;top:6%;width:22%",null,"blink")]],
-    ["tired","sleep","好累",[SP("battery","right:0;top:2%;width:40%",{R:"#e5486a"},"blink"),SP("drop","left:14%;top:30%;width:15%",null,"fall")],"bow"],
+    ["tired","sleep","好累",[SP("battery","right:0;top:2%;width:40%",{R:"#e5486a"},"blink"),SP("drop","left:14%;top:30%;width:15%",null,"fall")]],
     ["sleepy","curl","好睏",[SP("zz","right:6%;top:4%;width:40%",{O:"#7a8aa0"},"float")],"low"],
     ["bye","wave","掰掰",[SP("paw","left:2%;top:4%;width:24%",null,"blink"),SP("paw","left:20%;top:-4%;width:19%",null,"blink2")]],
     ["haha","happy","哈哈哈",[SP("drop","left:10%;top:28%;width:18%"),SP("drop","right:12%;top:28%;width:18%")],"shake"],
@@ -1990,14 +1990,14 @@ const App = (function(){
     ["what","surprised","蛤？",[SP("qmark","right:2%;top:-2%;width:32%",null,"sway")]],
     ["shock","surprised","嚇死",[SP("excl","right:8%;top:0;width:14%",null,"beat"),SP("excl","right:22%;top:4%;width:11%",null,"beat")],"shake"],
     ["hungry","normal","好餓",[SP("fish","right:-2%;top:4%;width:46%",null,"sway"),SP("drop","left:44%;top:56%;width:12%")]],
-    ["eat","happy","吃飯了",[SP("onigiri","right:0;top:24%;width:40%",null,"beat")]],
+    ["eat","happy","吃飯了",[SP("onigiri","left:0;bottom:4%;width:38%",null,"beat")]],
     ["shy","love","害羞",[SP("heart","right:4%;top:6%;width:22%",null,"float"),SP("heart","right:20%;top:-2%;width:16%",null,"float2")],"shy"],
     ["busy","normal","忙碌中",[SP("laptop","left:16%;bottom:0;width:46%"),SP("drop","right:8%;top:8%;width:16%",null,"fall")]],
     ["home","wave","到家了",[SP("home","right:0;top:0;width:43%")]],
     ["wait","normal","等我",[SP("hourglass","right:4%;top:2%;width:30%",null,"spin")]],
     ["cute","love","你好可愛",[SP("spark","left:4%;top:6%;width:24%",{O:"#ffd36b"},"blink"),SP("spark","right:4%;top:20%;width:19%",{O:"#f0708d"},"blink2"),SP("star","right:6%;top:-2%;width:24%",null,"blink")]],
-    ["cheer","angry","加油",[SP("headband","left:26%;top:6%;width:50%",{R:"#e5486a"}),SP("flame","right:0;top:0;width:28%",{R:"#ff7a3a",Y:"#ffd36b"},"beat"),SP("flame","left:2%;top:10%;width:18%",{R:"#ff7a3a",Y:"#ffd36b"},"blink")],"jump"],
-    ["best","happy","你最棒",[SP("crown","left:30%;top:-10%;width:46%",null,"beat")]],
+    ["cheer","angry","加油",[SP("headband","left:26%;top:-3%;width:50%",{R:"#e5486a"}),SP("flame","right:0;top:0;width:28%",{R:"#ff7a3a",Y:"#ffd36b"},"beat"),SP("flame","left:2%;top:10%;width:18%",{R:"#ff7a3a",Y:"#ffd36b"},"blink")],"jump"],
+    ["best","happy","你最棒",[SP("crown","left:30%;top:-5%;width:46%",null,"beat")]],
     ["jealous","angry","吃醋",[SP("bottle","right:0;top:14%;width:32%",null,"sway")]],
     ["please","love","拜託嘛",[SP("bigpaw","left:34%;bottom:2%;width:43%"),SP("spark","right:4%;top:4%;width:22%",{O:"#ffd36b"},"blink")]],
     ["loaf","loaf","耍廢中",[SP("note","right:6%;top:4%;width:27%",null,"float")]],
@@ -2022,24 +2022,31 @@ const App = (function(){
   }
   const stkCap = id => { const l = stkLook(id); return l ? (l.bd ? l.bd[2] : l.st[2]) : ""; };
   const spHtml = list => (list||[]).map(([n,css,pal,cls])=>`<span class="sp ${cls||""}" style="${css}">${icon(n,pal||undefined)}</span>`).join("");
+  // 貼圖全面換新 Pochi 貓：每張貼圖對應新貓動畫（道具愛心/太陽/月亮等保留），自己用自己選的貓色、對方照貓映射，眼鏡同步
+  const STK_ANIM = { loveyou:"dance", miss:"groom", hug:"excited", kiss:"excited", morning:"excited", night:"sleep",
+    tired:"sleep", sleepy:"sleep", bye:"dance", haha:"play", yay:"jump", good:"excited", ok:"idle", thanks:"groom",
+    sorry:"groom", cry:"groom", angry:"play", what:"excited", shock:"jump", hungry:"idle", eat:"happy", shy:"groom",
+    busy:"box", home:"run", wait:"idle", cute:"dance", cheer:"excited", best:"excited", jealous:"idle",
+    please:"excited", loaf:"happy", curl:"sleep" };
+  const STK_FACE_ANIM = { normal:"idle", happy:"happy", love:"dance", surprised:"excited", sleep:"sleep",
+    wave:"excited", loaf:"happy", curl:"sleep", cry:"groom", angry:"play" };
+  const BD_STK_ANIM = { hbd:"jump", wish:"groom", gift:"excited", cheers:"dance", thx:"excited", party:"dance", older:"groom", fly:"jump" };
+  const stkPochi = (anim, cat, uid) => `<span class="stkCat stkPochi pcat-${uid && uid === me.uid ? pochiMyColor() : pochiColor(cat)}"><span class="pochiPaidCat${uid ? pochiGlassesCls(uid) : ""}" data-anim="${anim}"></span></span>`;
   function bdStkHtml(b, col){
-    const c = "bd" + col, [f1, f2] = b[1];
-    return `<span class="stkArt bdStk ${b[4]||""}" title="${esc(b[2])}"><span class="stkCat bdF"><span class="f1">${sprite(c,f1)}</span><span class="f2">${sprite(c,f2)}</span></span>${spHtml(b[3])}</span>`;
+    const cols = ["brown","orange","white","grey","black","greywhite"];
+    return `<span class="stkArt bdStk ${b[4]||""}" title="${esc(b[2])}"><span class="stkCat stkPochi pcat-${cols[(col-1)%cols.length]||"brown"}"><span class="pochiPaidCat" data-anim="${BD_STK_ANIM[b[0]]||"excited"}"></span></span>${spHtml(b[3])}</span>`;
   }
   // 我現在能傳的貼圖（有壽星貓的話，生日貼圖排最前面）
   function bdStkCol(){ return Pix.isBd(me.cat) ? +me.cat.slice(2) : BD.cols.length ? BD.cols[0] : (ctx.testAll() ? 1 : 0); }
   function myStk(){
     return STICKERS.map(x=>[x[0], x[2]]);
   }
-  function stickerHtml(id, cat){
+  function stickerHtml(id, cat, uid){
     const L = stkLook(id); if(L && L.bd) return bdStkHtml(L.bd, L.col);
     const st = STK_BY[id];
-    if(!st){ return id==="heart" ? icon("heart") : sprite(cat||"orange", STK.includes(id)?id:"normal", Pix.isBd(cat) ? {plain:true} : undefined); }
-    const props = (st[3]||[]).map(([n,css,pal,cls])=>`<span class="sp ${cls||""}" style="${css}">${icon(n,pal||undefined)}</span>`).join("");
-    // 壽星貓傳一般貼圖時，拿掉氣球和蛋糕，跟其他貓咪一樣
-    // 乞丐貓：一半的貼圖用第二型態（住紙箱的樣子）
-    const so = Pix.isBd(cat) ? {plain:true} : Pix.isPc(cat) ? {look: STICKERS.findIndex(x=>x[0]===id) % 2} : undefined;
-    return `<span class="stkArt ${st[4]||""}" title="${esc(st[2])}"><span class="stkCat">${sprite(cat||"orange", st[1], so)}</span>${props}</span>`;
+    if(!st){ if(id==="heart") return icon("heart");
+      return `<span class="stkArt">${stkPochi(STK_FACE_ANIM[STK.includes(id)?id:"normal"]||"idle", cat||"orange", uid)}</span>`; }
+    return `<span class="stkArt ${st[4]||""}" title="${esc(st[2])}">${stkPochi(STK_ANIM[id]||STK_FACE_ANIM[st[1]]||"idle", cat||"orange", uid)}${spHtml(st[3])}</span>`;
   }
 
   const QK = {
@@ -2119,7 +2126,7 @@ const App = (function(){
     const av = `<span class="av">${hatSprite(m.cat||catOf(m.sender), m.kind==="poke"?"wave":"normal", m.sender)}</span>`;
     let bub;
     const rq = replyOf(m), quote = rq ? `<button class="rq" data-jump="${esc(String(rq.r))}"><b>${esc(rq.n||"")}</b><span>${esc(rq.t||"")}</span></button>` : "";
-    if(m.kind==="sticker") bub = quote ? `<div class="bub rqBub">${quote}<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender))}</span></div>` : `<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender))}</span>`;
+    if(m.kind==="sticker") bub = quote ? `<div class="bub rqBub">${quote}<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender), m.sender)}</span></div>` : `<span class="stk">${stickerHtml(m.body, m.cat||catOf(m.sender), m.sender)}</span>`;
     else if(m.kind==="card"){ let o=null; try{ o=JSON.parse(m.media||""); }catch(e){}
       const card = o && o.cg && window.CardGachaChatHtml ? window.CardGachaChatHtml(o.id, !!o.shiny, sprite, esc) : "";
       bub = card || `<div class="bub">${esc(m.body)}</div>`; }
@@ -2138,10 +2145,10 @@ const App = (function(){
     { let tt = $("topTools"); if(!tt){ tt = document.createElement("div"); tt.id = "topTools"; $("top").appendChild(tt); }
       tt.innerHTML = v.id==="view" ? `<div class="tl"><button class="ctB find" id="bSearch" title="搜尋訊息">${icon("search")}<span>搜尋</span></button>${others().length ? `<button class="ctB sched" id="bSched" title="定時訊息">${icon("hourglass")}<span>定時</span></button><button class="ctB loc" id="bLoc" title="看 ta 在哪">📍<span>定位</span></button>` : ""}</div><div class="tr"><button class="ctB voice" id="bCallA" title="語音通話">${icon("phone")}<span>語音</span></button><button class="ctB video" id="bCallV" title="視訊通話">${icon("vcam")}<span>視訊</span></button></div>` : ""; }
     v.innerHTML = `<div class="box chat"><div class="chatTruce">${truceBar()}${busyBar()}</div><div class="pinBar hidden"></div><div class="lw"><div class="list" id="list"></div></div>
-      <div class="stickers hidden" id="stk"><button data-s="poke" class="pokeBtn" title="戳一下">${icon("paw")}<b>戳一下</b></button>${myStk().map(x=>`<button data-s="${x[0]}" class="${x[2]?"bdS":""}">${stickerHtml(x[0], me.cat||"orange")}</button>`).join("")}</div>
+      <div class="stickers hidden" id="stk"><button data-s="poke" class="pokeBtn" title="戳一下">${icon("paw")}<b>戳一下</b></button>${myStk().map(x=>`<button data-s="${x[0]}" class="${x[2]?"bdS":""}">${stickerHtml(x[0], me.cat||"orange", me.uid)}</button>`).join("")}</div>
       <div class="combo hidden" id="combo"></div>
       <div class="replyBar hidden" id="replyBar"></div>
-      <div class="bar"><button id="bStk" title="貼圖">${sprite(me.cat||"orange","happy")}</button>
+      <div class="bar"><button id="bStk" title="貼圖"><span class="stkBtnCat pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="excited"></span></span></button>
       <textarea id="txt" placeholder="點這裡打字…" maxlength="1000" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><button class="send" id="bSend">傳送</button></div>
       <div id="kbd" class="hidden"></div>
       </div>`;
@@ -5828,20 +5835,20 @@ const App = (function(){
     const t = document.createElement("div"); t.id = "stkTray"; t.className = "stkTray";
     const p = partner(), off = !p || !isOnline(p.user_id);
     t.innerHTML = `<div class="stkTrayHd"><b>傳貼圖給${esc(p ? p.name : pw())}</b><button id="stkX">✕</button></div>${off ? `<div class="stkOff">${esc(p ? p.name : pw())} 現在不在線上，傳了 ta 也看不到喔 (；ω；)</div>` : ""}
-      <div class="stkGrid">${myStk().map(x=>`<button data-s="${x[0]}" title="${esc(x[1])}" class="${x[2]?"bdS":""}">${stickerHtml(x[0], me.cat||"orange")}<span>${esc(x[1])}</span></button>`).join("")}</div>`;
+      <div class="stkGrid">${myStk().map(x=>`<button data-s="${x[0]}" title="${esc(x[1])}" class="${x[2]?"bdS":""}">${stickerHtml(x[0], me.cat||"orange", me.uid)}<span>${esc(x[1])}</span></button>`).join("")}</div>`;
     document.body.appendChild(t);
     t.addEventListener("pointerdown", e=>e.stopPropagation());
     t.querySelector("#stkX").addEventListener("click", ()=>stkClose());
     t.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click", ()=>{
       const id = b.dataset.s; ctx.broadcast({ g:"stk", s:id, cat: me.cat||"orange", name: me.name, game: curGame ? curGame.id : "" });
-      SFX.heart(); stkClose(); stkShow(id, me.cat||"orange", "", true);
+      SFX.heart(); stkClose(); stkShow(id, me.cat||"orange", "", true, me.uid);
     }));
     setTimeout(()=>document.addEventListener("pointerdown", function h(e){ if(!t.isConnected){ document.removeEventListener("pointerdown", h, true); return; } if(!t.contains(e.target) && e.target.id!=="stkFab" && !e.target.closest("#stkFab")){ stkClose(); document.removeEventListener("pointerdown", h, true); } }, true), 0);
   }
   let stkN = 0, stkGot = [];
-  function stkShow(id, cat, from, mine){
+  function stkShow(id, cat, from, mine, uid){
     const d = document.createElement("div"); d.className = "stkPop" + (mine ? " mine" : ""); d.style.setProperty("--x", mine ? "0px" : ((stkN++ % 3) - 1) * 40 + "px");
-    d.innerHTML = mine ? `<div class="stkBig">${stickerHtml(id, cat)}</div><div class="stkFrom">傳出去了～</div>` : `<div class="stkFrom">${esc(from)} 傳來</div><div class="stkBig">${stickerHtml(id, cat)}</div><div class="stkCap">${esc(stkCap(id))}</div>`;
+    d.innerHTML = mine ? `<div class="stkBig">${stickerHtml(id, cat, uid)}</div><div class="stkFrom">傳出去了～</div>` : `<div class="stkFrom">${esc(from)} 傳來</div><div class="stkBig">${stickerHtml(id, cat, uid)}</div><div class="stkCap">${esc(stkCap(id))}</div>`;
     document.body.appendChild(d); setTimeout(()=>d.remove(), mine ? 1300 : 3200);
   }
   ctx.onBroadcast(p=>{
@@ -5850,7 +5857,7 @@ const App = (function(){
     const pp = partner(); if(!pp || p.from !== pp.user_id) return;                 // 只接受另一半傳來的貼圖
     const now = Date.now(); stkGot = stkGot.filter(t => now - t < 4000);            // 4 秒內最多跳 3 張，就算對方改程式狂傳也不會洗版
     if(stkGot.length >= 3) return; stkGot.push(now);
-    stkShow(p.s, catOf(p.from), nameOf(p.from), false); SFX.heart();
+    stkShow(p.s, catOf(p.from), nameOf(p.from), false, p.from); SFX.heart();
     if(navigator.vibrate) try{ navigator.vibrate(60); }catch(e){}
   });
 
