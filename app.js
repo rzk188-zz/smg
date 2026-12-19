@@ -1227,7 +1227,7 @@ const App = (function(){
   // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
   const pochiDefaultState = () => ({ v:2, items:{}, beds:{} });
   // 每位其他成員一張自己的床（家人模式全員都有）：位置存共用存檔 beds[uid]，布置模式可拖（離線玩家的床也能編輯）
-  const POCHI_BED_SPOTS = [[2,44],[24,58],[46,44],[62,58],[74,44]];
+  const POCHI_BED_SPOTS = [[2,48],[22,62],[44,48],[60,62],[74,48]];
   // 成員床直接選色（布置清單不再放貓床物品）：6 色存共用存檔 beds[uid].color
   const POCHI_BED_COLORS = [["blue","藍"],["brown","棕"],["green","綠"],["pink","粉"],["purple","紫"],["red","紅"]];
   const pochiBedColor = c => POCHI_BED_COLORS.some(x => x[0] === c) ? c : "purple";
@@ -1237,16 +1237,16 @@ const App = (function(){
     return others().slice(0,5).map((m,i) => { const b = saved[m.user_id] || {}, d = POCHI_BED_SPOTS[i] || [10,60];
       return { uid:m.user_id, name:m.name || "家人", cat:m.cat, online:isOnline(m.user_id), color:pochiBedColor(b.color),
         x: isFinite(+b.x) ? Math.max(0, Math.min(74, +b.x)) : d[0],
-        y: isFinite(+b.y) ? Math.max(34, Math.min(68, +b.y)) : d[1] }; });
+        y: isFinite(+b.y) ? Math.max(36, Math.min(74, +b.y)) : d[1] }; });
   }
   function pochiMyBed(){
     const saved = (pochiRoomSt && pochiRoomSt.v >= 2 && pochiRoomSt.beds) || {};
     const b = saved[me.uid] || {};
     const legacy = (pochiRoomSt && pochiRoomSt.items && pochiRoomSt.items.extrabed) || {}; // 舊「貓床·藍」位置沿用成自己的床
     const bx = isFinite(+b.x) ? +b.x : (isFinite(+legacy.x) ? Math.min(66, +legacy.x) : 66);
-    const by = isFinite(+b.y) ? +b.y : (isFinite(+legacy.y) ? Math.min(58, +legacy.y) : 58);
+    const by = isFinite(+b.y) ? +b.y : (isFinite(+legacy.y) ? Math.min(60, +legacy.y) : 60);
     return { uid:me.uid, name:me.name || "我", cat:me.cat, online:true, mine:true, color:pochiBedColor(b.color),
-      x: Math.max(0, Math.min(74, bx)), y: Math.max(34, Math.min(68, by)) };
+      x: Math.max(0, Math.min(74, bx)), y: Math.max(36, Math.min(74, by)) };
   }
   async function pochiSaveBed(uid, patch){
     const r = await update("pochiroom", st => {
@@ -1323,7 +1323,7 @@ const App = (function(){
       return { x0:b.x, x1:b.x + wPct, y0:b.y + hPct * 0.45, y1:b.y + hPct }; }); // 每位成員的床都避開
     pochiLayout().filter(it => it.on).forEach(it => {
       const wPct = it.w / W * 100, hPct = it.h / H * 100;
-      if(it.y + hPct < 50) return; // 牆上掛的東西不擋路
+      if(it.y + hPct < 42) return; // 牆上掛的東西不擋路
       obs.push({ x0:it.x, x1:it.x + wPct, y0:it.y + hPct * 0.45, y1:it.y + hPct });
     });
     return obs;
@@ -1331,9 +1331,9 @@ const App = (function(){
   function pochiPath(room, from, to){
     // 簡單格子 A*：格子中心落在家具（加寬）裡就不能走
     const obs = pochiObstacles(room);
-    const GX = 45, GY = 26, X0 = 4, X1 = 96, Y0 = 42, Y1 = 93;
+    const GX = 45, GY = 34, X0 = 4, X1 = 96, Y0 = 40, Y1 = 93;
     const cx = i => X0 + (X1 - X0) * i / (GX - 1), cy = j => Y0 + (Y1 - Y0) * j / (GY - 1);
-    const blocked = (i, j) => Math.abs(cx(i) - 50) / 50 + Math.abs(cy(j) - 67.5) / 27 > 1 // 只在地板菱形範圍內活動，不爬牆
+    const blocked = (i, j) => Math.abs(cx(i) - 50) / 72 + Math.abs(cy(j) - 65) / 26 > 1 // 只在地板菱形範圍內活動，不爬牆
       || obs.some(o => cx(i) > o.x0 - 4 && cx(i) < o.x1 + 4 && cy(j) > o.y0 - 2 && cy(j) < o.y1 + 3);
     const near = pt => { let bi = 0, bj = 0, bd = 1e9;
       for(let j = 0; j < GY; j++) for(let i = 0; i < GX; i++){ if(blocked(i, j)) continue;
@@ -1405,11 +1405,11 @@ const App = (function(){
         if(!alive()) return;
         if(pochiEditing){ setAnim("idle"); later(behave, 1500); return; }
         const r = Math.random();
-        const ty = 48 + Math.random() * 42, txr = 46 * (1 - Math.abs(ty - 67.5) / 27); const target = { x:50 + (Math.random() * 2 - 1) * Math.max(4, txr), y:ty };
+        const ty = 45 + Math.random() * 44, txr = 68 * (1 - Math.abs(ty - 65) / 26); const target = { x:50 + (Math.random() * 2 - 1) * Math.max(4, txr), y:ty };
         if(r < 0.34) moveTo(target, 52, "run", 0.85, () => later(behave, 300 + Math.random() * 900));        // 走動（跑步圖放慢）
         else if(r < 0.52) moveTo(target, 135, "run", 0.42, () => later(behave, 200 + Math.random() * 700)); // 跑
         else if(r < 0.64){ // 跳：往附近跳一小段，帶拋物線
-          const pos = pochiCatPos[who], goal = { x:Math.max(8, Math.min(92, pos.x + (Math.random() * 36 - 18))), y:Math.max(48, Math.min(90, pos.y + (Math.random() * 16 - 8))) };
+          const pos = pochiCatPos[who], goal = { x:Math.max(8, Math.min(92, pos.x + (Math.random() * 36 - 18))), y:Math.max(45, Math.min(90, pos.y + (Math.random() * 16 - 8))) };
           const path = pochiPath(room, pos, goal);
           if(!path){ later(behave, 400); return; }
           const end = path[path.length - 1], sx = pos.x, sy = pos.y, t0 = performance.now(), T = 850;
@@ -1551,7 +1551,7 @@ const App = (function(){
           try{ el.setPointerCapture(e.pointerId); }catch(err){}
           const move = ev => {
             const nx = Math.max(0, Math.min(el.dataset.pbed ? 74 : 94, ox + (ev.clientX - sx) / r.width * 100));
-            const ny = Math.max(el.dataset.pbed ? 34 : 0, Math.min(el.dataset.pbed ? 68 : 92, oy + (ev.clientY - sy) / r.height * 100));
+            const ny = Math.max(el.dataset.pbed ? 36 : 0, Math.min(el.dataset.pbed ? 74 : 92, oy + (ev.clientY - sy) / r.height * 100));
             el.style.left = nx + "%"; el.style.top = ny + "%";
           };
           const up = async ev => {
