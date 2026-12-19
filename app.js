@@ -57,9 +57,11 @@ const App = (function(){
   const knownNests = () => {
     let list = [];
     try { list = JSON.parse(store.get("mw_known_nests") || "[]"); } catch (e) {}
-    list = (Array.isArray(list) ? list : []).filter(n => n && /^[A-Z0-9]{6}$/.test(String(n.code || "")) && String(n.name || "").trim());
-    const rec = recallNestSync();   // 舊版還沒存清單的人，用自動找回的紀錄補一筆
-    if (rec && !list.some(n => n.code === rec.code))
+    let del = []; try { del = JSON.parse(store.get("mw_known_del") || "[]"); } catch (e) {}
+    del = Array.isArray(del) ? del : [];
+    list = (Array.isArray(list) ? list : []).filter(n => n && /^[A-Z0-9]{6}$/.test(String(n.code || "")) && String(n.name || "").trim() && !del.includes(n.code));
+    const rec = recallNestSync();   // 舊版還沒存清單的人，用自動找回的紀錄補一筆（✕ 刪過的不補回來）
+    if (rec && !del.includes(rec.code) && !list.some(n => n.code === rec.code))
       list.unshift({ code: rec.code, name: rec.name, cat: rec.cat, members: [{ name: rec.name, cat: rec.cat }], mode: "", at: 0 });
     return list.slice(0, 6);
   };
@@ -72,6 +74,7 @@ const App = (function(){
     try { list = JSON.parse(store.get("mw_known_nests") || "[]"); } catch (e) {}
     list = [rec].concat((Array.isArray(list) ? list : []).filter(n => n && n.code !== code)).slice(0, 6);
     store.set("mw_known_nests", JSON.stringify(list));
+    try { const del = JSON.parse(store.get("mw_known_del") || "[]"); if (Array.isArray(del) && del.includes(code)) store.set("mw_known_del", JSON.stringify(del.filter(c => c !== code))); } catch (e) {}
   };
   let members = [], online = new Set(), messages = [], route = "home", connected = false;
   const games = [];
@@ -7035,6 +7038,8 @@ const App = (function(){
             const n=known[+btn.dataset.knownDel]; if(!n) return;
             let list=[]; try{ list=JSON.parse(store.get("mw_known_nests")||"[]"); }catch(e){}
             store.set("mw_known_nests", JSON.stringify((Array.isArray(list)?list:[]).filter(x=>x && x.code!==n.code)));
+            let del=[]; try{ del=JSON.parse(store.get("mw_known_del")||"[]"); }catch(e){}
+            store.set("mw_known_del", JSON.stringify([...new Set([...(Array.isArray(del)?del:[]), n.code])].slice(-20)));   // 記住刪過，重新整理不要又被自動找回紀錄補回來
             btn.closest("div").remove();
             if(!kb.querySelector("[data-known]")){ kb.remove(); knownBox=null; if(restoreCreate) restoreCreate(); }
           }));
