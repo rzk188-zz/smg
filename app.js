@@ -1375,7 +1375,10 @@ const App = (function(){
         el.style.left = pos.x + "%"; el.style.top = pos.y + "%";
         el.style.zIndex = 20 + Math.round(pos.y);
         el.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`; };
-      const setAnim = (anim, dur) => { spr.dataset.anim = anim; spr.style.animationDuration = dur ? dur + "s" : ""; };
+      const lvCat = who === "me" ? v.querySelector("#pochiLvCat") : null; // 等級區左邊的大貓，動作跟房間自己貓同步
+      const setAnim = (anim, dur) => { spr.dataset.anim = anim; spr.style.animationDuration = dur ? dur + "s" : "";
+        if(lvCat){ lvCat.dataset.anim = anim; lvCat.style.animationDuration = dur ? dur + "s" : ""; } };
+      const setFlip = f => { spr.classList.toggle("flip", f); if(lvCat) lvCat.classList.toggle("flip", f); };
       place(0);
       const moveTo = (target, speed, anim, dur, done) => {
         const path = pochiPath(room, pochiCatPos[who], target);
@@ -1389,7 +1392,7 @@ const App = (function(){
           const W = room.clientWidth || 400, H = room.clientHeight || 470;
           const dx = (goal.x - pos.x) / 100 * W, dy = (goal.y - pos.y) / 100 * H;
           const dist = Math.hypot(dx, dy), move = speed * dt;
-          if(Math.abs(dx) > 2) spr.classList.toggle("flip", dx < 0);
+          if(Math.abs(dx) > 2) setFlip(dx < 0);
           if(dist <= move){ pos.x = goal.x; pos.y = goal.y; seg++;
             if(seg >= path.length){ place(0); done(); return; } }
           else { pos.x += dx / dist * move / W * 100; pos.y += dy / dist * move / H * 100; }
@@ -1410,12 +1413,13 @@ const App = (function(){
           const path = pochiPath(room, pos, goal);
           if(!path){ later(behave, 400); return; }
           const end = path[path.length - 1], sx = pos.x, sy = pos.y, t0 = performance.now(), T = 850;
-          setAnim("jump", 0.85); spr.classList.toggle("flip", end.x < sx);
+          setAnim("jump", 0.85); setFlip(end.x < sx);
           const hop = now => { if(!alive()) return;
             const k = Math.min(1, (now - t0) / T);
             pos.x = sx + (end.x - sx) * k; pos.y = sy + (end.y - sy) * k;
             place(Math.sin(k * Math.PI) * 46);
-            if(k < 1) pochiRoamTimers.push(requestAnimationFrame(hop)); else { place(0); later(behave, 300 + Math.random() * 800); } };
+            if(lvCat) lvCat.parentElement.style.transform = `translateY(${-(Math.sin(k * Math.PI) * 26)}px)`;
+            if(k < 1) pochiRoamTimers.push(requestAnimationFrame(hop)); else { place(0); if(lvCat) lvCat.parentElement.style.transform = ""; later(behave, 300 + Math.random() * 800); } };
           pochiRoamTimers.push(requestAnimationFrame(hop));
         }
         else if(r < 0.78){ setAnim(Math.random() < 0.5 ? "play" : "happy"); later(behave, 2200 + Math.random() * 1800); } // 玩
@@ -1437,7 +1441,8 @@ const App = (function(){
     const beds = pochiBeds(), myBed = pochiMyBed(), allBeds = [myBed].concat(beds), roomCfg = pochiRoomCfg(); // 全部成員（含自己）的床＋貓；在線活動、離線睡自己床
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
-        <div class="pochiLv"><div class="pochiWing">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</div>
+        <div class="pochiLvCatWrap pcat-${myColor}" aria-hidden="true"><div class="pochiPaidCat pochiLvCat" id="pochiLvCat" data-anim="idle"></div></div>
+        <div class="pochiLv"><button class="pochiWing" id="pochiWing" title="點一下放大看" aria-label="等級稱號">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</button>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
         <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
@@ -1479,6 +1484,7 @@ const App = (function(){
     on("pochiPet", () => go("game-pet"));
     on("pochiBack", () => go("nest"));
     on("pochiCoinGo", () => go("games"));
+    on("pochiWing", () => { SFX.tap(); ttlZoom(); }); // 翅膀跟原主頁一樣點開等級/稱號介面
     pochiStartRoam(v);
     v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
     // ---- 布置模式 ----
