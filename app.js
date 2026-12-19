@@ -94,6 +94,7 @@ const App = (function(){
   const realPartner = () => { const o = others(); if(o.length < 2 || roomMode !== "family") return o[0] || null; return o.find(m => m.user_id === buddyId) || o[0]; };
   // 個人單人／多人畫面切換（設定頁）：只改這支手機看到的畫面，不改小窩共用的 roomMode、對方不受影響
   let viewSolo = store.get("mw_viewSolo") === "1";
+  let setTab = store.get("mw_settab") || "cat";   // 設定 B 版四分頁：記住上次停在哪一頁
   const viewSoloOn = () => viewSolo && roomMode !== "solo";   // 真單人小窩本來就單人，不算檢視切換
   const effMode = () => viewSoloOn() ? "solo" : roomMode;
   const partner = () => viewSoloOn() ? null : realPartner();   // 單人畫面就跟真單人一樣：沒有對方（頂部、聊天、想你、定位都隱藏）
@@ -3258,7 +3259,7 @@ const App = (function(){
       const b=o.querySelector("#ubGo"); b.disabled=true; b.textContent="解除中…";
       try{ await B.nestUnbind(provider); o.remove(); SFX.select();
         toast(`已解除${label}綁定${last ? "，記得重新綁定，登出才找得回來" : ""}`, 6000);
-        setOpen.add("帳號綁定"); render();
+        setTab = "account"; store.set("mw_settab", setTab); render();
       }catch(e){ b.disabled=false; b.textContent="解除綁定"; const m=String(e.message||e);
         o.querySelector("#ubErr").textContent = /not_bound/.test(m) ? "這個沒有綁，不用解"
           : /single|at least|only.*identity|identity.*delet/i.test(m) ? "只剩這一個綁定，系統不讓直接解，請找負責人到後台解除"
@@ -6489,7 +6490,7 @@ const App = (function(){
       <div class="k">忘記密碼的話，可以輸入你們的「邀請碼」重設。</div></div>`;
   }
   function bindLockBox(){
-    const rr = () => { const sb = document.querySelector(".setHd[data-t='密碼鎖']"); render(); setTimeout(()=>{ const h = document.querySelector(".setHd[data-t='密碼鎖']"); if(h && !h.classList.contains("open")) h.click(); }, 30); };
+    const rr = () => { setTab = "account"; store.set("mw_settab", setTab); render(); };
     const on = $("lkOn"); if(on) on.addEventListener("click", async ()=>{ const pin = await pinPad("new"); if(!pin) return; await Lock.set(pin); if(B && B.code) store.set("mw_code", B.code); toast(`${sprite(me.cat||"orange","love")} 密碼鎖設定好了！`); rr(); });
     const ch = $("lkChange"); if(ch) ch.addEventListener("click", async ()=>{ if(!await pinPad("verify")) return; const pin = await pinPad("new"); if(!pin) return; await Lock.set(pin); toast("密碼換好了"); });
     const off = $("lkOff"); if(off) off.addEventListener("click", async ()=>{ if(!await pinPad("verify", { title:"輸入密碼來關閉" })) return; Lock.off(); toast("密碼鎖已關閉"); rr(); });
@@ -6640,8 +6641,8 @@ const App = (function(){
     $("bReload").addEventListener("click", ()=>location.reload());
     if($("bAdminGo")) $("bAdminGo").addEventListener("click", ()=>{ SFX.tap(); go("admin"); });
     $("bNews").addEventListener("click", ()=>{ SFX.tap(); showNews(true); });
-    collapseSettings(v); // 同步折疊：setTimeout 會讓展開版先被畫出來再跳成折疊版（閃一下）
-    { const vp=$("vPick"); if(vp) vp.querySelectorAll("[data-vs]").forEach(b=>b.addEventListener("click", ()=>{ const on=b.dataset.vs==="1"; if(on===viewSoloOn()) return; viewSolo=on; store.set("mw_viewSolo", on?"1":"0"); SFX.select(); setOpen.add("單人／多人切換"); render(); toast(on ? "切到單人畫面了，這支手機現在跟單人模式一樣" : "切回多人畫面了"); setTimeout(()=>{ const h=document.querySelector('.setHd[data-t="單人／多人切換"]'); if(h) h.scrollIntoView({block:"start"}); }, 90); })); }
+    tabifySettings(v); // B 版四分頁：同步搬移區塊（不延遲，避免先畫出舊排版再跳）
+    { const vp=$("vPick"); if(vp) vp.querySelectorAll("[data-vs]").forEach(b=>b.addEventListener("click", ()=>{ const on=b.dataset.vs==="1"; if(on===viewSoloOn()) return; viewSolo=on; store.set("mw_viewSolo", on?"1":"0"); SFX.select(); setTab = "nest"; store.set("mw_settab", setTab); render(); toast(on ? "切到單人畫面了，這支手機現在跟單人模式一樣" : "切回多人畫面了"); setTimeout(()=>{ const h=$("vPick"); if(h) h.scrollIntoView({block:"start"}); }, 90); })); }
     { const ms=$("mSet"); if(ms) ms.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", async ()=>{ const m=b.dataset.m; if(m===roomMode) return;
       if(roomMode==="family" && members.length > 2){ SFX.miss(); toast(`家裡有 ${members.length} 個人，其他模式最多 2 個人，所以不能換喔`); return; }
       SFX.select();
@@ -6661,39 +6662,89 @@ const App = (function(){
     $("fPick").querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_font", b.dataset.f); applyFont(); SFX.select(); dcSyncSoon(true); $("fPick").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
     $("sthm").querySelectorAll("[data-st]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_theme", b.dataset.st); applyTheme(); SFX.select(); dcSyncSoon(true); $("sthm").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
   }
-  // settings: every section folds away behind its title; tap the title to open it
-  const setOpen = new Set();
-  function setSummary(t){
-    const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
-          an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
-    return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的貓": me.name||"", "貓咪服飾": outfitOf(me.uid) ? "圓框眼鏡" : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助貓窩": SPON.tiers.includes(1) ? spTierInfo(1).name : "自願贊助" })[t] || "";
-  }
-  const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>`<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiSetCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span>`, "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
-    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助貓窩":()=>icon("heart",{K:"#f0708d"}), "帳號綁定":()=>icon("lock"), "其他":()=>icon("gear") };
-  function collapseSettings(v){
-    // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
-    v.querySelectorAll(".box.set").forEach(box=>{ const h = box.querySelector("h2"), t = h ? h.textContent.trim() : "";
-      if(isSolo() && ["小窩模式","邀請碼","聊天背景","定位分享"].includes(t)) box.remove(); });
-    if(!isSolo()) v.querySelectorAll('#mSet [data-m="solo"]').forEach(x=>x.remove());
-    v.querySelectorAll(".box.set").forEach(box=>{
-      if(box.dataset.folded) return; box.dataset.folded = "1";
-      const kids = [...box.childNodes]; let body = null;
-      kids.forEach(n=>{
-        if(n.nodeType===1 && n.tagName==="H2"){
-          const t = n.textContent.trim(); n.removeAttribute("style");
-          const hd = document.createElement("button"); hd.className = "setHd"; hd.dataset.t = t;
-          hd.innerHTML = `<span class="shI">${SET_ICON[t]?SET_ICON[t]():""}</span><b>${esc(t)}</b><i class="shSum"></i><span class="shArr">▸</span>`;
-          body = document.createElement("div"); body.className = "setBody"; n.replaceWith(hd); hd.after(body);
-          const bd = body;
-          const paint = ()=>{ const open = setOpen.has(t); bd.classList.toggle("hidden", !open); hd.classList.toggle("open", open); hd.querySelector(".shArr").textContent = open?"▾":"▸"; hd.querySelector(".shSum").textContent = open ? "" : setSummary(t); };
-          hd.addEventListener("click", ()=>{ setOpen.has(t) ? setOpen.delete(t) : setOpen.add(t); SFX.tap(); paint(); });
-          hd._paint = paint; paint();
-        } else if(body && !(n.nodeType===3 && !n.textContent.trim())) body.appendChild(n);
+  const setOpen = new Set(); // 舊折疊設定遺留（生日區塊已移除，保留避免引用出錯）
+  // 設定 B 版：頂部四分頁（貓咪／外觀／小窩／帳號）。區塊與按鈕綁定不重做，
+  // 只是把現有 .box.set 依標題搬進對應頁面，合併預覽圖裡同卡的項目。
+  function tabifySettings(v){
+    const titleOf = box => { const h = box.querySelector("h2"); return h ? h.textContent.trim() : ""; };
+    const boxes = () => [...v.querySelectorAll(".box.set")];
+    const byTitle = t => boxes().find(b => titleOf(b) === t);
+    // 單人模式：沒有模式切換、邀請碼、聊天背景、定位分享；其他模式不能切成單人
+    if(isSolo()) boxes().forEach(box => { if(["小窩模式","邀請碼","聊天背景","定位分享"].includes(titleOf(box))) box.remove(); });
+    if(!isSolo()) v.querySelectorAll('#mSet [data-m="solo"]').forEach(x => x.remove());
+
+    const TABS = [["cat","貓咪"],["look","外觀"],["nest","小窩"],["account","帳號"]];
+    if(!TABS.some(([id]) => id === setTab)) setTab = "cat";
+    const bar = document.createElement("div"); bar.className = "setTabs";
+    bar.innerHTML = TABS.map(([id,n]) => `<button data-settab="${id}" class="${setTab===id?"on":""}">${n}</button>`).join("");
+    const panels = {};
+    TABS.forEach(([id]) => { const p = document.createElement("div"); p.className = "setPanel"; p.dataset.setpanel = id; panels[id] = p; });
+    v.prepend(bar);
+    TABS.forEach(([id]) => v.appendChild(panels[id]));
+
+    const move = (t, panel) => { const b = byTitle(t); if(b) panels[panel].appendChild(b); return b; };
+    const mergeInto = (host, t, sub) => { const b = byTitle(t); if(!host || !b) return;
+      if(sub){ const h = document.createElement("h3"); h.className = "setSubH"; h.textContent = sub; host.appendChild(h); }
+      [...b.childNodes].forEach(n => { if(!(n.nodeType===1 && n.tagName==="H2")) host.appendChild(n); });
+      b.remove(); };
+    const rename = (box, t) => { const h = box && box.querySelector("h2"); if(h) h.textContent = t; };
+
+    // 貓咪頁：個人卡＋我的貓／服飾／徽章／稱號翅膀
+    const bd = BADGES.find(x => x.id === myBadgeId());
+    const meCard = document.createElement("div"); meCard.className = "box set setMe";
+    meCard.innerHTML = `<span class="setMeCat pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span><div class="setMeTx"><b>我的貓・${esc(me.name||"")}</b><i>${outfitOf(me.uid) ? "圓框眼鏡" : "不戴眼鏡"}${bd ? "・" + esc(bd.name) : ""}</i></div>`;
+    panels.cat.appendChild(meCard);
+    move("我的貓","cat"); move("貓咪服飾","cat"); move("我的徽章","cat"); move("稱號翅膀","cat");
+
+    // 外觀頁：整體風格／字體／聊天背景／聲音與特效（背景音樂＋音效／特效／下雪）
+    move("整體風格","look"); move("字體","look"); move("聊天背景","look");
+    const sndBox = move("背景音樂","look"); rename(sndBox, "聲音與特效");
+
+    // 小窩頁：小窩模式／單人多人／通知與定位／邀請碼／小窩成員
+    move("小窩模式","nest"); move("單人／多人切換","nest");
+    const notiBox = move("通知","nest"); rename(notiBox, "通知與定位");
+    mergeInto(notiBox, "定位分享", "定位分享");
+    move("邀請碼","nest");
+
+    // 帳號頁：綁定／換手機與下載／密碼鎖／贊助與社群／其他／登出與離開
+    move("帳號綁定","account");
+    const moveB = move("換手機","account"); rename(moveB, "換手機與下載");
+    mergeInto(moveB, "下載 App", "下載 App");
+    move("密碼鎖","account");
+    const sponBox = move("贊助貓窩","account"); rename(sponBox, "贊助與社群");
+    mergeInto(sponBox, "Discord 社群", "Discord 社群");
+    const otherBox = move("其他","account");
+    const outBox = move("登出","account"); rename(outBox, "登出與離開");
+
+    // 拆「其他」：音效類→聲音與特效、配對提醒→通知與定位、成員→小窩頁、離開刪除→登出與離開
+    if(otherBox){
+      const rowOf = ids => { const row = document.createElement("div"); row.className = "row setBtnRow";
+        ids.forEach(id => { const b = otherBox.querySelector("#"+id); if(b) row.appendChild(b); });
+        return row.children.length ? row : null; };
+      const sndRow = rowOf(["bSnd","bTapFx","bSnow"]); if(sndRow && sndBox) sndBox.appendChild(sndRow);
+      const lobRow = rowOf(["bLob"]); if(lobRow && notiBox) notiBox.appendChild(lobRow);
+      [...otherBox.querySelectorAll(".delNest")].forEach(d => {
+        if(d.querySelector("#bLeaveNest, #bDelNest")){ if(outBox) outBox.appendChild(d); }
+        else { const card = document.createElement("div"); card.className = "box set";
+          card.innerHTML = `<h2>小窩成員</h2>`; card.appendChild(d); panels.nest.appendChild(card); }
       });
-    });
-    { const h = v.querySelector('.setHd[data-t="通知"]'); if(h){ let n=0, tm=0; h.addEventListener("click", ()=>{ n++; clearTimeout(tm); tm=setTimeout(()=>n=0, 2500); if(n>=5){ n=0; store.set("mw_diag", store.get("mw_diag")==="1" ? "0" : "1"); render(); } }); } }   // 連點「通知」標題 5 次：顯示／隱藏推播診斷（只有需要查問題的人才會知道）
-    v.addEventListener("click", ()=>setTimeout(()=>v.querySelectorAll(".setHd").forEach(h=>h._paint && h._paint()), 60));
+    }
+    // 沒被分到的區塊（之後新增的）放帳號頁，不消失
+    boxes().forEach(b => { if(!b.closest(".setPanel")) panels.account.appendChild(b); });
+
+    const paint = () => {
+      bar.querySelectorAll("[data-settab]").forEach(b => b.classList.toggle("on", b.dataset.settab === setTab));
+      TABS.forEach(([id]) => panels[id].classList.toggle("hidden", id !== setTab));
+    };
+    bar.querySelectorAll("[data-settab]").forEach(b => b.addEventListener("click", () => {
+      if(setTab === b.dataset.settab) return;
+      setTab = b.dataset.settab; store.set("mw_settab", setTab); SFX.tap(); paint(); window.scrollTo(0, 0);
+    }));
+    paint();
+    // 連點「通知與定位」標題 5 次：顯示／隱藏推播診斷（只有需要查問題的人才會知道）
+    if(notiBox){ const h = notiBox.querySelector("h2"); let n = 0, tm = 0;
+      h.addEventListener("click", () => { n++; clearTimeout(tm); tm = setTimeout(() => n = 0, 2500);
+        if(n >= 5){ n = 0; store.set("mw_diag", store.get("mw_diag")==="1" ? "0" : "1"); render(); } }); }
   }
   function previewAnim(btn){
     // play the chosen animation on a little demo keyboard key

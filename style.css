@@ -1005,6 +1005,23 @@ body[data-theme="mono"] svg{filter:grayscale(.85)}
 .setHd.open b{color:var(--pinkT)}
 .setBody{display:flex;flex-direction:column;gap:10px;padding:2px 2px 12px;min-width:0;max-width:100%}
 .setBody>*{min-width:0;max-width:100%}
+/* 設定 B 版四分頁 */
+.setTabs{display:flex;gap:8px;margin:2px 0 12px}
+.setTabs button{flex:1;border:3px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 0;font:inherit;font-size:16px;box-shadow:3px 3px 0 var(--shadow)}
+.setTabs button.on{background:var(--pink);color:var(--onPink)}
+.setTabs button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.setPanel{display:flex;flex-direction:column;gap:14px}
+.setPanel .box.set{padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.setPanel .box.set>h2{margin:0;font-size:18px}
+.setPanel .box.set>*{min-width:0;max-width:100%}
+.setSubH{margin:6px 0 0;font-size:16px;font-weight:400}
+.setBtnRow{justify-content:flex-start;flex-wrap:wrap}
+.setMe{flex-direction:row!important;align-items:center;gap:14px;background:var(--pinkL)}
+.setMeCat{width:72px;height:72px;flex:none;display:block}
+.setMeCat .pochiPaidCat{--pcw:72px;width:72px;height:72px;display:block;margin:0;position:relative}
+.setMeTx{display:flex;flex-direction:column;gap:4px;min-width:0}
+.setMeTx b{font-weight:400;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setMeTx i{font-style:normal;font-size:13px;color:var(--muted)}
 /* home: slim level + quick tiles */
 .meterSlim{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin-top:4px}
 .meterSlim .segs{display:flex;gap:2px}.meterSlim .segs i{width:9px;height:9px;border:2px solid var(--line);background:var(--card)}.meterSlim .segs i.f{background:var(--pink)}
