@@ -1,4 +1,4 @@
-// 我們的貓：家具、牆壁地板、貓咪飾品。
+// 我們的貓：家具、牆壁地板。
 // 兩種拿法：① 成就解鎖（兩個人一起玩其他遊戲達成條件）② 用「貓幣」買（玩接小魚乾小遊戲賺，兩個人共用）
 (function(){
 const O = "#5a3b2e";
@@ -35,17 +35,6 @@ ach("lights","f","wallR","星星燈串","早安或晚安連續 7 天",m=>m.strea
 ach("flags","f","wallR","彩色小旗子","釣魚圖鑑收集 30 種",m=>m.dex>=30,m=>m.dex/30,["OOOOOOOOOOOOOOOOO","OUO.OKO.OYO.OGO.O",".O...O...O...O..."],null,{ u:9.4 });
 ach("flower","f","window","窗台小花","養兩隻貓",m=>m.cats>=2,m=>m.cats/2,[".K.Y.K.","KYKYKYK",".K.Y.K.","GGGGGGG","OOOOOOO"],null,{ u:6.3 });
 ach("doll","f","window","晴天娃娃","早安晚安一起打卡 20 次",m=>m.daily>=20,m=>m.daily/20,["..OOO..",".OWWWO.","OWEWEWO",".OWWWO.","..OOO..",".OWWWO.","OWWWWWO","O.O.O.O"],null,{ u:3 });
-// accessories
-ach("bow","a","neck","紅色蝴蝶結","一開始就有",m=>true,null,["OO...OO","OKO.OKO","OKKOKKO","OKO.OKO","OO...OO"],{ K:"#e5486a" });
-ach("bell","a","neck","鈴鐺項圈","貓咪成長值加起來 10",m=>m.exp>=10,m=>m.exp/10,["OOOOOOOOO","ORRRRRRRO","OOOOOOOOO","...OYO...","..OYYYO..","..OOOOO.."],null,{ y:55 });
-ach("scarf","a","neck","小圍巾","早安或晚安連續 14 天",m=>m.streak>=14,m=>m.streak/14,["OOOOOOOOOO","OBBWBBWBBO","OOOOOOOBBO",".......OBO",".......OOO"],{ B:"#6fb7e8" },{ y:55 });
-ach("pearls","a","neck","珍珠項鍊","默契大考驗答對 50 題",m=>m.moqi>=50,m=>m.moqi/50,["OW.......WO",".OW.....WO.","..OWOWOWO..","....OKO....",".....O....."],{ K:"#f7a7b8" },{ y:55 });
-ach("straw","a","hat","小草帽","早安晚安一起打卡 10 次",m=>m.daily>=10,m=>m.daily/10,["...OOOO...","..OYYYYO..","..ORRRRO..","OOOYYYYOOO","OYYYYYYYYO","OOOOOOOOOO"],{ Y:"#f0cf7a" });
-ach("crown","a","hat","小皇冠","有一隻長大成胖胖貓",m=>m.stage>=3,m=>m.stage/3,["O..O..O","OO.O.OO","OYOYOYO","OYYYYYO","OYKYKYO","OOOOOOO"],{ Y:"#ffcf4a", K:"#e5486a" });
-ach("wizard","a","hat","魔法帽","你畫我猜答對 20 題",m=>m.draw>=20,m=>m.draw/20,[".....OO..",".....OVO.","....OVVO.","...OVYVO.","...OVVVVO","..OVVVVVO","OOOOOOOOO"]);
-ach("phones","a","hat","耳機","釣魚圖鑑收集 100 種",m=>m.dex>=100,m=>m.dex/100,["....OOOOOOOOOOO....","...O...........O...","..O.............O..",".OKO...........OKO.",".OKO...........OKO.",".OOO...........OOO."],null,{ hb:52 });
-ach("santa","a","hat","聖誕帽","領養滿 30 天",m=>m.days>=30,m=>m.days/30,["......OO.","....OOWWO","..OORRO..",".ORRRRO..","ORRRRRRO.","OWWWWWWO.","OOOOOOOO."]);
-ach("wreath","a","hat","花圈","一起和好過 1 次",m=>m.makeup>=1,m=>m.makeup,[".K.Y.K.Y.K.","KYKGKYKGKYK","GGGGGGGGGGG",".G.......G."]);
 // achievement rugs
 ach("rugHeart","r","rug","愛心地毯","默契大考驗答對 30 題",m=>m.moqi>=30,m=>m.moqi/30,null,null,{ bg:"radial-gradient(circle at 30% 50%,#fff6 0 6px,transparent 7px),radial-gradient(circle at 70% 50%,#fff6 0 6px,transparent 7px),#f0708d" });
 ach("rugRainbow","r","rug","彩虹地毯","一起和好過 1 次",m=>m.makeup>=1,m=>m.makeup,null,null,{ bg:"linear-gradient(90deg,#f0708d 0 17%,#ffb04a 0 34%,#ffd36b 0 50%,#5cb87a 0 67%,#6fb7e8 0 84%,#9b6fd6 0)" });
@@ -153,44 +142,6 @@ bgItem("rugPurple","r","紫色地毯",50,"radial-gradient(#fff8 2px,transparent 
 bgItem("rugGray","r","灰色毛毛地毯",40,"radial-gradient(#fff6 1px,transparent 2px) 0 0/5px 5px,#bdbac6");
 bgItem("rugStar","r","星星地毯",80,"radial-gradient(#ffd36b 3px,transparent 4px) 0 0/22px 22px,#2f437d");
 
-/* ======================= shop: accessories ======================= */
-// hats  (hb = bottom %, x = left %, cls side = clip on the ear)
-fam("beret","貝蕾帽","a","hat",["red","navy","pink","black","yellow"],50,["....O....",".OOOOOOO.","OAAAAAAAO","OAAAAABAO",".OOOOOOO."]);
-fam("beanie","毛帽","a","hat",["red","blue","mint","pink","yellow"],60,["...OWO...","..OAAAO..",".OAAAAAO.","OAAAAAAAO","OBABABABO","OOOOOOOOO"]);
-fam("clip","蝴蝶結髮夾","a","hat",["pink","blue","mint","yellow","purple"],35,["OO...OO","OAO.OAO","OABOBAO","OAO.OAO","OO...OO"],{ side:1 });
-fam("flowerclip","小花髮夾","a","hat",["pink","yellow","purple","blue"],35,["..OAO..",".OAAAO.","OAAYAAO",".OAAAO.","..OAO.."],{ side:1 });
-fam("party","派對帽","a","hat",["pink","blue","mint","yellow"],45,["...Y...","..OYO..","..OAO..",".OAWAO.",".OAAAO.","OAWAAWO","OAAAAAO","OOOOOOO"]);
-fam("bunny","兔耳朵","a","hat",["white","pink","black"],90,[".OO.....OO.","OAAO...OAAO","OAKO...OKAO","OAKO...OKAO","OAKO...OKAO","OAKO...OKAO","OAAO...OAAO",".OOOOOOOOO."],{ hb:70 });
-fam("tophat","紳士禮帽","a","hat",["black","navy","red"],120,["..OOOOO..","..OAAAO..","..OAAAO..","..OAAAO..","..OBBBO..","..OAAAO..","OOOOOOOOO","OAAAAAAAO","OOOOOOOOO"]);
-fam("frog","青蛙帽","a","hat",["mint"],110,[".OOO...OOO.","OWEWOOOWEWO","OAAAAAAAAAO","OAAKAAAKAAO","OAAAAAAAAAO","OOOOOOOOOOO"]);
-fam("crown2","寶石皇冠","a","hat",["blue","purple","red"],260,["O...O...O","OO.OAO.OO","OYOYYYOYO","OYYYYYYYO","OYAYAYAYO","OOOOOOOOO"]);
-one("antler","a","hat","麋鹿角",90,["O.O.......O.O","ONO.O...O.ONO",".ONONO.ONONO.","..ONNO.ONNO..","...ONO.ONO...","...ONO.ONO...","...OOO.OOO..."],{},{ hb:70 });
-one("halo","a","hat","天使光環",150,[".OOOOOOOOO.","OYY.....YYO",".OOOOOOOOO."],{},{ hb:86 });
-one("horns","a","hat","小惡魔角",120,["O.........O","OKO.....OKO","OKKO...OKKO","OOOO...OOOO"],{ K:"#c9372c" },{ hb:72 });
-one("chef","a","hat","廚師帽",80,[".OO.OO.O.","OWWOWWOWO","OWWWWWWWO","OWWWWWWWO",".OWWWWWO.",".OWWWWWO.",".OOOOOOO.",".OWWWWWO.",".OOOOOOO."]);
-one("sailor","a","hat","水手帽",80,["...OOOOO...","..OWWWWWO..",".OWWWWWWWO.","OBBBBBBBBBO","OWWWWWWWWWO",".OOOOOOOOO."],{ B:"#2f437d" });
-one("rainhat","a","hat","雨帽",60,["...OOOOO...","..OYYYYYO..",".OYYYYYYYO.","OOYYYYYYYOO","OYYYYYYYYYO","OOOOOOOOOOO"]);
-one("pumpkinhat","a","hat","南瓜帽",90,["....OGO...","..OOOOOO..",".OAAOAAAO.","OAAAOAAAAO","OAAAOAAAAO","OOOOOOOOOO"],{ A:"#f29a3c" });
-one("sprout","a","hat","頭上小草",30,["..GG.GG..","...GGG...","....G....","....G...."],{},{ hb:72 });
-one("cherry","a","hat","櫻桃髮夾",40,["...OO","..OG.",".O.O.","ORO.O","OROORO",".O.ORO","....O."],{},{ side:1 });
-// neck
-fam("tie","領帶","a","neck",["red","navy","yellow","pink"],60,["OOOOO","OAAAO",".OAO.","OAAAO","OABAO","OAAAO","OABAO",".OAO.","..O.."],{ y:56 });
-fam("bowtie","領結","a","neck",["blue","black","yellow","mint","purple"],45,["OO...OO","OAO.OAO","OABOBAO","OAO.OAO","OO...OO"]);
-fam("scarf2","圍巾","a","neck",["red","pink","mint","yellow"],70,["OOOOOOOOOO","OAABAABAAO","OOOOOOOAAO",".......OAO",".......OBO",".......OOO"],{ y:55 });
-fam("bell2","鈴鐺項圈","a","neck",["blue","mint","purple","black"],55,["OOOOOOOOO","OAAAAAAAO","OOOOOOOOO","...OYO...","..OYYYO..","..OOOOO.."],{ y:55 });
-fam("heartN","愛心項鍊","a","neck",["pink","red","purple"],80,["O.........O",".O.......O.","..O.....O..","...OAOAO...","...OAAAO...","....OAO....",".....O....."],{ y:55 });
-one("starN","a","neck","星星項鍊",80,["O.........O",".O.......O.","..O..Y..O..","...OYYYO...","....YYY....","....Y.Y...."],{},{ y:55 });
-one("bib","a","neck","可愛圍兜",50,["OOOOOOOOO","OWWWWWWWO",".OWKWKWO.",".OWWWWWO.","..OWWWO..","...OOO..."],{},{ y:55 });
-one("lei","a","neck","花環項圈",90,["KYKW.....WKYK",".KYKWYKWYKYK.","...KYKWKYK..."],{},{ y:55 });
-// face (glasses etc.)
-one("glasses","a","face","圓眼鏡",70,[".OOO.......OOO.","OSWSOOOOOOOSWSO","OSSSO.....OSSSO",".OOO.......OOO."]);
-one("shades","a","face","酷酷墨鏡",90,["OOOOO.....OOOOO","ODDWDOOOOODDWDO","ODDDO.....ODDDO",".OOO.......OOO."]);
-fam("cglass","眼鏡","a","face",["pink","yellow","blue"],80,[".OOO.......OOO.","OAWAOOOOOOOAWAO","OAAAO.....OAAAO",".OOO.......OOO."]);
-one("glass3d","a","face","3D 眼鏡",70,["OOOOOOOOOOOOOOO","ORRRO.....OUUUO","ORRRO.....OUUUO","OOOOO.....OOOOO"]);
-one("monocle","a","face","單片眼鏡",100,["..........OOO..",".........OSWSO.",".........OSSSO.","..........OOO..","...........O...","............O.."],{ S:"#e9f6ff" });
-one("blush","a","face","腮紅貼紙",25,["KK.............KK","KK.............KK"],{ K:"#ff8fa8" },{ fy:44 });
-one("star_eye","a","face","臉頰星星",30,["..............Y..",".............YYY.","..............Y.."],{},{ fy:42 });
-
 /* ======================= 院子：戶外家具（也可以放在房間裡） ======================= */
 const OUT = { yard:true };
 one("swing","f","floorL","木頭鞦韆",450,["OOOOOOOOOOOOOO","ONNNNNNNNNNNNO","OOOOOOOOOOOOOO",".ON........NO.",".ON..O..O..NO.",".ON..O..O..NO.",".ON..O..O..NO.",".ON..O..O..NO.",".ON.OOOOOO.NO.",".ON.OKKKKO.NO.",".ON.OOOOOO.NO.",".ON........NO.","OONO......ONOO"],{ K:"#f7a7b8" },Object.assign({ d:"院子必備，盪呀盪" },OUT));
@@ -209,5 +160,5 @@ const ART = {}; const art = id => ART[id] || (ART[id] = A[id] ? px(A[id][0], A[i
 const cols = id => A[id] ? Math.max(...A[id][0].map(r=>r.length)) : 10;
 const coin = `<i class="pdCoin">${px([".OOO.","OYYYO","OYWYO","OYYYO",".OOO."], { Y:"#ffcf4a", W:"#fff6c8" })}</i>`;
 const frames = id => A[id] ? [px(A[id][0], A[id][1])].concat((FR[id]||[]).map(r => px(r, A[id][1]))) : [];
-window.PetDeco = { ITEMS, BY, art, cols, coin, px, frames, rows: id => A[id] ? { rows:A[id][0], pal:Object.assign({ O }, A[id][1]) } : null };   // rows：方塊島把飾品變成 3D 方塊用
+window.PetDeco = { ITEMS, BY, art, cols, coin, px, frames, rows: id => A[id] ? { rows:A[id][0], pal:Object.assign({ O }, A[id][1]) } : null };
 })();

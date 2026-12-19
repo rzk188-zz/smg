@@ -126,7 +126,7 @@ App.registerGame({
     }
     function drawCats(){
       const H = HOME();
-      $("#ptCats").innerHTML = cats().map((c,i)=>({c,i})).filter(({i})=>inRoom(i)).map(({c,i})=>`<div class="pc" data-i="${i}" style="left:${H[i]}%"><div class="pcHop"><div class="pcIn" style="--sc:${P.stage(c).scale};--fl:${i===0?1:-1}"><span class="crown hidden">👑</span><div class="pcSp"></div><div class="pcWear"></div></div></div><div class="pcTag"><b>${esc(c.name)}</b></div></div>`).join("");
+      $("#ptCats").innerHTML = cats().map((c,i)=>({c,i})).filter(({i})=>inRoom(i)).map(({c,i})=>`<div class="pc" data-i="${i}" style="left:${H[i]}%"><div class="pcHop"><div class="pcIn" style="--sc:${P.stage(c).scale};--fl:${i===0?1:-1}"><span class="crown hidden">👑</span><div class="pcSp"></div></div></div><div class="pcTag"><b>${esc(c.name)}</b></div></div>`).join("");
       el.querySelectorAll(".pc").forEach(w=>{
         w.addEventListener("click", ()=>{ if(w.__dragged){ w.__dragged = false; return; }
           const i = +w.dataset.i; if(i!==sel){ sel = i; SFX.tap(); render(); } else care("pet"); });
@@ -181,21 +181,21 @@ App.registerGame({
 
     // ---------- furniture & accessories & coins ----------
     const D = window.PetDeco;
-    // deco = { items:[furniture ids], wall, floor, rug, pos:{id:[left%, bottom%]}, wear:{catIdx:{hat,neck,face}} }   (old saves used room:{slot:id})
+    // deco = { items:[furniture ids], wall, floor, rug, pos:{id:[left%, bottom%]} }   (old saves used room:{slot:id})
     // pet.coins = shared 貓幣, pet.owned = bought item ids, pet.catchBest
     const SLOTPOS = { floorL:[1,14], floorR:[80,18], floorM:[44,10], wallL:[32,67], wallM:[56,64], wallR:[2,82], window:[8,60] };
     const SLOTPOS2 = { "wallR:flags":[2,89], "window:doll":[18,82], "window:curtain":[3,62] };
     const defPos = x => SLOTPOS2[x.slot+":"+(x.fam||x.id)] || SLOTPOS[x.slot] || [40,20];
     const normDeco = d => {
-      d = d ? clone(d) : { items:["scratch","box"], wear:{} };
+      d = d ? clone(d) : { items:["scratch","box"] };
       if(!d.items){ const r = d.room || {}; d.items = Object.entries(r).filter(([k])=>k!=="rug").map(([,v])=>v); d.rug = r.rug || null; }
-      delete d.room; d.pos = d.pos || {}; d.wear = d.wear || {}; d.items = d.items.filter(id=>D.BY[id]); return d; };
+      delete d.room; delete d.wear; d.pos = d.pos || {}; d.items = d.items.filter(id=>D.BY[id]); return d; };
     // ---------- 房間：客廳（原本的）、臥室、院子；後兩間用貓幣解鎖 ----------
     const ROOMS = [["main","客廳",0],["r2","臥室",1800],["yard","院子",1200]];
     const roomOpen = r => r==="main" || (ctx.testAll && ctx.testAll()) || ((s && s.owned)||[]).includes("room_"+r);
     let curRoom = (()=>{ try{ return localStorage.getItem("mw_petRoom") || "main"; }catch(e){ return "main"; } })();
     const roomDeco = (st, r) => { const main = normDeco(st && st.deco); if(r==="main") return main;
-      const x = st && st.rooms && st.rooms[r]; const d = normDeco(Object.assign({ items:[] }, x||{})); d.wear = main.wear; return d; };
+      const x = st && st.rooms && st.rooms[r]; return normDeco(Object.assign({ items:[] }, x||{})); };
     const deco = () => roomDeco(s, curRoom);
     const roomName = r => (ROOMS.find(x=>x[0]===r)||[])[1] || "";
     // 寵物貓分房間：每隻寵物選自己待的房間，存 pet 存檔 cats[i].room（共用、對方看得到）；沒選/房間未解鎖預設客廳
@@ -282,16 +282,7 @@ App.registerGame({
       const fresh = u.filter(id=>!toasted.has(id)); if(!fresh.length) return;
       fresh.forEach(id=>toasted.add(id));
       const x = D.BY[fresh[0]];
-      ctx.toast(`<span class="pdTi">${D.art(x.id)}</span> 解鎖了新的${x.k==="a"?"飾品":"家具"}「${esc(x.n)}」${fresh.length>1?` 等 ${fresh.length} 個`:""}！快去佈置 🛋️`, 3500); SFX.level();
-    }
-    function wearHtml(i){
-      const w = deco().wear[i] || {};
-      return ["face","neck","hat"].map(sl=>{ const id = w[sl], x = D.BY[id]; if(!x) return "";
-        const st = [`width:${D.cols(id)*4}%`];
-        if(sl==="hat"){ if(x.side) st.push("left:70%","bottom:68%"); else st.push(`bottom:${x.hb||75}%`); }
-        if(sl==="neck") st.push(`top:${x.y||54}%`);
-        if(sl==="face") st.push(`top:${x.fy||30}%`);
-        return `<i class="pw ${sl}" style="${st.join(";")}">${D.art(id)}</i>`; }).join("");
+      ctx.toast(`<span class="pdTi">${D.art(x.id)}</span> 解鎖了新的家具「${esc(x.n)}」${fresh.length>1?` 等 ${fresh.length} 個`:""}！快去佈置 🛋️`, 3500); SFX.level();
     }
     // ---------- 寵物貓分房間 ----------
     async function setCatRoom(i, r){
@@ -381,8 +372,6 @@ App.registerGame({
       $("#ptRoom").style.background = curRoom==="yard" ? "" : (bg(d.wall) || "");
       el.querySelector(".prFloor").style.background = curRoom==="yard" ? "" : (bg(d.floor) || "");
       $("#ptRug").style.background = bg(d.rug) || "";
-      cats().forEach((x,i)=>{ const w = catEl(i); const h = w && w.querySelector(".pcWear"); if(h) h.innerHTML = wearHtml(i);
-        const cr = w && w.querySelector(".crown"); if(cr) cr.style.visibility = (d.wear[i]||{}).hat ? "hidden" : ""; });
     }
     async function setDeco(fn){
       const r = curRoom;
@@ -390,7 +379,7 @@ App.registerGame({
         const main = normDeco(st.deco), d = roomDeco(st, r);
         if(fn(d, st)===false) return undefined;
         if(r==="main") st.deco = d;
-        else { main.wear = d.wear; st.deco = main; st.rooms = st.rooms || {}; st.rooms[r] = { items:d.items, wall:d.wall||null, floor:d.floor||null, rug:d.rug||null, pos:d.pos }; }
+        else { st.deco = main; st.rooms = st.rooms || {}; st.rooms[r] = { items:d.items, wall:d.wall||null, floor:d.floor||null, rug:d.rug||null, pos:d.pos }; }
         // 同一件家具只能放在一個房間：放到這裡，就從別的房間收起來
         for(const [o] of ROOMS){ if(o===r) continue; const od = o==="main" ? st.deco : (st.rooms||{})[o]; if(!od || !Array.isArray(od.items)) continue;
           const keep = od.items.filter(i=>!d.items.includes(i)); if(keep.length !== od.items.length){ od.items = keep; if(od.pos) for(const i of d.items) delete od.pos[i]; } }
@@ -488,13 +477,13 @@ App.registerGame({
     function openDeco(){
       if(document.querySelector(".pdModal")) return;   // 已經開著了
       if(editing) endEdit();
-      let tab = shopTab, who = sel, filter = shopFilter, pending = null;
+      let tab = shopTab==="a" ? "f" : shopTab, who = sel, filter = shopFilter, pending = null;
       const m = metrics(), sn = new Set(seen()||[]), hadSeen = !!seen();
       const u = new Set(unlocked(m)); setSeen([...u]); toasted = new Set(u);
       const ov = document.createElement("div"); ov.className = "pdModal";
       document.body.appendChild(ov);
-      const SLN = { rug:"地毯", w:"牆壁", fl:"地板", hat:"頭上", neck:"脖子", face:"臉上" };
-      const TABS = [["f","家具"],["a","飾品"],["room", curRoom==="yard" ? "野餐墊" : "牆壁地板"]];
+      const SLN = { rug:"地毯", w:"牆壁", fl:"地板" };
+      const TABS = [["f","家具"],["room", curRoom==="yard" ? "野餐墊" : "牆壁地板"]];
       const inTab = x => tab==="room" ? (curRoom==="yard" ? x.k==="r" : (x.k==="w"||x.k==="fl"||x.k==="r")) : x.k===tab;
       const close = () => { shopTab = tab; shopFilter = filter; ov.remove(); render(); };
       function on(x, d){
@@ -502,7 +491,7 @@ App.registerGame({
         if(x.k==="r") return d.rug===x.id;
         if(x.k==="w") return (d.wall||"wp0")===x.id;
         if(x.k==="fl") return (d.floor||"fl0")===x.id;
-        return (d.wear[who]||{})[x.slot]===x.id;
+        return false;
       }
       let drawTok = 0; const cardHtml = {};
       function card(x, d){
@@ -528,10 +517,9 @@ App.registerGame({
           <div class="pdHd"><b>🛋️ 佈置${esc(roomName(curRoom))}</b><span class="pdBal">${D.coin}<b>${coins()}</b></span><button class="pdX" data-x>✕</button></div>
           <button class="btn pdGame" data-game>🎮 玩「接小魚乾」賺貓幣</button><p class="pdCap">每人每天最多可以賺 1,500 個貓幣，半夜 12 點重新計算</p>
           <div class="pdTabs">${TABS.map(([k,n])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${n}</button>`).join("")}</div>
-          ${tab==="a" ? `<div class="pdWho">${cats().map((c,i)=>`<button data-who="${i}" class="${i===who?"on":""}">${sprite(c.color,"normal")}${esc(c.name)}</button>`).join("")}</div>` : ""}
           ${tab==="f" ? `<button class="btn mint pdMove" data-move>✋ 到房間裡自己擺位置</button>` : ""}
           <div class="pdFil">${[["all","全部"],["own","已擁有"],["buy","商店"],["ach","成就"]].map(([k,n])=>`<button data-fil="${k}" class="${filter===k?"on":""}">${n}</button>`).join("")}</div>
-          <div class="pdSub">擁有 ${nOwn}/${all.length}・${tab==="f"?"點一下放進房間、再點一下收起來":tab==="a"?"點一下戴上、再點一下拿掉（頭上、脖子、臉上各一件）":"點一下換上"}・🔒 是成就，${solo ? "" : "兩個人一起"}達成就解鎖；標價的用貓幣買</div>
+          <div class="pdSub">擁有 ${nOwn}/${all.length}・${tab==="f"?"點一下放進房間、再點一下收起來":"點一下換上"}・🔒 是成就，${solo ? "" : "兩個人一起"}達成就解鎖；標價的用貓幣買</div>
           <div class="pdGrid">${cards.slice(0, FIRST).join("") || `<p class="pdEmpty">這裡還沒有東西～</p>`}</div></div>`;
         ov.querySelector(".pdBox").scrollTop = keep;
         // 東西很多的時候：先畫前面幾個，其他的下一格畫面再補上，打開不會卡一下
@@ -584,7 +572,7 @@ App.registerGame({
             const busy = (cx, cb) => dd.items.some(i=>{ const q = posOf(dd, i); return Math.abs(q[0]-cx)<14 && Math.abs(q[1]-cb)<14; });
             if(busy(px, pb)){ const alt = [px, 62, 22, 48, 36, 72, 8].map(cx=>[cx, pb]).find(([cx,cb])=>!busy(cx,cb)); if(alt) [px, pb] = alt; }
             dd.items.push(x.id); dd.pos[x.id] = [px, pb]; }
-        } else { const w = dd.wear[who] = dd.wear[who] || {}; if(toggle && w[x.slot]===x.id) delete w[x.slot]; else w[x.slot] = x.id; }
+        }
       }
     }
 
@@ -623,7 +611,7 @@ App.registerGame({
       $("#ptPetI").textContent = (s.petDay||{})[k]===dk ? "今天 ⭐ 拿過了" : "今天 +1 ⭐";
       $("#ptPlayI").textContent = (s.playDay||{})[k]===dk ? "今天 ⭐ 拿過了" : "今天 +1 ⭐";
       const nNew = newCount();
-      $("#ptMore").innerHTML = `<div class="ptCatRoom"><span>🏠 ${esc(c.name)} 待在</span>${ROOMS.map(([r,n,price])=>`<button data-croom="${r}" class="${catRoom(sel)===r?"on":""} ${roomOpen(r)?"":"lock"}">${esc(n)}${roomOpen(r)?"":`<small>${D.coin}${price}</small>`}</button>`).join("")}</div><div class="ptMoreRow">${cats().length>1 ? `<button class="btn mint" id="ptTogether">🐾 一起玩</button>` : ""}<button class="btn" id="ptGameB">🎮 賺貓幣</button><button class="btn sub" id="ptDecoB">🛋️ 佈置${nNew?`<em class="pdNew">${nNew}</em>`:""}</button></div><div class="ptCoins">${D.coin} 貓幣 <b>${coins()}</b>・玩「接小魚乾」賺，兩個人共用，可以買家具和飾品</div>`;
+      $("#ptMore").innerHTML = `<div class="ptCatRoom"><span>🏠 ${esc(c.name)} 待在</span>${ROOMS.map(([r,n,price])=>`<button data-croom="${r}" class="${catRoom(sel)===r?"on":""} ${roomOpen(r)?"":"lock"}">${esc(n)}${roomOpen(r)?"":`<small>${D.coin}${price}</small>`}</button>`).join("")}</div><div class="ptMoreRow">${cats().length>1 ? `<button class="btn mint" id="ptTogether">🐾 一起玩</button>` : ""}<button class="btn" id="ptGameB">🎮 賺貓幣</button><button class="btn sub" id="ptDecoB">🛋️ 佈置${nNew?`<em class="pdNew">${nNew}</em>`:""}</button></div><div class="ptCoins">${D.coin} 貓幣 <b>${coins()}</b>・玩「接小魚乾」賺，兩個人共用，可以買家具</div>`;
       el.querySelectorAll("[data-croom]").forEach(b=>b.addEventListener("click", ()=>setCatRoom(sel, b.dataset.croom)));
       $("#ptGameB").addEventListener("click", ()=>{ SFX.tap(); playCatch(); });
       drawRooms(); drawStrip();
