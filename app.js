@@ -6969,6 +6969,40 @@ const App = (function(){
     drawPk();
     const getName=()=>{ const n=$("nm").value.trim().slice(0,10); if(!n){ $("err").textContent="先取個暱稱吧～"; $("nm").focus(); return null; } return n; };
     const save=(n)=>{ me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); store.set("pochi_color",pochiColor(pick)); };
+    // 新帳號兩步流程：先建立自己的貓和名字，再選單人／情侶／多人（或用邀請碼加入）。
+    // 找回原本小窩（recover）不套用，維持原本一頁，避免暱稱要一模一樣的流程被打斷。
+    if(!recover){
+      const form=v.querySelector(".form");
+      const stepTag=document.createElement("div"); stepTag.className="k"; stepTag.style.cssText="text-align:center;font-weight:700";
+      form.insertBefore(stepTag, form.firstChild);
+      const nextBtn=document.createElement("button"); nextBtn.className="btn"; nextBtn.style.width="100%";
+      nextBtn.textContent = prefCode ? "下一步：加入小窩" : "下一步：選玩法";
+      const oldBtn=document.createElement("button"); oldBtn.className="btn sub"; oldBtn.style.width="100%";
+      oldBtn.textContent="已經有小窩／換手機登入";
+      const backBtn=document.createElement("button"); backBtn.className="btn sub"; backBtn.style.width="100%";
+      backBtn.textContent="◀ 改貓和名字";
+      $("nm").after(nextBtn, oldBtn, backBtn);
+      const step2Els=["mPick","bCreate","bHave","bLinkIn","bMailIn","bGoogleIn","mailBox","joinBox","bJoin"]
+        .map(id=>$(id)).filter(Boolean);
+      if(prefCode){ const cd=$("cd"); if(cd){ step2Els.push(cd); if(cd.previousElementSibling) step2Els.push(cd.previousElementSibling); } }
+      const inst=v.querySelector(".instRec"); if(inst) step2Els.push(inst);
+      const origHidden=new Map(step2Els.map(el=>[el, el.classList.contains("hidden")]));
+      const setStep=(n)=>{
+        stepTag.textContent = n===1 ? "第 1 步：建立你的貓" : (prefCode ? "第 2 步：加入小窩" : "第 2 步：選單人／情侶／多人");
+        // 第二步還原各區塊原本的顯示狀態（邀請碼／信箱框原本收起，點按鈕才展開，不要一進第二步就全攤開）
+        step2Els.forEach(el=>el.classList.toggle("hidden", n===1 ? true : !!origHidden.get(el)));
+        nextBtn.classList.toggle("hidden", n!==1);
+        oldBtn.classList.toggle("hidden", n!==1);
+        backBtn.classList.toggle("hidden", n!==2);
+        if(n===2){ const bc=$("bCreate"); if(bc) bc.scrollIntoView({block:"center",behavior:"smooth"}); }
+      };
+      nextBtn.addEventListener("click", ()=>{ const n=getName(); if(!n) return;
+        save(n); profSave({ name:n, cat:pochiColor(pick) });   // 先存進玩家檔案，之後離開小窩也還在
+        $("err").textContent=""; SFX.select(); setStep(2); });
+      oldBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(2); });
+      backBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(1); $("nm").focus(); });
+      setStep(errMsg ? 2 : 1);   // 登出／登入失敗回來的人直接看第二步的登入選項
+    }
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
         const pick = ()=>{ pendingMode=b.dataset.m; mp.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); SFX.select(); const bc2=$("bCreate"); if(bc2) bc2.textContent = pendingMode==="solo" ? "建立我的小窩" : "建立我們的小窩"; };
         if(b.dataset.m!=="solo" || pendingMode==="solo") return pick();
