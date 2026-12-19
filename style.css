@@ -7985,6 +7985,7 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .pochiCard span{font-size:30px}.pochiCard b{font-size:16px}.pochiCard small{opacity:.75;font-size:12px}
 .pochiNote{text-align:center;opacity:.8;font-size:13px;margin:14px 6px 2px}
 body.pochiOn #top{display:none}
+body.pochiOn #decos{display:none} /* 新主頁背景不要舊貓圖，格紋雪保留 */
 body.pochiOn #app{gap:0}
 .pochi{max-width:560px;padding-top:2px}
 .pochiTop{padding:4px 2px 8px;align-items:flex-end}
