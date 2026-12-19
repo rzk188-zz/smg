@@ -4870,7 +4870,10 @@ const App = (function(){
     });
   }
   function showNews(all){
-    const log = newsLog(); if(!log.length) return;
+    const log = newsLog();
+    if(!log.length){ if(!all) return;
+      const o = modal(`<div class="nwTop">${sprite(me.cat||"orange","wave")}<div><h3>📢 更新紀錄</h3><div class="k" style="margin:0">目前沒有更新紀錄</div></div></div><button class="btn" id="nwOk" style="width:100%">關閉</button>`, "newsModal");
+      SFX.select(); o.querySelector("#nwOk").addEventListener("click", ()=>o.remove()); return; }
     const seen = new Set(newsSeen()||[]);
     const fresh = all ? log : log.filter(n=>!seen.has(n.id));
     if(!fresh.length) return;
