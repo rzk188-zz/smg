@@ -708,6 +708,7 @@
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error; B.uid = data.user.id; saveRt(data.session);
       LS.set("mw_logged_out", "");   // 已登入綁定帳號，清掉登出旗標，開機才認得是登入狀態
+      LS.set("nest_email_login", "1");   // 帳號不在小窩時，開機顯示已有小窩卡片＋未綁定，不要走自動找回換成匿名
       return data.user;
     };
     B.nestResetPassword = async (email) => {

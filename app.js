@@ -7021,26 +7021,34 @@ const App = (function(){
         if(known.length){
           const kb=document.createElement("div"); kb.style.cssText="display:flex;flex-direction:column;gap:10px;width:100%";
           kb.innerHTML=`<div class="k" style="text-align:center;font-weight:700">已有小窩</div>` + known.map((n,i)=>`
-            <div style="display:flex;gap:8px;width:100%">
+            <div style="display:flex;gap:8px;width:100%;align-items:stretch">
               <button class="btn sub" data-known="${i}" style="flex:1;text-align:left;display:flex;align-items:center;gap:10px">
                 <span style="display:flex">${(n.members||[]).slice(0,6).map(m=>`<span style="width:38px;height:38px;display:inline-block">${sprite(m.cat||"orange","happy")}</span>`).join("")}</span>
-                <span style="flex:1;min-width:0"><b>${esc((n.members||[]).map(m=>m.name).join("、") || n.name)}</b><br><small>代碼 ${esc(n.code)}${n.mode && MODES[n.mode] ? "・" + esc(MODES[n.mode].name) : ""}・點了進去</small></span>
+                <span style="flex:1;min-width:0"><b>${esc((n.members||[]).map(m=>m.name).join("、") || n.name)}</b><br><small>代碼 ${esc(n.code)}${n.mode && MODES[n.mode] ? "・" + esc(MODES[n.mode].name) : ""}</small></span>
               </button>
+              <button class="btn" data-bind-known="${i}" style="flex:0 0 auto;align-self:center;padding:8px 12px" title="把現在登入的信箱／Google 綁到這個小窩">未綁定</button>
             </div>`).join("");
           knownBox=kb; form.insertBefore(kb, form.firstChild);   // 已有小窩卡片放最上面
-          kb.querySelectorAll("[data-known]").forEach(btn=>btn.addEventListener("click", async ()=>{
-            const n=known[+btn.dataset.known]; if(!n) return;
-            btn.disabled=true;
+          // 現在登入的信箱／Google 還沒綁這個小窩（帳號不在成員裡）：卡片旁顯示「未綁定」，
+          // 點了用原本暱稱接回成員列，這個登入帳號就綁好了，之後登入直接進小窩。
+          const bindKnown = async (btn)=>{
+            const n=known[+(btn.dataset.known ?? btn.dataset.bindKnown)]; if(!n) return;
+            const btns=[...kb.querySelectorAll("button")]; btns.forEach(b=>b.disabled=true);
+            const bindBtn=kb.querySelector(`[data-bind-known="${known.indexOf(n)}"]`);
+            if(bindBtn) bindBtn.textContent="綁定中…";
             try{
               me.name=n.name; me.cat=n.cat||pick; store.set("mw_name",n.name); store.set("mw_cat",me.cat);
               await B.joinCouple(n.code, n.name, n.cat||pick);
               history.replaceState(null,"",location.pathname+"#home"); await enterNest(false);
-            }catch(e){ btn.disabled=false; const m=String(e.message||e);
+              setTimeout(()=>toast("綁定好了！之後用這個信箱／Google 登入就能直接進這個小窩 🎉", 6000), 800);
+            }catch(e){ btns.forEach(b=>b.disabled=false); if(bindBtn) bindBtn.textContent="未綁定"; const m=String(e.message||e);
               $("err").textContent = m.includes("code_not_found") ? "這個小窩找不到了，可能已經被刪除"
                 : m.includes("too_many_tries") ? "輸錯太多次了，請 1 小時後再試"
-                : m.includes("full") ? "這個小窩已經滿了，請用信箱／Google 登入原本帳號"
-                : "進不去這個小窩：" + m; }
-          }));
+                : m.includes("solo_nest") ? "這是單人小窩，暱稱要跟原本一模一樣才能綁回來"
+                : m.includes("full") ? "這個小窩已經滿了，綁不進去"
+                : "綁定失敗：" + m; }
+          };
+          kb.querySelectorAll("[data-known],[data-bind-known]").forEach(btn=>btn.addEventListener("click", ()=>bindKnown(btn)));
         }
       }
       const nextBtn=document.createElement("button"); nextBtn.className="btn"; nextBtn.style.width="100%";
@@ -7348,16 +7356,16 @@ const App = (function(){
       const code = new URLSearchParams(location.search).get("join");
       let mem = await B.membership();
       // Google 登入／綁定回來：綁定成功打招呼；登入找回但這個 Google 沒綁過小窩就講清楚，不要誤建新小窩
-      const gBind = store.get("nest_google_bind"), gLogin = store.get("nest_google_login"), gErr = store.get("nest_auth_err");
-      if(gBind) store.set("nest_google_bind",""); if(gLogin) store.set("nest_google_login",""); if(gErr) store.set("nest_auth_err","");
+      const gBind = store.get("nest_google_bind"), gLogin = store.get("nest_google_login"), gErr = store.get("nest_auth_err"), eLogin = store.get("nest_email_login");
+      if(gBind) store.set("nest_google_bind",""); if(gLogin) store.set("nest_google_login",""); if(gErr) store.set("nest_auth_err",""); if(eLogin) store.set("nest_email_login","");
       if(mem && gBind && !gErr) setTimeout(()=>toast("Google 綁定好了！換手機用 Google 登入就能找回這個小窩 🎉", 6000), 1200);
-      if(!mem && (gLogin || gBind || gErr) && !code){
+      if(!mem && (gLogin || gBind || gErr || eLogin) && !code){
         await profPrefill().catch(() => {});
         if(gErr){ onboarding("", "Google 登入沒成功："+gErr, true); return; }
         // Google 已登入但帳號不在小窩：這支手機記得的小窩顯示卡片，點了用這個綁定帳號接回；
         // 沒記得的小窩才顯示建立流程。不要再丟找回頁擋建立，也不要在登出狀態顯示卡片。
         store.set("mw_logged_out", "");
-        onboarding("", knownNests().length ? "" : "這個 Google 還沒加入過小窩，可以建立新的，或用邀請碼加入原本的喔。", false, { boundLogin: true });
+        onboarding("", knownNests().length ? "" : "這個帳號還沒加入過小窩，可以建立新的，或用邀請碼加入原本的喔。", false, { boundLogin: true });
         return;
       }
       if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
