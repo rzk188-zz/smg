@@ -8283,3 +8283,9 @@ body.pochiOn #nav button.on{color:#e85a7e}
    150% 時菱形中心 y62.6%、半高 23.9%、半寬 72.3%，角度與原圖一致，貓/床/家具 px 不變 */
 .pochiRoom{aspect-ratio:2/3;width:min(100%,calc((100dvh - 190px)*0.6667))}
 .pochiRoomBg{background-size:150% auto;background-position:50% 50%}
+
+/* 已選家具控制移到房間內最下方浮層 */
+.pochiRoom .pochiSelOverlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:300;margin:0;background:rgba(255,248,236,.97);border:3px solid #6b4232;border-radius:18px;padding:8px 12px;box-shadow:0 4px 0 rgba(107,66,50,.45);color:#5b3a2e}
+.pochiRoom .pochiSelOverlay .pochiSizeCtl{flex:1 1 100%}
+.pochiRoom .pochiSelOverlay .pochiSizeCtl input[type=range]{flex:1;width:auto;min-width:60px}
+.pochiRoom .pochiSelOverlay>button{flex:1;padding:6px 10px}
