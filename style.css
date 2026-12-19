@@ -8250,3 +8250,11 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiRoom:not(.editing):not(.fs){cursor:zoom-in}
 
 .pochiOrig{margin-top:14px;text-align:left}
+
+/* 房間等比修復：原圖 384x384，容器跟著等比，不再拉高裁切；透明角落不露格線 */
+.pochiRoom{height:auto;aspect-ratio:1/1;width:min(100%,calc(100dvh - 205px));min-height:0;max-height:none;margin:0 auto;background:linear-gradient(180deg,#f3e7dc,#ead9c8)}
+.pochiRoom::after{display:none}
+.pochiRoomBg{background-size:100% 100%;background-position:center}
+.pochiRoom:not(.editing):not(.fs){cursor:default}
+.pochiBedSpr .pochiZzz{top:14%;right:2%;font-size:15px;letter-spacing:2px;z-index:6;text-shadow:0 1px 0 #fff}
+.pochiCatWrap.roam{cursor:default}
