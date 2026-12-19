@@ -143,9 +143,7 @@ function outfit(r, face, tOver){
 }
 // 合成一張完整的貓（披風＋貓＋配件），給場景、相簿、存圖用
 function catSvg(r, face, tOver){
-  const sp = Pix.sprite(r.c, face), vb = (sp.match(/viewBox="([^"]+)"/) || [])[1] || "0 -0.5 25 25", inner = sp.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-  const o = outfit(r, face, tOver);
-  return `<svg viewBox="${vb}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">${o.back}${inner}${o.front}</svg>`;
+  return Pix.sprite(r.c, face);   // 所有舊貓移除只留新款：不再疊舊像素披風/配件
 }
 // 排行榜稱號：看最長紀錄活了多久（月）
 const LTITLE = [[0,"喵生新手","paw"],[120,"平凡喵生","flower"],[180,"長壽貓","heart"],[240,"喵壽星","star"],[300,"傳說之貓","crown"],[360,"喵仙","moon"],[420,"不老喵神","spark"]];

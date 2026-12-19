@@ -68,9 +68,9 @@ function live(el, c, o){
     el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(Pix.sprite(c, o.face, Object.assign(o.xm ? { xm: 1 } : {}, { moodFace: o.moodFace })), o.face)}</span><span class="pcFx"></span></span>`; return; }
   const S = el._pc = { c, xm: !!o.xm, hat: o.hat || null, outfitKey: o.outfitKey || "", base, prop, moodFace: o.moodFace || null, look: 0, face: base, busy: 0, tm: 0, next: Date.now() + 6000 + Math.random()*3000, blink: Date.now() + 2000 + Math.random()*2000 };
   const withProp = svg => S.prop && window.Pix && Pix.propOverlay ? Pix.propOverlay(svg, c, S.prop) : svg;
-  el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(withProp(sprite(c, base, o.xm ? { xm: 1 } : null, 0)), base)}</span><span class="pcFx"></span></span>`;
+  el.innerHTML = `<span class="pcL"><span class="pcB">${(o.wrap || (x => x))(withProp((window.Pix && Pix.sprite) ? Pix.sprite(c, base) : sprite(c, base, o.xm ? { xm: 1 } : null, 0)), base)}</span><span class="pcFx"></span></span>`;
   const L = el.querySelector(".pcL"), Bd = el.querySelector(".pcB"), Fx = el.querySelector(".pcFx");
-  const paint = () => { Bd.innerHTML = (o.wrap || (x => x))(withProp(sprite(c, S.face, o.xm ? { xm: 1 } : null, S.look)), S.face); };
+  const paint = () => { Bd.innerHTML = (o.wrap || (x => x))(withProp((window.Pix && Pix.sprite) ? Pix.sprite(c, S.face) : sprite(c, S.face, o.xm ? { xm: 1 } : null, S.look)), S.face); };
   S.paint = paint;
   const setFace = f => { if(S.face !== f){ S.face = f; paint(); } };
   const swap = () => {
@@ -171,7 +171,7 @@ function gift(o){
       if(v < .7){ const k = (v - .05)/.65; y = -30 - Math.sin(k*Math.PI)*170 + k*30; sx = sy = .4 + k*.6; face = "happy"; }
       else if(v < .92){ const k = (v - .7)/.22; sy = 1 - Math.sin(k*Math.PI)*.14; sx = 1 + Math.sin(k*Math.PI)*.1; face = "happy"; }
       else { const br = Math.sin(v*2*Math.PI/1.6); sx = 1 - br*.018; sy = 1 + br*.022; if(v < 1.7) face = "happy"; }
-      if(lastFace !== face){ cat.innerHTML = sprite("pc" + col, face); lastFace = face; }
+      if(lastFace !== face){ cat.innerHTML = (window.Pix && Pix.sprite) ? Pix.sprite("pc" + col, face) : sprite("pc" + col, face); lastFace = face; }
       cat.style.display = ""; cat.style.transform = `translateY(${y}px) scale(${sx},${sy})`;
     } else cat.style.display = "none";
     // 特效

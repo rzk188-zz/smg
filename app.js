@@ -5,7 +5,7 @@ const App = (function(){
   const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const cfg = window.MEOW_CONFIG || {};
   const NO_MEDIA = true;   // 公開版：不傳照片、不傳語音、沒有相簿（不用任何儲存空間）
-  const { sprite, icon, COLORS, CNAME, palOf } = Pix;
+  const { sprite: oldSprite, icon, COLORS, CNAME, palOf } = Pix;   // 舊像素貓已全面移除：sprite 改走下方新款 Pochi 貓
 
   let B = null;
   const me = { uid:null, name: store.get("mw_name")||"", cat: store.get("mw_cat")||"" };
@@ -1187,6 +1187,66 @@ const App = (function(){
     if(catId === "calico" || catId === "cow") return "greywhite";
     return "brown";
   }
+
+  // ===== 所有舊貓移除、只留新款（2026-12-20）：sprite() 全面改回傳新 Pochi 貓靜態圖 =====
+  // 包成 SVG 是為了沿用全站既有 svg 尺寸規則；內嵌 PNG 圖可在 HTML、canvas、3D 貼圖、分享卡都正常顯示。
+  // 主頁／上方／心情／貼圖等動畫畫面維持 pochiPaidCat 動畫版，不受影響。
+  const NEWCAT_ANIM = { normal:"idle", happy:"excited", wave:"dance", love:"dance", hug:"excited", surprised:"excited",
+    sleep:"sleep", curl:"sleep", loaf:"happy", cry:"groom", angry:"play",
+    work:"box", meeting:"idle", drive:"run", busy:"box", eat:"happy", bath:"play", out:"run", game:"play", charge:"sleep" };
+  const NEWCAT_FRAMES = { idle:6, excited:3, happy:10, dance:4, box:12, sleep:4, run:6, jump:12, groom:8, play:4 };
+  const NEWCAT_EYES = { idle:[38,44], excited:[50,42], dance:[50,36], happy:[32,72], run:[66,46], jump:[66,46], box:[50,52] };
+  const newCatUriCache = {}, newCatSvgCache = {};
+  function newCatColor(catId, uid){
+    if(uid && uid === me.uid) return pochiMyColor();
+    if(!uid && me.cat && catId === me.cat) return pochiMyColor();
+    const cols = ["brown","black","grey","greywhite","orange","white"];
+    const m = /^(?:bd|qn|pc|spPh)(\d+)$/.exec(catId || "");
+    if(m) return cols[(+m[1] - 1) % 6];
+    if(catId === "spGalaxy" || catId === "off") return "grey";
+    if(catId === "spSakura" || catId === "q2rainbow") return "white";
+    if(catId === "q2gold") return "orange";
+    if(catId === "q2game") return "grey";
+    return pochiColor(catId);
+  }
+  function newCatUri(color, anim){
+    const k = color + "|" + anim;
+    if(newCatUriCache[k]) return newCatUriCache[k];
+    try{
+      const probe = document.createElement("span");
+      probe.className = "pcat-" + color; probe.style.display = "none";
+      document.body.appendChild(probe);
+      const v = getComputedStyle(probe).getPropertyValue("--pc-" + anim) || "";
+      probe.remove();
+      const m = /url\(["']?(data:[^"')]+)["']?\)/.exec(v);
+      if(m) return newCatUriCache[k] = m[1];
+    }catch(e){}
+    return "";
+  }
+  function sprite(c, kind, opts){
+    opts = opts || {};
+    const face = opts.moodFace || kind || "normal";
+    const anim = NEWCAT_ANIM[face] || "idle";
+    const color = newCatColor(c, opts.uid);
+    let glasses = c === "star";
+    try{
+      const uid = opts.uid || (!opts.uid && me.cat && c === me.cat ? me.uid : null);
+      if(uid && outfitOf(uid)) glasses = true;
+    }catch(e){}
+    if(anim === "sleep" || anim === "groom" || anim === "play") glasses = false;
+    const key = color + "|" + anim + "|" + (glasses ? 1 : 0);
+    if(newCatSvgCache[key]) return newCatSvgCache[key];
+    const uri = newCatUri(color, anim);
+    if(!uri) return oldSprite(c, kind, opts);   // 素材還沒載入時的保底，避免空白
+    const frames = NEWCAT_FRAMES[anim] || 1;
+    let g = "";
+    if(glasses && NEWCAT_EYES[anim]){
+      const ex = NEWCAT_EYES[anim][0] * 64 / 100, ey = NEWCAT_EYES[anim][1] * 64 / 100;
+      g = `<g fill="none" stroke="#5a3b2e" stroke-width="1.8"><circle cx="${(ex-7).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.8"/><circle cx="${(ex+7).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.8"/><path d="M${(ex-1.2).toFixed(1)} ${ey.toFixed(1)}h2.4"/></g>`;
+    }
+    return newCatSvgCache[key] = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><image href="${uri}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>${g}</svg>`;
+  }
+  Pix.sprite = sprite;   // 遊戲內直接用 Pix.sprite 的舊貓也一起換新款
 
   // Pochi 房間布置：物品清單（x/y 為房間內百分比，w/h px）
   const POCHI_ITEMS = [
@@ -2706,7 +2766,7 @@ const App = (function(){
   const outfitOf = uid => { const o = moodSt && moodSt.outfits && moodSt.outfits[uid];
     return o && o.glasses === "round" ? { glasses:"round" } : null; };
   function pochiGlassesCls(uid){ return outfitOf(uid) ? " pochiGlasses" : ""; }
-  const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: null, outfit: null }));
+  const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: null, outfit: null, uid }));
   ctx.hatSprite = hatSprite; // 舊像素貓不再套任何服飾
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
