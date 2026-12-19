@@ -496,7 +496,7 @@ const App = (function(){
     fx: (k)=>SFX.kb(k) }, o));
 
   // ---------- header ----------
-  // 遊戲頁（主頁分頁的第 2 頁之後）點頂部雙人場景，快速回到第一頁；聊天等其他頁不動
+  // 遊戲頁點最上方：回遊戲頁第一頁頂部（不回主頁）；聊天等其他頁不動
   document.getElementById("top").addEventListener("click", e => {
     if(isFam() && others().length > 1 && e.target.closest(".famPick")) return;
     if(route === "games" && hGoFirst){ SFX.tap(); hGoFirst(); }
@@ -1146,7 +1146,7 @@ const App = (function(){
     box.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); ok = !e.target.closest("input,textarea,.noSwipe"); }, { passive:true });
     box.addEventListener("touchend", e => { if(!ok) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
       if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st < 800){ show(hPage + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); } }, { passive:true });
-    hGoFirst = () => { hPage = 0; go("nest"); };
+    hGoFirst = () => { show(off, -1); window.scrollTo({ top:0, behavior:"smooth" }); }; // 遊戲頁點最上方：回遊戲頁第一頁頂部，不回主頁
     show(hPage, 0);
   }
 
@@ -1474,10 +1474,19 @@ const App = (function(){
     }
     return null;
   }
+  let homeMeowAudio = null;
+  function homeCatMeow(){ // 主頁點貓叫聲（原捏捏喵的 sounds/meow.mp3，捏捏喵已刪除、叫聲留在主頁）
+    try{
+      if(!homeMeowAudio){ homeMeowAudio = new Audio("sounds/meow.mp3?v=1"); homeMeowAudio.preload = "auto"; }
+      const a = homeMeowAudio.cloneNode(); a.volume = .45; a.playbackRate = .92 + Math.random() * .2;
+      a.play().catch(()=>{});
+    }catch(e){}
+  }
   function pochiStartRoam(v){
     pochiStopRoam();
     const room = v.querySelector("#pochiRoom"); if(!room) return;
     const cats = [...room.querySelectorAll("[data-roam]")];
+    const lvWrap = v.querySelector(".pochiLvCatWrap"); if(lvWrap){ lvWrap.style.cursor = "pointer"; lvWrap.style.pointerEvents = "auto"; lvWrap.addEventListener("click", homeCatMeow); } // 主頁點左上大貓也喵
     if(!cats.length) return;
     const alive = () => route === "pochi" && document.body.contains(room);
     const later = (fn, ms) => { const t = setTimeout(() => { if(alive()) fn(); }, ms); pochiRoamTimers.push(t); };
@@ -1489,6 +1498,7 @@ const App = (function(){
         el.style.zIndex = 20 + Math.round(pos.y);
         el.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`; };
       const lvCat = who === "me" ? v.querySelector("#pochiLvCat") : null; // 等級區左邊的大貓，動作跟房間自己貓同步
+      el.style.cursor = "pointer"; el.style.pointerEvents = "auto"; el.addEventListener("click", () => { if(!pochiEditing) homeCatMeow(); }); // 主頁點房間貓：喵一聲（布置模式不叫，避免拖家具誤觸）
       const setAnim = (anim, dur) => { // 換動作重啟動畫，眼鏡逐格 keyframes 跟 sprite 同相位（--gdur 同步時長）
         [spr, lvCat].forEach(el => { if(!el) return; const changed = el.dataset.anim !== anim; el.dataset.anim = anim;
           if(changed){ el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; } // 眼鏡 animation-name 隨動作換、自動重啟，同相位
@@ -3491,7 +3501,7 @@ const App = (function(){
     { t:"平常怎麼用", q:[["q4","one","你通常跟誰一起用？",SV_O("couple:情侶|bestie:閨蜜|bro:兄弟|+family:家人|solo:自己一個人")],
       ["q5","many","你最常用哪些功能？（最多選 3 個）",SV_O("chat:聊天|sticker:傳貼圖|pet:養貓咪|deco:佈置房間|games:小遊戲|claw:夾娃娃|stock:貓貓股市|"+(NO_MEDIA?"":"album:相簿|")+"daily:早安晚安|notes:記事本|+money:記帳存錢|+keyboard:喵喵鍵盤"),3],
       ["q6","one","你多久來一次？",SV_O("many:每天好幾次|daily:每天一次|week:一週幾次|rare:偶爾想到才來")]] },
-    { t:"遊戲", q:[["q7","many","你最喜歡哪幾個遊戲？（最多選 3 個）",SV_O("moqi:默契大考驗|meld:想到一起|draw:你畫我猜|bingo:喵喵賓果|fishing:釣魚大賽|claw:喵喵夾娃娃機|claw3d:3D 夾娃娃機|stock:貓貓股市|match3:喵喵消消樂|tetris:喵喵方塊|catstack:疊貓貓|runner:跳跳貓|whack:打老鼠|memory:貓貓翻牌配對|defense:守護罐罐大作戰|boat:喵喵划龍舟|runaway:喵喵大逃亡|fight:貓咪格鬥|quickdraw:西部快槍手|pool:喵喵撞球|gomoku:五子棋|chess:喵喵西洋棋|banqi:喵喵暗棋|battleship:喵喵海戰|guess:終極密碼|sashimi:喵喵廚房|stars:等你的星星罐|+catlife:貓貓的一生|+nobump:喵喵別亂碰|+typing:喵喵打字|+wheel:幫我選|+squish:捏捏喵|+crispy:脆皮捏捏"),3],
+    { t:"遊戲", q:[["q7","many","你最喜歡哪幾個遊戲？（最多選 3 個）",SV_O("moqi:默契大考驗|meld:想到一起|draw:你畫我猜|bingo:喵喵賓果|fishing:釣魚大賽|claw:喵喵夾娃娃機|claw3d:3D 夾娃娃機|stock:貓貓股市|match3:喵喵消消樂|tetris:喵喵方塊|catstack:疊貓貓|runner:跳跳貓|whack:打老鼠|memory:貓貓翻牌配對|defense:守護罐罐大作戰|boat:喵喵划龍舟|runaway:喵喵大逃亡|fight:貓咪格鬥|quickdraw:西部快槍手|pool:喵喵撞球|gomoku:五子棋|chess:喵喵西洋棋|banqi:喵喵暗棋|battleship:喵喵海戰|guess:終極密碼|sashimi:喵喵廚房|stars:等你的星星罐|+catlife:貓貓的一生|+nobump:喵喵別亂碰|+typing:喵喵打字|+wheel:幫我選||+crispy:脆皮捏捏"),3],
       ["q8","one","遊戲的難度你覺得？",SV_O("easy:太簡單|ok:剛剛好|hard:有點難|toohard:太難了")]] },
     { t:"希望小窩多什麼", q:[["q9","many","你最希望小窩多出什麼？（最多選 3 個）",SV_O("duo:更多雙人遊戲|deco:更多家具和裝飾|gift:送禮物給另一半|sticker:更多貼圖|breed:更多貓咪品種|room2:第二個房間|holiday:節日活動|spend:更多可以花貓幣的地方|+quest:做任務拿限定小貓"),3],
       ["q10","many","有沒有遇到讓你不開心的地方？（可以複選）",SV_O("lag:會卡卡的|howto:看不懂怎麼玩|small:字太小|coins:貓幣太難賺|none:沒有遇到，都很好"),5]] },

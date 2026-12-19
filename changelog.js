@@ -20,7 +20,6 @@ window.CHANGELOG = [
 { id:"elevator1216", img:"news/news-elevator1216.svg", date:"2026/12/16", icon:"star", title:"🛗 新遊戲：喵喵最後電梯", items:["50 樓降到 1 樓，救出 15 人","臉一變形，立刻按 CLOSE！","每救 1 人得 2 貓幣"] },
 { id:"chalk1216", img:"news/news-chalk1216.svg", date:"2026/12/16", icon:"star", title:"🖍️ 新遊戲：喵喵粉筆躲避", items:["左右傾身・上滑趴桌，躲開老師丟來的粉筆！","躲越多，老師越多，每躲 5 支得 1 個貓幣"] },
 { id:"fruit1216", img:"news/news-fruit1216.svg", date:"2026/12/16", icon:"star", title:"🍉 新遊戲：喵喵切水果", items:["滑動切開拋上來的水果","連切加分・星星果 +5","小心炸彈，切爛也超爽！"] },
-{ id:"card1215", img:"news/news-card1215.svg", date:"2026/12/15", icon:"star", title:"🃏 新遊戲：喵喵抽卡開抽啦", items:["73 種貓咪卡、一般卡＋閃卡共 146 張圖鑑，每天免費抽一張！","閃卡全息膜閃閃發亮，SSR 80 抽保底，抽到還能傳到聊天室曬卡 ✨","收藏小窩共用，單人／雙人都能一起集圖鑑"] },
 { id:"crispy1215", img:"news/news-crispy1215.svg", date:"2026/12/15", icon:"star", title:"🍣 脆皮捏捏新增壽司區與包裝區", items:["來捏壽司、草莓牛乳棒和雪人吧！"] },
 { id:"font1215", img:"news/news-font1215.svg", date:"2026/12/15", icon:"star", title:"✨ 新字體：大波浪圓體", items:["設定→字體新增大波浪圓體，圓潤活潑，選了全站套用！"] },
 { id:"store1214", img:"news/news-store1214.svg", date:"2026/12/14", icon:"star", title:"🏪 新遊戲：喵喵便利商店開張啦", items:["從空店面布置、訂貨上架招呼客人，慢慢把小店經營成熱鬧的街角便利商店"] },
