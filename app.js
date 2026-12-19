@@ -7118,9 +7118,11 @@ const App = (function(){
         stepTag.textContent = n===1 ? "第 1 步：建立你的貓" : (prefCode ? "第 2 步：加入小窩" : "第 2 步：選單人／情侶／多人");
         // 第二步還原各區塊原本的顯示狀態（邀請碼／信箱框原本收起，點按鈕才展開，不要一進第二步就全攤開）
         step2Els.forEach(el=>el.classList.toggle("hidden", n===1 ? true : !!origHidden.get(el)));
+        // 創建小窩介面不用再放「用信箱登入找回／用 Google 登入找回」（登入在第 1 步，點了先綁定再轉來這裡）
+        ["bMailIn","bGoogleIn","mailBox"].forEach(id=>{ const el=$(id); if(el) el.classList.add("hidden"); });
         nextBtn.classList.toggle("hidden", n!==1);
         if(knownBox) knownBox.classList.toggle("hidden", n!==1);
-        loginBox.classList.toggle("hidden", n!==1 || !!(opts && opts.boundLogin));   // 已用信箱／Google 登入就不要再顯示登入按鈕
+        loginBox.classList.toggle("hidden", n!==1);   // 維持原本第 1 步介面（含信箱／Google 登入），點登入綁定後才轉創建介面
         backBtn.classList.toggle("hidden", n!==2);
         if(n===2){ const bc=$("bCreate"); if(bc) bc.scrollIntoView({block:"center",behavior:"smooth"}); }
       };
@@ -7136,9 +7138,9 @@ const App = (function(){
         const cb=document.createElement("button"); cb.className="btn sub"; cb.style.width="100%"; cb.textContent="建立新小窩";
         cb.addEventListener("click", ()=>{ SFX.tap(); [...form.children].forEach(el=>el.classList.remove("hidden")); knownBox.classList.add("hidden"); const n=$("nm").value.trim(); if(n){ save(n); profSave({ name:n, cat:pochiColor(pick) }); } setStep(2); });   // 已綁定登入：直接進創建小窩介面
         knownBox.appendChild(cb);
-      } else if(opts && opts.boundLogin && !prefCode){
-        // 信箱／Google 已登入（新帳號先綁定好了）但還沒小窩：直接前進到創建小窩介面（第 2 步建立），
-        // 不要停在第 1 步選貓再叫人按下一步、也不要再顯示登入按鈕（2026-12-20 使用者指定）。
+      } else if(opts && opts.boundLogin && opts.goCreate && !prefCode){
+        // 玩家剛點信箱／Google 登入（先綁定好了）且還沒小窩：轉移到創建小窩介面。
+        // 平常開網站維持原本第 1 步介面，不要直接落在創建介面（2026-12-20 使用者指定）。
         const n=$("nm").value.trim(); if(n){ save(n); profSave({ name:n, cat:pochiColor(pick) }); }
         setStep(2);
       }
@@ -7399,7 +7401,7 @@ const App = (function(){
         // Google 已登入但帳號不在小窩：這支手機記得的小窩顯示卡片，點了用這個綁定帳號接回；
         // 沒記得的小窩才顯示建立流程。不要再丟找回頁擋建立，也不要在登出狀態顯示卡片。
         store.set("mw_logged_out", "");
-        onboarding("", knownNests().length ? "" : "這個帳號還沒加入過小窩，可以建立新的，或用邀請碼加入原本的喔。", false, { boundLogin: true });
+        onboarding("", "", false, { boundLogin: true, goCreate: !!(gLogin || eLogin) });   // 剛點登入才轉創建介面；有卡片先顯示未綁定卡片
         return;
       }
       if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
