@@ -207,6 +207,10 @@
           });
         return lsCfgP0;
       }
+      // v1148 修：sword_swing_heavy 已改回 CC0，但舊 Cache API 仍存 Splice 版，
+      // 且使用者裝置可能還跑舊 iframe；啟動主動刪 heavy 快取（v2/v3 都清）。
+      if('caches' in window){['ls-splice-audio-v2','ls-splice-audio-v3'].forEach(function(cn){
+        caches.open(cn).then(function(c){ return c.delete('/__splice_audio__/sword_swing_heavy.mp3'); }).catch(function(){});});}
       var spliceUrlsP=null;
       function spliceUrls(){
         if(!spliceUrlsP){
@@ -227,7 +231,7 @@
       }
       function spliceBlob(id){
         var key='/__splice_audio__/'+id+'.mp3';
-        var fromCache=('caches' in window)?caches.open('ls-splice-audio-v2')
+        var fromCache=('caches' in window)?caches.open('ls-splice-audio-v3')
           .then(function(c){ return c.match(key); })
           .then(function(r){ return r?r.blob():null; })
           .catch(function(){ return null; }):Promise.resolve(null);
@@ -238,7 +242,7 @@
             return origFetch(u).then(function(r){
               if(!r.ok)throw new Error('splice dl '+r.status); return r.blob(); });
           }).then(function(blob){
-            if('caches' in window)caches.open('ls-splice-audio-v2')
+            if('caches' in window)caches.open('ls-splice-audio-v3')
               .then(function(c){ return c.put(key,new Response(blob.slice(),{headers:{'Content-Type':'audio/mpeg'}})); })
               .catch(function(){});
             return blob;
