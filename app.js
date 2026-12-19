@@ -1185,12 +1185,9 @@ const App = (function(){
     ["miniplants","小盆栽","pochiDecMiniPlants",1,28,34,58],["plant","盆栽","pochiDecPlant",23,42,40,96],
     ["scratch","貓抓柱","pochiDecScratchPost",43,29,48,83],["roundscratch","圓形跳台","pochiDecRoundScratch",68,40,52,87],
     ["table","小桌子","pochiDecTable",82,55,58,58],["extrabed","貓床","pochiDecExtraBed",64,64,110,82],
-    ["foodbag","飼料袋","pochiDecFoodBag",13,85,30,57],["cans","罐罐","pochiDecCans",20,91,74,34],
+    ["foodbag","飼料袋","pochiDecFoodBag",13,85,30,57],
     ["bowl2","食碗2","pochiDecBowl2",34,90,44,38],["toyfish","玩具魚","pochiDecToyFish",56,72,44,35],
-    ["dice","骰子","pochiDecDice",27,72,46,44],["home","貓屋","pochiHomeSpr",3,15,104,104],
-    ["play","貓跳台","pochiPlaySpr",63,16,150,150],["carrier","外出籠","pochiCarrierSpr",74,75,92,92],
-    ["bowl","食碗","pochiBowlSpr",4,88,44,44],["fish","小魚","pochiFishSpr",18,92,48,24],
-    ["mouse","老鼠玩具","pochiMouseSpr",61,86,52,52],["ball","毛線球","pochiBallSpr",85,68,32,32]
+    ["dice","骰子","pochiDecDice",27,72,46,44],["ball","毛線球","pochiBallSpr",85,68,32,32]
   ];
   let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   // 一開始房間只放兩個貓床（左邊對方的床固定、右邊自己的貓床可布置），其他全部清空，玩家自己加。
@@ -1241,6 +1238,29 @@ const App = (function(){
     }).catch(() => null);
     if(r) pochiRoomSt = r;
     return r;
+  }
+  const POCHI_REMOVED = ["home","play","carrier","cans","fish","mouse","bowl"];
+  let pochiCleaning = false;
+  async function pochiCleanRemoved(st){ // 已移除的 7 件物品從存檔清掉（含已放的）
+    if(!st || !st.items || pochiCleaning || !POCHI_REMOVED.some(id => id in st.items)) return;
+    pochiCleaning = true;
+    const r = await update("pochiroom", cur => { if(cur && cur.items) POCHI_REMOVED.forEach(id => delete cur.items[id]); return cur; }).catch(() => null);
+    pochiCleaning = false; if(r) pochiRoomSt = r;
+  }
+  // 房間外觀：15 間付費房間可選＋色調自訂（色相/飽和/亮度），存共用存檔 room
+  function pochiRoomCfg(){
+    const r = (pochiRoomSt && pochiRoomSt.room) || {};
+    return { id: Math.max(1, Math.min(15, +r.id || 15)),
+      hue: Math.max(0, Math.min(360, +r.hue || 0)),
+      sat: Math.max(50, Math.min(160, +r.sat || 100)),
+      bri: Math.max(75, Math.min(125, +r.bri || 100)) };
+  }
+  async function pochiSaveRoom(patch){
+    const r = await update("pochiroom", st => {
+      st = (st && st.v >= 2 && st.items) ? st : pochiDefaultState();
+      st.room = Object.assign({}, st.room || {}, patch); return st;
+    }).catch(() => null);
+    if(r) pochiRoomSt = r; return r;
   }
   // ---- 在線貓自由活動：走動／跑／跳／玩／舔毛／待機隨機行為，尋路避開家具 ----
   // 位置用「腳底中心」的房間百分比座標，跨重繪保留；離線的貓不在這裡跑，睡在自己床上。
@@ -1364,7 +1384,7 @@ const App = (function(){
     const PCOLORS = [["brown","棕"],["black","黑"],["grey","灰"],["greywhite","灰白"],["orange","橘"],["white","白"]];
     const savedColor = store.get("pochi_color");
     const myColor = PCOLORS.some(c => c[0] === savedColor) ? savedColor : pochiColor(me.cat);
-    const beds = pochiBeds(); // 家人模式：全部成員的床＋貓；在線活動、離線睡自己床
+    const beds = pochiBeds(), roomCfg = pochiRoomCfg(); // 家人模式：全部成員的床＋貓；在線活動、離線睡自己床
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
         <span class="pochiAva pcat-${myColor}"><span class="pochiAvaSpr"></span></span>
@@ -1373,7 +1393,7 @@ const App = (function(){
         <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
       <div class="pochiRoom${pochiEditing ? " editing" : ""}${beds.length > 2 ? " many" : ""}" id="pochiRoom">
-        <div class="pochiRoomBg"></div>
+        <div class="pochiRoomBg room${roomCfg.id}" style="filter:hue-rotate(${roomCfg.hue}deg) saturate(${roomCfg.sat}%) brightness(${roomCfg.bri}%)"></div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)}"></div>`).join("")}
         ${beds.map(b => `<div class="pochiBedSpr${beds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg"></div>${!b.online ? `<span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || (pochiCatPos[b.uid] = { x:15 + Math.random() * 70, y:78 + Math.random() * 18 });
@@ -1384,6 +1404,11 @@ const App = (function(){
       ${pochiEditing ? `<div class="pochiDecorPanel">
         <div class="pochiDecorHead"><b>布置模式</b><span>拖曳放位置（離線家人的床也能拖），點清單加入／移除，存檔小窩共用</span>
           <button id="pochiReset">重設</button></div>
+        <div class="pochiRoomPick"><b>房間顏色</b><div class="pochiRoomGrid">${Array.from({length:15},(_,i)=>i+1).map(n=>`<button class="pochiRoomThumb room${n}${roomCfg.id===n?" sel":""}" data-proom="${n}" title="房間 ${n}"><span>${n}</span></button>`).join("")}</div>
+          <label>色相 <input type="range" id="pochiHue" min="0" max="360" value="${roomCfg.hue}"></label>
+          <label>飽和 <input type="range" id="pochiSat" min="50" max="160" value="${roomCfg.sat}"></label>
+          <label>亮度 <input type="range" id="pochiBri" min="75" max="125" value="${roomCfg.bri}"></label>
+          <button id="pochiRoomReset">色調重設</button></div>
         ${beds.length ? `<div class="pochiBedList"><b>家人的床</b>${beds.map(b => `<button class="pochiBedBtn${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbedsel="${b.uid}">🛏 ${esc(b.name)}的床${b.online ? "" : "（離線睡覺中）"}</button>`).join("")}<small>點了選取，再到房間裡拖曳移動</small></div>` : ""}
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
         ${pochiSel ? `<div class="pochiDecorSel">已選：<b>${pochiSel.startsWith("bed:") ? esc((beds.find(b => "bed:" + b.uid === pochiSel) || {}).name || "") + "的床（拖曳移動）" : (POCHI_ITEMS.find(x => x[0] === pochiSel) || [])[1] || ""}</b>
@@ -1409,8 +1434,8 @@ const App = (function(){
     v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
     // ---- 布置模式 ----
     if(!pochiSubbed){ pochiSubbed = true;
-      onState("pochiroom", st => { pochiRoomSt = st; pochiMigrate(st); if(route === "pochi" && !pochiDragging) viewPochi(v); });
-      getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; pochiMigrate(r.state); if(route === "pochi") viewPochi(v); } }).catch(() => {});
+      onState("pochiroom", st => { pochiRoomSt = st; pochiMigrate(st); pochiCleanRemoved(st); if(route === "pochi" && !pochiDragging) viewPochi(v); });
+      getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; pochiMigrate(r.state); pochiCleanRemoved(r.state); if(route === "pochi") viewPochi(v); } }).catch(() => {});
     }
     const eb = $("pochiEditBtn");
     if(eb) eb.addEventListener("click", () => { SFX.tap(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
@@ -1439,6 +1464,14 @@ const App = (function(){
           el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
         });
       });
+      v.querySelectorAll("[data-proom]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ id:+b.dataset.proom }); if(route === "pochi") viewPochi(v); }));
+      const bgEl = room.querySelector(".pochiRoomBg");
+      [["pochiHue","hue"],["pochiSat","sat"],["pochiBri","bri"]].forEach(([id,key]) => { const inp = $(id); if(!inp) return;
+        inp.addEventListener("input", () => { const c = pochiRoomCfg(); c[key] = +inp.value;
+          if(bgEl) bgEl.style.filter = `hue-rotate(${c.hue}deg) saturate(${c.sat}%) brightness(${c.bri}%)`; });
+        inp.addEventListener("change", async () => { await pochiSaveRoom({ [key]: +inp.value }); }); });
+      const rr = $("pochiRoomReset");
+      if(rr) rr.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ hue:0, sat:100, bri:100 }); if(route === "pochi") viewPochi(v); });
       v.querySelectorAll("[data-pbedsel]").forEach(b => b.addEventListener("click", () => { SFX.tap(); pochiSel = "bed:" + b.dataset.pbedsel; viewPochi(v); }));
       v.querySelectorAll("[data-pcat]").forEach(b => b.addEventListener("click", async () => {
         const id = b.dataset.pcat, cur = pochiLayout().find(x => x.id === id);
