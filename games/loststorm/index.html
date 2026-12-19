@@ -2016,7 +2016,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // window90/dropShare.16（持續 GPU 跟不上才降）、升回要等 30 秒且
   // 幾乎沒掉幀、階梯變緩；貼圖縮小 CK 原本 high 品質同步 drawImage，
   // 4096→1024 每張在主執行緒卡數十 ms，新怪/新模型出現就頓，改 low。
-  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.35,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.03,raiseAfter:600,raiseMost:7200,backoff:2,undoneWithin:600,settle:30,floorRatio:.9,steps:[1,.95,.9]}')
+  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.35,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.03,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:30,floorRatio:.9,steps:[1,.95,.9]}')
   .split('a.imageSmoothingQuality=`high`,a.drawImage(n,0,0,r.width,r.height)').join('a.imageSmoothingQuality=`low`,a.drawImage(n,0,0,r.width,r.height)')
   // 記憶體再降（2026-12-18 使用者實測仍吃 6000MB）：桌機改半尺寸
   // 地表貼圖＋模型/地表貼圖上限 1024（原圖解碼後縮小並關閉）、關
@@ -2070,7 +2070,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   //   render 後立刻還原 autoUpdate=!0，大廳 stage render 照常更新，
   //   不重演 v1125 大廳蓋黑）；影子 30Hz 更新肉眼無感，陰影 draw 減半。
   .split("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),P===null?r.render(s,A):P.render()")
-    .join("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),window.__lsRenderer=r,window.__lsScene=s,window.__lsComposer=P,r.shadowMap.autoUpdate=!1,r.shadowMap.needsUpdate=(window.__lsShadowTick=(window.__lsShadowTick||0)+1)%3===1,P===null?r.render(s,A):P.render(),r.shadowMap.autoUpdate=!0")
+    .join("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),window.__lsRenderer=r,window.__lsScene=s,window.__lsComposer=P,r.shadowMap.autoUpdate=!1,r.shadowMap.needsUpdate=(window.__lsShadowTick=(window.__lsShadowTick||0)+1)%2===1,P===null?r.render(s,A):(ue&&(P.readBuffer=ue,P.writeBuffer===ue&&(P.writeBuffer=P.renderTarget1)),P.render()),r.shadowMap.autoUpdate=!0")
   // b 霧：桌機 cells 96→64（9216→4096 格，EGt 模擬＋每幀貼圖上傳
   //   減 56%）、層 5→3（全螢幕透明平面 fill 減 40%）、octaves 3→2、
   //   motes 260→180；springStep 1/90→1/60（60fps 子步 2→1）。
@@ -2086,6 +2086,14 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // grade/haze/output 本來就同一 pass，保留色調與霧感。
   // 解析度下限 .9 不再降（上方 steps [1,.95,.9]），效能全從
   // pass/霧/雨/粒子/燈/陰影/LOD 省。陰影 512＋每 3 幀更新。
+  // 閃爍修復 v1162（2026-12-19 使用者實機畫面閃爍）：copy pass 省掉後
+  // readBuffer 只在建置時設成場景 RT，但 grade pass needsSwap 仍為真、
+  // 每幀 swapBuffers；桌機 bloom 關閉時 pass 數為偶數奇偶交替，隔幀
+  // grade 讀到上一幀舊圖（新舊交替＝閃爍＋抖動感）。修法在上方主迴圈
+  // patch：每幀 P.render() 前把 readBuffer 重置回場景 RT（ue），
+  // writeBuffer 若等於 ue 換回 composer 自有 RT，避免同 buffer 讀寫。
+  // 陰影每 3 幀（約 20Hz）影子跳動也像閃爍，改每 2 幀（512 圖便宜）。
+  // 自適應解析度升回 600→1800 幀，避免清晰度 pumping 閃爍。
   .split("o.render=(n,r,o,c,l)=>{n.setRenderTarget(i),n.render(e,t),s(n,r,i,c,l),i.depthTexture!==null&&a.draw(n,e,t,r,i.depthTexture)}")
     .join("o.render=(n,r,o,c,l)=>{n.setRenderTarget(i),n.render(e,t),i.depthTexture!==null&&a.draw(n,e,t,i,i.depthTexture)}")
   .split("n=eDt(s,A,e,pe);if(ue=n.target,t.addPass(n.pass),pe)")
