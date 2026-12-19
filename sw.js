@@ -1,5 +1,5 @@
-// 喵喵小窩 service worker：負責跳通知、點通知打開 App
-const CACHE = "meow-pub-v1283";
+// 貓窩 service worker：負責跳通知、點通知打開 App
+const CACHE = "meow-pub-v1284";
 const SHELL = ["./", "index.html"]; // 其他檔案用到時才存（帶版本號，存在 ASSET 裡，更新時沒改到的不用重新下載）
 const ASSET = "meow-pub-assets";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
@@ -32,7 +32,7 @@ try {
 }
 self.addEventListener("push", e => {
  let d = {};
- try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "喵喵小窩", body: e.data ? e.data.text() : "" }; }
+ try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "貓窩", body: e.data ? e.data.text() : "" }; }
  e.waitUntil((async () => {
  await diag(o => ({ recv: Date.now(), shown: 0, err: "", n: (o.n || 0) + 1 }));
  // always show it: iPhone/Chrome may cancel the subscription if a push shows nothing.
@@ -43,7 +43,7 @@ self.addEventListener("push", e => {
  const ICON = { text:1, sticker:1, image:1, voice:1, letter:1, poke:1, game:1, status:1, greet:1, album:1, truce:1, makeup:1 };
  const DECO = { memo:"⏰", text:"💬", sticker:"🐾", image:"📷", voice:"🎤", letter:"💌", poke:"👉", status:"📋", greet:/🌙/.test(body)?"🌙":"☀️", album:"📷", truce:"🏳️",
  makeup:"🤝", pin:"📌", game:"" };
- let title = d.title || "喵喵小窩";
+ let title = d.title || "貓窩";
  if (kind !== "game") { const who = title.replace(/\s*🐾$/, ""); title = `${who} ${love ? "💗" : (DECO[kind] || "🐾")}`; }
  const VIB = { poke:[90,60,90,60,160], voice:[120,60,120], letter:[60,40,60,40,200] };
  try { await self.registration.showNotification(title, {

@@ -1,6 +1,6 @@
 {
-  "name": "喵喵小窩",
-  "short_name": "喵喵小窩",
+  "name": "貓窩",
+  "short_name": "貓窩",
   "description": "我們兩個的小遊戲合輯和聊天室",
   "start_url": "./#home",
   "scope": "./",

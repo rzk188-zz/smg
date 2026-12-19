@@ -484,7 +484,7 @@ App.registerGame({
       o.textAlign = "right"; o.font = `${Math.round(15*k)}px "Cubic11", sans-serif`; o.fillStyle = "#b0607a";
       o.fillText(`${ctx.nameOf(s.drawer)} 畫的`, out.width - pad, head/2);
       const d = new Date(), ds = `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
-      o.textAlign = "center"; o.fillStyle = "#8f7365"; o.fillText(`喵喵小窩・${ds}`, out.width/2, head + c0.height + foot/2 + pad/3);
+      o.textAlign = "center"; o.fillStyle = "#8f7365"; o.fillText(`貓窩・${ds}`, out.width/2, head + c0.height + foot/2 + pad/3);
       const name = `你畫我猜_${(s.word||"圖").replace(/[\\/:*?"<>|]/g,"")}_${d.getMonth()+1}${String(d.getDate()).padStart(2,"0")}.png`;
       out.toBlob(async blob => {
         if(!blob){ ctx.toast("存不下來，再試一次"); return; }

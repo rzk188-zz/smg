@@ -670,7 +670,7 @@ App.registerGame({
       if(a.tal.length){ o.fillStyle = "#9a6a1a"; o.font = F(18); o.fillText("天賦：" + a.tal.join("、"), Wd / 2, y); y += 40; }
       if(a.hi.length){ o.fillStyle = O; o.font = F(20); o.fillText("喵生大事記", Wd / 2, y); y += 34; o.textAlign = "left"; o.font = F(17);
         a.hi.forEach(h => { o.fillStyle = "#ff6f91"; o.fillText(`${h.a} 歲`, P + 30, y); o.fillStyle = O; o.fillText(h.t, P + 110, y); y += 34; }); }
-      const d = new Date(); o.textAlign = "center"; o.fillStyle = "#b8a894"; o.font = F(16); o.fillText(`喵喵小窩・貓貓的一生・${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`, Wd / 2, Hh - 40);
+      const d = new Date(); o.textAlign = "center"; o.fillStyle = "#b8a894"; o.font = F(16); o.fillText(`貓窩・貓貓的一生・${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`, Wd / 2, Hh - 40);
       cv.toBlob(blob => { if(!blob){ ctx.toast("存不下來，再試一次"); return; }
         const url = URL.createObjectURL(blob), l = document.createElement("a"); l.href = url; l.download = `貓貓的一生_${a.n.replace(/[\\/:*?"<>|]/g, "")}.png`;
         document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); ctx.toast("存好了！在手機的「下載」資料夾裡", 3500); }, "image/png");

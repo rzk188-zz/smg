@@ -1,4 +1,4 @@
-// 喵喵小窩 — app shell
+// 貓窩 — app shell
 const App = (function(){
   const $ = id => document.getElementById(id);
   const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}} };
@@ -1924,7 +1924,7 @@ const App = (function(){
   function viewHome(v, force, section){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
-    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `<div class="title">貓<b>窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
@@ -3159,13 +3159,13 @@ const App = (function(){
     draw(); getState("xmastree").then(r => { st = r ? r.state : null; draw(); }).catch(() => draw());
   }
   // ---- 換手機 ----
-  function moveText(){ return `喵喵小窩・換手機用（不要給別人看）\n網址：${location.origin}${location.pathname}\n邀請碼：${B.code||""}\n暱稱：${me.name||""}`; }
+  function moveText(){ return `貓窩・換手機用（不要給別人看）\n網址：${location.origin}${location.pathname}\n邀請碼：${B.code||""}\n暱稱：${me.name||""}`; }
   function moveCard(){
     return `<div class="mvCard"><div><span>邀請碼</span><b>${esc(B.code||"")}</b></div><div><span>暱稱</span><b>${esc(me.name||"")}</b></div></div>
-      <ol class="mvSteps"><li>在新手機打開喵喵小窩</li><li>按「我有邀請碼／換手機」</li><li>輸入<b>邀請碼</b>，暱稱填得<b>一模一樣</b></li></ol>`;
+      <ol class="mvSteps"><li>在新手機打開貓窩</li><li>按「我有邀請碼／換手機」</li><li>輸入<b>邀請碼</b>，暱稱填得<b>一模一樣</b></li></ol>`;
   }
   function appBox(){
-    return standalone ? "" : `<div class="box set"><h2>下載 App</h2>${0 ? "" : `<div class="k">下載後喵喵小窩會出現在手機桌面，打開就像一般的 App，也才收得到通知。</div>${installBtn("bInstS")}`}</div>`;
+    return standalone ? "" : `<div class="box set"><h2>下載 App</h2>${0 ? "" : `<div class="k">下載後貓窩會出現在手機桌面，打開就像一般的 App，也才收得到通知。</div>${installBtn("bInstS")}`}</div>`;
   }
   function moveBox(){
     return `<div class="box set"><h2>換手機</h2>${moveCard()}
@@ -3281,7 +3281,7 @@ const App = (function(){
   // 舊裝置：產生數字、等人輸入、問要不要允許
   function linkShow(){
     SFX.tap();
-    const o = modal(`<h3>連結另一台裝置</h3><div class="k lkTip">在另一台裝置（例如電腦）打開喵喵小窩，按<b>「用已登入的裝置連結」</b>，輸入下面的數字。</div>
+    const o = modal(`<h3>連結另一台裝置</h3><div class="k lkTip">在另一台裝置（例如電腦）打開貓窩，按<b>「用已登入的裝置連結」</b>，輸入下面的數字。</div>
       <div class="lkBody" id="lkB"><div class="lkWait">${sprite(me.cat || "orange", "loaf")}<div>產生中…</div></div></div>
       <button class="btn sub" id="lkX" style="width:100%;margin-top:10px">取消</button>`, "lkModal");
     const body = o.querySelector("#lkB"); let code = null, exp = 0, done = false, pollT = 0, tickT = 0, asked = false;
@@ -3687,7 +3687,7 @@ const App = (function(){
   // 選項前面有「+」的是後來加的（12/9），要等資料庫跑了 update_106（survey_me 回傳 v >= 2）才顯示，不然送出會被伺服器擋掉
   const SV_O = (s) => s.split("|").map(x=>{ const nw = x[0] === "+", [v, l] = (nw ? x.slice(1) : x).split(":"); return [v, l, nw]; });
   const SV_PAGES = [
-    { t:"整體感覺", q:[["r1","star","整體來說，你喜歡喵喵小窩嗎？"],["r2","star","畫面好不好看、可不可愛？"],["r3","star","用起來順不順、會不會卡卡的？"]] },
+    { t:"整體感覺", q:[["r1","star","整體來說，你喜歡貓窩嗎？"],["r2","star","畫面好不好看、可不可愛？"],["r3","star","用起來順不順、會不會卡卡的？"]] },
     { t:"平常怎麼用", q:[["q4","one","你通常跟誰一起用？",SV_O("couple:情侶|bestie:閨蜜|bro:兄弟|+family:家人|solo:自己一個人")],
       ["q5","many","你最常用哪些功能？（最多選 3 個）",SV_O("chat:聊天|sticker:傳貼圖|pet:養貓咪|deco:佈置房間|games:小遊戲|claw:夾娃娃|stock:貓貓股市|"+(NO_MEDIA?"":"album:相簿|")+"daily:早安晚安|notes:記事本|+money:記帳存錢|+keyboard:喵喵鍵盤"),3],
       ["q6","one","你多久來一次？",SV_O("many:每天好幾次|daily:每天一次|week:一週幾次|rare:偶爾想到才來")]] },
@@ -3703,7 +3703,7 @@ const App = (function(){
   function svIntro(){
     const o = modal(`<div class="svTop">${sprite("star","wave")}</div>
       <h3>嗨嗨～打擾一下下！</h3>
-      <p class="svP">喵喵小窩開張一段時間了，謝謝你一直來陪貓咪玩 💕<br>想聽聽你的想法，讓小窩變得更好。<br>只要點一點，大約 1～2 分鐘就好～</p>
+      <p class="svP">貓窩開張一段時間了，謝謝你一直來陪貓咪玩 💕<br>想聽聽你的想法，讓小窩變得更好。<br>只要點一點，大約 1～2 分鐘就好～</p>
       <div class="svGift">${sprite("star","happy")}<div><b>填完送你一隻「博士貓」</b><small>戴著黑框眼鏡、博學多聞的限定小貓，只有填問卷才拿得到喔！</small></div></div>
       <button class="btn" id="svGo" style="width:100%">好呀，幫忙填一下</button><button class="btn sub" id="svLater" style="width:100%;margin-top:8px">下次再說</button>
       <div class="k svK">想填的時候，可以到「設定」最上面找到問卷</div>`, "svModal");
@@ -4369,8 +4369,8 @@ const App = (function(){
   async function ptShare(){
     const R = PT.room; if(!R) return; const g = ptGame(R.game);
     const url = location.origin + location.pathname + "?room=" + encodeURIComponent(R.code);
-    const text = `來喵喵小窩跟我一起玩「${g ? g.name : "遊戲"}」🎲 房間碼：${R.code}\n${url}`;
-    try{ if(navigator.share){ await navigator.share({ title:"喵喵小窩", text, url }); return; } }catch(e){ if(e && e.name === "AbortError") return; }
+    const text = `來貓窩跟我一起玩「${g ? g.name : "遊戲"}」🎲 房間碼：${R.code}\n${url}`;
+    try{ if(navigator.share){ await navigator.share({ title:"貓窩", text, url }); return; } }catch(e){ if(e && e.name === "AbortError") return; }
     try{ await navigator.clipboard.writeText(text); toast("房間連結已複製，貼給朋友吧！"); }catch(e){ toast("房間碼：" + esc(R.code), 6000); }
   }
   async function ptCreate(game){
@@ -4550,7 +4550,7 @@ const App = (function(){
       store.set("mw_sp_seen", key);
       const o = modal(`<div style="text-align:center"><div style="font-size:44px">🎁</div>
         <h3 style="margin:6px 0">贊助回饋已發放！</h3>
-        <div class="k">謝謝你支持喵喵小窩 💖 負責人已經把回饋發到你的小窩了：</div>
+        <div class="k">謝謝你支持貓窩 💖 負責人已經把回饋發到你的小窩了：</div>
         ${show.map(t => { const x = spTierInfo(t); return `<div class="k" style="margin-top:8px"><b>${x.icon} ${x.name}</b><br>${x.desc}</div>`; }).join("")}
         <div class="k" style="margin-top:10px">支持者徽章可以在「設定 → 我的徽章」選用。</div>
         <button class="btn" id="spNotifyGo" style="width:100%;margin-top:12px">去看看 ✨</button>
@@ -4601,7 +4601,7 @@ const App = (function(){
       const amt = sel === 0 ? (parseInt(custom, 10) || 0) : cur.amt;
       box.innerHTML = `<div class="spBox">
         <button class="spX" aria-label="關閉">×</button>
-        <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助喵喵小窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
+        <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助貓窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
         <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性徽章與外觀為主，不影響排行榜公平。</div>
         ${SPON.tiers.includes(1) ? `<div class="spMine">你已經擁有「${spTierInfo(1).name}」的回饋了，謝謝你 💖</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
@@ -4854,7 +4854,7 @@ const App = (function(){
     const fresh = all ? log : log.filter(n=>!seen.has(n.id));
     if(!fresh.length) return;
     const shown = all ? fresh : fresh.slice(0, 3), more = fresh.length - shown.length;
-    const o = modal(`<div class="nwTop">${sprite(me.cat||"orange","wave")}<div><h3>${all ? "📢 更新紀錄" : "🆕 喵喵小窩更新了！"}</h3><div class="k" style="margin:0">${all ? "最新的在最上面" : "這次多了這些新東西～"}</div></div></div>
+    const o = modal(`<div class="nwTop">${sprite(me.cat||"orange","wave")}<div><h3>${all ? "📢 更新紀錄" : "🆕 貓窩更新了！"}</h3><div class="k" style="margin:0">${all ? "最新的在最上面" : "這次多了這些新東西～"}</div></div></div>
       <div class="nwList">${shown.map(newsHtml).join("")}</div>
       ${more>0 ? `<button class="btn sub" id="nwAll" style="width:100%;margin-bottom:8px">還有 ${more} 則，看全部</button>` : ""}
       <button class="btn" id="nwOk" style="width:100%">${all ? "關閉" : "知道了 💗"}</button>`, "newsModal");
@@ -5826,7 +5826,7 @@ const App = (function(){
     // 響鈴時就把連線資料一起帶過去，對方按接聽可以直接回覆，少來回兩趟
     const ring = () => CALL && csend("ring", { video, name: me.name, cat: me.cat, sdp: CALL.offer || undefined });
     ring(); CALL.ringBc = setInterval(ring, 2500);
-    if(!isOnline(p.user_id)) postCallLog(`📞 ${me.name} 打${video ? "視訊" : "語音"}電話給你，快打開喵喵小窩接聽！`);
+    if(!isOnline(p.user_id)) postCallLog(`📞 ${me.name} 打${video ? "視訊" : "語音"}電話給你，快打開貓窩接聽！`);
     CALL.timeout = setTimeout(()=>{ if(CALL && CALL.phase==="ringing"){ csend("cancel"); endCall("對方沒有接聽", "missed"); } }, 45000);
   }
   async function makePc(hold){
@@ -6455,7 +6455,7 @@ const App = (function(){
   });
   function lockBox(){
     const on = Lock.on(), a = Lock.after();
-    return `<div class="box set"><h2>密碼鎖</h2><div class="k">打開喵喵小窩要先輸入 4 位數密碼，別人拿到你的手機也看不到聊天。只會鎖你自己這支手機。</div>
+    return `<div class="box set"><h2>密碼鎖</h2><div class="k">打開貓窩要先輸入 4 位數密碼，別人拿到你的手機也看不到聊天。只會鎖你自己這支手機。</div>
       ${on ? `<div class="kbOpt"><span>離開多久要重新輸入</span><div class="seg" id="lkAfter">${[[30,"30秒"],[60,"1分鐘"],[300,"5分鐘"],[-1,"只有打開時"]].map(([v,n])=>`<button data-v="${v}" class="${a===v?"on":""}">${n}</button>`).join("")}</div></div>
         <div class="row" style="justify-content:flex-start"><button class="btn sub" id="lkChange">🔑 改密碼</button><button class="btn sub" id="lkOff">🔓 關閉密碼鎖</button></div>`
       : `<button class="btn mint" id="lkOn">🔒 設定密碼</button>`}
@@ -6478,7 +6478,7 @@ const App = (function(){
       <h3 class="wcH" id="wcH" ${roomWing==="devil"?"hidden":""}>Lv40 熾天使翅膀・選顏色</h3><div class="wcPick g3" id="wcPick" ${roomWing==="devil"?"hidden":""}>${Object.keys(S40C).map(k=>`<button data-wc="${k}" class="${roomWc===k?"on":""}"><span class="wcPrev">${s40Html(40, "", true, k)}</span><b>${S40C[k].n}</b></button>`).join("")}</div>
       <div class="k">${(() => { const hh = stateCache.moqi && stateCache.moqi.state ? stateCache.moqi.state.hearts || 0 : 0; return lvOf(hh) >= 40 ? "你們已經是 Lv40 了！選好的顏色會馬上換上" : `親密等級到 Lv40（${lvNeed(40)} 條小魚乾）會換成會發光的大翅膀，可以先選好顏色`; })()}</div><button class="btn sub" id="wBook" style="margin-top:8px">${icon("star")} 看所有稱號</button></div>
       <div class="box set"><h2>整體風格</h2><div class="sthemes" id="sthm">${SITE_THEMES.map(([id,n,bg,pa,ln,ac,sh])=>`<button data-st="${id}" class="${(store.get("mw_theme")||"cream")===id?"on":""}"><span class="stPrev" style="background-color:${bg};background-image:linear-gradient(${ln}14 1px,transparent 1px),linear-gradient(90deg,${ln}14 1px,transparent 1px)"><b style="background:${pa};border-color:${ln};box-shadow:2px 2px 0 ${sh}"></b><i style="background:${ac};border-color:${ln}"></i><s>${icon("heart",{K:ac,W:pa,O:ln})}</s></span>${n}</button>`).join("")}</div></div>
-      <div class="box set"><h2>字體</h2><div class="fontPick" id="fPick"><button data-f="pixel" class="${["sys","huninn","jason","pop"].includes(store.get("mw_font"))?"":"on"}" style="font-family:Cubic11">像素字 喵喵小窩</button><button data-f="sys" class="${store.get("mw_font")==="sys"?"on":""}" style="font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif">一般字 喵喵小窩</button><button data-f="huninn" class="${store.get("mw_font")==="huninn"?"on":""}" style="font-family:HuninnPreview">粉圓體 喵喵小窩</button><button data-f="jason" class="${store.get("mw_font")==="jason"?"on":""}" style="font-family:JasonPreview">清松手寫體 喵喵小窩</button><button data-f="pop" class="${store.get("mw_font")==="pop"?"on":""}" style="font-family:PopPreview">大波浪圓體 喵喵小窩</button></div></div>
+      <div class="box set"><h2>字體</h2><div class="fontPick" id="fPick"><button data-f="pixel" class="${["sys","huninn","jason","pop"].includes(store.get("mw_font"))?"":"on"}" style="font-family:Cubic11">像素字 貓窩</button><button data-f="sys" class="${store.get("mw_font")==="sys"?"on":""}" style="font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif">一般字 貓窩</button><button data-f="huninn" class="${store.get("mw_font")==="huninn"?"on":""}" style="font-family:HuninnPreview">粉圓體 貓窩</button><button data-f="jason" class="${store.get("mw_font")==="jason"?"on":""}" style="font-family:JasonPreview">清松手寫體 貓窩</button><button data-f="pop" class="${store.get("mw_font")==="pop"?"on":""}" style="font-family:PopPreview">大波浪圓體 貓窩</button></div></div>
       <div class="box set"><h2>聊天背景</h2><div class="walls" id="wls">${WALLS.map(([id,n])=>`<button data-w="${id}" class="${(store.get("mw_wall")||"paws")===id?"on":""}"><span class="wv" data-wall="${id}"><span class="chat"><span class="list"></span></span></span>${n}</button>`).join("")}</div><button class="btn sub wpAdj ${store.get("mw_wall")==="photo" && store.get("mw_wall_src") ? "" : "hidden"}" id="wpAdj">${icon("camera")} 調整照片的位置和大小</button>
         <div class="k">「我的照片」可以選一張你們的合照當背景（只存在這支手機）。</div></div>
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
@@ -6491,7 +6491,7 @@ const App = (function(){
       ${logoutBox()}
       ${lockBox()}
       <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁與排行榜名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
-      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助只留 NT$99「小魚乾支持者」：支持者徽章＋天使聖爪，贊助 NT$99 以上，負責人確認後會手動放上贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
+      <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助只留 NT$99「小魚乾支持者」：支持者徽章＋天使聖爪，贊助 NT$99 以上，負責人確認後會手動放上贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助貓窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bAdminGo">👑 後台</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div><div class="k" style="font-size:11px;opacity:.6;margin-top:6px">UI 音效：Cute &amp; Cozy UI Audio by Case Portman Audio</div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
@@ -6677,8 +6677,8 @@ const App = (function(){
   }
   async function shareInvite(){
     const url = location.origin + location.pathname + "?join=" + encodeURIComponent(B.code||"");
-    const text = isFam() ? `來我們家的喵喵小窩 🐾 邀請碼：${B.code}\n${url}` : `來我們的喵喵小窩玩 🐾 邀請碼：${B.code}\n${url}`;
-    try{ if(navigator.share){ await navigator.share({ title:"喵喵小窩", text, url }); return; } }catch(e){ if(e && e.name==="AbortError") return; }
+    const text = isFam() ? `來我們家的貓窩 🐾 邀請碼：${B.code}\n${url}` : `來我們的貓窩玩 🐾 邀請碼：${B.code}\n${url}`;
+    try{ if(navigator.share){ await navigator.share({ title:"貓窩", text, url }); return; } }catch(e){ if(e && e.name==="AbortError") return; }
     try{ await navigator.clipboard.writeText(text); toast("邀請連結已複製，貼給 ta 吧！"); }catch(e){ toast("邀請碼："+esc(B.code||""), 6000); }
   }
 
@@ -6708,7 +6708,7 @@ const App = (function(){
   let installEvt = null;
   const inAppBrowser = /Instagram|Barcelona|Threads|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|KAKAOTALK/i.test(navigator.userAgent);
   window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt = e; });
-  window.addEventListener("appinstalled", ()=>{ installEvt = null; store.set("mw_instHide", "1"); document.querySelectorAll(".instBan").forEach(x=>x.remove()); toast("裝好了！之後從手機桌面的喵喵小窩打開就好 🐾", 5000); });
+  window.addEventListener("appinstalled", ()=>{ installEvt = null; store.set("mw_instHide", "1"); document.querySelectorAll(".instBan").forEach(x=>x.remove()); toast("裝好了！之後從手機桌面的貓窩打開就好 🐾", 5000); });
   const installBtn = (id, cls) => standalone ? "" : `<button class="btn ${cls||""} instBtn" id="${id}">📲 下載 App 到手機（建議）</button>`;
   async function doInstall(){
     SFX.tap();
@@ -6734,8 +6734,8 @@ const App = (function(){
       ? `<ol class="mvSteps instSteps"><li>點 Safari 下面的「<b>分享</b>」按鈕（方框加向上箭頭）</li><li>往下滑，選「<b>加入主畫面</b>」</li><li>按右上角的「<b>新增</b>」</li></ol><p class="k" style="margin:4px 0 0">iPhone 要用 <b>Safari</b> 打開才能下載，下載後才收得到通知。</p>`
       : /Android/i.test(navigator.userAgent)
         ? `<ol class="mvSteps instSteps"><li>點 Chrome 右上角的「<b>⋮</b>」</li><li>選「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」</li><li>按「<b>安裝</b>」</li></ol>`
-        : `<ol class="mvSteps instSteps"><li>點網址列右邊的「<b>安裝</b>」小圖示</li><li>或打開瀏覽器選單，選「<b>安裝喵喵小窩</b>」</li></ol><p class="k" style="margin:4px 0 0">用手機打開這個網址，就能下載到手機上。</p>`;
-    const o = modal(`<h3>📲 把喵喵小窩下載到手機</h3><p class="k" style="margin:0 0 8px">下載後會出現在手機桌面，打開就像一般的 App，也才收得到通知。</p>${steps}
+        : `<ol class="mvSteps instSteps"><li>點網址列右邊的「<b>安裝</b>」小圖示</li><li>或打開瀏覽器選單，選「<b>安裝貓窩</b>」</li></ol><p class="k" style="margin:4px 0 0">用手機打開這個網址，就能下載到手機上。</p>`;
+    const o = modal(`<h3>📲 把貓窩下載到手機</h3><p class="k" style="margin:0 0 8px">下載後會出現在手機桌面，打開就像一般的 App，也才收得到通知。</p>${steps}
       <button class="btn" id="igOk" style="width:100%;margin-top:10px">好</button>`, "inst");
     o.querySelector("#igOk").addEventListener("click", ()=>o.remove());
   }
@@ -6768,7 +6768,7 @@ const App = (function(){
         hs.textContent = !sub ? "沒有訂閱（這個瀏覽器收不到通知）" : /fcm\.googleapis/.test(sub.endpoint) ? "Google（Chrome 系）" : /push\.apple/.test(sub.endpoint) ? "Apple" : /mozilla/.test(sub.endpoint) ? "Firefox" : new URL(sub.endpoint).host; }catch(e){ hs.textContent = "查不到"; } })();
       btn.addEventListener("click", async e => { e.stopPropagation();
         try{ const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("背景程式（Service Worker）沒有在跑，請重新整理再試")), 4000))]);
-          await reg.showNotification("喵喵小窩 本機測試", { body:"看得到這則，代表手機可以顯示喵喵小窩的通知", tag:"meow-localtest", icon:"icons/n/text.png", badge:"icons/logo.svg?v=logo2cat1220", vibrate:[60,40,60], renotify:true });
+          await reg.showNotification("貓窩 本機測試", { body:"看得到這則，代表手機可以顯示貓窩的通知", tag:"meow-localtest", icon:"icons/n/text.png", badge:"icons/logo.svg?v=logo2cat1220", vibrate:[60,40,60], renotify:true });
           out.textContent = "已經叫手機顯示了：有跳出來嗎？（沒有的話，是手機或瀏覽器把它藏起來了）";
         }catch(err){ out.textContent = "顯示失敗：" + (err && err.message || err); } });
       speedTestUI(box);
@@ -6816,7 +6816,7 @@ const App = (function(){
     const all = (c.t || "") + (c.msg || ""), fixed = /修好|恢復/.test(c.t || ""), sleep = !fixed && (!!c.time || /維護|停機|睡|維修/.test(all));
     const sign = fixed ? "修好囉" : sleep ? "維護中" : "公告";
     const o = modal(`<div class="ntcBox"><div class="ntcArt ${fixed ? "day" : ""}">${sleep ? `<span class="ntcZ">z</span><span class="ntcZ b">z</span>` : ""}${sprite(me.cat || "orange", sleep ? "sleep" : fixed ? "love" : "happy")}<span class="ntcSign">${sign}</span></div>
-      <div class="ntcTag">${icon("bell")}<span>喵喵小窩公告</span></div><b class="ntcT">${esc(c.t || "公告")}</b>
+      <div class="ntcTag">${icon("bell")}<span>貓窩公告</span></div><b class="ntcT">${esc(c.t || "公告")}</b>
       ${c.time ? `<div class="ntcTime">${esc(c.time)}</div>` : ""}<p class="ntcMsg">${esc(c.msg || n.text)}</p>
       <button class="btn ntcOk">知道了</button></div>`, "ntcModal");
     o.querySelector(".ntcOk").addEventListener("click", () => { SFX.tap(); o.remove(); });
@@ -6911,9 +6911,9 @@ const App = (function(){
     SFX.tap();
     const solo = isSolo(), ios = isIOS;
     const andSteps = `<ol class="mvSteps phSteps">
-      <li><b>從桌面的喵喵小窩打開</b>：不要在 LINE／IG／脆裡面打開，那裡收不到通知。還沒下載的話，到設定 →「下載 App」。</li>
+      <li><b>從桌面的貓窩打開</b>：不要在 LINE／IG／脆裡面打開，那裡收不到通知。還沒下載的話，到設定 →「下載 App」。</li>
       <li>在設定 → 通知按「<b>開啟通知</b>」，跳出詢問時按「<b>允許</b>」。</li>
-      <li>打開手機的「設定」→「通知」→ 找到 <b>Chrome</b>（或喵喵小窩）→ 打開「<b>允許通知</b>」，也把「<b>橫幅／懸浮通知</b>」「<b>鎖定畫面</b>」打開。</li>
+      <li>打開手機的「設定」→「通知」→ 找到 <b>Chrome</b>（或貓窩）→ 打開「<b>允許通知</b>」，也把「<b>橫幅／懸浮通知</b>」「<b>鎖定畫面</b>」打開。</li>
       <li><b>小米／紅米／POCO</b>：設定 →「應用程式」→「管理應用程式」→ Chrome →「<b>省電策略</b>」選「<b>無限制</b>」，再把「<b>自動啟動</b>」打開。<br><b>三星</b>：設定 →「電池」→「背景使用限制」→ 不要讓 Chrome 進入睡眠。<br><b>OPPO／vivo／realme</b>：在電池或應用程式設定裡，允許 Chrome「<b>背景執行</b>」。</li>
       <li>確認<b>勿擾模式</b>沒有開。</li>
     </ol>`;
@@ -6921,8 +6921,8 @@ const App = (function(){
       <li>iPhone 要 <b>iOS 16.4 以上</b>（設定 →「一般」→「關於本機」看版本）。</li>
       <li>一定要用 <b>Safari</b> 打開網站 → 下面的「<b>分享</b>」→「<b>加入主畫面</b>」，之後都<b>從主畫面的圖示打開</b>。直接在 Safari、LINE、IG 裡面開，是收不到通知的。</li>
       <li>從主畫面打開後，到設定 → 通知按「<b>開啟通知</b>」，跳出詢問時按「<b>允許</b>」。</li>
-      <li>打開 iPhone 的「設定」→「通知」→ 找到<b>喵喵小窩</b> → 打開「<b>允許通知</b>」，「<b>鎖定畫面</b>」「<b>橫幅</b>」都勾起來。</li>
-      <li>確認<b>專注模式</b>（勿擾）沒有開，或把喵喵小窩加到允許的 App。</li>
+      <li>打開 iPhone 的「設定」→「通知」→ 找到<b>貓窩</b> → 打開「<b>允許通知</b>」，「<b>鎖定畫面</b>」「<b>橫幅</b>」都勾起來。</li>
+      <li>確認<b>專注模式</b>（勿擾）沒有開，或把貓窩加到允許的 App。</li>
     </ol>`;
     const o = modal(`<h3>🤔 收不到通知？</h3>
       <p class="k" style="margin:0 0 8px;text-align:left">${solo ? "照著下面一步一步檢查。" : "<b>兩個人都要</b>照著下面檢查一次，你才收得到 ta 的訊息、ta 也才收得到你的。"}</p>
@@ -7001,7 +7001,7 @@ const App = (function(){
     o.innerHTML = `<div class="cmBox sfBox">
       <div class="sfCats">${sprite("orange","sleep")}${sprite("off","surprised")}${sprite("calico","sleep")}</div>
       <div class="sfSign">客滿中</div>
-      <h3>喵喵小窩的位子滿了！</h3>
+      <h3>貓窩的位子滿了！</h3>
       <p>最近來了好多新朋友 🧡 為了讓大家都玩得順，<b>暫時先不開新的小窩</b>，伺服器喘口氣之後會再開放。</p>
       <div class="sfOk">${icon("heart")}<span><b>要加入另一半的小窩？</b><br>用對方給你的<b>邀請碼</b>加入，不受影響喔！</span></div>
       <p class="k">過幾天再回來看看，或問問分享網址給你的人最新消息～</p>
@@ -7027,7 +7027,7 @@ const App = (function(){
     const PICK6 = ["milktea","black","gray","cow","orange","white"];   // 棕／黑／灰／灰白／橘／白，跟設定頁同順序
     let pick = (me.cat || store.get("pochi_color")) ? (PROF_CAT2ID[pochiMyColor()] || "orange") : "orange";
     const v=$("view");
-    v.innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>${inAppBanner()}
+    v.innerHTML = `<div class="title" style="margin-top:8px">貓<b>窩</b></div>${inAppBanner()}
       <div class="box form"><div class="preview" id="pv"></div><div>選一隻代表你的貓</div><div class="picks" id="pk"></div>
       <input id="nm" maxlength="10" placeholder="你的暱稱，例如：小橘" value="${esc(me.name)}">
       ${prefCode?`<div>你收到的邀請碼</div><input id="cd" maxlength="6" value="${esc(prefCode)}" style="letter-spacing:6px;text-transform:uppercase"><button class="btn" id="bJoin">加入小窩</button>`:
@@ -7338,7 +7338,7 @@ const App = (function(){
         w.innerHTML = `<div class="bootMt">${icon("bell")}<b>${esc(c.t || "維護中")}</b>${c.time ? `<span>${esc(c.time)}</span>` : ""}<i>${esc(c.msg || nt.text || "")}</i></div>`
           + (i ? `<div style="margin-top:10px"><button class="btn" data-reload="1">重新整理</button></div>${miniCard("維護的時候，先來玩單人小遊戲")}` : "");
         const rb = w.querySelector("[data-reload]"); if(rb) rb.addEventListener("click", () => location.reload()); return; }
-      w.innerHTML = (i ? "還在排隊…是喵喵小窩的伺服器太忙，<b>不是你的網路有問題</b>。資料都還在，不用擔心。<br>可以先等一下，或關掉 App 過幾分鐘再打開。" : "喵喵小窩的伺服器有點慢（不是你的網路問題），正在排隊中，請稍等一下喵～")
+      w.innerHTML = (i ? "還在排隊…是貓窩的伺服器太忙，<b>不是你的網路有問題</b>。資料都還在，不用擔心。<br>可以先等一下，或關掉 App 過幾分鐘再打開。" : "貓窩的伺服器有點慢（不是你的網路問題），正在排隊中，請稍等一下喵～")
         + (i ? `<div style="margin-top:10px"><button class="btn" data-reload="1">重新整理</button></div>${miniCard()}` : "");
       const rb = w.querySelector("[data-reload]"); if(rb) rb.addEventListener("click", () => location.reload()); }, ms));
     // 以前進過小窩、這次卻讀不到登入狀態：先自動找回（重試救憑證＋用手機記住的小窩自動重新加入），
