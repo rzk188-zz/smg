@@ -7081,7 +7081,7 @@ const App = (function(){
         }
       }
       const nextBtn=document.createElement("button"); nextBtn.className="btn"; nextBtn.style.width="100%";
-      nextBtn.textContent = prefCode ? "下一步：加入小窩" : "下一步：選玩法";
+      nextBtn.textContent = prefCode ? "下一步：加入小窩" : "下一步";
       const backBtn=document.createElement("button"); backBtn.className="btn sub"; backBtn.style.width="100%";
       backBtn.textContent="◀ 改貓和名字";
       // 選貓頁直接給信箱／Google 登入：已經有帳號的玩家不用重頭建貓取名字，登入就接回原本小窩和玩家檔案
@@ -7137,7 +7137,7 @@ const App = (function(){
         cb.addEventListener("click", ()=>{ SFX.tap(); [...form.children].forEach(el=>el.classList.remove("hidden")); knownBox.classList.add("hidden"); const n=$("nm").value.trim(); if(n){ save(n); profSave({ name:n, cat:pochiColor(pick) }); } setStep(2); });   // 已綁定登入：直接進創建小窩介面
         knownBox.appendChild(cb);
       } else if(opts && opts.boundLogin && !prefCode){
-        // 信箱／Google 已登入（新帳號先綁定好了）但還沒小窩：直接前進到創建小窩介面（第 2 步選玩法／建立），
+        // 信箱／Google 已登入（新帳號先綁定好了）但還沒小窩：直接前進到創建小窩介面（第 2 步建立），
         // 不要停在第 1 步選貓再叫人按下一步、也不要再顯示登入按鈕（2026-12-20 使用者指定）。
         const n=$("nm").value.trim(); if(n){ save(n); profSave({ name:n, cat:pochiColor(pick) }); }
         setStep(2);
