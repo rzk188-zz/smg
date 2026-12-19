@@ -7964,7 +7964,7 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .pochiBed{position:absolute;left:4%;bottom:24%;width:46%;height:22%;background:radial-gradient(ellipse at 50% 38%,#8fb6dd,#5f8fc4 72%);border:4px solid #4a6f9c;border-radius:50%;z-index:2}
 .pochiBed .pochiCatWrap{position:absolute;left:50%;bottom:16%;width:62%;transform:translateX(-50%) rotate(-4deg)}
 .pochiBed .pochiName{position:absolute;left:50%;top:-16px;transform:translateX(-50%)}
-.pochiZzz{position:absolute;right:6%;top:-24px;color:#c65b7c;font-weight:900;animation:pochiFloat 2.6s ease-in-out infinite}
+
 .pochiCatWrap{text-align:center}
 .pochiCatWrap.main{position:absolute;left:38%;bottom:6%;width:34%;max-width:180px;z-index:3;animation:pochiBob 2.8s ease-in-out infinite}
 .pochiCatSvg{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 0 rgba(107,66,50,.18))}
@@ -8014,7 +8014,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBedImg{position:relative;width:176px;height:176px;margin:0 auto;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAABXBJREFUeJztmVtsFFUYx3/nzPRCW60WAoRIGoSY2EgsQSlIw4OC+tAHffMSog/GVgSkQNEXqmkfxABFtNZthGjEqJgoD/JCqInhVgiplUt4AKo0EC0qherSlu7MHB+Wme7sznZ2u60h8fySTeacM993zvefc/lmBzQajUaj0Wg0Go1Go9FoNJr/FWIynBaUlqvJ8Otya6B3wsY94QIUlJarK2c6kFLiOA5CCKYW3Z+R7fXoeWxhpNQrpRBCYMSG6Tr5EzW1jRMmgpmLcdCT3t/ehC0kSkicoCGWJVT2+81HDAOUTDFRxAUoKJzi9VFT2+gzHq8g4zJyA9/f3hTYvnzFSn9FWUA3/Wq0vj/zFdNxcE9gfU1to3edjRhZC1BQWq6SA08JOJkyERrk1eFLFBo2cso0Gl55mUhk36htIgF+kkWpqW3kmacXs3fv3tD4chIgOfC6umcBRgcfwkDsEnl5eYzEYhhAw5r69PYZCHE12sOZzmPA6IwImw1Z7QFBT9/FDT6ZqOpDKHAcByklQgiUUti2jWkUIoWBMKHhtdWezU11hWJxn9+RG3DQcrrNjJK53FqSz/nOH73lueK5l8aMKeMZkBh85eNPMc2Y7mvvG+rhnfqNADRv2+6dAi7uTh4bitK0+e20/TRvfw+U6bMDEEKAsDAMA9u2UULRuP4t777VDZt4aO4Sr+wui7ATI6MZkPzkk4Mf5C+Ki4u98uaNG9gRafcEsKXD6y++AMD7u3axpWULsVgM0zQxTZOGNxpGbTe8GTiGlkgrVqwA0zTjM0haXtu2jz8CaULCqli4pIquzhOhsWV9DD66rNpX/sf5nTwT1r+6yldfX1frXTduaaalrRUApRwsBEoYfLN7NwALKuZ5906fXc6BAz94ZbdtfV18iWxtb+PLnS08v3ZtvNz6IQKHmGVBQgpxb8kDwAQIkPz0SwvmeNd/cwWJg6P8bpq2vYspTW/6KqG8JfDtrk/G7O+Py70+QVzcunzbBmBTXVwAYUhQEunYROVvlIhZPjs3Z0i3DHJKhDbVrQmst0ZiKCO+6QF89+nuXLrx8VnrTl/ZsRRmvqSo0GAwGoWZ4UduIjkJEInsC9z9v//i81zcZoQ3I0SMdbXx5RH5yp8PLF+xMm3i5JKad4aQ7DDozLYk5BXdRX7x3d7PLXefu5jyy4V1qxNyh4GSrO1zmgFBLKiYR/fZ7IIKEyFoTwBYtOwJus9d9GeNCdO/fzB8HKF5QLrkJyz9bf+gwRdYYhC1a7cG3p/Yli6xWlAxz+d3rKwzk1xg3AIUTp9B9cNPhplPCMliJhIkQPTWJY4fOuyVcxagSsxkc2RVYHvoi9B/QOK+VLnoETAMLMvi7MkuYGwBct4DOg7uoWJhJbPK5ufqatz9Vy6twlYOhhJYEqSUnO3sysg+9BRwlWuuawtsV0KQV1jCtWiP73d98NfR8s0L2cSUMR0H9zC/ejEgwAGkJE8YnD7cmbGPnGeAUIpTR49Q+Vi17wXIchSGYcbLwqHv5i8IIbx7ZhTFM8prw704xF927NtZnpQSicXUwrleP38O9+I4DoZxO9+1bCqXLo7n/8rEMMBRitNHj/vGl+7BjUuAtvqvAVi147mUtp+PHWH2nDkUlJYgVKpb9zXY5fLQaSzLIj8/HysW3N/AjS4Mw0Ao6O3pQQjF3AcrGBkZAWVy4VR3NsMPJKPX4WX3VKXNLadOKfOug4SZbNyHksy1oX7v+oTqG/8p4JKpCDC5QqQL2CUxcJdDN06kjTPrv8TGEgJSxQgaUC422fofK3jI4btAmBB3AmHBwwR8GLlThMgk2CAm5dPYZIky3iA1Go1Go9FoNBqNRqPRaDQJ/Au4tkx5+o0jyQAAAABJRU5ErkJggg==);background-repeat:no-repeat;background-size:contain;image-rendering:pixelated}
 .pochiBedSpr .pochiCatWrap{position:absolute;left:50%;bottom:30%;transform:translateX(-50%)}
 .pochiBedSpr .pochiName{position:absolute;left:50%;top:-8px;transform:translateX(-50%)}
-.pochiBedSpr .pochiZzz{right:16%;top:-26px}
+.pochiBedSpr 
 .pochiBowlSpr{left:4%;bottom:3%;width:44px;height:44px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA7ElEQVR42sWTuw3CMBCGv4TwEHITsQB9FJQdWICGDdggc2QDNkjDAhmALkpEzwZprEi8AgUyih2HR8VVtu/+//4738G/zelzRNHy3r7neWaN9fqAi/XU8DzfTSLHBLeBRVpjkhVprZF4NlkKOLvukY2gSAPsqloKVPYirRmfDwhXch0IvJsEQDaC0yhAxSgVVgWTIciLQCCRjQBAuJJT3y/01W6arRfep8CPc2BmL/0YgLBKXmdlYZV0mu2ajGGVdMDH3VYjb1uHoPRjSj/Wss1XG6sCrYm/1K6anOeZ43w3xl3g22UyF+ndQj0A39hsmkNtSpAAAAAASUVORK5CYII=)}
 .pochiFishSpr{left:18%;bottom:3%;width:48px;height:24px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAABgElEQVR42u1UMWjCQBR9Jy4upSWbUKijUDpIQQodnDt0EdxddLTQzSGDg1MXR12yCy4OzhkEkQaHEHAREhCCy6G4ZLwO7b9eDk8LHUrBN92Rd++9//PvgDP+Kwp39+I3529vLAEA2VPCoe+xQ5xSow0MukL/TsKEIOLskHmnXoHtuCJ7UFiFZkKcZMdhElZhO65QQxCH7xMAwEnh3KWFxaCL0PeYylkO+6nu6MIE6yIH23ERRJypnN5ojiDiLKOav7+9AgC28VoKJDuOUqP9o8pfnMXnb4u/OXyfoFOvGAMykzCFuMpfyz2t1epNwhSikLfkntZUPQBkQt9ji0HXOK3beI1tvMZmOpGhirWmHNYg4sx2XOP5MOYIY47xbCVDtaplOawZmvTlsJ9qPVULAJvpBKHvMTWEPum90TzVeqoWAMazFYKIMzUEIatdN4HHpxSBzHVOsdYEAHlDvloqnh/S4chc57SqZfRG8/Q1lAZH3gFTUNXg2DtgCvpnL+EZH2ltGfkW3EcGAAAAAElFTkSuQmCC)}
 .pochiMouseSpr{right:26%;bottom:3%;width:52px;height:52px;background-image:url(data:image/gif;base64,R0lGODdhIAAgAHcAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQJCgAAACwAAAAAIAAgAMMAAAAAAABTSjlbUkJiWEplS0t8cVpoYFBya1xsbGyAdF2He2OPgmmViG7KupkAAAAEZxDISau9OOvNs3CGUAmkVJJoqq5o575wzJIOM8cFkOt87P/AoHD4+jgcKtdsFgikNoIBYUqtEgbErHbL7Xq/4PCkRGwJFAsRjHVsrDpLVsJJvsTvqB2gZRIcEICBgggDakB6PWKKFBEAIfkECQoAAAAsAAAAACAAIADDAAAAAAAAU0o5W1JCYlhKZUtLfHFaaGBQcmtcbGxsgHRdh3tjj4JplYhuyrqZAAAABGcQyEmrvTjrzbNwhoAJZGmeaNqtbOumpMPArlQAN67XfO//wKDl43CcKqQLDBYImDaCAWFKrRIGwqx2y+16v2BtMlgCCBQLUStVbKA6y1TCOZaoJ/E8KacUHBCAgYIIA3c+fDthihIRACH5BAkKAAAALAAAAAAgACAAwwAAAAAAAFNKOVtSQmJYSmVLS3xxWmhgUHJrXGxsbIB0XYd7Y4+CaZWIbsq6mQAAAARmEMhJq704682zcIbgTUJpnmhadmzrvmrpMPFbADeuv3zv/8Bg6+NwoFixWCBw2ggGhKh0ShgIr9isdsvter8kkdAEECgW4mGq2Eh1kqoEc2WB21GFJqV0QPj/gAgDaT05EoZgiRMRACH5BAkKAAAALAAAAAAgACAAwwAAAAAAAFNKOVtSQmJYSmVLS3xxWmhgUHJrXGxsbIB0XYd7Y4+CaZWIbsq6mQAAAARmEMhJq704682zcIbgiYBgnmiqml3rvvBqOoz8FgCe73Dv/8Cg8PVxOFItmSwQQG0EA4J0SiUMhtisdsvter/gCWt4KikWJNfK2FB1lKtEc2yB21EFJ8V0QPj/gAgDaT06EoZhiRQRADs=)}
@@ -8247,7 +8247,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiRoom::after{display:none}
 .pochiRoomBg{background-size:100% 100%;background-position:center}
 .pochiRoom:not(.editing):not(.fs){cursor:default}
-.pochiBedSpr .pochiZzz{top:14%;right:2%;font-size:15px;letter-spacing:2px;z-index:6;text-shadow:0 1px 0 #fff}
+.pochiBedSpr 
 .pochiCatWrap.roam{cursor:default}
 
 /* v1188 房間有效地板放大（裁邊距）＋貓/床/家具縮小，好布置 */
@@ -8274,7 +8274,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBedSpr.mini .pochiSleepAnim{--pcw:56px;width:56px;height:56px}
 .pochiBedSpr .pochiCatWrap{bottom:24%}
 .pochiBedSpr .pochiName{bottom:-4px;font-size:11px;padding:0 7px;border-width:2px}
-.pochiBedSpr .pochiZzz{top:8%;font-size:12px}
+.pochiBedSpr 
 
 /* v1190 房間比例修正：容器維持 2:3 延伸到簽到區，但背景改等比 cover（150% auto，剛好填滿高度），
    不再 190% 過度放大裁邊（牆看起來太高、菱形被裁成六邊形）。原圖菱形半寬185/半高91.5，斜率0.495；
