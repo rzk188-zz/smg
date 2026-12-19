@@ -44,7 +44,7 @@ App.registerGame({
           const B0 = ctx.backend;
           if(B0 && B0.lsAuthSession){ const r = await B0.lsAuthSession().catch(() => ({ user: null }));
             authRecovery = !!(r.recovery && r.user);
-            if(r.error) authError = "Google 登入沒成功：" + r.error; } }
+            if(r.error) authError = /請重新登入/.test(r.error) ? r.error : "Google 登入沒成功：" + r.error; } }
         silenceFrame(); // 重載（登入/登出）先停舊畫面風雨聲
         if(saveCleanup){ saveCleanup(); saveCleanup = null; }
         if(mpCleanup){ mpCleanup(); mpCleanup = null; }
@@ -267,14 +267,15 @@ App.registerGame({
           try { await B.lsSavePut({ at, keys }); cloudOk = true;
             setSaveStatus("💾 雲端已存 " + clock());
           } catch(e){ cloudOk = false;
-            setSaveStatus("💾 本機已存 " + clock() + "（雲端未開啟）"); }
+            setSaveStatus("💾 本機已存 " + clock() + (/ls_relogin_needed/.test(String(e && e.message || e))
+              ? "（請重新登入後上雲）" : "（雲端未開啟）")); }
         };
         // 進遊戲前同步：雲端較新就寫回本機，遊戲開起來直接接續
         try {
           const B = ctx.backend;
           const row = B && B.lsSaveGet
             ? await Promise.race([B.lsSaveGet(),
-                new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))])
+                new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))])
             : null;
           let row2 = row;
           if((!row2 || !row2.data) && B && B.lsSaveGetOld)
@@ -298,9 +299,12 @@ App.registerGame({
           } else if(hasSave(localKeys)){ await uploadSave(true); }
           else setSaveStatus("💾 新角色，存檔會自動上雲端");
         } catch(e){ cloudOk = false;
-          setSaveStatus(hasSave(collectSave())
-            ? "💾 本機存檔（雲端未開啟，跑更新 197 後自動上雲）"
-            : "💾 新角色（雲端未開啟，跑更新 197 後自動上雲）"); }
+          const em = String(e && e.message || e);
+          const why = /ls_relogin_needed/.test(em) ? "專案搬移，請重新登入後自動上雲"
+            : /timeout/.test(em) ? "雲端連線逾時，稍後自動上雲"
+            : /401|invalid.*jwt|jwt/i.test(em) ? "登入已失效，請重新登入後自動上雲"
+            : "雲端未開啟，稍後自動上雲";
+          setSaveStatus((hasSave(collectSave()) ? "💾 本機存檔（" : "💾 新角色（") + why + "）"); }
         // 後台完善（update_207）：公告跑馬燈/活動倍率/獎勵信箱自動領取
         let lsAnnText = "", lsAnnEl = null, lsCfgTimer = null, lsDungeonUntil = 0;
         const applyLsConfig = cfg => { try {

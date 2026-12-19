@@ -583,8 +583,19 @@
         LS.set(flag, "1"); LS.set("ls-game-auth", "");
       } catch (e) {}
     };
-    B.lsUid = null; B.lsEmail = null;
-    const lsSetUser = (u) => { B.lsUid = u ? u.id : null; B.lsEmail = u ? (u.email || null) : null; return u; };
+    B.lsUid = null; B.lsEmail = null; B.lsStaleAuth = false;
+    const lsSetUser = (u) => { B.lsUid = u ? u.id : null; B.lsEmail = u ? (u.email || null) : null;
+      if (u) B.lsStaleAuth = false; return u; };
+    // 專案搬移（2026-12-19 愛爾蘭→東京）：本機存的舊專案 session token
+    // getSession 不驗證就直接回傳，拿去東京查存檔會被判 Invalid JWT 401，
+    // 畫面誤顯示「雲端未開啟，跑更新 197」。先驗 token 的 iss 是不是
+    // 目前 LS 專案，不是就清掉舊憑證、要求重新登入一次（uid 搬移時原樣
+    // 保留，重登後存檔/天梯接回）。清掉後不能退回小窩專案寫存檔，
+    // 不然 meta uid 被改成小窩 uid，重登後會誤判雲端較新蓋掉本機進度。
+    const lsIssOk = (token) => { try {
+        const p = JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        return !lsSeparate || p.iss === cfg.LS_SUPABASE_URL + "/auth/v1";
+      } catch (e) { return true; } };
     B.lsAuthSession = async () => {
       try { const pend = JSON.parse(LS.get("ls_auth_pending") || "null");
         if (pend && pend.access_token) { LS.set("ls_auth_pending", "");
@@ -594,6 +605,10 @@
       } catch (e) {}
       const aerr = LS.get("ls_auth_err") || ""; if (aerr) LS.set("ls_auth_err", "");
       try { const { data } = await gsb.auth.getSession();
+        if (data.session && !lsIssOk(data.session.access_token)) {
+          try { await gsb.auth.signOut({ scope: "local" }); } catch (e) {}
+          LS.set("ls-game-auth2", ""); lsSetUser(null); B.lsStaleAuth = true;
+          return { user: null, recovery: false, error: "暗黑錄已搬到東京，請重新登入一次" }; }
         lsSetUser(data.session ? data.session.user : null); await lsMigrateOld();
         return { user: data.session ? data.session.user : null, recovery: false, error: aerr || null };
       } catch (e) { return { user: null, recovery: false, error: aerr || null }; }
@@ -729,6 +744,7 @@
           if (r.data && r.data.session) lsSetUser(r.data.session.user); }
       } catch (e) {} };
     B.lsLadderUp = async (row) => {
+      if (B.lsStaleAuth) throw new Error("ls_relogin_needed");
       const full = Object.assign({ user_id: lsWho(), updated_at: new Date().toISOString() }, row);
       // 名稱不可重複（伺服器寫入前再擋一次，不靠前端取名檢查/SQL 索引是否已跑）
       if (full.name) { try {
@@ -828,6 +844,8 @@
     };
     // 喵喵暗黑錄雲端存檔（更新 197/198）：綁信箱帳號，每人一列
     B.lsSaveGet = async () => {
+      if (B.lsStaleAuth) throw new Error("ls_relogin_needed");
+      await lsFresh();
       const { data, error } = await lsClient().from("loststorm_saves")
         .select("data,updated_at").eq("user_id", lsWho()).maybeSingle();
       if (error) throw error; return data || null;
@@ -840,6 +858,8 @@
       if (error) throw error; return data || null;
     };
     B.lsSavePut = async (payload) => {
+      if (B.lsStaleAuth) throw new Error("ls_relogin_needed");
+      await lsFresh();
       const { error } = await lsClient().from("loststorm_saves")
         .upsert({ user_id: lsWho(), data: payload, updated_at: new Date().toISOString() },
           { onConflict: "user_id" });
