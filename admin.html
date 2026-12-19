@@ -104,12 +104,10 @@ const CFG = window.MEOW_CONFIG || {};
 const API = (CFG.SUPABASE_URL || "https://lgiskdxypwpkvppforym.supabase.co") + "/functions/v1/admin";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const CATS = {orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓",q2star:"星空貓",q2rainbow:"彩虹貓",q2game:"電競貓",q2gold:"金幣貓",qn:"雪之女王喵"};
-for (let i = 1; i <= 6; i++) CATS["qn" + i] = "雪之女王喵 " + i;
-for (let i = 1; i <= 9; i++) CATS["bd" + i] = "壽星貓 " + i;
-for (let i = 1; i <= 12; i++) CATS["pc" + i] = "乞丐貓 " + i;
-const ALL_CATS = ["orange","white","calico","black","gray","cow","siamese","tabby","milktea","blue","pink","off","star","pj","qn1","qn2","qn3","qn4","qn5","qn6","q2star","q2rainbow","q2game","q2gold",...Array.from({length:9},(_,i)=>"bd"+(i+1)),...Array.from({length:12},(_,i)=>"pc"+(i+1))];
-const GRANT_CATS = ["star","pj","qn","q2star","q2rainbow","q2game","q2gold",...Array.from({length:9},(_,i)=>"bd"+(i+1)),...Array.from({length:12},(_,i)=>"pc"+(i+1))];
+const CATS = {milktea:"棕貓",black:"黑貓",gray:"灰貓",cow:"灰白貓",orange:"橘貓",white:"白貓"}; // 現行只有 6 種新貓色（設定頁無名稱，後台用顏色辨識）
+const ALL_CATS = ["milktea","black","gray","cow","orange","white"];
+const POCHI_ITEMS = [["curtain","窗簾窗"],["picplant","植物掛畫"],["tag1","貓咪掛牌"],["hearttag","愛心掛牌"],["shelf","櫃子"],["plant","盆栽"],["scratch","貓抓柱"],["roundscratch","圓形跳台"],["table","小桌子"],["foodbag","飼料袋"],["bowl2","食碗2"],["catfood","貓飼料"],["carrier","外出籠"],["home","貓屋"],["bowl","食碗"],["stripescratch","條紋貓抓柱"],["playground","貓跳台"],["blinds","百葉窗"],["bigwin","大窗框"],["tower3","三層跳台"],["stairs","樓梯跳台"],["pole","單柱跳台"],["smallframe","小掛畫框"]];
+const POCHI_WF = {A:["奶油素牆","淺原木"],B:["粉紅格紋","白木"],C:["薄荷條紋","淺灰木"],D:["天空雲朵","白瓷磚"],E:["奶茶磚牆","深胡桃木"],F:["櫻花花瓣","粉白棋盤"],G:["森綠葉紋","原木拼花"],H:["薰衣草星月","紫灰木"],I:["檸檬圓點","蜂蜜木"],J:["海洋波浪","沙色木"],K:["草莓紅格","奶油瓷磚"],L:["黑白線條","灰水泥"],M:["和紙米牆","榻榻米"],N:["北歐木條","人字橡木"],O:["復古綠花磚","菱格地"],P:["咖啡館磚","深木寬板"],Q:["彩虹漸層","粉彩木"],R:["夜空星星","深灰木"],S:["珊瑚拱形","陶土磚"],T:["青瓷格磚","米白石紋"],U:["紫藤花牆","淺紫木"],V:["焦糖棋盤","焦糖木"],W:["冰藍雪花","冰白瓷磚"],X:["黑金牆","黑大理石"]};
 const MODES = {couple:"情侶",bestie:"閨蜜",bro:"兄弟",family:"家人",solo:"單人"};
 const STORE_PROD = [["milk","🥛 鮮奶"],["bread","🍞 菠蘿麵包"],["onigiri","🍙 鮭魚飯糰"],["drink","🥤 氣泡飲"],["pudding","🍮 布丁"],["fishcan","🐟 鮪魚罐罐"],["cake","🍰 草莓蛋糕"],["coffee","☕ 貓掌咖啡"],["xmascookie","🍪 聖誕薑餅"],["sakuramochi","🌸 櫻花麻糬"],["summersoda","🫧 夏日彈珠汽水"],["halloweencandy","🍬 萬聖節糖果"],["matcha","🍵 抹茶拿鐵"],["caramel","🍮 焦糖布丁塔"],["seaonigiri","🍙 豪華海鮮飯糰"],["cheesecake","🧀 重乳酪蛋糕"],["popbutter","🍿 奶油爆米花"],["popcaramel","🍯 焦糖爆米花"],["popberry","🍓 草莓爆米花"],["popsalt","🧂 海鹽爆米花"],["popcheese","🧀 起司爆米花"],["popseaweed","🌿 海苔爆米花"]];
 const STORE_RECIPES = [["matcha","🍵 抹茶拿鐵"],["caramel","🍮 焦糖布丁塔"],["seaonigiri","🍙 豪華海鮮飯糰"],["cheesecake","🧀 重乳酪蛋糕"]];
@@ -122,7 +120,7 @@ const STORE_DECO = [["sign","🪧 霓虹招牌"],["plant","🪴 門口盆栽"],[
 const STORE_REG = [["r1","奶茶阿姨"],["r2","飯糰控阿橘"],["r3","布丁公主"],["r4","夜貓咖啡控"]];
 const STORE_STYLES = [["popretro","🇺🇸 C 復古美式藍白"],["popjapan","🏮 D 日式木質暖簾"],["xmas","🎄 E 聖誕紅綠花圈"],["sakura","🌸 F 櫻花粉白"],["blackgold","👑 G 黑金高級"],["mint","🌿 H 薄荷綠清新"],["galaxy","🌌 I 宇宙星空"],["strawberry","🍓 J 草莓甜點"],["cabin","🪵 L 暖爐木屋"],["japanese","⛩️ 日式和風"],["tech","🛸 科技未來"]];
 const STORE_PLANTS = [["succulent","多肉小盆 $300"],["cactus","仙人掌 $300"],["catgrass","🐾 貓草盆 $400"],["sunflower","🌻 向日葵 $500"],["lavender","🪻 薰衣草 $500"],["pothos","🌿 黃金葛垂吊 $500"],["bamboo","🎋 竹子盆栽 $500"],["tulip","🌷 鬱金香 $600"],["monstera","🍃 龜背芋 $600"],["flytrap","捕蠅草 $600"],["palm","🌴 棕櫚小樹 $700"],["sakura","🌸 櫻花盆景 $800"],["pine","🌲 松樹盆景 $800"],["orchid","🌺 蘭花 $900"]]; // 經典綠植免費，不用勾
-const STORE_STYLE_ALL = [["classic","🪵 原木經典"],...STORE_STYLES];
+const STORE_STYLE_ALL = [["classic","🍿 A 經典紅金"],...STORE_STYLES];
 let KEY = sessionStorage.getItem("mw_admin_key") || "";
 async function api(action, extra = {}) {
   const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": KEY, "apikey": CFG.SUPABASE_ANON_KEY || "", "Authorization": "Bearer " + (CFG.SUPABASE_ANON_KEY || "") }, body: JSON.stringify({ action, ...extra }) });
@@ -204,7 +202,7 @@ const unbindBtns = b => {
 const unbindErr = m => m === "unbind_sql_missing" ? "還沒跑 update_201 SQL（小窩和暗黑錄專案都要跑），跑完再試"
   : m === "bad_action" ? "後台函式還沒重新部署到有解除綁定的版本，請重新部署 admin 函式"
   : m === "not_bound" ? "這位玩家沒有綁這個，不用解" : m;
-let CN = { mode: "couple", vip: true, allcats: false, code: "", msg: "" }; // 建立小窩表單狀態（列表重畫時保留）
+let CN = { mode: "couple", vip: true, code: "", msg: "" }; // 建立小窩表單狀態（列表重畫時保留）
 let ORPHANS = null;
 async function loadUsers() {
   const el = $("v-users"); el.innerHTML = '<div class="box">讀取中…</div>';
@@ -221,7 +219,6 @@ function drawUsers(q) {
     <div class="row">
       <label class="small">模式 <select id="cn-mode" style="width:auto;padding:4px 6px">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${CN.mode === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="small"><input type="checkbox" id="cn-vip" ${CN.vip ? "checked" : ""} style="width:auto"> VIP（不勾的話，沒人加入的空小窩可能會被自動清理刪掉）</label>
-      <label class="small"><input type="checkbox" id="cn-all" ${CN.allcats ? "checked" : ""} style="width:auto"> 全貓解鎖</label>
       <button class="btn mint" id="cn-go">建立小窩</button>
     </div>
     <div id="cn-out">${CN.code ? `<div class="row" style="margin-top:10px"><span class="small">邀請碼</span><b style="font-size:30px;letter-spacing:3px">${esc(CN.code)}</b><button class="btn sub" id="cn-copy" style="padding:4px 10px">📋 複製邀請碼</button><span class="small" id="cn-cmsg"></span></div>` : ""}${CN.msg}</div>
@@ -235,15 +232,15 @@ function drawUsers(q) {
     ${list.map(n => `<div class="nest ${n.owner ? "own" : ""}">
       <div class="nh"><b>${esc(n.code || "")}</b>
         <span class="tag">${n.owner ? "👑 負責人小窩" : esc(MODES[n.mode] || n.mode)}</span>
-        ${n.vip ? '<span class="tag vip">VIP</span>' : ""}${n.allcats ? '<span class="tag all">全貓解鎖</span>' : ""}${n.rank_ok ? '<span class="tag rank">🏆 排行榜</span>' : ""}
+        ${n.vip ? '<span class="tag vip">VIP</span>' : ""}${n.rank_ok ? '<span class="tag rank">🏆 排行榜</span>' : ""}
         <span class="small">開了 ${days(n.created_at)} 天・${n.msgs} 則訊息・🪙 ${n.coins || 0} 貓幣・🐟 ${n.hearts || 0} 親密小魚乾（Lv${n.lv || 1}）・最後活動 ${ago(n.last_at)}</span></div>
       ${n.members.map(m => `<div class="mem"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span>
-        <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・上線 ${ago(m.seen)}</span> ${bindBadge(m.bind)}
+        <span class="meta">🐱 ${esc(CATS[m.cat] || "橘貓")}・上線 ${ago(m.seen)}</span> ${bindBadge(m.bind)}
         <button class="btn mint" data-ed="${m.uid}" style="padding:4px 10px">✏️ 編輯玩家</button>
         ${!n.owner ? `<button class="btn danger" data-rm="${m.uid}" data-nm="${esc(m.name || "")}" style="padding:4px 10px">移出</button>` : ""}
         <div style="flex-basis:100%" data-edbox="${m.uid}"></div></div>`).join("")}
       ${(n.former || []).map(m => `<div class="mem" style="opacity:.75"><span class="nm">${esc(m.name || "（沒有暱稱）")}</span><span class="small" style="color:#b3543f;background:#fbe9e4;border:1px solid #e8b4a6;border-radius:6px;padding:1px 7px">已離開</span>
-        <span class="meta">🐱 ${esc(CATS[m.cat] || m.cat || "橘貓")}・離開 ${ago(m.left)}</span></div>`).join("")}
+        <span class="meta">🐱 ${esc(CATS[m.cat] || "橘貓")}・離開 ${ago(m.left)}</span></div>`).join("")}
       <div class="row" style="margin-top:8px">
         <label class="small">模式 <select data-mode="${n.id}" style="width:auto;padding:4px 6px">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${n.mode === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="small">邀請碼 <input data-code="${n.id}" value="${esc(n.code || "")}" style="width:110px;padding:4px 6px"></label>
@@ -252,7 +249,6 @@ function drawUsers(q) {
         <label class="small"><input type="checkbox" data-rank="${n.id}" ${n.rank_ok ? "checked" : ""} style="width:auto"> 🏆 參加排行榜</label>
         <button class="btn sub" data-nest="${n.id}" style="padding:4px 10px">儲存小窩設定</button>
         <button class="btn sub" data-vip="${n.id}" data-v="${n.vip ? 0 : 1}" style="padding:4px 10px">${n.vip ? "取消 VIP" : "設為 VIP"}</button>
-        <button class="btn sub" data-all="${n.id}" data-v="${n.allcats ? 0 : 1}" style="padding:4px 10px">${n.allcats ? "取消全貓解鎖" : "全貓解鎖"}</button>
         ${!n.owner ? `<button class="btn danger" data-del="${n.id}" data-code="${esc(n.code || "")}" style="padding:4px 10px">🗑 刪除小窩</button>` : ""}
         <span class="small" data-nmsg="${n.id}"></span>
       </div></div>`).join("") || '<p class="small">找不到</p>'}
@@ -269,11 +265,10 @@ function drawUsers(q) {
   </div>`;
   $("cn-mode").addEventListener("change", e => { CN.mode = e.target.value; });
   $("cn-vip").addEventListener("change", e => { CN.vip = e.target.checked; });
-  $("cn-all").addEventListener("change", e => { CN.allcats = e.target.checked; });
   $("cn-go").addEventListener("click", async e => {
     e.target.disabled = true;
     try {
-      const r = await api("create_nest", { mode: CN.mode, vip: CN.vip, allcats: CN.allcats });
+      const r = await api("create_nest", { mode: CN.mode, vip: CN.vip });
       CN.code = r.code; CN.msg = `<p class="small ok" style="margin:6px 0">建好了！把邀請碼給玩家，或自己在加入畫面輸入就能進去玩。</p>`;
       await loadUsers();
     } catch (err) {
@@ -319,9 +314,6 @@ function drawUsers(q) {
   el.querySelectorAll("[data-vip]").forEach(b => b.addEventListener("click", async () => {
     try { await api("set_flags", { id: b.dataset.vip, vip: b.dataset.v === "1" }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
   }));
-  el.querySelectorAll("[data-all]").forEach(b => b.addEventListener("click", async () => {
-    try { await api("set_flags", { id: b.dataset.all, allcats: b.dataset.v === "1" }); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
-  }));
 }
 
 async function loadDetail(uid, box) {
@@ -330,8 +322,7 @@ async function loadDetail(uid, box) {
   try { d = await api("member_detail", { uid }); }
   catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; return; }
   const m = d.member;
-  const q2rows = [["msg", "星空貓・訊息數（實際 " + (d.q2.q2star.real ?? d.q2.q2star.p) + "＋補登 " + (d.q2.q2star.credit || 0) + "）", d.q2.q2star.p, 50], ["day", "彩虹貓・報到天數", d.q2.q2rainbow.p, 7], ["play", "電競貓・玩遊戲次數", d.q2.q2game.p, 20], ["save", "金幣貓・存錢次數", d.q2.q2gold.p, 5], ["note", "單人星空貓・記事數", d.q2.q2note ? d.q2.q2note.p : 0, 10]];
-  const qnrows = [["day", "報到天數"], ["game", "玩過的遊戲種類"], ["play", "玩遊戲次數"], ["note", "寫記事"], ["ledger", "記帳"], ["save", "存錢"]];
+  const po = d.pochi || { furniture: [], placed: [], glasses: false, wall: null, floor: null, beds: 0, profile: null, profileSql: true };
   box.innerHTML = `<div style="border:2px solid #3d2c22;background:#fff8ee;padding:10px;margin-top:6px">
     <div class="row"><b>編輯玩家</b><span class="small">加入 ${new Date(m.created_at).toLocaleDateString("zh-TW")}・上線 ${ago(m.updated_at)}</span></div>
     <div class="row" style="margin-top:8px"><b class="small">帳號綁定</b> ${bindBadge(d.bind)} ${unbindBtns(d.bind)}<span class="small" data-unbind-msg></span></div>
@@ -340,22 +331,18 @@ async function loadDetail(uid, box) {
       <button class="btn sub" data-savenm style="padding:4px 10px">儲存暱稱</button><span class="small" data-m1></span></div>
     <div class="row" style="margin-top:8px"><label class="small">目前的貓 <select data-cat style="width:auto;padding:4px 6px">${ALL_CATS.map(c => `<option value="${c}" ${m.cat === c ? "selected" : ""}>${CATS[c] || c}</option>`).join("")}</select></label>
       <button class="btn sub" data-savecat style="padding:4px 10px">換上這隻貓</button><span class="small" data-m2></span></div>
-    <p class="small" style="margin:4px 0">換上限定貓會自動把擁有權一起給他。</p>
-    <div style="margin-top:8px"><b class="small">已擁有的限定貓</b><div class="row" style="margin-top:4px">
-      ${d.owned.length ? d.owned.map(c => `<span class="tag">${CATS[c] || c} <button data-rev="${c}" style="border:none;background:none;cursor:pointer;color:#c0392b;font-weight:700">✕</button></span>`).join("") : '<span class="small">還沒有</span>'}
-    </div></div>
-    <div class="row" style="margin-top:8px"><label class="small">送一隻限定貓 <select data-gc style="width:auto;padding:4px 6px"><option value="">選一隻…</option>${GRANT_CATS.map(c => `<option value="${c}">${CATS[c] || c}</option>`).join("")}</select></label><span class="small" data-m3></span></div>
+    <div style="margin-top:8px"><b class="small">👓 圓框眼鏡（各買各的）</b>
+      <label class="small" style="margin-left:8px"><input type="checkbox" data-po-glasses ${po.glasses ? "checked" : ""} style="width:auto"> 已擁有</label>
+      <span class="small">勾選＝補發、取消＝收回（同步玩家檔案，離開小窩也還在）</span></div>
+    <div style="margin-top:8px"><b class="small">🛋️ 家具擁有（小窩共用 ${po.furniture.length}/23）</b>
+      <span class="small">勾選＝補發、取消＝收回；●＝目前放房間裡</span>
+      <div class="qgrid">${POCHI_ITEMS.map(([id, n]) => `<label class="small"><input type="checkbox" data-po-furn="${id}" ${po.furniture.includes(id) ? "checked" : ""} style="width:auto"> ${n}${po.placed.includes(id) ? " ●" : ""}</label>`).join("")}</div>
+      <div class="row" style="margin-top:6px"><button class="btn mint" data-po-save style="padding:4px 12px">💾 儲存眼鏡＋家具</button><span class="small" data-po-msg></span></div></div>
+    <p class="small" style="margin:6px 0 0">🏠 房間：牆壁 ${po.wall ? esc(POCHI_WF[po.wall][0]) : "預設"}・地板 ${po.floor ? esc(POCHI_WF[po.floor][1]) : "預設"}・貓床 ${po.beds} 張・放著的家具 ${po.placed.length} 件</p>
+    <p class="small" style="margin:4px 0">🪪 玩家檔案：${!po.profileSql ? "還沒跑 update_212 SQL（跑完服飾/貓/名字/徽章才跟著帳號走）" : po.profile ? `暱稱 ${esc(po.profile.name || "—")}・貓 ${esc(CATS[po.profile.cat] || po.profile.cat || "—")}・徽章 ${esc(po.profile.badge || "—")}・服飾 ${(po.profile.outfits || []).includes("glasses") ? "圓框眼鏡" : "無"}` : "還沒有檔案（玩家進小窩後自動建立）"}</p>
     <div class="row" style="margin-top:8px"><label class="small">📈 股票現金 <input data-stock type="number" min="0" value="${d.stock ? Math.floor(d.stock.cash) : 10000}" style="width:110px;padding:4px 6px"></label>
       <button class="btn sub" data-savestock style="padding:4px 10px">設定現金</button><span class="small" data-m4>${d.stock ? "已交易 " + d.stock.trades + " 次" : "還沒開股票帳戶，設定後會自動開"}</span></div>
-    <div class="row" style="margin-top:8px"><label class="small">🎂 生日 <input data-bday value="${esc(d.bday || "")}" placeholder="MM-DD" style="width:90px;padding:4px 6px"></label>
-      <button class="btn sub" data-savebday style="padding:4px 10px">設定生日</button><span class="small" data-m5>${d.bday ? "" : "還沒設定生日"}</span></div>
     <p class="small" style="margin:4px 0">🪙 這個小窩目前有 ${d.coins || 0} 貓幣（貓幣是整個小窩共用的，在上面小窩設定那排改）。</p>
-    <div style="margin-top:10px"><b class="small">成就任務進度</b><div class="qgrid">
-      ${q2rows.map(([t, label, p, need]) => `<div class="small">${label}（目標 ${need}）<div class="row"><input data-q2="${t}" type="number" min="0" max="60" value="${p}" style="width:70px;padding:4px 6px"><button class="btn sub" data-q2set="${t}" style="padding:4px 10px">設定</button></div><div class="bar"><i style="width:${Math.round(p / need * 100)}%"></i></div></div>`).join("")}
-    </div><p class="small">訊息數直接設定總數，系統會自動算要補登多少（上限 50）。其他項目也都是設定總數。</p></div>
-    <div style="margin-top:10px"><b class="small">雪之女王喵進度</b> <span class="small">${d.qn.got ? "已領取（顏色 " + d.qn.got + "）" : "未領取"}・傳訊息 ${d.qn.p.text}/${d.qn.need.text}・貼圖 ${d.qn.p.sticker}/${d.qn.need.sticker}（這兩項由伺服器數訊息，不能改）</span><div class="qgrid">
-      ${qnrows.map(([t, label]) => `<div class="small">${label}（目標 ${d.qn.need[t]}）<div class="row"><input data-qn="${t}" type="number" min="0" max="${d.qn.need[t]}" value="${d.qn.p[t]}" style="width:70px;padding:4px 6px"><button class="btn sub" data-qnset="${t}" style="padding:4px 10px">設定</button></div></div>`).join("")}
-    </div></div>
     <p class="small" style="margin:8px 0 0">🏪 便利商店是整個小窩共用的，請到上方「🏪 便利商店」分頁編輯。</p>
   </div>`;
   const say = (sel, html) => { const e = box.querySelector(sel); if (e) e.innerHTML = html; };
@@ -374,33 +361,16 @@ async function loadDetail(uid, box) {
       say("[data-m2]", r.cat_reverted ? '<span class="err">被系統擋下了</span>' : '<span class="ok">換好了</span>'); loadUsers(); }
     catch (e) { say("[data-m2]", '<span class="err">' + esc(e.message) + "</span>"); }
   });
-  box.querySelectorAll("[data-rev]").forEach(b => b.addEventListener("click", async () => {
-    if (!confirm("確定要收回「" + (CATS[b.dataset.rev] || b.dataset.rev) + "」嗎？")) return;
-    try { await api("revoke_cat", { uid, cat: b.dataset.rev }); loadDetail(uid, box); loadUsers(); } catch (e) { alert("失敗：" + e.message); }
-  }));
-  box.querySelector("[data-gc]").addEventListener("change", async e => {
-    if (!e.target.value) return;
-    try { await api("grant_cat", { uid, cat: e.target.value }); say("[data-m3]", '<span class="ok">送出去了</span>'); loadDetail(uid, box); }
-    catch (err) { say("[data-m3]", '<span class="err">' + esc(err.message) + "</span>"); }
+  box.querySelector("[data-po-save]").addEventListener("click", async () => {
+    try { await api("pochi_set", { uid, glasses: box.querySelector("[data-po-glasses]").checked,
+        furniture: [...box.querySelectorAll("[data-po-furn]")].filter(c => c.checked).map(c => c.dataset.poFurn) });
+      say("[data-po-msg]", '<span class="ok">已儲存，玩家重開小窩生效</span>'); loadDetail(uid, box); }
+    catch (e) { say("[data-po-msg]", '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒重新部署到新版，請重新部署 admin 函式" : e.message) + "</span>"); }
   });
   box.querySelector("[data-savestock]").addEventListener("click", async () => {
     try { await api("stock_set", { uid, cash: +box.querySelector("[data-stock]").value || 0 }); say("[data-m4]", '<span class="ok">已設定（持股不動）</span>'); }
     catch (e) { say("[data-m4]", '<span class="err">' + esc(e.message) + "</span>"); }
   });
-  box.querySelector("[data-savebday]").addEventListener("click", async () => {
-    try { await api("bday_set", { uid, md: box.querySelector("[data-bday]").value.trim() }); say("[data-m5]", '<span class="ok">已儲存（清空＝刪除生日）</span>'); }
-    catch (e) { say("[data-m5]", '<span class="err">' + esc(e.message === "bad_bday" ? "格式要像 03-15" : e.message) + "</span>"); }
-  });
-  box.querySelectorAll("[data-q2set]").forEach(b => b.addEventListener("click", async () => {
-    const t = b.dataset.q2set;
-    try { await api("quest2_set", { uid, task: t, value: +box.querySelector(`[data-q2="${t}"]`).value || 0 }); loadDetail(uid, box); }
-    catch (e) { alert("失敗：" + e.message); }
-  }));
-  box.querySelectorAll("[data-qnset]").forEach(b => b.addEventListener("click", async () => {
-    const t = b.dataset.qnset;
-    try { await api("qn_set", { uid, task: t, value: +box.querySelector(`[data-qn="${t}"]`).value || 0 }); loadDetail(uid, box); }
-    catch (e) { alert("失敗：" + e.message); }
-  }));
   // 便利商店編輯已移到獨立分頁（bindStore），編輯玩家內不再放
 
 }
@@ -678,8 +648,9 @@ const DG_RAR_C = ["#8a8f98","#2f7fc4","#b8860b","#e06a00","#c026d3"];
 const DG_SLOTS = [["weapon","🗡️ 武器"],["helm","⛑️ 頭盔"],["armor","🛡️ 護甲"],["boots","🥾 靴子"],["ring","💍 戒指"],["amulet","🔮 護符"]];
 const DG_KINDS = {weapon:["短爪刃","獵手弓","星塵法杖","月牙鐮","雷霆錘","影爪匕首"],helm:["皮帽","鐵盔","巫師尖帽","夜巡兜帽","龍鱗盔","星冠"],armor:["布衣","皮甲","鎖子甲","秘銀甲","龍鱗甲","星辰戰袍"],boots:["布鞋","疾風靴","影行靴","雷紋靴","龍行靴","星塵長靴"],ring:["銅戒","銀戒","翡翠戒","紅寶戒","星隕戒","命運之戒"],amulet:["木符","水晶符","月光符","烈焰符","星核符","命運護符"]};
 const DG_SKILLS = [["whirl","🌀 肉球旋風 B"],["flame","🔥 烈焰爪 B"],["frost","❄️ 霜凍爪 B"],["poison","☠️ 毒霧爆 B"],["thunder","⚡ 雷霆爪 A"],["moon","🌙 月牙斬 A"],["meteor","☄️ 星隕擊 A"],["holy","✨ 聖光治癒 A"],["shadow","🥷 影分身斬 S"],["quake","🌋 地裂震 S"],["tornado","🌪️ 龍捲風暴 S"],["judge","👑 終焉審判 S"],["sakura","🌸 櫻花飛爪 B"],["bubble","🫧 泡泡爆裂 B"],["vine","🌿 藤蔓纏繞 B"],["roar","📣 音波喵吼 B"],["sand","🏜️ 沙塵旋風 B"],["splash","💦 水花濺射 B"],["bee","🐝 蜂群突襲 B"],["magnet","🧲 磁力拉扯 B"],["magma","🌋 熔岩噴泉 A"],["icefield","🧊 冰封領域 A"],["stormcloud","⛈️ 雷雲風暴 A"],["chain","⛓️ 暗影鎖鏈 A"],["holysword","🗡️ 聖劍墜落 A"],["swamp","🟢 毒沼擴散 A"],["mirror","🪞 鏡像反擊 A"],["rift","🌀 時空裂隙 A"],["phoenix","🔥 鳳凰涅槃斬 S"],["blackhole","🕳️ 黑洞吞噬 S"],["galaxy","🌌 星河墜落 S"],["dragon","🐉 龍魂覺醒 S"],["voidjudge","⚖️ 虛空審判 S"],["genesis","☀️ 創世之光 S"],["rose","🌹 終焉薔薇 S"],["ninelives","🐱 九命貓神降臨 S"]];
-const DG_TITLES = [["novice", "稀有・新手"], ["traveler", "稀有・旅人"], ["hunter", "稀有・獵人"], ["collector", "稀有・收藏家"], ["scrapper", "稀有・廢品商人"], ["summoner", "稀有・召喚學徒"], ["trainee", "稀有・基礎紮實的"], ["famous", "稀有・小有名氣"], ["supernova", "英雄・超新星"], ["wanderer", "英雄・偏僻地方旅人"], ["ghost", "英雄・幽靈"], ["rough", "英雄・粗獷的"], ["sturdy", "英雄・結實的"], ["guide", "英雄・塔之嚮導"], ["persistent", "英雄・堅持不懈的"], ["tamer", "英雄・馴獸師"], ["adventurer", "傳說・冒險家"], ["nightmare", "傳說・噩夢"], ["strong", "傳說・強者"], ["boss", "傳說・大哥"], ["lava", "傳說・在熔岩中沐浴的"], ["social", "傳說・社牛"], ["animallover", "傳說・動物愛好者"], ["veteran", "傳說・熟練者"], ["fallen", "神話・墮落的"], ["sage", "神話・賢者"], ["bloodmoon", "神話・血月"], ["solver", "神話・解決者"], ["general", "神話・先鋒大將"], ["master", "神話・老練的"], ["realman", "神話・純爺們"], ["dreamer", "神話・逐夢者"], ["demonhunter", "神話・惡魔獵人"]];
-const DG_FRAMES = [["basic", "基本邊框"], ["wood", "原木邊框"], ["gold", "黃金邊框"], ["leaf", "綠葉邊框"], ["lava", "熔岩邊框"], ["ice", "冰晶邊框"], ["candy", "糖果邊框"], ["sakura", "櫻花邊框"], ["ocean", "海洋邊框"], ["shadow", "影傘邊框"], ["rose", "玫瑰邊框"], ["angel", "天使邊框"], ["void", "虛空之眼邊框"], ["steam", "蒸汽邊框"], ["archer", "弓手邊框"], ["mage", "法師邊框"], ["swordsman", "劍客邊框"], ["violet", "星空邊框"], ["sunrise", "日出邊框"], ["waterfall", "瀑布邊框"], ["flame", "熾焰邊框"], ["mythic", "神話極光邊框"]];
+const DG_TITLES = [["novice", "稀有・新手"], ["traveler", "稀有・旅人"], ["hunter", "稀有・獵人"], ["collector", "稀有・收藏家"], ["scrapper", "稀有・廢品商人"], ["summoner", "稀有・召喚學徒"], ["trainee", "稀有・基礎紮實的"], ["famous", "稀有・小有名氣"], ["supernova", "英雄・超新星"], ["wanderer", "英雄・偏僻地方旅人"], ["ghost", "英雄・幽靈"], ["rough", "英雄・粗獷的"], ["sturdy", "英雄・結實的"], ["guide", "英雄・塔之嚮導"], ["persistent", "英雄・堅持不懈的"], ["tamer", "英雄・馴獸師"], ["adventurer", "傳說・冒險家"], ["nightmare", "傳說・噩夢"], ["strong", "傳說・強者"], ["boss", "傳說・大哥"], ["lava", "傳說・在熔岩中沐浴的"], ["social", "傳說・社牛"], ["animallover", "傳說・動物愛好者"], ["veteran", "傳說・熟練者"], ["fallen", "神話・墮落的"], ["sage", "神話・賢者"], ["bloodmoon", "神話・血月"], ["solver", "神話・解決者"], ["general", "神話・先鋒大將"], ["master", "神話・老練的"], ["realman", "神話・純爺們"], ["dreamer", "神話・逐夢者"], ["demonhunter", "神話・惡魔獵人"], ["abysswalker", "神話・深淵行者"], ["voidlord", "神話・虛空君王"], ["worldend", "神話・世界盡頭的"], ["ascendant", "神話・昇華者"], ["centurion", "神話・百級傳說"], ["transcendent", "神話・超凡入聖"], ["bicentennial", "神話・二百級神話"], ["gearhead", "稀有・裝備控"], ["recycler", "稀有・回收達人"], ["summonadept", "稀有・召喚熟手"], ["grinder", "稀有・苦練者"], ["ascend120", "英雄・百二昇華"], ["deepwalker", "英雄・深淵漫步者"], ["lootking", "英雄・拾荒之王"], ["salvagemaster", "英雄・分解大師"], ["summonmaster", "英雄・召喚大師"], ["trainmaster", "英雄・訓練大師"], ["ascend130", "傳說・百三超凡"], ["abyssconqueror", "傳說・深淵征服者"], ["slayer500k", "傳說・五十萬斬"], ["treasurelord", "傳說・寶物領主"], ["salvagelord", "傳說・分解領主"], ["summonlord", "傳說・召喚領主"], ["trainlord", "傳說・訓練領主"], ["ascend180", "神話・百八神話"], ["gate4000", "神話・四千關守門人"], ["gate5000", "神話・五千關霸主"], ["genesis6000", "神話・創世之門開啟者"], ["slayer1m", "神話・百萬斬"], ["treasuregod", "神話・寶物之神"], ["salvagegod", "神話・分解之神"], ["summongod", "神話・召喚之神"], ["traingod", "神話・訓練之神"], ["lv300immortal", "神話・三百級不朽"], ["lv500eternal", "神話・五百級永恆"]];
+const DG_FRAMES = [["basic", "基本邊框"], ["wood", "原木邊框"], ["gold", "黃金邊框"], ["leaf", "綠葉邊框"], ["lava", "熔岩邊框"], ["ice", "冰晶邊框"], ["candy", "糖果邊框"], ["sakura", "櫻花邊框"], ["ocean", "海洋邊框"], ["shadow", "影傘邊框"], ["rose", "玫瑰邊框"], ["angel", "天使邊框"], ["void", "虛空之眼邊框"], ["steam", "蒸汽邊框"], ["archer", "弓手邊框"], ["mage", "法師邊框"], ["swordsman", "劍客邊框"], ["violet", "星空邊框"], ["sunrise", "日出邊框"], ["waterfall", "瀑布邊框"], ["flame", "熾焰邊框"], ["mythic", "神話極光邊框"], ["gate4000", "星界邊框"], ["gate5000", "虛空王庭邊框"], ["genesis", "創世之門邊框"], ["lv150", "超凡邊框"], ["lv200", "二百級神話邊框"], ["lv300", "曜金不朽冠冕邊框"], ["lv500", "星河永恆神座邊框"]];
+const dgInvCap = lv => 60 + 30 * Math.min(5, Math.floor(Math.max(1, lv || 1) / 100)); // 背包容量依等級 60/90/120/150/180/210
 const DG_THEMES = [["original","原本光效"],["sakura","櫻花粉"],["star","星空紫"],["ocean","海洋藍"],["emerald","翡翠綠"],["flame","熾焰橘"],["gold","黃金"],["void","虛空黑紫"],["angelclaw","天使聖爪（限定）"]];
 let DUNGEONS = [];
 async function loadDungeons() {
@@ -707,7 +678,7 @@ function drawDungeons(q) {
       <div class="nh"><b>${esc(x.name || "（沒有暱稱）")}</b>
         <span class="tag">${x.owner ? "👑 負責人小窩" : "小窩 " + esc(x.code || "")}</span>
         <span class="small">🐱 ${esc(CATS[x.cat] || x.cat || "橘貓")}・上線 ${ago(x.seen)}</span>
-        <span class="small">${x.dungeon ? `⚔️ Lv.${x.dungeon.lv}・第 ${x.dungeon.stage} 關（最高 ${x.dungeon.maxStage}）・🪙 ${x.dungeon.gold.toLocaleString()}・🎟️ ${x.dungeon.tickets}・擊殺 ${x.dungeon.kills.toLocaleString()}・背包 ${x.dungeon.invCount}/60` : "還沒進過喵喵深淵"}</span>
+        <span class="small">${x.dungeon ? `⚔️ Lv.${x.dungeon.lv}・第 ${x.dungeon.stage} 關（最高 ${x.dungeon.maxStage}）・🪙 ${x.dungeon.gold.toLocaleString()}・🎟️ ${x.dungeon.tickets}・擊殺 ${x.dungeon.kills.toLocaleString()}・背包 ${x.dungeon.invCount}/${dgInvCap(x.dungeon.lv)}` : "還沒進過喵喵深淵"}</span>
         <button class="btn mint" data-dged="${x.uid}" style="padding:4px 10px;margin-left:auto">✏️ 編輯喵喵深淵</button>
       </div>
       <div data-dgbox="${x.uid}"></div>
@@ -738,7 +709,7 @@ async function loadDungeonDetail(uid, box) {
       ${num("lv","⭐ 等級（不上限）",70)}${num("exp","經驗")}${num("gold","🪙 金幣（上限一千兆）",170)}${num("tickets","🎟️ 召喚券",80)}
     </div>
     <div class="row" style="margin-top:6px">
-      ${num("stage","目前關卡（1-6000）",80)}${num("maxStage","最高關卡（1-6000）",80)}${num("stageKills","本關擊殺",80)}${num("kills","累計擊殺",110)}
+      ${num("stage","目前關卡（破6000無盡）",90)}${num("maxStage","最高關卡（破6000無盡）",90)}${num("stageKills","本關擊殺",80)}${num("kills","累計擊殺",110)}
     </div>
     <div class="row" style="margin-top:6px">
       ${num("loot","拾取裝備",80)}${num("salvage","累計分解",80)}${num("summons","累計召喚",80)}${num("summonPity","S 保底進度（0-99）",70)}
@@ -757,7 +728,7 @@ async function loadDungeonDetail(uid, box) {
     </div></div>
     <div style="margin-top:8px"><b class="small">🎒 身上裝備</b>
       ${DG_SLOTS.map(([k,n]) => `<div class="small" style="margin-top:2px">${n}：${dgItemTxt((v.equip || {})[k])}</div>`).join("")}
-      <p class="small" style="margin:4px 0">背包 ${v.invCount}/60 件${v.inv && v.inv.length ? "：" + v.inv.slice(0, 12).map(dgItemTxt).join("、") + (v.inv.length > 12 ? "…等 " + v.inv.length + " 件" : "") : ""}</p>
+      <p class="small" style="margin:4px 0">背包 ${v.invCount}/${dgInvCap(v.lv)} 件${v.inv && v.inv.length ? "：" + v.inv.slice(0, 12).map(dgItemTxt).join("、") + (v.inv.length > 12 ? "…等 " + v.inv.length + " 件" : "") : ""}</p>
     </div>
     <div style="margin-top:8px"><b class="small">🎁 發一件裝備到背包</b>
       <div class="row" style="margin-top:4px">

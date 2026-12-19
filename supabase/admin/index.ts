@@ -1,4 +1,4 @@
-// 喵喵小窩：負責人專用後台 API（給 admin.html 用）
+// 貓窩：負責人專用後台 API（給 admin.html 用）
 // 驗證方式：請求要帶 x-admin-key，跟 Supabase Secrets 裡的 ADMIN_KEY 一樣才放行。
 // 部署：Edge Functions → Deploy a new function → 名稱 admin → 貼上這份 → Deploy
 // Secrets 要設：ADMIN_KEY（自己想一組長密碼，不要跟任何人說）
@@ -93,7 +93,7 @@ async function unbind(client: any, uid: string, provider: string) {
 }
 
 async function users() {
-  const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, allcats, rank_ok").order("created_at", { ascending: false });
+  const { data: couples } = await supabase.from("couples").select("id, code, created_at, is_owner, vip, rank_ok").order("created_at", { ascending: false });
   const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").order("created_at");
   // 已離開的玩家（update_137 member_history）：名字不要直接消失，後台標「已離開」；
   // 還沒跑 update_137 時表不存在，讀不到就當沒有，不影響其他功能。
@@ -110,7 +110,7 @@ async function users() {
     const ms = (members || []).filter((m) => m.couple_id === c.id);
     const { count } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("couple_id", c.id);
     out.push({
-      id: c.id, code: c.code, created_at: c.created_at, owner: !!c.is_owner, vip: !!c.vip, allcats: !!c.allcats, rank_ok: !!c.rank_ok,
+      id: c.id, code: c.code, created_at: c.created_at, owner: !!c.is_owner, vip: !!c.vip, rank_ok: !!c.rank_ok,
       mode: modeOf.get(c.id) || "couple", msgs: count || 0, coins: coinsOf.get(c.id) || 0,
       hearts: heartsOf.get(c.id) || 0, lv: lvOf(heartsOf.get(c.id) || 0),
       last_at: ms.reduce((a, m) => Math.max(a, +new Date(m.updated_at)), +new Date(c.created_at)),
@@ -132,104 +132,100 @@ async function users() {
 }
 
 
-const Q2CATS = ["q2star", "q2rainbow", "q2game", "q2gold"];
 async function memberOf(uid: string) {
   const { data } = await supabase.from("members").select("user_id, couple_id, name, cat, created_at, updated_at").eq("user_id", uid).single();
   return data;
 }
-async function grantCat(uid: string, cat: string) {
-  const m = await memberOf(uid);
-  if (!m) throw new Error("not_found");
-  const gift = (k: string) => supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid });
-  if (Q2CATS.includes(cat)) { await supabase.from("quest2_got").upsert({ user_id: uid, cat }); await gift(cat); }
-  else if (cat === "qn") { await supabase.from("quest_got").upsert({ user_id: uid, color: 1 }); await gift("qn"); }
-  else if (cat === "pj") await gift("pj");
-  else if (cat === "star") await supabase.from("survey_resp").upsert({ user_id: uid, sid: "s1", ans: {} });
-  else if (/^bd[1-9]$/.test(cat)) {
-    const yr = +new Date().toLocaleString("en-US", { timeZone: "Asia/Taipei", year: "numeric" });
-    await supabase.from("bday_got").upsert({ user_id: uid, yr, col: +cat.slice(2) });
-  } else if (/^pc([1-9]|1[0-2])$/.test(cat)) {
-    await supabase.from("poorcat_got").upsert({ couple_id: m.couple_id, name: m.name, uid, col: +cat.slice(2) });
-  } else throw new Error("bad_cat");
-}
-async function ownedCats(uid: string) {
-  const m = await memberOf(uid);
-  if (!m) return [];
-  const out: string[] = [];
-  const { data: sv } = await supabase.from("survey_resp").select("sid").eq("user_id", uid).eq("sid", "s1");
-  if ((sv || []).length) out.push("star");
-  const { data: gifts } = await supabase.from("gift_got").select("k").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
-  (gifts || []).forEach((g) => { if (g.k === "pj" || g.k === "qn" || Q2CATS.includes(g.k)) out.push(g.k); });
-  const { data: q2 } = await supabase.from("quest2_got").select("cat").eq("user_id", uid);
-  (q2 || []).forEach((g) => out.push(g.cat));
-  const { data: qn } = await supabase.from("quest_got").select("color").eq("user_id", uid);
-  if ((qn || []).length) out.push("qn");
-  const { data: bd } = await supabase.from("bday_got").select("col").eq("user_id", uid);
-  (bd || []).forEach((b) => out.push("bd" + b.col));
-  const { data: pc } = await supabase.from("poorcat_got").select("col").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
-  (pc || []).forEach((p) => out.push("pc" + p.col));
-  return [...new Set(out)];
-}
-async function qnView(uid: string) {
-  const need: Record<string, number> = { day: 3, game: 3, play: 5, note: 1, ledger: 1, save: 1, text: 10, sticker: 1 };
-  const { data: prog } = await supabase.from("quest_prog").select("task").eq("user_id", uid);
-  const start = "2026-12-10T00:00:00+08:00";
-  const { count: text } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("sender", uid).eq("kind", "text").gte("created_at", start);
-  const { count: sticker } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("sender", uid).eq("kind", "sticker").gte("created_at", start);
-  const p: Record<string, number> = {};
-  for (const k of ["day", "game", "play", "note", "ledger", "save"]) p[k] = Math.min((prog || []).filter((x) => x.task === k).length, need[k]);
-  p.text = Math.min(text || 0, 10); p.sticker = Math.min(sticker || 0, 1);
-  const { data: got } = await supabase.from("quest_got").select("color").eq("user_id", uid);
-  return { p, need, got: (got || []).length ? got![0].color : 0 };
-}
-
-async function questView(uid: string) {
-  const start = "2026-12-12T00:00:00+08:00";
-  const { count: msg } = await supabase.from("messages").select("id", { count: "exact", head: true })
-    .eq("sender", uid).in("kind", ["text", "sticker"]).gte("created_at", start);
-  const { data: prog } = await supabase.from("quest2_prog").select("task").eq("user_id", uid);
-  const { data: got } = await supabase.from("quest2_got").select("cat").eq("user_id", uid);
-  const n = (t: string) => (prog || []).filter((p) => p.task === t).length;
+// 現行貓只有 6 種新貓色（設定頁無名稱標籤，後台用顏色辨識）；舊貓/限定貓/生日/成就補發已全刪，不要加回
+const CAT_COLORS = ["milktea", "black", "gray", "cow", "orange", "white"];
+// Pochi 家具 23 件（小窩共用擁有 pet.pochiOwned 的 pochi_<id>；眼鏡各買各的 pochi_glasses_<uid>，也可存玩家檔案 outfits 的 "glasses"）
+const POCHI_ITEMS = ["curtain","picplant","tag1","hearttag","shelf","plant","scratch","roundscratch","table","foodbag","bowl2","catfood","carrier","home","bowl","stripescratch","playground","blinds","bigwin","tower3","stairs","pole","smallframe"];
+async function pochiView(coupleId: string, uid: string) {
+  const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", coupleId).eq("game", "pet").maybeSingle();
+  const { data: room } = await supabase.from("game_state").select("state").eq("couple_id", coupleId).eq("game", "pochiroom").maybeSingle();
+  const owned = new Set<string>([...(pet?.state?.pochiOwned || []), ...(pet?.state?.owned || [])].map(String));
+  const items = room?.state?.items && typeof room.state.items === "object" ? room.state.items : {};
+  // 玩家檔案（update_212）：表還沒建時讀不到就回 null，不擋後台
+  let profile: any = null, profileSql = true;
+  const pr = await supabase.from("player_profiles").select("name, cat, badge, outfits, updated_at").eq("user_id", uid).maybeSingle();
+  if (pr.error) profileSql = false; else profile = pr.data || null;
   return {
-    q2star: { p: Math.min((msg || 0) + n("msgcredit"), 50), need: 50, real: Math.min(msg || 0, 50), credit: n("msgcredit") },
-    q2rainbow: { p: Math.min(n("day"), 7), need: 7 },
-    q2game: { p: Math.min(n("play"), 20), need: 20 },
-    q2gold: { p: Math.min(n("save"), 5), need: 5 },
-    q2note: { p: Math.min(n("note"), 10), need: 10 },
-    got: (got || []).map((g) => g.cat),
+    furniture: POCHI_ITEMS.filter((id) => owned.has("pochi_" + id) || items[id]),
+    placed: POCHI_ITEMS.filter((id) => items[id] && items[id].on),
+    glasses: owned.has("pochi_glasses_" + uid) || (profile?.outfits || []).includes("glasses"),
+    wall: /^[A-X]$/.test(room?.state?.room?.wall || "") ? room.state.room.wall : null,
+    floor: /^[A-X]$/.test(room?.state?.room?.floor || "") ? room.state.room.floor : null,
+    beds: room?.state?.beds && typeof room.state.beds === "object" ? Object.keys(room.state.beds).length : 0,
+    profile, profileSql,
   };
+}
+async function pochiSet(coupleId: string, uid: string, body: any) {
+  const { data: pet } = await supabase.from("game_state").select("state, version").eq("couple_id", coupleId).eq("game", "pet").maybeSingle();
+  const state: any = { ...(pet?.state || {}) };
+  const owned = new Set<string>((state.pochiOwned || []).map(String));
+  if (Array.isArray(body.furniture)) {
+    for (const id of POCHI_ITEMS) { if (body.furniture.includes(id)) owned.add("pochi_" + id); else owned.delete("pochi_" + id); }
+  }
+  if (typeof body.glasses === "boolean") {
+    if (body.glasses) owned.add("pochi_glasses_" + uid); else owned.delete("pochi_glasses_" + uid);
+  }
+  state.pochiOwned = [...owned];
+  const { error } = await supabase.from("game_state").upsert(
+    { couple_id: coupleId, game: "pet", state, version: (pet?.version || 0) + 1, updated_at: new Date().toISOString() },
+    { onConflict: "couple_id,game" });
+  if (error) throw new Error(String(error.message || error));
+  // 眼鏡同步進玩家檔案（有跑 update_212 才寫得進去；沒跑就只存小窩這份）
+  if (typeof body.glasses === "boolean") {
+    const pr = await supabase.from("player_profiles").select("outfits").eq("user_id", uid).maybeSingle();
+    if (!pr.error) {
+      const outfits = new Set<string>((pr.data?.outfits || []).map(String));
+      if (body.glasses) outfits.add("glasses"); else outfits.delete("glasses");
+      await supabase.from("player_profiles").upsert(
+        { user_id: uid, outfits: [...outfits], updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    }
+  }
 }
 
 
 // 喵喵便利商店存檔（game_state game="store"，小窩共用一間店；欄位與 games/store.js norm 一致）
-const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee", "xmascookie", "sakuramochi", "summersoda", "halloweencandy", "matcha", "caramel", "seaonigiri", "cheesecake"];
-const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug", "xmastree", "aquarium", "gacha", "claw", "fireplace", "wishing"];
+const STORE_PROD = ["milk", "bread", "onigiri", "drink", "pudding", "fishcan", "cake", "coffee", "popbutter", "popcaramel", "popberry", "popsalt", "popcheese", "popseaweed", "xmascookie", "sakuramochi", "summersoda", "halloweencandy", "matcha", "caramel", "seaonigiri", "cheesecake"];
+const STORE_FURN = ["shelf", "fridge", "bakery", "ice", "coffee", "counter", "plant", "table", "rug", "xmastree", "aquarium", "gacha", "claw", "fireplace", "wishing", "popcorn"];
 const STORE_DECO = ["sign", "plant", "music", "neon"];
 const STORE_REG = ["r1", "r2", "r3", "r4"];
-const STORE_STYLES = ["japanese", "nordic", "retro", "tech", "industrial", "xmas"];
-const STORE_FIXED_DECOR = ["plant", "xmastree", "aquarium", "gacha", "claw", "fireplace", "wishing"];
-const STORE_STYLE_ITEMS = [...STORE_FURN.filter((t) => !STORE_FIXED_DECOR.includes(t)), "floor", "wall"]; // 主題包 10 件：8 種家具（固定造型裝飾除外）＋地板＋牆壁
+const STORE_STYLES = ["popretro", "popjapan", "xmas", "sakura", "blackgold", "mint", "galaxy", "strawberry", "cabin", "japanese", "tech"];
+const STORE_STYLE_REMOVED: Record<string, string> = { nordic: "mint", retro: "popretro", industrial: "blackgold", popcat: "sakura", poptech: "tech" }; // 已移除風格轉對應新款（與 games/store.js 一致）
+const STORE_FIXED_DECOR = ["plant"]; // 只有盆栽不進風格主題包，其餘含爆米花機與裝飾都能套風格
+const STORE_STYLE_ITEMS = [...STORE_FURN.filter((t) => !STORE_FIXED_DECOR.includes(t)), "floor", "wall"]; // 主題包：所有家具（盆栽除外）＋地板＋牆壁
 const STORE_PLANTS = ["classic", "succulent", "cactus", "catgrass", "sunflower", "lavender", "pothos", "bamboo", "tulip", "monstera", "flytrap", "palm", "sakura", "pine", "orchid"];
 const STORE_PLANT_COST: Record<string, number> = { classic: 0, succulent: 300, cactus: 300, catgrass: 400, sunflower: 500, lavender: 500, pothos: 500, bamboo: 500, tulip: 600, monstera: 600, flytrap: 600, palm: 700, sakura: 800, pine: 800, orchid: 900 };
 function storePlantSanitize(o: any) { // 盆栽款式解鎖：只留合法款式（經典免費不用記）
   if (!o || typeof o !== "object") return {};
   return Object.fromEntries(Object.entries(o).filter(([k, v]) => v && STORE_PLANTS.includes(k) && k !== "classic").map(([k]) => [k, true]));
 }
-const STORE_STYLE_COST: Record<string, number> = { japanese: 4000, nordic: 4000, retro: 5000, tech: 8000, industrial: 5000, xmas: 5000 };
-function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵
+const STORE_STYLE_COST: Record<string, number> = { popretro: 5000, popjapan: 4000, xmas: 5000, sakura: 5000, blackgold: 8000, mint: 4000, galaxy: 8000, strawberry: 5000, cabin: 5000, japanese: 4000, tech: 8000 };
+function storeStyleSanitize(o: any) { // 整套 furnStyles[style] 或單件 furnStyles[style:type]，只留合法鍵；已移除風格轉對應新款
   if (!o || typeof o !== "object") return {};
-  return Object.fromEntries(Object.entries(o).filter(([k, v]) => {
-    if (!v) return false;
-    const [sty, ty] = k.split(":");
-    return STORE_STYLES.includes(sty) && (ty === undefined || STORE_STYLE_ITEMS.includes(ty));
-  }).map(([k]) => [k, true]));
+  const out: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (!v) continue;
+    const [sty0, ty] = k.split(":");
+    let sty = STORE_STYLE_REMOVED[sty0] || sty0;
+    if (sty === "popjapan" && o["japanese" + (ty ? ":" + ty : "")]) sty = "japanese";
+    if (STORE_STYLES.includes(sty) && (ty === undefined || STORE_STYLE_ITEMS.includes(ty)))
+      out[sty + (ty ? ":" + ty : "")] = true;
+  }
+  // popjapan 已併入 japanese（遊戲 norm 同步）：有 popjapan 解鎖也給 japanese
+  for (const k of Object.keys(out)) if (k === "popjapan" || k.startsWith("popjapan:"))
+    out[k.replace(/^popjapan/, "japanese")] = true;
+  return out;
 }
+const storeStyleMap = (sty: any) => STORE_STYLE_REMOVED[String(sty || "")] || String(sty || "classic");
 // 與 games/store.js norm 一致的上限與異常合理化（2026-12-14 同步暴增事故）：
 // 後台看到/存回的都先壓回經營上可能的範圍，天文數字不會再被存回去疊加。
-const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38, xmascookie: 26, sakuramochi: 28, summersoda: 24, halloweencandy: 23, matcha: 36, caramel: 44, seaonigiri: 50, cheesecake: 60 };
-const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5, xmascookie: 1, sakuramochi: 1, summersoda: 1, halloweencandy: 1, matcha: 2, caramel: 2, seaonigiri: 3, cheesecake: 3 };
-const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500, xmastree: 1200, aquarium: 1800, gacha: 2000, claw: 3000, fireplace: 1600, wishing: 2800 };
-const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan", "xmascookie", "halloweencandy", "seaonigiri"], fridge: ["milk", "drink", "summersoda", "matcha"], bakery: ["bread", "cake", "sakuramochi", "cheesecake"], ice: ["pudding", "caramel"], coffee: ["coffee"] };
+const STORE_PRICE: Record<string, number> = { milk: 13, bread: 15, onigiri: 20, drink: 18, pudding: 25, fishcan: 32, cake: 42, coffee: 38, xmascookie: 26, sakuramochi: 28, summersoda: 24, halloweencandy: 23, matcha: 36, caramel: 44, seaonigiri: 50, cheesecake: 60, popbutter: 22, popcaramel: 28, popberry: 30, popsalt: 22, popcheese: 30, popseaweed: 28 };
+const STORE_PROD_LV: Record<string, number> = { milk: 1, bread: 1, onigiri: 1, drink: 2, pudding: 2, fishcan: 3, cake: 4, coffee: 5, xmascookie: 1, sakuramochi: 1, summersoda: 1, halloweencandy: 1, matcha: 2, caramel: 2, seaonigiri: 3, cheesecake: 3, popbutter: 1, popcaramel: 1, popberry: 1, popsalt: 1, popcheese: 1, popseaweed: 1 };
+const STORE_FURN_COST: Record<string, number> = { shelf: 800, fridge: 1500, bakery: 1800, ice: 1300, coffee: 2000, counter: 1200, plant: 400, table: 1000, rug: 500, xmastree: 1200, aquarium: 1800, gacha: 2000, claw: 3000, fireplace: 1600, wishing: 2800, popcorn: 2400 };
+const STORE_SHELF_PROD: Record<string, string[]> = { shelf: ["onigiri", "fishcan", "xmascookie", "halloweencandy", "seaonigiri"], fridge: ["milk", "drink", "summersoda", "matcha"], bakery: ["bread", "cake", "sakuramochi", "cheesecake"], ice: ["pudding", "caramel"], coffee: ["coffee"], popcorn: ["popbutter", "popcaramel", "popberry", "popsalt", "popcheese", "popseaweed"] };
 const STORE_RECIPES = ["matcha", "caramel", "seaonigiri", "cheesecake"];
 const STORE_SIGN_STYLES = ["pink", "mint", "sky", "honey", "grape", "gold"];
 const STORE_ACHS = ["serve100", "serve500", "serve2000", "total10k", "total100k", "lv3", "lv5", "staff2", "reg4", "recipe4"];
@@ -331,7 +327,7 @@ function storeSanitize(st: any) {
       + ((s.staffHire?.flower || (!s.staffHire && (+s.staff || 0) >= 2)) ? 18000 : 0)
       + STORE_DECO.reduce((a, id) => a + (s.deco?.[id] ? STORE_DECO_COST[id] : 0), 0)
       + STORE_STYLES.reduce((a, id) => a + (s.furnStyles?.[id] ? STORE_STYLE_COST[id]
-          : STORE_STYLE_ITEMS.filter((t) => s.furnStyles?.[id + ":" + t]).length * Math.round(STORE_STYLE_COST[id] / 10 * 1.4 / 100) * 100), 0)
+          : STORE_STYLE_ITEMS.filter((t) => s.furnStyles?.[id + ":" + t]).length * Math.round(STORE_STYLE_COST[id] / STORE_STYLE_ITEMS.length * 1.4 / 100) * 100), 0)
       + STORE_PLANTS.reduce((a, id) => a + (s.plants?.[id] ? STORE_PLANT_COST[id] : 0), 0);
     s.money = Math.min(s.money, Math.max(1000, 3000 + (+s.adminMoney || 0) + s.total - invested));
     for (const id of STORE_PROD) s.storage[id] = Math.min(s.storage[id], 99);
@@ -339,11 +335,12 @@ function storeSanitize(st: any) {
   s.furnStyles = storeStyleSanitize(s.furnStyles);
   s.plants = storePlantSanitize(s.plants);
   storeExtraSanitize(s);
-  // 地板／牆壁目前風格；未解鎖（或已移除的風格）退回原木經典
+  // 地板／牆壁目前風格；已移除風格先轉對應新款，未解鎖退回 A 經典紅金
+  s.floorStyle = storeStyleMap(s.floorStyle); s.wallStyle = storeStyleMap(s.wallStyle);
   s.floorStyle = (s.floorStyle === "classic" || s.furnStyles[s.floorStyle] || s.furnStyles[s.floorStyle + ":floor"]) ? s.floorStyle : "classic";
   s.wallStyle = (s.wallStyle === "classic" || s.furnStyles[s.wallStyle] || s.furnStyles[s.wallStyle + ":wall"]) ? s.wallStyle : "classic";
   if (Array.isArray(s.layout)) s.layout = s.layout.map((i: any) => i && typeof i === "object"
-    ? { ...i, style: STORE_FIXED_DECOR.includes(i.type) ? "classic" : ((i.style === "classic" || s.furnStyles[i.style] || s.furnStyles[i.style + ":" + i.type]) ? i.style : "classic"),
+    ? { ...i, style: STORE_FIXED_DECOR.includes(i.type) ? "classic" : ((storeStyleMap(i.style) === "classic" || s.furnStyles[storeStyleMap(i.style)] || s.furnStyles[storeStyleMap(i.style) + ":" + i.type]) ? storeStyleMap(i.style) : "classic"),
         variant: i.type === "plant" && (i.variant === "classic" || s.plants[i.variant]) ? i.variant : "classic" } : i);
   return storeShelfNormalize(s); // 每座貨架獨立庫存遷移/清理/合計重算
 }
@@ -392,8 +389,8 @@ const DG_RAR_MULT = [0.70, 1.0, 1.45, 2.0, 2.45];
 const DG_RAR_AFF = [0, 2, 4, 5, 5];
 const DG_AFFIX: [string, number, string][] = [["atk", .55, "+"], ["hp", 3.2, "+"], ["crit", .045, "%"], ["critd", .16, "%"], ["spd", .05, "%"], ["gold", .09, "%"], ["exp", .07, "%"], ["luck", .08, "%"]];
 const DG_SKILLS = ["whirl", "flame", "frost", "poison", "thunder", "moon", "meteor", "holy", "shadow", "quake", "tornado", "judge", "sakura", "bubble", "vine", "roar", "sand", "splash", "bee", "magnet", "magma", "icefield", "stormcloud", "chain", "holysword", "swamp", "mirror", "rift", "phoenix", "blackhole", "galaxy", "dragon", "voidjudge", "genesis", "rose", "ninelives"];
-const DG_TITLES = ["novice", "traveler", "hunter", "collector", "scrapper", "summoner", "trainee", "famous", "supernova", "wanderer", "ghost", "rough", "sturdy", "guide", "persistent", "tamer", "adventurer", "nightmare", "strong", "boss", "lava", "social", "animallover", "veteran", "fallen", "sage", "bloodmoon", "solver", "general", "master", "realman", "dreamer", "demonhunter", "abysswalker", "voidlord", "worldend", "ascendant", "centurion","transcendent","bicentennial","gearhead","recycler","summonadept","grinder","ascend120","deepwalker","lootking","salvagemaster","summonmaster","trainmaster","ascend130","abyssconqueror","slayer500k","treasurelord","salvagelord","summonlord","trainlord","ascend180","gate4000","gate5000","genesis6000","slayer1m","treasuregod","salvagegod","summongod","traingod"];
-const DG_FRAMES = ["basic", "wood", "gold", "leaf", "lava", "ice", "candy", "sakura", "ocean", "shadow", "rose", "angel", "void", "steam", "archer", "mage", "swordsman", "violet", "sunrise", "waterfall", "flame", "mythic"];
+const DG_TITLES = ["novice", "traveler", "hunter", "collector", "scrapper", "summoner", "trainee", "famous", "supernova", "wanderer", "ghost", "rough", "sturdy", "guide", "persistent", "tamer", "adventurer", "nightmare", "strong", "boss", "lava", "social", "animallover", "veteran", "fallen", "sage", "bloodmoon", "solver", "general", "master", "realman", "dreamer", "demonhunter", "abysswalker", "voidlord", "worldend", "ascendant", "centurion","transcendent","bicentennial","gearhead","recycler","summonadept","grinder","ascend120","deepwalker","lootking","salvagemaster","summonmaster","trainmaster","ascend130","abyssconqueror","slayer500k","treasurelord","salvagelord","summonlord","trainlord","ascend180","gate4000","gate5000","genesis6000","slayer1m","treasuregod","salvagegod","summongod","traingod", "lv300immortal", "lv500eternal"];
+const DG_FRAMES = ["basic", "wood", "gold", "leaf", "lava", "ice", "candy", "sakura", "ocean", "shadow", "rose", "angel", "void", "steam", "archer", "mage", "swordsman", "violet", "sunrise", "waterfall", "flame", "mythic", "gate4000", "gate5000", "genesis", "lv150", "lv200", "lv300", "lv500"];
 const DG_THEMES = ["original", "sakura", "star", "ocean", "emerald", "flame", "gold", "void", "angelclaw"];
 const dgKey = (uid: string) => "dg:" + String(uid || "").replace(/-/g, "").slice(0, 16);
 const dgNum = (v: unknown, max = 999999999) => Math.max(0, Math.min(max, Math.floor(+(v as number) || 0)));
@@ -469,7 +466,7 @@ Deno.serve(async (req) => {
         const { data: ms } = await supabase.from("members").select("user_id").eq("couple_id", f.couple_id);
         if ((ms || []).some((m) => m.user_id === f.user_id)) {
           const sender = (ms || []).find((m) => m.user_id !== f.user_id)?.user_id || f.user_id;
-          await supabase.from("messages").insert({ couple_id: f.couple_id, sender, name: "喵喵小窩", cat: "orange", body: "📮 負責人回覆了你的回報：" + text.slice(0, 200), kind: "memo" });
+          await supabase.from("messages").insert({ couple_id: f.couple_id, sender, name: "貓窩", cat: "orange", body: "📮 負責人回覆了你的回報：" + text.slice(0, 200), kind: "memo" });
         }
       }
       return json({ ok: true });
@@ -499,27 +496,7 @@ Deno.serve(async (req) => {
     if (a === "set_flags") {
       const patch: Record<string, boolean> = {};
       if (typeof body.vip === "boolean") patch.vip = body.vip;
-      if (typeof body.allcats === "boolean") patch.allcats = body.allcats;
       await supabase.from("couples").update(patch).eq("id", body.id);
-      return json({ ok: true });
-    }
-    if (a === "grant_cat") {
-      try { await grantCat(String(body.uid || ""), String(body.cat || "")); } catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
-      return json({ ok: true });
-    }
-    if (a === "revoke_cat") {
-      const uid = String(body.uid || ""), cat = String(body.cat || "");
-      const m = await memberOf(uid);
-      if (!m) return json({ error: "not_found" }, 404);
-      if (Q2CATS.includes(cat)) { await supabase.from("quest2_got").delete().eq("user_id", uid).eq("cat", cat); await supabase.from("gift_got").delete().eq("k", cat).or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`); }
-      else if (cat === "qn") { await supabase.from("quest_got").delete().eq("user_id", uid); await supabase.from("gift_got").delete().eq("k", "qn").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`); }
-      else if (cat === "pj") await supabase.from("gift_got").delete().eq("k", "pj").or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
-      else if (cat === "star") await supabase.from("survey_resp").delete().eq("user_id", uid).eq("sid", "s1");
-      else if (/^bd[1-9]$/.test(cat)) await supabase.from("bday_got").delete().eq("user_id", uid).eq("col", +cat.slice(2));
-      else if (/^pc([1-9]|1[0-2])$/.test(cat)) await supabase.from("poorcat_got").delete().eq("col", +cat.slice(2)).or(`uid.eq.${uid},and(couple_id.eq.${m.couple_id},name.eq.${m.name})`);
-      else return json({ error: "bad_cat" }, 400);
-      const wearing = m.cat === cat || (cat === "qn" && /^qn[1-6]$/.test(m.cat || ""));
-      if (wearing) await supabase.from("members").update({ cat: "orange" }).eq("user_id", uid);
       return json({ ok: true });
     }
     if (a === "member_detail") {
@@ -528,13 +505,19 @@ Deno.serve(async (req) => {
       if (!m) return json({ error: "not_found" }, 404);
       const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "pet").maybeSingle();
       const { data: stock } = await supabase.from("stock_acct").select("cash, trades, bail").eq("user_id", uid).maybeSingle();
-      const { data: bday } = await supabase.from("user_bday").select("md").eq("user_id", uid).maybeSingle();
       const { data: storeRow } = await supabase.from("game_state").select("state").eq("couple_id", m.couple_id).eq("game", "store").maybeSingle();
       const auth = await authMap();
-      return json({ member: m, bind: auth.get(uid) || null, owned: await ownedCats(uid), q2: await questView(uid), qn: await qnView(uid), coins: Math.floor(+(pet?.state?.coins) || 0),
+      return json({ member: m, bind: auth.get(uid) || null, coins: Math.floor(+(pet?.state?.coins) || 0),
+        pochi: await pochiView(m.couple_id, uid),
         store: storeView(storeRow?.state),
-        stock: stock ? { cash: +stock.cash, trades: stock.trades || 0, bail: stock.bail || 0 } : null,
-        bday: bday?.md || "" });
+        stock: stock ? { cash: +stock.cash, trades: stock.trades || 0, bail: stock.bail || 0 } : null });
+    }
+    if (a === "pochi_set") { // 家具共用擁有＋眼鏡個人擁有（後台補發/收回）
+      const uid = String(body.uid || "");
+      const m = await memberOf(uid);
+      if (!m) return json({ error: "not_found" }, 404);
+      try { await pochiSet(m.couple_id, uid, body); } catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
+      return json({ ok: true, pochi: await pochiView(m.couple_id, uid) });
     }
     if (a === "unbind") { // 解除小窩玩家信箱/Google 綁定（資料保留）
       const r: any = await unbind(supabase, String(body.uid || ""), String(body.provider || ""));
@@ -570,70 +553,35 @@ Deno.serve(async (req) => {
         patch.name = nm;
       }
       if (typeof body.cat === "string" && body.cat) {
-        const cat = body.cat;
-        const base = ["orange", "white", "calico", "black", "gray", "cow", "siamese", "tabby", "milktea", "blue", "pink", "off"];
-        if (!base.includes(cat)) {
-          try { await grantCat(uid, /^qn[1-6]$/.test(cat) ? "qn" : cat); } catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
-        }
-        patch.cat = cat;
+        if (!CAT_COLORS.includes(body.cat)) return json({ error: "bad_cat" }, 400); // 現行只有 6 種新貓色
+        patch.cat = body.cat;
       }
       if (Object.keys(patch).length) await supabase.from("members").update(patch).eq("user_id", uid);
       const after = await memberOf(uid);
       return json({ ok: true, member: after, cat_reverted: typeof body.cat === "string" && body.cat !== "" && after?.cat !== body.cat });
-    }
-    if (a === "quest2_set") {
-      const uid = String(body.uid || ""), task = String(body.task || "");
-      const value = Math.max(0, Math.min(60, +body.value || 0));
-      if (!["msg", "day", "play", "save", "note"].includes(task)) return json({ error: "bad_task" }, 400);
-      if (task === "msg") {
-        // 輸入的是「總數」：補登 = 總數 − 實際傳的訊息數
-        const { count: real } = await supabase.from("messages").select("id", { count: "exact", head: true })
-          .eq("sender", uid).in("kind", ["text", "sticker"]).gte("created_at", "2026-12-12T00:00:00+08:00");
-        const credit = Math.max(0, Math.min(50, value - (real || 0)));
-        await supabase.from("quest2_prog").delete().eq("user_id", uid).eq("task", "msgcredit");
-        const rows = Array.from({ length: credit }, (_, i) => ({ user_id: uid, task: "msgcredit", ref: "c" + (i + 1) }));
-        if (rows.length) await supabase.from("quest2_prog").insert(rows);
-      } else {
-        await supabase.from("quest2_prog").delete().eq("user_id", uid).eq("task", task);
-        const rows = Array.from({ length: value }, (_, i) => ({ user_id: uid, task, ref: "c" + (i + 1) }));
-        if (rows.length) await supabase.from("quest2_prog").insert(rows);
-      }
-      return json({ ok: true, q2: await questView(uid) });
-    }
-    if (a === "qn_set") {
-      const uid = String(body.uid || ""), task = String(body.task || "");
-      const need: Record<string, number> = { day: 3, game: 3, play: 5, note: 1, ledger: 1, save: 1 };
-      if (!(task in need)) return json({ error: "bad_task" }, 400);
-      const value = Math.max(0, Math.min(need[task], +body.value || 0));
-      await supabase.from("quest_prog").delete().eq("user_id", uid).eq("task", task);
-      const rows = Array.from({ length: value }, (_, i) => ({ user_id: uid, task, ref: task === "day" ? new Date(Date.now() - i * 86400e3).toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }) : task === "game" ? "g" + (i + 1) : String(i + 1) }));
-      if (rows.length) await supabase.from("quest_prog").insert(rows);
-      return json({ ok: true, qn: await qnView(uid) });
     }
     if (a === "create_nest") {
       // 負責人在後台先建好小窩、產生邀請碼，玩家（或負責人自己）再用邀請碼加入。
       // 不建假 member：join_couple 會在加入時建 member，滿員判斷（家人 6 人、其他 2 人）也靠 room mode。
       const mode = ["couple", "bestie", "bro", "family", "solo"].includes(body.mode) ? body.mode : "couple";
       const vip = body.vip !== false; // 預設 VIP：還沒人加入的空小窩才不會被 cleanup_idle 清掉（需 update_117）
-      const allcats = body.allcats === true;
       const CH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 不用 0/O/1/I/L，唸給玩家聽不會搞混
       let created: { id: string; code: string } | null = null;
       for (let t = 0; t < 20 && !created; t++) {
         const code = Array.from({ length: 6 }, () => CH[Math.floor(Math.random() * CH.length)]).join("");
-        const { data, error } = await supabase.from("couples").insert({ code, vip, allcats }).select("id, code").single();
+        const { data, error } = await supabase.from("couples").insert({ code, vip }).select("id, code").single();
         if (!error && data) created = data;
         else if (error && !/duplicate|unique/i.test(String(error.message || error))) return json({ error: String(error.message || error) }, 400);
       }
       if (!created) return json({ error: "code_taken" }, 500);
       const { error: rerr } = await supabase.from("game_state").insert({ couple_id: created.id, game: "room", state: { mode }, version: 1, updated_at: new Date().toISOString() });
       if (rerr) { await supabase.from("couples").delete().eq("id", created.id); return json({ error: String(rerr.message || rerr) }, 400); }
-      return json({ ok: true, code: created.code, couple_id: created.id, mode, vip, allcats });
+      return json({ ok: true, code: created.code, couple_id: created.id, mode, vip });
     }
     if (a === "set_nest") {
       const id = String(body.id || "");
       const patch: Record<string, unknown> = {};
       if (typeof body.vip === "boolean") patch.vip = body.vip;
-      if (typeof body.allcats === "boolean") patch.allcats = body.allcats;
       if (typeof body.rank_ok === "boolean") patch.rank_ok = body.rank_ok; // 負責人/VIP 小窩勾了才進排行榜（lv_rank 篩選 not (nest_vip and not rank_ok)）
       if (typeof body.code === "string" && body.code) {
         const code = body.code.trim().toUpperCase();
@@ -671,13 +619,6 @@ Deno.serve(async (req) => {
       const { error } = await supabase.from("stock_acct").upsert({ user_id: uid, cash }, { onConflict: "user_id" });
       if (error) return json({ error: String(error.message || error) }, 400);
       return json({ ok: true, cash });
-    }
-    if (a === "bday_set") {
-      const uid = String(body.uid || ""), md = String(body.md || "").trim();
-      if (!md) { await supabase.from("user_bday").delete().eq("user_id", uid); return json({ ok: true, bday: "" }); }
-      if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(md)) return json({ error: "bad_bday" }, 400);
-      await supabase.from("user_bday").upsert({ user_id: uid, md, set_at: new Date().toISOString() }, { onConflict: "user_id" });
-      return json({ ok: true, bday: md });
     }
 
     if (a === "store_list") {
@@ -722,7 +663,7 @@ Deno.serve(async (req) => {
         // 操作式同步：vseq 沿存檔鏈遞增、ops 保留（重置前操作之後會被 epoch 擋下）
         vseq: (+row?.state?.vseq || 0) + 1, writer: "admin", owner: "admin",
         ops: Array.isArray(row?.state?.ops) ? row.state.ops.slice(-300) : [],
-        coinGrant: null, adminMoney: 0, adminTotal: 0, mainLvRewarded: 1, sales: { days: {}, soldN: {}, soldEarn: {} }, petCat: null, furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
+        coinGrant: null, popCook: [], popXmasApplied: false, adminMoney: 0, adminTotal: 0, mainLvRewarded: 1, sales: { days: {}, soldN: {}, soldEarn: {} }, petCat: null, furnStyles: {}, plants: {}, floorStyle: "classic", wallStyle: "classic",
       };
       // adminRev + resetRev 一起更新：玩家在線時遊戲端會即時採用重置後狀態，不會被舊存檔蓋回來
       const { error } = await supabase.from("game_state").upsert(
@@ -793,6 +734,7 @@ Deno.serve(async (req) => {
       if (typeof body.floorStyle === "string") cur.floorStyle = body.floorStyle;
       if (typeof body.wallStyle === "string") cur.wallStyle = body.wallStyle;
       // 地板／牆壁風格沒解鎖就退回原木經典（與遊戲 norm 一致）
+      cur.floorStyle = storeStyleMap(cur.floorStyle); cur.wallStyle = storeStyleMap(cur.wallStyle);
       cur.floorStyle = (cur.floorStyle === "classic" || cur.furnStyles?.[cur.floorStyle] || cur.furnStyles?.[cur.floorStyle + ":floor"]) ? cur.floorStyle : "classic";
       cur.wallStyle = (cur.wallStyle === "classic" || cur.furnStyles?.[cur.wallStyle] || cur.furnStyles?.[cur.wallStyle + ":wall"]) ? cur.wallStyle : "classic";
       if (body.clearOrders) cur.orders = [];
@@ -802,13 +744,13 @@ Deno.serve(async (req) => {
           id: String(i.id || "adm" + ix), type: i.type,
           x: Math.min(96, Math.max(4, +i.x || 50)), y: Math.min(97, Math.max(6, +i.y || 50)),
           r: ((+i.r || 0) % 360 + 360) % 360, sc: 1, z: Math.floor(+i.z || 0),
-          style: STORE_FIXED_DECOR.includes(i.type) ? "classic" : ((i.style === "classic" || cur.furnStyles?.[i.style] || cur.furnStyles?.[i.style + ":" + i.type]) ? i.style : "classic"),
+          style: STORE_FIXED_DECOR.includes(i.type) ? "classic" : ((storeStyleMap(i.style) === "classic" || cur.furnStyles?.[storeStyleMap(i.style)] || cur.furnStyles?.[storeStyleMap(i.style) + ":" + i.type]) ? storeStyleMap(i.style) : "classic"),
           variant: i.type === "plant" && (i.variant === "classic" || cur.plants?.[i.variant]) ? i.variant : "classic",
         }));
         cur.layoutRev = Date.now();
         // 布置被清空或少了收銀台/貨架就不能營業，跟遊戲內規則一致
         const types = cur.layout.map((i: any) => i.type);
-        if (!types.includes("counter") || !types.some((x: string) => ["shelf", "fridge", "bakery", "ice", "coffee"].includes(x))) cur.opened = false;
+        if (!types.includes("counter") || !types.some((x: string) => ["shelf", "fridge", "bakery", "ice", "coffee", "popcorn"].includes(x))) cur.opened = false;
       }
       cur.v2empty = 1; // 避免遊戲 norm 把後台設好的布置當新店清空
       cur.adminMoney = cur.money || 0; cur.adminTotal = cur.total || 0; // 後台設定值不當異常存檔修
@@ -878,7 +820,7 @@ Deno.serve(async (req) => {
         if (c) { const { data } = await supabase.from("members").select("user_id,couple_id,name,cat").eq("couple_id", c.id).eq("name", String(body.name || "").trim()).single(); m = data; }
       }
       if (!m) return json({ error: "not_found" }, 404);
-      const tier = 1;   // 贊助只留 NT$99，舊級距不再發放
+      const tier = 1;   // 贊助只留 NT$99，舊級距不再發放（已發放的保留、可收回）
       const amount = Math.max(0, Math.floor(+body.amount || 99));
       // 分次發放的紀錄保留、不互相覆蓋
       // （update_132 起主鍵 (user_id, tier)；update_135 起多記 couple_id＋name，離開再重新加入自動接回）
@@ -899,7 +841,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ notify: {
             user_id: m.user_id,
             title: "🎁 贊助回饋已發放",
-            body: `${m.name}，謝謝你支持喵喵小窩！${tierName}已經到你的小窩了，打開看看 💖`,
+            body: `${m.name}，謝謝你支持貓窩！${tierName}已經到你的小窩了，打開看看 💖`,
             tag: "meow-sponsor",
             url: "./#home",
           } }),
@@ -970,10 +912,10 @@ Deno.serve(async (req) => {
       setNum("exp"); setNum("gold", 1000000000000000); setNum("tickets", 999999); setNum("stageKills");
       setNum("kills"); setNum("loot"); setNum("salvage"); setNum("summons"); setNum("trainCount");
       if (body.summonPity !== undefined) cur.summonPity = Math.min(99, dgNum(body.summonPity, 99));
-      if (body.stage !== undefined) cur.stage = Math.min(6000, Math.max(1, dgNum(body.stage) || 1));
-      if (body.maxStage !== undefined) cur.maxStage = Math.min(6000, Math.max(1, dgNum(body.maxStage) || 1));
-      cur.stage = Math.min(6000, Math.max(1, dgNum(cur.stage) || 1));
-      cur.maxStage = Math.min(6000, Math.max(cur.stage, dgNum(cur.maxStage) || cur.stage));
+      if (body.stage !== undefined) cur.stage = Math.max(1, dgNum(body.stage, 999999) || 1); // 破 6000 接無盡層，無上限
+      if (body.maxStage !== undefined) cur.maxStage = Math.max(1, dgNum(body.maxStage, 999999) || 1);
+      cur.stage = Math.max(1, dgNum(cur.stage, 999999) || 1);
+      cur.maxStage = Math.max(cur.stage, dgNum(cur.maxStage, 999999) || cur.stage);
       cur.zone = Math.max(1, Math.ceil(cur.stage / 20)); // 與遊戲 effOf 近似，進遊戲 norm 會重算
       if (body.autoSalvage !== undefined) cur.autoSalvage = Math.max(-1, Math.min(3, Math.floor(+body.autoSalvage)));
       if (DG_TITLES.includes(body.profileTitle)) cur.profileTitle = body.profileTitle;
@@ -1052,8 +994,77 @@ Deno.serve(async (req) => {
       const url = Deno.env.get("LS_SUPABASE_URL"), key = Deno.env.get("LS_SERVICE_ROLE_KEY");
       return url && key ? { c: createClient(url, key), separate: true } : { c: supabase, separate: false };
     };
-    if (a === "ls_list" || a === "ls_detail" || a === "ls_reset" || a === "ls_ladder_set" || a === "ls_unbind") {
+    if (String(a || "").startsWith("ls_")) {
       const { c, separate } = lsClient();
+      const logLs = async (action: string, target: string | null, name: string, detail: any) => {
+        try { await c.from("loststorm_admin_log").insert(
+          { action, target_user: target, target_name: String(name || "").slice(0, 60), detail: detail || {} }); }
+        catch (_e) { /* update_207 未跑時不擋操作 */ } };
+      const charsOf = (data: any) => {
+        try { const k = data?.keys || data || {};
+          const ch = JSON.parse(k["the-lost-storm.characters.v1"] || "null");
+          const slots = (ch?.slots || []).filter((x: any) => x && x.name)
+            .sort((x: any, y: any) => (y.key === ch.active ? 1 : 0) - (x.key === ch.active ? 1 : 0))
+            .map((x: any) => ({ name: x.name, level: x.level || 1, hero: x.hero || null }));
+          const hn = String(k["lost-storm.hero-name"] || "").trim();
+          if (!slots.length && hn) slots.push({ name: hn, level: 1, hero: null });
+          return slots; } catch (_e) { return []; } };
+      // 找出目前角色的存檔 key 與內容（active 槽優先）
+      const activeSave = (data: any) => {
+        const k = data?.keys || {};
+        let slot: any = null, ch: any = null;
+        try { ch = JSON.parse(k["the-lost-storm.characters.v1"] || "null");
+          slot = (ch?.slots || []).find((x: any) => x && x.key === ch.active)
+            || (ch?.slots || []).find((x: any) => x && x.name) || null; } catch (_e) {}
+        const cand: string[] = [];
+        if (slot?.id) cand.push("the-lost-storm.save.v1." + slot.id);
+        if (slot?.key) cand.push("the-lost-storm.save.v1." + slot.key);
+        if (slot?.legacy) cand.push("the-lost-storm.save.v1");
+        cand.push("the-lost-storm.save.v1");
+        for (const key of cand) if (k[key]) {
+          try { return { key, slot, ch, save: JSON.parse(k[key]) }; } catch (_e) {} }
+        let best: any = null;
+        for (const [key, v] of Object.entries(k)) {
+          if (!key.includes(".save.v1")) continue;
+          try { const o: any = JSON.parse(v as string);
+            if (o && (!best || (o.level || 0) > (best.save.level || 0)))
+              best = { key, slot, ch, save: o }; } catch (_e) {} }
+        return best || { key: null, slot, ch, save: null }; };
+      const loadSave = async (uid: string) => {
+        const { data: sv } = await c.from("loststorm_saves")
+          .select("data, updated_at").eq("user_id", uid).maybeSingle();
+        return sv || null; };
+      const writeSave = async (uid: string, data: any) => {
+        data.at = Date.now();
+        const { error } = await c.from("loststorm_saves").upsert(
+          { user_id: uid, data, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (error) throw new Error(String(error.message || error)); };
+      const backupSave = async (uid: string, label: string) => {
+        const sv = await loadSave(uid); if (!sv?.data) return null;
+        const { data, error } = await c.from("loststorm_save_backups")
+          .insert({ user_id: uid, label: String(label || "手動備份").slice(0, 80), data: sv.data })
+          .select("id, created_at").single();
+        if (error) throw new Error("backup_sql_missing");
+        return data; };
+      const itemView = (it: any) => it && it.base ? {
+        base: String(it.base), rarity: String(it.rarity || "common"),
+        level: Math.max(1, Math.floor(+it.level || 1)),
+        affixes: (Array.isArray(it.affixes) ? it.affixes : []).slice(0, 12)
+          .map((x: any) => ({ affix: String(x?.affix || ""), value: +x?.value || 0 })) } : null;
+      const givePayload = (b: any) => {
+        const kind = String(b.kind || "");
+        if (kind === "item") {
+          const base = String(b.base || "");
+          if (!/^[a-z0-9_]{2,64}$/.test(base)) return null;
+          const rarity = ["common", "magic", "rare", "stormtouched"].includes(b.rarity) ? b.rarity : "rare";
+          return { kind, payload: { base, rarity,
+            level: Math.max(1, Math.min(999, Math.floor(+b.level || 1))) } }; }
+        if (["gold", "xp", "skillPoints"].includes(kind)) {
+          const amount = Math.floor(+b.amount || 0);
+          if (!amount || Math.abs(amount) > 1e12) return null;
+          return { kind, payload: { amount } }; }
+        return null; };
+
       if (a === "ls_list") {
         const auth = await authMap(c);
         const { data: saves } = await c.from("loststorm_saves").select("user_id, updated_at, data");
@@ -1061,18 +1072,6 @@ Deno.serve(async (req) => {
         const ladOf = new Map((lad || []).map((r: any) => [r.user_id, r]));
         const ids = new Set<string>([...auth.keys(),
           ...(saves || []).map((r: any) => r.user_id), ...(lad || []).map((r: any) => r.user_id)]);
-        // 存檔 data 是 { at, keys: { localStorage 快照 } }，角色槽在 keys 裡
-        // （以前少讀一層 keys，後台永遠「未取名/無角色紀錄」）。
-        const charsOf = (data: any) => {
-          try { const k = data?.keys || data || {};
-            const ch = JSON.parse(k["the-lost-storm.characters.v1"] || "null");
-            const slots = (ch?.slots || []).filter((x: any) => x && x.name)
-              .sort((a: any, b: any) => (b.key === ch.active ? 1 : 0) - (a.key === ch.active ? 1 : 0))
-              .map((x: any) => ({ name: x.name, level: x.level || 1, hero: x.hero || null }));
-            const hn = String(k["lost-storm.hero-name"] || "").trim();
-            if (!slots.length && hn) slots.push({ name: hn, level: 1, hero: null });
-            return slots; } catch (_e) { return []; }
-        };
         const saveOf = new Map((saves || []).map((r: any) => [r.user_id, r]));
         const list = [...ids].map((uid) => {
           const sv: any = saveOf.get(uid), ld: any = ladOf.get(uid);
@@ -1084,35 +1083,208 @@ Deno.serve(async (req) => {
               deaths: ld.deaths || 0, updated_at: ld.updated_at } : null };
         }).filter((x) => x.saveAt || x.ladder || (x.bind && !x.bind.anon));
         list.sort((x, y) => (y.ladder?.level || 0) - (x.ladder?.level || 0));
-        return json({ ok: true, separate, list });
+        // G 數據總覽＋E/F 公告活動現況＋L 操作紀錄（update_207 未跑時回 null，前端提示）
+        let config: any = null, logs: any[] = [], sql207 = true;
+        const cfgR = await c.from("loststorm_admin_config").select("*").eq("id", 1).maybeSingle();
+        if (cfgR.error) sql207 = false; else config = cfgR.data;
+        if (sql207) { const { data: lg } = await c.from("loststorm_admin_log")
+          .select("*").order("created_at", { ascending: false }).limit(50); logs = lg || []; }
+        const now = Date.now(), day = 86400e3;
+        const lvDist: Record<string, number> = {};
+        list.forEach((x) => { const lv = x.ladder?.level || x.chars[0]?.level || 0;
+          const b = lv >= 50 ? "Lv50+" : lv >= 30 ? "Lv30-49" : lv >= 20 ? "Lv20-29"
+            : lv >= 10 ? "Lv10-19" : lv >= 1 ? "Lv1-9" : "未取名";
+          lvDist[b] = (lvDist[b] || 0) + 1; });
+        const overview = {
+          total: list.length,
+          newToday: list.filter((x) => x.bind?.created &&
+            +new Date(x.bind.created) > now - day).length,
+          new7: list.filter((x) => x.bind?.created &&
+            +new Date(x.bind.created) > now - 7 * day).length,
+          active1h: list.filter((x) => x.saveAt && +new Date(x.saveAt) > now - 3600e3).length,
+          active1d: list.filter((x) => x.saveAt && +new Date(x.saveAt) > now - day).length,
+          active7d: list.filter((x) => x.saveAt && +new Date(x.saveAt) > now - 7 * day).length,
+          withSave: list.filter((x) => x.saveAt).length,
+          onLadder: list.filter((x) => x.ladder).length,
+          lvDist,
+          top10: list.filter((x) => x.ladder).slice(0, 10)
+            .map((x) => ({ name: x.ladder.name, level: x.ladder.level,
+              damage: x.ladder.damage || 0, kills: x.ladder.kills || 0 })),
+        };
+        return json({ ok: true, separate, list, overview, config, logs, sql207 });
+      }
+      // E 全服公告跑馬燈＋F 活動開關
+      if (a === "ls_config_set") {
+        const mult = (v: any) => Math.max(0.1, Math.min(20, +v || 1));
+        const until = (v: any) => { const t = v ? new Date(v) : null;
+          return t && !isNaN(+t) ? t.toISOString() : null; };
+        const row = { id: 1,
+          announcement: String(body.announcement || "").slice(0, 300),
+          announcement_until: until(body.announcement_until),
+          event_name: String(body.event_name || "").slice(0, 60),
+          xp_mult: mult(body.xp_mult), gold_mult: mult(body.gold_mult),
+          drop_mult: mult(body.drop_mult), event_until: until(body.event_until),
+          updated_at: new Date().toISOString() };
+        const { error } = await c.from("loststorm_admin_config")
+          .upsert(row, { onConflict: "id" });
+        if (error) return json({ error: "sql207_missing" }, 400);
+        await logLs("config_set", null, "", row);
+        return json({ ok: true, config: row });
+      }
+      // I 全服獎勵（user_id=null，玩家下次進遊戲自動領，每人一次）
+      if (a === "ls_all_reward") {
+        const g = givePayload(body);
+        if (!g) return json({ error: "bad_reward" }, 400);
+        const { data, error } = await c.from("loststorm_mailbox").insert(
+          { user_id: null, kind: g.kind, payload: g.payload,
+            note: String(body.note || "全服獎勵").slice(0, 120) }).select("id").single();
+        if (error) return json({ error: "sql207_missing" }, 400);
+        await logLs("all_reward", null, "", { ...g, note: body.note || "" });
+        return json({ ok: true, id: data.id });
       }
       const uid = String(body.uid || "");
       if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ error: "bad_uid" }, 400);
       if (a === "ls_detail") {
         const auth = await authMap(c);
-        const { data: sv } = await c.from("loststorm_saves").select("data, updated_at").eq("user_id", uid).maybeSingle();
+        const sv = await loadSave(uid);
         const { data: ld } = await c.from("loststorm_ladder").select("*").eq("user_id", uid).maybeSingle();
-        const k: any = sv?.data?.keys || sv?.data || {};
-        let chars: any[] = [];
-        try { const ch = JSON.parse(k["the-lost-storm.characters.v1"] || "null");
-          chars = (ch?.slots || []).filter((x: any) => x && x.name)
-            .sort((a: any, b: any) => (b.key === ch.active ? 1 : 0) - (a.key === ch.active ? 1 : 0))
-            .map((x: any) => ({ name: x.name, level: x.level || 1, hero: x.hero || null }));
-          const hn = String(k["lost-storm.hero-name"] || "").trim();
-          if (!chars.length && hn) chars.push({ name: hn, level: 1, hero: null });
-        } catch (_e) {}
+        const chars = sv ? charsOf(sv.data) : [];
+        const act = sv ? activeSave(sv.data) : { save: null };
+        const svv: any = act.save;
+        let backups: any[] = [];
+        const bk = await c.from("loststorm_save_backups")
+          .select("id, label, created_at").eq("user_id", uid)
+          .order("created_at", { ascending: false }).limit(20);
+        if (!bk.error) backups = bk.data || [];
         return json({ ok: true, separate, uid, bind: auth.get(uid) || null,
           name: chars[0]?.name || ld?.name || null, chars,
-          ladder: ld || null, saveAt: sv?.updated_at || null,
+          ladder: ld || null, saveAt: sv?.updated_at || null, backups,
+          // B 目前數值＋J 裝備/背包
+          stats: svv ? { level: svv.level || 1, xp: Math.floor(+svv.xp || 0),
+            gold: Math.floor(+svv.gold || 0), skillPoints: Math.floor(+svv.skillPoints || 0),
+            kills: Math.floor(+svv.kills || 0), hero: svv.hero || null,
+            allocated: Array.isArray(svv.allocated) ? svv.allocated.length : 0 } : null,
+          equipped: svv ? Object.fromEntries(Object.entries(svv.equipped || {})
+            .map(([slot, it]: any) => [slot, itemView(it)]).filter(([, v]) => v)) : {},
+          inventory: svv ? (Array.isArray(svv.inventory) ? svv.inventory : [])
+            .map(itemView).filter(Boolean) : [],
           saveKeys: sv?.data ? Object.keys(sv.data) : [] });
       }
-      if (a === "ls_unbind") { // 解除暗黑錄帳號信箱/Google 綁定（存檔/天梯保留，小窩不受影響）
+      if (a === "ls_unbind") {
         const r: any = await unbind(c, uid, String(body.provider || ""));
+        if (!r.error) await logLs("unbind", uid, "", { provider: body.provider });
         return json(r.error ? { error: r.error } : { ...r, separate }, r.status || 200);
       }
-      if (a === "ls_reset") { // 重置暗黑錄存檔＋天梯（帳號本身保留）
+      // A 給物品/金幣/經驗/技能點：進獎勵信箱，玩家下次進遊戲自動領（不直接改存檔，防覆寫）
+      if (a === "ls_give") {
+        const g = givePayload(body);
+        if (!g) return json({ error: "bad_reward" }, 400);
+        const { data, error } = await c.from("loststorm_mailbox").insert(
+          { user_id: uid, kind: g.kind, payload: g.payload,
+            note: String(body.note || "負責人發放").slice(0, 120) }).select("id").single();
+        if (error) return json({ error: "sql207_missing" }, 400);
+        await logLs("give", uid, String(body.name || ""), g);
+        return json({ ok: true, id: data.id });
+      }
+      // B 改等級/經驗/技能點/金幣（直接改雲端存檔，改前自動備份）
+      if (a === "ls_set_stats") {
+        const sv = await loadSave(uid);
+        if (!sv?.data?.keys) return json({ error: "no_save" }, 400);
+        try { await backupSave(uid, "改數值前自動備份"); } catch (_e) {}
+        const act = activeSave(sv.data);
+        if (!act.save || !act.key) return json({ error: "no_character" }, 400);
+        const num = (v: any, lo: number, hi: number) =>
+          v === undefined || v === null || v === "" ? null
+            : Math.max(lo, Math.min(hi, Math.floor(+v || 0)));
+        const level = num(body.level, 1, 999), xp = num(body.xp, 0, 1e12),
+          gold = num(body.gold, 0, 1e12), sp = num(body.skillPoints, 0, 100000);
+        if (level !== null) act.save.level = level;
+        if (xp !== null) act.save.xp = xp;
+        if (gold !== null) act.save.gold = gold;
+        if (sp !== null) act.save.skillPoints = sp;
+        sv.data.keys[act.key] = JSON.stringify(act.save);
+        if (act.ch && act.slot) { act.slot.level = act.save.level;
+          sv.data.keys["the-lost-storm.characters.v1"] = JSON.stringify(act.ch); }
+        await writeSave(uid, sv.data);
+        if (level !== null) await c.from("loststorm_ladder")
+          .update({ level, updated_at: new Date().toISOString() }).eq("user_id", uid);
+        await logLs("set_stats", uid, String(body.name || ""), { level, xp, gold, skillPoints: sp });
+        return json({ ok: true });
+      }
+      // H 改名（存檔角色槽＋hero-name＋天梯一起改）
+      if (a === "ls_rename") {
+        const name = String(body.name || "").trim().slice(0, 32);
+        if (name.length < 2) return json({ error: "bad_name" }, 400);
+        const sv = await loadSave(uid);
+        if (sv?.data?.keys) {
+          try { await backupSave(uid, "改名前自動備份"); } catch (_e) {}
+          const act = activeSave(sv.data);
+          if (act.ch && act.slot) { act.slot.name = name;
+            sv.data.keys["the-lost-storm.characters.v1"] = JSON.stringify(act.ch); }
+          sv.data.keys["lost-storm.hero-name"] = name;
+          await writeSave(uid, sv.data);
+        }
+        await c.from("loststorm_ladder")
+          .update({ name, updated_at: new Date().toISOString() }).eq("user_id", uid);
+        await logLs("rename", uid, name, {});
+        return json({ ok: true });
+      }
+      // C 存檔備份/還原/下載/上傳還原
+      if (a === "ls_backup_create") {
+        try { const b = await backupSave(uid, String(body.label || "手動備份"));
+          if (!b) return json({ error: "no_save" }, 400);
+          await logLs("backup_create", uid, String(body.name || ""), { label: body.label || "" });
+          return json({ ok: true, backup: b }); }
+        catch (_e) { return json({ error: "sql207_missing" }, 400); } }
+      if (a === "ls_backup_list") {
+        const { data, error } = await c.from("loststorm_save_backups")
+          .select("id, label, created_at").eq("user_id", uid)
+          .order("created_at", { ascending: false }).limit(20);
+        if (error) return json({ error: "sql207_missing" }, 400);
+        return json({ ok: true, backups: data || [] }); }
+      if (a === "ls_backup_download") {
+        if (body.backup_id) {
+          const { data, error } = await c.from("loststorm_save_backups")
+            .select("data, label, created_at").eq("id", String(body.backup_id))
+            .eq("user_id", uid).maybeSingle();
+          if (error || !data) return json({ error: "not_found" }, 404);
+          return json({ ok: true, data: data.data, label: data.label }); }
+        const sv = await loadSave(uid);
+        if (!sv?.data) return json({ error: "no_save" }, 400);
+        return json({ ok: true, data: sv.data, label: "目前存檔" }); }
+      if (a === "ls_backup_restore") {
+        let data: any = null;
+        if (body.data && typeof body.data === "object" && body.data.keys) data = body.data;
+        else { const { data: bk, error } = await c.from("loststorm_save_backups")
+            .select("data").eq("id", String(body.backup_id || ""))
+            .eq("user_id", uid).maybeSingle();
+          if (error || !bk) return json({ error: "not_found" }, 404);
+          data = bk.data; }
+        try { await backupSave(uid, "還原前自動備份"); } catch (_e) {}
+        await writeSave(uid, data);
+        await logLs("backup_restore", uid, String(body.name || ""),
+          { backup_id: body.backup_id || "upload" });
+        return json({ ok: true }); }
+      if (a === "ls_backup_delete") {
+        const { error } = await c.from("loststorm_save_backups")
+          .delete().eq("id", String(body.backup_id || "")).eq("user_id", uid);
+        if (error) return json({ error: "sql207_missing" }, 400);
+        await logLs("backup_delete", uid, String(body.name || ""), {});
+        return json({ ok: true }); }
+      // K 刪異常存檔/天梯（分開刪，刪前自動備份存檔）
+      if (a === "ls_delete_part") {
+        const part = String(body.part || "");
+        if (part !== "save" && part !== "ladder") return json({ error: "bad_part" }, 400);
+        if (part === "save") { try { await backupSave(uid, "刪存檔前自動備份"); } catch (_e) {}
+          await c.from("loststorm_saves").delete().eq("user_id", uid); }
+        else await c.from("loststorm_ladder").delete().eq("user_id", uid);
+        await logLs("delete_" + part, uid, String(body.name || ""), {});
+        return json({ ok: true }); }
+      if (a === "ls_reset") {
+        try { await backupSave(uid, "重置前自動備份"); } catch (_e) {}
         await c.from("loststorm_saves").delete().eq("user_id", uid);
         await c.from("loststorm_ladder").delete().eq("user_id", uid);
+        await logLs("reset", uid, String(body.name || ""), {});
         return json({ ok: true });
       }
       if (a === "ls_ladder_set") {
@@ -1121,10 +1293,11 @@ Deno.serve(async (req) => {
         const { error } = await c.from("loststorm_ladder").upsert(
           { user_id: uid, name, level, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
         if (error) return json({ error: String(error.message || error) }, 400);
+        await logLs("ladder_set", uid, name, { level });
         return json({ ok: true });
       }
+      return json({ error: "bad_action" }, 400);
     }
-    if (a === "quest_view") return json(await questView(String(body.uid || "")));
     return json({ error: "bad_action" }, 400);
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
