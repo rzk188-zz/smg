@@ -8336,3 +8336,9 @@ body.pochiOn #nav button.on{color:#e85a7e}
 /* v1203 經驗條數字完整顯示：條加高、數字行高鎖 1、不換行不截斷 */
 .pochiBar{height:26px}
 .pochiBar b{font-size:13px;line-height:1;white-space:nowrap}
+
+/* v1204 選色格直接填實際顏色（家具色票＋床色），選中粉紅框保留 */
+.pochiDecorSel .pochiSwatch{width:38px;height:38px;border:3px solid #d9b48c;border-radius:50%;padding:0;cursor:pointer}
+.pochiDecorSel .pochiSwatch.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
+.pochiBedColor{border:3px solid #d9b48c}
+.pochiBedColor.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
