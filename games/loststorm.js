@@ -455,12 +455,8 @@ App.registerGame({
           if(level === lastLadderUpLv && now - lastLadderUpAt < 8000) return; // 卡頓修復：天梯解析大存檔，8 秒一次夠
           lastLadderUpAt = now; lastLadderUpLv = level;
           syncLadder(collectSave(), level, hero, stats); };
-        // ===== 社交外層（ABHKLO）：組隊/世界BOSS/坐騎/好友私聊傳送/副本房/喵影深淵入口 =====
+        // ===== 社交外層：組隊/好友私聊傳送/外觀/成就（坐騎 2026-12-19 已移除）=====
         // 全部走既有 g:"ls" 全站廣播，targeted 用 to:sid；recv 分流，社交封包不轉發 iframe。
-        const MOUNTS = [ { id:"wolf", icon:"🐺", name:"風暴狼" },
-          { id:"panther", icon:"🦌", name:"霜鹿" }, { id:"horse", icon:"🐴", name:"駿馬" },
-          { id:"lion", icon:"🐉", name:"風暴龍" } ];
-        const mountIcon = id => { const m = MOUNTS.find(x => x.id === id); return m ? m.icon : ""; };
         const zoneName = z => z === "meow_abyss" ? "喵影深淵" : (z || "未知區域");
         const fmtNum = n => { n = Math.floor(+n || 0);
           if(n >= 1e8) return (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + "億";
@@ -482,8 +478,8 @@ App.registerGame({
           return v == null ? d : v; } catch(e){ return d; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
 
-        let myPose = null, mountSent = false, lastOwnPose = null;
-        const online = new Map(); // sid -> {sid,from,name,zone,x,z,level,hp,maxhp,mount,at}
+        let myPose = null, lastOwnPose = null;
+        const online = new Map(); // sid -> {sid,from,name,zone,x,z,level,hp,maxhp,at}
         // 天梯在線綠點（2026-12-18）：presence 心跳讓大廳/標題玩家也算在線
         // （pose 只有進世界才有）；名單每秒推給 iframe 天梯組列用。
         const presence = new Map(); // sid -> {name,at}
@@ -497,17 +493,7 @@ App.registerGame({
           if(!force && key === lastOnlineKey) return; // 卡頓修復：名單沒變不每秒 postMessage
           lastOnlineKey = key;
           postFrame({ k:"onlineNames", names:arr }); };
-        // H 坐騎狀態
-        // 坐騎存檔格式統一（2026-12-18）：父層與 iframe 共用同一 key，
-        // 舊版 iframe 寫純字串 id、父層讀 JSON 失敗退回風暴狼未騎乘，
-        // 造成剛進遊戲面板顯示錯誤、角色卻騎著別隻。舊純字串視為騎乘中遷移。
-        let mountState = (() => { try { const raw = localStorage.getItem("meow-ls-mount");
-            if(raw && MOUNTS.some(m => m.id === raw)) return { id:raw, on:true };
-            const v = JSON.parse(raw || "null");
-            if(v && MOUNTS.some(m => m.id === v.id)) return { id:v.id, on:!!v.on };
-          } catch(e){} return { id:"wolf", on:false }; })();
-        lsSet("meow-ls-mount", mountState);
-        const sendMount = silent => postFrame({ k:"mount", mount: mountState.on ? mountState.id : null, silent:!!silent });
+        try { localStorage.removeItem("meow-ls-mount"); } catch(e){} // 坐騎已移除，舊存檔忽略
         // 武器外觀 A–L（2026-12-18）：不新增武器裝備、套用發光外觀，
         // 裝備介面✨外觀／社交面板「外觀」分頁更換，預設 B，可卸下回原本，不改數值。
         // 預覽圖照原圖放（loststorm-glow-skins.png 原檔 base64 分兩檔，不裁不改）。
@@ -827,7 +813,7 @@ App.registerGame({
             case "pose": { const isNew = !online.has(p.sid || p.from);
               online.set(p.sid || p.from, { sid:p.sid || p.from, from:p.from,
               name:p.name || "喵友", zone:p.zone, x:p.x, z:p.z, level:p.level,
-              hp:p.hp, maxhp:p.maxhp, mount:p.mount || null, skin:p.skin || null,
+              hp:p.hp, maxhp:p.maxhp, skin:p.skin || null,
               title:p.title || null,
               at:Date.now() });
               presence.set(p.sid || p.from, { name:p.name || "喵友", at:Date.now() });
@@ -948,14 +934,13 @@ App.registerGame({
         const socialOnOwnPose = m => { myPose = { zone:m.zone, x:m.x, z:m.z, level:m.level,
             hp:m.hp, maxhp:m.maxhp };
           if(Array.isArray(m.zones)) myZones = m.zones;
-          if(mountState.on && !mountSent){ mountSent = true; sendMount(true); }
           };
 
         // ----- 面板渲染 -----
         function scheduleRender(){ if(!socOpen || renderTimer) return;
           renderTimer = setTimeout(() => { renderTimer = null; renderPanel(); }, 700); }
         const playerRow = (p, extraBtns) => `<div style="${rowSt}">
-          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` ${titleHtml(p.title)}` : ""}${p.mount ? " " + mountIcon(p.mount) : ""}
+          <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.title ? ` ${titleHtml(p.title)}` : ""}
             <span style="color:#9aa7b8;font-size:12px">${p.level ? "Lv." + p.level + "・" : ""}${p.zone ? esc(zoneName(p.zone)) : "大廳/標題中"}${esc(distText(p))}</span>
             <div>${hpBar(p.hp, p.maxhp)}</div></div>${extraBtns || ""}</div>`;
         function renderParty(){ let h = "";
@@ -964,7 +949,7 @@ App.registerGame({
             for(const m of party.members){ const p = m.sid === sid
                 ? { name:myName() + "（我）", zone:myPose && myPose.zone, level:(myPose && myPose.level) || m.level,
                     hp:myPose && myPose.hp, maxhp:myPose && myPose.maxhp,
-                    mount:mountState.on ? mountState.id : null, title:achState.title || null }
+                    title:achState.title || null }
                 : (online.get(m.sid) || { name:m.name, level:m.level, zone:"" });
               h += playerRow(p, m.sid !== sid && online.get(m.sid)
                 ? `<button data-act="tp" data-arg="${esc(m.sid)}" style="${btnSt}">傳送</button>` : ""); }
@@ -1005,7 +990,7 @@ App.registerGame({
           if(!friends.length) h += `<div style="color:#9aa7b8">還沒有好友，從組隊頁的在線玩家加，或輸入角色名</div>`;
           for(const name of friends){ const p = onlineByName(name);
             h += `<div style="${rowSt}"><div style="flex:1;min-width:0">
-              <b>${esc(name)}</b>${p && p.title ? ` ${titleHtml(p.title)}` : ""}${p && p.mount ? " " + mountIcon(p.mount) : ""}
+              <b>${esc(name)}</b>${p && p.title ? ` ${titleHtml(p.title)}` : ""}
               ${unread[name] ? `<span style="background:#e5484d;color:#fff;border-radius:999px;padding:0 6px;font-size:11px">${unread[name]}</span>` : ""}
               <div style="color:#9aa7b8;font-size:12px">${p
                 ? `🟢 在線・Lv.${p.level || "?"}・${esc(zoneName(p.zone))}${esc(distText(p))}`
@@ -1078,15 +1063,6 @@ App.registerGame({
               <b style="flex:1">${esc(e.name)}${e.name === myName() ? "（我）" : ""}</b>
               <span>${fmtNum(e.dmg)}</span></div>`; });
           return h; }
-        function renderMount(){ let h = `<div style="color:#9aa7b8;margin-bottom:8px">
-            上馬後角色騎在坐騎上移動，速度 +45%，其他玩家也看得到</div>`;
-          for(const m of MOUNTS){ const sel = mountState.id === m.id;
-            h += `<div style="${rowSt};${sel ? "background:rgba(232,184,102,.10);border-radius:4px" : ""}">
-              <span style="font-size:28px">${m.icon}</span>
-              <b style="flex:1">${m.name}${sel && mountState.on ? "（騎乘中）" : ""}</b>
-              <button data-act="mountPick" data-arg="${m.id}" style="${sel ? btnGold : btnSt}">
-              ${sel ? (mountState.on ? "下馬" : "上馬") : "選這隻上馬"}</button></div>`; }
-          return h; }
         function renderSkin(){
           let h = `<div style="color:#9aa7b8;margin-bottom:8px">
             套用武器外觀，不新增武器裝備、不改數值，其他玩家也看得到</div>`;
@@ -1134,15 +1110,14 @@ App.registerGame({
           return h; }
         function renderPanel(){ if(!socOpen) return;
           const tabs = [["party","組隊"],["friends","好友" + (totalUnread() ? " 🔴" : "")],
-            ["mount","坐騎"],["skin","外觀"],["ach","成就"]];
+            ["skin","外觀"],["ach","成就"]];
           const tabsHtml = tabs.map(([k, label]) =>
             `<button data-act="tab" data-arg="${k}" style="flex:1;padding:7px 2px;border:0;cursor:pointer;` +
             `border-radius:4px 4px 0 0;font-size:14px;letter-spacing:.12em;background:${socTab === k ? "rgba(232,184,102,.14)" : "transparent"};` +
             `color:${socTab === k ? "#f3d9a4" : "#9aa7b8"};border-bottom:2px solid ${socTab === k ? "#e8b866" : "transparent"}">${label}</button>`).join("");
-          const bodyHtml = socTab === "party" ? renderParty() :
-            socTab === "friends" ? renderFriends() :
+          const bodyHtml = socTab === "friends" ? renderFriends() :
             socTab === "skin" ? renderSkin() :
-            socTab === "ach" ? renderAch() : renderMount();
+            socTab === "ach" ? renderAch() : renderParty();
           // 社交介面在遊戲內（iframe）：全螢幕也看得到；外層面板不再顯示
           postFrame({ k:"socialHtml", open:true, html:
             `<div style="display:flex;align-items:center;padding:8px 12px 0">
@@ -1220,12 +1195,6 @@ App.registerGame({
             case "abyss": teleportTo("meow_abyss");
               frameToast("🌌 前往喵影深淵（建議 Lv.60）"); closePanel(); break;
             case "bossClaim": break; break;
-            case "mountPick": if(mountState.id === arg) mountState.on = !mountState.on;
-              else mountState = { id:arg, on:true };
-              lsSet("meow-ls-mount", mountState); mountSent = true; sendMount();
-              frameToast(mountState.on
-                ? mountIcon(mountState.id) + " 上馬！移速 +45%" : "已下馬");
-              renderPanel(); break;
             case "skinPick": if(arg === "none") skinState = { id:skinState.id, on:false };
               else if(skinState.on && skinState.id === arg) skinState = { id:arg, on:false };
               else skinState = { id:arg, on:true };
@@ -1257,7 +1226,7 @@ App.registerGame({
         const onSocKey = e => { if(e.key !== "Enter") return;
           if(e.target.id === "lsChatInput") socAction("chatSend");
           else if(e.target.id === "lsFriendInput") socAction("friendAddInput"); };
-        const onFrameLoadMount = () => { sendSkin(); sendWing(); mountSent = true; sendMount(true);
+        const onFrameLoadMount = () => { sendSkin(); sendWing();
           try { achCheck(); } catch(e){} // 成就先登記已達成（不跳提示），之後新解鎖才跳
           pushOnlineNames(); renderInviteBar(); if(socOpen) renderPanel(); };
         function socialInit(wrap){
@@ -1370,7 +1339,7 @@ App.registerGame({
           if(m.k === "pose"){ ladderUp(m.level, m.hero, m.stats); socialOnOwnPose(m);
             lastOwnPose = { zone:m.zone, x:m.x, z:m.z, facing:m.facing,
               hero:m.hero, worn:m.worn, app:m.app, level:m.level, act:m.act, actAt:m.actAt,
-              hp:m.hp, maxhp:m.maxhp, mount:mountState.on ? mountState.id : null,
+              hp:m.hp, maxhp:m.maxhp,
               skin:skinState.on ? skinState.id : null,
               wing:wingState.on ? wingState.id : null,
               title:achState.title || null };
@@ -1466,7 +1435,7 @@ App.registerGame({
         lsAnnEl.appendChild(annInner);
         lsAnnEl.style.display = lsAnnText ? "" : "none";
         wrap.appendChild(lsAnnEl);
-        socialInit(wrap); // 👥 社交面板（組隊/好友/副本/世界BOSS/坐騎）
+        socialInit(wrap); // 👥 社交面板（組隊/好友/外觀/成就）
         lsCfgTimer = setInterval(fetchLsConfig, 60000);
         // 標題畫面內帳號（iframe 內，全螢幕可見）：父層只送狀態、處理登入邏輯，
         // UI 在 games/loststorm/index.html 標題「繼續」下方（Google/信箱/登出）。

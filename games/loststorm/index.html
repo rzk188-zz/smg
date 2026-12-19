@@ -411,7 +411,7 @@
       // 以前的「同區最近 20 人」篩選已移除，不要加回。
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
-      function actOf(r){ return (r.act&&r.act!=='sit'&&r.act!=='sit_talk')?{id:r.act,at:r.actAt||0}:undefined; }
+      function actOf(r){ return r.act?{id:r.act,at:r.actAt||0}:undefined; }
       // 表情動作本地播放（2026-12-17 修）：原作點表情只把 act 送官方伺服器，
       // 靠伺服器把自己當 resident 回播才看得到動畫；本站沒有官方伺服器，
       // 之前自己點了完全沒動作（別人看得到、自己看不到）。改把 act 直接套到
@@ -430,7 +430,6 @@
       var lastEmoteKey='',emoteTimer=null,seated=false;
       var seatAnchor=null,seatSuppressedKey='',seatLastHp=null;
       function applyLocalEmote(act){
-        if(act&&(act.id==='sit'||act.id==='sit_talk')&&!window.__lsMount)act=null; // 坐下已移除：非騎乘永不播 sit
         var key=act?act.id+'@'+act.at:'';
         if(key===lastEmoteKey)return;
         var view=window.__lsPlayerView,loaded=window.__lsPlayerLoaded,g=window.__lsGestures;
@@ -440,10 +439,10 @@
         if(emoteTimer){clearTimeout(emoteTimer);emoteTimer=null;}
         try{ if(view.rig&&view.rig.setPlanted)view.rig.setPlanted(act&&(act.id==='sit'||act.id==='sit_talk')?['driftwood_staff']:[]); }catch(e){}
         if(!act){
-          // 坐下移除（2026-12-19）：不再播 Sitting_Exit——gesture posture
-          // 仍 seated 會回播 Sitting_Idle，下馬/靜止自己坐下。直接清
-          // gesture 站立，sit clip 只准騎乘 mountSync 強制播。
-          seated=false; view.gesture(null,null);
+          // 恢復原作表情（2026-12-19 坐騎移除）：坐姿取消播 Sitting_Exit 站起
+          if(seated){ seated=false; var _exit=g.clip(loaded,'Sitting_Exit');
+            view.gesture(_exit||null,null); }
+          else view.gesture(null,null);
           return;
         }
         var def=EMOTES[act.id]; if(!def)return;
@@ -458,7 +457,6 @@
             else lastEmoteKey=''; // 載入逾時不要卡死 key，下一幀 pose 重試
             return;
           }
-          if(def.clip==='Sitting_Idle_Loop')window.__lsSitClip=clip;
           seated=def.plays==='posture';
           if(def.plays==='once')view.gesture(clip,null);
           else if(def.plays==='hold')view.gesture(null,clip);
@@ -472,14 +470,13 @@
       // 一按下就站起，不等位移：移動鍵/技能鍵/方向鍵、畫布 pointerdown
       // （點擊移動＋手機搖桿起手）、touchstart；再按坐下 toggle 也強制
       // 站起。抑制目前 posture key 讓 pose 廣播 act=null，遠端同步站起；
-      // 騎乘坐姿不站（那是騎乘），只抑制表情 act。
       var seatCurrentKey='';
       function lsStandUp(){
         try{
           if(seatCurrentKey)seatSuppressedKey=seatCurrentKey;
           seatAnchor=null; lastSent=0; lastKey='';
-          if(!window.__lsMount&&seated)applyLocalEmote(null);
-          else if(!window.__lsMount&&lastEmoteKey.indexOf('sit')===0)
+          if(seated)applyLocalEmote(null);
+          else if(lastEmoteKey.indexOf('sit')===0)
             applyLocalEmote(null);
         }catch(e){}
       }
@@ -532,19 +529,16 @@
           worn:r.worn||{},x:r.x,z:r.z,facing:r.facing,act:actOf(r)}});
         r.applied=curZone; r.joinedAt=Date.now();
       }
-      // ── ABHKLO 橋接（傳送/坐騎/傷害統計/喵影深淵/金幣/toast）──
-      // 父層指令訊息皆無 from 欄位（{ls:1,k:'teleport'|'mount'|'grantGold'|'toast',...}），
+      // ── ABHKLO 橋接（傳送/傷害統計/喵影深淵/金幣/toast）──
+      // 父層指令訊息皆無 from 欄位（{ls:1,k:'teleport'|'grantGold'|'toast',...}），
       // 在下方 message handler 的 if(!m.from) 分支處理；遠端玩家 pose/fx/bye 帶 from，不受影響。
-      // bundle patch（loader 尾段）露出 __lsTeleportFn/__lsWorld、移動速度×1.45、
+      // bundle patch（loader 尾段）露出 __lsTeleportFn/__lsWorld、
       // 傷害累計 __lsDmg、dC 開頭呼叫 __lsInjectZone。
       window.__lsDmg=window.__lsDmg||0;
-      var MOUNT_NAMES={wolf:'風暴狼',panther:'霜鹿',horse:'駿馬',lion:'風暴龍'};
-      window.__lsMount=null;
-      try{ var savedMount=localStorage.getItem('meow-ls-mount');
-        if(savedMount&&MOUNT_NAMES[savedMount])window.__lsMount=savedMount;
-        else if(savedMount){ var sm=JSON.parse(savedMount);
-          if(sm&&sm.on&&MOUNT_NAMES[sm.id])window.__lsMount=sm.id; } }catch(e){}
-      var toastEl=null,toastTimer=null,vigEl=null,vigOn=null;
+      // 坐騎已移除（2026-12-19 使用者決定）：舊存檔坐騎忽略並清除，
+      // 角色動作全部恢復原作者原版（idle/walk/run/表情含坐下）。
+      try{localStorage.removeItem('meow-ls-mount');}catch(e){}
+      var toastEl=null,toastTimer=null;
       function lsHost(){ return document.getElementById('app')||document.body; }
       function lsToast(text){
         try{
@@ -615,7 +609,7 @@
             selfTagEl.appendChild(ns); }
           if(!name){ selfTagEl.style.display='none'; return; }
           var pos=root.position,out=selfTagOut;
-          var seen=ctl.project(pos.x,pos.y+2.55+(window.__lsMount?0.85:0),pos.z,out);
+          var seen=ctl.project(pos.x,pos.y+2.55,pos.z,out);
           if(!seen){ selfTagEl.style.display='none'; return; }
           selfTagEl.style.display='block';
           if(Math.abs(out.x-selfTagX)>.5||Math.abs(out.y-selfTagY)>.5){
@@ -647,7 +641,7 @@
               el.style.color=td[1];
               el.style.textShadow='0 1px 3px #000,0 0 8px '+td[1]+'88'; }
             var out=remoteTagOut;
-            var vis=ctl.project(r.x||0,2.95+(r.mount?0.85:0),r.z||0,out);
+            var vis=ctl.project(r.x||0,2.95,r.z||0,out);
             el.style.display=vis?'block':'none';
             if(vis)el.style.transform='translate('+out.x.toFixed(1)+'px,'+
               out.y.toFixed(1)+'px) translate(-50%,-100%)';
@@ -656,40 +650,6 @@
             remoteTagEls[k].remove(); delete remoteTagEls[k]; }
         }catch(e){}
       })();
-      function lsVignette(on){
-        if(on===vigOn&&vigEl&&vigEl.parentNode)return;
-        try{
-          var host=lsHost(); if(!host)return;
-          if(!vigEl){ vigEl=document.createElement('div');
-            vigEl.style.cssText='position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;'+
-              'transition:opacity .45s;background:radial-gradient(ellipse at center,'+
-              'transparent 52%,rgba(90,50,160,.28) 82%,rgba(40,16,80,.55) 100%)';
-          }
-          if(vigEl.parentNode!==host)host.appendChild(vigEl);
-          vigOn=on; vigEl.style.opacity=on?'1':'0';
-        }catch(e){}
-      }
-      function lsSetMount(mount,announce){
-        window.__lsMount=(mount&&MOUNT_NAMES[mount])?mount:null;
-        try{ var prevMountId='wolf';
-          try{ var pm=localStorage.getItem('meow-ls-mount');
-            if(pm&&MOUNT_NAMES[pm])prevMountId=pm;
-            else if(pm){ var pj=JSON.parse(pm); if(pj&&MOUNT_NAMES[pj.id])prevMountId=pj.id; } }catch(e2){}
-          localStorage.setItem('meow-ls-mount',JSON.stringify(
-            {id:window.__lsMount||prevMountId,on:!!window.__lsMount})); }catch(e){}
-        if(!window.__lsMount){ lsVignette(false); try{lsStandUp();applyLocalEmote(null);
-          var _rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
-          if(_rig){ if(window.__lsSitClip&&_rig.mixer){var _sa2=_rig.mixer.clipAction(window.__lsSitClip);_sa2.setEffectiveWeight(0);_sa2.stop();}
-            _rig.__lsSitForced=false;_rig.__lsMounted=false;_rig.__lsMountLift=0;_rig.__lsRideBase=null;
-            if(_rig.model){_rig.model.position.set(0,0,0);_rig.model.rotation.set(0,0,0);}
-            if(_rig.__lsRideRootBind){var _rb5=_rig.model&&_rig.model.getObjectByName('root');if(_rb5)_rb5.quaternion.copy(_rig.__lsRideRootBind);} lsResetSkeleton(_rig); }
-        }catch(e){} }
-        lastSent=0; lastKey=''; // 下一幀 pose 立刻帶新 mount 給父層
-        if(announce!==false)lsToast(window.__lsMount?
-          '騎上「'+MOUNT_NAMES[window.__lsMount]+'」坐騎，移動速度 +45%':'已下馬');
-        return window.__lsMount;
-      }
-      window.__lsSetMount=lsSetMount;
       // ── 武器外觀 A–L 發光特效（2026-12-18）：KayKit/Quaternius CC0 3D 模型
       // 內嵌（gltf+bin+texture data URI）＋各色能量焰/電弧/星環/粒子特效，
       // 套在 hand_r socket 上取代原本武器外觀，不新增武器、不改數值。
@@ -765,7 +725,7 @@
       }
       // 遠端玩家外觀判定（2026-12-18 再修，NPC 載入玩家外觀）：以前用
       // 「最近距離 <2.5m」猜 rig 是誰，NPC 站在遠端玩家旁邊就被配對、
-      // 黏住後永遠套著該玩家的武器外觀/翅膀/坐騎（view.sync 對所有
+      // 黏住後永遠套著該玩家的武器外觀/翅膀（view.sync 對所有
       // 角色都跑，NPC/怪物也一樣）。改只認 residents sync 時 bundle
       // patch 標記的 __lsResidentId（=遠端玩家 id），沒標記的 rig
       // （NPC/怪物/召喚物）一律不套外觀；NPC/怪物 sync 時清除標記，
@@ -1045,7 +1005,7 @@
             // 翼尖 ±7°）／move 展開快拍（週期 0.9s、翅根 ±16°、
             // 翼尖 ±22°）／cast 放技能瞬間張開（0.25s 展開至翅根
             // 上抬 17°、約 1s 收回）；騎乘時幅度減半＋收攏後掠，
-            // 不穿坐騎/身體。狀態欄位與 mountSync 同源（motion/busy），
+            // 狀態欄位 motion/busy，
             // 大廳/天梯合成 state 無欄位→idle。
             var now=performance.now()/1000;
             var an=g.userData.anim;
@@ -1059,8 +1019,7 @@
             an.move+=(mv-an.move)*Math.min(1,dt*4);
             // 幅度加大（2026-12-19 手機實機回報看不出變更）：舊 idle
             // 翼根 ±4°、騎乘再減半，手機小畫面等於靜止。改 idle 翼根
-            // ±8°/翼尖 ±13°、move 翼根 ±24°/翼尖 ±32°，騎乘只收
-            // 0.8 倍不折疊，兩翼保持展開看得到拍動。
+            // ±8°/翼尖 ±13°、move 翼根 ±24°/翼尖 ±32°。
             var freq=2.2+(8.5-2.2)*an.move;
             an.phase+=freq*dt;
             var castE=an.castT<1.0?
@@ -1069,14 +1028,12 @@
             var rootAmp=0.14+(0.42-0.14)*an.move;
             var tipAmp=(0.22+(0.55-0.22)*an.move)*(def.tip||0.8);
             var sweep=0.04+(0.10-0.04)*an.move+0.10*castE;
-            if(rig.__lsMounted){ rootAmp*=0.8; tipAmp*=0.8;
-              base+=0.02; sweep+=0.06; }
             var root=base+Math.sin(an.phase)*rootAmp*(1-0.6*castE);
             if(g.userData.left)g.userData.left.rotation.z=root;
             if(g.userData.right)g.userData.right.rotation.z=-root;
             if(g.userData.model)
               g.userData.model.rotation.x=0.05+0.10*an.move+0.12*castE+
-                (rig.__lsMounted?0.10:0);
+0;
             if(!g.userData.wingU&&g.userData.model){
               var u3={phase:{value:0},tipAmp:{value:0},sweep:{value:0}};
               g.userData.wingU=u3;
@@ -1124,141 +1081,9 @@
       })();
 
       // 裝備外觀先移除（2026-12-18），武器外觀保留。
-      // ── 真騎乘動畫（2026-12-18）：狼/黑豹/獅子 3D 坐騎掛在角色 root 下，
-      // 角色 model 抬到鞍上＋蹲姿（crouch hold clip，腿彎像踩鐙），移動時
-      // 四腿奔跑、身體起伏、尾巴搖。bundle patch 在 view.sync 結尾呼叫
-      // __lsMountSync(rig,state,dt,scale)（只玩家/遠端玩家 def），並露出
-      // THREE 幾何/材質 class（__lsGeo*）。遠端坐騎照 pose.mount 以位置
-      // 最近者判定，其他玩家看得到對方騎在坐騎上移動。
-      // 舊版簡易坐騎模型已移除（2026-12-19 使用者要求）：不再有幾何
-      // 拼湊 fallback（橘色馬等舊款），只留高質量四隻（風暴狼/霜鹿/
-      // 駿馬/風暴龍）。HQ 模型未載入時不顯示坐騎、載入完成才出現；
-      // 未知/舊款 id 一律當無坐騎（存檔與遠端皆然），不要加回。
-      // 高質量坐騎（2026-12-18，鞍高再降：坐姿臀部約在模型原點上方，
-      // lift=狼背高−臀部偏移，之前 lift 過高角色浮在狼上方）：原作免費素材庫的狼/霜鹿/風暴龍模型
-      // （CC0/CC BY，credit 見 CREDITS）＋原作 Gallop/Idle 骨骼動畫，
-      // 取代幾何拼湊模型。模板快取、骨骼複製給每位騎乘者。
-      var HQ_MOUNTS={
-        wolf:{model:'models/creatures/wolf.glb',folder:'models/animations/wolf',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:0.44,seatZ:0.08},
-        panther:{model:'models/creatures/rime_hart.glb',folder:'models/animations/rime_hart',
-          idle:'Idle',run:'Gallop',scale:0.46,lift:0.70,seatZ:0.06},
-        // 駿馬（2026-12-18，鞍位往前 seatZ 0.28 保留；lift 0.76 實機仍陷進馬身，往上校準 0.90）：原作素材庫沒有馬，用 Quaternius CC0 馬
-        // （Ultimate Animated Animals，Gallop/Idle 內嵌於同一 glb）
-        horse:{url:'https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Horse.glb',
-          idle:'Idle',run:'Gallop',scale:0.50,lift:0.90,seatZ:0.28},
-        lion:{model:'models/creatures/storm_drake.glb',folder:'models/animations/storm_drake',
-          idle:'Dragon_Flying',run:'Dragon_Flying',scale:0.62,lift:0.80,y:0.35,seatZ:-0.15}};
-      var HQ_BASE='https://raw.githubusercontent.com/marginsystems/the-lost-storm/'+
-        '0ab89143231783879660eaf09548554e338bc5bd/public/';
-      var hqCache={};
-      function hqLoad(kind){
-        if(hqCache[kind])return hqCache[kind];
-        var def=HQ_MOUNTS[kind];
-        hqCache[kind]=new Promise(function(resolve){
-          try{
-            if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone||!window.__lsMeshopt){delete hqCache[kind];resolve(null);return;}
-            var loader=new window.__lsGLTF(); if(window.__lsMeshopt&&loader.setMeshoptDecoder)loader.setMeshoptDecoder(window.__lsMeshopt);
-            var load=function(url){return new Promise(function(res){
-              loader.load(/^https?:/.test(url)?url:HQ_BASE+url,function(g){res(g);},undefined,function(){res(null);});});};
-            Promise.all(def.url?[load(def.url)]
-              :[load(def.model),load(def.folder+'/'+def.idle+'.glb'),
-              def.run===def.idle?Promise.resolve(null):load(def.folder+'/'+def.run+'.glb')]
-            ).then(function(r){
-              if(!r[0]||!r[0].scene){delete hqCache[kind];resolve(null);return;}
-              if(def.url){ // 內嵌動畫：依名稱後綴挑 Idle/Gallop clip
-                var clips=r[0].animations||[];
-                var pick=function(n){ for(var ci=0;ci<clips.length;ci++)
-                  if(clips[ci].name===n||clips[ci].name.slice(-n.length-1)==='|'+n)return clips[ci];
-                  return null; };
-                resolve({scene:r[0].scene,idle:pick(def.idle),run:pick(def.run)||pick(def.idle)});
-                return;
-              }
-              resolve({scene:r[0].scene,
-                idle:r[1]&&r[1].animations&&r[1].animations[0],
-                run:(r[2]&&r[2].animations&&r[2].animations[0])||
-                    (r[1]&&r[1].animations&&r[1].animations[0])});
-            }).catch(function(){delete hqCache[kind];resolve(null);});
-          }catch(e){delete hqCache[kind];resolve(null);}
-        });
-        return hqCache[kind];
-      }
-      function hqBuild(kind,tpl){
-        var def=HQ_MOUNTS[kind],g=new window.__lsGroup();
-        var model=window.__lsSkelClone(tpl.scene);
-        model.scale.setScalar(def.scale);
-        model.position.y=def.y||0;
-        model.traverse(function(o){ if(o.isMesh){o.castShadow=true;o.frustumCulled=false;} });
-        g.add(model);
-        var mixer=new window.__lsMixer(model);
-        var idleA=tpl.idle?mixer.clipAction(tpl.idle):null;
-        var runA=tpl.run?mixer.clipAction(tpl.run):null;
-        if(idleA)idleA.play();
-        g.userData={hq:true,mixer:mixer,idleA:idleA,runA:runA,moving:null,lift:def.lift,seatZ:def.seatZ||0};
-        return g;
-      }
-      // 上馬卡頓修順（2026-12-18）：進遊戲閒置時依序預載三隻坐騎
-      // （下載+解析+預建骨骼/mixer），縮到看不見掛玩家身上暖 shader，
-      // 上馬直接從池子拿成品，不再當下載模型/編譯造成卡頓；下馬回池重用。
-      var hqPool={},anyRemoteMount=false;
-      function hqWarm(kind,g){
-        try{
-          var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
-          if(!rig||!rig.root||g.parent)return;
-          g.scale.setScalar(0.001); g.visible=true; rig.root.add(g);
-          setTimeout(function(){
-            try{ if(hqPool[kind]===g&&g.parent===rig.root){
-              g.removeFromParent(); g.scale.setScalar(1); } }catch(e){}
-          },180);
-        }catch(e){}
-      }
-      function hqRelease(kind,g){
-        try{
-          if(!g||!g.userData.hq)return;
-          g.removeFromParent(); g.scale.setScalar(1); g.visible=true;
-          g.userData.moving=null;
-          if(kind&&!hqPool[kind])hqPool[kind]=g;
-        }catch(e){}
-      }
-      (function preloadMounts(){
-        var kinds=Object.keys(HQ_MOUNTS);
-        if(window.__lsMount&&kinds.indexOf(window.__lsMount)>0){
-          kinds.splice(kinds.indexOf(window.__lsMount),1);
-          kinds.unshift(window.__lsMount);
-        }
-        var i=0;
-        function step(){
-          if(i>=kinds.length)return;
-          if(!window.__lsGLTF||!window.__lsMixer||!window.__lsSkelClone||!window.__lsMeshopt){
-            setTimeout(step,600); return;
-          }
-          var kind=kinds[i++];
-          var idle=window.requestIdleCallback||
-            function(cb){ setTimeout(cb,300); };
-          idle(function(){
-            hqLoad(kind).then(function(tpl){
-              try{
-                if(tpl&&!hqPool[kind]){
-                  hqPool[kind]=hqBuild(kind,tpl);
-                  hqPool[kind].userData.mixer.update(0.016);
-                  hqWarm(kind,hqPool[kind]);
-                }
-              }catch(e){}
-              setTimeout(step,15000); // 卡頓修復：其餘坐騎閒置慢預載，不跟遊戲搶頻寬/CPU
-            });
-          },{timeout:4000});
-        }
-        setTimeout(step,4000); // 卡頓修復：進遊戲先讓場景載完再預載坐騎
-      })();
-      function mountKindFor(rig,state){
-        try{
-          if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig)
-            return window.__lsMount||null;
-          var r=remoteForRig(rig,state);
-          if(r&&typeof r.hp==='number'&&r.hp<=0)return null; // 對方死亡：坐騎卸下、姿勢不卡坐姿
-          return (r&&r.mount&&HQ_MOUNTS[r.mount])?r.mount:null; // 舊款/未知坐騎不顯示
-        }catch(e){ return null; }
-      }
+      // 坐騎已完整移除（2026-12-19 使用者決定）：不再掛坐騎模型、
+      // 不強制坐姿、不抬升角色；view.sync 結尾的 __lsMountSync 只做
+      // 武器外觀＋翅膀同步（函式名保留，避免動 bundle patch 呼叫點）。
       // 怪物多卡頓 LOD（2026-12-18）：遠處角色關閉投射陰影（mesh 清單
       // 快取、只在遠/近切換時 traverse），近處還原原本 castShadow。
       window.__lsFarShadow=function(rig,far){
@@ -1272,267 +1097,8 @@
             m.castShadow=far?false:!!m.userData.__lsCast; }
         }catch(e){}
       };
-      // 騎乘姿勢（2026-12-19 使用者決定改回去）：退回簡單坐姿——
-      // 強制 Sitting clip＋律動起伏、座高不穿模；前傾靠脖/抓握/
-      // 跨坐程序骨骼 offset 已移除不要加回。lift/seatZ 為 root 歸正
-      // 後校準值，back* 為 gallop 背高曲線，起伏跟背同步。
-      var RIDE_POSE={
-        wolf:{lift:1.03,seatZ:-0.78,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
-        panther:{lift:1.34,seatZ:-0.73,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
-        horse:{lift:1.62,seatZ:-0.68,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
-        lion:{lift:1.55,seatZ:-1.13,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
-      function lsResetSkeleton(rig){ try{ if(rig.model)rig.model.traverse(function(o){
-        if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.pose)o.skeleton.pose(); }); }catch(e){} }
-      function ridePoseSync(rig,kind,moving,phase){
-        if(!kind||!rig.model)return;
-        var p=RIDE_POSE[kind]; if(!p)return;
-        if(rig.__lsRideBones&&rig.__lsRideBones.pelvis){
-          var _n=rig.__lsRideBones.pelvis,_ok=false;
-          while(_n){ if(_n===rig.model){_ok=true;break;} _n=_n.parent; }
-          if(!_ok){ rig.__lsRideBones=null; rig.__lsRideBase=null; } }
-        if(!rig.__lsRideBones){ rig.__lsRideBones={};
-          ['pelvis','spine_02','spine_03','neck_01',
-           'thigh_l','calf_l','foot_l','upperarm_l','lowerarm_l',
-           'thigh_r','calf_r','foot_r','upperarm_r','lowerarm_r']
-          .forEach(function(n){
-            rig.__lsRideBones[n]=rig.model.getObjectByName(n)||null; });
-        }
-        // 翻轉真因（2026-12-19 手機實機＋離線重現）：sit clip 軌道只有
-        // pelvis.position、沒有 pelvis.quaternion，其餘骨骼都有
-        // quaternion 軌道 mixer 每幀覆寫，唯獨 pelvis 的前傾 offset
-        // 每幀 premultiply 累積一路轉滿 360°（量測 pelvisUpY 在
-        // -0.97~+1 間翻轉、人物翻到馬脖子前）。改 pelvis 每幀先還原
-        // 首次捕捉的基準 quaternion 再疊 offset，其餘骨骼不動。
-        // 全部騎乘骨骼每幀還原 sit clip 基準再疊 offset：pelvis 無
-        // quaternion 軌道會累積翻轉，腿部又被 gait/IK 帶翹（量測 foot
-        // y2.5 高於 pelvis 1.95），還原基準一次擋掉兩者。
-        if(!rig.__lsRideBase){
-          rig.__lsRideBase={};
-          var _tracks=(window.__lsSitClip&&window.__lsSitClip.tracks)||[];
-          Object.keys(rig.__lsRideBones).forEach(function(n){
-            var b=rig.__lsRideBones[n]; if(!b)return;
-            var base=null;
-            for(var ti=0;ti<_tracks.length;ti++){
-              var tr=_tracks[ti];
-              if(tr.name===n+'.quaternion'&&tr.values&&tr.values.length>=4){
-                base=b.quaternion.clone().set(
-                  tr.values[0],tr.values[1],tr.values[2],tr.values[3]);
-                break; } }
-            rig.__lsRideBase[n]=base||b.quaternion.clone();
-          });
-        }
-        Object.keys(rig.__lsRideBones).forEach(function(n){
-          var b=rig.__lsRideBones[n],base=rig.__lsRideBase[n];
-          if(b&&base)b.quaternion.copy(base);
-        });
-        // root 骨骼 bind 是 -90° X（Z-up 骨架轉 Y-up），sit clip 沒有
-        // root 軌道，整個人被 pitch 前倒 90°（量測頭 z-0.86 同高、膝
-        // y2.41 腿翹起）。騎乘時 root 歸 identity 讓坐姿直立，下馬還原。
-        var _rb=rig.model.getObjectByName('root');
-        if(_rb){
-          if(!rig.__lsRideRootBind)rig.__lsRideRootBind=_rb.quaternion.clone();
-          _rb.quaternion.identity();
-        }
-        // 簡單坐姿（2026-12-19 使用者決定改回去）：不再疊前傾靠脖/
-        // 抓握/跨坐程序 offset，只還原 sit clip 基準骨骼＋root 歸正，
-        // 人物直立坐著，律動由 model 起伏負責。
-      }
       window.__lsMountSync=function(rig,state,dt){
         skinSync(rig,state,dt); wingSync(rig,state);
-        try{
-          if(!rig||!rig.root||!window.__lsGroup)return;
-          // 卡頓修復 fast-path：沒人騎乘時每幀直接跳過（不掃 remote、不寫 model 位置）
-          if(!window.__lsMount&&!anyRemoteMount&&!rig.__lsMountGroup){
-            if(rig.__lsMountLift>0.001){ rig.__lsMountLift=0;
-              if(rig.model){rig.model.position.y=0;rig.model.position.z=0;rig.model.position.x=0;rig.model.rotation.x=0;rig.model.rotation.z=0;rig.model.rotation.y=0;} }
-            if(window.__lsSitClip&&rig.mixer){
-              try{ var _sa=rig.mixer.clipAction(window.__lsSitClip);
-                if(_sa.isRunning()||_sa.getEffectiveWeight()>0){_sa.setEffectiveWeight(0);_sa.stop();} }catch(e){}
-              rig.__lsSitForced=false; }
-            rig.__lsRideBase=null;
-            if(rig.__lsRideRootBind){ var _rb4=rig.model&&rig.model.getObjectByName('root');
-              if(_rb4)_rb4.quaternion.copy(rig.__lsRideRootBind); }
-            rig.__lsMounted=false; return; }
-          var dead=state.deadTime>0;
-          // 死亡坐騎姿勢卡住修復（2026-12-18）：死亡時原作 die() 不清
-          // gesture 坐姿 Ee、橋接 pose 又持續 applyLocalEmote(sit)，復活後
-          // Ee/強制坐姿/抬升殘留，角色姿勢卡住。死亡瞬間完整清理
-          // （停強制坐姿、抬升與律動歸零、model 回原點、清本地坐姿
-          // gesture key），復活瞬間停死亡 clip 並重置坐姿 action，
-          // 之後照常重新上馬套坐姿，不殘留混播。
-          if(dead!==!!rig.__lsWasDead){
-            rig.__lsWasDead=dead;
-            try{
-              if(window.__lsSitClip&&rig.mixer)
-                rig.mixer.clipAction(window.__lsSitClip).stop();
-              rig.__lsSitForced=false;
-              rig.__lsMountLift=0; rig.__lsRideAmp=0;
-              if(rig.root&&rig.root.userData)rig.root.userData.__lsSitY=0;
-              if(rig.model){ rig.model.position.set(0,0,0);
-                rig.model.rotation.x=0; rig.model.rotation.z=0; }
-              if(!dead&&rig.clips&&rig.clips.death&&rig.mixer)
-                for(var di=0;di<rig.clips.death.length;di++)
-                  rig.mixer.clipAction(rig.clips.death[di]).stop();
-              if(window.__lsPlayerView&&window.__lsPlayerView.rig===rig){
-                if(dead)applyLocalEmote(null);
-                lastEmoteKey=''; seated=false;
-              }
-            }catch(e){}
-          }
-          var kind=(dead||state.flightTime!==undefined)?null
-            :mountKindFor(rig,state);
-          rig.__lsMounted=!!kind; // 給 locomotion patch：騎乘時不播跑步、坐姿優先
-          // 騎乘移動動畫再修（2026-12-18）：坐姿原本只靠 gesture Ee，
-          // Ee 一被清（遠端 seated 移動進 rising、sit clip 載入逾時、
-          // 表情/出招後）locomotion 就回 gait 跑步，角色在坐騎上跟著跑。
-          // 改 mountSync 每幀（locomotion 之後）強制坐姿：停 gait/run/idle
-          // action、sit clip weight=1 播放；出招(busy)/被擊退/下馬時停掉
-          // 強制坐姿，讓技能與一般 locomotion 正常接手、不殘留混播。
-          try{
-            var sitClip=window.__lsSitClip;
-            if(sitClip&&rig.mixer){
-              var sitAct=rig.mixer.clipAction(sitClip);
-              var wantSit=!!kind&&!state.busy&&!(state.knockTime>0)&&
-                state.motion!=='knocked'&&state.motion!=='dash'&&state.motion!=='lunge';
-              if(wantSit){
-                // 停全部其他 action（2026-12-19 量測：Walk/Jog 不在
-                // gaits 清單內，Sitting+Walk+Jog 三個 weight=1 混播，
-                // 腿被 gait 帶到 pelvis 上方 y2.55、人物像翻轉）。
-                var _acts=rig.mixer._actions||[];
-                for(var gi=0;gi<_acts.length;gi++){
-                  if(_acts[gi]!==sitAct&&_acts[gi].isRunning())
-                    _acts[gi].stop();
-                }
-                sitAct.enabled=true; sitAct.clampWhenFinished=false;
-                sitAct.setLoop(2201,Infinity); sitAct.timeScale=1;
-                sitAct.setEffectiveWeight(1); sitAct.play();
-                rig.__lsSitForced=true;
-              }else{
-                // 非騎乘/出招/擊退：一律清 sit action 與權重（2026-12-19
-                // 實機靜止自己坐下），不只清 forced 旗標那條路。
-                if(sitAct.isRunning()||sitAct.getEffectiveWeight()>0){
-                  sitAct.setEffectiveWeight(0); sitAct.stop(); }
-                rig.__lsSitForced=false;
-                if(!kind){
-                  rig.__lsRideBase=null;
-                  if(rig.__lsRideRootBind){ var _rb3=rig.model&&rig.model.getObjectByName('root');
-                    if(_rb3)_rb3.quaternion.copy(rig.__lsRideRootBind); }
-                }
-              }
-            }
-          }catch(e){}
-          var g=rig.__lsMountGroup||null;
-          if(kind&&(!g||rig.__lsMountKind!==kind)){
-            if(g){ if(g.userData.hq)hqRelease(rig.__lsMountKind,g);
-              else { g.removeFromParent(); } }
-            var pooled=hqPool[kind];
-            if(pooled&&!pooled.parent){
-              delete hqPool[kind];
-              pooled.scale.setScalar(1); pooled.visible=true;
-              pooled.userData.moving=null;
-              g=pooled; rig.__lsMountGroup=g; rig.__lsMountKind=kind;
-              rig.root.add(g);
-            }else{
-              g=new window.__lsGroup(); g.visible=false; // HQ 未就緒：不顯示舊模型
-              rig.__lsMountGroup=g; rig.__lsMountKind=kind;
-              rig.root.add(g);
-              (function(rig2,kind2,placeholder){
-                hqLoad(kind2).then(function(tpl){
-                  if(!tpl||rig2.__lsMountGroup!==placeholder||rig2.__lsMountKind!==kind2)return;
-                  try{
-                    var hq=hqBuild(kind2,tpl);
-                    placeholder.removeFromParent();
-                    rig2.__lsMountGroup=hq; rig2.root.add(hq);
-                  }catch(e){}
-                });
-              })(rig,kind,g);
-            }
-          }else if(!kind&&g){
-            if(g.userData.hq)hqRelease(rig.__lsMountKind,g);
-            else { g.removeFromParent(); }
-            rig.__lsMountGroup=null; rig.__lsMountKind=null; g=null; rig.__lsRideBase=null;
-            if(rig.__lsRideRootBind){ var _rb2=rig.model&&rig.model.getObjectByName('root');
-              if(_rb2)_rb2.quaternion.copy(rig.__lsRideRootBind); }
-          }
-          var lift=0,seatZ=0;
-          if(g&&g.userData.hq){
-            var hu=g.userData,hmoving=state.motion==='stride';
-            if(hu.moving!==hmoving){ hu.moving=hmoving;
-              var from=hmoving?hu.idleA:hu.runA,to=hmoving?hu.runA:hu.idleA;
-              if(to){ to.reset(); to.enabled=true;
-                if(from&&from!==to){ to.crossFadeFrom(from,0.25,false); }
-                to.play(); }
-            }
-            if(hu.runA)hu.runA.timeScale=1.15;
-            hu.mixer.update(dt||0.016);
-            g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
-            lift=hu.lift; seatZ=hu.seatZ||0;
-          }else if(g){
-            // HQ 未就緒：保持隱藏並重試載入，不顯示任何舊模型
-            g.visible=false;
-            if(!g.userData.hqRetry||Date.now()-g.userData.hqRetry>5000){
-              g.userData.hqRetry=Date.now();
-              (function(rig2,kind2,placeholder){
-                hqLoad(kind2).then(function(tpl){
-                  if(!tpl||rig2.__lsMountGroup!==placeholder||rig2.__lsMountKind!==kind2)return;
-                  try{ var hq=hqBuild(kind2,tpl);
-                    placeholder.removeFromParent();
-                    rig2.__lsMountGroup=hq; rig2.root.add(hq); }catch(e){}
-                }); })(rig,kind,g);
-            }
-            lift=0; seatZ=0;
-          }
-          // 騎乘座位：lift/seatZ，並依 gallop clip 相位
-          // 算背高變化給起伏同步。
-          var rideBackDelta=null;
-          if(kind&&g&&RIDE_POSE[kind]){
-            var rp=RIDE_POSE[kind];
-            lift=rp.lift; seatZ=rp.seatZ;
-            if(g.userData.hq&&g.userData.runA){
-              try{
-                var rdur=g.userData.runA.getClip().duration||1;
-                var rfrac=((g.userData.runA.time%rdur)+rdur)%rdur/rdur;
-                var rang=rfrac*Math.PI*2;
-                rideBackDelta=rp.backBase+rp.backSin*Math.sin(rang)+
-                  rp.backCos*Math.cos(rang)-rp.backIdle;
-              }catch(e){}
-            }
-          }
-          if(rig.model){
-            var sy=Math.abs(rig.root.scale.y)||1;
-            var cur=rig.__lsMountLift||0;
-            cur+=(lift-cur)*Math.min(1,(dt||0.016)*7);
-            rig.__lsMountLift=cur;
-            // 人物騎乘動畫（2026-12-18）：坐姿 clip 之上疊奔跑律動——
-            // 移動時隨坐騎奔跑上下起伏＋前後俯仰＋前衝，停下只剩
-            // 輕微呼吸晃動；本地與遠端騎乘者同套，下馬歸零。
-            var rdt=dt||0.016,rmoving=!!(g&&state.motion==='stride');
-            rig.__lsRideAmp=(rig.__lsRideAmp||0)+
-              ((rmoving?1:g?0.12:0)-(rig.__lsRideAmp||0))*Math.min(1,rdt*5);
-            rig.__lsRidePhase=(rig.__lsRidePhase||0)+rdt*(rmoving?10.5:2.2);
-            var ramp=g?rig.__lsRideAmp:0,rph=rig.__lsRidePhase;
-            var bobY=Math.sin(rph*2)*0.040*ramp+Math.sin(rph)*0.012*ramp;
-            if(rideBackDelta!==null)
-              bobY=rideBackDelta*Math.min(1,ramp)+Math.sin(rph)*0.006*ramp;
-            var surgeZ=Math.cos(rph*2)*0.028*ramp;
-            rig.model.position.y=(cur+bobY)/sy;
-            // 角色對齊坐騎背上：坐姿臀部在鞍座位置（略靠後），下馬回原點
-            var sz=Math.abs(rig.root.scale.z)||1;
-            rig.model.position.z=((cur>0.02?seatZ:0)+surgeZ)/sz;
-            rig.model.position.x=Math.sin(rph)*0.010*ramp;
-            rig.model.rotation.x=Math.sin(rph*2+0.7)*0.055*ramp;
-            rig.model.rotation.z=Math.sin(rph)*0.020*ramp;
-            // 騎乘朝向鎖定（2026-12-19 再修）：舊版量 pelvis yaw 反向
-            // 補償 model.rotation.y 是回授累積（量測 -180→-360→-720），
-            // 加上骨骼 offset 累積造成人物翻轉。現改 ridePoseSync 每幀
-            // 還原坐姿基準骨骼，model 朝向固定歸零、與 root/坐騎同向。
-            rig.model.rotation.y=0;
-            if(kind&&!state.busy&&!(state.knockTime>0)&&
-              state.motion!=='knocked'&&state.motion!=='dash'&&
-              state.motion!=='lunge')
-              ridePoseSync(rig,kind,rmoving,rph);
-          }
-        }catch(e){ /* 坐騎失敗不能弄壞遊戲幀 */ }
       };
       // 傳送：用原作 CSe（__lsTeleportFn）。CSe 只放行目前區/城鎮/已解鎖
       // waypoint 的區，所以先把目標區 push 進 player.waypoints（會隨存檔保存，
@@ -1938,15 +1504,6 @@
         var _pn=performance.now(),_ak=(v.act||'')+'@'+(v.actAt||0);
         if(_pn-lastPoseFull<50&&v.zone===curZone&&_ak===lastPoseAct)return;
         lastPoseFull=_pn; lastPoseAct=_ak;
-        // 騎乘姿勢：沒做表情時坐姿 hold；做表情先播表情。
-        // sit clip 另行預載存 __lsSitClip，mountSync/locomotion 不依賴
-        // 表情 key 快取，clip 慢載入也不會整段騎乘都在跑步。
-        if(window.__lsMount&&!window.__lsSitClip){
-          try{ var _g=window.__lsGestures,_ld=window.__lsPlayerLoaded;
-            if(_g&&_ld&&_ld.def){ _g.want(_ld);
-              var _sc=_g.clip(_ld,'Sitting_Idle_Loop');
-              if(_sc)window.__lsSitClip=_sc; } }catch(e){}
-        }
         if(_pn-(window.__lsQAt||0)>2000){ window.__lsQAt=_pn;
           try{ var _qs=JSON.parse(localStorage.getItem('the-lost-storm.settings.v1')||'{}');
             window.__lsQualityLow=!!(_qs.graphics&&_qs.graphics.quality==='low');
@@ -1969,19 +1526,18 @@
             (_pp0.intent&&_pp0.intent.type==='move')));
           var _seatHit=seatLastHp!==null&&_pp0&&
             isFinite(Number(_pp0.life))&&Number(_pp0.life)<seatLastHp-0.01;
-          if(_seatMoved||_seatActing||_seatHit||window.__lsMount)
+          if(_seatMoved||_seatActing||_seatHit)
             seatSuppressedKey=_akey;
         }
         if(_pp0&&isFinite(Number(_pp0.life)))seatLastHp=Number(_pp0.life);
         if(!_posture){ seatAnchor=null; if(!v.act)seatSuppressedKey=''; }
-        var _effAct=_posture?null:v.act; // 坐下移除：不播/不廣播 sit
-        applyLocalEmote(_dead?null:(_effAct?{id:_effAct,at:v.actAt||0}
-          :(window.__lsMount?{id:'sit',at:1}:null)));
+        var _effAct=(_posture&&seatSuppressedKey===_akey)?null:v.act;
+        applyLocalEmote(_dead?null:(_effAct?{id:_effAct,at:v.actAt||0}:null));
         if(v.zone!==curZone){ curZone=v.zone;
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
         }
-        if(!v.zone){ lsVignette(false); return; }
+        if(!v.zone){ return; }
         var pp=world&&world.player;
         if(pendingRewards.length&&pp&&typeof pp.gold==='number'){
           var _labels=[];
@@ -1992,14 +1548,12 @@
               world.events.push({type:'character_changed'});
             lsToast('🎁 '+_labels.join('、')); }
         }
-        // 坐騎速度感：移動中才亮紫色 vignette，停下/下馬淡出（不擋操作）
-        lsVignette(!!(window.__lsMount&&pp&&pp.moving));
         var hp=pp&&isFinite(Number(pp.life))?Math.round(pp.life):null;
         var maxhp=pp&&pp.stats&&isFinite(Number(pp.stats.maxLife))?Math.round(pp.stats.maxLife):
           (pp&&isFinite(Number(pp.maxLife))?Math.round(pp.maxLife):null);
         var now=performance.now(); if(now-lastSent<100)return;
         var key=v.zone+'|'+v.x.toFixed(2)+'|'+v.z.toFixed(2)+'|'+v.facing.toFixed(2)+'|'+(_effAct||'')+'@'+(v.actAt||0)+
-          '|'+hp+'/'+maxhp+'|'+(window.__lsMount||'')+'|'+(window.__lsSkin||'')+'|'+(window.__lsWing||'');
+          '|'+hp+'/'+maxhp+'|'+(window.__lsSkin||'')+'|'+(window.__lsWing||'');
         if(key===lastKey&&now-lastSent<1000)return; // 沒動就 1 秒心跳一次
         lastSent=now; lastKey=key;
         var p=world&&world.player,worn={};
@@ -2025,7 +1579,7 @@
         post({k:'pose',zone:v.zone,x:+v.x.toFixed(2),z:+v.z.toFixed(2),facing:+v.facing.toFixed(3),
           zones:p?Array.from(new Set([].concat(p.visited||[],p.waypoints||[]))):[],
           hero:p?p.hero||null:null,worn:worn,level:p?p.level:null,act:_effAct||null,actAt:_effAct?(v.actAt||0):0,stats:st,
-          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),mount:(p&&p.alive===false)?null:(window.__lsMount||null),skin:window.__lsSkin||null,wing:window.__lsWing||null,
+          hp:hp,maxhp:maxhp,dmg:Math.round(window.__lsDmg||0),skin:window.__lsSkin||null,wing:window.__lsWing||null,
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
@@ -2035,7 +1589,6 @@
           if(m.k==='teleport'){ var _tp=window.__lsTeleport(m.zone,m.x,m.z,m.requireUnlock);
             if(_tp==='locked')lsToast('該區域尚未解鎖，無法傳送過去喔');
             else if(!_tp)lsToast('傳送失敗：尚未進入世界或目標不存在'); }
-          else if(m.k==='mount')lsSetMount(m.mount||null,!m.silent);
           else if(m.k==='skin')lsSetSkin(m.skin||null);
           else if(m.k==='wing')lsSetWing(m.wing||null);
           else if(m.k==='grantGold')lsGrantGold(m.amount);
@@ -2049,10 +1602,10 @@
           // 舊版玩家 pose 沒帶 skin/wing：不預設裝（2026-12-19），照沒裝顯示
           if(m.skin===undefined)m.skin=null;
           if(m.wing===undefined)m.wing=null;
-          // 遠端坐下 posture 移動自動站起（2026-12-19）：對方舊版或
-          // 取消沒同步時，離開座位 >0.6 就清 act，resident 播 rising 站起。
-          if(m.act==='sit'&&!m.mount){ m.act=null; m.actAt=0; } // 坐下移除：遠端舊版 sit 忽略站起
-          if(m.act==='sit_talk'&&!m.mount){
+          m.mount=null; // 坐騎已移除：舊版玩家 pose 帶的 mount 忽略
+          // 遠端坐下 posture 移動自動站起：取消沒同步時離開座位
+          // >0.6 就清 act，resident 播 rising 站起。
+          if(m.act==='sit'||m.act==='sit_talk'){
             var _rk=m.act+'@'+(m.actAt||0);
             if(prev&&prev.seatKey===_rk){
               if(Math.hypot(m.x-prev.seatX,m.z-prev.seatZ)>0.6){
@@ -2060,17 +1613,15 @@
               m.seatKey=_rk; m.seatX=prev.seatX; m.seatZ=prev.seatZ;
             }else{ m.seatKey=_rk; m.seatX=m.x; m.seatZ=m.z; }
           }
-          if(m.mount&&!m.act){ m.act='sit'; m.actAt=1; } // 遠端騎乘蹲姿
           remote[rid]=Object.assign({},prev,m,{at:Date.now()});
-          if(m.mount)anyRemoteMount=true;
           if(m.skin)anyRemoteSkin=true;
           if(m.wing)anyRemoteWing=true;
           var wk=m.worn?Object.keys(m.worn).sort().map(function(k){return k+':'+m.worn[k];}).join(','):'';
           remote[rid].wornKey=wk;
           var ak=m.app?((m.app.hairStyle||'')+'/'+(m.app.beardStyle||'')):'';
           remote[rid].appKey=ak;
-          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.appKey!==ak||prev.mount!==m.mount||remote[rid].applied!==curZone)
-            applyRemote(rid,!!(prev&&prev.mount!==m.mount));
+          if(!prev||prev.zone!==m.zone||prev.hero!==m.hero||prev.wornKey!==wk||prev.appKey!==ak||remote[rid].applied!==curZone)
+            applyRemote(rid);
           else if(window.__lsB&&curZone&&m.zone===curZone&&remote[rid].applied===curZone)
             window.__lsB.handle({type:'moves',at:performance.now(),
               moves:[{id:rid,x:m.x,z:m.z,facing:m.facing,act:actOf(m)}]});
@@ -2079,14 +1630,12 @@
           window.__lsB.handle({type:'fx',at:performance.now(),
             frame:{from:rid,at:performance.now(),fx:m.fx}}); }
         else if(m.k==='bye'){ delete remote[rid];
-          anyRemoteMount=Object.keys(remote).some(function(k){return remote[k].mount;});
         anyRemoteWing=Object.keys(remote).some(function(k){return remote[k].wing;});
           if(window.__lsB)window.__lsB.handle({type:'left',id:rid}); }
         else if(m.k==='hello'){ lastSent=0; lastKey=''; }
       });
       setInterval(function(){
         var now=Date.now();
-        anyRemoteMount=Object.keys(remote).some(function(k){return remote[k].mount;});
         for(var id in remote){
           if(now-remote[id].at>60000){ delete remote[id]; // 背景分頁 pose/rAF 被節流，60 秒沒訊息才算離開（bye 會即時移除）
             if(window.__lsB)window.__lsB.handle({type:'left',id:id}); }
@@ -2205,7 +1754,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 直接播會浮空。view.sync 時依目前 clip（Enter 進度/Idle 全降/Exit
   // 反向）把角色整體降約身高 24%，臀部貼地；本地與遠端玩家同修。
   .split("let b=i.sink??0;e.root.position.y-=b")
-    .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=e.__lsMounted?0:Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
+    .join("let b=i.sink??0;{let _cn=o.getClip()?.name||``,__sf=Ee&&/Sitting/.test(Ee.name||``)?1:_cn===`Sitting_Enter`?Math.min(1,o.time/Math.max(.01,o.getClip().duration)):_cn===`Sitting_Exit`?Math.max(0,1-o.time/Math.max(.01,o.getClip().duration)):/Sitting/.test(_cn)?1:0;e.root.userData.__lsSitY=((e.root.userData.__lsSitY||0)+(__sf-(e.root.userData.__lsSitY||0))*Math.min(1,n*8));b+=e.root.userData.__lsSitY*e.def.height*e.def.scale*t*.24}e.root.position.y-=b")
   // 移除排名超過誰提示（2026-12-18）：天梯 feed 更新時原作會跳
   // 「你超過了{name} · 現排名 {rank}」lobby-toast，負責人不要。
   // 只拔 toast 呼叫，天梯列表/自己名次/刷新照舊。
@@ -2217,15 +1766,13 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 舉火把/抓癢移除。表情列 UI 照原作 HIDEOUT_EMOTES 11 個與排序（揮手/鞠躬/
   // 跳舞/敬禮/歡呼/點頭/搖頭/呼喚/抱臂/蹲下/坐下），point/touch/drink/talk/
   // sit_talk 原作不放表情列（NPC 用），照原作不放。label 用原作 zh 繁中版。
-  // 坐下已移除（2026-12-19 使用者決定）：表情列剩 10 個，橋接不播/不
-  // 廣播 sit、遠端舊版 sit 忽略；gestures 表保留 sit 只為載入
-  // Sitting clip 給騎乘坐姿，騎乘不受影響。不要加回。
+  // 坐下已恢復（2026-12-19 坐騎移除、動作全原版）：表情列原作 11 個。
   // gesture loader 依 gestures 清單自動載 clip，遠端玩家同路徑看得到；
   // 本地播放走橋接 EMOTES（id/clip 三處須一致）。
   .split("gestures:[{id:`nod`,plays:`once`,clip:`Yes`},{id:`shake`,plays:`once`,clip:`Idle_No_Loop`},{id:`call`,plays:`once`,clip:`Idle_Rail_Call`},{id:`point`,plays:`once`,clip:`Interact`},{id:`touch`,plays:`once`,clip:`Interact`},{id:`drink`,plays:`once`,clip:`Consume`},{id:`talk`,plays:`hold`,clip:`Idle_Talking_Loop`},{id:`arms_folded`,plays:`hold`,clip:`Idle_FoldArms_Loop`},{id:`crouch`,plays:`hold`,clip:`Crouch_Idle_Loop`},{id:`sit`,plays:`posture`,posture:`seated`,clip:`Sitting_Idle_Loop`},{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`}]}")
     .join("gestures:[{id:`storm_salute`,plays:`once`,clip:`Storm_Salute`},{id:`victory_cheer`,plays:`once`,clip:`Victory_Cheer`},{id:`high_wave`,plays:`once`,clip:`High_Wave`},{id:`court_bow`,plays:`once`,clip:`Court_Bow`},{id:`festival_step`,plays:`hold`,clip:`Festival_Step`},{id:`nod`,plays:`once`,clip:`Yes`},{id:`shake`,plays:`once`,clip:`Idle_No_Loop`},{id:`call`,plays:`once`,clip:`Idle_Rail_Call`},{id:`point`,plays:`once`,clip:`Interact`},{id:`touch`,plays:`once`,clip:`Interact`},{id:`drink`,plays:`once`,clip:`Consume`},{id:`talk`,plays:`hold`,clip:`Idle_Talking_Loop`},{id:`arms_folded`,plays:`hold`,clip:`Idle_FoldArms_Loop`},{id:`crouch`,plays:`hold`,clip:`Crouch_Idle_Loop`},{id:`sit`,plays:`posture`,posture:`seated`,clip:`Sitting_Idle_Loop`},{id:`sit_talk`,plays:`posture`,posture:`seated`,clip:`Sitting_Talking_Loop`}]}")
   .split("var cot=[{id:`nod`,label:K(`Nod`)},{id:`shake`,label:K(`Shake`)},{id:`call`,label:K(`Call`)},{id:`arms_folded`,label:K(`Fold Arms`)},{id:`crouch`,label:K(`Crouch`)},{id:`sit`,label:K(`Sit`)}]")
-    .join("var cot=[{id:`high_wave`,label:`揮手`},{id:`court_bow`,label:`鞠躬`},{id:`festival_step`,label:`跳舞`},{id:`storm_salute`,label:`敬禮`},{id:`victory_cheer`,label:`歡呼`},{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`call`,label:`呼喚`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`}]")
+    .join("var cot=[{id:`high_wave`,label:`揮手`},{id:`court_bow`,label:`鞠躬`},{id:`festival_step`,label:`跳舞`},{id:`storm_salute`,label:`敬禮`},{id:`victory_cheer`,label:`歡呼`},{id:`nod`,label:`點頭`},{id:`shake`,label:`搖頭`},{id:`call`,label:`呼喚`},{id:`arms_folded`,label:`抱臂`},{id:`crouch`,label:`蹲下`},{id:`sit`,label:`坐下`}]")
     // 大廳角色不見修復（2026-12-19 使用者附圖：清單/滑桿/天梯都在，
   // 中央光柱下角色模型不見）：stage presence hold（cover/presence）
   // 靠 warm compile 完成 settle 才放行，warm reject/hang 時 hold 永遠
@@ -2269,12 +1816,8 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 世界建立 dC 結尾 return ...,o.events=[],o 露出 world 給橋接
   // （傳送/金幣/pose 讀 player）。此字串全文恰 1 次，不會誤傷其他 o}。
   .split("o.events=[],o}").join("o.events=[],window.__lsWorld=o,o}")
-  // 坐騎：ihe(e,t=移動者,n=dt,r,i) 的移動距離公式，玩家且有坐騎 ×1.45。
-  // t.kind==='player' 才乘，怪物/召喚物速度不變。
-  .split("t.stats.moveSpeed*i*o")
-    .join("t.stats.moveSpeed*i*o*(t.kind===`player`&&window.__lsMount?1.45:1)")
-  // 真騎乘（2026-12-18）：露出 THREE 幾何/材質 class 給橋接建狼/豹/獅，
-  // view.sync 結尾（a=玩家 def 才呼叫）__lsMountSync 掛坐騎＋抬騎乘者。
+  // 露出 THREE 幾何/材質 class 給橋接建外觀/翅膀，
+  // view.sync 結尾（a=玩家 def 才呼叫）__lsMountSync 同步外觀＋翅膀。
   // 以下目標皆已用 python 在 play-p0..p4 串接全文驗證恰好出現 1 次。
   .split("ta=class e extends Dr{constructor(e=1,t=1,n=1,r=1,i=1,a=1)")
     .join("ta=window.__lsBoxGeo=class e extends Dr{constructor(e=1,t=1,n=1,r=1,i=1,a=1)")
@@ -2313,12 +1856,6 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("a.view.rig.__lsResidentId=null,a.view.sync(e,{...TJ(o,null),deadTime:a.deadTime}")
   .split("s.view.sync(e,fPt(o),{rise:1")
     .join("s.view.rig.__lsResidentId=null,s.view.sync(e,fPt(o),{rise:1")
-  // 騎乘坐姿不跑（2026-12-18 再修）：We 是 locomotion 選 clip，移動時
-  // gait 蓋過坐姿、玩家在坐騎上跟著跑。騎乘中（__lsMounted 由
-  // __lsMountSync 設）改播坐姿：優先 Ee，沒有 Ee（被清掉）用橋接預載的
-  // __lsSitClip，都沒有才退 idle——絕不播 gait 跑步。
-  .split("if(xe=!1,Se=null,r===null||i===void 0){Be(Ee??DJ(e),a,rnt(e,Ee),!1,!1);return}")
-    .join("if(xe=!1,Se=null,r===null||i===void 0||e.__lsMounted){let _sit=Ee||window.__lsSitClip||null;Be(_sit??DJ(e),a,rnt(e,_sit),!1,!1);return}")
   // 怪物多卡頓（2026-12-18）：怪物一多每隻都全速跑動畫 mixer＋次要
   // 動作＋裝備物理＋投射陰影，CPU/GPU 一起爆。遠處角色動畫改累積
   // dt 降頻更新（12m 外每 2 幀、22m 外每 4 幀，怪物 >40 隻門檻再
@@ -2327,9 +1864,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("Re(E);let M=")
     .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?10:8):_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
-    // 騎乘跳過次要動作（2026-12-19 量測：foot IK/secondary 把腳拉到
-    // pelvis 上方 y2.5、腿翹起像翻轉；sit clip 本身姿勢正確）
-    .join("(e.__lsFar||e.__lsMounted||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
+    .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
     .join("(e.__lsFar||e.stepWear(n)),p&&m!==null")
   // 傷害統計：命中扣血處 n=被打者、v=原始傷害、y=min(v,n.life) 實際
@@ -2562,7 +2097,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("function HLe(e){let t=e.portal;if(t===null)return[];if(e.zone.id===t.zone)return[{kind:`out`,zone:t.zone,pos:{x:t.pos.x,z:t.pos.z},reach:t.reach}];let n=Vb(e.content);return e.zone.id===n.id?[{kind:`home`,zone:n.id,pos:$M(n),reach:t.reach}]:[]}")
     .join("function HLe(e){let t=e.portal;if(t===null)return[];if(e.zone.id===t.zone)return[{kind:`out`,way:t.way,zone:t.zone,pos:{x:t.pos.x,z:t.pos.z},reach:t.reach}];let n=Vb(e.content);return e.zone.id===n.id&&t.way===`scroll`?[{kind:`home`,way:t.way,zone:n.id,pos:$M(n),reach:t.reach}]:[]}function lsWayHome(e){let t=eN(e);return t!==null&&t.way===`boss`?t:null}")
   .split("function WLe(e,t,n=rN(e)){nN(e);let r={x:n.x,z:n.z};e.portal={zone:e.zone.id,pos:r,respawn:e.player.respawn,reach:t,kept:null},QM(e,`opened`,e.zone.id,r)}")
-    .join("function WLe(e,t,n=rN(e),i=`scroll`){nN(e);let r={x:n.x,z:n.z};e.portal={way:i,zone:e.zone.id,pos:r,respawn:e.player.respawn,reach:t,kept:null},QM(e,`opened`,e.zone.id,r)}function lsBossSpot(e,t){let n={x:t.x,z:t.z},r=Math.atan2(e.player.pos.x-n.x,e.player.pos.z-n.z),i=J(e.player.pos,n)>0?{x:Math.sin(r),z:Math.cos(r)}:{x:0,z:1},q=t=>ZM.boss.room.every(n=>{let r=ou({x:1,z:0},n*Math.PI/180);return fh(e.grid,t.x+r.x*ZM.boss.clearance,t.z+r.z*ZM.boss.clearance)}),w=[];for(let e=ZM.boss.near;e<=ZM.boss.far;e+=ZM.boss.step)w.push(e);for(let[t,r]of[[ZM.boss.away,!0],[ZM.boss.away,!1],[w,!1]])for(let a of t)for(let t of ZM.boss.turns){let d=ou(i,t*Math.PI/180),s={x:n.x+d.x*a,z:n.z+d.z*a};if(fh(e.grid,s.x,s.z)&&Th(e.grid,n,s)&&(!r||q(s)))return s}return n}function lsOpenBossPortal(e,t){if(e.zone.kind===`town`||e.zone.duel!==null||e.monsters.some(e=>e.alive&&e.def.boss!==null))return;WLe(e,ZM.boss.reach,lsBossSpot(e,t),`boss`)}function lsStepBossPortals(e){for(let t of e.events)if(t.type===`boss_defeated`){let n=e.monsters.find(e=>e.id===t.monsterId);n!==void 0&&lsOpenBossPortal(e,n.pos)}}")
+    .join("function WLe(e,t,n=rN(e),i=`scroll`){nN(e);let r={x:n.x,z:n.z};e.portal={way:i,zone:e.zone.id,pos:r,respawn:e.player.respawn,reach:t,kept:null},QM(e,`opened`,e.zone.id,r)}function lsBossSpot(e,t){let n={x:t.x,z:t.z},r=Math.atan2(e.player.pos.x-n.x,e.player.pos.z-n.z),i=J(e.player.pos,n)>0?{x:Math.sin(r),z:Math.cos(r)}:{x:0,z:1},q=t=>ZM.boss.room.every(n=>{let r=ou({x:1,z:0},n*Math.PI/180);return fh(e.grid,t.x+r.x*ZM.boss.clearance,t.z+r.z*ZM.boss.clearance)}),w=[];for(let e=ZM.boss.near;e<=ZM.boss.far;e+=ZM.boss.step)w.push(e);for(let[t,r]of[[ZM.boss.away,!0],[ZM.boss.away,!1],[w,!1]])for(let a of t)for(let t of ZM.boss.turns){let d=ou(i,t*Math.PI/180),s={x:n.x+d.x*a,z:n.z+d.z*a};if(fh(e.grid,s.x,s.z)&&Th(e.grid,n,s)&&(!r||q(s)))return s}return n}function lsOpenBossPortal(e,t){if(e.zone.kind===`town`||e.zone.duel!==null||e.monsters.some(e=>e.alive&&e.def.boss!==null))return;WLe(e,ZM.boss.reach,lsBossSpot(e,t),`boss`)}function lsStepBossPortals(e){for(let t of e.events)if(t.type===`boss_defeated`){let n=e.monsters.find(e=>e.id===t.monsterId);n?.def.boss?.opensHideout===!0&&lsOpenBossPortal(e,n.pos)}}")
   .split("function JLe(e,t){let n=Vb(e.content),r=e.zone.id;Wb(e,n,VLe(n),!0);let i=$M(n);iN(e,{x:i.x,z:i.z+ZM.arriveOffset}),e.events.push({type:`zone_changed`,from:r,to:n.id}),QM(e,`entered`,r,t.pos),QM(e,`arrived`,n.id,i)}")
     .join("function JLe(e,t){let n=Vb(e.content),r=e.zone.id,a=t.way===`boss`;a&&(e.portal=null),Wb(e,n,VLe(n),!0);let i=$M(n);iN(e,{x:i.x,z:i.z+ZM.arriveOffset}),e.events.push({type:`zone_changed`,from:r,to:n.id}),QM(e,`entered`,r,t.pos),QM(e,`arrived`,n.id,i),a&&QM(e,`closed`,r,t.pos)}")
   .split("bxe(e,n),Jpe(e),yXe(e)")
@@ -2606,7 +2141,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 原作者同步素材 pin（2026-12-18）：public/ 素材改載 10dc2e7（37 把武器
   // 模型、standing_clock、direction 貼圖、light-bake 等靠此同步）。
   .split("6e8f51ea81b7d9abdfac5478a5146bd85847e90e")
-    .join("0ab89143231783879660eaf09548554e338bc5bd")
+    .join("a10d342e9cf46d8b097075ebba31961953fe708f")
   // 原作者同步 g1（玩法/數值）：d817aa0 等級上限/越級經驗、1b72aec
   // Inferno 一按、36c5ca9 M/U 地圖鍵、3ff76f6 BOSS 保證命名傳奇底層、
   // f2c2acc 語音對話停頓。插入 loader chain 尾端；目標皆以先前 patch
@@ -3128,6 +2663,45 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 0ab8914 revive：punchAge 重置、idle 用 rig idleRate。
   .split("revive(){u=!1,we=0,Te=null,Ce=null,d&&(d=!1,o.paused=!1,e.setFade(1),Le(1)),h=!1,g.drop(),l=0,Be(DJ(e),eY.locomotionFade,1,!1,!0)}")
     .join("revive(){u=!1,lsPunchAge=1/0,we=0,Te=null,Ce=null,d&&(d=!1,o.paused=!1,e.setFade(1),Le(1)),h=!1,g.drop(),l=0,Be(DJ(e),eY.locomotionFade,e.def.idleRate,!1,!0)}")
+
+  // 原作者同步 2026-12-19 a10d342（6c0728e/65e552f/3f908a2/a10d342）
+  .split("return{title:V(n,`title`,t),phases:o,poise:{knockback:s}").join("return{opensHideout:n.opensHideout!==void 0&&tc(n,`opensHideout`,t),title:V(n,`title`,t),phases:o,poise:{knockback:s}")
+  .split("\"boss\":{\"title\":\"the Seeker\",\"phases\":").join("\"boss\":{\"title\":\"the Seeker\",\"opensHideout\":true,\"phases\":")
+  .split("\"boss\":{\"title\":\"The Custodian\",\"phases\":").join("\"boss\":{\"title\":\"The Custodian\",\"opensHideout\":true,\"phases\":")
+  .split("\"boss\":{\"title\":\"Keeper of the Ledger\",\"phases\":").join("\"boss\":{\"title\":\"Keeper of the Ledger\",\"opensHideout\":true,\"phases\":")
+  .split("shortTop:1.245},rootHeight:{man:1.66,woman:1.61}}").join("shortTop:1.245},skirt:{hem:[.75,.88],side:.007,depth:.006},rootHeight:{mage:1.38,man:1.66,woman:1.61}}")
+  .split("let o=i===`hair`,s=o?Rq.hair:Rq.cloth").join("let o=i===`hair`,lsSkirt=r===`mage`,s=o?Rq.hair:Rq.cloth")
+  .split("if(!o){let e=1/0;for(let t=0;t<a.count;t+=1)").join("if(lsSkirt){h=Rq.skirt.hem[0],g=Rq.skirt.hem[1]}else if(!o){let e=1/0;for(let t=0;t<a.count;t+=1)")
+  .split("i=t*Math.max(n,r);i!==0&&(y||=i>(o?Rq.hair.minimum:0),_[e*3]=s.side*i,v[e*3+2]=s.depth*i)").join("i=t*(lsSkirt?1:Math.max(n,r));i!==0&&(y||=i>(o?Rq.hair.minimum:0),_[e*3]=(lsSkirt?Rq.skirt.side:s.side)*i,v[e*3+2]=(lsSkirt?Rq.skirt.depth:s.depth)*i)")
+  .split("function ret(e,t){if(e!==`man`&&e!==`woman`)return null;").join("function ret(e,t){if(e!==`man`&&e!==`woman`&&e!==`mage`)return null;")
+  .split("attach(t,r,i=t.geometry){if(r!==`hair`&&r!==`chest`)return;").join("attach(t,r,i=t.geometry){if(e===`mage`&&r!==`chest`)return;if(r!==`hair`&&r!==`chest`)return;")
+  .split("te=n.secondaryMotion===!0&&n.ghost===null?ret(a.frame,ee):null").join("te=n.secondaryMotion===!0&&n.ghost===null?ret(a.frame,x===null?ee:j?.skeleton.bones.find(e=>e.name==='DEF-spine')):null")
+  .split("re=ne===null?te?.step:(e,t,n,r,i)=>{ne.step(e,r===!0),s.visible&&M?.step(e,t,n,i)}").join("re=ne===null?te?.step:(e,t,n,r,i)=>{ne.step(e,r===!0),te?.step(e,t,n,r),s.visible&&M?.step(e,t,n,i)}")
+  .split("t.textContent=`${wwt}\\n${Cwt}\\n${Swt}`").join("t.textContent=`${wwt}\\n.lobby-emotes:not([hidden]){grid-area:ladder;align-self:end;justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;padding:4px;border-radius:4px;background:var(--sheet-bg);z-index:1}.lobby-emotes .lobby-link{padding:8px 10px;color:var(--sheet-soft);transition:color var(--spring-smooth-ms) var(--spring-smooth),background var(--spring-smooth-ms) var(--spring-smooth)}.lobby-emotes .lobby-link:is(:hover,[aria-pressed='true']){color:var(--gold,#ffbb61);background:rgba(235,180,107,.12)}@media (max-height:800px),(max-width:860px){.lobby-emotes:not([hidden]){grid-area:stage;justify-self:start}}@media (max-width:860px) and (orientation:portrait){.lobby-emotes:not([hidden]){grid-area:stage;align-self:end;justify-self:center}}\\n${Cwt}\\n${Swt}`")
+  .split("w=Pkt(o,e,n,f,xAt(h,m),i);c.add(w.lamps);").join("w=Pkt(o,e,n,f,xAt(h,m),i);c.add(w.lamps);let lsEm=lsLobbyEmotes(mrt(hrt(n,O9e(r)),['High_Wave','Court_Bow','Festival_Step']));")
+  .split("let t=document.getElementById(E3.rootId);t!==null&&t.addEventListener(`wheel`,").join("let t=document.getElementById(E3.rootId);t!==null&&lsEm.mount(t),t!==null&&t.addEventListener(`wheel`,")
+  .split("v!==null&&(v.root.removeFromParent(),v.dispose());").join("v!==null&&(lsEm.reset(),v.root.removeFromParent(),v.dispose());")
+  .split("if(o===y)return;y=o,me.change(").join("if(o===y)return;lsEm.reset(),y=o,me.change(")
+  .split("n.mixer.clipAction(s).play(),ae(n,s)}").join("n.mixer.clipAction(s).play(),ae(n,s);let lsLoaded=t.rigs.get(r.rig);lsLoaded!==void 0&&lsEm.dress(n,lsLoaded,s,a.held)}")
+  .split("v!==null&&(eJ(v,t),A?.step(t),").join("v!==null&&(lsEm.step(t),eJ(v,t),A?.step(t),")
+  .split("release(){C?.release(),l.release()}").join("release(){lsEm.reset(),C?.release(),l.release()}")
+  .split("for(let r of Pde(e,t))n.add(r);return n}function Pqt").join("for(let r of Pde(e,t))n.add(r);let lsKit=lsShoreKit(t);if(lsKit){n.add(lsKit.pier);for(let m of lsKit.courses)n.add(m)}return n}function Pqt")
+  .split("for(let e of y5(t))for(let t of Object.values(e.surfaces))n.add(t);if(t.outside!==null").join("for(let e of y5(t))for(let t of Object.values(e.surfaces))n.add(t);let lsKit=lsShoreKit(t);if(lsKit)for(let s of Object.values(lsKit.surfaces))n.add(s);if(t.outside!==null")
+  .split("function SYt(e,t,n,r,i){return new sn().compose(new I(e,t,n),new Vt().setFromEuler(new hn(0,r,0)),new I(i,i,i))}").join("function SYt(e,t,n,r,i,a=1){return new sn().compose(new I(e,t,n),new Vt().setFromEuler(new hn(0,r,0)),new I(i,i*a,i))}")
+  .split("for(let e of y5(n)){let t=e.model,r=o.get(t)??{prop:t,horizon:e,castShadow:e.foreground,list:[]};r.list.push({matrix:SYt(e.x,KBt(n,e),e.z,e.yaw,e.scale)}),o.set(t,r)}").join("{let lsAddScenery=(e,t,r)=>{let i=o.get(t)??{prop:e.model,horizon:e,castShadow:e.foreground,list:[]};i.list.push({matrix:SYt(e.x,KBt(n,e),e.z,e.yaw,e.scale,r)}),o.set(t,i)};for(let e of y5(n))lsAddScenery(e,e.model,1);for(let e of lsStreetWalls(n))lsAddScenery(e,e.model+`:`+pWt(e.x,e.z),e.rise)}")
+  .split("for(let e of t.exits)i.has(e.to)&&!o.has(jF(t.id,e.to))").join("for(let e of t.exits)!(e.hiddenWhenLocked&&e.requires.length>0)&&i.has(e.to)&&!o.has(jF(t.id,e.to))")
+  .split("function CKe(e,t){let n=B(e,t),r=aC(n,`when`,t),i=wKe(n.wind,`${t}.wind`);if(i!==void 0&&r.length>0)throw new R(`${t}.wind`,`wind effects require a permanently placed prop`);return{prop:V(n,`prop`,t),x:H(n,`x`,t),z:H(n,`z`,t),y:H(n,`y`,t),rotationDegrees:H(n,`rotationDegrees`,t),when:r,...i===void 0?{}:{wind:i}}}").join("function CKe(e,t){let n=B(e,t),r=aC(n,`when`,t),i=wKe(n.wind,`${t}.wind`);if(i!==void 0&&r.length>0)throw new R(`${t}.wind`,`wind effects require a permanently placed prop`);let _c=n.discovery===void 0?null:B(n.discovery,t+`.discovery`),_d=_c===null?void 0:{flag:V(_c,`flag`,t),note:V(_c,`note`,t),..._c.relic===void 0?{}:{relic:V(_c,`relic`,t)}};return{..._d===void 0?{}:{discovery:_d},prop:V(n,`prop`,t),x:H(n,`x`,t),z:H(n,`z`,t),y:H(n,`y`,t),rotationDegrees:H(n,`rotationDegrees`,t),when:r,...i===void 0?{}:{wind:i}}}")
+  .split("function DKe(e,t){let n=B(e,t),r=n.row===void 0||n.row===null?null:B(n.row,`${t}.row`),i={x:H(n,`x`,t),z:H(n,`z`,t),members:U(n.members,`${t}.members`,TKe),when:aC(n,`when`,t)}").join("function DKe(e,t){let n=B(e,t),r=n.row===void 0||n.row===null?null:B(n.row,`${t}.row`),_r=n.patrol===void 0?null:B(n.patrol,t+`.patrol`),_p=_r===null?void 0:{chance:W(_r,`chance`,t),end:jI(_r.end,t+`.patrol.end`)};if(_p!==void 0&&(_p.chance>1||n.waits!==void 0))throw new R(t,`patrol needs an immediate pack and probability up to one`);let i={..._p===void 0?{}:{patrol:_p},x:H(n,`x`,t),z:H(n,`z`,t),members:U(n.members,`${t}.members`,TKe),when:aC(n,`when`,t)}")
+  .split("for(let t of r.props){let r=e.props.get(t.prop);n(r!==void 0,`${i} places unknown prop ${t.prop}`),c(`${i} prop ${t.prop}`,t.when),").join("for(let t of r.props){let r=e.props.get(t.prop);n(r!==void 0,`${i} places unknown prop ${t.prop}`);if(t.discovery!==void 0){n(r!==void 0&&r.cache!==null,`${i} discoveries must be caches`);let _w=t.discovery.relic;_w!==void 0&&n((e.itemBases.get(_w)?.power??null)!==null&&e.rarities.some(x=>x.id===`stormtouched`&&x.powers),`${i} needs a powered discovery reward`)}c(`${i} prop ${t.prop}`,t.when),")
+  .split("function Dfe(e){let t=[];for(let n of e.zones.values()){for(let e of n.exits)").join("function Dfe(e){let t=[];for(let n of e.zones.values()){for(let e of n.props)e.discovery!==void 0&&t.push(e.discovery.flag);for(let e of n.exits)")
+  .split("function BLe(e,t){if(e.cachesOpened.includes(t.index))return;let n={x:t.placed.x,z:t.placed.z},r=zLe(e,n),i=(1+e.content.world.scaling.xpPerLevel*(r-1))*(1+e.player.stats.goldFind),a=Math.round(e.rng.int(t.cache.goldMin,t.cache.goldMax)*i);if(e.cachesOpened.push(t.index),a>0&&kh(e,n,{kind:`gold`,amount:a}),e.rng.chance(t.cache.itemChance)){let i=s_(e,r,null,{kind:`cache`,prop:t.def.id,zone:e.zone.id});i!==null&&kh(e,n,{kind:`item`,item:i})}e.events.push({type:`cache_opened`,prop:t.index,pos:n,gold:a})}").join("function BLe(e,t){if(e.cachesOpened.includes(t.index))return;let n={x:t.placed.x,z:t.placed.z},r=zLe(e,n),i=(1+e.content.world.scaling.xpPerLevel*(r-1))*(1+e.player.stats.goldFind),a=Math.round(e.rng.int(t.cache.goldMin,t.cache.goldMax)*i);e.cachesOpened.push(t.index);if(a>0)kh(e,n,{kind:`gold`,amount:a});let _d=t.placed.discovery;if(_d!==void 0){for(let _h of Du(e)){if(_h.flags[_d.flag]!==void 0)continue;if(_d.relic!==void 0){let _i=r_(e,r,_d.relic,`stormtouched`,{kind:`cache`,prop:t.def.id,zone:e.zone.id},e.rng,null,_h);_i!==null&&kh(e,n,{kind:`item`,item:_i},Nu(e,_h))}Vp(e,{[_d.flag]:`yes`},_h)}}if(_d?.relic===void 0&&e.rng.chance(t.cache.itemChance)){let i=s_(e,r,null,{kind:`cache`,prop:t.def.id,zone:e.zone.id});i!==null&&kh(e,n,{kind:`item`,item:i})}e.events.push({type:`cache_opened`,prop:t.index,pos:n,gold:a,..._d===void 0?{}:{note:_d.note}})}")
+  .split("if(!t.aggro){e.player.alive&&che(e,t),(t.returning&&Tve(e,t,e.player.pos)!==null||!uye(e,t))&&t.returning&&gye(e,t,r);return}").join("if(!t.aggro){e.player.alive&&che(e,t);let _n=(t.returning&&Tve(e,t,e.player.pos)!==null||!uye(e,t));if(_n&&t.returning)gye(e,t,r);else if(_n&&t.patrol!==void 0){let _p=t.patrol;if(J(t.pos,_p.outward?_p.end:t.home)<.75){_p.outward=!_p.outward,t.path=[],t.repathTimer=0}Ry(e,t,_p.outward?_p.end:t.home,r)}return}")
+  .split("function Uy(e){let t=gve(e);for(let n of e.zone.packs)!e.spawnedPacks.includes(n)&&Eu(e,n.when)&&(n.waits===void 0||e.roused.includes(n))&&yve(e,n,t,!1)}").join("function Uy(e){let t=gve(e);for(let n of e.zone.packs){if(e.spawnedPacks.includes(n)||!Eu(e,n.when))continue;if(n.waits!==void 0&&!e.roused.includes(n))continue;if(n.patrol!==void 0&&!e.rng.chance(n.patrol.chance)){e.spawnedPacks.push(n);continue}yve(e,n,t,!1)}}")
+  .split(",u=c.map((n,r)=>P_(e,n,i,{x:t.x+l.x*r,z:t.z+l.z*r},{summonerId:null,scatter:t.row===void 0&&n.behaviour.type!==`fixed`?j_.spawnScatter:0,revived:!1,level:a}))[0];r&&u!==void 0&&").join(",u=c.map((n,r)=>P_(e,n,i,{x:t.x+l.x*r,z:t.z+l.z*r},{summonerId:null,scatter:t.row===void 0&&n.behaviour.type!==`fixed`?j_.spawnScatter:0,revived:!1,level:a}));if(t.patrol!==void 0)for(let _m of u)_m.patrol={end:t.patrol.end,outward:!0};u=u[0];r&&u!==void 0&&")
+  .split("function Aye(e){let t=[...e.events];Du(e).map(n=>kye(e,t,n)).includes(!0)&&(qu(e),Uy(e))}").join("function Aye(e){let t=[...e.events];(Du(e).map(n=>kye(e,t,n)).includes(!0)||t.some(e=>e.type===`cache_opened`&&e.note!==void 0))&&(qu(e),Uy(e))}")
+  .split("case`moment_chest`:case`chest_opened`:case`cache_opened`:break;").join("case`moment_chest`:case`chest_opened`:break;case`cache_opened`:i.note!==void 0&&S.say(i.note);break;")
+  .split("function TAt(e,t,n,r,i=Math.random){").join("function lsLobbyEmotes(clips){var bar=document.createElement('div');bar.className='lobby-emotes';var subject=null,selected=null,action=null,elapsed=0,weight=0,fading=false,buttons=new Map();function select(name){selected=name;elapsed=0;for(var [clip,button] of buttons)button.setAttribute('aria-pressed',String(name===clip));}for(const {clip,label} of [{clip:'High_Wave',label:'揮手'},{clip:'Court_Bow',label:'鞠躬'},{clip:'Festival_Step',label:'跳舞'}]){var button=document.createElement('button');button.type='button';button.className='lobby-link';button.textContent=label;button.addEventListener('click',function(){if(subject===null)return;select(selected===clip?null:clip);if(selected!==null)clips.want(subject.loaded);else if(action===null)subject.rig.setGear(subject.held);});buttons.set(clip,button);bar.append(button);}function reset(){select(null);if(action)action.stop();action=null;weight=0;if(subject){subject.idle.setEffectiveWeight(1);subject.rig.setGear(subject.held);}}return{mount:function(root){root.append(bar);},dress:function(rig,loaded,idle,held){subject={rig:rig,loaded:loaded,idle:rig.mixer.clipAction(idle),held:held};bar.hidden=loaded.def.gestureSet===void 0&&loaded.def.clipFolder==='';select(null);},reset:reset,step:function(dt){if(dt<=0||subject===null||(selected===null&&action===null))return;var rig=subject.rig,idle=subject.idle,loaded=subject.loaded,held=subject.held;if(action===null&&selected!==null){var clip=clips.clip(loaded,selected);if(clip===null){elapsed+=dt;if(elapsed>=6)select(null);return;}rig.setGear([]);fading=false;action=rig.mixer.clipAction(clip).reset().play();if(selected!=='Festival_Step'){action.setLoop(F,1);action.clampWhenFinished=true;}}if(action===null)return;var cur=action.getClip();if(!fading&&selected!=='Festival_Step'&&action.time>=cur.duration-.24){if(selected===cur.name)select(null);fading=true;}if(selected!==cur.name)fading=true;weight=Math.max(0,Math.min(1,weight+(fading?-dt:dt)/.24));var eased=weight*weight*(3-2*weight);idle.setEffectiveWeight(1-eased);action.setEffectiveWeight(eased);if(weight===0){action.stop();action=null;if(selected===null||clips.clip(loaded,selected)===null)rig.setGear(held);}}};}\nfunction TAt(e,t,n,r,i=Math.random){")
+  .split("function y5(e){return GBt.get(e.id)??[]}").join("function lsShoreKitDef(name,main,base,band,trim,cloth){let path='models/boundaries/'+name;return{pier:path+'_2.glb',courses:[path+'_0.glb',path+'_1.glb'],surfaces:{main:main,base:base,band:band,trim:trim,...cloth===void 0?{}:{cloth:cloth}}}}const lsShoreKits=new Map([['open_crossing',lsShoreKitDef('crossing','planks','lichen_stone','iron','crossbow_bronze')],['bleeding_street',{pier:'models/world/street_pier.glb',courses:['models/world/street_breach.glb','models/world/street_course.glb','models/world/street_spikes.glb'],surfaces:{stone:'cave_rock',cap:'pale_ashlar',iron:'iron',bronze:'crossbow_bronze',foot:'hall_dark'}}],['wicks_harbour',lsShoreKitDef('quay','wet_planks','planks','leather','rusted_iron')],['torn_hearth',lsShoreKitDef('hearth','drystone','scorched_stone','charred_planks','iron')],['threads_seam',lsShoreKitDef('loom','planks','ashlar','dark_steel','clean_bronze','burlap_red')],['first_margin',lsShoreKitDef('margin','worn_marble','basalt','hall_marble','storm_gold')],['reeves_archive',lsShoreKitDef('archive','planks','hall_dark','leather','clean_bronze','burlap_red')],['dam_of_hours',lsShoreKitDef('dam','steel','cracked_basalt','iron','crossbow_bronze')],['the_first_book',lsShoreKitDef('book','hall_marble','black_rock','storm_gold','coin_gold')],['expedition_shutter_row',lsShoreKitDef('shutter','wet_planks','cobble','worn_steel','iron','charred_planks')]]);function lsShoreKit(e){return e.walls===null&&e.terrain===null?lsShoreKits.get(e.id):void 0}function lsStreetWalls(e){let kit=lsShoreKit(e);if(kit===void 0)return[];let scale=e.cellSize/3,inset=.44*scale,out={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]},result=[];for(let edge of nl(e)){let dx=out[edge.side][0],dz=out[edge.side][1],seed=Math.imul(edge.column+1,73856093)^Math.imul(edge.row+1,19349663);seed=(seed^(seed>>>13))>>>0;let model=kit.courses[seed%kit.courses.length]??kit.courses[0],rise=(edge.tall?1:.68)*(.92+.12*((seed>>>8)%101)/100),yaw=Math.atan2(-dx,-dz),x=edge.x+dx*inset,z=edge.z+dz*inset;result.push({x:x,z:z,yaw:yaw,model:model,y:0,surfaces:kit.surfaces,scale:scale,rise:rise,foreground:!0});if(dz===0)continue;for(let step of[-1,1]){let column=edge.column+step;if(Qc(e,column,edge.row)||Qc(e,column,edge.row+dz))continue;result.push({x:x+step*(e.cellSize/2+inset),z:z,yaw:yaw,model:kit.pier,y:0,surfaces:kit.surfaces,scale:scale,rise:rise,foreground:!0})}}return result}\nfunction y5(e){return GBt.get(e.id)??[]}")
 ],{type:'text/javascript'})));
 </script>
     <link rel="stylesheet" href="./assets/play.css?v=909">
@@ -4324,7 +3898,7 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
   });
   function makeSocial(cls){
     var btn=document.createElement('button');
-    btn.type='button'; btn.className=cls; btn.title='組隊／好友／副本／世界BOSS／坐騎';
+    btn.type='button'; btn.className=cls; btn.title='組隊／好友／外觀／成就';
     btn.setAttribute('aria-label','社交');
     if(cls==='hud-menu-btn'){
       btn.id='ls-social';
