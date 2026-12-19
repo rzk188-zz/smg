@@ -277,7 +277,7 @@
       };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1145',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1146',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
         // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
@@ -1727,8 +1727,8 @@
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
-await import('./act4-data.js?v=1140');
-await import('./sync13-data.js?v=1140');
+await import('./act4-data.js?v=1146');
+await import('./sync13-data.js?v=1146');
 const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=909').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
@@ -1876,6 +1876,12 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("a.itemChance*((window.__lsEvent&&window.__lsEvent.drop)||1)*(1+n.items)")
   .split("startAmbience(e,t,n,i){this.stopAmbience(i),")
     .join("startAmbience(e,t,n,i){if(e&&e.loops)e={...e,loops:e.loops.filter(x=>x.sound!==`ambience_torch_fire`)};this.stopAmbience(i),")
+  // bolt_whoosh 移除（使用者指定）：5 處 cue 全清（風暴雷矢/迴響/seeker/thunderhead）
+  .split("{\"sound\":\"bolt_whoosh\",\"volume\":0.72,\"maxVoices\":2,\"pitch\":[0.96,1.08]},").join("")
+  .split("{sound:`bolt_whoosh`,volume:.6,maxVoices:3}").join("")
+  .split("{sound:`bolt_whoosh`,volume:.58,maxVoices:3,pitch:[1.04,1.14]},").join("")
+  .split("{sound:`bolt_whoosh`,volume:.52,maxVoices:3,cooldown:.06,pitch:[.9,1.02]},").join("")
+  .split("{sound:`bolt_whoosh`,volume:.55,maxVoices:3,cooldown:.05,pitch:[1.04,1.18]},").join("")
   // 喵影深淵背景音：新區 id 不在原作 ambience 對照表，查不到改用 the_threshold 的風雨層
   .split("o=a===null?void 0:n(a.bed)").join("o=a===null?void 0:(n(a.bed)??n(`the_threshold`))")
   // ── ABHKLO bundle patch（以下 5 個目標皆已用 python 在 play-p0..p4
