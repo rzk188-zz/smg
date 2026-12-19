@@ -513,21 +513,19 @@ const App = (function(){
     b.className = "famTop n" + list.length;
     b.innerHTML = list.map((m, i) => { const on = m.me || isOnline(m.user_id), md = moodOf(m.user_id), st = statusOf(m.user_id), face = statusFace(m.user_id, on ? "normal" : "curl");
       const stTx = st && st.def[0] !== "free" ? " " + st.def[2] + st.def[1] : "";
-      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}">${hatSprite(m.cat || "white", face, m.user_id, { moodFace: moodFaceOf(m.user_id) })}</div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
+      return `<div class="ftW"><div class="ftC ${face === "curl" || face === "loaf" || face === "charge" ? "" : i % 2 ? "bob2" : "bob"}" data-ft="${i}"><span class="pcat-${m.me ? pochiMyColor() : pochiColor(m.cat)}"><span class="pochiPaidCat" data-anim="${face === "curl" || face === "loaf" ? "sleep" : "idle"}"></span></span></div><div class="ftN">${esc(m.me ? (me.name || "我") : m.name)}</div><div class="ftS${on ? " on" : ""}">${m.me ? "● 你" + stTx : stTx ? (on ? "●" : "○") + stTx : on ? "● 在線" : "○ 睡著了"}${md ? " " + md[2] : ""}</div></div>`; }).join("")
       + (list.length < FAM_MAX ? "" : "");
-    // 乞丐貓在家人模式最上面也會動、換裝
-    if(window.PoorCat) list.forEach((m, i) => { const el = b.querySelector(`[data-ft="${i}"]`), c = m.cat || "white"; if(el && Pix.isPc(c)){ el.classList.remove("bob", "bob2"); el.innerHTML = ""; PoorCat.live(el, c, Object.assign({ quiet: true, noTap: true, face: statusFace(m.user_id, (m.me || isOnline(m.user_id)) ? "normal" : "curl"), moodFace: moodFaceOf(m.user_id) }, dressLive(c, hatOf(m.user_id), outfitOf(m.user_id)))); } });
   }
   function renderHeader(){
     famTopRender();
     { const mh = $("midHeart"), mi = MI().mid || "heart"; if(mh && mh.dataset.m !== mi){ mh.dataset.m = mi; mh.innerHTML = icon(mi); } }
     const p = partner(); const here = p && isOnline(p.user_id);
-    const k = (xmOn()?"x":"")+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{})+JSON.stringify(moodSt&&moodSt.badges||{});
+    const k = (xmOn()?"x":"")+pochiMyColor()+(me.cat||"orange")+(p?p.cat:"-")+here+JSON.stringify(moodSt&&moodSt.moods||{})+JSON.stringify(moodSt&&moodSt.status||{})+JSON.stringify(moodSt&&moodSt.hats||{})+JSON.stringify(moodSt&&moodSt.outfits||{})+JSON.stringify(moodSt&&moodSt.badges||{});
     if(k!==lastHdr){ lastHdr=k;
       const fMe = statusFace(me.uid,"normal"), fTh = p ? statusFace(p.user_id, here?"normal":"curl") : "normal";
-      const put = (el, c, f, uid, o) => { const mf = moodFaceOf(uid), hat = hatOf(uid, c), outfit = outfitOf(uid); if(window.PoorCat && Pix.isPc(c)) PoorCat.live(el, c, Object.assign({ quiet: true, noTap: o, face: f, moodFace: mf }, dressLive(c, hat, outfit))); else { el._pc = null; el.innerHTML = sprite(c, f, { moodFace: mf, hat, outfit }); } };
+      const put = (el, c, f, uid) => { el._pc = null; el.innerHTML = `<span class="pcat-${uid === me.uid ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat" data-anim="${f === "curl" || f === "loaf" ? "sleep" : "idle"}"></span></span>`; }; // 上方成員列換新 Pochi 貓（設定/聊天/遊戲頁上方）
       put($("catMe"), me.cat||"orange", fMe, me.uid);
-      if(p) put($("catThem"), p.cat, fTh, p.user_id, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = sprite("white","normal",{soft:true}); }
+      if(p) put($("catThem"), p.cat, fTh, p.user_id, isFam() && others().length > 1); else { $("catThem")._pc = null; $("catThem").innerHTML = `<span class="pcat-white" style="opacity:.55"><span class="pochiPaidCat" data-anim="sleep"></span></span>`; }
       $("catMe").classList.toggle("bob", fMe !== "curl" && fMe !== "loaf" && fMe !== "charge");   // 睡著趴下就不要上下彈跳
       $("catThem").classList.toggle("bob2", fTh !== "curl" && fTh !== "loaf" && fTh !== "charge");
     }
