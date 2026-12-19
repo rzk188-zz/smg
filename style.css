@@ -8058,3 +8058,23 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiDecDice{left:27%;bottom:16%;width:46px;height:44px;z-index:2;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADMAAAAxCAYAAAB3aZEhAAADbUlEQVR42u2Zy0sbURTGv5kGqhuxxKSImyZQVIjoH9CuXOmfoLGLahjrQjcuhIqSbGppinSjpK0IndFCu27tRrBUSildtFRoi5iA9kEVoUjpY1FuF/HEm8k8kpk7ExdzIIvM3Jzv/s7cx+R+EmxCVbOM/z40NCnBx6hFP2SXJJkc0N9ifkAJ01fVLGPsq+VHXzHRIEL0KZFVQr6NVyCu9FU1W5HAKKFRGxFQIvQlSmQwNgEAmrZa9t2qndN5JEpfTgwq7OazbVdV1QvWEum+PpZfXReiHwKAhuYwupJpvNdmKxrpK6G/pmmruBhrxHbht+POxCMRZPqHMfN0yZW+TBcJqCuZNk1Ej5kqQYlEBAFl+ocd68t8w4bmMBqaw9AmFkzHJiUcSS0LA+GB4pEItMyUI33DTbO1JQJtYqH4wztjZfdGUssAgKamMIB/nuwzsbYotMxUUX9mrmp90zeA1pZI8VEeQ238auSSeB+xtmhR/xhqY6/dVj9kl5SgsPvTNxAjqI09+0LKWys56c+PQ1eC24XfjveY2bU1KX9wIERfBgACcgLlBkQP5ASK1y8Ns62VnAQAiUGFfTsjnwwvj0F4INpE8eVkeNWib9oRdXya8fPm4fGcOTo6eXpL96979jdATV9h/LxZfnXOVr+qzqjj04xWMy8BrMBoNauHfhBBBBFEEEEEEUQQtYftS1u9XYBa4tS6AE6KGTJLYHbUw11nXgIJKWa9XQC+D44tjXq7ACKKeSpcALNhVe1ZMw270LXsPfbyO5B0UU03LoBVMflzZbNi8nNYBoBEdw/Gbj8x7GQyOVD20Sd3e3iuKArb3BRjqZQOzgmIoPx0Ado7OzA6mnZdzDIXINHdg0R3D9S5dd9dAAIiKCfFNNxnouEo1LmimzU01Vt2z0sXoL2zo9jJiYUK90EPpGTmcbX3QnVvANFw8USRoJ7v7HIQ3oaVpaJk5gEAsXiM9k97GD0UdnZ9dQH0lsqL8F8OwjjkxcmUtPXurSthkWfORlAEZgVSWgAIyAmUW5BcLid9+vBRSDFLq9niZEoiqP3DfV+fCAE5geL7YNqRBzdUxs+bx6/f+OICKIrCLp2NVFgqj9jnsmFWyBdwOX6+OktDD0armV+n8HpLhWAK+QIA4O7sLanmf5qnIdTxaUarmREExX+Hj5xxA29FwgAAAABJRU5ErkJggg==)}
 .pochiBallSpr{right:7%;bottom:25%}
 @media (max-width:420px){.pochiDecCurtain{width:76px;height:114px}.pochiDecShelf{width:64px;height:82px}.pochiDecPlant{width:34px;height:82px}.pochiDecExtraBed{width:82px;height:61px}.pochiDecRoundScratch{width:45px;height:75px}}
+
+/* Pochi 布置模式 */
+.pochiItem{z-index:1}
+.pochiRoom.editing .pochiItem{pointer-events:auto;cursor:grab;touch-action:none;outline:2px dashed rgba(232,90,126,.55);outline-offset:2px;border-radius:8px}
+.pochiRoom.editing .pochiItem.sel{outline:3px solid #e85a7e;background-color:rgba(255,201,217,.25)}
+.pochiEditBtn{position:absolute;right:10px;top:10px;z-index:5;border:3px solid #6b4232;border-radius:999px;background:#fff8ec;color:#5b3a2e;font-weight:800;font-size:14px;padding:6px 14px;cursor:pointer;box-shadow:0 3px 0 #6b4232}
+.pochiEditBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4232}
+.pochiDecorPanel{margin-top:12px;border:3px solid #6b4232;border-radius:20px;background:#fff8ec;padding:12px}
+.pochiDecorHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pochiDecorHead span{flex:1;font-size:12px;opacity:.75;min-width:140px}
+.pochiDecorHead button,.pochiDecorSel button{border:3px solid #6b4232;border-radius:999px;background:#ffc9d9;color:#5b3a2e;font-weight:800;padding:4px 14px;cursor:pointer}
+.pochiDecorGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.pochiDecorItem{border:3px solid #d9b48c;border-radius:14px;background:#fff;color:#5b3a2e;padding:6px 2px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;opacity:.55}
+.pochiDecorItem.on{opacity:1;border-color:#6b4232}
+.pochiDecorItem.sel{box-shadow:0 0 0 3px #e85a7e}
+.pochiDecorItem i{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:48px;height:48px;transform:none}
+.pochiDecorItem span{font-size:12px;font-weight:800}
+.pochiDecorItem small{font-size:11px;opacity:.7}
+.pochiDecorSel{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+@media (max-width:420px){.pochiDecorGrid{grid-template-columns:repeat(3,1fr)}}
