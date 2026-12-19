@@ -1277,6 +1277,49 @@ const App = (function(){
 
   ];
 
+  // 家具／服飾改貓幣買（B 中等版）：小件30／中件60／大件100／特大150，眼鏡100；買一次永久擁有、雙人共用
+  // 擁有紀錄存共用貓幣存檔 pet.owned（pochi_ 前綴），扣款與解鎖同一筆 CAS，不會重複扣
+  const POCHI_PRICE = { curtain:100, picplant:30, tag1:30, hearttag:30, shelf:100, plant:60, scratch:60, roundscratch:100,
+    table:60, foodbag:30, bowl2:30, catfood:30, carrier:100, home:150, bowl:30, stripescratch:60, playground:150,
+    blinds:60, bigwin:100, tower3:150, stairs:150, pole:60, smallframe:30 };
+  const GLASSES_PRICE = 100;
+  const pochiOwnId = id => "pochi_" + id;
+  const petCoins = () => Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
+  function pochiOwned(id){
+    if(ctx.testAll && ctx.testAll()) return true;
+    const o = (stateCache.pet && stateCache.pet.state && stateCache.pet.state.owned) || [];
+    return o.includes(pochiOwnId(id));
+  }
+  async function pochiBuy(id, name, price){
+    if(pochiOwned(id)) return true;
+    if(petCoins() < price){ SFX.tap(); toast(`還差 ${price - petCoins()} 個貓幣～玩遊戲賺貓幣吧！`); return false; }
+    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，兩個人共用。\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
+    let bought = false;
+    const ns = await update("pet", st => { bought = false; st = st || {}; st.owned = st.owned || [];
+      if(st.owned.includes(pochiOwnId(id))){ bought = true; return undefined; }
+      if((st.coins || 0) < price) return undefined;
+      st.coins -= price; st.owned.push(pochiOwnId(id)); bought = true;
+      st.log = (st.log || []).concat([{ by:me.name, a:"buy", t:name, at:Date.now() }]).slice(-24); return st; }).catch(() => null);
+    if(bought){ if(SFX.level) SFX.level(); burst(); toast(`買了「${name}」！`); return true; }
+    toast("貓幣不夠或同步失敗，請再試一次"); return false;
+  }
+  let pochiGrantDone = false, pochiGranting = false;
+  async function pochiGrantPlaced(){ // 改版前已放房間的家具／已戴的眼鏡直接算擁有，不收回、不收錢
+    if(pochiGrantDone || pochiGranting) return;
+    const ids = [];
+    if(pochiRoomSt && pochiRoomSt.v >= 2) pochiLayout().filter(it => it.on).forEach(it => ids.push(it.id));
+    try{ if(moodSt && moodSt.outfits && Object.values(moodSt.outfits).some(o => o && o.glasses === "round")) ids.push("glasses"); }catch(e){}
+    const missing = [...new Set(ids)].filter(id => !pochiOwned(id));
+    if(!missing.length){ if(pochiRoomSt) pochiGrantDone = true; return; }
+    pochiGranting = true;
+    await update("pet", st => { st = st || {}; st.owned = st.owned || [];
+      const add = missing.filter(id => !st.owned.includes(pochiOwnId(id)));
+      if(!add.length) return undefined;
+      add.forEach(id => st.owned.push(pochiOwnId(id))); return st; }).catch(() => null);
+    pochiGranting = false;
+    if(pochiRoomSt) pochiGrantDone = true;
+  }
+
   // 同款多色合併成一件：選取後浮層色票換色，顏色存 items[id].color
   const POCHI_VARIANTS = {
     carrier:[["carrier-1","棕","pochiIt_carrier_1","#8a6a42"],["carrier-2","紫","pochiIt_carrier_2","#7a5aa0"],["carrier-3","粉","pochiIt_carrier_3","#c09a58"],["carrier-4","紅","pochiIt_carrier_4","#9a4a4a"],["carrier-5","綠","pochiIt_carrier_5","#4a7a4a"],["carrier-6","藍","pochiIt_carrier_6","#5aa0c8"],["carrier-7","黑","pochiIt_carrier_7","#3a3a3a"],["carrier-8","深藍","pochiIt_carrier_8","#5a5ac8"]],
@@ -1644,13 +1687,13 @@ const App = (function(){
             return `${sw}<span class="pochiSizeCtl">大小 <button id="pochiSizeMinus" aria-label="縮小">−</button><input type="range" id="pochiSize" min="100" max="250" step="5" value="${pct}"><button id="pochiSizePlus" aria-label="放大">＋</button><b id="pochiSizeVal">${pct}%</b></span><button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRemove">移除這個</button>`; })()}</div>` : ""}
       </div>
       ${pochiEditing ? `<div class="pochiDecorPanel">
-        <div class="pochiDecorHead"><b>布置模式</b><span>拖曳放位置（離線家人的床也能拖），點清單加入／移除，存檔小窩共用</span>
+        <div class="pochiDecorHead"><b>布置模式</b><span>貓幣 <b>${petCoins()}</b>・買一次永久擁有、兩個人共用</span>
           <button id="pochiReset">重設</button></div>
         <div class="pochiWFPick"><b>牆壁風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pw-${w[0]}${roomCfg.wall===w[0]?" sel":""}" data-pwall="${w[0]}" title="${w[0]} ${w[1]}"><span>${w[0]}</span></button>`).join("")}</div>
           <b>地板風格</b><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[0]} ${w[2]}"><span>${w[0]}</span></button>`).join("")}</div>
           <small>牆壁和地板分開選、可混搭（例：B 牆＋X 地）；目前牆 ${roomCfg.wall||"原房間"}／地 ${roomCfg.floor||"原房間"}</small>
           <button id="pochiWFReset">牆地回原房間</button></div>
-        <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
+        <div class="pochiDecorGrid">${pochiLayout().map(it => { const own = pochiOwned(it.id) || it.on; return `<button class="pochiDecorItem${it.on ? " on" : ""}${own ? "" : " lock"}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : own ? "加入" : "🪙 " + POCHI_PRICE[it.id]}</small></button>`; }).join("")}</div>
       </div>` : ""}
       ${pochiOrigHtml()}
     </div>`;
@@ -1660,8 +1703,8 @@ const App = (function(){
     pochiStartRoam(v);
     // ---- 布置模式 ----
     if(!pochiSubbed){ pochiSubbed = true;
-      onState("pochiroom", st => { pochiRoomSt = st; pochiMigrate(st); pochiCleanRemoved(st); if(route === "pochi" && !pochiDragging) viewPochi(v); });
-      getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; pochiMigrate(r.state); pochiCleanRemoved(r.state); if(route === "pochi") viewPochi(v); } }).catch(() => {});
+      onState("pochiroom", st => { pochiRoomSt = st; pochiMigrate(st); pochiCleanRemoved(st); pochiGrantPlaced(); if(route === "pochi" && !pochiDragging) viewPochi(v); });
+      getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; pochiMigrate(r.state); pochiCleanRemoved(r.state); pochiGrantPlaced(); if(route === "pochi") viewPochi(v); } }).catch(() => {});
     }
     const eb = $("pochiEditBtn");
     if(eb) eb.addEventListener("click", () => { SFX.select(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
@@ -1736,6 +1779,7 @@ const App = (function(){
       v.querySelectorAll("[data-pbedcolor]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); const [uid,color] = b.dataset.pbedcolor.split(":"); pochiSel = "bed:" + uid; await pochiSaveBed(uid, { color }); if(route === "pochi") viewPochi(v); }));
       v.querySelectorAll("[data-pcat]").forEach(b => b.addEventListener("click", async () => {
         const id = b.dataset.pcat, cur = pochiLayout().find(x => x.id === id);
+        if(cur && !cur.on && !pochiOwned(id)){ if(!await pochiBuy(id, cur.name, POCHI_PRICE[id])){ if(route === "pochi") viewPochi(v); return; } }
         SFX.tap(); pochiSel = (cur && cur.on) ? null : id; // 移除後清選取，浮層立刻關
         if(!pochiSel){ const ov = room && room.querySelector(".pochiSelOverlay"); if(ov) ov.remove(); }
         await pochiSaveItem(id, cur && cur.on ? { on: 0 } : { on: 1, x: cur ? cur.x : 40, y: cur ? cur.y : 40 });
@@ -6287,7 +6331,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">圓框眼鏡</div><div class="picks hatPick" id="glassPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">圓框眼鏡（買一次，兩個人共用）</div><div class="picks hatPick" id="glassPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -6323,11 +6367,14 @@ const App = (function(){
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{ pick=b.dataset.c; store.set("pochi_color",pick); drawPk(); if(typeof drawOutfit==="function") drawOutfit(); })); };
     // 新貓服飾測試 E：圓框眼鏡（原本的服飾已全刪）
     const drawOutfit=()=>{ const hp=$("glassPk"); if(!hp) return; const on = !!outfitOf(me.uid);
+      const own = pochiOwned("glasses") || on;
       const prev = g => `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiOutfitPrev${g ? " pochiGlasses" : ""}" data-anim="idle"></span></span>`;
       hp.innerHTML = `<button class="${on?"":"on"}" data-glasses="">${prev(false)}<i>不戴</i></button>`
-        + `<button class="${on?"on":""}" data-glasses="round">${prev(true)}<i>圓框眼鏡</i></button>`;
+        + `<button class="${on?"on":""}${own?"":" lock"}" data-glasses="round">${prev(true)}<i><span class="oName">圓框眼鏡</span>${own?"":`<span class="oPrice">🪙 ${GLASSES_PRICE}</span>`}</i></button>`;
       hp.querySelectorAll("[data-glasses]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.glasses;
-        if(!!id === on) return; SFX.select();
+        if(!!id === on) return;
+        if(id && !own){ if(!await pochiBuy("glasses", "圓框眼鏡", GLASSES_PRICE)){ drawOutfit(); return; } }
+        SFX.select();
         const next = id ? { glasses:"round" } : {};
         moodSt = moodSt || {}; moodSt.outfits = moodSt.outfits || {}; moodSt.outfits[me.uid] = next;
         if(moodSt.hats) delete moodSt.hats[me.uid];
@@ -6336,6 +6383,8 @@ const App = (function(){
           if(st.hats) delete st.hats[me.uid]; return st; }); }catch(e){}
         toast(id ? "戴上「圓框眼鏡」了 👓" : "眼鏡拿下來了"); })); };
     drawOutfit();
+    pochiGrantPlaced().then(()=>drawOutfit());
+    getState("pet").then(()=>drawOutfit()).catch(()=>{});
     const drawBadge=()=>{ const bp=$("badgePk"); if(!bp) return; const cur=myBadgeId();
       const card=(id,icon,name,sub,owned)=>`<button class="${cur===id?"on":""} ${owned?"":"lock"}" data-badge="${id}" ${owned?"":"data-bsrc=\"1\""}><span class="bdgIco">${icon}</span><b>${name}</b><i>${sub}</i></button>`;
       bp.innerHTML = card("none","🚫","不使用",cur==="none"?"使用中":"名字旁不顯示",true)

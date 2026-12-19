@@ -8545,3 +8545,7 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* v1244 牆壁照 3D 空間：左右牆改等距斜切平面（房間 2:3，牆頂斜率 tan=0.54），水平線/磚縫/圖案跟著牆面斜、垂直線保持垂直；原本平面圖案裁進平行四邊形，格紋/磚牆/棋盤等看起來是平的 */
 .pochiWallL{inset:auto;left:0;top:26.1%;width:50%;height:30.7%;clip-path:none;transform-origin:0 0;transform:skewY(-28.37deg)}
 .pochiWallR{inset:auto;left:50%;top:8.1%;width:50%;height:30.7%;clip-path:none;transform-origin:0 0;transform:skewY(28.37deg)}
+
+/* 家具貓幣鎖定（B 中等版） */
+.pochiDecorItem.lock i{filter:grayscale(.45);opacity:.75}
+.pochiDecorItem.lock small{color:#c2436b;font-weight:900;opacity:1}
