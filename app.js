@@ -1420,8 +1420,11 @@ const App = (function(){
         el.style.zIndex = 20 + Math.round(pos.y);
         el.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`; };
       const lvCat = who === "me" ? v.querySelector("#pochiLvCat") : null; // 等級區左邊的大貓，動作跟房間自己貓同步
-      const setAnim = (anim, dur) => { spr.dataset.anim = anim; spr.style.animationDuration = dur ? dur + "s" : "";
-        if(lvCat){ lvCat.dataset.anim = anim; lvCat.style.animationDuration = dur ? dur + "s" : ""; } };
+      const setAnim = (anim, dur) => { // 換動作重啟動畫，眼鏡逐格 keyframes 跟 sprite 同相位（--gdur 同步時長）
+        [spr, lvCat].forEach(el => { if(!el) return; const changed = el.dataset.anim !== anim; el.dataset.anim = anim;
+          if(changed){ el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; } // 眼鏡 animation-name 隨動作換、自動重啟，同相位
+          el.style.animationDuration = dur ? dur + "s" : "";
+          if(dur) el.style.setProperty("--gdur", dur + "s"); else el.style.removeProperty("--gdur"); }); };
       const setFlip = f => { spr.classList.toggle("flip", f); if(lvCat) lvCat.classList.toggle("flip", f); };
       place(0);
       const moveTo = (target, speed, anim, dur, done) => {
