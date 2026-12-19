@@ -4396,7 +4396,7 @@ const App = (function(){
         <button class="spX" aria-label="關閉">×</button>
         <div class="spHd"><div class="spHdIco">🐱💖</div><b>贊助喵喵小窩</b><i>謝謝你喜歡這裡，贊助會用在伺服器與新功能開發</i></div>
         <div class="spNote">💡 贊助完全自願，不贊助也能玩全部核心玩法。回饋以紀念性徽章與外觀為主，不影響排行榜公平。</div>
-        ${SPON.tiers.length ? `<div class="spMine">你已經擁有「${SPON.tiers.slice().sort().map(t => spTierInfo(t).name).join("＋")}」的回饋了，謝謝你 💖${SPON.tiers.some(t => t >= 2) ? "限定貓在「設定 → 我的貓」可以換上" : ""}</div>` : ""}
+        ${SPON.tiers.length ? `<div class="spMine">你已經擁有「${SPON.tiers.slice().sort().map(t => spTierInfo(t).name).join("＋")}」的回饋了，謝謝你 💖</div>` : ""}
         <h4>🎁 選擇贊助金額</h4>
         ${SP_TIERS.map(t => `<button class="spTier ${sel===t.tier?"on":""}" data-tier="${t.tier}"><span class="spTierIco">${t.icon}</span><span class="spTierTx"><b>${t.name}</b><i>${t.desc}</i></span><span class="spAmt">NT$${t.amt}</span></button>`).join("")}
         <button class="spTier ${sel===0?"on":""}" data-tier="0"><span class="spTierIco">✏️</span><span class="spTierTx"><b>自訂金額</b></span><span class="spAmt">自訂</span></button>
@@ -6421,10 +6421,10 @@ const App = (function(){
     const th = SITE_THEMES.find(x=>x[0]===(store.get("mw_theme")||"cream")), kt = KB_THEMES.find(x=>x[0]===(store.get("mw_kb")||"strawberry")),
           an = KB_ANIMS.find(x=>x[0]===(store.get("mw_anim")||"jelly")), wl = WALLS.find(x=>x[0]===(store.get("mw_wall")||"paws"));
     return ({ "稱號翅膀": roomWing==="devil" ? "小惡魔" : "小天使", "我的貓": me.name||"", "貓咪服飾": outfitOf(me.uid) ? "圓框眼鏡" : "不戴", "單人／多人切換": viewSoloOn() ? "單人畫面" : "多人畫面", "小窩模式": MODES[roomMode].name, "整體風格": th?th[1]:"", "字體": ({sys:"一般字",huninn:"粉圓體",jason:"清松手寫體",pop:"大波浪圓體"})[store.get("mw_font")]||"像素字",
-      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => SP_TIERS[t-1].name).join("＋") : "自願贊助" })[t] || "";
+      "鍵盤設定": ({s:"小",m:"中",l:"大"})[store.get("mw_kbsize")||"m"]+"鍵", "鍵盤配色": kt?kt[1]:"", "打字動畫": an?an[1]:"", "聊天背景": wl?wl[1]:"", "通知": pushState()==="on"?"已開啟":"未開啟", "定位分享": (LOC.mine && LOC.mine.sharing)?"已開啟":"未開啟", "背景音樂": BGM.on?"已開啟":"未開啟", "邀請碼": B.code||"", "下載 App": standalone ? "已下載" : "還沒下載", "換手機": "邀請碼＋暱稱", "密碼鎖": Lock.on() ? "已開啟" : "未開啟", "Discord 社群": "公告・回報・客服", "我的徽章": (()=>{ const b=BADGES.find(x=>x.id===myBadgeId()); return b ? b.icon+" "+b.name : "不使用"; })(), "贊助小窩": SPON.tiers.length ? SPON.tiers.slice().sort().map(t => spTierInfo(t).name).join("＋") : "自願贊助" })[t] || "";
   }
   const SET_ICON = { "稱號翅膀":()=>WING_SVG[roomWing]("#8a7cf0"), "我的貓":()=>sprite(me.cat||"orange","happy"), "貓咪服飾":()=>`<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiSetCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span>`, "單人／多人切換":()=>icon("star"), "小窩模式":()=>icon("heart"), "整體風格":()=>icon("star"), "字體":()=>icon("chat"), "鍵盤設定":()=>icon("keys"), "鍵盤配色":()=>icon("star",{Y:"#f0708d"}),
-    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "其他":()=>icon("gear") };
+    "打字動畫":()=>icon("spark"), "聊天背景":()=>icon("paw"), "通知":()=>icon("bell"), "定位分享":()=>icon("home"), "背景音樂":()=>icon("note"), "邀請碼":()=>icon("home"), "換手機":()=>icon("phone"), "下載 App":()=>icon("home"), "密碼鎖":()=>icon("lock"), "Discord 社群":()=>icon("chat",{Y:"#5865F2"}), "我的徽章":()=>icon("star",{Y:"#f2b84b"}), "贊助小窩":()=>icon("heart",{K:"#f0708d"}), "帳號綁定":()=>icon("lock"), "其他":()=>icon("gear") };
   function collapseSettings(v){
     // 單人模式：沒有模式切換、邀請碼、聊天背景；其他模式不能切成單人
     v.querySelectorAll(".box.set").forEach(box=>{ const h = box.querySelector("h2"), t = h ? h.textContent.trim() : "";
