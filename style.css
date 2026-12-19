@@ -8475,3 +8475,6 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .pochiLvCat.flip[data-anim="groom"]{transform:translateX(-47%) scaleX(-1)}
 @media (max-width:420px){.pochiLvCatWrap{flex-basis:88px;width:88px;height:88px}.pochiLvCat{--pcw:112px}}
 
+
+/* v1232 左上大貓再往上移 16px（不影響版面高度） */
+.pochiLvCatWrap{transform:translateY(-16px)}
