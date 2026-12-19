@@ -2821,7 +2821,7 @@
       });
       return g;
     }
-    /* ═══════════ 精細裝飾（C魚缸/G扭蛋機/H夾娃娃機/J暖爐/L許願池，沿用成果圖精細版造型） ═══════════ */
+    /* ═══════════ 精細裝飾（C魚缸/G扭蛋機/H夾娃娃機/J暖爐，沿用成果圖精細版造型；L許願池已移除） ═══════════ */
     function decorGlass(op) { return new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: op == null ? 0.18 : op, roughness: 0.05, depthWrite: false }); }
     // 精細裝飾動畫：builder 把 fn(t) 登記在 group 上，主迴圈每幀呼叫（reduceMotion 時不跑）
     function decorAnim(g, fn) { (g.userData.decorAnims = g.userData.decorAnims || []).push(fn); }
@@ -3138,87 +3138,6 @@
       });
       return g;
     }
-    // L 許願池 $2,800：石造圓池＋貓咪雕像＋水弧＋燈籠＋睡蓮＋金幣
-    function makeWishing() {
-      var g = new THREE.Group();
-      cyl(1.34, 1.48, 0.46, mat(0xa8b6c2, 0.88), 0, 0.23, 0, g, 40);
-      cyl(1.4, 1.4, 0.14, mat(0xc7d3dd, 0.85), 0, 0.5, 0, g, 40);
-      var w = cyl(1.16, 1.16, 0.06, new THREE.MeshPhysicalMaterial({ color: 0x6ec3df, transparent: true, opacity: 0.85, roughness: 0.08 }), 0, 0.56, 0, g, 40); w.castShadow = false;
-      for (var i = 0; i < 12; i++) { var a = i * Math.PI / 6; box(0.34, 0.34, 0.08, mat(i % 2 ? 0xb9c8d4 : 0x9fb2c0, 0.9), Math.cos(a) * 1.38, 0.27, Math.sin(a) * 1.38, g, false).rotation.y = -a + Math.PI / 2; }
-      for (var mi = 0; mi < 10; mi++) { var ma = mi * 2.5 + 0.4; sph(0.07, mat(0x6e9a6a, 0.95), Math.cos(ma) * 1.42, 0.48, Math.sin(ma) * 1.42, g).scale.y = 0.5; }
-      cyl(0.26, 0.38, 1.2, mat(0xb9c8d4, 0.85), 0, 1.12, 0, g, 24);
-      cyl(0.58, 0.44, 0.18, mat(0xc7d3dd, 0.85), 0, 1.78, 0, g, 30);
-      var uw = cyl(0.46, 0.46, 0.05, new THREE.MeshPhysicalMaterial({ color: 0x8fd4f2, transparent: true, opacity: 0.85, roughness: 0.08 }), 0, 1.88, 0, g, 30); uw.castShadow = false;
-      decorBeadRing(g, 0.6, 1.9, 20, 0xeaf7ff, 0.032);
-      decorCatHead(g, 0, 2.36, 0, 0.92, 0xe8eef2);
-      var cb = sph(0.34, mat(0xe8eef2, 0.9), 0, 1.98, 0.08, g); cb.scale.set(1, 0.75, 0.85);
-      decorPaw(g, -0.42, 2.12, 0.36, 0.8, 0xe8eef2); decorPaw(g, 0.42, 2.12, 0.36, 0.8, 0xe8eef2);
-      sph(0.11, glowMat(0xffd166), 0, 2.02, 0.48, g);
-      decorWaterArc(g, -0.48, 1.86, 0.22, -1, 0.82); decorWaterArc(g, 0.48, 1.86, 0.22, 1, 0.82);
-      for (var ci = 0; ci < 18; ci++) {
-        var ca = ci * 2.4, cr = 0.55 + ((ci * 37) % 55) / 100;
-        var coin = cyl(0.09, 0.09, 0.025, mat(0xf6b73c, 0.35, 0.55), Math.cos(ca) * cr, 0.6, Math.sin(ca) * cr, g, 18); coin.rotation.y = ci;
-      }
-      for (var ii = 0; ii < 8; ii++) { var ia = ii * 2.3; decorIngot(g, Math.cos(ia) * 1.05, 0.62, Math.sin(ia) * 1.05, 0.55); }
-      [0.5, 0.82].forEach(function (r) { var t = torus(r, 0.016, mat(0xeaf7ff, 0.3), 0, 0.6, 0, g); t.rotation.x = Math.PI / 2; t.castShadow = false; });
-      [[-0.95, 0.62, 0.65], [1.0, 0.62, 0.5], [-0.7, 0.62, -0.8]].forEach(function (p) { sph(0.1, mat(0xf9a8c0, 0.8), p[0], p[1], p[2], g); sph(0.055, glowMat(0xffd166), p[0], p[1] + 0.06, p[2], g); });
-      [[-0.8, 0.6, -0.55], [0.85, 0.6, 0.72]].forEach(function (p, k) { cyl(0.16, 0.16, 0.025, mat(0x57b878, 0.85), p[0], p[1], p[2], g, 20); decorFlower(g, p[0], p[1] + 0.09, p[2], 0.9, k ? 0xffffff : 0xf9a8c0); });
-      var wsLanternL = new THREE.Group(); wsLanternL.position.set(-1.25, 1.5, 0.55); g.add(wsLanternL); decorLantern(wsLanternL, 0, -0.35, 0, 0xf9c6d4);
-      var wsLanternR = new THREE.Group(); wsLanternR.position.set(1.25, 1.5, 0.55); g.add(wsLanternR); decorLantern(wsLanternR, 0, -0.35, 0, 0xfff0bd);
-      [-1.25, 1.25].forEach(function (dx) { cyl(0.035, 0.05, 1.5, mat(0x6e4a32, 0.9), dx, 0.75, 0.42, g, 10); decorTube([[dx, 1.5, 0.42], [dx, 1.56, 0.55]], 0.028, mat(0x6e4a32, 0.9), g); });
-      var wsStars = [];
-      [[0, 3.05, 0.25, 1.0], [-0.72, 2.6, 0.45, 0.75], [0.72, 2.6, 0.45, 0.75]].forEach(function (sp3, sidx) {
-        var sg = new THREE.Group(); sg.position.set(sp3[0], sp3[1], sp3[2]); g.add(sg);
-        decorStar(sg, 0, 0, 0, sp3[3], sidx === 1 ? 0xffffff : 0xffd166); wsStars.push({ m: sg, ph: sidx * 2.1 });
-      });
-      // 精細補件：石磚雙排、貓尾巴領巾、青蛙、蜻蜓、水滴流、漣漪、睡蓮浮動
-      for (var bi2 = 0; bi2 < 16; bi2++) { var ba = bi2 * Math.PI / 8; box(0.3, 0.16, 0.06, mat(bi2 % 2 ? 0xc7d3dd : 0xa8b6c2, 0.9), Math.cos(ba) * 1.42, 0.12, Math.sin(ba) * 1.42, g, false).rotation.y = -ba + Math.PI / 2; }
-      decorTube([[0.3, 1.95, -0.22], [0.62, 2.05, -0.3], [0.68, 2.42, -0.22], [0.5, 2.62, -0.12]], 0.075, mat(0xe8eef2, 0.9), g);
-      var wsBell = sph(0.11, glowMat(0xffd166), 0, 2.02, 0.48, g);
-      torus(0.24, 0.045, mat(0xc94f6d, 0.85), 0, 2.14, 0.12, g).rotation.x = Math.PI / 2.4;
-      var wsFrogs = [];
-      [[-1.05, 0.62, 0.72], [1.12, 0.62, -0.45]].forEach(function (fp2, fidx) {
-        var fg = new THREE.Group(); fg.position.set(fp2[0], fp2[1], fp2[2]); fg.rotation.y = fidx ? -0.8 : 0.7; g.add(fg);
-        var fb2 = sph(0.13, mat(0x57b878, 0.85), 0, 0.05, 0, fg); fb2.scale.set(1.15, 0.75, 1);
-        [-0.07, 0.07].forEach(function (dx) { sph(0.045, mat(0xffffff, 0.6), dx, 0.15, 0.08, fg); sph(0.022, mat(0x222222, 0.5), dx, 0.16, 0.12, fg); });
-        sph(0.06, mat(0xf9c6d4, 0.9), 0, 0.0, 0.1, fg).scale.set(1.2, 0.6, 0.6);
-        wsFrogs.push({ m: fg, y: fp2[1], ph: fidx * 2.4 });
-      });
-      var wsDragon = new THREE.Group(); g.add(wsDragon);
-      var db = sph(0.045, mat(0x2a9d8f, 0.5), 0, 0, 0, wsDragon); db.scale.set(0.6, 0.6, 2.6);
-      sph(0.05, mat(0x33302e, 0.5), 0, 0.01, 0.13, wsDragon);
-      var wsWings = [];
-      [-1, 1].forEach(function (sd) { var wg2 = sph(0.16, new THREE.MeshPhysicalMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.55, roughness: 0.1, depthWrite: false }), sd * 0.17, 0.04, 0, wsDragon); wg2.scale.set(1.5, 0.12, 0.55); wg2.castShadow = false; wsWings.push({ m: wg2, sd: sd }); });
-      var wsDrops = [], wsRipples = [];
-      [-1, 1].forEach(function (sd) {
-        for (var di = 0; di < 9; di++) { var dr = sph(0.032, new THREE.MeshPhysicalMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.85, roughness: 0.05, depthWrite: false }), sd * 0.48, 1.86, 0.22, g); dr.castShadow = false; dr.renderOrder = 4; dr.scale.y = 1.7; wsDrops.push({ m: dr, sd: sd, off: di / 9 }); }
-        for (var rpi = 0; rpi < 3; rpi++) { var rp = torus(0.12, 0.014, new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.7, depthWrite: false }), sd * 1.02, 0.6, 0.22, g); rp.rotation.x = Math.PI / 2; rp.castShadow = false; rp.renderOrder = 3; wsRipples.push({ m: rp, off: rpi / 3 }); }
-      });
-      for (var rpi2 = 0; rpi2 < 3; rpi2++) { var rp2 = torus(0.2, 0.013, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }), 0, 0.6, 0, g); rp2.rotation.x = Math.PI / 2; rp2.castShadow = false; rp2.renderOrder = 3; wsRipples.push({ m: rp2, off: rpi2 / 3 + 0.17, big: true }); }
-      var wsLilies = [];
-      g.traverse(function () {});
-      decorAnim(g, function (t) {
-        wsDrops.forEach(function (d) {
-          var u = (t * 0.85 + d.off) % 1;
-          d.m.position.x = d.sd * (0.48 + u * 0.54);
-          d.m.position.y = 1.86 + Math.sin(u * Math.PI) * 0.14 - u * u * 1.28;
-          d.m.material.opacity = 0.9 - u * 0.35;
-        });
-        wsRipples.forEach(function (r) { var u = (t * 0.55 + r.off) % 1; var sc = (r.big ? 1.6 : 1) * (0.5 + u * 1.7); r.m.scale.set(sc, sc, 1); r.m.material.opacity = 0.65 * (1 - u); });
-        wsLanternL.rotation.z = Math.sin(t * 1.7) * 0.09; wsLanternL.rotation.x = Math.sin(t * 1.3) * 0.05;
-        wsLanternR.rotation.z = Math.sin(t * 1.7 + 1.8) * 0.09; wsLanternR.rotation.x = Math.cos(t * 1.4) * 0.05;
-        wsStars.forEach(function (st) { var sc2 = 1 + Math.sin(t * 3.4 + st.ph) * 0.16; st.m.scale.setScalar(sc2); st.m.rotation.y = Math.sin(t * 2 + st.ph) * 0.35; });
-        wsFrogs.forEach(function (fr) { fr.m.position.y = fr.y + Math.max(0, Math.sin(t * 2.2 + fr.ph)) * 0.035; fr.m.scale.y = 1 - Math.max(0, Math.sin(t * 2.2 + fr.ph + 0.6)) * 0.08; });
-        wsDragon.position.set(Math.cos(t * 0.9) * 1.05, 1.35 + Math.sin(t * 2.6) * 0.16, Math.sin(t * 0.9) * 1.05);
-        wsDragon.rotation.y = -t * 0.9;
-        wsWings.forEach(function (wg3) { wg3.m.rotation.z = wg3.sd * Math.sin(t * 38) * 0.55; });
-        wsBell.material.emissiveIntensity = 0.9 + Math.sin(t * 4) * 0.4;
-        w.position.y = 0.56 + Math.sin(t * 2) * 0.006;
-        uw.position.y = 1.88 + Math.sin(t * 2.6 + 1) * 0.006;
-      });
-      g.scale.setScalar(0.92);
-      return g;
-    }
     // A 爆米花機 $2,400：經典電影院紅金（紅金機身＋紅白遮棚＋玻璃櫃爆米花堆＋吊鍋＋紅圓頂金飾）
     function makePopcorn() {
       var g = new THREE.Group();
@@ -3355,10 +3274,10 @@
       counter: makeCounter, shelf: makeShelf, fridge: makeFridge, bakery: makeBakery,
       ice: makeIce, coffee: makeCoffee, plant: makePlantFurn,
       table: makeTableFurn, rug: makeRug, xmastree: makeXmasTree,
-      aquarium: makeAquarium, gacha: makeGacha, claw: makeClaw, fireplace: makeFireplace, wishing: makeWishing, popcorn: makePopcorn
+      aquarium: makeAquarium, gacha: makeGacha, claw: makeClaw, fireplace: makeFireplace, popcorn: makePopcorn
     };
     var FURN_RADIUS = { counter: 1.7, shelf: 1.5, fridge: 1.2, bakery: 1.6, ice: 1.4, coffee: 1.3,
-      plant: 0.7, table: 1.3, rug: 1.5, xmastree: 0.85, aquarium: 1.35, gacha: 0.85, claw: 0.95, fireplace: 1.25, wishing: 1.45, popcorn: 0.95 };
+      plant: 0.7, table: 1.3, rug: 1.5, xmastree: 0.85, aquarium: 1.35, gacha: 0.85, claw: 0.95, fireplace: 1.25, popcorn: 0.95 };
 
 
     /* ═══════════ 風格主題包：換造型不是只換色 ═══════════
@@ -3368,7 +3287,7 @@
     // STYLE_PAL3D 定義在地板／牆壁紋理之前（初始 classic 牆壁就會查它，定義太晚會 undefined 拋錯、3D 載入失敗）
     var FURN_DIM = { // [寬, 高, 深] 裝飾對位用
       shelf: [2.36, 2.2, 0.62], fridge: [1.74, 2.43, 0.79], bakery: [2.6, 1.85, 1.05], ice: [2.14, 1.25, 1.04],
-      coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56], aquarium: [2.5, 2.6, 1.15], gacha: [1.8, 3.0, 1.2], claw: [1.7, 2.85, 1.2], fireplace: [2.5, 3.05, 1.5], wishing: [2.9, 3.0, 2.9], popcorn: [1.7, 3.05, 1.15]
+      coffee: [2.0, 1.85, 0.95], counter: [2.8, 1.55, 1.05], plant: [0.85, 1.95, 0.85], table: [1.9, 0.85, 1.9], rug: [2.7, 0.06, 2.7], xmastree: [1.56, 2.95, 1.56], aquarium: [2.5, 2.6, 1.15], gacha: [1.8, 3.0, 1.2], claw: [1.7, 2.85, 1.2], fireplace: [2.5, 3.05, 1.5], popcorn: [1.7, 3.05, 1.15]
     };
     function sph(r, material, x, y, z, parent) {
       var m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), material);
@@ -3400,13 +3319,13 @@
       if (exact) { cmap[0xa81c24]=exact[0]; cmap[0x7d1219]=exact[0]; cmap[0xd9a441]=exact[1]; cmap[0xf0c46a]=exact[2]; }
       cmap[0x8a6844]=main; cmap[0xf5efe2]=light; cmap[0x54381f]=dark;
       if (type === 'shelf') { cmap[0x8a97a5]=dark; cmap[0xffd9a0]=accent; } // 貨架支架／燈條換色（造型見下方貨架專屬分支）
-      if (type === 'popcorn') g.children.forEach(function(o){ if(o.isMesh && o.position.y>2.32) o.visible=false; }); // 移除A圓頂/遮棚，換該款屋頂
+      // 風格屋頂已全移除：爆米花機保留經典圓頂/遮棚，只換色＋下方裝飾
       g.traverse(function (o) {
         if (o.material && o.material.color && cmap[o.material.color.getHex()] != null)
           o.material = o.material.clone(), o.material.color.setHex(cmap[o.material.color.getHex()]);
       });
       // 桌椅也套造型（下方 switch 加頂飾/桌邊裝飾，不只改色）
-      var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = type==='popcorn' ? 2.34 : dim[1], D = dim[2], hw = W / 2, hd = D / 2;
+      var dim = FURN_DIM[type] || [2, 1.8, 0.9], W = dim[0], H = type==='popcorn' ? 2.34 : dim[1], D = dim[2], hw = W / 2, hd = D / 2; // 爆米花機裝飾高度照機身（圓頂保留只換色）
       if (type === 'table') return g; // 桌椅只換色，不加屋頂/裝飾模型（使用者定版）
       var M = function (c, r, m) { return mat(c, r == null ? 0.75 : r, m || 0); };
       if (type === 'rug') return g; // 地毯只換色，不加圖案／凸起物（使用者定版）
@@ -3438,73 +3357,50 @@
       var leafEmblem = function(x,y,z,sc){ sph(0.16*sc,M(0x2a9d8f,0.85),x,y,z,g).scale.set(0.55,1.25,0.3);
         var l=sph(0.13*sc,M(0x4aa98a,0.85),x-0.14*sc,y-0.05*sc,z,g); l.scale.set(0.5,1.15,0.3); l.rotation.z=0.65;
         var r=sph(0.13*sc,M(0x4aa98a,0.85),x+0.14*sc,y-0.05*sc,z,g); r.scale.set(0.5,1.15,0.3); r.rotation.z=-0.65; };
-      if (type === 'shelf') { // 零食貨架專屬：保留屋頂/遮棚/門楣/邊框主造型，刪下半部徽章/面板/裙邊/雪花草莓與側邊燈籠把手等懸空裝飾
+      if (type === 'shelf') { // 零食貨架專屬：風格屋頂/遮棚已全移除，只留邊框/柱/招牌/垂飾，刪下半部徽章/面板/裙邊與側邊懸空裝飾
         var posts = function (c, wdt) { [-hw - 0.03, hw + 0.03].forEach(function (x) { box(wdt || 0.1, H, 0.1, M(c, 0.8), x, H / 2, hd - 0.08, g); }); };
         switch (style) {
-          case 'popretro': { // C：藍白條紋頂棚＋遮棚（無把手/星徽/裙邊/輪子）
-            var canopy2 = box(W + 0.3, 0.08, D + 0.28, M(0xffffff, 0.75), 0, H + 0.4, 0, g); canopy2.rotation.x = -0.07;
-            for (var ci2 = 0; ci2 < 9; ci2++) box((W + 0.3) / 9 - 0.015, 0.09, D + 0.3, M(ci2 % 2 ? 0xffffff : 0x3a6ea5, 0.75), -hw - 0.15 + (ci2 + 0.5) * (W + 0.3) / 9, H + 0.41, 0, g, false).rotation.x = -0.07;
-            awning(0x3a6ea5, 0xffffff, H + 0.22); break; }
-          case 'japanese': case 'popjapan': { // D/日式：木造雙斜屋頂＋兩側木柱（無暖簾面板/燈籠/下花）
-            var rl2 = box(W * 0.68, 0.1, D + 0.34, M(0x6e4a32, 0.9), -W * 0.27, H + 0.3, 0, g); rl2.rotation.z = 0.42;
-            var rr3 = box(W * 0.68, 0.1, D + 0.34, M(0x7d5638, 0.9), W * 0.27, H + 0.3, 0, g); rr3.rotation.z = -0.42;
-            box(0.16, 0.12, D + 0.38, M(0x54381f, 0.9), 0, H + 0.48, 0, g);
-            posts(0x6e4a32, 0.11); break; }
-          case 'xmas': { // E：紅白遮棚＋頂部松枝花環（無雪花/蝴蝶結/底座花環）
-            box(W + 0.2, 0.12, D + 0.16, M(0x8a1f24, 0.6), 0, H + 0.4, 0, g);
-            awning(0xc1272d, 0xffffff, H + 0.22);
-            for (var gi2 = 0; gi2 <= 12; gi2++) { var gx2 = -hw + gi2 * W / 12, gy2 = H + 0.44 + Math.sin(gi2 / 12 * Math.PI) * 0.08;
+          case 'popretro': // C：屋頂/遮棚已移除，只留藍色招牌牌
+            box(W * 0.52, 0.3, 0.05, M(0x24476e, 0.6), 0, H - 0.12, hd + 0.06, g, false); break;
+          case 'japanese': case 'popjapan': // D/日式：屋頂已移除，只留兩側木柱
+            posts(0x6e4a32, 0.11); break;
+          case 'xmas': { // E：屋頂/遮棚已移除，只留頂邊松枝花環
+            for (var gi2 = 0; gi2 <= 12; gi2++) { var gx2 = -hw + gi2 * W / 12, gy2 = H + 0.02 + Math.sin(gi2 / 12 * Math.PI) * 0.08;
               sph(0.08, M(gi2 % 2 ? 0x2e6b43 : 0x35965e, 0.95), gx2, gy2, hd + 0.08, g).scale.y = 0.8;
               if (gi2 % 3 === 0) sph(0.038, M(0xe63946, 0.6), gx2, gy2 + 0.04, hd + 0.14, g); }
             break; }
-          case 'sakura': { // F：粉白平頂＋上方櫻花垂簾（無下半部櫻花）
-            box(W + 0.22, 0.16, D + 0.18, M(0xfff0f5, 0.75), 0, H + 0.24, 0, g);
-            box(W + 0.26, 0.05, D + 0.22, M(0xf9c6d4, 0.75), 0, H + 0.14, 0, g, false);
+          case 'sakura': { // F：平頂已移除，只留上方櫻花垂簾
             for (var fi2 = 0; fi2 < 9; fi2++) flower5(-hw + fi2 * W / 8, H + 0.04 - (fi2 % 2) * 0.05, hd + 0.1, 0.95, fi2 % 2 ? 0xf9c6d4 : 0xf7a8bf);
             break; }
-          case 'blackgold': { // G：黑金拱形門楣＋皇冠＋金柱（無下半部凸起/底座）
-            box(W + 0.22, 0.2, D + 0.18, M(0x171717, 0.42, 0.35), 0, H + 0.24, 0, g);
-            var ped2 = sph(Math.min(hw, 0.85), M(0x171717, 0.42, 0.35), 0, H + 0.32, hd - 0.12, g); ped2.scale.set(1, 0.42, 0.32);
-            box(W + 0.24, 0.045, D + 0.2, glowMat(0xd9a441), 0, H + 0.12, 0, g, false);
-            crown(0, H + 0.36, hd + 0.14, 1.0);
+          case 'blackgold': { // G：屋頂/門楣已移除，只留皇冠＋金線＋金柱
+            box(W + 0.24, 0.045, D + 0.2, glowMat(0xd9a441), 0, H + 0.02, 0, g, false);
+            crown(0, H + 0.18, hd + 0.14, 1.0);
             [-hw - 0.02, hw + 0.02].forEach(function (x) { cyl(0.055, 0.055, H, M(0xd9a441, 0.35, 0.7), x, H / 2, hd - 0.08, g); });
             break; }
-          case 'mint': // H：薄荷平頂＋薄荷白遮棚（無葉子面板）
-            box(W + 0.24, 0.16, D + 0.2, M(0x8fd8c0, 0.65), 0, H + 0.34, 0, g);
-            box(W + 0.28, 0.05, D + 0.24, M(0xe8fff6, 0.7), 0, H + 0.24, 0, g, false);
-            awning(0x8fd8c0, 0xffffff, H + 0.16); break;
-          case 'galaxy': { // I：深藍星空平頂門楣＋星月（無下方月亮/星星徽章、無橢圓頂）
-            box(W + 0.18, 0.24, D + 0.14, M(0x241a52, 0.55), 0, H + 0.2, 0, g);
-            box(W + 0.2, 0.04, D + 0.16, glowMat(0xd9a441), 0, H + 0.07, 0, g, false);
-            [-0.75, -0.42, 0.42, 0.75].forEach(function (x) { cone(0.05, 0.08, glowMat(0xffd166), x, H + 0.2, hd + 0.09, g, 5).rotation.x = Math.PI / 2; });
-            sph(0.1, glowMat(0xffd166), -hw + 0.22, H + 0.2, hd + 0.09, g).scale.z = 0.35;
-            sph(0.085, M(0x241a52, 0.6), -hw + 0.28, H + 0.23, hd + 0.11, g).scale.z = 0.35;
+          case 'mint': // H：屋頂/遮棚已移除，只留葉子徽章
+            leafEmblem(0, H - 0.18, hd + 0.08, 1.0); break;
+          case 'galaxy': { // I：屋頂/門楣已移除，只留金線＋正面星月
+            box(W + 0.2, 0.04, D + 0.16, glowMat(0xd9a441), 0, H + 0.02, 0, g, false);
+            [-0.75, -0.42, 0.42, 0.75].forEach(function (x) { cone(0.05, 0.08, glowMat(0xffd166), x, H - 0.18, hd + 0.09, g, 5).rotation.x = Math.PI / 2; });
+            sph(0.1, glowMat(0xffd166), -hw + 0.22, H - 0.18, hd + 0.09, g).scale.z = 0.35;
+            sph(0.085, M(0x241a52, 0.6), -hw + 0.28, H - 0.15, hd + 0.11, g).scale.z = 0.35;
             break; }
-          case 'strawberry': { // J：粉白遮棚＋奶油滴落頂（無大草莓/草莓徽章）
-            box(W + 0.2, 0.13, D + 0.16, M(0xfff7ec, 0.85), 0, H + 0.32, 0, g);
-            for (var di2 = 0; di2 < 9; di2++) sph(0.08, M(0xfff7ec, 0.85), -hw + di2 * W / 8, H + 0.2 - (di2 % 3) * 0.05, hd + 0.09, g).scale.y = 1.4;
-            box(W + 0.22, 0.05, D + 0.18, M(0xf78fb0, 0.7), 0, H + 0.08, 0, g, false); break; }
-          case 'cabin': // L：深木平頂＋木柱（無上方葉子/吊燈/側燈籠/下方暖爐）
-            box(W + 0.24, 0.18, D + 0.2, M(0x472512, 0.9), 0, H + 0.24, 0, g);
-            box(W + 0.28, 0.06, D + 0.24, M(0x6e4a32, 0.9), 0, H + 0.12, 0, g, false);
+          case 'strawberry': { // J：屋頂/奶油頂已移除，只留粉線＋草莓
+            box(W + 0.22, 0.05, D + 0.18, M(0xf78fb0, 0.7), 0, H + 0.02, 0, g, false);
+            berry(0, H - 0.22, hd + 0.09, 0.9); break; }
+          case 'cabin': // L：屋頂已移除，只留木柱
             posts(0x54381f, 0.12); break;
-          case 'tech': { // 科技未來：邊框＋LED（無下半部裝飾）
+          case 'tech': { // 科技未來：頂框已移除，只留側邊框＋LED
             var silver2 = 0x8a97a5, led2 = glowMat(0x22a7ee);
-            box(W + 0.16, 0.18, D + 0.14, M(silver2, 0.32, 0.72), 0, H + 0.18, 0, g);
-            box(W * 0.72, 0.05, 0.06, led2, 0, H + 0.22, hd + 0.1, g, false);
             [-hw - 0.03, hw + 0.03].forEach(function (x) { box(0.09, H * 0.98, D * 0.86, M(silver2, 0.35, 0.7), x, H / 2, 0, g);
               box(0.045, H * 0.8, 0.045, led2, x, H / 2, hd + 0.03, g, false); });
             break; }
-          default:
-            box(W + 0.18, 0.12, D + 0.14, M(main, 0.7), 0, H + 0.14, 0, g);
+          default: break; // 屋頂已移除，未列風格只換色
         }
         return g;
       }
       switch (style) {
-        case 'japanese': case 'popjapan': { // D：木造雙斜屋頂＋米色暖簾櫻花紋＋紙燈籠＋木箱櫃
-          var rl=box(W*0.68,0.1,D+0.34,M(0x6e4a32,0.9),-W*0.27,H+0.34,0,g); rl.rotation.z=0.42;
-          var rr2=box(W*0.68,0.1,D+0.34,M(0x7d5638,0.9),W*0.27,H+0.34,0,g); rr2.rotation.z=-0.42;
-          box(0.16,0.12,D+0.38,M(0x54381f,0.9),0,H+0.52,0,g);
+        case 'japanese': case 'popjapan': { // D：屋頂已移除，留米色暖簾櫻花紋＋紙燈籠＋木箱櫃
           [-hw+0.06,hw-0.06].forEach(function(x){box(0.11,H*0.55,0.11,M(0x6e4a32,0.9),x,H-0.1,hd+0.02,g);});
           for(var ni=0;ni<3;ni++){var nx=-hw+(ni+0.5)*W/3;
             box(W/3-0.04,0.34,0.03,M(0xf3e2c7,0.95),nx,H-0.05,hd+0.06,g,false);
@@ -3515,87 +3411,64 @@
           flower5(0,Math.min(0.68,H*0.35),hd+0.08,0.9,0xc98d5a);
           box(W*0.5,0.05,0.04,M(0x54381f,0.8),0,Math.min(0.98,H*0.55),hd+0.06,g,false);
           break; }
-        case 'mint': // H：薄荷平頂＋薄荷白條紋遮棚＋葉子徽章＋白面板
-          box(W+0.24,0.16,D+0.2,M(0x8fd8c0,0.65),0,H+0.18,0,g);
-          box(W+0.28,0.05,D+0.24,M(0xe8fff6,0.7),0,H+0.08,0,g,false);
-          awning(0x8fd8c0,0xffffff,H-0.02);
+        case 'mint': // H：屋頂/遮棚已移除，留葉子徽章＋白面板
           box(Math.min(W*0.62,1.25),0.52,0.035,M(0xf4fff9,0.8),0,Math.min(0.68,H*0.35),hd+0.06,g,false);
           leafEmblem(0,Math.min(0.68,H*0.35),hd+0.1,1.05);
           break;
-        case 'popretro': { // C：藍白遮棚＋把手＋星徽＋條紋裙邊（輪子已移除）
-          var canopy=box(W+0.3,0.08,D+0.28,M(0xffffff,0.75),0,H+0.34,0,g); canopy.rotation.x=-0.07;
-          for(var ci=0;ci<9;ci++) box((W+0.3)/9-0.015,0.09,D+0.3,M(ci%2?0xffffff:0x3a6ea5,0.75),-hw-0.15+(ci+0.5)*(W+0.3)/9,H+0.35,0,g,false).rotation.x=-0.07;
-          awning(0x3a6ea5,0xffffff,H+0.16);
+        case 'popretro': { // C：屋頂/遮棚已移除，留把手＋星徽＋條紋裙邊
           var handle=torus(0.3,0.035,M(0xc8ccd2,0.35,0.75),hw+0.3,Math.min(1.0,H*0.5),0,g,Math.PI); handle.rotation.y=Math.PI/2; handle.rotation.z=-Math.PI/2;
           var badge=cyl(0.24,0.24,0.04,M(0x24476e,0.6),0,Math.min(0.78,H*0.42),hd+0.07,g,28); badge.rotation.x=Math.PI/2;
           cone(0.16,0.08,glowMat(0xffffff),0,Math.min(0.78,H*0.42),hd+0.12,g,5).rotation.x=Math.PI/2;
           for(var si2=0;si2<10;si2++) box(W/10-0.015,0.2,0.035,M(si2%2?0xffffff:0x3a6ea5,0.75),-hw+(si2+0.5)*W/10,0.12,hd+0.05,g,false);
           break; }
-        case 'tech': { // 科技未來：只留邊框（頂框＋側框＋上方/側邊 LED），下半部裝飾已移除
+        case 'tech': { // 科技未來：頂框已移除，只留側框＋側邊 LED
           var silver=0x8a97a5, led=glowMat(0x22a7ee);
-          box(W+0.16,0.18,D+0.14,M(silver,0.32,0.72),0,H+0.16,0,g);
-          box(W*0.72,0.05,0.06,led,0,H+0.2,hd+0.1,g,false);
           [-hw-0.03,hw+0.03].forEach(function(x){box(0.09,H*0.92,D*0.86,M(silver,0.35,0.7),x,H/2,0,g);
             box(0.045,H*0.72,0.045,led,x,H/2,hd+0.03,g,false);});
           break; }
-        case 'xmas': { // E：紅白遮棚＋松枝花環蝴蝶結＋雪花＋底座花環
-          awning(0xc1272d,0xffffff,H+0.12);
-          box(W+0.2,0.12,D+0.16,M(0x8a1f24,0.6),0,H+0.3,0,g);
-          for(var gi=0;gi<=12;gi++){var gx=-hw+gi*W/12,gy=H+0.34+Math.sin(gi/12*Math.PI)*0.1;
+        case 'xmas': { // E：屋頂/遮棚已移除，留松枝花環蝴蝶結＋雪花＋底座花環
+          for(var gi=0;gi<=12;gi++){var gx=-hw+gi*W/12,gy=H+0.04+Math.sin(gi/12*Math.PI)*0.1;
             sph(0.085,M(gi%2?0x2e6b43:0x35965e,0.95),gx,gy,hd+0.08,g).scale.y=0.8;
             if(gi%3===0) sph(0.04,M(0xe63946,0.6),gx,gy+0.05,hd+0.15,g);}
-          [-hw+0.22,0,hw-0.22].forEach(function(x){sph(0.07,M(0xc1272d,0.65),x,H+0.34,hd+0.16,g).scale.set(1.5,0.75,0.45);
-            sph(0.045,glowMat(0xffd166),x,H+0.34,hd+0.2,g);});
+          [-hw+0.22,0,hw-0.22].forEach(function(x){sph(0.07,M(0xc1272d,0.65),x,H+0.06,hd+0.16,g).scale.set(1.5,0.75,0.45);
+            sph(0.045,glowMat(0xffd166),x,H+0.06,hd+0.2,g);});
           snowflake(-hw+0.28,H-0.42,hd+0.08,1); snowflake(hw-0.28,H-0.42,hd+0.08,1);
           snowflake(0,Math.min(0.68,H*0.35),hd+0.09,1.25);
           snowflake(-hw+0.3,Math.min(0.68,H*0.35),hd+0.08,0.8); snowflake(hw-0.3,Math.min(0.68,H*0.35),hd+0.08,0.8);
           for(var bi=0;bi<=12;bi++){sph(0.065,M(bi%2?0x2e6b43:0x35965e,0.95),-hw+bi*W/12,0.1,hd+0.07,g).scale.y=0.75;
             if(bi%3===1) sph(0.032,glowMat(0xffd166),-hw+bi*W/12,0.14,hd+0.13,g);}
           break; }
-        case 'sakura': { // F：粉白平頂＋櫻花枝垂簾＋花瓣＋枝花徽章
-          box(W+0.22,0.16,D+0.18,M(0xfff0f5,0.75),0,H+0.2,0,g);
-          box(W+0.26,0.05,D+0.22,M(0xf9c6d4,0.75),0,H+0.1,0,g,false);
+        case 'sakura': { // F：平頂已移除，留櫻花垂簾＋花瓣
           for(var fi=0;fi<9;fi++){var fx=-hw+fi*W/8;
             flower5(fx,H-0.02-(fi%2)*0.07,hd+0.1,1.05,fi%2?0xf9c6d4:0xf7a8bf);
             if(fi%2) sph(0.05,M(0xfbd3de,0.9),fx+0.08,H-0.24,hd+0.08,g).scale.set(1,1.35,0.35);}
-          [-hw+0.15,hw-0.15].forEach(function(x){flower5(x,H+0.32,hd-0.1,1.2,0xf7a8bf);});
+          [-hw+0.15,hw-0.15].forEach(function(x){flower5(x,H+0.05,hd-0.1,1.2,0xf7a8bf);});
           // 下半部櫻花（枝幹＋花）已移除，只留上方垂簾
           break; }
-        case 'blackgold': // G：黑金平頂拱形門楣＋皇冠＋金線鑲板＋大理石底
-          box(W+0.22,0.2,D+0.18,M(0x171717,0.42,0.35),0,H+0.22,0,g);
-          var ped=sph(Math.min(hw,0.85),M(0x171717,0.42,0.35),0,H+0.3,hd-0.12,g); ped.scale.set(1,0.42,0.32);
-          box(W+0.24,0.045,D+0.2,glowMat(0xd9a441),0,H+0.1,0,g,false);
-          crown(0,H+0.34,hd+0.16,1.15);
+        case 'blackgold': // G：屋頂/門楣已移除，留皇冠＋金線＋金柱
+          box(W+0.24,0.045,D+0.2,glowMat(0xd9a441),0,H+0.02,0,g,false);
+          crown(0,H+0.2,hd+0.16,1.15);
           [-hw-0.02,hw+0.02].forEach(function(x){cyl(0.06,0.06,H,M(0xd9a441,0.35,0.7),x,H/2,hd+0.03,g);
             sph(0.09,glowMat(0xd9a441),x,H-0.02,hd+0.03,g);});
           // 下半部凸起物（金錐＋大理石底座）已移除
           break;
-        case 'galaxy': { // I：深藍星空平頂＋金月星＋星座徽章（上方橢圓圓頂已移除）
-          box(W+0.18,0.22,D+0.14,M(0x241a52,0.55),0,H+0.16,0,g);
-          box(W+0.2,0.04,D+0.16,glowMat(0xd9a441),0,H+0.05,0,g,false);
+        case 'galaxy': { // I：屋頂已移除，留金線＋正面星月＋星座徽章
+          box(W+0.2,0.04,D+0.16,glowMat(0xd9a441),0,H+0.02,0,g,false);
           for(var sti=0;sti<9;sti++){var sx2=-hw+0.18+((sti*37)%100)/100*(W-0.36);
-            cone(0.045,0.07,glowMat(0xffd166),sx2,H+0.16,hd+0.09,g,5).rotation.x=Math.PI/2;}
-          sph(0.11,glowMat(0xffd166),-hw+0.24,H+0.16,hd+0.09,g).scale.z=0.35;
-          sph(0.095,M(0x241a52,0.6),-hw+0.31,H+0.19,hd+0.11,g).scale.z=0.35;
+            cone(0.045,0.07,glowMat(0xffd166),sx2,H-0.16,hd+0.09,g,5).rotation.x=Math.PI/2;}
+          sph(0.11,glowMat(0xffd166),-hw+0.24,H-0.16,hd+0.09,g).scale.z=0.35;
+          sph(0.095,M(0x241a52,0.6),-hw+0.31,H-0.13,hd+0.11,g).scale.z=0.35;
           sph(0.17,glowMat(0xffd166),0,Math.min(0.68,H*0.35),hd+0.08,g).scale.z=0.32;
           sph(0.145,M(0x241a52,0.6),0.08,Math.min(0.72,H*0.38),hd+0.11,g).scale.z=0.32;
           [[-0.45,0.85],[0.42,0.9],[-0.38,0.45],[0.45,0.48]].forEach(function(q){
             cone(0.07,0.1,glowMat(0xffd166),q[0]*Math.min(1,W*0.6),q[1]*Math.min(1,H*0.55),hd+0.08,g,5);});
           break; }
-        case 'strawberry': // J：粉白遮棚＋奶油滴落＋大草莓奶油頂＋草莓徽章
-          awning(0xf78fb0,0xffffff,H+0.08);
-          box(W+0.2,0.13,D+0.16,M(0xfff7ec,0.85),0,H+0.28,0,g);
-          for(var di=0;di<9;di++) sph(0.085,M(0xfff7ec,0.85),-hw+di*W/8,H+0.16-(di%3)*0.06,hd+0.09,g).scale.y=1.45;
-          berry(0,H+0.52,0,1.65);
-          [-hw+0.28,hw-0.28].forEach(function(x){sph(0.15,M(0xffffff,0.9),x,H+0.38,0,g).scale.y=0.75;
-            cone(0.09,0.18,M(0xffffff,0.9),x,H+0.52,0,g); berry(x*0.72,H+0.42,hd-0.18,0.85);});
+        case 'strawberry': // J：屋頂/遮棚/奶油頂已移除，只留草莓徽章
           berry(-Math.min(0.48,W*0.3),Math.min(0.68,H*0.35),hd+0.09,1.05);
           berry(0,Math.min(0.62,H*0.32),hd+0.1,1.2);
           berry(Math.min(0.48,W*0.3),Math.min(0.68,H*0.35),hd+0.09,1.05);
           break;
-        case 'cabin': { // L：深木平頂＋吊燈＋側燈籠（上方葉子與下方暖爐已移除）
-          box(W+0.24,0.18,D+0.2,M(0x472512,0.9),0,H+0.2,0,g);
-          box(W+0.28,0.06,D+0.24,M(0x6e4a32,0.9),0,H+0.08,0,g,false);
+        case 'cabin': { // L：屋頂已移除，留木柱＋吊燈＋側燈籠
           [-hw-0.02,hw+0.02].forEach(function(x){box(0.12,H,0.12,M(0x54381f,0.9),x,H/2,hd+0.02,g);});
           // 上方松枝葉子已移除
           cyl(0.015,0.015,0.3,M(0x2b2b2b,0.6),hw-0.3,H-0.08,hd+0.05,g,8);
@@ -3603,8 +3476,7 @@
           box(0.2,0.3,0.2,M(0x2b2b2b,0.6,0.4),-hw-0.16,Math.min(0.95,H*0.52),hd+0.02,g);
           sph(0.07,glowMat(0xffc98a),-hw-0.16,Math.min(0.95,H*0.52),hd+0.08,g);
           break; }
-        default:
-          box(W+0.18,0.12,D+0.14,M(main,0.7),0,H+0.08,0,g);
+        default: break; // 屋頂已移除，未列風格只換色
       }
 
       return g;
@@ -4159,7 +4031,7 @@
     /* ═══════════ 駐店寵物隨意走動 ═══════════
        自己挑店內空地走過去、停留趴下休息一會、再去下一個點；
        避開家具（地毯可踩過），面向移動方向左右翻面。 */
-    var WANDER_CLEAR = { rug: 0, plant: 0.85, xmastree: 0.85, aquarium: 1.35, gacha: 0.9, claw: 1.0, fireplace: 1.3, wishing: 1.5, popcorn: 1.0 };
+    var WANDER_CLEAR = { rug: 0, plant: 0.85, xmastree: 0.85, aquarium: 1.35, gacha: 0.9, claw: 1.0, fireplace: 1.3, popcorn: 1.0 };
     function wanderObstacles() {
       return (state.layout || []).map(function (i) {
         var w = toWorld(i.x, i.y);
