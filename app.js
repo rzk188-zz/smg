@@ -6753,6 +6753,7 @@ const App = (function(){
   // ---------- routing ----------
   function go(r){ if(location.hash!=="#"+r) location.hash=r; else render(); }
   function render(){
+    if(document.body.classList.contains("booting")) return; // 載入中只留一隻貓：資料還沒載完前，任何 render 都不能把上方框/導覽叫出來
     document.body.classList.toggle("solo", isSolo());
     const r = (location.hash||"#home").slice(1) || "home";
     document.querySelectorAll(".hSheet").forEach(x=>x.remove()); { const tt = $("topTools"); if(tt) tt.innerHTML = ""; }
@@ -6897,8 +6898,10 @@ const App = (function(){
   async function enterNest(justCreated){
     store.set("mw_logged_out", "");
     rememberNest(B && B.code, me.name, me.cat);   // 記住這個小窩，之後登入出問題自動回來、不用邀請碼
-    document.body.classList.remove("booting");
-    $("top").classList.remove("hidden"); $("nav").classList.remove("hidden");
+    // 載入畫面只留一隻貓：enterNest 後面還要 await 成員/訊息/狀態，全部載完、render 前才解除 booting，
+    // 不然上方成員框＋底部導覽會先跑出來陪載入貓（2026-12-19 實機回報）
+    document.body.classList.add("booting"); $("top").classList.add("hidden"); $("nav").classList.add("hidden");
+    if(!$("view").querySelector(".bootScreen")) $("view").innerHTML = `<div class="bootScreen"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div></div>`;
     B.on("msg", addMessage);
     B.on("bc", p=>{ if(p && p.from !== me.uid && (!p.to || p.to === me.uid)) bcSubs.slice().forEach(h=>{ try{ h(p); }catch(e){} }); });
     setInterval(() => { if(liteGate("flp", 30000)) famLivePoll(); }, 15000); setTimeout(famLivePoll, 3000); finvWatch();
@@ -6909,7 +6912,7 @@ const App = (function(){
       if(p.famg && p.famg === FH.g) (FH.bcs || []).slice().forEach(h => { try{ h(p); }catch(e){} }); });
     // 家人觀戰的「加油」
     B.on("bc", p=>{ if(!p || p.t !== "famCheer" || p.from === me.uid || !Array.isArray(p.to) || !p.to.includes(me.uid)) return; const f = members.find(m => m.user_id === p.from); if(!f) return; SFX.heart(); toast(`${sprite(f.cat || "orange", "love")} ${esc(f.name)} 在旁邊看你們玩，幫你加油！`, 3500); });
-    B.on("members", async()=>{ const sig = () => members.map(x=>[x.user_id,x.name,x.cat].join("|")).join(","); const s0 = sig(); members = await B.members(); renderHeader(); if(route==="home"){ if(sig() !== s0) render(); } else if(route==="pochi"){ if(sig() !== s0 && !pochiEditing && !pochiDragging) viewPochi($("view")); } else if(chatVisible()){ if(sig() === s0) markReadDom(); else drawList(false); } });
+    B.on("members", async()=>{ const sig = () => members.map(x=>[x.user_id,x.name,x.cat].join("|")).join(","); const s0 = sig(); members = await B.members(); renderHeader(); if(route==="home"){ if(sig() !== s0) render(); } else if(route==="pochi"){ if(sig() !== s0 && !pochiEditing && !pochiDragging && !document.body.classList.contains("booting")) viewPochi($("view")); } else if(chatVisible()){ if(sig() === s0) markReadDom(); else drawList(false); } });
     B.on("msg", ()=>{ lastRt = Date.now(); }); B.on("bc", ()=>{ lastRt = Date.now(); });
     B.on("state", (game, version, state)=>{ lastRt = Date.now(); },);
     B.on("state", (game, version, state)=>{ if(!stateCache[game] || version > stateCache[game].version){
@@ -6918,7 +6921,7 @@ const App = (function(){
         stateCache[game]={version,state}; emitState(game); } });
     // someone whose app is in the background counts as offline, so they still get notifications
     B.on("presence", list=>{ online = new Set(list.filter(x=>!x.away).map(x=>x.uid)); renderHeader(); (ctx._presence||[]).forEach(h=>h());
-      if(route === "pochi" && !pochiEditing && !pochiDragging) viewPochi($("view")); });
+      if(route === "pochi" && !pochiEditing && !pochiDragging && !document.body.classList.contains("booting")) viewPochi($("view")); });
     B.on("status", s=>{ connected = s==="SUBSCRIBED"; if(connected) lastUp = Date.now(); if(s==="SUBSCRIBED") resync(); });
     // 保險：連線斷掉太久就重新連；玩遊戲時每 10 秒偷偷確認有沒有新的一步（即時連線斷了也收得到 ta 的下一步）
     clearInterval(watchT); watchT = setInterval(async ()=>{
@@ -6982,6 +6985,7 @@ const App = (function(){
       if(rc){ try{ localStorage.setItem("mw_ptJoin", rc.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)); }catch(e){}
         try{ const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u.pathname + u.search + "#party"); }catch(e){}
         location.hash = "party"; } }
+    document.body.classList.remove("booting"); $("top").classList.remove("hidden"); $("nav").classList.remove("hidden"); // 資料載完了，這時才顯示上方框＋導覽
     render();
     dcOAuthBack(); dcSyncSoon();
     if(justCreated && isSolo()) setTimeout(showMoveTip, 900);
