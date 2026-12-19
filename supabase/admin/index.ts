@@ -878,24 +878,20 @@ Deno.serve(async (req) => {
         if (c) { const { data } = await supabase.from("members").select("user_id,couple_id,name,cat").eq("couple_id", c.id).eq("name", String(body.name || "").trim()).single(); m = data; }
       }
       if (!m) return json({ error: "not_found" }, 404);
-      const tier = Math.min(3, Math.max(1, Math.floor(+body.tier || 1)));
-      const amount = Math.max(0, Math.floor(+body.amount || [0, 99, 299, 599][tier]));
-      // 累積擁有：贊助頁各級距回饋獨立（599 不含 299／99），但分次發放的級距全部保留、不互相覆蓋
+      const tier = 1;   // 贊助只留 NT$99，舊級距不再發放
+      const amount = Math.max(0, Math.floor(+body.amount || 99));
+      // 分次發放的紀錄保留、不互相覆蓋
       // （update_132 起主鍵 (user_id, tier)；update_135 起多記 couple_id＋name，離開再重新加入自動接回）
       const { error } = await supabase.from("sponsor_rewards").upsert(
         { user_id: m.user_id, tier, amount, couple_id: m.couple_id, name: m.name, note: String(body.note || "").slice(0, 100), updated_at: new Date().toISOString() },
         { onConflict: "user_id,tier" });
       if (error) return json({ error: "need_sql135", detail: error.message }, 400);
-      // 只新增這一級的限定貓，不清掉之前發過的（299 銀河披風喵、99 徽章等都保留）
-      // 限定貓也記進 gift_got（後台限定小貓查詢看得到、換小窩保留）
-      if (tier === 2) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k: "spGalaxy", uid: m.user_id });
-      if (tier === 3) for (const k of ["spPh1","spPh2","spPh3","spPh4","spPh5","spPh6"]) await supabase.from("gift_got").upsert({ couple_id: m.couple_id, name: m.name, k, uid: m.user_id });
       // 贊助名單只由負責人在後台手動新增（sponsor_thanks_save）；發放回饋不自動上名單。
       // 發放後通知玩家：手機推播只送本人（push 函式指定玩家分支）；
       // 沒開推播也沒關係，玩家下次打開小窩會跳站內通知。通知失敗不影響發放。
       let notified: number | null = null;
       try {
-        const tierName = ["", "🐟 小魚乾支持者（支持者徽章）", "🌌 銀河守護者（銀河披風喵）", "🔥 鳳凰守護者（鳳凰喵六款）"][tier];
+        const tierName = "🐟 小魚乾支持者（支持者徽章）";
         const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
         const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/push`, {
           method: "POST",

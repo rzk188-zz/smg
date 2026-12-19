@@ -878,7 +878,7 @@ const dungeonGame = {
     try{ const savedReport=JSON.parse(localStorage.getItem(REPORT_KEY)||"null"); if(savedReport&&savedReport.sec>=60) lastReport=savedReport; }catch(e){}
     function saveReport(){ try{ if(lastReport) localStorage.setItem(REPORT_KEY,JSON.stringify(lastReport)); else localStorage.removeItem(REPORT_KEY); }catch(e){} }
     const DG_OLD_KEY="dungeon:"+DG_UID;
-    // 限定外觀贊助獲得：贊助任一級距（99/299/599 任一發放過）就擁有；負責人/測試模式自動擁有。
+    // 限定外觀贊助獲得：贊助 NT$99（或舊級距曾發放過）就擁有；負責人/測試模式自動擁有。
     // 還沒確認贊助狀態前先照存檔顯示，確認未贊助後自動恢復原本光效（不改存檔，之後贊助了自動回來）。
     const sponsorSkin={known:false,owned:false,tiers:[]};
     const effSkinTheme=()=>{ const t=weaponSkinOf(st).theme;
