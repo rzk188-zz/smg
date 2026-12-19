@@ -711,6 +711,22 @@
       LS.set("nest_email_login", "1");   // 帳號不在小窩時，開機顯示已有小窩卡片＋未綁定，不要走自動找回換成匿名
       return data.user;
     };
+    // 新信箱先綁定（註冊）再跳建立介面：登入失敗就試註冊，註冊成功直接是綁定帳號；
+    // 已註冊但密碼錯，signUp 回 identities 空，照樣報密碼不對，不會誤建帳號。
+    B.nestEmailLoginOrRegister = async (email, password) => {
+      try { return await B.nestEmailLogin(email, password); }
+      catch (e) {
+        if (!/invalid login/i.test(String(e && e.message || e))) throw e;
+        const { data, error } = await sb.auth.signUp({ email, password },
+          { emailRedirectTo: location.origin + location.pathname });
+        if (error) throw e;
+        if (data.user && !(data.user.identities || []).length) throw e;   // 信箱已註冊＝密碼不對
+        if (!data.session) throw new Error("need_verify");   // 要先點驗證信，點完登入就進建立介面
+        B.uid = data.user.id; saveRt(data.session);
+        LS.set("mw_logged_out", ""); LS.set("nest_email_login", "1");
+        return data.user;
+      }
+    };
     B.nestResetPassword = async (email) => {
       const { error } = await sb.auth.resetPasswordForEmail(email,
         { redirectTo: location.origin + location.pathname + "?lsreset=1" });
@@ -1021,7 +1037,7 @@
     B.nestGoogleEnabled = async () => false;
     B.nestGoogleLogin = B.nestBindGoogle = async () => { throw new Error("google_not_enabled"); };
     B.nestLogout = async () => { LS.set("mw_logged_out", "1"); LS.set("mock_uid", ""); };
-    B.nestBindEmail = B.nestEmailLogin = B.nestUnbind = async () => { throw new Error("mock"); };
+    B.nestBindEmail = B.nestEmailLogin = B.nestEmailLoginOrRegister = B.nestUnbind = async () => { throw new Error("mock"); };
     B.nestResetPassword = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
     B.membership = async () => { const m = await call("membership", { uid: B.uid }); if (m) { B.coupleId = m.couple_id; B.code = m.code; } return m; };

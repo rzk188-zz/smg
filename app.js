@@ -7093,9 +7093,9 @@ const App = (function(){
         const b=e.currentTarget, em=loginBox.querySelector("#mEm1").value.trim(), pw=loginBox.querySelector("#mPw1").value;
         if(!em||!pw){ $("err").textContent="填信箱和密碼喔"; return; }
         b.disabled=true;
-        try{ await B.nestEmailLogin(em,pw); location.reload(); }
+        try{ await B.nestEmailLoginOrRegister(em,pw); location.reload(); }
         catch(err){ b.disabled=false; const m=String(err.message||err);
-          $("err").textContent=/invalid login/i.test(m)?"信箱或密碼不對，或還沒點驗證信":"登入失敗："+m; } });
+          $("err").textContent=/need_verify/.test(m)?"這個信箱還沒註冊過，已經幫你綁定並寄出驗證信，點信裡連結後再登入，就會進建立小窩介面 📧":/invalid login/i.test(m)?"信箱或密碼不對，或還沒點驗證信":"登入失敗："+m; } });
       loginBox.querySelector("#bMailForgot1").addEventListener("click", async ()=>{
         const em=loginBox.querySelector("#mEm1").value.trim();
         if(!em){ $("err").textContent="先填信箱，再按忘記密碼"; return; }
@@ -7129,6 +7129,10 @@ const App = (function(){
       // 已登入且有小窩卡片：只顯示卡片（點了用綁定帳號進去）；沒卡片才顯示建立流程
       if(knownBox){
         [...form.children].forEach(el=>{ if(el!==knownBox && el.id!=="err") el.classList.add("hidden"); });
+        // 新信箱／Google 已先綁定登入：不想綁回舊小窩也能跳建立介面，用這個綁定帳號建新的
+        const cb=document.createElement("button"); cb.className="btn sub"; cb.style.width="100%"; cb.textContent="建立新小窩";
+        cb.addEventListener("click", ()=>{ SFX.tap(); [...form.children].forEach(el=>el.classList.remove("hidden")); knownBox.classList.add("hidden"); setStep(1); });
+        knownBox.appendChild(cb);
       }
     }
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
@@ -7154,9 +7158,9 @@ const App = (function(){
       const em=$("mEm").value.trim(), pw=$("mPw").value;
       if(!em||!pw){ $("err").textContent="填信箱和密碼喔"; return; }
       bmg.disabled=true;
-      try{ await B.nestEmailLogin(em,pw); location.reload(); }
+      try{ await B.nestEmailLoginOrRegister(em,pw); location.reload(); }
       catch(e){ bmg.disabled=false; const m=String(e.message||e);
-        $("err").textContent=/invalid login/i.test(m)?"信箱或密碼不對，或還沒點驗證信":"登入失敗："+m; } });
+        $("err").textContent=/need_verify/.test(m)?"這個信箱還沒註冊過，已經幫你綁定並寄出驗證信，點信裡連結後再登入，就會進建立小窩介面 📧":/invalid login/i.test(m)?"信箱或密碼不對，或還沒點驗證信":"登入失敗："+m; } });
     const bmf=$("bMailForgot"); if(bmf) bmf.addEventListener("click", async ()=>{
       const em=$("mEm").value.trim();
       if(!em){ $("err").textContent="先填信箱，再按忘記密碼"; return; }
