@@ -3173,8 +3173,8 @@ const App = (function(){
   function accountBox(){
     return `<div class="box set"><h2>帳號綁定</h2>
       <div class="k">綁了信箱或 Google，換手機直接登入就回到這個小窩，不用邀請碼。綁定不會換帳號，資料全保留。</div>
-      <div class="lkSet"><b>📧 綁定信箱找回</b><div class="k" id="nestMailInfo">綁了信箱＋密碼，換手機直接用信箱登入就回到這個小窩，不用邀請碼。</div><button class="btn" id="bNestMail">綁定信箱</button></div>
-      <div class="lkSet"><b>綁定 Google 找回</b><div class="k" id="nestGoogleInfo">綁了 Google，換手機在入口按「用 Google 登入找回」就回到這個小窩，不用邀請碼、不用記密碼。</div><button class="btn" id="bNestGoogle"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>綁定 Google</button></div>
+      <div class="lkSet"><b>📧 綁定信箱找回</b><div class="k" id="nestMailInfo">綁了信箱＋密碼，換手機直接用信箱登入就回到這個小窩，不用邀請碼。</div><button class="btn" id="bNestMail">綁定信箱</button> <button class="btn sub hidden" id="bNestMailUnbind">解除信箱綁定</button></div>
+      <div class="lkSet"><b>綁定 Google 找回</b><div class="k" id="nestGoogleInfo">綁了 Google，換手機在入口按「用 Google 登入找回」就回到這個小窩，不用邀請碼、不用記密碼。</div><button class="btn" id="bNestGoogle"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>綁定 Google</button> <button class="btn sub hidden" id="bNestGoogleUnbind">解除 Google 綁定</button></div>
 </div>`;
   }
   function logoutBox(){
@@ -3216,6 +3216,28 @@ const App = (function(){
         toast("綁定信寄出了！去信箱點驗證連結，之後就能用信箱登入找回 📧", 6000); SFX.select(); }
       catch(e){ const m=String(e.message||e);
         err(/already|exists|registered/i.test(m)?"這個信箱已經綁過別的帳號了":/rate|too many/i.test(m)?"寄信太頻繁，等一下再試":"綁定失敗："+m); }
+    });
+  }
+  function nestUnbindShow(provider, info){
+    const label = provider === "google" ? "Google" : "信箱";
+    const others = (info.providers||[]).filter(x=>x!==provider && (x==="google"||x==="email"));
+    const last = others.length === 0;
+    const o = modal(`<h3>解除${label}綁定？</h3><p class="k" style="margin:0 0 8px">只解除這個${label}，小窩和紀錄都留著，不會不見。之後這個${label}可以綁別的帳號。</p>
+      ${last ? `<div style="color:#d33;text-align:center;margin-bottom:8px">⚠️ 這是你最後一個綁定，解掉後這支裝置還登入著，但登出就找不回來，要重新綁定喔。</div>` : ""}
+      <div id="ubErr" style="color:#d33;min-height:20px;text-align:center"></div>
+      <button class="btn" id="ubGo" style="width:100%">解除綁定</button>
+      <button class="btn sub" id="ubX" style="width:100%;margin-top:8px">先不要</button>`);
+    o.querySelector("#ubX").addEventListener("click", ()=>o.remove());
+    o.querySelector("#ubGo").addEventListener("click", async ()=>{
+      const b=o.querySelector("#ubGo"); b.disabled=true; b.textContent="解除中…";
+      try{ await B.nestUnbind(provider); o.remove(); SFX.select();
+        toast(`已解除${label}綁定${last ? "，記得重新綁定，登出才找得回來" : ""}`, 6000);
+        setOpen.add("帳號綁定"); render();
+      }catch(e){ b.disabled=false; b.textContent="解除綁定"; const m=String(e.message||e);
+        o.querySelector("#ubErr").textContent = /not_bound/.test(m) ? "這個沒有綁，不用解"
+          : /single|at least|only.*identity|identity.*delet/i.test(m) ? "只剩這一個綁定，系統不讓直接解，請找負責人到後台解除"
+          : /self_unbind|schema cache|PGRST202/i.test(m) ? "解除綁定還沒開啟，請負責人先跑 update_213"
+          : "解除失敗：" + m; }
     });
   }
   async function copyMove(){
@@ -6572,10 +6594,14 @@ const App = (function(){
             :/manual linking|linking is disabled/i.test(m)?"綁定還沒開啟（負責人要在 Supabase 開 Allow manual linking）"
             :/already|exists|identity/i.test(m)?"這個 Google 已經綁在另一個帳號上了，請負責人到後台解除後再回來綁定":"綁定失敗："+m, 9000); } });
       if(B.nestAuthInfo) B.nestAuthInfo().then(info=>{ if(!info) return;
-        const el=$("nestMailInfo");
-        if(el && bm && info.email && !info.anon && !(info.providers||[]).includes("google")){ el.textContent="已綁定信箱："+info.email+"，換手機用信箱登入就能找回。"; bm.textContent="換綁信箱"; }
+        const ps=info.providers||[], hasGoogle=ps.includes("google");
+        const hasEmail=ps.includes("email") || (info.email && !info.anon && !hasGoogle);
+        const el=$("nestMailInfo"), buM=$("bNestMailUnbind"), buG=$("bNestGoogleUnbind");
+        if(el && bm && hasEmail){ el.textContent="已綁定信箱："+(info.email||"")+"，換手機用信箱登入就能找回。"; bm.textContent="換綁信箱"; }
+        if(buM && hasEmail){ buM.classList.remove("hidden"); buM.addEventListener("click", ()=>nestUnbindShow("email", info)); }
         const ge=$("nestGoogleInfo");
-        if(ge && bg && (info.providers||[]).includes("google")){ ge.textContent="已綁定 Google："+(info.googleEmail||info.email||"")+"，換手機用 Google 登入就能找回。"; bg.textContent="已綁定 Google ✓"; bg.disabled=true; }
+        if(ge && bg && hasGoogle){ ge.textContent="已綁定 Google："+(info.googleEmail||info.email||"")+"，換手機用 Google 登入就能找回。"; bg.textContent="已綁定 Google ✓"; bg.disabled=true; }
+        if(buG && hasGoogle){ buG.classList.remove("hidden"); buG.addEventListener("click", ()=>nestUnbindShow("google", info)); }
       }).catch(()=>{}); }
     $("bReload").addEventListener("click", ()=>location.reload());
     if($("bAdminGo")) $("bAdminGo").addEventListener("click", ()=>{ SFX.tap(); go("home"); });

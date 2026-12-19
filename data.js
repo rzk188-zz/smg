@@ -734,6 +734,21 @@
         options: { redirectTo: location.origin + location.pathname } });
       if (error) { LS.set("nest_google_bind", ""); throw error; }
     };
+    // 自己解除綁定（update_213）：只解自己帳號的信箱／Google，小窩資料全保留；
+    // SQL 還沒跑時退回 Supabase unlinkIdentity（只剩一個身分時會被擋，錯誤原樣丟回前端講清楚）
+    B.nestUnbind = async (provider) => {
+      try { return await B.rpc("self_unbind_identity", { p_provider: provider }); }
+      catch (e) {
+        const m = String((e && (e.message || e.error)) || e);
+        if (!/self_unbind_identity|Could not find the function|schema cache|PGRST202/i.test(m)) throw e;
+        const { data } = await sb.auth.getUser();
+        const idn = ((data && data.user && data.user.identities) || []).find(i => i.provider === provider);
+        if (!idn) throw new Error("not_bound");
+        const { error } = await sb.auth.unlinkIdentity(idn);
+        if (error) throw error;
+        return { ok: true, removed: provider };
+      }
+    };
     // 登出：清掉登入憑證＋備份憑證（不然開機會用備份自動救回＝登不掉），
     // 並記下 mw_logged_out，開機才不會自動重新加入小窩。資料都在伺服器，登入回來就接回。
     B.nestLogout = async () => {
@@ -1006,7 +1021,7 @@
     B.nestGoogleEnabled = async () => false;
     B.nestGoogleLogin = B.nestBindGoogle = async () => { throw new Error("google_not_enabled"); };
     B.nestLogout = async () => { LS.set("mw_logged_out", "1"); LS.set("mock_uid", ""); };
-    B.nestBindEmail = B.nestEmailLogin = async () => { throw new Error("mock"); };
+    B.nestBindEmail = B.nestEmailLogin = B.nestUnbind = async () => { throw new Error("mock"); };
     B.nestResetPassword = async () => {};   // 測試：用 window.__lobby("w", {...}) 假裝伺服器發飄屏
     B.init = async () => { let id = LS.get("mock_uid"); if (!id) { id = "u" + Math.random().toString(36).slice(2, 8); LS.set("mock_uid", id); } B.uid = id; await call("hello", { uid: id }); return id; };
     B.membership = async () => { const m = await call("membership", { uid: B.uid }); if (m) { B.coupleId = m.couple_id; B.code = m.code; } return m; };
