@@ -1226,13 +1226,38 @@ const App = (function(){
   // 成員床直接選色（布置清單不再放貓床物品）：6 色存共用存檔 beds[uid].color
   const POCHI_BED_COLORS = [["blue","藍","#6f9fd8"],["brown","棕","#a67c52"],["green","綠","#6fae72"],["pink","粉","#e58bb1"],["purple","紫","#9a7bc8"],["red","紅","#d96a6a"]];
   const pochiBedColor = c => POCHI_BED_COLORS.some(x => x[0] === c) ? c : "purple";
+  // 家具只能放房間內：整盒不超出框；牆面件貼牆（屋頂線～地板邊之間），落地件/床的底邊中心在地板菱形內
+  // 房間幾何（背景150%等比）：屋頂尖(50,5)、地板菱形中心(50,62.7)半寬72半高23.9
+  const POCHI_WALL = new Set(["curtain","picplant","tag1","hearttag","blinds","bigwin","smallframe"]);
+  function pochiRoomWH(){ const el = document.querySelector("#pochiRoom");
+    if(el && el.clientWidth) return [el.clientWidth, el.clientHeight];
+    const w = Math.max(300, Math.min(552, (window.innerWidth || 390) - 16)); return [w, w * 1.5]; }
+  function pochiClampPos(x, y, wPx, hPx, wall, footPx){ // footPx=實際落地底邊（sprite 有透明邊距，床只算床身）
+    const [W, H] = pochiRoomWH(), wp = wPx / W * 100, hp = hPx / H * 100, fp = (footPx || hPx) / H * 100;
+    const cl = (v, lo, hi) => Math.max(lo, Math.min(Math.max(lo, hi), v));
+    x = cl(+x || 0, 0, 100 - wp); y = cl(+y || 0, 0, 100 - hp);
+    for(let i = 0; i < 3; i++){
+      const cx = x + wp / 2;
+      if(wall){
+        const roofY = 5 + 28 * Math.abs(cx - 50) / 72;              // 屋頂斜線
+        const floorY = 38.8 + 23.9 * Math.abs(cx - 50) / 72;        // 牆底/地板邊
+        y = cl(y, roofY + 0.5, floorY - hp);
+      } else {
+        let base = cl(y + fp, 40, 86);                              // 底邊在地板上下範圍
+        const half = 72 * Math.max(0, 1 - Math.abs(base - 62.7) / 23.9);
+        const ncx = cl(cx, 50 - half, 50 + half);                   // 底邊中心在菱形內
+        x = cl(ncx - wp / 2, 0, 100 - wp); y = cl(base - fp, 0, 100 - hp);
+      }
+      x = cl(x, 0, 100 - wp); y = cl(y, 0, 100 - hp);
+    }
+    return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  }
   function pochiBeds(){
     if(isSolo()) return [];
     const saved = (pochiRoomSt && pochiRoomSt.v >= 2 && pochiRoomSt.beds) || {};
     return others().slice(0,5).map((m,i) => { const b = saved[m.user_id] || {}, d = POCHI_BED_SPOTS[i] || [10,60];
       return { uid:m.user_id, name:m.name || "家人", cat:m.cat, online:isOnline(m.user_id), color:pochiBedColor(b.color),
-        x: isFinite(+b.x) ? Math.max(0, Math.min(74, +b.x)) : d[0],
-        y: isFinite(+b.y) ? Math.max(36, Math.min(74, +b.y)) : d[1] }; });
+        ...pochiClampPos(isFinite(+b.x) ? +b.x : d[0], isFinite(+b.y) ? +b.y : d[1], 104, 118, false, 82) }; });
   }
   function pochiMyBed(){
     const saved = (pochiRoomSt && pochiRoomSt.v >= 2 && pochiRoomSt.beds) || {};
@@ -1241,12 +1266,13 @@ const App = (function(){
     const bx = isFinite(+b.x) ? +b.x : (isFinite(+legacy.x) ? Math.min(66, +legacy.x) : 66);
     const by = isFinite(+b.y) ? +b.y : (isFinite(+legacy.y) ? Math.min(60, +legacy.y) : 60);
     return { uid:me.uid, name:me.name || "我", cat:me.cat, online:true, mine:true, color:pochiBedColor(b.color),
-      x: Math.max(0, Math.min(74, bx)), y: Math.max(36, Math.min(74, by)) };
+      ...pochiClampPos(bx, by, 104, 118, false, 82) };
   }
   async function pochiSaveBed(uid, patch){
     const r = await update("pochiroom", st => {
       st = (st && st.v >= 2 && st.items) ? st : pochiDefaultState();
       st.beds = st.beds || {}; st.beds[uid] = Object.assign({}, st.beds[uid] || {}, patch);
+      if(isFinite(+st.beds[uid].x) && isFinite(+st.beds[uid].y)) Object.assign(st.beds[uid], pochiClampPos(+st.beds[uid].x, +st.beds[uid].y, 104, 118, false, 82));
       return st;
     }).catch(() => null);
     if(r) pochiRoomSt = r;
@@ -1261,9 +1287,10 @@ const App = (function(){
       const variant = vars ? (vars.find(v => v[0] === (s && s.color)) || vars[0]) : null;
       if(variant) cls = variant[2];
       const scale = s && isFinite(+s.scale) ? Math.max(1, Math.min(2.5, +s.scale)) : 1;
-      return { id, name, cls, color: variant ? variant[0] : null, variants: vars || null, scale, w:Math.round(w*0.62*scale), h:Math.round(h*0.62*scale),
-        x: s && isFinite(+s.x) ? Math.max(0, Math.min(94, +s.x)) : x,
-        y: s && isFinite(+s.y) ? Math.max(0, Math.min(92, +s.y)) : y,
+      const iw = Math.round(w*0.62*scale), ih = Math.round(h*0.62*scale);
+      const pos = pochiClampPos(s && isFinite(+s.x) ? +s.x : x, s && isFinite(+s.y) ? +s.y : y, iw, ih, POCHI_WALL.has(id), ih * 0.92);
+      return { id, name, cls, color: variant ? variant[0] : null, variants: vars || null, scale, w:iw, h:ih,
+        x: pos.x, y: pos.y,
         flip: !!(s && s.flip),
         on: !!(s && s.on !== 0) };
     });
@@ -1279,6 +1306,10 @@ const App = (function(){
     const r = await update("pochiroom", st => {
       st = (st && st.v >= 2 && st.items) ? st : pochiDefaultState();
       st.items[id] = Object.assign({}, st.items[id] || {}, patch);
+      const def = POCHI_ITEMS.find(it => it[0] === id);
+      if(def){ const sc = Math.max(1, Math.min(2.5, +st.items[id].scale || 1));
+        const px = isFinite(+st.items[id].x) ? +st.items[id].x : def[3], py = isFinite(+st.items[id].y) ? +st.items[id].y : def[4];
+        Object.assign(st.items[id], pochiClampPos(px, py, Math.round(def[5]*0.62*sc), Math.round(def[6]*0.62*sc), POCHI_WALL.has(id), Math.round(def[6]*0.62*sc) * 0.92)); }
       return st;
     }).catch(() => null);
     if(r) pochiRoomSt = r;
@@ -1563,9 +1594,9 @@ const App = (function(){
           const ox = parseFloat(el.style.left), oy = parseFloat(el.style.top);
           try{ el.setPointerCapture(e.pointerId); }catch(err){}
           const move = ev => {
-            const nx = Math.max(0, Math.min(el.dataset.pbed ? 74 : 94, ox + (ev.clientX - sx) / r.width * 100));
-            const ny = Math.max(el.dataset.pbed ? 36 : 0, Math.min(el.dataset.pbed ? 74 : 92, oy + (ev.clientY - sy) / r.height * 100));
-            el.style.left = nx + "%"; el.style.top = ny + "%";
+            const pos = pochiClampPos(ox + (ev.clientX - sx) / r.width * 100, oy + (ev.clientY - sy) / r.height * 100,
+              el.offsetWidth, el.offsetHeight + (el.dataset.pbed ? 14 : 0), POCHI_WALL.has(el.dataset.pitem), el.dataset.pbed ? 82 : el.offsetHeight * 0.92);
+            el.style.left = pos.x + "%"; el.style.top = pos.y + "%";
           };
           const up = async ev => {
             el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
@@ -1590,12 +1621,16 @@ const App = (function(){
       v.querySelectorAll("[data-pbedsel]").forEach(b => b.addEventListener("click", () => { SFX.tap(); pochiSel = "bed:" + b.dataset.pbedsel; viewPochi(v); }));
       v.querySelectorAll("[data-pcat]").forEach(b => b.addEventListener("click", async () => {
         const id = b.dataset.pcat, cur = pochiLayout().find(x => x.id === id);
-        SFX.tap(); pochiSel = id;
+        SFX.tap(); pochiSel = (cur && cur.on) ? null : id; // 移除後清選取，浮層立刻關
+        if(!pochiSel){ const ov = room && room.querySelector(".pochiSelOverlay"); if(ov) ov.remove(); }
         await pochiSaveItem(id, cur && cur.on ? { on: 0 } : { on: 1, x: cur ? cur.x : 40, y: cur ? cur.y : 40 });
         if(route === "pochi") viewPochi(v);
       }));
       const rb = $("pochiRemove");
-      if(rb) rb.addEventListener("click", async () => { SFX.del && SFX.del(); await pochiSaveItem(pochiSel, { on: 0 }); if(route === "pochi") viewPochi(v); });
+      if(rb) rb.addEventListener("click", async () => { SFX.del && SFX.del(); const id = pochiSel; pochiSel = null;
+        const ov = room && room.querySelector(".pochiSelOverlay"); if(ov) ov.remove();
+        room && room.querySelectorAll(".pochiItem.sel,.pochiBedSpr.sel").forEach(x => x.classList.remove("sel"));
+        await pochiSaveItem(id, { on: 0 }); if(route === "pochi") viewPochi(v); });
       v.querySelectorAll("[data-pswatch]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveItem(pochiSel, { color: b.dataset.pswatch }); if(route === "pochi") viewPochi(v); }));
       const fb = $("pochiFlip");
       if(fb) fb.addEventListener("click", async () => { SFX.tap(); const cur = pochiLayout().find(x => x.id === pochiSel); await pochiSaveItem(pochiSel, { flip: cur && cur.flip ? 0 : 1 }); if(route === "pochi") viewPochi(v); });
@@ -1604,7 +1639,10 @@ const App = (function(){
           const val = $("pochiSizeVal"); if(val) val.textContent = pct + "%";
           const cur = pochiLayout().find(x => x.id === pochiSel);
           const el = room && room.querySelector(`[data-pitem="${pochiSel}"]`);
-          if(cur && el){ el.style.width = Math.round(cur.w / cur.scale * pct / 100) + "px"; el.style.height = Math.round(cur.h / cur.scale * pct / 100) + "px"; }
+          if(cur && el){ const nw = Math.round(cur.w / cur.scale * pct / 100), nh = Math.round(cur.h / cur.scale * pct / 100);
+            el.style.width = nw + "px"; el.style.height = nh + "px";
+            const pos = pochiClampPos(cur.x, cur.y, nw, nh, POCHI_WALL.has(cur.id), nh * 0.92);
+            el.style.left = pos.x + "%"; el.style.top = pos.y + "%"; }
           return pct; };
         sz.addEventListener("input", () => applySize(+sz.value));
         sz.addEventListener("change", async () => { await pochiSaveItem(pochiSel, { scale: applySize(+sz.value) / 100 }); if(route === "pochi") viewPochi(v); });
