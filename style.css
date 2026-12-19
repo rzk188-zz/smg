@@ -8348,3 +8348,13 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiOrig .ckPochi .pochiPaidCat{--pcw:56px;width:56px;height:56px;display:block;margin:0}
 .pochiOrig .ckPochi .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
 .pochiOrig .ckPochi .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
+
+/* v1208 房子外背景套用現在風格（主題底色＋格紋，跟頁面一樣），框線保留；布置可改背景色 */
+.pochiRoom{background-color:var(--bg);background-image:linear-gradient(var(--grid) 2px,transparent 2px),linear-gradient(90deg,var(--grid) 2px,transparent 2px);background-size:24px 24px}
+.pochiBgPick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pochiBgPick>b{font-size:13px;color:#5b3a2e}
+.pochiBgTheme{border:3px solid #d9b48c;border-radius:999px;background:#fff8ec;color:#5b3a2e;font-weight:800;font-size:12px;padding:5px 10px;cursor:pointer}
+.pochiBgSw{width:30px;height:30px;border:3px solid #d9b48c;border-radius:50%;padding:0;cursor:pointer}
+.pochiBgTheme.sel,.pochiBgSw.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
+.pochiBgCustom{display:inline-flex!important;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#5b3a2e;margin:0!important}
+.pochiBgCustom input[type=color]{width:34px;height:30px;border:3px solid #d9b48c;border-radius:10px;background:#fff8ec;padding:1px;cursor:pointer}
