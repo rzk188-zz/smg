@@ -1429,11 +1429,11 @@ const App = (function(){
       later(behave, 400 + Math.random() * 1600);
     });
   }
-  // 原主頁（nest）全部內容搬到試用主頁房間下方：標題/模式、翅膀稱號列、家人、提醒橫幅、休戰、簽到、小魚乾、想你、定位、聖誕、任務、去玩遊戲、快捷磚、等加入/下載/通知
-  // 不搬：頂部成員卡與頭像（#top 已隱藏）、貓幣（已移除）、試用入口（改回原版按鈕在下方卡片）
+  // 原主頁（nest）內容搬到試用主頁房間下方：家人、提醒橫幅、休戰、簽到、小魚乾、想你、定位、聖誕、任務、去玩遊戲、快捷磚、等加入/下載/通知
+  // 不搬：標題/模式＋翅膀稱號列（房間上方已有大貓＋可點翅膀，重複移除）、頂部成員卡與頭像（#top 已隱藏）、貓幣（已移除）、試用入口（改回原版按鈕在下方卡片）
   function pochiOrigHtml(){
     const p = partner();
-    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
