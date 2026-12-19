@@ -208,23 +208,34 @@ const App = (function(){
       if(b){ const s=c.createBufferSource(); s.buffer=b; s.connect(out); s.start(); return; }
       kbRender(st); try{ S.fn(c,out,c.currentTime,k); }catch(e){} }
     const N={C5:523,E5:659,G5:784,A5:880,C6:1047,E6:1319,G6:1568};
+    // ---------- 小窩 UI 音效：Cute & Cozy UI Audio（Case Portman Audio，授權需標註，見 sounds/README.md）----------
+    const UI_VOL={tap:.65,select:.9,match:.9,miss:.8,next:.9,level:.9,heart:.9,msg:.9,coin:.9,send:.55,del:.8,place:.5,combo:.9};
+    const uiBufs={}, uiBusy={};
+    function uiLoad(name){ if(uiBufs[name]||uiBusy[name]||!ctx) return; uiBusy[name]=1;
+      fetch("sounds/ui/"+name+".b64.txt?v=1").then(r=>r.text()).then(t=>{ const bin=atob(t.trim()), a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a.buffer; }).then(a=>new Promise((ok,no)=>{ try{ const p=ctx.decodeAudioData(a,ok,no); if(p&&p.then) p.then(ok,no); }catch(e){ no(e); } }))
+      .then(b=>{ uiBufs[name]=b; }).catch(()=>{}).then(()=>{ uiBusy[name]=0; }); }
+    function uiPlay(name){ const c=ensure(); if(!c) return false; const b=uiBufs[name];
+      if(!b){ uiLoad(name); return false; }
+      try{ const src=c.createBufferSource(); src.buffer=b; const g=c.createGain(); g.gain.value=UI_VOL[name]??.85; src.connect(g); g.connect(master); src.start(); return true; }catch(e){ return false; } }
+    let uiWarmed=false;
+    document.addEventListener("pointerdown", ()=>{ if(uiWarmed||!on) return; uiWarmed=true; if(ensure()) Object.keys(UI_VOL).forEach(uiLoad); }, {capture:true, passive:true});
     return { tone, kb, kbStyle, KB_SOUNDS, get kbReady(){ return Object.keys(kbBufs); }, kbWarm(){ if(ensure()) kbRender(kbStyle()); }, get on(){return on}, toggle(){ on=!on; store.set("mw_sfx",on?"1":"0"); if(on) this.select(); return on; },
-      tap(){ const f=900+Math.random()*300; tone(f,.06,{to:f*1.6,vol:.18,lp:3000}); },
-      select(){ tone(N.E5,.07,{vol:.3}); tone(N.A5,.1,{vol:.3,delay:.07}); },
-      match(){ [N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,.13,{vol:.32,delay:i*.09})); tone(N.E6,.25,{vol:.22,delay:.38,type:"triangle"}); tone(N.G6,.3,{vol:.18,delay:.46,type:"triangle"}); },
-      miss(){ tone(392,.18,{to:330,vol:.3,type:"triangle"}); tone(330,.32,{to:220,vol:.3,type:"triangle",delay:.2}); },
-      next(){ tone(440,.12,{to:1200,vol:.16,lp:2500}); },
-      level(){ [N.G5,N.C6,N.E6,N.G6].forEach((f,i)=>tone(f,.16,{vol:.28,delay:i*.12})); meow(1.15,.6); },
-      heart(){ tone(N.A5,.09,{vol:.28,type:"triangle"}); tone(N.E6,.16,{vol:.25,type:"triangle",delay:.09}); },
+      tap(){ if(uiPlay("tap")) return; const f=900+Math.random()*300; tone(f,.06,{to:f*1.6,vol:.18,lp:3000}); },
+      select(){ if(uiPlay("select")) return; tone(N.E5,.07,{vol:.3}); tone(N.A5,.1,{vol:.3,delay:.07}); },
+      match(){ if(uiPlay("match")) return; [N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,.13,{vol:.32,delay:i*.09})); tone(N.E6,.25,{vol:.22,delay:.38,type:"triangle"}); tone(N.G6,.3,{vol:.18,delay:.46,type:"triangle"}); },
+      miss(){ if(uiPlay("miss")) return; tone(392,.18,{to:330,vol:.3,type:"triangle"}); tone(330,.32,{to:220,vol:.3,type:"triangle",delay:.2}); },
+      next(){ if(uiPlay("next")) return; tone(440,.12,{to:1200,vol:.16,lp:2500}); },
+      level(){ if(uiPlay("level")){ meow(1.15,.6); return; } [N.G5,N.C6,N.E6,N.G6].forEach((f,i)=>tone(f,.16,{vol:.28,delay:i*.12})); meow(1.15,.6); },
+      heart(){ if(uiPlay("heart")) return; tone(N.A5,.09,{vol:.28,type:"triangle"}); tone(N.E6,.16,{vol:.25,type:"triangle",delay:.09}); },
       // 貓爪拍拍：軟軟的「啪、啪、啪」再一聲喵（呼叫 ta 用）
       paw(n=3){ for(let i=0;i<n;i++){ tone(320-i*20,.07,{vol:.42,type:"sine",to:150,lp:900,delay:i*.38}); tone(1600,.03,{vol:.06,type:"triangle",delay:i*.38+.005}); } meow(1.15, n*.38+.05); },
       pawSend(){ tone(300,.07,{vol:.4,type:"sine",to:150,lp:900}); tone(N.A5,.08,{vol:.2,type:"triangle",delay:.08}); tone(N.E6,.12,{vol:.18,type:"triangle",delay:.15}); },
-      msg(){ tone(N.E6,.08,{vol:.2,type:"triangle"}); tone(N.C6,.12,{vol:.2,type:"triangle",delay:.08}); },
-      place(){ tone(220,.05,{vol:.35,type:"triangle"}); tone(160,.08,{vol:.25,type:"square",lp:800,delay:.02}); },
+      msg(){ if(uiPlay("msg")) return; tone(N.E6,.08,{vol:.2,type:"triangle"}); tone(N.C6,.12,{vol:.2,type:"triangle",delay:.08}); },
+      place(){ if(uiPlay("place")) return; tone(220,.05,{vol:.35,type:"triangle"}); tone(160,.08,{vol:.25,type:"square",lp:800,delay:.02}); },
       key(p){ const base=[1046,1175,1318,1397,1568][(Math.random()*5)|0]*(p||1); tone(base,.035,{vol:.13,type:"square",lp:4000}); tone(base*2,.02,{vol:.05,type:"triangle",delay:.01}); },
-      del(){ tone(520,.05,{to:300,vol:.12,type:"square",lp:2000}); },
-      send(){ [N.G5,N.C6,N.E6].forEach((f,i)=>tone(f,.07,{vol:.2,delay:i*.05,type:"square",lp:3500})); tone(600,.25,{to:1800,vol:.08,type:"triangle",delay:.05}); },
-      combo(){ [N.C6,N.E6,N.G6].forEach((f,i)=>tone(f,.08,{vol:.18,delay:i*.06,type:"triangle"})); },
+      del(){ if(uiPlay("del")) return; tone(520,.05,{to:300,vol:.12,type:"square",lp:2000}); },
+      send(){ if(uiPlay("send")) return; [N.G5,N.C6,N.E6].forEach((f,i)=>tone(f,.07,{vol:.2,delay:i*.05,type:"square",lp:3500})); tone(600,.25,{to:1800,vol:.08,type:"triangle",delay:.05}); },
+      combo(){ if(uiPlay("combo")) return; [N.C6,N.E6,N.G6].forEach((f,i)=>tone(f,.08,{vol:.18,delay:i*.06,type:"triangle"})); },
       boom(big){ const c=ensure(); if(!c) return; const t=c.currentTime, d=big?.7:.45; const buf=c.createBuffer(1, c.sampleRate*d, c.sampleRate), ch=buf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i]=(Math.random()*2-1)*Math.pow(1-i/ch.length, 2.2); const src=c.createBufferSource(); src.buffer=buf; const lp=c.createBiquadFilter(); lp.type="lowpass"; lp.frequency.setValueAtTime(big?1800:1200,t); lp.frequency.exponentialRampToValueAtTime(120,t+d); const g=c.createGain(); g.gain.value=big?.9:.6; src.connect(lp); lp.connect(g); g.connect(master); src.start(t); tone(big?90:120,d*.8,{to:40,vol:.5,type:"sine"}); },
       shoot(){ tone(300,.18,{to:900,vol:.18,type:"sawtooth",lp:2000}); tone(180,.12,{to:80,vol:.3,type:"square",lp:600}); },
       hit(){ tone(160,.12,{to:70,vol:.4,type:"square",lp:900}); tone(900,.05,{vol:.15,type:"square",delay:.01}); },
@@ -234,7 +245,7 @@ const App = (function(){
       bang(){ this.boom(false); tone(1800,.04,{vol:.2,type:"square"}); },
       splash(){ const c=ensure(); if(!c) return; const t=c.currentTime; const buf=c.createBuffer(1,c.sampleRate*.4,c.sampleRate), ch=buf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i]=(Math.random()*2-1)*Math.pow(1-i/ch.length,1.5); const src=c.createBufferSource(); src.buffer=buf; const bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1800; bp.Q.value=.8; const g=c.createGain(); g.gain.value=.35; src.connect(bp); bp.connect(g); g.connect(master); src.start(t); },
       jump(){ tone(420,.12,{to:900,vol:.16,type:"square",lp:2500}); },
-      coin(){ tone(1568,.06,{vol:.16,type:"square"}); tone(2093,.12,{vol:.14,type:"square",delay:.06}); },
+      coin(){ if(uiPlay("coin")) return; tone(1568,.06,{vol:.16,type:"square"}); tone(2093,.12,{vol:.14,type:"square",delay:.06}); },
       meow(p){ meow(p||1); }, join(){ meow(1.05); tone(N.E6,.18,{vol:.15,type:"triangle",delay:.45}); } };
   })();
 
@@ -5653,7 +5664,7 @@ const App = (function(){
       <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁與排行榜名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
       <div class="box set"><h2>贊助小窩</h2><div class="k">贊助完全自願，不贊助也能玩全部核心玩法。贊助回饋有紀念性限定貓（NT$299 銀河披風喵／NT$599 鳳凰喵六款全解鎖任選）、徽章，贊助 NT$99 以上，負責人確認後會手動放上贊助名單。徽章在上面「我的徽章」選擇要使用哪一個。<br><b>請注意：刪除小窩後，贊助回饋會一併重置。</b></div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助喵喵小窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
-      <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bAdminGo">👑 後台</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
+      <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bAdminGo">👑 後台</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div><div class="k" style="font-size:11px;opacity:.6;margin-top:6px">UI 音效：Cute &amp; Cozy UI Audio by Case Portman Audio</div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
         ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}${B && B.creatorUid === m.user_id ? "（創立人）" : ""}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : creatorLeft() ? `創立人${B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能移除成員和刪除小窩，你可以隨時離開小窩。` : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
         <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : !isCreator() ? `<button class="btn sub" id="bLeaveNest">離開小窩</button><div class="k">創立人${B && B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能刪除小窩，你可以隨時離開小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
