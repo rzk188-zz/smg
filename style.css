@@ -8248,13 +8248,5 @@ body.pochiOn #nav button.on{color:#e85a7e}
 /* 房間全螢幕＋平移 */
 .pochiScene{position:absolute;inset:0}
 .pochiRoom:not(.editing):not(.fs){cursor:zoom-in}
-.pochiRoom.fs{position:fixed;inset:0;height:100dvh;max-height:none;min-height:0;border:0;border-radius:0;z-index:9000;touch-action:none;cursor:grab}
-.pochiRoom.fs:active{cursor:grabbing}
-.pochiRoom.fs .pochiScene{inset:auto;left:0;top:0;transform-origin:0 0;will-change:transform}
-.pochiRoom.fs .pochiEditBtn{display:none}
-.pochiFsExit{display:none;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:60;border:3px solid #6b4232;border-radius:999px;background:#fff8ec;color:#5b3a2e;font-weight:800;font-size:15px;padding:8px 16px;cursor:pointer;box-shadow:0 3px 0 #6b4232}
-.pochiRoom.fs .pochiFsExit{display:block}
-.pochiFsHint{display:none;position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:rgba(60,38,28,.72);color:#fff;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;pointer-events:none;white-space:nowrap}
-.pochiRoom.fs .pochiFsHint{display:block}
 
 .pochiOrig{margin-top:14px;text-align:left}
