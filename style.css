@@ -3506,6 +3506,7 @@ body[data-theme="night"] .lbHow{background:var(--paper)}
 .ckT{text-align:center;font-size:17px}.ckT small{display:block;font-size:12px;color:var(--muted)}
 .ckCats{display:flex;justify-content:center;align-items:flex-end;gap:4px;margin:6px 0 2px}.ckC{width:58px;display:block}.ckC svg{width:100%;height:auto;display:block}.ckC.no{filter:grayscale(1) opacity(.45)}
 .ckH{width:20px;margin-bottom:22px}.ckH svg{width:100%;height:auto}
+.ckCats.many{flex-wrap:wrap;gap:2px 6px}.ckM{display:flex;flex-direction:column;align-items:center;width:52px}.ckCats.many .ckC{width:46px}.ckN{font-size:11px;text-align:center;white-space:nowrap}.ckN b{font-weight:400;color:#2f9467}.ckN i{font-style:normal;color:#b9a593}
 .ckLab{display:flex;justify-content:center;gap:28px;font-size:12px}.ckLab b{font-weight:400;color:#2f9467}.ckLab i{font-style:normal;color:#b9a593}
 .ckPaws{display:flex;justify-content:center;gap:6px;margin-top:8px}.ckPaws span{width:30px;height:30px;border:2px dashed #e3cdb9;border-radius:50%;display:grid;place-items:center}
 .ckPaws span.on{border:2px solid #ff8fab;background:#ffeef3}.ckPaws span svg{width:24px;height:auto}.ckPaws span.gift{border-style:solid;border-color:#e8b93a;background:#fff6d6}.ckPaws span.gift svg{width:18px}
@@ -8307,6 +8308,8 @@ body.pochiOn #nav button.on{color:#e85a7e}
 
 /* v1207 新主頁簽到圖改 Pochi 貓（各自貓色；原主頁不變） */
 .pochiOrig .ckC.ckPochi{width:56px;height:56px;flex:0 0 56px}
+.pochiOrig .ckCats.many .ckC.ckPochi{width:46px;height:46px;flex:0 0 46px}
+.pochiOrig .ckCats.many .ckPochi .pochiPaidCat{--pcw:46px;width:46px;height:46px}
 .pochiOrig .ckPochi .pochiPaidCat{--pcw:56px;width:56px;height:56px;display:block;margin:0}
 .pochiOrig .ckPochi .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
 .pochiOrig .ckPochi .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}

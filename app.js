@@ -3922,12 +3922,17 @@ const App = (function(){
     const p = partner(); if(!p) return "";
     const ins = (CK && CK.in) || [], meIn = ins.includes(me.uid) || !CK, taIn = ins.includes(p.user_id);
     const st = (CK && CK.streak) || 0, both = CK && CK.both, inWeek = both ? ((st - 1) % 7) + 1 : st % 7, left = 7 - inWeek;
-    const cat = (c, ok, mine) => pochi
-      ? `<span class="ckC ckPochi ${ok?"":"no"} pcat-${mine ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat${pochiGlassesCls(mine ? me.uid : p.user_id)}" data-anim="${ok?"happy":"sleep"}"></span></span>`
+    const cat = (c, ok, mine, uid) => pochi
+      ? `<span class="ckC ckPochi ${ok?"":"no"} pcat-${mine ? pochiMyColor() : pochiColor(c)}"><span class="pochiPaidCat${pochiGlassesCls(uid || (mine ? me.uid : p.user_id))}" data-anim="${ok?"happy":"sleep"}"></span></span>`
       : `<span class="ckC ${ok?"":"no"}">${sprite(c||"orange", ok?"happy":"sleep")}</span>`;
-    return `<div class="ckT">今日簽到<small>${both ? "今天親密小魚乾 +2 拿到了！" : "兩個人今天都來，親密小魚乾 +2"}</small></div>
-      <div class="ckCats">${cat(me.cat, meIn, true)}<span class="ckH">${icon("heart")}</span>${cat(p.cat, taIn)}</div>
-      <div class="ckLab">${meIn ? `<b>${esc(me.name)} 來了</b>` : `<i>${esc(me.name)} 還沒來</i>`}${taIn ? `<b>${esc(p.name)} 來了</b>` : `<i>${esc(p.name)} 還沒來</i>`}</div>
+    const many = members.length >= 3;   // 3 人以上：全員貓都顯示（自己排第一），每隻下面名字＋來了沒
+    const catsHtml = many
+      ? `<div class="ckCats many">${[{ user_id:me.uid, name:me.name, cat:me.cat, mine:true }].concat(others()).map(m => { const ok = m.mine ? meIn : ins.includes(m.user_id);
+          return `<span class="ckM">${cat(m.cat, ok, m.mine, m.user_id)}<span class="ckN">${ok ? `<b>${esc(m.name)} 來了</b>` : `<i>${esc(m.name)} 還沒來</i>`}</span></span>`; }).join("")}</div>`
+      : `<div class="ckCats">${cat(me.cat, meIn, true)}<span class="ckH">${icon("heart")}</span>${cat(p.cat, taIn)}</div>
+      <div class="ckLab">${meIn ? `<b>${esc(me.name)} 來了</b>` : `<i>${esc(me.name)} 還沒來</i>`}${taIn ? `<b>${esc(p.name)} 來了</b>` : `<i>${esc(p.name)} 還沒來</i>`}</div>`;
+    return `<div class="ckT">今日簽到<small>${both ? "今天親密小魚乾 +2 拿到了！" : many ? "大家今天都來，親密小魚乾 +2" : "兩個人今天都來，親密小魚乾 +2"}</small></div>
+      ${catsHtml}
       <div class="ckPaws">${Array.from({length:7},(_,i)=>`<span class="${i<inWeek?"on":""} ${i===6?"gift":""}">${i===6 ? icon("gift") : i<inWeek ? wingStamp() : ""}</span>`).join("")}</div>
       <div class="ckS">已連續 <b>${st}</b> 天${left === 0 && both ? "・今天拿到 7 天大獎 +5！" : `・再 <b>${left}</b> 天拿大獎 +5`}</div>`;
   }
