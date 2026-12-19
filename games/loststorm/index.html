@@ -194,6 +194,18 @@
         real_footstep_gravel:'footstep_gravel',real_footstep_mud:'footstep_mud',
         real_book_open:'book_open',real_chest_close:'chest_close',real_chest_open:'chest_open',
         real_coin_drop:'coin_drop'};
+      // v1144 修：lsCfg 原本只定義在 window.fetch 函式內，spliceUrls 在外層
+      // 呼叫不到（ReferenceError）→ 簽名永遠失敗、全部退回 CC0，使用者聽到沒變。
+      var lsCfgP0=null;
+      function lsCfg(){
+        if(!lsCfgP0)lsCfgP0=origFetch('/config.js',{cache:'no-store'}).then(function(r){return r.text();})
+          .then(function(t){
+            var u=t.match(/LS_SUPABASE_URL:\s*"([^"]+)"/),k=t.match(/LS_SUPABASE_ANON_KEY:\s*"([^"]+)"/);
+            if(!u||!k)throw new Error('no ls config');
+            return {url:u[1],key:k[1]};
+          });
+        return lsCfgP0;
+      }
       var spliceUrlsP=null;
       function spliceUrls(){
         if(!spliceUrlsP){
@@ -214,7 +226,7 @@
       }
       function spliceBlob(id){
         var key='/__splice_audio__/'+id+'.mp3';
-        var fromCache=('caches' in window)?caches.open('ls-splice-audio-v1')
+        var fromCache=('caches' in window)?caches.open('ls-splice-audio-v2')
           .then(function(c){ return c.match(key); })
           .then(function(r){ return r?r.blob():null; })
           .catch(function(){ return null; }):Promise.resolve(null);
@@ -225,7 +237,7 @@
             return origFetch(u).then(function(r){
               if(!r.ok)throw new Error('splice dl '+r.status); return r.blob(); });
           }).then(function(blob){
-            if('caches' in window)caches.open('ls-splice-audio-v1')
+            if('caches' in window)caches.open('ls-splice-audio-v2')
               .then(function(c){ return c.put(key,new Response(blob.slice(),{headers:{'Content-Type':'audio/mpeg'}})); })
               .catch(function(){});
             return blob;
@@ -264,7 +276,7 @@
       };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1143',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1144',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
         // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
