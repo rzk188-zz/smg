@@ -844,7 +844,7 @@ const App = (function(){
   // ---------- Discord /小窩 卡片頁（card.html）：用遊戲本身的 DOM/CSS 渲染，給機器人截圖 ----------
   // 資料只含卡片公開欄位（成員名字/貓/狀態、等級、模式、翅膀選擇），不連後端、不登入。
   // 舞台走 renderHeader()、稱號牌走 ttlHtml()，跟首頁同一份程式，截圖才會跟遊戲內一模一樣。
-  // 不顯示標題與模式行（負責人要求），只留舞台＋稱號牌。
+  // 不顯示標題與模式行（負責人要求）：有房間資料顯示小窩房間＋稱號牌，沒有才退回上方舞台＋稱號牌。
   function cardRender(data){
     const list = (Array.isArray(data && data.members) ? data.members : []).slice(0, 6);
     const now = Date.now();
@@ -878,7 +878,28 @@ const App = (function(){
     renderHeader();
     const tr = $("ttlRow");
     if(tr) tr.innerHTML = `<span class="ttlBig">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</span>`;
-    return { hearts, level: lvOf(hearts), mode: roomMode };
+    // 房間（pochiroom 共用存檔，後端已清成只含家具/床/牆地，床以成員序號為 key）：
+    // 用主頁同一套 pochiLayout/pochiBeds 渲染，卡片看到的就是小窩房間本身。
+    // 沒傳房間（舊版 discord 函式/機器人）就維持原本上方雙貓舞台，不壞。
+    const cr = $("cardRoom");
+    let roomShown = false;
+    if(cr && data && data.room && typeof data.room === "object"){
+      const beds = {};
+      Object.entries(data.room.beds || {}).forEach(([k, v]) => { if(/^\d+$/.test(k) && v && typeof v === "object") beds["card" + k] = v; });
+      pochiRoomSt = { v: 2, items: (data.room.items && typeof data.room.items === "object") ? data.room.items : {},
+        beds, room: (data.room.room && typeof data.room.room === "object") ? data.room.room : {} };
+      const allBeds = [pochiMyBed()].concat(pochiBeds()), roomCfg = pochiRoomCfg();
+      cr.innerHTML = `<div class="pochiRoom${allBeds.length > 2 ? " many" : ""}" id="pochiRoom">
+        <div class="pochiScene">
+        <div class="pochiRoomBg room1">${roomCfg.wall ? `<div class="pochiWallL pw-${roomCfg.wall}"></div><div class="pochiWallR pw-${roomCfg.wall}"></div>` : ""}${roomCfg.floor ? `<div class="pochiFloor pf-${roomCfg.floor}"></div>` : ""}</div>
+        ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
+        ${allBeds.map(bd => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}" style="left:${bd.x}%;top:${bd.y}%;z-index:${4 + Math.round(bd.y)}"><div class="pochiBedImg bed-${bd.color}"></div>${!bd.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(bd.cat)}"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(bd.uid)}" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(bd.name)}${bd.online ? "" : " 💤"}</span></div>`).join("")}
+        <div class="pochiCatWrap roam main pcat-${pochiColor(me.cat)}" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="idle"></div><span class="pochiName">${esc(me.name)} <i class="pochiOnDot"></i></span></div>
+        </div></div>`;
+      roomShown = true;
+      const top = $("top"); if(top) top.style.display = "none"; // 房間裡已有全員貓，上方雙貓舞台不重複
+    }
+    return { hearts, level: lvOf(hearts), mode: roomMode, room: roomShown };
   }
   // ---------- 家人模式：選「現在一起玩的家人」＋首頁的全家福 ----------
   function setBuddy(uid){

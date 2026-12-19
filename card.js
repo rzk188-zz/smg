@@ -1,5 +1,5 @@
 // Discord /小窩 卡片頁：資料由 URL hash 傳入（#data=<base64url JSON>，不送到伺服器），
-// 用遊戲本身的 App.cardRender 渲染舞台＋稱號牌，Mac 常駐機器人用 Chrome headless 截圖。
+// 用遊戲本身的 App.cardRender 渲染小窩房間＋稱號牌（沒房間資料退回舞台），Mac 常駐機器人用 Chrome headless 截圖。
 // 只含卡片公開欄位（成員名字/貓/狀態/心情、等級、模式、翅膀選擇、打指令者的主題與字體）。
 (function () {
   function parseData() {
@@ -22,14 +22,13 @@
   const info = App.cardRender(data);
   // 截圖範圍：整個寬度，高度到稱號牌下緣＋一點背景（翅膀/光暈溢出都算進去）
   window.__cardBox = function () {
-    const top = document.getElementById("top").getBoundingClientRect();
     const ttl = document.getElementById("ttlRow").getBoundingClientRect();
     let bottom = ttl.bottom;
-    document.querySelectorAll("#ttlRow .ttlW, #ttlRow .twg, #top").forEach((el) => {
+    document.querySelectorAll("#ttlRow .ttlW, #ttlRow .twg, #top, #cardRoom .pochiRoom").forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.bottom > bottom) bottom = r.bottom;
     });
-    return { width: document.documentElement.clientWidth, height: Math.ceil(bottom + 14), top: Math.floor(top.top) };
+    return { width: document.documentElement.clientWidth, height: Math.ceil(bottom + 14), top: 0 };
   };
   window.__cardInfo = info;
   window.__cardReady = (async () => {

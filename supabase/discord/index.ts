@@ -244,7 +244,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     supabase.from("members").select("name,cat,user_id,updated_at")
       .eq("couple_id", meRow.couple_id).order("created_at", { ascending: true }),
     supabase.from("game_state").select("game,state")
-      .eq("couple_id", meRow.couple_id).in("game", ["moqi", "room", "mood"]),
+      .eq("couple_id", meRow.couple_id).in("game", ["moqi", "room", "mood", "pochiroom"]),
   ]);
   if (membersR.error || statesR.error) return json({ error: "card_failed" }, 500);
   const rows = statesR.data || [];
@@ -280,6 +280,39 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     }
     return Object.keys(out).length ? out : null;
   };
+  // 房間（pochiroom）：只回渲染需要的家具/床/牆地，床的 key 從 user_id 換成成員序號（不回 user_id）
+  const pochi = rows.find((r) => r.game === "pochiroom")?.state;
+  const num = (v: unknown, lo: number, hi: number): number | null => {
+    const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null;
+  };
+  const roomState = (() => {
+    if (!pochi || typeof pochi !== "object" || pochi.v < 2) return null;
+    const items: Record<string, unknown> = {};
+    for (const [id, raw] of Object.entries(pochi.items || {})) {
+      if (!/^[a-z0-9-]{1,30}$/.test(id) || !raw || typeof raw !== "object") continue;
+      const it = raw as Record<string, unknown>, out: Record<string, unknown> = {};
+      const x = num(it.x, -20, 120), y = num(it.y, -20, 120), sc = num(it.scale, 1, 2.5);
+      if (x !== null) out.x = x; if (y !== null) out.y = y; if (sc !== null) out.scale = sc;
+      if (it.on === 0) out.on = 0; if (it.flip) out.flip = 1;
+      if (typeof it.color === "string" && /^[a-z0-9-]{1,30}$/.test(it.color)) out.color = it.color;
+      items[id] = out;
+    }
+    const beds: Record<string, unknown> = {};
+    (membersR.data || []).forEach((m, i) => {
+      const raw = pochi.beds?.[m.user_id];
+      if (!raw || typeof raw !== "object") return;
+      const out: Record<string, unknown> = {};
+      const x = num(raw.x, -20, 120), y = num(raw.y, -20, 120);
+      if (x !== null) out.x = x; if (y !== null) out.y = y;
+      if (typeof raw.color === "string" && /^[a-z]{1,12}$/.test(raw.color)) out.color = raw.color;
+      beds[String(i)] = out;
+    });
+    const cfg = (pochi.room && typeof pochi.room === "object") ? pochi.room : {};
+    return { v: 2, items, beds, room: {
+      wall: typeof cfg.wall === "string" && /^[A-X]$/.test(cfg.wall) ? cfg.wall : null,
+      floor: typeof cfg.floor === "string" && /^[A-X]$/.test(cfg.floor) ? cfg.floor : null,
+    } };
+  })();
   const now = Date.now();
   const moodFor = (uid: string): string | null => {
     const m = moodMap[uid] as { m?: unknown; at?: unknown } | null;
@@ -297,6 +330,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     wing: room?.state?.wing === "devil" ? "devil" : "angel",
     wc: typeof room?.state?.wc === "string" ? room.state.wc : "gold",
     dc: typeof room?.state?.dc === "string" ? room.state.dc : "red",
+    room: roomState,
     members: (membersR.data || []).map((m) => ({
       name: m.name || "", cat: m.cat || "orange",
       me: m.user_id === link.user_id,

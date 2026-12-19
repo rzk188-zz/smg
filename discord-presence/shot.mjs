@@ -1,5 +1,5 @@
 // 喵喵小窩 /小窩 卡片截圖：用 Chrome headless 開網站的 card.html，
-// 頁面直接用遊戲本身的 DOM/CSS/JS（app.js renderHeader/ttlHtml、style.css、Cubic11）渲染，
+// 頁面直接用遊戲本身的 DOM/CSS/JS（app.js 房間渲染/ttlHtml、style.css、Cubic11）渲染小窩房間，
 // 截圖跟遊戲內像素級一致（SVG 重畫永遠有差異，這是根本解法）。
 // 多幀截圖合成 animated WebP（Discord 附件會播；APNG 在 Discord 只顯示第一幀，留作備援）。
 // Chrome 截圖直接產單幀 WebP（CDP format:"webp"），card.mjs 純 JS 封裝成動畫；同時截 PNG 備援 APNG。
@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeApngFromPngs, encodeAnimatedWebpFromWebps, pngSize } from "./card.mjs";
 
-export const SHOT_VERSION = "card v2026-12-13-shot25fps-seek-theme-font-hat-outfit";
+export const SHOT_VERSION = "card v2026-12-20-room";
 const CARD_PAGE = process.env.MEOW_CARD_PAGE || "https://meow.haowan.pro/card.html";
 
 const CHROME_CANDIDATES = [
@@ -106,7 +106,7 @@ export async function renderCardShot(card, { frames = 90, duration = 3.6, width 
   if (!chromePath) throw new Error("找不到 Chrome/Chromium/Edge，請安裝 Google Chrome（或設 MEOW_CHROME 路徑）");
   const payload = Buffer.from(JSON.stringify({
     mode: card.mode, level: card.level, hearts: card.hearts,
-    wing: card.wing, wc: card.wc, dc: card.dc, theme: card.theme, font: card.font,
+    wing: card.wing, wc: card.wc, dc: card.dc, theme: card.theme, font: card.font, room: card.room || null,
     members: (card.members || []).slice(0, 6).map((m) => ({
       name: m.name, cat: m.cat, me: !!m.me,
       status: m.status ? { key: m.status.key } : null, mood: m.mood || null, hat: typeof m.hat === "string" ? m.hat : null, outfit: m.outfit && typeof m.outfit === "object" ? m.outfit : null,
