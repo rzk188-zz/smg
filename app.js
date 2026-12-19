@@ -1477,19 +1477,27 @@ const App = (function(){
     }
     return null;
   }
-  let homeMeowAudio = null;
-  function homeCatMeow(){ // 主頁點貓叫聲（原捏捏喵的 sounds/meow.mp3，捏捏喵已刪除、叫聲留在主頁）
+  const homeCatAudio = {};
+  function homeCatSound(file, vol){ // 主頁點貓叫聲：在線貓 meow.mp3（原捏捏喵）、離線睡床貓 purr.mp3（試聽 J 呼嚕短音）
     try{
-      if(!homeMeowAudio){ homeMeowAudio = new Audio("sounds/meow.mp3?v=1"); homeMeowAudio.preload = "auto"; }
-      const a = homeMeowAudio.cloneNode(); a.volume = .45; a.playbackRate = .92 + Math.random() * .2;
+      if(!homeCatAudio[file]){ homeCatAudio[file] = new Audio(file); homeCatAudio[file].preload = "auto"; }
+      const a = homeCatAudio[file].cloneNode(); a.volume = vol; a.playbackRate = .94 + Math.random() * .14;
       a.play().catch(()=>{});
     }catch(e){}
+  }
+  function homeCatMeow(){ homeCatSound("sounds/meow.mp3?v=1", .45); }
+  let homePurrSrc = null;
+  function homeCatPurr(){ // 呼嚕音檔以 b64.txt 存放（同 UI 音效，推送工具不吃二進位）
+    const play = src => { try{ const a = new Audio(src); a.volume = .6; a.playbackRate = .94 + Math.random() * .14; a.play().catch(()=>{}); }catch(e){} };
+    if(homePurrSrc){ play(homePurrSrc); return; }
+    fetch("sounds/purr.b64.txt?v=1").then(r => r.text()).then(t => { homePurrSrc = "data:audio/mpeg;base64," + t.trim(); play(homePurrSrc); }).catch(()=>{});
   }
   function pochiStartRoam(v){
     pochiStopRoam();
     const room = v.querySelector("#pochiRoom"); if(!room) return;
     const cats = [...room.querySelectorAll("[data-roam]")];
     const lvWrap = v.querySelector(".pochiLvCatWrap"); if(lvWrap){ lvWrap.style.cursor = "pointer"; lvWrap.style.pointerEvents = "auto"; lvWrap.addEventListener("click", homeCatMeow); } // 主頁點左上大貓也喵
+    room.querySelectorAll("[data-offcat]").forEach(el => el.addEventListener("click", () => { if(!pochiEditing) homeCatPurr(); })); // 點離線睡床貓：J 呼嚕短音（布置模式拖床不叫）
     if(!cats.length) return;
     const alive = () => route === "pochi" && document.body.contains(room);
     const later = (fn, ms) => { const t = setTimeout(() => { if(alive()) fn(); }, ms); pochiRoamTimers.push(t); };
@@ -1622,7 +1630,7 @@ const App = (function(){
         <div class="pochiScene" id="pochiScene" style="transform:translate(${pochiZoom.x}px,${pochiZoom.y}px) scale(${pochiZoom.s})">
         <div class="pochiRoomBg room1">${roomCfg.wall ? `<div class="pochiWallL pw-${roomCfg.wall}"></div><div class="pochiWallR pw-${roomCfg.wall}"></div>` : ""}${roomCfg.floor ? `<div class="pochiFloor pf-${roomCfg.floor}"></div>` : ""}</div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
-        ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(b.uid)}" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
+        ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}" data-offcat="1" title="點一下聽呼嚕"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(b.uid)}" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || (pochiCatPos[b.uid] = { x:30 + Math.random() * 40, y:62 + Math.random() * 20 });
           return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat${pochiGlassesCls(b.uid)}" data-anim="idle"></div><span class="pochiName">${esc(b.name)} <i class="pochiOnDot"></i></span></div>`; }).join("")}
         <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)} <i class="pochiOnDot"></i></span></div>

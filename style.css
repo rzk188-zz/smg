@@ -8532,3 +8532,16 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .lrCats .pochiPaidCat[data-anim="box"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS 1.8s steps(12) infinite}
 .lrCats .pochiPaidCat[data-anim="run"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS .6s steps(6) infinite}
 .lrCats .pochiPaidCat[data-anim="jump"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS .85s steps(12) infinite}
+
+/* 深色主題字色（v1244）：.pochi 原本寫死棕字，繼承到房間下方原主頁卡片，深底看不清（地圖卡/今日簽到）；改跟主題字色，名字牌淺底保留棕字 */
+.pochi{color:var(--ink)}
+.pochiName{color:#5b3a2e}
+body[data-theme="night"].pochiOn #nav{background:var(--paper);border-top-color:var(--line)}
+body.xmas[data-theme="night"].pochiOn #nav{background:#151a33}
+body[data-theme="night"].pochiOn #nav button{color:var(--ink)}
+body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
+.pochiRoom:not(.editing) .pochiCatWrap.sleep{cursor:pointer}
+
+/* v1244 牆壁照 3D 空間：左右牆改等距斜切平面（房間 2:3，牆頂斜率 tan=0.54），水平線/磚縫/圖案跟著牆面斜、垂直線保持垂直；原本平面圖案裁進平行四邊形，格紋/磚牆/棋盤等看起來是平的 */
+.pochiWallL{inset:auto;left:0;top:26.1%;width:50%;height:30.7%;clip-path:none;transform-origin:0 0;transform:skewY(-28.37deg)}
+.pochiWallR{inset:auto;left:50%;top:8.1%;width:50%;height:30.7%;clip-path:none;transform-origin:0 0;transform:skewY(28.37deg)}
