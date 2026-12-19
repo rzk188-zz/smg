@@ -1141,7 +1141,7 @@ const App = (function(){
     show(hPage, 0);
   }
 
-  // ---------- Pochi 風試用主頁（不取代原主頁，入口在主頁標題下） ----------
+  // ---------- Pochi 風主頁（已取代舊主頁） ----------
   function pochiCat(catId, sleep){
     const pal = (window.Pix && Pix.palOf(catId)) || {O:'#5a3b2e',Y:'#f2b06a',S:'#d98546',P:'#f2a1ae',E:'#2b1d18',W:'#fff1df',B:'#f59aa6',N:'#e8798a'};
     const eye = sleep
@@ -1652,7 +1652,7 @@ const App = (function(){
   function viewHome(v, force, section){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
-    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div><button class="pochiEntry" id="pochiEntry">🐾 試用新主頁 <b>Pochi 風</b> ▶</button>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
@@ -1686,7 +1686,7 @@ const App = (function(){
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
-    ptEntryBind(); homePagesBind(v, section); bindMiss(); { const pe2 = $("pochiEntry"); if(pe2) pe2.addEventListener("click", () => { SFX.tap(); go("pochi"); }); }
+    ptEntryBind(); homePagesBind(v, section); bindMiss();
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
     const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
@@ -6710,6 +6710,7 @@ const App = (function(){
     ptLeaveView();
     if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; document.body.classList.remove("kbd"); const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
     route = r.startsWith("game-") ? "game" : r;
+    if((route === "nest" || (route === "home" && !isAdmin)) ) route = "pochi"; // 新主頁直接取代舊主頁（管理員 home 仍後台）
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
     setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
@@ -6717,13 +6718,13 @@ const App = (function(){
     document.body.classList.toggle("ingame", route==="game");
     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || ((route==="home"||route==="pochi")&&!isAdmin&&b.dataset.go==="nest")));
     const v=$("view");
-    if(route==="chat" && isSolo()){ route = "home"; viewHome(v); }
+    if(route==="chat" && isSolo()){ route = "pochi"; viewPochi(v); }
     else if(route==="chat") viewChat(v);
     else if(route==="settings") viewSettings(v);
     else if(route==="party") viewParty(v);
     else if(route==="watch"){ const fb = $("famBan"); if(fb) fb.remove(); viewWatch(v); }
     else if(route==="xmas") viewXmas(v);
-    else if(route==="album"){ if(NO_MEDIA) viewHome(v); else viewAlbum(v); }
+    else if(route==="album"){ if(NO_MEDIA){ route="pochi"; viewPochi(v); } else viewAlbum(v); }
     else if(route==="locmap") viewLocMap(v);
     else if(route==="game"){
       const g = games.find(x=>x.id===r.slice(5));
