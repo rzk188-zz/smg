@@ -844,22 +844,60 @@
       // J 黃金龍翼（Mint，CC0，見 CREDITS.md）。翼面分離模型懶載入，
       // 掛角色背部骨骼左右拍動，外觀介面切換/卸下，其他玩家看得到，
       // 大廳/天梯面板同步，不改數值。未選款（C/E/F/G/K/L 高品質批）不加入。
+      // 翅膀動畫重做（2026-12-19 使用者批准上線，__lsWingAnim 預設開）：
+      // 翼面無骨骼，改 vertex shader 依距翅根權重 w 做延遲彎曲——
+      // 翅根先動、翼尖相位落後 lag*w 且幅度 w^2 放大，羽毛翼 lag/tip
+      // 大（柔軟波浪）、蝠翼/龍翼小（翼膜較硬、靠後掠 sweep）。
+      // span/rootX 為模型座標翼尖/翅根 |x|（逐款量 GLB bbox）。
       var WING_DEFS={
         wingG:{name:'G 石像鬼翼',src:'./wing-g.js?v=1007',global:'__lsWingGModel',
-          scale:0.55,y:-0.90,z:0.10,flap:0.20,vertexColors:true,tint:'#7d8798',emissive:'#141a26'},
+          scale:0.55,y:-0.90,z:0.10,flap:0.20,vertexColors:true,tint:'#7d8798',emissive:'#141a26',
+          span:1.37,rootX:0.10,lag:0.45,tip:0.55},
         wing2A:{name:'A 聖白羽翼',src:'./wing-2a.js?v=1016',global:'__lsWing2AModel',
-          scale:0.84,y:0.04,z:-0.04,flap:0.14,emissive:'#383838'},
+          scale:0.84,y:0.04,z:-0.04,flap:0.14,emissive:'#383838',
+          span:0.98,rootX:0.03,lag:1.15,tip:1.00},
         wing2B:{name:'B 墮天使黑翼',src:'./wing-2b.js?v=1016',global:'__lsWing2BModel',
-          scale:1.00,y:0.14,z:-0.03,flap:0.20,emissive:'#3a3a44'},
+          scale:1.00,y:0.14,z:-0.03,flap:0.20,emissive:'#3a3a44',
+          span:0.83,rootX:0.03,lag:1.05,tip:0.95},
         wing2D:{name:'D 赤魔蝠翼',src:'./wing-2d.js?v=1016',global:'__lsWing2DModel',
-          scale:1.16,y:0.14,z:-0.03,flap:0.20,emissive:'#383030'},
+          scale:1.16,y:0.14,z:-0.03,flap:0.20,emissive:'#383030',
+          span:0.73,rootX:0.03,lag:0.55,tip:0.65},
         wing2H:{name:'H 紅龍翼',src:'./wing-2h.js?v=1016',global:'__lsWing2HModel',
-          scale:1.22,y:0.14,z:-0.03,flap:0.20,emissive:'#383030'},
+          scale:1.22,y:0.14,z:-0.03,flap:0.20,emissive:'#383030',
+          span:0.69,rootX:0.03,lag:0.50,tip:0.60},
         wing2I:{name:'I 冰龍翼',src:'./wing-2i.js?v=1016',global:'__lsWing2IModel',
-          scale:1.08,y:0.14,z:-0.03,flap:0.20,emissive:'#303a40'},
+          scale:1.08,y:0.14,z:-0.03,flap:0.20,emissive:'#303a40',
+          span:0.76,rootX:0.03,lag:0.55,tip:0.65},
         wing2J:{name:'J 黃金龍翼',src:'./wing-2j.js?v=1016',global:'__lsWing2JModel',
-          scale:1.18,y:0.02,z:-0.03,flap:0.14,emissive:'#38342c'}
+          scale:1.18,y:0.02,z:-0.03,flap:0.14,emissive:'#38342c',
+          span:0.67,rootX:0.03,lag:0.90,tip:0.90}
       };
+      window.__lsWingAnim=true; // 2026-12-19 使用者批准上線：翼尖延遲動畫預設開
+      function wingAnimMaterial(mat,def,u){
+        var m=mat.clone();
+        m.onBeforeCompile=function(shader){
+          shader.uniforms.uWingPhase=u.phase;
+          shader.uniforms.uWingTipAmp=u.tipAmp;
+          shader.uniforms.uWingSweep=u.sweep;
+          shader.vertexShader=('uniform float uWingPhase;\n'+
+            'uniform float uWingTipAmp;\nuniform float uWingSweep;\n')+
+            shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\n'+
+            '{ float sgn=position.x<0.0?-1.0:1.0;\n'+
+            '  float w=clamp((abs(position.x)-'+def.rootX.toFixed(3)+')/'+
+              Math.max(0.05,def.span-def.rootX).toFixed(3)+',0.0,1.0);\n'+
+            '  float bend=uWingTipAmp*w*w*sin(uWingPhase-'+
+              def.lag.toFixed(2)+'*w);\n'+
+            '  float ang=-sgn*bend; float ca=cos(ang); float sa=sin(ang);\n'+
+            '  float dx=transformed.x-sgn*'+def.rootX.toFixed(3)+';\n'+
+            '  transformed.x=sgn*'+def.rootX.toFixed(3)+'+dx*ca-transformed.y*sa;\n'+
+            '  transformed.y=dx*sa+transformed.y*ca;\n'+
+            '  transformed.z-=uWingSweep*w*w*(0.6+0.4*sin(uWingPhase-'+
+              def.lag.toFixed(2)+'*w-0.6)); }');
+        };
+        m.customProgramCacheKey=function(){ return 'ls-wing-anim'; };
+        return m;
+      }
       function wingValid(w){ return !!(w&&WING_DEFS[w]); }
       window.__lsWing=null; // 不預設裝翅膀（2026-12-19 使用者要求），選過照存檔
       try{ var savedWing=localStorage.getItem('meow-ls-wing-id');
@@ -961,6 +999,17 @@
             g.userData.left=m.children[0]||null;
             g.userData.right=m.children[1]||null;
             g.userData.model=m;
+            if(window.__lsWingAnim){
+              // 每實例一份 uniforms（自己/遠端/大廳/天梯 phase 各自跑），
+              // 材質 clone 後注入翼尖延遲彎曲 shader；關閉開關時
+              // tipAmp/sweep 歸零回現行整片拍動。
+              var u={phase:{value:0},tipAmp:{value:0},sweep:{value:0}};
+              g.userData.wingU=u;
+              m.traverse(function(o){
+                if(o.isMesh&&o.material&&o.material.clone)
+                  o.material=wingAnimMaterial(o.material,def,u);
+              });
+            }
           }
           g.visible=rig.root.visible&&(!rig.model||rig.model.visible);
           // 翅膀固定背部（2026-12-18）：holder 每幀貼胸骨世界座標（換算回
@@ -976,9 +1025,73 @@
             if(isFinite(lp.x)&&isFinite(lp.y)&&isFinite(lp.z))
               g.position.set(lp.x,lp.y+0.02,lp.z-0.18);
           }
-          var flap=Math.sin(performance.now()/1000*3.4)*(def.flap||0.20);
-          if(g.userData.left)g.userData.left.rotation.z=flap;
-          if(g.userData.right)g.userData.right.rotation.z=-flap;
+          if(!window.__lsWingAnim){
+            // 現行左右拍動：翼尖上下扇，兩翼對稱（預覽未批准前不變）
+            if(g.userData.wingU){ g.userData.wingU.tipAmp.value=0;
+              g.userData.wingU.sweep.value=0; }
+            if(g.userData.model)g.userData.model.rotation.x=0;
+            var flap=Math.sin(performance.now()/1000*3.4)*(def.flap||0.20);
+            if(g.userData.left)g.userData.left.rotation.z=flap;
+            if(g.userData.right)g.userData.right.rotation.z=-flap;
+          }else{
+            // 重做動畫狀態機：idle 呼吸收放（週期 3.6s、翅根 ±4°、
+            // 翼尖 ±7°）／move 展開快拍（週期 0.9s、翅根 ±16°、
+            // 翼尖 ±22°）／cast 放技能瞬間張開（0.25s 展開至翅根
+            // 上抬 17°、約 1s 收回）；騎乘時幅度減半＋收攏後掠，
+            // 不穿坐騎/身體。狀態欄位與 mountSync 同源（motion/busy），
+            // 大廳/天梯合成 state 無欄位→idle。
+            var now=performance.now()/1000;
+            var an=g.userData.anim;
+            if(!an)an=g.userData.anim={phase:Math.random()*6.28,last:now,
+              move:0,castT:9,wasBusy:false};
+            var dt=Math.min(0.05,Math.max(0,now-an.last)); an.last=now;
+            var busy=!!(state&&state.busy);
+            if(busy&&!an.wasBusy)an.castT=0;
+            an.wasBusy=busy; an.castT+=dt;
+            var mv=(state&&state.motion==='stride')?1:0;
+            an.move+=(mv-an.move)*Math.min(1,dt*4);
+            var freq=1.75+(7.0-1.75)*an.move;
+            an.phase+=freq*dt;
+            var castE=an.castT<1.0?
+              Math.pow(Math.sin(Math.min(1,an.castT)*Math.PI),0.7):0;
+            var base=0.10+(-0.04-0.10)*an.move-0.34*castE;
+            var rootAmp=0.07+(0.28-0.07)*an.move;
+            var tipAmp=(0.12+(0.38-0.12)*an.move)*(def.tip||0.8);
+            var sweep=0.04+(0.10-0.04)*an.move+0.10*castE;
+            if(rig.__lsMounted){ rootAmp*=0.45; tipAmp*=0.45;
+              base+=0.14; sweep+=0.10; }
+            var root=base+Math.sin(an.phase)*rootAmp*(1-0.6*castE);
+            if(g.userData.left)g.userData.left.rotation.z=root;
+            if(g.userData.right)g.userData.right.rotation.z=-root;
+            if(g.userData.model)
+              g.userData.model.rotation.x=0.05+0.10*an.move+0.12*castE+
+                (rig.__lsMounted?0.10:0);
+            if(!g.userData.wingU&&g.userData.model){
+              var u3={phase:{value:0},tipAmp:{value:0},sweep:{value:0}};
+              g.userData.wingU=u3;
+              g.userData.model.traverse(function(o){
+                if(o.isMesh&&o.material&&o.material.clone)
+                  o.material=wingAnimMaterial(o.material,def,u3);
+              });
+            }
+            var u2=g.userData.wingU;
+            if(u2){ u2.phase.value=an.phase; u2.tipAmp.value=tipAmp;
+              u2.sweep.value=sweep; }
+          }
+        }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
+      }
+      window.__lsWingSync=wingSync;
+      // 天梯玩家資料面板外觀（2026-12-18）：turntable rig 不是世界/大廳
+      // 角色，以前 skin/wing 同步不到，面板永遠原本武器、沒翅膀。bundle
+      // patch 在 turntable 建 rig 後呼叫這裡，依 profile 的 skin/wing 套用；
+      // rAF 迴圈續跑讓模型懶載入完成後補上、特效會動。
+      window.__lsProfileApply=function(rig,look){
+        try{
+          rig.__lsForcedSkin=(look&&SKIN_NAMES[look.skin])?look.skin:null;
+          rig.__lsForcedWing=(look&&wingValid(look.wing))?look.wing:null;
+          window.__lsProfileRig=rig;
+          var st={deadTime:0,pos:{x:0,z:0}};
+          skinSync(rig,st,0.016); wingSync(rig,st);
         }catch(e){}
       };
       // 大廳外觀修復（2026-12-18）：大廳角色不跑世界 view.sync，
