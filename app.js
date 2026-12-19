@@ -1433,7 +1433,6 @@ const App = (function(){
     const p = partner();
     const hearts = (stateCache.moqi && stateCache.moqi.state && stateCache.moqi.state.hearts) || 0;
     const L = lvInfo(hearts), frac = L.next > L.cur ? Math.max(0, Math.min(1, (hearts - L.cur) / (L.next - L.cur))) : 1;
-    const coins = Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
     const myName = me.name || "我", pName = p ? (p.name || "ta") : "";
     const PCOLORS = [["brown","棕"],["black","黑"],["grey","灰"],["greywhite","灰白"],["orange","橘"],["white","白"]];
     const savedColor = store.get("pochi_color");
@@ -1444,7 +1443,6 @@ const App = (function(){
         <div class="pochiLvCatWrap pcat-${myColor}" aria-hidden="true"><div class="pochiPaidCat pochiLvCat" id="pochiLvCat" data-anim="idle"></div></div>
         <div class="pochiLv"><button class="pochiWing" id="pochiWing" title="點一下放大看" aria-label="等級稱號">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</button>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
-        <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
       <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}${pochiFs ? " fs" : ""}" id="pochiRoom" title="${pochiFs ? "拖曳平移看房間" : "點一下全螢幕"}">
         <div class="pochiScene" id="pochiScene"${pochiFs && pochiPan ? ` style="transform:translate(${pochiPan.x}px,${pochiPan.y}px)"` : ""}>
@@ -1487,7 +1485,6 @@ const App = (function(){
     on("pochiChat", () => go("chat"));
     on("pochiPet", () => go("game-pet"));
     on("pochiBack", () => go("nest"));
-    on("pochiCoinGo", () => go("games"));
     on("pochiWing", () => { SFX.tap(); ttlZoom(); }); // 翅膀跟原主頁一樣點開等級/稱號介面
     pochiStartRoam(v);
     v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
