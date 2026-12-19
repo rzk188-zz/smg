@@ -653,16 +653,32 @@
     // 喵喵暗黑錄 Google 註冊／登入：用遊戲帳號 client（gsb）走 OAuth，
     // 存檔/天梯綁這個 Google 帳號，跟小窩登入分開。回跳帶 ?lsgoogle=1，
     // 開機時憑證分流進 ls_auth_pending，不會污染小窩登入。
+    // Google 是否開啟：只有 settings 明確回 google:false 才算沒開。
+    // 預檢 fetch 失敗／逾時／非 200（搬東京後新專案傳播中、網路抖動都可能）
+    // 回 null＝未知，照樣走 OAuth 讓 Supabase 本身判定，不要誤報「還沒開啟」
+    // 把已設定好的玩家擋在門外（2026-12-19 東京搬移實機誤判）。
+    const googleEnabled = async (url, key) => {
+      for (let i = 0; i < 2; i++) {
+        try { const ac = new AbortController();
+          const tm = setTimeout(() => ac.abort(), 5000);
+          const r = await fetch(url + "/auth/v1/settings",
+            { headers: { apikey: key }, cache: "no-store", signal: ac.signal });
+          clearTimeout(tm);
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (j && j.external && typeof j.external.google === "boolean")
+            return j.external.google;
+        } catch (e) {}
+      }
+      return null;
+    };
     B.lsGoogleEnabled = async () => {
       if (!lsSeparate) return false;
-      try { const r = await fetch(cfg.LS_SUPABASE_URL + "/auth/v1/settings",
-          { headers: { apikey: cfg.LS_SUPABASE_ANON_KEY }, cache: "no-store" });
-        const j = await r.json(); return !!(j && j.external && j.external.google);
-      } catch (e) { return false; }
+      return googleEnabled(cfg.LS_SUPABASE_URL, cfg.LS_SUPABASE_ANON_KEY);
     };
     B.lsGoogleLogin = async () => {
       if (!lsSeparate) throw new Error("ls_not_separate");
-      if (!(await B.lsGoogleEnabled())) throw new Error("google_not_enabled");
+      if ((await B.lsGoogleEnabled()) === false) throw new Error("google_not_enabled");
       const { error } = await gsb.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname + "?lsgoogle=1" } });
       if (error) throw error;
@@ -702,21 +718,17 @@
     // 設定裡綁定用 linkIdentity 把 Google 掛到現在這個帳號上，uid 不變、資料全保留
     // （Supabase 後台要開 Google provider＋Allow manual linking，沒開時先擋下給友善訊息，
     //  不要把玩家丟去 Supabase 的錯誤頁）。
-    B.nestGoogleEnabled = async () => {
-      try { const r = await fetch((cfg.API_URL || cfg.SUPABASE_URL) + "/auth/v1/settings",
-          { headers: { apikey: cfg.SUPABASE_ANON_KEY }, cache: "no-store" });
-        const j = await r.json(); return !!(j && j.external && j.external.google);
-      } catch (e) { return false; }
-    };
+    B.nestGoogleEnabled = async () =>
+      googleEnabled(cfg.API_URL || cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
     B.nestGoogleLogin = async () => {
-      if (!(await B.nestGoogleEnabled())) throw new Error("google_not_enabled");
+      if ((await B.nestGoogleEnabled()) === false) throw new Error("google_not_enabled");
       LS.set("nest_google_login", "1");
       const { error } = await sb.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname } });
       if (error) { LS.set("nest_google_login", ""); throw error; }
     };
     B.nestBindGoogle = async () => {
-      if (!(await B.nestGoogleEnabled())) throw new Error("google_not_enabled");
+      if ((await B.nestGoogleEnabled()) === false) throw new Error("google_not_enabled");
       LS.set("nest_google_bind", "1");
       const { error } = await sb.auth.linkIdentity({ provider: "google",
         options: { redirectTo: location.origin + location.pathname } });
