@@ -438,6 +438,40 @@ async function dungeonRow(uid: string) {
   return { m, row };
 }
 
+// 配對檢舉真實身分（負責人專用）：party_reports 記的是真實 user_id，
+// 這裡用 service_role 查回暱稱／小窩代碼。檢舉回報本身只寫匿名喵友編號，
+// 檢舉的人看不到；只有帶 ADMIN_KEY 的後台讀得到這份對照。
+async function partyReports() {
+  const { data: reps, error } = await supabase.from("party_reports")
+    .select("reporter, target, reason, game, note, at").order("at", { ascending: false }).limit(1000);
+  if (error) return { error: /party_reports|schema cache/i.test(error.message || "") ? "party_reports_missing" : error.message };
+  const { data: bans } = await supabase.from("party_bans").select("user_id");
+  const banned = new Set((bans || []).map((b: any) => b.user_id));
+  const uids = [...new Set((reps || []).flatMap((r: any) => [r.target, r.reporter]))];
+  const { data: ms } = uids.length
+    ? await supabase.from("members").select("user_id, couple_id, name, cat").in("user_id", uids) : { data: [] };
+  const { data: cs } = (ms || []).length
+    ? await supabase.from("couples").select("id, code").in("id", [...new Set((ms || []).map((m: any) => m.couple_id))]) : { data: [] };
+  const codeOf = new Map((cs || []).map((c: any) => [c.id, c.code]));
+  const who = new Map((ms || []).map((m: any) => [m.user_id, { name: m.name, cat: m.cat, code: codeOf.get(m.couple_id) || null }]));
+  const byTarget = new Map<string, any>();
+  for (const r of reps || []) {
+    let t = byTarget.get(r.target);
+    if (!t) {
+      const w: any = who.get(r.target) || {};
+      t = { uid: r.target, name: w.name || null, cat: w.cat || null, code: w.code || null,
+        n: 0, who: new Set(), last: r.at, banned: banned.has(r.target), recent: [] };
+      byTarget.set(r.target, t);
+    }
+    t.n++; t.who.add(r.reporter);
+    if (t.recent.length < 5) t.recent.push({ reason: r.reason, game: r.game, note: r.note || null, at: r.at,
+      reporterName: (who.get(r.reporter) as any)?.name || null });
+  }
+  const list = [...byTarget.values()].map((t) => ({ ...t, who: t.who.size }))
+    .sort((x, y) => (y.banned - x.banned) || (y.n - x.n) || (+new Date(y.last) - +new Date(x.last)));
+  return { list, reps: reps || [], who };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -449,11 +483,56 @@ Deno.serve(async (req) => {
 
     if (a === "stats") return json(await stats());
     if (a === "users") return json(await users());
+    if (a === "party_reports") {
+      const pr: any = await partyReports();
+      if (pr.error) return json({ error: pr.error }, 400);
+      return json(pr.list);
+    }
+    if (a === "party_ban") {
+      const uid = String(body.uid || "");
+      if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ error: "bad_uid" }, 400);
+      if (body.on) {
+        const { error } = await supabase.from("party_bans").upsert({ user_id: uid });
+        if (error) return json({ error: error.message }, 400);
+        // 正在隨機配對房間裡的話直接請離（跟 app 內 admin_party_ban 一樣）
+        const { data: pm } = await supabase.from("party_members").select("room_id").eq("user_id", uid);
+        for (const m of pm || []) {
+          const { data: room } = await supabase.from("party_rooms").select("id, pub").eq("id", m.room_id).maybeSingle();
+          if (room?.pub) {
+            await supabase.from("party_members").delete().eq("room_id", room.id).eq("user_id", uid);
+            const { count } = await supabase.from("party_members").select("user_id", { count: "exact", head: true }).eq("room_id", room.id);
+            if (!count) await supabase.from("party_rooms").delete().eq("id", room.id);
+          }
+        }
+      } else {
+        const { error } = await supabase.from("party_bans").delete().eq("user_id", uid);
+        if (error) return json({ error: error.message }, 400);
+      }
+      return json({ ok: true });
+    }
     if (a === "feedback") {
       const { data } = await supabase.from("feedback")
-        .select("id, name, code, body, done, reply, replied_at, thread, last_at, created_at, couple_id")
+        .select("id, user_id, name, code, body, done, reply, replied_at, thread, last_at, created_at, couple_id")
         .order("last_at", { ascending: false }).limit(200);
-      return json((data || []).map((f) => ({ ...f, alive: !!f.couple_id })));
+      const rows = (data || []).map((f: any) => ({ ...f, alive: !!f.couple_id }));
+      // 配對檢舉回報只寫匿名編號：用檢舉人＋時間對回 party_reports，
+      // 把被檢舉人的真實暱稱／小窩代碼附上（只有後台看得到）
+      if (rows.some((f: any) => String(f.body || "").startsWith("【配對檢舉】"))) {
+        const pr: any = await partyReports();
+        if (!pr.error) {
+          const byUid = new Map(pr.list.map((t: any) => [t.uid, t]));
+          for (const f of rows) {
+            if (!String(f.body || "").startsWith("【配對檢舉】") || !f.user_id) continue;
+            const ft = +new Date(f.created_at);
+            const hit = (pr.reps as any[])
+              .filter((r) => r.reporter === f.user_id && Math.abs(+new Date(r.at) - ft) < 10 * 60e3)
+              .sort((x, y) => Math.abs(+new Date(x.at) - ft) - Math.abs(+new Date(y.at) - ft))[0];
+            const t: any = hit && byUid.get(hit.target);
+            if (t) f.reportTarget = { uid: t.uid, name: t.name, code: t.code, cat: t.cat, n: t.n, banned: t.banned };
+          }
+        }
+      }
+      return json(rows);
     }
     if (a === "reply") {
       const text = String(body.body || "").trim().slice(0, 500);

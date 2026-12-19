@@ -792,17 +792,38 @@ async function loadFb() {
   const el = $("v-fb"); el.innerHTML = '<div class="box">讀取中…</div>';
   try {
     const list = await api("feedback");
-    el.innerHTML = `<div class="box"><div class="row"><b>共 ${list.length} 則回報</b><button class="btn sub" onclick="loadFb()" style="margin-left:auto">🔄 更新</button></div>
+    // 配對檢舉真實身分：檢舉回報只寫匿名喵友編號，這裡列被檢舉人的真實暱稱／小窩
+    let prHtml = "";
+    try {
+      const prs = await api("party_reports");
+      prHtml = `<div class="box"><div class="row"><b>🚩 配對檢舉（真實身分）</b><span class="small">${prs.length ? prs.length + " 人被檢舉" : ""}</span></div>
+      ${prs.length ? prs.map(t => `<div class="fb ${t.banned ? "done" : ""}">
+        <div class="row"><b>${esc(t.name || "（已經離開小窩）")}</b><span class="small">小窩 ${esc(t.code || "?")}・${CATS[t.cat] || ""}・被檢舉 ${t.n} 次（${t.who} 人）・最後 ${ago(t.last)}${t.banned ? '・<span class="err">禁止配對中</span>' : ""}</span>
+        <span style="margin-left:auto"><button class="btn ${t.banned ? "sub" : "danger"}" data-pban="${t.uid}" data-on="${t.banned ? 0 : 1}">${t.banned ? "解除禁止" : "禁止配對"}</button></span></div>
+        ${(t.recent || []).map(r => `<div class="th">${esc(r.game || "")}・${esc(r.reason || "")}${r.note ? "・" + esc(r.note) : ""}・${ago(r.at)}${r.reporterName ? "・檢舉人 " + esc(r.reporterName) : ""}</div>`).join("")}
+      </div>`).join("") : '<p class="small">目前沒有人被檢舉 🎉</p>'}</div>`;
+    } catch (e) {
+      prHtml = `<div class="box"><b>🚩 配對檢舉（真實身分）</b><p class="small">${e.message === "bad_action" ? "後台函式還沒重新部署到有檢舉真實身分的版本，部署新版 admin 函式後這裡就會顯示。" : "讀不到：" + esc(e.message)}</p></div>`;
+    }
+    el.innerHTML = prHtml + `<div class="box"><div class="row"><b>共 ${list.length} 則回報</b><button class="btn sub" onclick="loadFb()" style="margin-left:auto">🔄 更新</button></div>
     ${list.map(f => `<div class="fb ${f.done ? "done" : ""}">
       <div class="row"><b>${esc(f.name || "（沒有暱稱）")}</b><span class="small">${esc(f.code || "")}・${ago(f.last_at)}${f.alive ? "" : "・小窩已刪除"}</span>
       <span style="margin-left:auto">${f.done ? '<span class="ok">已處理</span>' : '<span class="err">未處理</span>'}</span></div>
       ${(Array.isArray(f.thread) && f.thread.length ? f.thread : [{ by: "u", body: f.body }]).map(t => `<div class="th ${t.by === "a" ? "a" : ""}">${t.by === "a" ? "👑 " : ""}${esc(t.body)}</div>`).join("")}
+      ${f.reportTarget ? `<div class="th">🚩 被檢舉人真實身分：<b>${esc(f.reportTarget.name || "（已經離開小窩）")}</b>・小窩 ${esc(f.reportTarget.code || "?")}・總共被檢舉 ${f.reportTarget.n} 次${f.reportTarget.banned ? '・<span class="err">禁止配對中</span>' : ""} <button class="btn ${f.reportTarget.banned ? "sub" : "danger"}" data-pban="${f.reportTarget.uid}" data-on="${f.reportTarget.banned ? 0 : 1}" style="padding:2px 10px">${f.reportTarget.banned ? "解除禁止" : "禁止配對"}</button></div>` : ""}
       <div class="row"><input data-rp="${f.id}" placeholder="回覆使用者…" style="flex:1;min-width:180px">
       <button class="btn mint" data-send="${f.id}">回覆</button>
       <button class="btn sub" data-done="${f.id}" data-v="${f.done ? 0 : 1}">${f.done ? "標回未處理" : "標記完成"}</button>
       <button class="btn danger" data-fdel="${f.id}">刪除</button></div>
       <span class="small" data-fmsg="${f.id}"></span></div>`).join("") || '<p class="small">還沒有回報</p>'}
     </div>`;
+    el.querySelectorAll("[data-pban]").forEach(b => b.addEventListener("click", async () => {
+      const on = b.dataset.on === "1";
+      if (on && !confirm("確定要禁止這位玩家隨機配對嗎？（用房間碼跟朋友玩不受影響）")) return;
+      b.disabled = true;
+      try { await api("party_ban", { uid: b.dataset.pban, on }); loadFb(); }
+      catch (e) { alert("失敗：" + (e.message === "bad_action" ? "後台函式還沒重新部署，請部署新版 admin 函式" : e.message)); b.disabled = false; }
+    }));
     el.querySelectorAll("[data-send]").forEach(b => b.addEventListener("click", async () => {
       const inp = el.querySelector(`[data-rp="${b.dataset.send}"]`); const msg = el.querySelector(`[data-fmsg="${b.dataset.send}"]`);
       if (!inp.value.trim()) return;
