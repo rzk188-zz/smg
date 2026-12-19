@@ -1632,13 +1632,11 @@ const App = (function(){
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
       </div>` : ""}
       ${pochiOrigHtml()}
-      <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
     </div>`;
     const on = (id, fn) => { const el = $(id); if(el) el.addEventListener("click", () => { SFX.tap(); fn(); }); };
     on("pochiWing", () => { SFX.tap(); ttlZoom(); }); // 翅膀跟原主頁一樣點開等級/稱號介面
     bindPochiOrig(v);
     pochiStartRoam(v);
-    v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
     // ---- 布置模式 ----
     if(!pochiSubbed){ pochiSubbed = true;
       onState("pochiroom", st => { pochiRoomSt = st; pochiMigrate(st); pochiCleanRemoved(st); if(route === "pochi" && !pochiDragging) viewPochi(v); });

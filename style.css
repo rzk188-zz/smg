@@ -8038,11 +8038,6 @@ body.pochiOn #nav button.on{color:#e85a7e}
 @keyframes pcAnim-sleep{from{background-position:0 0}to{background-position:-496px 0}}
 .pochiAvaSpr{display:block;width:46px;height:46px;background-image:var(--pc-idle);background-repeat:no-repeat;background-size:276px 46px;image-rendering:pixelated;animation:pcAva 1.2s steps(6) infinite}
 @keyframes pcAva{from{background-position:0 0}to{background-position:-276px 0}}
-.pochiColors{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:12px;flex-wrap:wrap}
-.pochiColors b{font-size:14px}
-.pochiColorBtn{border:3px solid #6b4232;border-radius:14px;background:#fff8ec;color:#5b3a2e;padding:2px 6px 1px;font-size:13px;cursor:pointer;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:0}
-.pochiColorBtn.on{background:#ffc9d9;box-shadow:0 3px 0 #6b4232}
-.pochiColorBtn i{display:block;width:32px;height:32px;background-image:var(--pc-idle);background-repeat:no-repeat;background-size:192px 32px;image-rendering:pixelated}
 .pochiHint{text-align:center;font-size:13px;opacity:.8;margin-top:8px}
 @media (max-width:420px){.pochiPlaySpr{width:118px;height:118px;top:19%}.pochiHomeSpr{width:84px;height:84px}.pochiBedImg{width:158px;height:158px}.pochiCatWrap.main{bottom:0}}
 
