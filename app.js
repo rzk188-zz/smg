@@ -6689,11 +6689,7 @@ const App = (function(){
       b.remove(); };
     const rename = (box, t) => { const h = box && box.querySelector("h2"); if(h) h.textContent = t; };
 
-    // 貓咪頁：個人卡＋我的貓／服飾／徽章／稱號翅膀
-    const bd = BADGES.find(x => x.id === myBadgeId());
-    const meCard = document.createElement("div"); meCard.className = "box set setMe";
-    meCard.innerHTML = `<span class="setMeCat pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="idle"></span></span><div class="setMeTx"><b>我的貓・${esc(me.name||"")}</b><i>${outfitOf(me.uid) ? "圓框眼鏡" : "不戴眼鏡"}${bd ? "・" + esc(bd.name) : ""}</i></div>`;
-    panels.cat.appendChild(meCard);
+    // 貓咪頁：我的貓／服飾／徽章／稱號翅膀
     move("我的貓","cat"); move("貓咪服飾","cat"); move("我的徽章","cat"); move("稱號翅膀","cat");
 
     // 外觀頁：整體風格／字體／聊天背景／聲音與特效（背景音樂＋音效／特效／下雪）

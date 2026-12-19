@@ -1016,12 +1016,6 @@ body[data-theme="mono"] svg{filter:grayscale(.85)}
 .setPanel .box.set>*{min-width:0;max-width:100%}
 .setSubH{margin:6px 0 0;font-size:16px;font-weight:400}
 .setBtnRow{justify-content:flex-start;flex-wrap:wrap}
-.setMe{flex-direction:row!important;align-items:center;gap:14px;background:var(--pinkL)}
-.setMeCat{width:72px;height:72px;flex:none;display:block}
-.setMeCat .pochiPaidCat{--pcw:72px;width:72px;height:72px;display:block;margin:0;position:relative}
-.setMeTx{display:flex;flex-direction:column;gap:4px;min-width:0}
-.setMeTx b{font-weight:400;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.setMeTx i{font-style:normal;font-size:13px;color:var(--muted)}
 /* home: slim level + quick tiles */
 .meterSlim{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin-top:4px}
 .meterSlim .segs{display:flex;gap:2px}.meterSlim .segs i{width:9px;height:9px;border:2px solid var(--line);background:var(--card)}.meterSlim .segs i.f{background:var(--pink)}
