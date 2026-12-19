@@ -209,7 +209,7 @@ const App = (function(){
       kbRender(st); try{ S.fn(c,out,c.currentTime,k); }catch(e){} }
     const N={C5:523,E5:659,G5:784,A5:880,C6:1047,E6:1319,G6:1568};
     // ---------- 小窩 UI 音效：Cute & Cozy UI Audio（Case Portman Audio，授權需標註，見 sounds/README.md）----------
-    const UI_VOL={tap:.65,select:.9,match:.9,miss:.8,next:.9,level:.9,heart:.9,coin:.9,del:.8,place:.5};
+    const UI_VOL={tap:.65,select:.9,match:.9,miss:.8,next:.9,level:.9,heart:.9,coin:.9,del:.8,place:.5,warn:.85};
     const uiBufs={}, uiBusy={};
     function uiLoad(name){ if(uiBufs[name]||uiBusy[name]||!ctx) return; uiBusy[name]=1;
       fetch("sounds/ui/"+name+".b64.txt?v=1").then(r=>r.text()).then(t=>{ const bin=atob(t.trim()), a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a.buffer; }).then(a=>new Promise((ok,no)=>{ try{ const p=ctx.decodeAudioData(a,ok,no); if(p&&p.then) p.then(ok,no); }catch(e){ no(e); } }))
@@ -241,7 +241,7 @@ const App = (function(){
       hit(){ tone(160,.12,{to:70,vol:.4,type:"square",lp:900}); tone(900,.05,{vol:.15,type:"square",delay:.01}); },
       block(){ tone(1400,.06,{vol:.18,type:"square"}); tone(700,.1,{vol:.15,type:"triangle",delay:.03}); },
       charge(){ tone(300,.35,{to:1200,vol:.14,type:"triangle"}); },
-      beep(hi){ tone(hi?1320:660,.09,{vol:.22,type:"square"}); },
+      beep(hi){ if(!hi && uiPlay("warn")) return; tone(hi?1320:660,.09,{vol:.22,type:"square"}); },
       bang(){ this.boom(false); tone(1800,.04,{vol:.2,type:"square"}); },
       splash(){ const c=ensure(); if(!c) return; const t=c.currentTime; const buf=c.createBuffer(1,c.sampleRate*.4,c.sampleRate), ch=buf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i]=(Math.random()*2-1)*Math.pow(1-i/ch.length,1.5); const src=c.createBufferSource(); src.buffer=buf; const bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1800; bp.Q.value=.8; const g=c.createGain(); g.gain.value=.35; src.connect(bp); bp.connect(g); g.connect(master); src.start(t); },
       jump(){ tone(420,.12,{to:900,vol:.16,type:"square",lp:2500}); },
