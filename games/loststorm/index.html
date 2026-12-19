@@ -642,8 +642,10 @@
       // 裝備/卸下。只在世界內顯示，大廳/標題不顯示。
       var LS_TITLES={"lv10": ["初出茅廬", "#8fe388"], "lv25": ["風暴行者", "#7fd4ff"], "lv40": ["暗黑獵手", "#c39bff"], "lv60": ["深淵挑戰者", "#8f9bff"], "lv80": ["傳奇英雄", "#ffd34d"], "kill100": ["百人斬", "#ffb27f"], "kill1000": ["千人斬", "#ff9d7f"], "kill5000": ["萬夫莫敵", "#ff7f5c"], "kill20000": ["屠戮之王", "#ff5c7a"], "boss1": ["首領殺手", "#ffe27f"], "boss10": ["首領剋星", "#ffd34d"], "boss50": ["首領夢魘", "#ff8fb3"], "quest5": ["助人為樂", "#9fe8c1"], "quest20": ["任務大師", "#d8c49a"], "gold1w": ["小富翁", "#ffe98a"], "gold10w": ["富甲一方", "#8fe8ff"], "gold100w": ["金庫之王", "#f3d9a4"], "hit1k": ["一擊千鈞", "#ffb35c"], "hit1w": ["破萬一擊", "#c9a7ff"], "hit10w": ["毀天滅地", "#ff6b4a"], "dps500": ["鋒芒畢露", "#fff3a6"], "dps2000": ["輸出狂人", "#7ff0d4"], "play1h": ["初來乍到", "#ffc7dd"], "play10h": ["暗黑常客", "#aebfff"], "play50h": ["風暴老手", "#d9b38c"], "death10": ["不死小強", "#b8e986"], "death50": ["越挫越勇", "#7fd4c1"], "friend1": ["結交新友", "#a6e8ff"], "friend5": ["朋友滿天下", "#ff9de2"]};
       var selfTagEl=null,selfTagText='',selfTagName='',selfTagTitle='',selfTagReadAt=0,selfTagX=-9999,selfTagY=-9999,selfTagOut={x:0,y:0,set:function(x,y){this.x=x;this.y=y;}};
+      var selfTagAt=0;
       (function selfTagLoop(){
         requestAnimationFrame(selfTagLoop);
+        var _stNow=performance.now(); if(_stNow-selfTagAt<33)return; selfTagAt=_stNow;
         try{
           var view=window.__lsPlayerView,ctl=window.__lsCamCtl;
           var rig=view&&view.rig,root=rig&&rig.root;
@@ -854,10 +856,13 @@
             rig.__lsSkinHidden=[];
             return;
           }
-          // 藏原本武器（同骨骼其他子物件），卸下時還原
-          bone.children.forEach(function(c){
-            if(c!==g&&c.visible){ c.visible=false;
-              if(rig.__lsSkinHidden.indexOf(c)<0)rig.__lsSkinHidden.push(c); } });
+          // 藏原本武器（同骨骼其他子物件），卸下時還原；子物件數沒變
+          // 不重掃（效能包 v1151，原每幀 forEach+indexOf）
+          if(rig.__lsSkinChildN!==bone.children.length){
+            rig.__lsSkinChildN=bone.children.length;
+            bone.children.forEach(function(c){
+              if(c!==g&&c.visible){ c.visible=false;
+                if(rig.__lsSkinHidden.indexOf(c)<0)rig.__lsSkinHidden.push(c); } }); }
           g.visible=rig.root.visible&&rig.model.visible;
           var fx=g.userData.fx;
           if(skinTpls[kind]&&!fx.userData.modelAdded){
@@ -1024,10 +1029,10 @@
           }
           var g=rig.__lsWingGroup;
           if(!g)return;
-          if(!kind){ g.removeFromParent(); rig.__lsWingGroup=null; return; }
+          if(!kind){ g.traverse(function(o){ if(o.isMesh&&o.material&&o.material.dispose)o.material.dispose(); }); g.removeFromParent(); rig.__lsWingGroup=null; return; }
           var def=WING_DEFS[kind];
           if(g.userData.kind!==kind){ // 切換翅膀款式：清舊翼面、套新款縮放
-            while(g.children.length)g.remove(g.children[0]);
+            g.traverse(function(o){ if(o.isMesh&&o.material&&o.material.dispose)o.material.dispose(); }); while(g.children.length)g.remove(g.children[0]);
             g.userData={kind:kind,added:false,left:null,right:null};
             g.scale.setScalar(def.scale);
           }
@@ -1138,18 +1143,20 @@
       // 大廳外觀修復（2026-12-18）：大廳角色不跑世界 view.sync，
       // skinSync 只在遊戲內被 mountSync 呼叫，大廳手上沒外觀。
       // rAF 補跑本地角色 skin+wing（冪等），大廳/標題/遊戲內都套用。
+      var lobbyLoopAt=0;
       (function lobbySkinLoop(){
         requestAnimationFrame(lobbySkinLoop);
+        // 效能包 v1151：大廳外觀特效 30Hz 足夠；世界內大廳 rig 不再每幀
+        // 重跑 skin/wing（玩家 rig 已由 mountSync 每幀套），只補天梯面板。
+        var _lbNow=performance.now(); if(_lbNow-lobbyLoopAt<33)return; lobbyLoopAt=_lbNow;
         try{
           var st={deadTime:0,pos:{x:myX,z:myZ}};
           var rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
-          // 效能：世界內 player rig 已由 view.sync 的 __lsMountSync 每幀
-          // 套 skin/wing，這裡再跑一次是重複；只在大廳/標題（無 curZone）補
-          if(rig&&!curZone){ skinSync(rig,st,0.016); wingSync(rig,st); }
+          if(rig&&!curZone){ skinSync(rig,st,0.033); wingSync(rig,st); }
           var lr=window.__lsLobbyRig;
-          if(lr&&lr!==rig&&lr.root&&lr.root.parent){ skinSync(lr,st,0.016); wingSync(lr,st); }
+          if(!curZone&&lr&&lr!==rig&&lr.root&&lr.root.parent){ skinSync(lr,st,0.033); wingSync(lr,st); }
           var pr=window.__lsProfileRig;
-          if(pr&&pr.root&&pr.root.parent){ skinSync(pr,st,0.016); wingSync(pr,st); }
+          if(pr&&pr.root&&pr.root.parent){ skinSync(pr,st,0.033); wingSync(pr,st); }
         }catch(e){}
       })();
 
@@ -1733,7 +1740,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1150').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1151').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
   .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
@@ -1941,7 +1948,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 縮到 10m/18m；動畫速度不變只是更新率降），次要動作/裝備物理
   // 遠處跳過，投射陰影遠處關閉。玩家與近處怪物完全不動。
   .split("Re(E);let M=")
-    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>40,_low=window.__lsQualityLow,_near=_low?64:_many?100:144,_very=_low?196:_many?324:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?10:8):_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
+    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>28,_low=window.__lsQualityLow,_near=_low?64:_many?81:144,_very=_low?196:_many?256:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?10:8):_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
     .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
@@ -1980,11 +1987,13 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   .split("{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`").join("{id:`hushfoot_boots`,name:`Hushfoot Boots`,slot:`feet`,material:`leather`,icon:`boots`,dropWeight:1,minLevel:6,visual:null,wear:[`leather_boots`],wearByRig:{hero_mage:[`mage_stormrunner_boots`]},implicit:[{stat:`armour`,op:`add`,value:10},{stat:`critChance`,op:`add`,value:.02}],ground:{model:`worn`,scale:1.3,pitch:0,roll:0,yawJitter:180},power:{family:`quietshot`,text:`Quarrels pass through one more enemy, and for 2 s after a Dodge Roll you move 20% faster.`,skillMods:[{skill:`quarrel`,field:`pierce`,value:1}],triggers:[{on:`use`,skill:{group:`roll`},effect:{type:`buff`,stat:`moveSpeed`,op:`percent`,value:.2,duration:2,stacks:1}}]}},{id:`groundbreaker`,name:`Groundbreaker`,slot:`weapon`,material:null,weaponKind:`blunt`")
   .split("{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`").join("{id:`faultline_idol`,name:`Faultline Idol`,slot:`charm`,material:null,icon:`charm`,dropWeight:1,minLevel:6,visual:null,wear:[`storm_idol`],wearByRig:{hero_mage:[`mage_storm_idol`]},implicit:[{stat:`maxLife`,op:`add`,value:14},{stat:`armour`,op:`add`,value:8}],ground:{model:`worn`,scale:1.6,pitch:-90,roll:0,yawJitter:180},power:{family:`groundbreaker`,text:`Thunderclap hits 25% harder and staggers what it strikes for 50% longer.`,skillMods:[{skill:`thunderclap`,field:`damagePercent`,value:.25},{skill:`thunderclap`,field:`staggerPercent`,value:.5}]}},{id:`rainmaker`,name:`Rainmaker`,slot:`weapon`,material:null,weaponKind:`staff`")
   // 電腦效能（2026-12-18）：24GB RAM 仍卡不是記憶體，是桌機被強制
+  // 效能包 v1151：桌機 frameRate 原 null 無上限，高刷新螢幕（144/240Hz）
+  // 硬跑滿幀吃 CPU/GPU 發熱降頻、幀 pacing 反而抖；封頂 60 畫質不變。
   // desktop 最高畫質（PR1.5 無像素預算、2048 陰影、MSAA4、雨約1.9萬、
   // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
   // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
   // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
-  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:null,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
   // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
   // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。

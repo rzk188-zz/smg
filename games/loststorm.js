@@ -110,7 +110,10 @@ App.registerGame({
         // 線上偵測修復（2026-12-18）：presence/pose 名字以前用 charNameCache，
         // 還沒 syncLadder 前是空的就退回小窩暱稱，跟天梯角色名對不上，
         // 綠點/在線名單永遠亮不起來。改直接讀本機角色名（同 iframe lsMyName）。
-        const charName = () => { try {
+        let charNameAt = 0;
+        const charName = () => { // 效能包 v1151：pose 10Hz 廣播每則都 parse 角色檔，改 3 秒快取
+          if(charNameCache && Date.now() - charNameAt < 3000) return charNameCache;
+          charNameAt = Date.now(); try {
             const c = JSON.parse(localStorage.getItem("the-lost-storm.characters.v1") || "null");
             const slots = ((c && c.slots) || []).filter(x => x && x.name);
             const act = slots.find(x => x.key === (c && c.active)) || slots[0];
@@ -192,7 +195,18 @@ App.registerGame({
               damage: +stats.damage > 0 ? +stats.damage : +prev.damage || 0,
               life: +stats.life > 0 ? +stats.life : +prev.life || 0 });
             try { localStorage.setItem("meow-ls-figure", JSON.stringify(liveStats)); } catch(e){} }
-          const ss = saveStats(keys) || {};
+          // 效能包 v1151：saveStats/profileLook 要 JSON.parse 整份大存檔，
+          // 每 8 秒天梯+存檔同步各跑一次造成規律頓卡；存檔指紋沒變就重用。
+          const _fp = str => { const v = String(str || ""); let o = v.length + ":";
+            for(let i = 0; i < 8; i++){ const at = Math.floor(v.length * i / 8);
+              o += v.slice(at, at + 32) + "~"; } return o; };
+          const _fpSrc = Object.entries(keys).filter(([k]) => k.includes(".save.v1"))
+            .map(([k, v]) => k + ":" + _fp(v)).join("|") +
+            "|" + _fp(keys["the-lost-storm.characters.v1"]);
+          let ss, look;
+          if(syncLadder._fp === _fpSrc && syncLadder._ss){ ss = syncLadder._ss; look = syncLadder._look; }
+          else { ss = saveStats(keys) || {}; look = profileLook(keys, ci, liveStats && liveStats.record);
+            syncLadder._fp = _fpSrc; syncLadder._ss = ss; syncLadder._look = look; }
           const num = x => Math.max(0, Math.floor(+x || 0));
           const st = { damage: num(liveStats && liveStats.damage), life: num(liveStats && liveStats.life),
             played_ms: Math.max(num(ss.played_ms), num(liveStats && liveStats.played_ms)),
@@ -200,7 +214,6 @@ App.registerGame({
             deaths: Math.max(num(ss.deaths), num(liveStats && liveStats.deaths)) };
           const lv = Math.min(999, Math.max(1, Math.floor(level || ci.level || 1)));
           const hr = hero ? String(hero).slice(0, 32) : (ci.hero ? String(ci.hero).slice(0, 32) : null);
-          const look = profileLook(keys, ci, liveStats && liveStats.record);
           const lookSig = look ? [look.hero || "",
             look.appearance ? (look.appearance.hairStyle || "") + "/" + (look.appearance.beardStyle || "") : "",
             (look.worn || []).map(w => w.slot + ":" + w.base + ":" + w.level).join(","),
@@ -373,7 +386,7 @@ App.registerGame({
         syncLadder(collectSave()); // 進大廳就把角色名/等級同步到天梯（後台才看得到名字）
         const desk = matchMedia("(pointer:fine)").matches || Math.min(innerWidth, innerHeight) > 500;
         el.innerHTML = `<div id="lsWrap" style="position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:15;background:#05070b;overflow:hidden">
-          <iframe id="lsFrame" src="games/loststorm/index.html?v=1150${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
+          <iframe id="lsFrame" src="games/loststorm/index.html?v=1151${desk ? "&touch=0&quality=desktop" : ""}" allow="fullscreen; autoplay" tabindex="0"
             style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;outline:none"></iframe>
 </div>`;
         // 鍵盤失效修復：焦點常留在小窩外層（輸密碼、點導覽列／全螢幕後），iframe 收不到 keydown。
