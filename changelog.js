@@ -16,7 +16,6 @@ window.CHANGELOG = [
 { id:"loststorm1217", img:"news/news-loststorm1217.svg", date:"2026/12/17", icon:"star", title:"⚔️ 新遊戲：喵喵暗黑錄", items:["ARPG・技能樹＋詞綴裝備，刷裝備變更強！"] },
 { id:"bind1217", img:"news/news-bind1217.svg", date:"2026/12/17", icon:"star", title:"🔐 帳號綁定上線", items:["信箱／Google 二選一綁，資料更安全"] },
 { id:"littlecity1217", img:"news/news-littlecity1217.svg", date:"2026/12/17", icon:"star", title:"🏙️ 蓋自己的小城市！", items:["80+ 特殊建築，慢慢蓋慢慢逛"] },
-{ id:"tidewater1217", img:"news/news-tidewater1217.svg", date:"2026/12/17", icon:"star", title:"🎣 新遊戲：喵喵海島釣魚", items:["開船出海釣魚，賣魚換貓幣！"] },
 { id:"abyss1216", img:"news/news-abyss1216.svg", date:"2026/12/16", icon:"star", title:"⚔️ 新遊戲：喵喵深淵", items:["放置刷寶，離線也會變強"] },
 { id:"elevator1216", img:"news/news-elevator1216.svg", date:"2026/12/16", icon:"star", title:"🛗 新遊戲：喵喵最後電梯", items:["50 樓降到 1 樓，救出 15 人","臉一變形，立刻按 CLOSE！","每救 1 人得 2 貓幣"] },
 { id:"chalk1216", img:"news/news-chalk1216.svg", date:"2026/12/16", icon:"star", title:"🖍️ 新遊戲：喵喵粉筆躲避", items:["左右傾身・上滑趴桌，躲開老師丟來的粉筆！","躲越多，老師越多，每躲 5 支得 1 個貓幣"] },

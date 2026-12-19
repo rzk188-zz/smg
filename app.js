@@ -1195,7 +1195,7 @@ const App = (function(){
     sleep:"sleep", curl:"sleep", loaf:"happy", cry:"groom", angry:"play",
     work:"box", meeting:"idle", drive:"run", busy:"box", eat:"happy", bath:"play", out:"run", game:"play", charge:"sleep" };
   const NEWCAT_FRAMES = { idle:6, excited:3, happy:10, dance:4, box:12, sleep:4, run:6, jump:12, groom:8, play:4 };
-  const NEWCAT_EYES = { idle:[38,44], excited:[50,42], dance:[50,36], happy:[32,72], run:[66,46], jump:[66,46], box:[50,52] };
+  const NEWCAT_EYES = { idle:[21.09,48.44], excited:[44.53,43.75], dance:[47.66,34.38], happy:[35.16,79.69], run:[67.97,53.12], jump:[69.53,53.12], box:[41.41,57.81] }; // 與動畫版 pcGlasses keyframes 第一格完全對齊，遊戲內靜態貓眼鏡才不會歪
   const newCatUriCache = {}, newCatSvgCache = {};
   function newCatColor(catId, uid){
     if(uid && uid === me.uid) return pochiMyColor();
@@ -1242,9 +1242,9 @@ const App = (function(){
     let g = "";
     if(glasses && NEWCAT_EYES[anim]){
       const ex = NEWCAT_EYES[anim][0] * 64 / 100, ey = NEWCAT_EYES[anim][1] * 64 / 100;
-      g = `<g fill="none" stroke="#5a3b2e" stroke-width="1.8"><circle cx="${(ex-7).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.8"/><circle cx="${(ex+7).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.8"/><path d="M${(ex-1.2).toFixed(1)} ${ey.toFixed(1)}h2.4"/></g>`;
+      g = `<g fill="none" stroke="#5a3b2e" stroke-width="1.6"><circle cx="${(ex-6.8).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.7"/><circle cx="${(ex+6.8).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.7"/><path d="M${(ex-1.1).toFixed(1)} ${ey.toFixed(1)}h2.2"/></g>`; // 尺寸照動畫版眼鏡圖（寬44%、54x28、鏡心±13 r11）換算
     }
-    return newCatSvgCache[key] = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><image href="${uri}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>${g}</svg>`;
+    return newCatSvgCache[key] = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><image href="${uri}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>${g}</svg>`;
   }
   Pix.sprite = sprite;   // 遊戲內直接用 Pix.sprite 的舊貓也一起換新款
 
@@ -6263,7 +6263,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">E・圓框眼鏡</div><div class="picks hatPick" id="glassPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="outfitLbl">圓框眼鏡</div><div class="picks hatPick" id="glassPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"小天使":"小惡魔"}</b></button>`).join("")}</div><div class="k">親密等級到 Lv7 就會長出小翅膀，兩個人會一起換。</div>
@@ -6276,7 +6276,7 @@ const App = (function(){
         <div class="k">「我的照片」可以選一張你們的合照當背景（只存在這支手機）。</div></div>
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
-      <div class="box set hidden" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button><button class="btn sub" id="bLocHelp" style="margin-top:8px">🤔 定位開不起來？看這裡</button></div>
+      <div class="box set" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button><button class="btn sub" id="bLocHelp" style="margin-top:8px">🤔 定位開不起來？看這裡</button></div>
       <div class="box set" id="bgmSetBox"><h2>背景音樂</h2><div class="k">進小窩就會開始播、循環播放；若瀏覽器擋住，點一下畫面就會出聲。切到背景會自動暫停，回來繼續播。</div><button class="btn" id="bBgmTog">🎵 背景音樂</button><div class="bgmVolRow"><span>音量</span><input type="range" id="bBgmVol" min="0" max="100" step="1" aria-label="背景音樂音量"><b id="bBgmVolN"></b></div></div>
       <div class="box set"><h2>邀請碼</h2><div class="code" style="text-align:center">${esc(B.code||"")}</div><div class="k">${pw()}打開網址後輸入這組碼就能加入。換手機時，用同一個名字再輸入一次即可。</div><button class="btn sub" id="bInv2">傳邀請連結</button></div>
       ${moveBox()}
@@ -6351,7 +6351,7 @@ const App = (function(){
     { const bh = $("bLocHelp"); if(bh) bh.addEventListener("click", ()=>{ SFX.tap(); locHelpModal(); });
       const bl = $("bLocTog"); if(bl) bl.addEventListener("click", async ()=>{ SFX.tap(); bl.disabled = true;
         if(LOC.mine && LOC.mine.sharing) await locDisable(); else await locEnable();
-        bl.disabled = false; locPaint(); }); locLoad(); }
+        bl.disabled = false; locPaint(); }); locPaint(); locLoad(); }
     { const bb = $("bBgmTog"); if(bb) bb.addEventListener("click", ()=>{ BGM.toggle(); });
       const bv = $("bBgmVol"); if(bv) bv.addEventListener("input", e=>{ BGM.setVol(e.target.value); }); BGM.paint(); }
     // wallpaper previews reuse the real CSS by scoping data-wall on each swatch
@@ -6394,7 +6394,7 @@ const App = (function(){
     $("bReload").addEventListener("click", ()=>location.reload());
     if($("bAdminGo")) $("bAdminGo").addEventListener("click", ()=>{ SFX.tap(); go("home"); });
     $("bNews").addEventListener("click", ()=>{ SFX.tap(); showNews(true); });
-    setTimeout(()=>collapseSettings(v), 0);
+    collapseSettings(v); // 同步折疊：setTimeout 會讓展開版先被畫出來再跳成折疊版（閃一下）
     { const vp=$("vPick"); if(vp) vp.querySelectorAll("[data-vs]").forEach(b=>b.addEventListener("click", ()=>{ const on=b.dataset.vs==="1"; if(on===viewSoloOn()) return; viewSolo=on; store.set("mw_viewSolo", on?"1":"0"); SFX.select(); setOpen.add("單人／多人切換"); render(); toast(on ? "切到單人畫面了，這支手機現在跟單人模式一樣" : "切回多人畫面了"); setTimeout(()=>{ const h=document.querySelector('.setHd[data-t="單人／多人切換"]'); if(h) h.scrollIntoView({block:"start"}); }, 90); })); }
     $("mSet").querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", async ()=>{ const m=b.dataset.m; if(m===roomMode) return;
       if(roomMode==="family" && members.length > 2){ SFX.miss(); toast(`家裡有 ${members.length} 個人，其他模式最多 2 個人，所以不能換喔`); return; }

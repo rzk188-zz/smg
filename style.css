@@ -7805,12 +7805,7 @@ body.elOn *:not(iframe){animation-play-state:paused!important} /* 電梯上方�
 .dgHudFace.frame-lv300::after,.dgProfileAvatar.frame-lv300::after,.dgProfileFramePrev.frame-lv300::after,.dgHudFace.frame-lv500::after,.dgProfileAvatar.frame-lv500::after,.dgProfileFramePrev.frame-lv500::after{content:none!important}
 
 
-/* 喵喵海島釣魚桌機橫式：寬螢幕非觸控時容器放寬接近全視窗寬、16:9；手機版強制橫向與 HUD 不變 */
 @media (min-width:900px) and (pointer:fine){
-  body.twOn{padding-bottom:84px}
-  body.twOn #app{max-width:min(96vw,calc((100dvh - 150px)*16/9))}
-  body.twOn #twWrap{height:auto!important;aspect-ratio:16/9;max-height:calc(100dvh - 150px);margin:0 auto}
-  body.twOn .skLobby{max-width:460px;width:100%;margin:0 auto}
 }
 
 /* 深淵按鍵硬化：特效/傳送覆蓋層永遠不吃點擊，核心按鈕層級最高 */
