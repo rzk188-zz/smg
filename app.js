@@ -209,7 +209,7 @@ const App = (function(){
       kbRender(st); try{ S.fn(c,out,c.currentTime,k); }catch(e){} }
     const N={C5:523,E5:659,G5:784,A5:880,C6:1047,E6:1319,G6:1568};
     // ---------- 小窩 UI 音效：Cute & Cozy UI Audio（Case Portman Audio，授權需標註，見 sounds/README.md）----------
-    const UI_VOL={tap:.65,select:.9,match:.9,miss:.8,next:.9,level:.9,heart:.9,coin:.9,del:.8,place:.5,warn:.85};
+    const UI_VOL={tap:.65,select:.9,match:.9,miss:.8,next:.9,level:.9,heart:.9,coin:.9,del:.8,place:.5,warn:.85,pause:.85,unpause:.85,sell:.9,close:.85,highlight:.35};
     const uiBufs={}, uiBusy={};
     function uiLoad(name){ if(uiBufs[name]||uiBusy[name]||!ctx) return; uiBusy[name]=1;
       fetch("sounds/ui/"+name+".b64.txt?v=1").then(r=>r.text()).then(t=>{ const bin=atob(t.trim()), a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a.buffer; }).then(a=>new Promise((ok,no)=>{ try{ const p=ctx.decodeAudioData(a,ok,no); if(p&&p.then) p.then(ok,no); }catch(e){ no(e); } }))
@@ -217,10 +217,14 @@ const App = (function(){
     function uiPlay(name){ const c=ensure(); if(!c) return false; const b=uiBufs[name];
       if(!b){ uiLoad(name); return false; }
       try{ const src=c.createBufferSource(); src.buffer=b; const g=c.createGain(); g.gain.value=UI_VOL[name]??.85; src.connect(g); g.connect(master); src.start(); return true; }catch(e){ return false; } }
-    let uiWarmed=false;
+    let uiWarmed=false, uiLastDown=null;
+    document.addEventListener("pointerdown", e=>{ uiLastDown=e.target; }, {capture:true, passive:true});
     document.addEventListener("pointerdown", ()=>{ if(uiWarmed||!on) return; uiWarmed=true; if(ensure()) Object.keys(UI_VOL).forEach(uiLoad); }, {capture:true, passive:true});
+    let uiHoverEl=null, uiHoverT=0;
+    document.addEventListener("pointerover", e=>{ if(e.pointerType!=="mouse"||!on||!uiWarmed) return; const el=e.target&&e.target.closest?e.target.closest("button"):null;
+      if(!el||el===uiHoverEl||el.disabled) return; uiHoverEl=el; const now=Date.now(); if(now-uiHoverT<150) return; uiHoverT=now; uiPlay("highlight"); }, {capture:true, passive:true});
     return { tone, kb, kbStyle, KB_SOUNDS, get kbReady(){ return Object.keys(kbBufs); }, kbWarm(){ if(ensure()) kbRender(kbStyle()); }, get on(){return on}, toggle(){ on=!on; store.set("mw_sfx",on?"1":"0"); if(on) this.select(); return on; },
-      tap(){ if(uiPlay("tap")) return; const f=900+Math.random()*300; tone(f,.06,{to:f*1.6,vol:.18,lp:3000}); },
+      tap(){ const _el=uiLastDown&&uiLastDown.closest?uiLastDown.closest("button"):null; if(_el && (/關閉|關掉|收起來/.test(_el.getAttribute("aria-label")||"") || _el.textContent.trim()==="關閉" || /^[✕×]$/.test(_el.textContent.trim())) && uiPlay("close")) return; if(uiPlay("tap")) return; const f=900+Math.random()*300; tone(f,.06,{to:f*1.6,vol:.18,lp:3000}); },
       select(){ if(uiPlay("select")) return; tone(N.E5,.07,{vol:.3}); tone(N.A5,.1,{vol:.3,delay:.07}); },
       match(){ if(uiPlay("match")) return; [N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,.13,{vol:.32,delay:i*.09})); tone(N.E6,.25,{vol:.22,delay:.38,type:"triangle"}); tone(N.G6,.3,{vol:.18,delay:.46,type:"triangle"}); },
       miss(){ if(uiPlay("miss")) return; tone(392,.18,{to:330,vol:.3,type:"triangle"}); tone(330,.32,{to:220,vol:.3,type:"triangle",delay:.2}); },
@@ -245,6 +249,11 @@ const App = (function(){
       bang(){ this.boom(false); tone(1800,.04,{vol:.2,type:"square"}); },
       splash(){ const c=ensure(); if(!c) return; const t=c.currentTime; const buf=c.createBuffer(1,c.sampleRate*.4,c.sampleRate), ch=buf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i]=(Math.random()*2-1)*Math.pow(1-i/ch.length,1.5); const src=c.createBufferSource(); src.buffer=buf; const bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1800; bp.Q.value=.8; const g=c.createGain(); g.gain.value=.35; src.connect(bp); bp.connect(g); g.connect(master); src.start(t); },
       jump(){ tone(420,.12,{to:900,vol:.16,type:"square",lp:2500}); },
+      pause(){ if(uiPlay("pause")) return; this.tap(); },
+      unpause(){ if(uiPlay("unpause")) return; this.tap(); },
+      sell(){ if(uiPlay("sell")) return; this.coin(); },
+      close(){ if(uiPlay("close")) return; this.tap(); },
+      highlight(){ uiPlay("highlight"); },
       coin(){ if(uiPlay("coin")) return; tone(1568,.06,{vol:.16,type:"square"}); tone(2093,.12,{vol:.14,type:"square",delay:.06}); },
       meow(p){ meow(p||1); }, join(){ meow(1.05); tone(N.E6,.18,{vol:.15,type:"triangle",delay:.45}); } };
   })();
@@ -2182,7 +2191,7 @@ const App = (function(){
     // 連點同一個按鈕會疊出兩個一模一樣的彈窗，關掉一個底下還有一個，看起來像關不掉／卡住：同內容的舊彈窗先移除，只留最新的一個
     document.querySelectorAll(".careModal").forEach(x => { if(x._mh === html) x.remove(); });
     const o = document.createElement("div"); o.className = "careModal "+(cls||""); o._mh = html; o.innerHTML = `<div class="cmBox">${html}</div>`;
-    o.addEventListener("click", e=>{ if(e.target===o) o.remove(); }); document.body.appendChild(o);
+    o.addEventListener("click", e=>{ if(e.target===o){ SFX.close && SFX.close(); o.remove(); } }); document.body.appendChild(o);
     o.firstChild.animate([{transform:"translateY(40px) scale(.95)",opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});
     return o;
   }

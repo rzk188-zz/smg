@@ -3953,7 +3953,7 @@ const dungeonGame = {
             else keep.push(it); });
           if(!n)return false;
           cur.inv=keep; cur.gold+=gold; cur.salvage+=n; });
-        if(n){ ctx.toast(`🧹 已一鍵分解 ${n} 件弱裝，+${fmtGold(gold)} 金 🪙`); dgUi("coin"); }
+        if(n){ ctx.toast(`🧹 已一鍵分解 ${n} 件弱裝，+${fmtGold(gold)} 金 🪙`); (SFX&&SFX.sell?SFX.sell():dgUi("coin")); }
         else ctx.toast("背包沒有比身上弱的裝備 🐾"); });
       const auto=el.querySelector("#dgAuto");
       if(auto)auto.addEventListener("change",async()=>{
@@ -3967,7 +3967,7 @@ const dungeonGame = {
             cur.inv=keep; cur.gold+=gold; cur.salvage+=n; } });
         ctx.toast(v<0?"自動分解已關閉":n?`已自動分解 ${n} 件${RAR[v].n}以下裝備，+${fmtGold(gold)} 金 🪙`
           :`自動分解開啟：${RAR[v].n}以下新掉落會自動分解（背包目前沒有）`);
-        if(n) dgUi("coin"); });
+        if(n) (SFX&&SFX.sell?SFX.sell():dgUi("coin")); });
       el.querySelectorAll("[data-trainmult]").forEach(b=>b.addEventListener("click",()=>{
         trainMult=+b.dataset.trainmult; dgUi("tap"); render(); }));
       el.querySelectorAll("[data-trainstage]").forEach(b=>b.addEventListener("click",()=>{

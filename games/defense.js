@@ -118,7 +118,7 @@ App.registerGame({
       if(r.a==="sell"){ W.coins += Math.round(tw.spent*.6); W.towers = W.towers.filter(o=>o!==tw); W.ver++; return "sell"; }
       return null;
     }
-    function feedback(m){ if(!m) return; if(m==="build" || m==="up") SFX.place ? SFX.place() : SFX.select(); else if(m==="sell") SFX.coin(); else if(m.startsWith("nope:")){ SFX.miss(); ctx.toast(m.slice(5)); } }
+    function feedback(m){ if(!m) return; if(m==="build" || m==="up") SFX.place ? SFX.place() : SFX.select(); else if(m==="sell") (SFX.sell ? SFX.sell() : SFX.coin()); else if(m.startsWith("nope:")){ SFX.miss(); ctx.toast(m.slice(5)); } }
 
     // ---------- host simulation ----------
     function hostStep(dt){

@@ -2006,7 +2006,7 @@ App.registerGame({
       dispatch({ t:"pause", on }, true);
       if(on){ clearGuests(); ctx.toast("⏸ 暫停營業：客人已離開，可以慢慢布置", 3800); }
       else ctx.toast("▶ 恢復營業！客人要來囉 🏪", 3200);
-      sfx().tap && sfx().tap(); paintLayout(); paint();
+      (on ? (sfx().pause && sfx().pause()) : (sfx().unpause && sfx().unpause())); paintLayout(); paint();
     }
     // ----------3D 場景（Store3D：辦公室原碼相機/牆面/家具，貓用像素貓 billboard）----------
     // ----------東側卸貨區（A）：訂貨→貨車停東側馬路卸貨→小雪走去收貨→進倉庫自動上架----------
