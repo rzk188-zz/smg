@@ -2695,6 +2695,10 @@ const App = (function(){
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
   function moodFace(uid, fallback){ const m = moodOf(uid); return m ? m[3] : fallback; }
   const moodFaceOf = uid => { const m = moodOf(uid); return m ? m[3] : null; };   // 場景用：心情只換臉，狀態姿勢/道具不動（36 小時過期自動消失）
+  // 心情小站全面換新 Pochi 貓：心情對應新貓動畫（自己用自己選的貓色、對方照貓映射，眼鏡同步）
+  const CARE_ANIM = { happy:"happy", love:"dance", ok:"idle", normal:"idle", tired:"sleep", sleep:"sleep", sad:"groom", cry:"groom", angry:"play", hug:"excited" };
+  function carePochi(uid, cat, mood, cls){ const anim = CARE_ANIM[mood] || "idle";
+    return `<span class="carePochi ${cls||""} pcat-${uid===me.uid ? pochiMyColor() : pochiColor(cat)}"><span class="pochiPaidCat${pochiGlassesCls(uid)}" data-anim="${anim}"></span></span>`; }
   const truce = () => moodSt && moodSt.truce && !moodSt.truce.done ? moodSt.truce : null;
   const fmtLeft = ms => { ms=Math.max(0,ms); const m=Math.floor(ms/60000), s=Math.floor(ms%60000/1000); return `${m}:${String(s).padStart(2,"0")}`; };
 
@@ -2708,9 +2712,9 @@ const App = (function(){
     return `<div class="box care" id="care">
       <div class="careHd">💗 心情小站${mk.count?`<span>一起和好過 ${mk.count} 次</span>`:""}</div>
       <div class="careMoods">
-        <button class="cm" id="cmMe"><span class="cmCat">${sprite(me.cat||"orange", mm?mm[3]:"normal")}</span><b>${esc(me.name||"我")}</b><i>${mm?`${mm[2]} ${mm[1]}`:"點我設定心情"}</i></button>
+        <button class="cm" id="cmMe"><span class="cmCat">${carePochi(me.uid, me.cat, mm?mm[0]:"normal")}</span><b>${esc(me.name||"我")}</b><i>${mm?`${mm[2]} ${mm[1]}`:"點我設定心情"}</i></button>
         <div class="cmMid">${theirReq&&!myReq?`<span class="cmHeart">🤝</span>`:`<span class="cmHeart">${icon("heart")}</span>`}</div>
-        <div class="cm"><span class="cmCat">${sprite(p.cat, pm?pm[3]:"normal")}</span><b>${esc(p.name)}</b><i>${pm?`${pm[2]} ${pm[1]}`:"還沒設定"}</i></div>
+        <div class="cm"><span class="cmCat">${carePochi(p.user_id, p.cat, pm?pm[0]:"normal")}</span><b>${esc(p.name)}</b><i>${pm?`${pm[2]} ${pm[1]}`:"還沒設定"}</i></div>
       </div>
       ${theirReq && !myReq ? `<div class="careAsk">${esc(p.name)} 想跟你和好 🥺 <button class="btn" id="cmYes">🤝 好，我們和好</button></div>`:""}
       <div class="careBtns ${conflict?"":"three"}">
@@ -4593,24 +4597,24 @@ const App = (function(){
   // ---- mood ----
   function moodPicker(){
     const cur = moodOf(me.uid);
-    const o = modal(`<h3>你現在的心情是？</h3><div class="mdGrid">${MOODS.map(m=>`<button data-m="${m[0]}" class="${cur&&cur[0]===m[0]?"on":""}"><span>${sprite(me.cat||"orange", m[3])}</span>${m[2]} ${m[1]}</button>`).join("")}</div><div class="k">對方會在首頁和頂端看到你的貓咪表情</div>`);
+    const o = modal(`<h3>你現在的心情是？</h3><div class="mdGrid">${MOODS.map(m=>`<button data-m="${m[0]}" class="${cur&&cur[0]===m[0]?"on":""}"><span>${carePochi(me.uid, me.cat, m[0])}</span>${m[2]} ${m[1]}</button>`).join("")}</div><div class="k">對方會在首頁和頂端看到你的貓咪表情</div>`);
     o.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", async ()=>{
       const m = b.dataset.m; o.remove(); SFX.select();
       await update("mood", st=>{ st = st || {}; st.moods = st.moods || {}; st.moods[me.uid] = { m, at: Date.now() }; return st; });
       const md = MOOD_BY[m];
       if(["sad","angry","hug","tired"].includes(m)){ const pp = partner(); if(pp){ try{ const row = await B.send(`${me.name} 現在的心情：${md[2]} ${md[1]}`, "game", me.name, me.cat); addMessage(row); }catch(e){} } }
-      toast(`${sprite(me.cat||"orange", md[3])} 心情設定成「${md[1]}」`);
+      toast(`${carePochi(me.uid, me.cat, md[0], "careToastCat")} 心情設定成「${md[1]}」`);
     }));
   }
   // ---- truce flag ----
   function trucePicker(){
     const t = truce();
     if(t){ const mine = t.by===me.uid;
-      const o = modal(`<h3>🏳️ 休戰中</h3><p>${mine?"你":esc(nameOf(t.by))} 想冷靜一下，還剩 <b>${fmtLeft(t.until-Date.now())}</b></p>${mine?`<button class="btn" id="tcEnd">我好了，提早結束</button>`:`<p class="k">先讓 ta 冷靜一下，時間到會提醒你們 💗</p>`}<button class="btn sub" id="tcClose" style="width:100%;margin-top:8px">關閉</button>`);
+      const o = modal(`<div class="careModalCat">${carePochi(t.by, catOf(t.by), "tired")}</div><h3>🏳️ 休戰中</h3><p>${mine?"你":esc(nameOf(t.by))} 想冷靜一下，還剩 <b>${fmtLeft(t.until-Date.now())}</b></p>${mine?`<button class="btn" id="tcEnd">我好了，提早結束</button>`:`<p class="k">先讓 ta 冷靜一下，時間到會提醒你們 💗</p>`}<button class="btn sub" id="tcClose" style="width:100%;margin-top:8px">關閉</button>`);
       o.querySelector("#tcClose").addEventListener("click", ()=>o.remove());
       const e = o.querySelector("#tcEnd"); if(e) e.addEventListener("click", async ()=>{ o.remove(); await endTruce(true); });
       return; }
-    const o = modal(`<h3>🏳️ 舉起休戰旗</h3><p>想先冷靜一下嗎？選一段時間，對方會知道你<b>會回來</b>，不是不理 ta。</p>
+    const o = modal(`<div class="careModalCat">${carePochi(me.uid, me.cat, "tired")}</div><h3>🏳️ 舉起休戰旗</h3><p>想先冷靜一下嗎？選一段時間，對方會知道你<b>會回來</b>，不是不理 ta。</p>
       <div class="tcGrid">${[10,20,30,60].map(m=>`<button data-min="${m}">${m} 分鐘</button>`).join("")}</div><div class="k">時間到的時候，兩邊都會收到提醒</div>`);
     o.querySelectorAll("[data-min]").forEach(b=>b.addEventListener("click", async ()=>{
       const min = +b.dataset.min; o.remove(); SFX.select();
@@ -4638,7 +4642,7 @@ const App = (function(){
   function letterWriter(){
     const p = partner(); if(!p) return;
     let text = "";
-    const o = modal(`<div class="ltPaper"><div class="ltTo">給 ${esc(p.name)}：</div><div class="ltWrap"><textarea class="ltBody" id="ltBody" placeholder="想說的話，寫在這裡…"></textarea></div><div class="ltFrom">—— ${esc(me.name)}</div></div>
+    const o = modal(`<div class="careModalCat">${carePochi(me.uid, me.cat, "love")}${carePochi(p.user_id, p.cat, "love")}</div><div class="ltPaper"><div class="ltTo">給 ${esc(p.name)}：</div><div class="ltWrap"><textarea class="ltBody" id="ltBody" placeholder="想說的話，寫在這裡…"></textarea></div><div class="ltFrom">—— ${esc(me.name)}</div></div>
       <div class="ltBtns"><button class="btn sub" id="ltCancel">取消</button><button class="btn" id="ltSend">💌 寄出</button></div>`, "letter");
     const fld = caretField(o.querySelector("#ltBody"), 800);
     fld.el.addEventListener("input", ()=>{ text = fld.value; });
@@ -4650,7 +4654,7 @@ const App = (function(){
       if(kbx.composing()) kbx.flush();
       const t = text.trim(); if(!t){ toast("先寫點什麼吧"); return; }
       kbx.close(); o.remove();
-      try{ const row = await B.send("💌 寫了一封信給你", "letter", me.name, me.cat, t); addMessage(row); SFX.send(); toast(`${sprite(me.cat||"orange","love")} 信寄出去了！`); }catch(e){ toast("寄信失敗，請再試一次"); }
+      try{ const row = await B.send("💌 寫了一封信給你", "letter", me.name, me.cat, t); addMessage(row); SFX.send(); toast(`${carePochi(me.uid, me.cat, "love", "careToastCat")} 信寄出去了！`); }catch(e){ toast("寄信失敗，請再試一次"); }
     });
   }
   // ---- 定時訊息：寫好、選時間，時間到伺服器自動用自己的名字傳出去（送出前只有自己看得到）----
@@ -4764,23 +4768,23 @@ const App = (function(){
                             : await B.send("想跟你和好 🤝", "makeup", me.name, me.cat);
       addMessage(row);
     }catch(e){}
-    if(!completed) toast(`${sprite(me.cat||"orange","cry")} 已經跟 ${esc(p.name)} 說了，等 ta 按下和好`);
+    if(!completed) toast(`${carePochi(me.uid, me.cat, "sad", "careToastCat")} 已經跟 ${esc(p.name)} 說了，等 ta 按下和好`);
   }
   async function cancelMakeup(){
     const ok = await update("mood", st=>{ if(!st || !st.makeup || !st.makeup.req || !st.makeup.req[me.uid]) return undefined; delete st.makeup.req[me.uid]; return st; });
-    if(ok) toast(`${sprite(me.cat||"orange","normal")} 已經取消和好請求`);
+    if(ok) toast(`${carePochi(me.uid, me.cat, "normal", "careToastCat")} 已經取消和好請求`);
   }
   let shownMakeup = null;
   function playHug(n){
     const p = partner(); if(!p) return;
     const o = document.createElement("div"); o.className = "loveFx hugFx";
-    o.innerHTML = `<div class="lfBg"></div><div class="lfStage"><div class="lfCat l" id="hgL">${sprite(me.cat||"orange","cry")}</div><div class="lfCat r" id="hgR">${sprite(p.cat,"cry")}</div>
+    o.innerHTML = `<div class="lfBg"></div><div class="lfStage"><div class="lfCat l" id="hgL">${carePochi(me.uid, me.cat, "sad")}</div><div class="lfCat r" id="hgR">${carePochi(p.user_id, p.cat, "sad")}</div>
       <div class="lfKiss hidden" id="hgTxt">抱抱～</div><div class="lfBig hidden" id="hgBig">🤝</div></div><div class="lfTxt">和好了！第 ${n} 次一起和好 💗</div>`;
     document.body.appendChild(o);
     const L=o.querySelector("#hgL"), R=o.querySelector("#hgR");
     L.animate([{transform:"translateX(0)"},{transform:"translateX(118%)"}],{duration:1200,easing:"steps(8,end)",fill:"forwards"});
     R.animate([{transform:"translateX(0)"},{transform:"translateX(-118%)"}],{duration:1200,easing:"steps(8,end)",fill:"forwards"});
-    setTimeout(()=>{ L.innerHTML=sprite(me.cat||"orange","love"); R.innerHTML=sprite(p.cat,"love"); const t=o.querySelector("#hgTxt"); t.classList.remove("hidden"); t.animate([{transform:"translate(-50%,0) scale(.3)",opacity:0},{transform:"translate(-50%,-20px) scale(1.2)",opacity:1}],{duration:400,fill:"forwards"}); SFX.level(); burst(); haptic(); }, 1250);
+    setTimeout(()=>{ L.innerHTML=carePochi(me.uid, me.cat, "love"); R.innerHTML=carePochi(p.user_id, p.cat, "love"); const t=o.querySelector("#hgTxt"); t.classList.remove("hidden"); t.animate([{transform:"translate(-50%,0) scale(.3)",opacity:0},{transform:"translate(-50%,-20px) scale(1.2)",opacity:1}],{duration:400,fill:"forwards"}); SFX.level(); burst(); haptic(); }, 1250);
     setTimeout(()=>{ const b=o.querySelector("#hgBig"); b.classList.remove("hidden"); b.animate([{transform:"translate(-50%,-50%) scale(0)"},{transform:"translate(-50%,-50%) scale(1.3)",offset:.6},{transform:"translate(-50%,-50%) scale(1)"}],{duration:500,fill:"forwards"}); }, 1800);
     const close=()=>{ o.style.pointerEvents="none"; o.animate([{opacity:1},{opacity:0}],{duration:300}).onfinish=()=>o.remove(); setTimeout(()=>o.remove(), 450); };
     o.addEventListener("click", close); setTimeout(close, 4200);
@@ -4969,7 +4973,7 @@ const App = (function(){
     const T = [
       ["status", `<span class="tI">${icon("board")}</span>`, "狀態", ps && ps.def[0]!=="free" ? ps.def[2]+ps.def[1] : "看 ta 在幹嘛", ps && ps.def[0]!=="free"],
       ["daily", `<span class="tI">${icon(slot==="n"?"moon":"sun")}</span>`, "打卡", needGreet ? (slot==="m"?"說早安":"說晚安") : n ? `🔥${n} 天` : "晚點再來", needGreet],
-      ["care", `<span class="tI cat">${sprite(p.cat, pm?pm[3]:"normal")}</span>`, "心情", truce() ? "休戰中" : theirReq ? "想和好" : pm ? pm[1] : "心情小站", careAlert],
+      ["care", `<span class="tI cat">${carePochi(p.user_id, p.cat, pm?pm[0]:"normal", "careTileCat")}</span>`, "心情", truce() ? "休戰中" : theirReq ? "想和好" : pm ? pm[1] : "心情小站", careAlert],
       ["notes", notesIc(), "記事", notesSub(), notesDue()],
       ["pet", `<span class="tI cat">${cats.length ? sprite(cats[0].color, P.mood(cats[0]).face) : sprite("white","curl",{soft:true})}</span>`, "養貓", !cats.length ? "去領養" : hungry.length ? "肚子餓了" : cats.map(c=>c.name).join("・"), !cats.length || hungry.length>0],
     ];
