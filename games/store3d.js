@@ -4695,3 +4695,5 @@
     unmount: function () { if (cur) cur.unmount(); }
   };
 })();
+
+// v1156 快取刷新：風格屋頂恢復版（噴水池除外）

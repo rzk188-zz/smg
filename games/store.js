@@ -2907,3 +2907,5 @@ App.registerGame({
   unmount(){ document.body.classList.remove("stOn"); if(this._stop) this._stop(); }
 });
 })();
+
+// v1156 快取刷新：風格屋頂恢復版（噴水池除外）
