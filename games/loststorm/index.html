@@ -411,7 +411,7 @@
       // 以前的「同區最近 20 人」篩選已移除，不要加回。
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
-      function actOf(r){ return r.act?{id:r.act,at:r.actAt||0}:undefined; }
+      function actOf(r){ return (r.act&&r.act!=='sit'&&r.act!=='sit_talk')?{id:r.act,at:r.actAt||0}:undefined; }
       // 表情動作本地播放（2026-12-17 修）：原作點表情只把 act 送官方伺服器，
       // 靠伺服器把自己當 resident 回播才看得到動畫；本站沒有官方伺服器，
       // 之前自己點了完全沒動作（別人看得到、自己看不到）。改把 act 直接套到
@@ -430,6 +430,7 @@
       var lastEmoteKey='',emoteTimer=null,seated=false;
       var seatAnchor=null,seatSuppressedKey='',seatLastHp=null;
       function applyLocalEmote(act){
+        if(act&&(act.id==='sit'||act.id==='sit_talk')&&!window.__lsMount)act=null; // 坐下已移除：非騎乘永不播 sit
         var key=act?act.id+'@'+act.at:'';
         if(key===lastEmoteKey)return;
         var view=window.__lsPlayerView,loaded=window.__lsPlayerLoaded,g=window.__lsGestures;
@@ -439,10 +440,10 @@
         if(emoteTimer){clearTimeout(emoteTimer);emoteTimer=null;}
         try{ if(view.rig&&view.rig.setPlanted)view.rig.setPlanted(act&&(act.id==='sit'||act.id==='sit_talk')?['driftwood_staff']:[]); }catch(e){}
         if(!act){
-          if(seated){ seated=false;
-            var exit=g.clip(loaded,'Sitting_Exit');
-            view.gesture(exit||null,null);
-          }else view.gesture(null,null);
+          // 坐下移除（2026-12-19）：不再播 Sitting_Exit——gesture posture
+          // 仍 seated 會回播 Sitting_Idle，下馬/靜止自己坐下。直接清
+          // gesture 站立，sit clip 只准騎乘 mountSync 強制播。
+          seated=false; view.gesture(null,null);
           return;
         }
         var def=EMOTES[act.id]; if(!def)return;
@@ -676,7 +677,13 @@
             else if(pm){ var pj=JSON.parse(pm); if(pj&&MOUNT_NAMES[pj.id])prevMountId=pj.id; } }catch(e2){}
           localStorage.setItem('meow-ls-mount',JSON.stringify(
             {id:window.__lsMount||prevMountId,on:!!window.__lsMount})); }catch(e){}
-        if(!window.__lsMount)lsVignette(false);
+        if(!window.__lsMount){ lsVignette(false); try{lsStandUp();applyLocalEmote(null);
+          var _rig=window.__lsPlayerView&&window.__lsPlayerView.rig;
+          if(_rig){ if(window.__lsSitClip&&_rig.mixer){var _sa2=_rig.mixer.clipAction(window.__lsSitClip);_sa2.setEffectiveWeight(0);_sa2.stop();}
+            _rig.__lsSitForced=false;_rig.__lsMounted=false;_rig.__lsMountLift=0;_rig.__lsRideBase=null;
+            if(_rig.model){_rig.model.position.set(0,0,0);_rig.model.rotation.set(0,0,0);}
+            if(_rig.__lsRideRootBind){var _rb5=_rig.model&&_rig.model.getObjectByName('root');if(_rb5)_rb5.quaternion.copy(_rig.__lsRideRootBind);} lsResetSkeleton(_rig); }
+        }catch(e){} }
         lastSent=0; lastKey=''; // 下一幀 pose 立刻帶新 mount 給父層
         if(announce!==false)lsToast(window.__lsMount?
           '騎上「'+MOUNT_NAMES[window.__lsMount]+'」坐騎，移動速度 +45%':'已下馬');
@@ -1270,10 +1277,12 @@
       // 跨坐程序骨骼 offset 已移除不要加回。lift/seatZ 為 root 歸正
       // 後校準值，back* 為 gallop 背高曲線，起伏跟背同步。
       var RIDE_POSE={
-        wolf:{lift:0.69,seatZ:-0.78,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
-        panther:{lift:1.00,seatZ:-0.73,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
-        horse:{lift:1.28,seatZ:-0.68,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
-        lion:{lift:1.21,seatZ:-1.13,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
+        wolf:{lift:1.03,seatZ:-0.78,backIdle:1.12,backBase:1.122,backSin:-0.084,backCos:0.076},
+        panther:{lift:1.34,seatZ:-0.73,backIdle:1.43,backBase:1.498,backSin:-0.006,backCos:-0.015},
+        horse:{lift:1.62,seatZ:-0.68,backIdle:1.71,backBase:1.715,backSin:-0.032,backCos:0.066},
+        lion:{lift:1.55,seatZ:-1.13,backIdle:1.64,backBase:1.638,backSin:0,backCos:0}};
+      function lsResetSkeleton(rig){ try{ if(rig.model)rig.model.traverse(function(o){
+        if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.pose)o.skeleton.pose(); }); }catch(e){} }
       function ridePoseSync(rig,kind,moving,phase){
         if(!kind||!rig.model)return;
         var p=RIDE_POSE[kind]; if(!p)return;
@@ -1336,9 +1345,13 @@
           if(!window.__lsMount&&!anyRemoteMount&&!rig.__lsMountGroup){
             if(rig.__lsMountLift>0.001){ rig.__lsMountLift=0;
               if(rig.model){rig.model.position.y=0;rig.model.position.z=0;rig.model.position.x=0;rig.model.rotation.x=0;rig.model.rotation.z=0;rig.model.rotation.y=0;} }
-            if(rig.__lsSitForced&&window.__lsSitClip&&rig.mixer){
-              try{ rig.mixer.clipAction(window.__lsSitClip).stop(); }catch(e){}
+            if(window.__lsSitClip&&rig.mixer){
+              try{ var _sa=rig.mixer.clipAction(window.__lsSitClip);
+                if(_sa.isRunning()||_sa.getEffectiveWeight()>0){_sa.setEffectiveWeight(0);_sa.stop();} }catch(e){}
               rig.__lsSitForced=false; }
+            rig.__lsRideBase=null;
+            if(rig.__lsRideRootBind){ var _rb4=rig.model&&rig.model.getObjectByName('root');
+              if(_rb4)_rb4.quaternion.copy(rig.__lsRideRootBind); }
             rig.__lsMounted=false; return; }
           var dead=state.deadTime>0;
           // 死亡坐騎姿勢卡住修復（2026-12-18）：死亡時原作 die() 不清
@@ -1394,8 +1407,17 @@
                 sitAct.setLoop(2201,Infinity); sitAct.timeScale=1;
                 sitAct.setEffectiveWeight(1); sitAct.play();
                 rig.__lsSitForced=true;
-              }else if(rig.__lsSitForced){
-                sitAct.stop(); rig.__lsSitForced=false;
+              }else{
+                // 非騎乘/出招/擊退：一律清 sit action 與權重（2026-12-19
+                // 實機靜止自己坐下），不只清 forced 旗標那條路。
+                if(sitAct.isRunning()||sitAct.getEffectiveWeight()>0){
+                  sitAct.setEffectiveWeight(0); sitAct.stop(); }
+                rig.__lsSitForced=false;
+                if(!kind){
+                  rig.__lsRideBase=null;
+                  if(rig.__lsRideRootBind){ var _rb3=rig.model&&rig.model.getObjectByName('root');
+                    if(_rb3)_rb3.quaternion.copy(rig.__lsRideRootBind); }
+                }
               }
             }
           }catch(e){}
@@ -1952,7 +1974,7 @@
         }
         if(_pp0&&isFinite(Number(_pp0.life)))seatLastHp=Number(_pp0.life);
         if(!_posture){ seatAnchor=null; if(!v.act)seatSuppressedKey=''; }
-        var _effAct=(v.act==='sit'||(_posture&&seatSuppressedKey===_akey))?null:v.act; // 坐下移除：不播/不廣播 sit
+        var _effAct=_posture?null:v.act; // 坐下移除：不播/不廣播 sit
         applyLocalEmote(_dead?null:(_effAct?{id:_effAct,at:v.actAt||0}
           :(window.__lsMount?{id:'sit',at:1}:null)));
         if(v.zone!==curZone){ curZone=v.zone;
