@@ -1740,7 +1740,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1152').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1157').then(r=>r.text())));
 await import(URL.createObjectURL(new Blob([parts.join('')
   .split('/games/loststorm/assets/').join(location.origin+'/games/loststorm/assets/')
   .split('{BASE_URL:`./`,DEV:!1,MODE:`portal`,PROD:!0,SSR:!1}.VITE_ASSET_BASE').join(JSON.stringify(location.origin+'/games/loststorm/sounds/'))
@@ -1993,7 +1993,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
   // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
   // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
-  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1600,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:100,mid:5200,far:4200,splashes:1600,sprays:2,mist:10,lens:!0}')
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:1024,msaaSamples:0,zoneLights:4,barrierRows:3,flashLights:2,markerLights:!0,particleCapacity:1200,mistLayers:3,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:80,mid:3600,far:2800,splashes:1100,sprays:2,mist:8,lens:!0}')
   // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
   // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
@@ -2016,7 +2016,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // window90/dropShare.16（持續 GPU 跟不上才降）、升回要等 30 秒且
   // 幾乎沒掉幀、階梯變緩；貼圖縮小 CK 原本 high 品質同步 drawImage，
   // 4096→1024 每張在主執行緒卡數十 ms，新怪/新模型出現就頓，改 low。
-  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.01,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:45,floorRatio:.55,steps:[1,.9,.8,.7,.6]}')
+  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.18,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:60,dropShare:.12,raiseShare:.01,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:20,floorRatio:.55,steps:[1,.9,.8,.7,.6]}')
   .split('a.imageSmoothingQuality=`high`,a.drawImage(n,0,0,r.width,r.height)').join('a.imageSmoothingQuality=`low`,a.drawImage(n,0,0,r.width,r.height)')
   // 記憶體再降（2026-12-18 使用者實測仍吃 6000MB）：桌機改半尺寸
   // 地表貼圖＋模型/地表貼圖上限 1024（原圖解碼後縮小並關閉）、關
@@ -2062,8 +2062,26 @@ await import(URL.createObjectURL(new Blob([parts.join('')
     .join("function vWt(e,t,n,r,i){let a=new Oi(n,r,t.length),o=i?null:UJ(),s=o===null?null:new Oi(o.geometry,o.material,t.length);a.matrixAutoUpdate=!1,a.updateMatrix(),window.__lsFreezeStatic=(window.__lsFreezeStatic||0)+1,s!==null&&(s.matrixAutoUpdate=!1,s.updateMatrix(),s.renderOrder=1);")
   .split("let l=new Oi(s,wJt(i),o);l.instanceMatrix.setUsage(Qe),l.castShadow=!1,l.receiveShadow=!1,l.frustumCulled=!1,l.count=0,r.add(l)")
     .join("let l=new Oi(s,wJt(i),o);l.matrixAutoUpdate=!1,l.updateMatrix(),window.__lsFreezeStatic=(window.__lsFreezeStatic||0)+1,l.instanceMatrix.setUsage(Qe),l.castShadow=!1,l.receiveShadow=!1,l.frustumCulled=!1,l.count=0,r.add(l)")
+  // 電腦效能包 v1157（2026-12-19 使用者實機仍卡＋掉幀，headless 進遊戲
+  // profile：SwiftShader 低畫質 560x315 仍 500ms/幀、draw 27/幀，瓶頸是
+  // 全螢幕 fill（霧 5 層平面＋haze/output/FXAA pass）＋霧 wake 網格 JS；
+  // JS 最大單項 EGt 霧模擬約 3.4ms/幀）。修法：
+  // a 陰影隔幀更新（只在世界 render 內關 autoUpdate、needsUpdate 隔幀，
+  //   render 後立刻還原 autoUpdate=!0，大廳 stage render 照常更新，
+  //   不重演 v1125 大廳蓋黑）；影子 30Hz 更新肉眼無感，陰影 draw 減半。
   .split("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),P===null?r.render(s,A):P.render()")
-    .join("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),P===null?r.render(s,A):P.render()")
+    .join("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),r.shadowMap.autoUpdate=!1,r.shadowMap.needsUpdate=(window.__lsShadowTick=(window.__lsShadowTick||0)+1)%2===1,P===null?r.render(s,A):P.render(),r.shadowMap.autoUpdate=!0")
+  // b 霧：桌機 cells 96→64（9216→4096 格，EGt 模擬＋每幀貼圖上傳
+  //   減 56%）、層 5→3（全螢幕透明平面 fill 減 40%）、octaves 3→2、
+  //   motes 260→180；springStep 1/90→1/60（60fps 子步 2→1）。
+  .split("tiers:{desktop:{cells:96,layers:[0,1,2,3,4],octaves:3,motes:260}")
+    .join("tiers:{desktop:{cells:64,layers:[0,2,4],octaves:2,motes:180}")
+  .split("springStep:1/90").join("springStep:1/60")
+  // c 自適應解析度門檻（上方 t7 join）：missedAfter 1.5→1.18（原 interval
+  //   >25ms 才算掉幀，卡在 50fps 永遠不降解析度）、window 90→60、
+  //   dropShare .16→.12、settle 45→20，持續跟不上就快降、升回仍慢。
+  // d 雨量/粒子（上方 desktop tier join）：雨 mid/far/splash 約減 3 成、
+  //   particleCapacity 1600→1200。
   // 6 HUD 只在需要時更新：生命/魔力/技能/藥水維持每幀；Boss 條/XP/
   // 光環改隔幀（30Hz）， surge/深淵/任務/提示改每 4 幀（15Hz，事件
   // 仍即時 handle、提示事件在 se 累積不遺失）。小地圖 canvas 改每
