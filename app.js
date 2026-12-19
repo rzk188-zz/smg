@@ -6981,7 +6981,32 @@ const App = (function(){
       oldBtn.textContent="已經有小窩／換手機登入";
       const backBtn=document.createElement("button"); backBtn.className="btn sub"; backBtn.style.width="100%";
       backBtn.textContent="◀ 改貓和名字";
-      $("nm").after(nextBtn, oldBtn, backBtn);
+      // 選貓頁直接給信箱／Google 登入：已經有帳號的玩家不用重頭建貓取名字，登入就接回原本小窩和玩家檔案
+      const loginBox=document.createElement("div");
+      loginBox.style.cssText="display:flex;flex-direction:column;gap:10px;width:100%";
+      loginBox.innerHTML=`<div class="k" style="text-align:center">已經有帳號？直接登入，不用重頭來</div>
+        <button class="btn sub" id="bMailIn1" style="width:100%">📧 用信箱登入</button>
+        <button class="btn sub" id="bGoogleIn1" style="width:100%"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>用 Google 登入</button>
+        <div id="mailBox1" class="hidden" style="display:flex;flex-direction:column;gap:10px"><input id="mEm1" type="email" placeholder="信箱" autocomplete="email"><input id="mPw1" type="password" placeholder="密碼" autocomplete="current-password"><button class="btn" id="bMailGo1">登入</button><button class="btn sub" id="bMailForgot1" style="width:100%">忘記密碼，寄重設信</button></div>`;
+      $("nm").after(nextBtn, loginBox, oldBtn, backBtn);
+      loginBox.querySelector("#bMailIn1").addEventListener("click", e=>{ loginBox.querySelector("#mailBox1").classList.remove("hidden"); e.currentTarget.classList.add("hidden"); loginBox.querySelector("#mEm1").focus(); });
+      loginBox.querySelector("#bMailGo1").addEventListener("click", async e=>{
+        const b=e.currentTarget, em=loginBox.querySelector("#mEm1").value.trim(), pw=loginBox.querySelector("#mPw1").value;
+        if(!em||!pw){ $("err").textContent="填信箱和密碼喔"; return; }
+        b.disabled=true;
+        try{ await B.nestEmailLogin(em,pw); location.reload(); }
+        catch(err){ b.disabled=false; const m=String(err.message||err);
+          $("err").textContent=/invalid login/i.test(m)?"信箱或密碼不對，或還沒點驗證信":"登入失敗："+m; } });
+      loginBox.querySelector("#bMailForgot1").addEventListener("click", async ()=>{
+        const em=loginBox.querySelector("#mEm1").value.trim();
+        if(!em){ $("err").textContent="先填信箱，再按忘記密碼"; return; }
+        try{ await B.nestResetPassword(em); $("err").textContent="重設信寄出了，去信箱點連結 📧"; }
+        catch(err){ $("err").textContent="寄信失敗："+(err.message||err); } });
+      loginBox.querySelector("#bGoogleIn1").addEventListener("click", async e=>{
+        const b=e.currentTarget; b.disabled=true;
+        try{ await B.nestGoogleLogin(); }
+        catch(err){ b.disabled=false; const m=String(err.message||err);
+          $("err").textContent=/google_not_enabled/.test(m)?"Google 登入還沒開啟（負責人設定中），先用邀請碼或信箱找回喔":"Google 登入失敗："+m; } });
       const step2Els=["mPick","bCreate","bHave","bLinkIn","bMailIn","bGoogleIn","mailBox","joinBox","bJoin"]
         .map(id=>$(id)).filter(Boolean);
       if(prefCode){ const cd=$("cd"); if(cd){ step2Els.push(cd); if(cd.previousElementSibling) step2Els.push(cd.previousElementSibling); } }
@@ -6992,6 +7017,7 @@ const App = (function(){
         // 第二步還原各區塊原本的顯示狀態（邀請碼／信箱框原本收起，點按鈕才展開，不要一進第二步就全攤開）
         step2Els.forEach(el=>el.classList.toggle("hidden", n===1 ? true : !!origHidden.get(el)));
         nextBtn.classList.toggle("hidden", n!==1);
+        loginBox.classList.toggle("hidden", n!==1);
         oldBtn.classList.toggle("hidden", n!==1);
         backBtn.classList.toggle("hidden", n!==2);
         if(n===2){ const bc=$("bCreate"); if(bc) bc.scrollIntoView({block:"center",behavior:"smooth"}); }
