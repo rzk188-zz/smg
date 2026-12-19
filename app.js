@@ -1184,7 +1184,7 @@ const App = (function(){
     ["hearttag","愛心掛牌","pochiDecHeartTag",23,4,18,34],["shelf","櫃子","pochiDecShelf",0,36,74,95],
     ["miniplants","小盆栽","pochiDecMiniPlants",1,28,34,58],["plant","盆栽","pochiDecPlant",23,42,40,96],
     ["scratch","貓抓柱","pochiDecScratchPost",43,29,48,83],["roundscratch","圓形跳台","pochiDecRoundScratch",68,40,52,87],
-    ["table","小桌子","pochiDecTable",82,55,58,58],["extrabed","貓床","pochiDecExtraBed",30,57,110,82],
+    ["table","小桌子","pochiDecTable",82,55,58,58],["extrabed","貓床","pochiDecExtraBed",64,64,110,82],
     ["foodbag","飼料袋","pochiDecFoodBag",13,85,30,57],["cans","罐罐","pochiDecCans",20,91,74,34],
     ["bowl2","食碗2","pochiDecBowl2",34,90,44,38],["toyfish","玩具魚","pochiDecToyFish",56,72,44,35],
     ["dice","骰子","pochiDecDice",27,72,46,44],["home","貓屋","pochiHomeSpr",3,15,104,104],
@@ -1192,25 +1192,147 @@ const App = (function(){
     ["bowl","食碗","pochiBowlSpr",4,88,44,44],["fish","小魚","pochiFishSpr",18,92,48,24],
     ["mouse","老鼠玩具","pochiMouseSpr",61,86,52,52],["ball","毛線球","pochiBallSpr",85,68,32,32]
   ];
-  let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false;
+  let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
+  // 一開始房間只放兩個貓床（左邊對方的床固定、右邊自己的貓床可布置），其他全部清空，玩家自己加。
+  // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
+  const pochiDefaultState = () => ({ v:2, items:{ extrabed:{ on:1, x:64, y:64 } } });
   function pochiLayout(){
-    const saved = (pochiRoomSt && pochiRoomSt.items) || {};
+    const isV2 = pochiRoomSt && pochiRoomSt.v >= 2;
+    const saved = isV2 ? (pochiRoomSt.items || {}) : pochiDefaultState().items;
     return POCHI_ITEMS.map(([id,name,cls,x,y,w,h]) => {
       const s = saved[id];
       return { id, name, cls, w, h,
         x: s && isFinite(+s.x) ? Math.max(0, Math.min(94, +s.x)) : x,
         y: s && isFinite(+s.y) ? Math.max(0, Math.min(92, +s.y)) : y,
-        on: !s || s.on !== 0 };
+        on: !!(s && s.on !== 0) };
     });
+  }
+  async function pochiMigrate(st){
+    if(!st || st.v >= 2 || pochiMigrating) return;
+    pochiMigrating = true;
+    const r = await update("pochiroom", cur => (cur && cur.v >= 2) ? cur : pochiDefaultState()).catch(() => null);
+    pochiMigrating = false;
+    if(r) pochiRoomSt = r;
   }
   async function pochiSaveItem(id, patch){
     const r = await update("pochiroom", st => {
-      st = st && st.items ? st : { v:1, items:{} };
+      st = (st && st.v >= 2 && st.items) ? st : pochiDefaultState();
       st.items[id] = Object.assign({}, st.items[id] || {}, patch);
       return st;
     }).catch(() => null);
     if(r) pochiRoomSt = r;
     return r;
+  }
+  // ---- 在線貓自由活動：走動／跑／跳／玩／舔毛／待機隨機行為，尋路避開家具 ----
+  // 位置用「腳底中心」的房間百分比座標，跨重繪保留；離線的貓不在這裡跑，睡在自己床上。
+  const pochiCatPos = { me:{ x:52, y:94 }, partner:{ x:78, y:80 } };
+  let pochiRoamTimers = [];
+  function pochiStopRoam(){ pochiRoamTimers.forEach(t => { clearTimeout(t); cancelAnimationFrame(t); }); pochiRoamTimers = []; }
+  function pochiObstacles(room){
+    const W = room.clientWidth || 400, H = room.clientHeight || 470;
+    const obs = [{ x0:-2, x1:44, y0:66, y1:94 }]; // 左邊對方的床（固定）
+    pochiLayout().filter(it => it.on).forEach(it => {
+      const wPct = it.w / W * 100, hPct = it.h / H * 100;
+      if(it.y + hPct < 50) return; // 牆上掛的東西不擋路
+      obs.push({ x0:it.x, x1:it.x + wPct, y0:it.y + hPct * 0.45, y1:it.y + hPct });
+    });
+    return obs;
+  }
+  function pochiPath(room, from, to){
+    // 簡單格子 A*：格子中心落在家具（加寬）裡就不能走
+    const obs = pochiObstacles(room);
+    const GX = 45, GY = 24, X0 = 5, X1 = 95, Y0 = 54, Y1 = 99;
+    const cx = i => X0 + (X1 - X0) * i / (GX - 1), cy = j => Y0 + (Y1 - Y0) * j / (GY - 1);
+    const blocked = (i, j) => Math.abs(cx(i) - 50) / 43 + Math.abs(cy(j) - 71) / 26 > 1 // 只在地板菱形範圍內活動，不爬牆
+      || obs.some(o => cx(i) > o.x0 - 4 && cx(i) < o.x1 + 4 && cy(j) > o.y0 - 2 && cy(j) < o.y1 + 3);
+    const near = pt => { let bi = 0, bj = 0, bd = 1e9;
+      for(let j = 0; j < GY; j++) for(let i = 0; i < GX; i++){ if(blocked(i, j)) continue;
+        const d = (cx(i) - pt.x) ** 2 + (cy(j) - pt.y) ** 2; if(d < bd){ bd = d; bi = i; bj = j; } }
+      return [bi, bj]; };
+    const [si, sj] = near(from), [ti, tj] = near(to);
+    const key = (i, j) => j * GX + i, open = [[si, sj]], came = {}, gs = { [key(si, sj)]:0 }, seen = new Set([key(si, sj)]);
+    const h = (i, j) => Math.abs(i - ti) + Math.abs(j - tj);
+    while(open.length){
+      let bi = 0; for(let k = 1; k < open.length; k++) if(gs[key(...open[k])] + h(...open[k]) < gs[key(...open[bi])] + h(...open[bi])) bi = k;
+      const [i, j] = open.splice(bi, 1)[0];
+      if(i === ti && j === tj){
+        const path = []; let cur = [i, j];
+        while(cur){ path.unshift({ x:cx(cur[0]), y:cy(cur[1]) }); cur = came[key(...cur)]; }
+        path.push({ x:cx(ti), y:cy(tj) });
+        return path.filter((pt, k) => k === 0 || pt.x !== path[k-1].x || pt.y !== path[k-1].y);
+      }
+      for(const [di, dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const ni = i + di, nj = j + dj;
+        if(ni < 0 || nj < 0 || ni >= GX || nj >= GY || blocked(ni, nj)) continue;
+        const nk = key(ni, nj), ng = gs[key(i, j)] + (di && dj ? 1.41 : 1);
+        if(seen.has(nk) && gs[nk] <= ng) continue;
+        seen.add(nk); gs[nk] = ng; came[nk] = [i, j]; open.push([ni, nj]);
+      }
+    }
+    return null;
+  }
+  function pochiStartRoam(v){
+    pochiStopRoam();
+    const room = v.querySelector("#pochiRoom"); if(!room) return;
+    const cats = [...room.querySelectorAll("[data-roam]")];
+    if(!cats.length) return;
+    const alive = () => route === "pochi" && document.body.contains(room);
+    const later = (fn, ms) => { const t = setTimeout(() => { if(alive()) fn(); }, ms); pochiRoamTimers.push(t); };
+    cats.forEach(el => {
+      const who = el.dataset.roam, spr = el.querySelector(".pochiPaidCat");
+      const place = (arc) => { const pos = pochiCatPos[who];
+        el.style.left = pos.x + "%"; el.style.top = pos.y + "%";
+        el.style.zIndex = 20 + Math.round(pos.y);
+        el.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`; };
+      const setAnim = (anim, dur) => { spr.dataset.anim = anim; spr.style.animationDuration = dur ? dur + "s" : ""; };
+      place(0);
+      const moveTo = (target, speed, anim, dur, done) => {
+        const path = pochiPath(room, pochiCatPos[who], target);
+        if(!path || path.length < 2){ done(); return; }
+        setAnim(anim, dur);
+        let seg = 1, last = performance.now();
+        const step = now => {
+          if(!alive()) return;
+          const dt = Math.min(0.05, (now - last) / 1000); last = now;
+          const pos = pochiCatPos[who], goal = path[seg];
+          const W = room.clientWidth || 400, H = room.clientHeight || 470;
+          const dx = (goal.x - pos.x) / 100 * W, dy = (goal.y - pos.y) / 100 * H;
+          const dist = Math.hypot(dx, dy), move = speed * dt;
+          if(Math.abs(dx) > 2) spr.classList.toggle("flip", dx < 0);
+          if(dist <= move){ pos.x = goal.x; pos.y = goal.y; seg++;
+            if(seg >= path.length){ place(0); done(); return; } }
+          else { pos.x += dx / dist * move / W * 100; pos.y += dy / dist * move / H * 100; }
+          place(0);
+          pochiRoamTimers.push(requestAnimationFrame(step));
+        };
+        pochiRoamTimers.push(requestAnimationFrame(step));
+      };
+      const behave = () => {
+        if(!alive()) return;
+        if(pochiEditing){ setAnim("idle"); later(behave, 1500); return; }
+        const r = Math.random();
+        const target = { x:8 + Math.random() * 84, y:60 + Math.random() * 38 };
+        if(r < 0.34) moveTo(target, 52, "run", 0.85, () => later(behave, 300 + Math.random() * 900));        // 走動（跑步圖放慢）
+        else if(r < 0.52) moveTo(target, 135, "run", 0.42, () => later(behave, 200 + Math.random() * 700)); // 跑
+        else if(r < 0.64){ // 跳：往附近跳一小段，帶拋物線
+          const pos = pochiCatPos[who], goal = { x:Math.max(8, Math.min(92, pos.x + (Math.random() * 36 - 18))), y:Math.max(60, Math.min(98, pos.y + (Math.random() * 16 - 8))) };
+          const path = pochiPath(room, pos, goal);
+          if(!path){ later(behave, 400); return; }
+          const end = path[path.length - 1], sx = pos.x, sy = pos.y, t0 = performance.now(), T = 850;
+          setAnim("jump", 0.85); spr.classList.toggle("flip", end.x < sx);
+          const hop = now => { if(!alive()) return;
+            const k = Math.min(1, (now - t0) / T);
+            pos.x = sx + (end.x - sx) * k; pos.y = sy + (end.y - sy) * k;
+            place(Math.sin(k * Math.PI) * 46);
+            if(k < 1) pochiRoamTimers.push(requestAnimationFrame(hop)); else { place(0); later(behave, 300 + Math.random() * 800); } };
+          pochiRoamTimers.push(requestAnimationFrame(hop));
+        }
+        else if(r < 0.78){ setAnim(Math.random() < 0.5 ? "play" : "happy"); later(behave, 2200 + Math.random() * 1800); } // 玩
+        else if(r < 0.90){ setAnim("groom"); later(behave, 2600 + Math.random() * 2200); }                                 // 舔毛
+        else { setAnim(Math.random() < 0.5 ? "idle" : "excited"); later(behave, 2000 + Math.random() * 2200); }             // 待機
+      };
+      later(behave, 400 + Math.random() * 1600);
+    });
   }
   function viewPochi(v){
     const p = partner();
@@ -1222,6 +1344,7 @@ const App = (function(){
     const savedColor = store.get("pochi_color");
     const myColor = PCOLORS.some(c => c[0] === savedColor) ? savedColor : pochiColor(me.cat);
     const pColor = pochiColor(p && p.cat);
+    const pOnline = !!(p && isOnline(p.user_id)); // 對方在線醒來活動、離線在她的床上睡覺（自己離線時對方那邊同理）
     v.innerHTML = `<div class="pochi">
       <div class="pochiTop">
         <span class="pochiAva pcat-${myColor}"><span class="pochiAvaSpr"></span></span>
@@ -1231,21 +1354,21 @@ const App = (function(){
       </div>
       <div class="pochiRoom${pochiEditing ? " editing" : ""}" id="pochiRoom">
         <div class="pochiRoomBg"></div>
-        ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px"></div>`).join("")}
-        <div class="pochiHeart h1">💗</div><div class="pochiHeart h2">💗</div>
-        ${p ? `<div class="pochiBedSpr"><div class="pochiBedImg"></div><span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pColor}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div><span class="pochiName">${esc(pName)}</span></div>` : ""}
-        <div class="pochiCatWrap main pcat-${myColor}"><div class="pochiPaidCat" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)}</span></div>
+        ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)}"></div>`).join("")}
+        <div class="pochiBedSpr"><div class="pochiBedImg"></div>${p && !pOnline ? `<span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pColor}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div><span class="pochiName">${esc(pName)} 💤</span>` : ""}</div>
+        ${pOnline ? `<div class="pochiCatWrap roam pcat-${pColor}" data-roam="partner" style="left:${pochiCatPos.partner.x}%;top:${pochiCatPos.partner.y}%"><div class="pochiPaidCat" data-anim="idle"></div><span class="pochiName">${esc(pName)} <i class="pochiOnDot"></i></span></div>` : ""}
+        <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)} <i class="pochiOnDot"></i></span></div>
         <button class="pochiEditBtn" id="pochiEditBtn">${pochiEditing ? "✔ 完成布置" : "🛋 布置房間"}</button>
       </div>
       ${pochiEditing ? `<div class="pochiDecorPanel">
-        <div class="pochiDecorHead"><b>布置模式</b><span>拖曳物品放位置，點清單加入／移除，存檔小窩共用</span>
+        <div class="pochiDecorHead"><b>布置模式</b><span>一開始只有兩個貓床，其他自己加：拖曳放位置，點清單加入／移除，存檔小窩共用</span>
           <button id="pochiReset">重設</button></div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
         ${pochiSel ? `<div class="pochiDecorSel">已選：<b>${(POCHI_ITEMS.find(x => x[0] === pochiSel) || [])[1] || ""}</b>
           <button id="pochiRemove">移除這個</button></div>` : ""}
       </div>` : ""}
       <div class="pochiColors"><b>貓色</b>${PCOLORS.map(c => `<button class="pochiColorBtn pcat-${c[0]}${c[0] === myColor ? " on" : ""}" data-pcolor="${c[0]}"><i></i>${c[1]}</button>`).join("")}</div>
-      <p class="pochiHint">點主貓換動作：待機 → 開心 → 跳舞 → 躲紙箱 → 興奮</p>
+      <p class="pochiHint">在線的貓會自己走動、跑、跳、玩、舔毛；離線就回床上睡覺。點貓逗牠一下</p>
       <div class="pochiCards">
         <button class="pochiCard" id="pochiGames"><span>🎮</span><b>來玩遊戲</b><small>全部遊戲都在這</small></button>
         ${isSolo() ? `<button class="pochiCard" id="pochiPet"><span>🐾</span><b>我的貓</b><small>照顧牠一下</small></button>`
@@ -1260,14 +1383,15 @@ const App = (function(){
     on("pochiPet", () => go("game-pet"));
     on("pochiBack", () => go("nest"));
     on("pochiCoinGo", () => go("games"));
-    const PANIMS = ["idle","happy","dance","box","excited"]; let pAnimI = 0;
-    v.querySelectorAll(".pochiCatWrap").forEach(c => c.addEventListener("click", () => { SFX.meow && SFX.meow(); c.classList.remove("boing"); void c.offsetWidth; c.classList.add("boing");
-      if(c.classList.contains("main")){ pAnimI = (pAnimI + 1) % PANIMS.length; const mc = $("pochiMainCat"); if(mc) mc.dataset.anim = PANIMS[pAnimI]; } }));
+    v.querySelectorAll(".pochiCatWrap").forEach(c => c.addEventListener("click", () => { SFX.meow && SFX.meow();
+      const spr = c.querySelector(".pochiPaidCat");
+      if(spr && spr.dataset.anim !== "sleep"){ spr.dataset.anim = Math.random() < 0.5 ? "play" : "happy"; spr.style.animationDuration = ""; } }));
+    pochiStartRoam(v);
     v.querySelectorAll("[data-pcolor]").forEach(b => b.addEventListener("click", () => { SFX.tap(); store.set("pochi_color", b.dataset.pcolor); viewPochi(v); }));
     // ---- 布置模式 ----
     if(!pochiSubbed){ pochiSubbed = true;
-      onState("pochiroom", st => { pochiRoomSt = st; if(route === "pochi" && !pochiDragging) viewPochi(v); });
-      getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; if(route === "pochi") viewPochi(v); } }).catch(() => {});
+      onState("pochiroom", st => { pochiRoomSt = st; pochiMigrate(st); if(route === "pochi" && !pochiDragging) viewPochi(v); });
+      getState("pochiroom").then(r => { if(r && r.state){ pochiRoomSt = r.state; pochiMigrate(r.state); if(route === "pochi") viewPochi(v); } }).catch(() => {});
     }
     const eb = $("pochiEditBtn");
     if(eb) eb.addEventListener("click", () => { SFX.tap(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
@@ -1307,7 +1431,7 @@ const App = (function(){
       const rs = $("pochiReset");
       if(rs) rs.addEventListener("click", async () => {
         SFX.tap();
-        const r = await update("pochiroom", () => ({ v:1, items:{} })).catch(() => null);
+        const r = await update("pochiroom", () => pochiDefaultState()).catch(() => null);
         if(r) pochiRoomSt = r; pochiSel = null;
         if(route === "pochi") viewPochi(v);
       });
@@ -6526,7 +6650,8 @@ const App = (function(){
         if(stateCache[game] && isFam()){ const i = String(game).indexOf(":"); if(i > 0 && game === gk(game.slice(0, i))) famAnnounce(game.slice(0, i)); }
         stateCache[game]={version,state}; emitState(game); } });
     // someone whose app is in the background counts as offline, so they still get notifications
-    B.on("presence", list=>{ online = new Set(list.filter(x=>!x.away).map(x=>x.uid)); renderHeader(); (ctx._presence||[]).forEach(h=>h()); });
+    B.on("presence", list=>{ online = new Set(list.filter(x=>!x.away).map(x=>x.uid)); renderHeader(); (ctx._presence||[]).forEach(h=>h());
+      if(route === "pochi" && !pochiEditing && !pochiDragging) viewPochi($("view")); });
     B.on("status", s=>{ connected = s==="SUBSCRIBED"; if(connected) lastUp = Date.now(); if(s==="SUBSCRIBED") resync(); });
     // 保險：連線斷掉太久就重新連；玩遊戲時每 10 秒偷偷確認有沒有新的一步（即時連線斷了也收得到 ta 的下一步）
     clearInterval(watchT); watchT = setInterval(async ()=>{
