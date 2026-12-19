@@ -1259,7 +1259,7 @@ const App = (function(){
     const saved = isV2 ? (pochiRoomSt.items || {}) : pochiDefaultState().items;
     return POCHI_ITEMS.map(([id,name,cls,x,y,w,h]) => {
       const s = saved[id];
-      const scale = s && isFinite(+s.scale) ? Math.max(0.4, Math.min(2.5, +s.scale)) : 1;
+      const scale = s && isFinite(+s.scale) ? Math.max(1, Math.min(2.5, +s.scale)) : 1;
       return { id, name, cls, scale, w:Math.round(w*0.62*scale), h:Math.round(h*0.62*scale),
         x: s && isFinite(+s.x) ? Math.max(0, Math.min(94, +s.x)) : x,
         y: s && isFinite(+s.y) ? Math.max(0, Math.min(92, +s.y)) : y,
@@ -1286,13 +1286,13 @@ const App = (function(){
   const POCHI_REMOVED = ["toyfish","dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","home","play","carrier","cans","fish","mouse","bowl","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
   let pochiCleaning = false;
   async function pochiCleanRemoved(st){ // 已移除的 7 件物品從存檔清掉（含已放的）
-    if(!st || !st.items || pochiCleaning || !POCHI_REMOVED.some(id => id in st.items)) return;
+    if(!st || !st.items || pochiCleaning || !(POCHI_REMOVED.some(id => id in st.items) || Object.values(st.items).some(it => it && isFinite(+it.scale) && +it.scale < 1))) return;
     pochiCleaning = true;
     const r = await update("pochiroom", cur => { if(cur && cur.items){ const eb = cur.items.extrabed;
       if(eb && isFinite(+eb.x) && isFinite(+eb.y)){ cur.beds = cur.beds || {}; if(!cur.beds[me.uid]) cur.beds[me.uid] = { x:Math.min(56, +eb.x), y:Math.min(54, +eb.y) }; }
       const placedBed = ["bed-blue","bed-brown","bed-green","bed-pink","bed-purple","bed-red"].find(id => id === "bed-blue" ? eb : (cur.items[id] && cur.items[id].on !== 0));
       if(placedBed){ cur.beds = cur.beds || {}; cur.beds[me.uid] = cur.beds[me.uid] || {}; if(!cur.beds[me.uid].color) cur.beds[me.uid].color = placedBed.slice(4); }
-      POCHI_REMOVED.forEach(id => delete cur.items[id]); } return cur; }).catch(() => null);
+      POCHI_REMOVED.forEach(id => delete cur.items[id]); Object.values(cur.items).forEach(it => { if(it && isFinite(+it.scale) && +it.scale < 1) it.scale = 1; }); } return cur; }).catch(() => null);
     pochiCleaning = false; if(r) pochiRoomSt = r;
   }
   // 房間外觀：15 間付費房間可選＋色調自訂（色相/飽和/亮度），存共用存檔 room
@@ -1496,10 +1496,10 @@ const App = (function(){
           return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat" data-anim="idle"></div><span class="pochiName">${esc(b.name)} <i class="pochiOnDot"></i></span></div>`; }).join("")}
         <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)} <i class="pochiOnDot"></i></span></div>
         </div>
-        <button class="pochiEditBtn" id="pochiEditBtn">${pochiEditing ? "✔ 完成布置" : "🛋 布置房間"}</button>
+        <button class="pochiEditBtn${pochiEditing ? " on" : ""}" id="pochiEditBtn" title="${pochiEditing ? "完成布置" : "布置房間"}" aria-label="${pochiEditing ? "完成布置" : "布置房間"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>${pochiEditing ? '<span class="pochiEditDone" aria-hidden="true">✓</span>' : ""}</button>
         ${pochiEditing && pochiSel ? `<div class="pochiDecorSel pochiSelOverlay">已選：<b>${pochiSel.startsWith("bed:") ? ((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).mine ? "我的床" : esc((allBeds.find(b => "bed:" + b.uid === pochiSel) || {}).name || "") + "的床") + "（拖曳移動）" : (POCHI_ITEMS.find(x => x[0] === pochiSel) || [])[1] || ""}</b>
           ${pochiSel.startsWith("bed:") ? "" : (() => { const cur = pochiLayout().find(x => x.id === pochiSel); const pct = Math.round(((cur && cur.scale) || 1) * 100);
-            return `<span class="pochiSizeCtl">大小 <button id="pochiSizeMinus" aria-label="縮小">−</button><input type="range" id="pochiSize" min="40" max="250" step="5" value="${pct}"><button id="pochiSizePlus" aria-label="放大">＋</button><b id="pochiSizeVal">${pct}%</b></span><button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRemove">移除這個</button>`; })()}</div>` : ""}
+            return `<span class="pochiSizeCtl">大小 <button id="pochiSizeMinus" aria-label="縮小">−</button><input type="range" id="pochiSize" min="100" max="250" step="5" value="${pct}"><button id="pochiSizePlus" aria-label="放大">＋</button><b id="pochiSizeVal">${pct}%</b></span><button id="pochiFlip">↔ 左右翻轉</button><button id="pochiRemove">移除這個</button>`; })()}</div>` : ""}
       </div>
       ${pochiEditing ? `<div class="pochiDecorPanel">
         <div class="pochiDecorHead"><b>布置模式</b><span>拖曳放位置（離線家人的床也能拖），點清單加入／移除，存檔小窩共用</span>
@@ -1585,7 +1585,7 @@ const App = (function(){
       const fb = $("pochiFlip");
       if(fb) fb.addEventListener("click", async () => { SFX.tap(); const cur = pochiLayout().find(x => x.id === pochiSel); await pochiSaveItem(pochiSel, { flip: cur && cur.flip ? 0 : 1 }); if(route === "pochi") viewPochi(v); });
       const sz = $("pochiSize");
-      if(sz){ const applySize = pct => { pct = Math.max(40, Math.min(250, Math.round(pct / 5) * 5)); sz.value = pct;
+      if(sz){ const applySize = pct => { pct = Math.max(100, Math.min(250, Math.round(pct / 5) * 5)); sz.value = pct;
           const val = $("pochiSizeVal"); if(val) val.textContent = pct + "%";
           const cur = pochiLayout().find(x => x.id === pochiSel);
           const el = room && room.querySelector(`[data-pitem="${pochiSel}"]`);
