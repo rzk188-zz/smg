@@ -1194,7 +1194,7 @@ const App = (function(){
         <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
       </div>
       <div class="pochiRoom">
-        <div class="pochiRoomBg"></div>
+        <div class="pochiRoomBg"></div><div class="pochiSpr pochiDecCurtain"></div><div class="pochiSpr pochiDecPicPlant"></div><div class="pochiSpr pochiDecTag1"></div><div class="pochiSpr pochiDecTag2"></div><div class="pochiSpr pochiDecHeartTag"></div><div class="pochiSpr pochiDecShelf"></div><div class="pochiSpr pochiDecMiniPlants"></div><div class="pochiSpr pochiDecPlant"></div><div class="pochiSpr pochiDecScratchPost"></div><div class="pochiSpr pochiDecRoundScratch"></div><div class="pochiSpr pochiDecTable"></div><div class="pochiSpr pochiDecExtraBed"></div><div class="pochiSpr pochiDecFoodBag"></div><div class="pochiSpr pochiDecCans"></div><div class="pochiSpr pochiDecBowl2"></div><div class="pochiSpr pochiDecToyFish"></div><div class="pochiSpr pochiDecDice"></div>
         <div class="pochiSpr pochiHomeSpr"></div>
         <div class="pochiSpr pochiPlaySpr"></div>
         <div class="pochiHeart h1">💗</div><div class="pochiHeart h2">💗</div>
