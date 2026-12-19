@@ -6979,8 +6979,6 @@ const App = (function(){
       form.insertBefore(stepTag, form.firstChild);
       const nextBtn=document.createElement("button"); nextBtn.className="btn"; nextBtn.style.width="100%";
       nextBtn.textContent = prefCode ? "下一步：加入小窩" : "下一步：選玩法";
-      const oldBtn=document.createElement("button"); oldBtn.className="btn sub"; oldBtn.style.width="100%";
-      oldBtn.textContent="已經有小窩／換手機登入";
       const backBtn=document.createElement("button"); backBtn.className="btn sub"; backBtn.style.width="100%";
       backBtn.textContent="◀ 改貓和名字";
       // 選貓頁直接給信箱／Google 登入：已經有帳號的玩家不用重頭建貓取名字，登入就接回原本小窩和玩家檔案
@@ -6990,7 +6988,7 @@ const App = (function(){
         <button class="btn sub" id="bMailIn1" style="width:100%">📧 用信箱登入</button>
         <button class="btn sub" id="bGoogleIn1" style="width:100%"><svg width="18" height="18" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:6px"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 35.2 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>用 Google 登入</button>
         <div id="mailBox1" class="hidden" style="display:flex;flex-direction:column;gap:10px"><input id="mEm1" type="email" placeholder="信箱" autocomplete="email"><input id="mPw1" type="password" placeholder="密碼" autocomplete="current-password"><button class="btn" id="bMailGo1">登入</button><button class="btn sub" id="bMailForgot1" style="width:100%">忘記密碼，寄重設信</button></div>`;
-      $("nm").after(nextBtn, loginBox, oldBtn, backBtn);
+      $("nm").after(nextBtn, loginBox, backBtn);
       loginBox.querySelector("#bMailIn1").addEventListener("click", e=>{ loginBox.querySelector("#mailBox1").classList.remove("hidden"); e.currentTarget.classList.add("hidden"); loginBox.querySelector("#mEm1").focus(); });
       loginBox.querySelector("#bMailGo1").addEventListener("click", async e=>{
         const b=e.currentTarget, em=loginBox.querySelector("#mEm1").value.trim(), pw=loginBox.querySelector("#mPw1").value;
@@ -7020,14 +7018,12 @@ const App = (function(){
         step2Els.forEach(el=>el.classList.toggle("hidden", n===1 ? true : !!origHidden.get(el)));
         nextBtn.classList.toggle("hidden", n!==1);
         loginBox.classList.toggle("hidden", n!==1);
-        oldBtn.classList.toggle("hidden", n!==1);
         backBtn.classList.toggle("hidden", n!==2);
         if(n===2){ const bc=$("bCreate"); if(bc) bc.scrollIntoView({block:"center",behavior:"smooth"}); }
       };
       nextBtn.addEventListener("click", ()=>{ const n=getName(); if(!n) return;
         save(n); profSave({ name:n, cat:pochiColor(pick) });   // 先存進玩家檔案，之後離開小窩也還在
         $("err").textContent=""; SFX.select(); setStep(2); });
-      oldBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(2); });
       backBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(1); $("nm").focus(); });
       setStep(errMsg ? 2 : 1);   // 登出／登入失敗回來的人直接看第二步的登入選項
     }
