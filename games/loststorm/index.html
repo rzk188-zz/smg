@@ -1948,7 +1948,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 縮到 10m/18m；動畫速度不變只是更新率降），次要動作/裝備物理
   // 遠處跳過，投射陰影遠處關閉。玩家與近處怪物完全不動。
   .split("Re(E);let M=")
-    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>28,_low=window.__lsQualityLow,_near=_low?64:_many?81:144,_very=_low?196:_many?256:484;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?10:8):_d2>_very?(_low?6:4):(_low?3:2)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
+    .join("{let _far=!1;if(r.pos&&window.__lsWorld&&window.__lsWorld.player){let _dx=r.pos.x-window.__lsWorld.player.pos.x,_dz=r.pos.z-window.__lsWorld.player.pos.z,_d2=_dx*_dx+_dz*_dz,_many=(window.__lsWorld.monsters||[]).length>18,_low=window.__lsQualityLow,_near=_low?49:_many?64:100,_very=_low?144:_many?196:361;_far=e.__lsFar?_d2>_near*.64:_d2>_near;if(_far&&E!==null){if(e.__lsAnimPhase===void 0)e.__lsAnimPhase=Math.abs(Math.floor(r.pos.x*7+r.pos.z*13))%8;e.__lsAnimAcc=(e.__lsAnimAcc||0)+E;e.__lsAnimSkip=(e.__lsAnimSkip===void 0?e.__lsAnimPhase:e.__lsAnimSkip)+1;if(e.__lsAnimSkip<(_d2>1600?(_low?12:10):_d2>_very?(_low?8:6):(_low?4:3)))E=null;else{E=e.__lsAnimAcc;e.__lsAnimAcc=0;e.__lsAnimSkip=0}}else{e.__lsAnimAcc=0;e.__lsAnimSkip=0}}if(e.__lsFar!==_far){e.__lsFar=_far;window.__lsFarShadow&&window.__lsFarShadow(e,_far)}}Re(E);let M=")
   .split("e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re)")
     .join("(e.__lsFar||e.stepSecondaryMotion?.(n,r.gait,M?pv(a,de):null,i.reducePhysiqueMotion,re))")
   .split("e.stepWear(n),p&&m!==null")
@@ -1993,18 +1993,18 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // 高刷新率不封頂），且原作自適應降解析度 floorRatio=1，DPR=1 時一步
   // 都降不了。改平衡桌機檔（PR1.25＋260萬像素預算、60fps 封頂、1024
   // 陰影、MSAA2、雨/粒子/燈光減量）＋自適應可降到 0.48 倍；手機檔不動。
-  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:768,msaaSamples:0,zoneLights:3,barrierRows:3,flashLights:1,markerLights:!1,particleCapacity:900,mistLayers:2,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:64,mid:2600,far:2000,splashes:800,sprays:2,mist:6,lens:!0}')
+  .split('desktop:{name:`desktop`,maxPixelRatio:1.5,frameRate:null,pixelBudget:null,bloom:!0,shadows:!0,shadowSize:2048,msaaSamples:4,zoneLights:6,barrierRows:3,flashLights:3,markerLights:!0,particleCapacity:2400,mistLayers:5,maxTextureSize:4096,maxModelTextureSize:4096,preloadNearZones:!0,rain:{near:140,mid:9e3,far:7e3,splashes:2600,sprays:3,mist:14,lens:!0}').join('desktop:{name:`desktop`,maxPixelRatio:1.1,frameRate:60,pixelBudget:18e5,bloom:!1,shadows:!0,shadowSize:512,msaaSamples:0,zoneLights:2,barrierRows:3,flashLights:1,markerLights:!1,particleCapacity:600,mistLayers:1,maxTextureSize:1024,maxModelTextureSize:1024,preloadNearZones:!0,rain:{near:40,mid:1500,far:1100,splashes:450,sprays:1,mist:3,lens:!1}')
   // 記憶體（2026-12-18 使用者回報吃滿）：原作桌機 releaseOtherZones=false
   // ＋預載鄰近區＋4096 貼圖，去過的區域模型/貼圖全留著不釋放，內顯
   // 共用 RAM 時越玩越吃。改離開區域就釋放、停預載、背景不渲染。
   .split('halfTextures:!1,releaseOtherZones:!1,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!0').join('halfTextures:!0,releaseOtherZones:!0,entryWaitMs:4e3,zoneWaitMs:2500,backgroundInPlay:!1')
-  .split('high:{pixelRatioCap:1.5,shadows:!0,shadowSize:2048,bloom:!0,lights:6,effectsDensity:1}').join('high:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.8}')
+  .split('high:{pixelRatioCap:1.5,shadows:!0,shadowSize:2048,bloom:!0,lights:6,effectsDensity:1}').join('high:{pixelRatioCap:1.25,shadows:!0,shadowSize:768,bloom:!0,lights:3,effectsDensity:.6}')
   // 最低比中卡修復（2026-12-18）：原 low 只 cap1.0/特效35%，CPU 怪物
   // 成本跟 medium 一樣，體感沒比較順。low 改 cap0.7/特效20%/燈1，
   // medium cap1.1/特效55%，三檔拉開差距；low 另啟動更積極怪物 LOD
   // （橋接 __lsQualityLow，見上方 LOD patch）。
   .split('low:{pixelRatioCap:1,shadows:!1,shadowSize:1024,bloom:!1,lights:2,effectsDensity:.35}').join('low:{pixelRatioCap:.7,shadows:!1,shadowSize:512,bloom:!1,lights:1,effectsDensity:.2}')
-  .split('medium:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.7}').join('medium:{pixelRatioCap:1.1,shadows:!0,shadowSize:1024,bloom:!0,lights:3,effectsDensity:.55}')
+  .split('medium:{pixelRatioCap:1.25,shadows:!0,shadowSize:1024,bloom:!0,lights:4,effectsDensity:.7}').join('medium:{pixelRatioCap:1.1,shadows:!0,shadowSize:512,bloom:!0,lights:2,effectsDensity:.45}')
   // 一隻怪也卡（2026-12-18）：v1100 把 desktop releaseOtherZones 打開後，
   // render 跳過 qDt（shader program 釘住 usedTimes），換區 dispose 材質
   // 後 program 被釋放，新怪/新模型出現就要重新編譯 shader 卡一下。
@@ -2016,7 +2016,7 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   // window90/dropShare.16（持續 GPU 跟不上才降）、升回要等 30 秒且
   // 幾乎沒掉幀、階梯變緩；貼圖縮小 CK 原本 high 品質同步 drawImage，
   // 4096→1024 每張在主執行緒卡數十 ms，新怪/新模型出現就頓，改 low。
-  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.35,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.03,raiseAfter:600,raiseMost:7200,backoff:2,undoneWithin:600,settle:30,floorRatio:.8,steps:[1,.95,.9,.85]}')
+  .split('var t7={budgetMs:1e3/60,missedAfter:1.5,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:30,dropShare:.12,raiseShare:.03,raiseAfter:240,raiseMost:3600,backoff:2,undoneWithin:180,settle:15,floorRatio:1,steps:[1,.875,.75,.6875]}').join('var t7={budgetMs:1e3/60,missedAfter:1.35,gpuWorkShare:.6,gpuBacklog:2,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.03,raiseAfter:600,raiseMost:7200,backoff:2,undoneWithin:600,settle:30,floorRatio:.9,steps:[1,.95,.9]}')
   .split('a.imageSmoothingQuality=`high`,a.drawImage(n,0,0,r.width,r.height)').join('a.imageSmoothingQuality=`low`,a.drawImage(n,0,0,r.width,r.height)')
   // 記憶體再降（2026-12-18 使用者實測仍吃 6000MB）：桌機改半尺寸
   // 地表貼圖＋模型/地表貼圖上限 1024（原圖解碼後縮小並關閉）、關
@@ -2070,13 +2070,29 @@ await import(URL.createObjectURL(new Blob([parts.join('')
   //   render 後立刻還原 autoUpdate=!0，大廳 stage render 照常更新，
   //   不重演 v1125 大廳蓋黑）；影子 30Hz 更新肉眼無感，陰影 draw 減半。
   .split("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),P===null?r.render(s,A):P.render()")
-    .join("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),window.__lsRenderer=r,window.__lsScene=s,window.__lsComposer=P,r.shadowMap.autoUpdate=!1,r.shadowMap.needsUpdate=(window.__lsShadowTick=(window.__lsShadowTick||0)+1)%2===1,P===null?r.render(s,A):P.render(),r.shadowMap.autoUpdate=!0")
+    .join("r.shadowMap.enabled&&i.sweep(s),ye.frame(A,ue?.depthTexture??null,(e-xe)/1e3),window.__lsRenderer=r,window.__lsScene=s,window.__lsComposer=P,r.shadowMap.autoUpdate=!1,r.shadowMap.needsUpdate=(window.__lsShadowTick=(window.__lsShadowTick||0)+1)%3===1,P===null?r.render(s,A):P.render(),r.shadowMap.autoUpdate=!0")
   // b 霧：桌機 cells 96→64（9216→4096 格，EGt 模擬＋每幀貼圖上傳
   //   減 56%）、層 5→3（全螢幕透明平面 fill 減 40%）、octaves 3→2、
   //   motes 260→180；springStep 1/90→1/60（60fps 子步 2→1）。
   .split("tiers:{desktop:{cells:96,layers:[0,1,2,3,4],octaves:3,motes:260}")
-    .join("tiers:{desktop:{cells:56,layers:[0,3],octaves:2,motes:140}")
+    .join("tiers:{desktop:{cells:40,layers:[0,3],octaves:1,motes:80}")
   .split("springStep:1/90").join("springStep:1/60")
+  // 效能優先 v1160（2026-12-19 使用者要求完全不卡、畫面不糊）：
+  // 後處理原本 scene RT→copy pass→lens水滴→grade/haze/output→FXAA
+  // 共 3 個全螢幕 pass（tear 平時 disabled）。改：場景 RT 直接當
+  // composer readBuffer、copy pass 整個省掉（貼花改畫進場景 RT）、
+  // FXAA 移除（鋸齒略增，換一整層 fill）、lens 水滴桌機關閉
+  // （上方 tier lens:!1）、haze 噪聲 2 次→1 次（霧紋略粗）。
+  // grade/haze/output 本來就同一 pass，保留色調與霧感。
+  // 解析度下限 .9 不再降（上方 steps [1,.95,.9]），效能全從
+  // pass/霧/雨/粒子/燈/陰影/LOD 省。陰影 512＋每 3 幀更新。
+  .split("o.render=(n,r,o,c,l)=>{n.setRenderTarget(i),n.render(e,t),s(n,r,i,c,l),i.depthTexture!==null&&a.draw(n,e,t,r,i.depthTexture)}")
+    .join("o.render=(n,r,o,c,l)=>{n.setRenderTarget(i),n.render(e,t),i.depthTexture!==null&&a.draw(n,e,t,i,i.depthTexture)}")
+  .split("n=eDt(s,A,e,pe);if(ue=n.target,t.addPass(n.pass),pe)")
+    .join("n=eDt(s,A,e,pe);if(ue=n.target,n.pass.needsSwap=!1,t.readBuffer=n.target,t.addPass(n.pass),pe)")
+  .split("e===0&&t.addPass($Et())").join("e===0&&void 0")
+  .split('float wisps = mix( hazeNoise( at * ${Y4(q4.detail)} + ${Y4(q4.detailShift)} + hazeShape.w * ${Y4(q4.detailFlow)} * hazeDrift.y ), hazeNoise( at ), ${Y4(q4.broad)} );')
+    .join('float wisps = hazeNoise( at );')
   // c 自適應解析度 v1158 清晰回修：v1157 降太兇（steps 到 .6、floor .55）
   //   畫面模糊。改 steps [1,.95,.9,.85]、floor .8、missedAfter 1.35、
   //   window 90、dropShare .16、settle 30、升回 600 幀；效能改從
