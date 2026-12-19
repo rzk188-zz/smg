@@ -2122,8 +2122,8 @@ const App = (function(){
   function lmPx(lat, lng, z){ const s = lmWorld(z), la = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI/180;
     return { x:(lng+180)/360*s, y:(1 - Math.log(Math.tan(la) + 1/Math.cos(la))/Math.PI)/2*s }; }
   function lmPoints(){ const p = partner(), pr = locPartnerRow(), pts = [];
-    if(LOC.mine && LOC.mine.sharing && LOC.myPos) pts.push({ who:"me", name:me.name||"我", cat:me.cat||"orange", lat:LOC.myPos.lat, lng:LOC.myPos.lng });
-    if(p && pr && pr.sharing && pr.lat != null) pts.push({ who:"them", name:p.name, cat:p.cat||"white", lat:pr.lat, lng:pr.lng });
+    if(LOC.mine && LOC.mine.sharing && LOC.myPos) pts.push({ who:"me", uid:me.uid, on:true, name:me.name||"我", cat:me.cat||"orange", lat:LOC.myPos.lat, lng:LOC.myPos.lng });
+    if(p && pr && pr.sharing && pr.lat != null) pts.push({ who:"them", uid:p.user_id, on:isOnline(p.user_id), name:p.name, cat:p.cat||"white", lat:pr.lat, lng:pr.lng });
     return pts; }
   function lmFit(){ const el = $("lmMap"); if(!el) return; const w = el.clientWidth||320, h = el.clientHeight||320, pts = lmPoints();
     if(!pts.length){ LM.z = 8; const c = lmPx(23.7, 120.9, LM.z); LM.cx = c.x; LM.cy = c.y; return; }
@@ -2148,7 +2148,9 @@ const App = (function(){
       img.style.transform = "translate(" + Math.round(tx*256-tlx) + "px," + Math.round(ty*256-tly) + "px)"; }
     LM.tiles.forEach((img, key)=>{ if(!want.has(key)){ img.remove(); LM.tiles.delete(key); } });
     const mk = $("lmMks"); if(mk){ mk.innerHTML = lmPoints().map(pt=>{ const q = lmPx(pt.lat, pt.lng, LM.z);
-      return `<div class="lmMk ${pt.who}" style="left:${Math.round(q.x-tlx)}px;top:${Math.round(q.y-tly)}px"><span class="lmMkN">${esc(pt.name)}</span><span class="lmMkC">${sprite(pt.cat,"wave")}</span><i class="lmMkP"></i></div>`; }).join(""); } }
+      // 地圖貓照上方成員列同一套：離線睡覺優先、狀態牌睡覺/充電次之、其餘照心情動作；名字旁在線顯示心情、離線顯示 💤
+      const md = moodOf(pt.uid), anim = topAnim(pt.uid, pt.on, statusFace(pt.uid, pt.on ? "normal" : "curl"));
+      return `<div class="lmMk ${pt.who}${pt.on ? "" : " off"}" style="left:${Math.round(q.x-tlx)}px;top:${Math.round(q.y-tly)}px"><span class="lmMkN">${esc(pt.name)}${pt.on ? (md ? " " + md[2] : "") : " 💤"}</span><span class="lmMkC pcat-${pt.who === "me" ? pochiMyColor() : pochiColor(pt.cat)}"><span class="pochiPaidCat${pochiGlassesCls(pt.uid)}" data-anim="${anim}"></span></span><i class="lmMkP"></i></div>`; }).join(""); } }
   function lmZoom(dz, ax, ay){ const el = $("lmMap"); if(!el) return; const nz = Math.max(3, Math.min(18, LM.z+dz)); if(nz === LM.z) return;
     const w = el.clientWidth, h = el.clientHeight, px = (ax==null ? w/2 : ax), py = (ay==null ? h/2 : ay);
     const wx = LM.cx + (px - w/2), wy = LM.cy + (py - h/2), s = Math.pow(2, nz - LM.z);
@@ -5534,6 +5536,7 @@ const App = (function(){
     if(mk && shownMakeup!==null && mk.n !== shownMakeup) playHug(mk.n);
     if(mk) shownMakeup = mk.n; else if(shownMakeup===null) shownMakeup = 0;
     renderHeader();
+    if(route==="locmap") lmDraw();
     if(route==="xmas"){ const xc=document.querySelector(".xmCats"); if(xc){ const cats=(isSolo()?[{user_id:me.uid,cat:me.cat,name:me.name}]:members).slice(0,6); xc.innerHTML=cats.map((m,i)=>`<span class="xmCat ${i%2?"bob2":"bob"}">${hatSprite(m.cat||"white","happy",m.user_id)}</span>`).join(""); } }
     if(route==="home"){ const c=$("care"); if(c){ const html = careCard(); if(c._h !== html){ const tmp=document.createElement("div"); tmp.innerHTML=html; tmp.firstChild._h = html; c.replaceWith(tmp.firstChild); bindCare(document); } } refreshTiles(); const tb=$("truceHome"); if(tb){ const th = truceBar(); if(tb._h !== th){ tb._h = th; tb.innerHTML = th; } } }
     document.querySelectorAll(".chatTruce").forEach(e=>{ const th = truceBar()+busyBar(); if(e._h !== th){ e._h = th; e.innerHTML = th; } });
@@ -7243,6 +7246,7 @@ const App = (function(){
         stateCache[game]={version,state}; emitState(game); } });
     // someone whose app is in the background counts as offline, so they still get notifications
     B.on("presence", list=>{ online = new Set(list.filter(x=>!x.away).map(x=>x.uid)); renderHeader(); (ctx._presence||[]).forEach(h=>h());
+      if(route === "locmap") lmDraw();
       if(route === "pochi" && !pochiEditing && !pochiDragging && !document.body.classList.contains("booting")) viewPochi($("view")); });
     B.on("status", s=>{ connected = s==="SUBSCRIBED"; if(connected) lastUp = Date.now(); if(s==="SUBSCRIBED") resync(); });
     // 保險：連線斷掉太久就重新連；玩遊戲時每 10 秒偷偷確認有沒有新的一步（即時連線斷了也收得到 ta 的下一步）
