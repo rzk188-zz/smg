@@ -52,7 +52,8 @@ const App = (function(){
     return validRec({ code: store.get("mw_code") || "", name: me.name, cat: me.cat });
   };
   const recallNest = async () => recallNestSync() || validRec(await idbNest("get").catch(() => null));
-  // 已有小窩清單（登出後入口顯示，點了用原本暱稱直接進去）：進小窩時把代碼＋成員記在這支手機
+  // 已有小窩清單（只在信箱／Google 已登入、但帳號不在小窩時顯示卡片接回；登出／匿名絕不顯示，
+  // 不然點卡片會用新匿名帳號同暱稱加入、把綁定帳號的成員列取代掉，綁定就壞了）：進小窩時把代碼＋成員記在這支手機
   const knownNests = () => {
     let list = [];
     try { list = JSON.parse(store.get("mw_known_nests") || "[]"); } catch (e) {}
@@ -3182,7 +3183,7 @@ const App = (function(){
     }).catch(()=>{});
     o.querySelector("#loGo").addEventListener("click", async ()=>{
       const b=o.querySelector("#loGo"); b.disabled=true; b.textContent="登出中…";
-      saveKnownNest();   // 登出後入口要顯示已有小窩，先把代碼＋成員記好
+      saveKnownNest();   // 先把代碼＋成員記好：之後用綁定帳號登入回來、帳號不在小窩時，靠卡片接回（登出畫面不顯示卡片）
       try{ await B.nestLogout(); }catch(e){}
       location.reload();
     });
@@ -6969,7 +6970,7 @@ const App = (function(){
     });
     o.addEventListener("click", e => { if(e.target === o) o.remove(); });
   }
-  function onboarding(prefCode, errMsg, recover){   // recover＝找回原本的小窩：不給建立新小窩，避免誤建一個空的
+  function onboarding(prefCode, errMsg, recover, opts){   // recover＝找回原本的小窩：不給建立新小窩，避免誤建一個空的；opts.boundLogin＝信箱／Google 已登入（登出／匿名不算）
     document.body.classList.remove("booting");
     $("nav").classList.add("hidden"); $("top").classList.add("hidden");
     // 選貓只留新款六隻一行（舊 COLORS 12 個編號換新貓後每兩隻長一樣，會變兩行重複）
@@ -6998,7 +6999,7 @@ const App = (function(){
       const stepTag=document.createElement("div"); stepTag.className="k"; stepTag.style.cssText="text-align:center;font-weight:700";
       form.insertBefore(stepTag, form.firstChild);
       let knownBox=null, restoreCreate=null;
-      if(store.get("mw_logged_out") && !prefCode){
+      if(opts && opts.boundLogin && !prefCode){   // 已登入綁定帳號才顯示已有小窩卡片；登出後沒有登入帳號，絕不顯示
         const known = knownNests();
         if(known.length){
           const kb=document.createElement("div"); kb.style.cssText="display:flex;flex-direction:column;gap:10px;width:100%";
@@ -7082,7 +7083,7 @@ const App = (function(){
         $("err").textContent=""; SFX.select(); setStep(2); });
       backBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(1); $("nm").focus(); });
       setStep(1);   // 登出後也回一開始的第 1 步選貓頁
-      // 有小窩只顯示卡片（點了進去、✕ 移除後才出現建立）；沒小窩才顯示建立流程
+      // 已登入且有小窩卡片：只顯示卡片（點了用綁定帳號進去、✕ 移除後才出現建立）；沒卡片才顯示建立流程
       if(knownBox){
         [...form.children].forEach(el=>{ if(el!==knownBox && el.id!=="err") el.classList.add("hidden"); });
         restoreCreate=()=>{ [...form.children].forEach(el=>el.classList.remove("hidden")); setStep(1); };
@@ -7344,14 +7345,24 @@ const App = (function(){
       if(mem && gBind && !gErr) setTimeout(()=>toast("Google 綁定好了！換手機用 Google 登入就能找回這個小窩 🎉", 6000), 1200);
       if(!mem && (gLogin || gBind || gErr) && !code){
         await profPrefill().catch(() => {});
-        onboarding("", gErr ? "Google 登入沒成功："+gErr
-          : "這個 Google 還沒綁過任何小窩。先用邀請碼或信箱回到原本的小窩，再到「設定 → 換手機」綁定 Google 喔。", true);
+        if(gErr){ onboarding("", "Google 登入沒成功："+gErr, true); return; }
+        // Google 已登入但帳號不在小窩：這支手機記得的小窩顯示卡片，點了用這個綁定帳號接回；
+        // 沒記得的小窩才顯示建立流程。不要再丟找回頁擋建立，也不要在登出狀態顯示卡片。
+        store.set("mw_logged_out", "");
+        onboarding("", knownNests().length ? "" : "這個 Google 還沒加入過小窩，可以建立新的，或用邀請碼加入原本的喔。", false, { boundLogin: true });
         return;
       }
       if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
         ? "這個 Google 之前被暗黑錄舊帳號佔用了。小窩跟暗黑錄帳號是分開的：請負責人到後台「小窩與使用者」最下面「被佔用的舊帳號」解除這個 Google，再回來綁定就好"
         : "Google 綁定沒成功："+gErr, 9000), 1200);
-      if(!mem && store.get("mw_logged_out") && !code){ onboarding(""); return; }
+      if(!mem && store.get("mw_logged_out") && !code){
+        // 登出後是匿名身分：回一開始選貓頁、只給信箱／Google 登入，不顯示本機記住的小窩卡片。
+        // 若其實已用信箱登入回來（非匿名），才顯示卡片接回／沒卡片顯示建立。
+        const info = B.nestAuthInfo ? await B.nestAuthInfo().catch(() => null) : null;
+        const bound = !!(info && !info.anon);
+        if(bound) store.set("mw_logged_out", "");
+        onboarding("", "", false, { boundLogin: bound }); return;
+      }
       if(!mem && me.name && !code){
         // 有暱稱＝以前進過小窩。查不到人先刷新憑證重試，不要馬上當新玩家丟回選貓畫面
         for(let i=0;i<2 && !mem;i++){ await new Promise(r=>setTimeout(r, 900*(i+1)));
@@ -7360,7 +7371,10 @@ const App = (function(){
         if(!mem){ showRecover(); return; }
       }
       if(mem && (!code || code.toUpperCase()===mem.code)){ me.name = mem.name; me.cat = mem.cat||me.cat; rememberNest(mem.code, me.name, me.cat); await enterNest(false); }
-      else { await profPrefill().catch(() => {}); onboarding(code||""); }
+      else { await profPrefill().catch(() => {});
+        let bound = false;
+        if(!code && B.nestAuthInfo){ const info = await B.nestAuthInfo().catch(() => null); bound = !!(info && !info.anon); }
+        onboarding(code||"", "", false, { boundLogin: bound }); }
     }catch(e){
       console.error(e); document.body.classList.remove("booting");
       $("view").innerHTML = `<div class="box form"><div class="preview">${sprite("orange","surprised")}</div><h2>連不上小窩</h2><div class="err">${esc(e.message||e)}</div><button class="btn" data-reload="1">再試一次</button>${miniCard()}</div>`; const rl = $("view").querySelector("[data-reload]"); if(rl) rl.addEventListener("click", ()=>location.reload());

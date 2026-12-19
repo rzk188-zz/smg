@@ -706,7 +706,9 @@
     };
     B.nestEmailLogin = async (email, password) => {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw error; B.uid = data.user.id; saveRt(data.session); return data.user;
+      if (error) throw error; B.uid = data.user.id; saveRt(data.session);
+      LS.set("mw_logged_out", "");   // 已登入綁定帳號，清掉登出旗標，開機才認得是登入狀態
+      return data.user;
     };
     B.nestResetPassword = async (email) => {
       const { error } = await sb.auth.resetPasswordForEmail(email,
