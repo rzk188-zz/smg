@@ -2103,7 +2103,7 @@ App.registerGame({
             name:c.name });
           return;
         }
-        cats.push({ key:c.key, svg:sprite(c.cat,"wave",{hat:c.hat,outfit:c.outfit}),
+        cats.push({ key:c.key, svg:sprite(c.cat,"happy",{hat:c.hat,outfit:c.outfit}), // 店員與自己用 C 站立（excited），不要 D 跳舞揮手
           x:homeX, y:homeY,
           size:1.85, always:true, clerk:true, order:i,
           bubble: i===0 ? (s.paused ? "暫停營業中 ⏸" : "歡迎光臨！") : null, name:c.name });
