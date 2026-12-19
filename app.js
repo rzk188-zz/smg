@@ -6553,7 +6553,7 @@ const App = (function(){
         catch(e){ bg.disabled=false; const m=String(e.message||e);
           toast(/google_not_enabled/.test(m)?"Google 登入還沒開啟（負責人設定中）"
             :/manual linking|linking is disabled/i.test(m)?"綁定還沒開啟（負責人要在 Supabase 開 Allow manual linking）"
-            :/already|exists|identity/i.test(m)?"這個 Google 被暗黑錄舊帳號佔用了：先進暗黑錄用 Google 登入一次自動搬移釋放，再回來綁（小窩與暗黑錄帳號分開、同信箱各綁各的）":"綁定失敗："+m, 9000); } });
+            :/already|exists|identity/i.test(m)?"這個 Google 已經綁在另一個帳號上了，請負責人到後台解除後再回來綁定":"綁定失敗："+m, 9000); } });
       if(B.nestAuthInfo) B.nestAuthInfo().then(info=>{ if(!info) return;
         const el=$("nestMailInfo");
         if(el && bm && info.email && !info.anon && !(info.providers||[]).includes("google")){ el.textContent="已綁定信箱："+info.email+"，換手機用信箱登入就能找回。"; bm.textContent="換綁信箱"; }
@@ -7353,7 +7353,7 @@ const App = (function(){
         return;
       }
       if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
-        ? "這個 Google 之前被暗黑錄舊帳號佔用了。小窩跟暗黑錄帳號是分開的：請負責人到後台「小窩與使用者」最下面「被佔用的舊帳號」解除這個 Google，再回來綁定就好"
+        ? "這個 Google 已經綁在另一個帳號上了：請負責人到後台「小窩與使用者」最下面「被佔用的舊帳號」解除這個 Google，再回來綁定就好"
         : "Google 綁定沒成功："+gErr, 9000), 1200);
       if(!mem && store.get("mw_logged_out") && !code){
         // 登出後是匿名身分：回一開始選貓頁、只給信箱／Google 登入，不顯示本機記住的小窩卡片。

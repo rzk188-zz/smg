@@ -258,7 +258,7 @@ function drawUsers(q) {
       </div></div>`).join("") || '<p class="small">找不到</p>'}
   </div>
   <div class="box"><b>🔓 被佔用的舊帳號（不是小窩成員、卻綁著信箱／Google）</b>
-    <p class="small" style="margin:6px 0">暗黑錄舊帳號（還在小窩專案裡）佔用 Google 時會出現在這裡，小窩玩家列表看不到它，所以在玩家身上解綁沒用。在這裡解除後，同一個 Google 就能綁回小窩；暗黑錄存檔已搬到專用專案，不受影響。</p>
+    <p class="small" style="margin:6px 0">不是小窩成員、卻綁著信箱／Google 的帳號會出現在這裡，玩家列表看不到它，所以在玩家身上解綁沒用。在這裡解除後，同一個信箱／Google 就能綁回小窩。</p>
     ${ORPHANS === null ? '<p class="small">讀取中…</p>'
       : ORPHANS === "old_fn" ? '<p class="small err">後台函式還沒重新部署到有舊帳號列表的版本，請重新部署 admin 函式</p>'
       : !ORPHANS.length ? '<p class="small ok">沒有被佔用的舊帳號 🎉</p>'
@@ -290,7 +290,7 @@ function drawUsers(q) {
   el.querySelectorAll("[data-orphan-msg]").forEach(span => {
     span.parentElement.querySelectorAll("[data-unbind]").forEach(b => b.addEventListener("click", async () => {
       const label = b.dataset.unbind === "google" ? "Google" : "信箱";
-      if (!confirm(`確定解除這個舊帳號的${label}綁定嗎？解除後同一個${label}就能綁回小窩，暗黑錄專用專案的存檔不受影響。`)) return;
+      if (!confirm(`確定解除這個舊帳號的${label}綁定嗎？解除後同一個${label}就能綁回小窩。`)) return;
       try { await api("unbind", { uid: span.dataset.orphanMsg, provider: b.dataset.unbind });
         span.innerHTML = '<span class="ok">已解除，現在回小窩綁定就好</span>'; loadUsers(); }
       catch (e) { span.innerHTML = '<span class="err">' + esc(unbindErr(e.message)) + "</span>"; }
