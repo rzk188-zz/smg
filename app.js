@@ -1220,7 +1220,7 @@ const App = (function(){
   let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   // 一開始房間只放每位成員自己的床（自己的也放，在線空床、離線睡自己床），其他全部清空，玩家自己加。
   // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
-  const pochiDefaultState = () => ({ v:2, items:{}, beds:{} });
+  const pochiDefaultState = () => ({ v:2, items:{}, beds:{}, room:{ id:1, hue:0, sat:100, bri:100 } }); // 初始房間顏色 1 號
   // 每位其他成員一張自己的床（家人模式全員都有）：位置存共用存檔 beds[uid]，布置模式可拖（離線玩家的床也能編輯）
   const POCHI_BED_SPOTS = [[2,48],[22,62],[44,48],[60,62],[74,48]];
   // 成員床直接選色（布置清單不再放貓床物品）：6 色存共用存檔 beds[uid].color
@@ -1311,7 +1311,7 @@ const App = (function(){
   // 房間外觀：15 間付費房間可選＋色調自訂（色相/飽和/亮度），存共用存檔 room
   function pochiRoomCfg(){
     const r = (pochiRoomSt && pochiRoomSt.room) || {};
-    return { id: Math.max(1, Math.min(15, +r.id || 15)),
+    return { id: Math.max(1, Math.min(15, +r.id || 1)), // 沒選過預設 1 號；已選其他號保留
       hue: Math.max(0, Math.min(360, +r.hue || 0)),
       sat: Math.max(50, Math.min(160, +r.sat || 100)),
       bri: Math.max(75, Math.min(125, +r.bri || 100)) };
