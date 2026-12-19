@@ -7120,7 +7120,7 @@ const App = (function(){
         step2Els.forEach(el=>el.classList.toggle("hidden", n===1 ? true : !!origHidden.get(el)));
         nextBtn.classList.toggle("hidden", n!==1);
         if(knownBox) knownBox.classList.toggle("hidden", n!==1);
-        loginBox.classList.toggle("hidden", n!==1);
+        loginBox.classList.toggle("hidden", n!==1 || !!(opts && opts.boundLogin));   // 已用信箱／Google 登入就不要再顯示登入按鈕
         backBtn.classList.toggle("hidden", n!==2);
         if(n===2){ const bc=$("bCreate"); if(bc) bc.scrollIntoView({block:"center",behavior:"smooth"}); }
       };
@@ -7134,8 +7134,13 @@ const App = (function(){
         [...form.children].forEach(el=>{ if(el!==knownBox && el.id!=="err") el.classList.add("hidden"); });
         // 新信箱／Google 已先綁定登入：不想綁回舊小窩也能跳建立介面，用這個綁定帳號建新的
         const cb=document.createElement("button"); cb.className="btn sub"; cb.style.width="100%"; cb.textContent="建立新小窩";
-        cb.addEventListener("click", ()=>{ SFX.tap(); [...form.children].forEach(el=>el.classList.remove("hidden")); knownBox.classList.add("hidden"); setStep(1); });
+        cb.addEventListener("click", ()=>{ SFX.tap(); [...form.children].forEach(el=>el.classList.remove("hidden")); knownBox.classList.add("hidden"); const n=$("nm").value.trim(); if(n){ save(n); profSave({ name:n, cat:pochiColor(pick) }); } setStep(2); });   // 已綁定登入：直接進創建小窩介面
         knownBox.appendChild(cb);
+      } else if(opts && opts.boundLogin && !prefCode){
+        // 信箱／Google 已登入（新帳號先綁定好了）但還沒小窩：直接前進到創建小窩介面（第 2 步選玩法／建立），
+        // 不要停在第 1 步選貓再叫人按下一步、也不要再顯示登入按鈕（2026-12-20 使用者指定）。
+        const n=$("nm").value.trim(); if(n){ save(n); profSave({ name:n, cat:pochiColor(pick) }); }
+        setStep(2);
       }
     }
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
