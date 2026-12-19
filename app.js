@@ -1244,7 +1244,7 @@ const App = (function(){
     sleep:"sleep", curl:"sleep", loaf:"happy", cry:"groom", angry:"play",
     work:"box", meeting:"idle", drive:"run", busy:"box", eat:"happy", bath:"play", out:"run", game:"play", charge:"sleep" };
   const NEWCAT_FRAMES = { idle:6, excited:3, happy:10, dance:4, box:12, sleep:4, run:6, jump:12, groom:8, play:4 };
-  const NEWCAT_EYES = { idle:[21.09,48.44], excited:[44.53,43.75], dance:[47.66,34.38], happy:[35.16,79.69], run:[67.97,53.12], jump:[69.53,53.12], box:[41.41,57.81] }; // 與動畫版 pcGlasses keyframes 第一格完全對齊，遊戲內靜態貓眼鏡才不會歪
+  const NEWCAT_EYES = { idle:[21.09,48.44], excited:[44.53,43.75], dance:[47.66,34.38], happy:[34.90,78.91], run:[66.67,52.86], jump:[68.23,52.86], box:[41.41,57.81] }; // 與動畫版 pcGlasses keyframes 第一格完全對齊，遊戲內靜態貓眼鏡才不會歪
   const newCatUriCache = {}, newCatSvgCache = {};
   function newCatColor(catId, uid){
     if(uid && uid === me.uid) return pochiMyColor();
@@ -1294,7 +1294,8 @@ const App = (function(){
     let g = "";
     if(glasses && NEWCAT_EYES[anim]){
       const ex = NEWCAT_EYES[anim][0] * 64 / 100, ey = NEWCAT_EYES[anim][1] * 64 / 100;
-      g = `<g fill="none" stroke="#5a3b2e" stroke-width="1.6"><circle cx="${(ex-6.8).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.7"/><circle cx="${(ex+6.8).toFixed(1)}" cy="${ey.toFixed(1)}" r="5.7"/><path d="M${(ex-1.1).toFixed(1)} ${ey.toFixed(1)}h2.2"/></g>`; // 尺寸照動畫版眼鏡圖（寬44%、54x28、鏡心±13 r11）換算
+      const gs = (anim === "run" || anim === "jump") ? 0.84 : 1;   // 躺著伸展（run/jump）頭較小、眼距較窄，眼鏡縮小才不會超出臉
+      g = `<g fill="none" stroke="#5a3b2e" stroke-width="1.6"><circle cx="${(ex-6.8*gs).toFixed(1)}" cy="${ey.toFixed(1)}" r="${(5.7*gs).toFixed(1)}"/><circle cx="${(ex+6.8*gs).toFixed(1)}" cy="${ey.toFixed(1)}" r="${(5.7*gs).toFixed(1)}"/><path d="M${(ex-1.1*gs).toFixed(1)} ${ey.toFixed(1)}h${(2.2*gs).toFixed(1)}"/></g>`; // 尺寸照動畫版眼鏡圖（寬44%、54x28、鏡心±13 r11）換算
     }
     return newCatSvgCache[key] = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><image href="${uri}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>${g}</svg>`;
   }
