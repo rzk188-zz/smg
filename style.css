@@ -8332,3 +8332,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBedSpr.mini{width:88px;height:88px}
 .pochiBedSpr .pochiSleepAnim{--pcw:64px;width:64px;height:64px}
 .pochiBedSpr.mini .pochiSleepAnim{--pcw:56px;width:56px;height:56px}
+
+/* v1203 經驗條數字完整顯示：條加高、數字行高鎖 1、不換行不截斷 */
+.pochiBar{height:26px}
+.pochiBar b{font-size:13px;line-height:1;white-space:nowrap}
