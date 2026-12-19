@@ -8236,3 +8236,11 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBedColors{display:inline-flex;gap:3px}
 .pochiBedColor{width:40px;height:30px;border:2px solid #e3c9a8;border-radius:8px;background-color:#fff;background-repeat:no-repeat;background-size:175% auto;background-position:center 58%;image-rendering:pixelated;cursor:pointer;padding:0}
 .pochiBedColor.sel{border-color:#e85a7e;box-shadow:0 0 0 2px #e85a7e}
+
+/* 等級區左邊大貓（動作同步房間自己貓） */
+.pochiLvCatWrap{flex:0 0 112px;width:112px;height:96px;position:relative;align-self:flex-end;margin:0 -4px -6px -2px;pointer-events:none}
+.pochiLvCat{position:absolute;left:50%;bottom:0;transform:translateX(-50%) scale(1.02);transform-origin:50% 100%}
+.pochiLvCat.flip{transform:translateX(-50%) scale(-1.02,1.02)}
+@media (max-width:420px){.pochiLvCatWrap{flex-basis:100px;width:100px;height:88px}.pochiLvCat{transform:translateX(-50%) scale(.92)}.pochiLvCat.flip{transform:translateX(-50%) scale(-.92,.92)}}
+
+.pochiWing{width:100%;background:none;border:0;cursor:pointer;font:inherit}
