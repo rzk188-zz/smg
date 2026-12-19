@@ -8478,3 +8478,22 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 
 /* v1232 左上大貓再往上移 16px（不影響版面高度） */
 .pochiLvCatWrap{transform:translateY(-16px)}
+
+/* v1233 心情小站全面換新 Pochi 貓 */
+.carePochi{display:inline-block;line-height:0}
+.carePochi .pochiPaidCat{--pcw:74px;width:var(--pcw);height:var(--pcw);display:block;margin:0;position:relative}
+.carePochi .pochiPaidCat[data-anim="idle"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+.carePochi .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.carePochi .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+.carePochi .pochiPaidCat[data-anim="dance"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .8s steps(4) infinite}
+.carePochi .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
+.carePochi .pochiPaidCat[data-anim="groom"]{--pcf:8;background-size:calc(var(--pcw)*8) var(--pcw);animation:pcAnimS 1.6s steps(8) infinite}
+.carePochi .pochiPaidCat[data-anim="play"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .9s steps(4) infinite}
+.mdGrid .carePochi .pochiPaidCat{--pcw:52px}
+.careTileCat .pochiPaidCat{--pcw:44px}
+.careToastCat{vertical-align:middle}
+.careToastCat .pochiPaidCat{--pcw:34px}
+.careModalCat{display:flex;justify-content:center;gap:2px;margin:-4px 0 2px}
+.careModalCat .carePochi .pochiPaidCat{--pcw:64px}
+.lfCat .carePochi .pochiPaidCat{--pcw:120px}
+.lfCat.r .carePochi{transform:scaleX(-1)}
