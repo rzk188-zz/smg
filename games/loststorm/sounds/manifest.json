@@ -932,9 +932,6 @@
   ],
   "ambience_rain": [
    "cc0/real_ambience_rain.mp3"
-  ],
-  "crossbow_reload": [
-   "cc0/crossbow_reload.mp3"
   ]
  },
  "voice": {

@@ -212,7 +212,7 @@
       };
       window.fetch=function(input,init){
         var url=typeof input==='string'?input:(input&&input.url)||'';
-        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1121',init);
+        if(/\/games\/loststorm\/sounds\/manifest\.json/.test(url))return origFetch('/games/loststorm/sounds/manifest.json?v=1141',init);
         // 原作天梯 UI 接小窩 Supabase：攔截 /v1/leaderboard，向父層要
         // loststorm_ladder 資料，組回原作格式讓大廳天梯自己顯示。
         // 取名相關原作 API 改本地：名字檢查/改名直接通過（本地驗證在 bundle patch），
