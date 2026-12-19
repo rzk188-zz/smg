@@ -1221,7 +1221,7 @@ const App = (function(){
   let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   // 一開始房間只放每位成員自己的床（自己的也放，在線空床、離線睡自己床），其他全部清空，玩家自己加。
   // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
-  const pochiDefaultState = () => ({ v:2, items:{}, beds:{}, room:{ id:1, hue:0, sat:100, bri:100 } }); // 初始房間顏色 1 號
+  const pochiDefaultState = () => ({ v:2, items:{}, beds:{}, room:{ id:1, hue:0, sat:100, bri:100, bg:"theme" } }); // 初始房間顏色 1 號
   // 每位其他成員一張自己的床（家人模式全員都有）：位置存共用存檔 beds[uid]，布置模式可拖（離線玩家的床也能編輯）
   const POCHI_BED_SPOTS = [[2,48],[22,62],[44,48],[60,62],[74,48]];
   // 成員床直接選色（布置清單不再放貓床物品）：6 色存共用存檔 beds[uid].color
@@ -1346,7 +1346,8 @@ const App = (function(){
     return { id: Math.max(1, Math.min(15, +r.id || 1)), // 沒選過預設 1 號；已選其他號保留
       hue: Math.max(0, Math.min(360, +r.hue || 0)),
       sat: Math.max(50, Math.min(160, +r.sat || 100)),
-      bri: Math.max(75, Math.min(125, +r.bri || 100)) };
+      bri: Math.max(75, Math.min(125, +r.bri || 100)),
+      bg: /^#[0-9a-f]{6}$/i.test(r.bg || "") ? r.bg : "theme" }; // 房子外背景：theme=跟隨現在風格，或自選顏色
   }
   async function pochiSaveRoom(patch){
     const r = await update("pochiroom", st => {
@@ -1532,7 +1533,7 @@ const App = (function(){
         <div class="pochiLv"><button class="pochiWing" id="pochiWing" title="點一下放大看" aria-label="等級稱號">${ttlHtml(hearts, roomWing, undefined, undefined, roomTtl)}</button>
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
       </div>
-      <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}" id="pochiRoom">
+      <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}" id="pochiRoom"${roomCfg.bg !== "theme" ? ` style="background-color:${roomCfg.bg}"` : ""}>
         <div class="pochiScene" id="pochiScene">
         <div class="pochiRoomBg room${roomCfg.id}" style="filter:hue-rotate(${roomCfg.hue}deg) saturate(${roomCfg.sat}%) brightness(${roomCfg.bri}%)"></div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
@@ -1554,7 +1555,8 @@ const App = (function(){
           <label>色相 <input type="range" id="pochiHue" min="0" max="360" value="${roomCfg.hue}"></label>
           <label>飽和 <input type="range" id="pochiSat" min="50" max="160" value="${roomCfg.sat}"></label>
           <label>亮度 <input type="range" id="pochiBri" min="75" max="125" value="${roomCfg.bri}"></label>
-          <button id="pochiRoomReset">色調重設</button></div>
+          <button id="pochiRoomReset">色調重設</button>
+          <div class="pochiBgPick"><b>房子外背景</b><button class="pochiBgTheme${roomCfg.bg === "theme" ? " sel" : ""}" data-pbg="theme">跟隨風格</button>${["#1b1f35","#f6eee3","#ffeef2","#e4f5ee","#e7f0fb","#f0eafa","#fff1cf","#2e3150"].map(c=>`<button class="pochiBgSw${roomCfg.bg === c ? " sel" : ""}" data-pbg="${c}" style="background:${c}" title="${c}" aria-label="背景 ${c}"></button>`).join("")}<label class="pochiBgCustom">自訂<input type="color" id="pochiBgColor" value="${roomCfg.bg === "theme" ? "#f6eee3" : roomCfg.bg}"></label></div></div>
         <div class="pochiBedList"><b>成員的床</b>${allBeds.map(b => `<div class="pochiBedRow"><button class="pochiBedBtn${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbedsel="${b.uid}">🛏 ${b.mine ? "我的床" : esc(b.name) + "的床"}${b.online ? "" : "（離線睡覺中）"}</button><span class="pochiBedColors">${POCHI_BED_COLORS.map(c => `<button class="pochiBedColor${b.color === c[0] ? " sel" : ""}" data-pbedcolor="${b.uid}:${c[0]}" style="background:${c[2]}" title="${b.mine ? "我的床" : esc(b.name) + "的床"}改${c[1]}色" aria-label="床改${c[1]}色"></button>`).join("")}</span></div>`).join("")}<small>點床名選取拖曳移動；點旁邊小床直接換這張床的顏色</small></div>
         <div class="pochiDecorGrid">${pochiLayout().map(it => `<button class="pochiDecorItem${it.on ? " on" : ""}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已放" : "加入"}</small></button>`).join("")}</div>
       </div>` : ""}
@@ -1599,6 +1601,10 @@ const App = (function(){
         });
       });
       v.querySelectorAll("[data-proom]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ id:+b.dataset.proom }); if(route === "pochi") viewPochi(v); }));
+      v.querySelectorAll("[data-pbg]").forEach(b => b.addEventListener("click", async () => { SFX.tap(); await pochiSaveRoom({ bg:b.dataset.pbg }); if(route === "pochi") viewPochi(v); }));
+      const bgc = $("pochiBgColor");
+      if(bgc){ bgc.addEventListener("input", () => { if(room) room.style.backgroundColor = bgc.value; });
+        bgc.addEventListener("change", async () => { await pochiSaveRoom({ bg:bgc.value }); if(route === "pochi") viewPochi(v); }); }
       const bgEl = room.querySelector(".pochiRoomBg");
       [["pochiHue","hue"],["pochiSat","sat"],["pochiBri","bri"]].forEach(([id,key]) => { const inp = $(id); if(!inp) return;
         inp.addEventListener("input", () => { const c = pochiRoomCfg(); c[key] = +inp.value;
