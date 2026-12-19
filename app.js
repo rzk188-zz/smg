@@ -1222,7 +1222,7 @@ const App = (function(){
     ["playground", "貓跳台·深", "pochiIt_playground", 40, 60, 150, 150],
     ["playground-light", "貓跳台·淺", "pochiIt_playground_light", 40, 60, 150, 150]
   ];
-  let pochiRoomSt = null, pochiEditing = false, pochiFs = false, pochiFsNative = false, pochiPan = null, pochiZoom = 1, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
+  let pochiRoomSt = null, pochiEditing = false, pochiFs = false, pochiFsNative = false, pochiPan = null, pochiZoom = 1, pochiSceneSize = null, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   // 一開始房間只放每位成員自己的床（自己的也放，在線空床、離線睡自己床），其他全部清空，玩家自己加。
   // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
   const pochiDefaultState = () => ({ v:2, items:{}, beds:{} });
@@ -1490,7 +1490,7 @@ const App = (function(){
           <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
       </div>
       <div class="pochiRoom${pochiEditing ? " editing" : ""}${allBeds.length > 2 ? " many" : ""}${pochiFs ? " fs" : ""}" id="pochiRoom" title="${pochiFs ? "拖曳平移、雙指或滾輪縮放" : "點一下全螢幕"}">
-        <div class="pochiScene" id="pochiScene"${pochiFs && pochiPan ? ` style="transform:translate(${pochiPan.x}px,${pochiPan.y}px) scale(${pochiZoom})"` : ""}>
+        <div class="pochiScene" id="pochiScene"${pochiFs && pochiPan ? ` style="${pochiSceneSize ? `width:${pochiSceneSize.w}px;height:${pochiSceneSize.h}px;` : ""}transform:translate(${pochiPan.x}px,${pochiPan.y}px) scale(${pochiZoom})"` : ""}>
         <div class="pochiRoomBg room${roomCfg.id}" style="filter:hue-rotate(${roomCfg.hue}deg) saturate(${roomCfg.sat}%) brightness(${roomCfg.bri}%)"></div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
         ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}"><div class="pochiPaidCat pochiSleepAnim" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
@@ -1553,15 +1553,24 @@ const App = (function(){
       // 以畫面上某點為中心縮放（雙指中點／滑鼠位置），該點底下的房間位置不動
       const zoomAt = (clientX, clientY, factor) => {
         const r = room.getBoundingClientRect(), px = clientX - r.left, py = clientY - r.top;
-        const nz = Math.max(0.6, Math.min(3, pochiZoom * factor)); if(nz === pochiZoom) return;
+        const ow = scene.offsetWidth || 1, oh = scene.offsetHeight || 1;
+        const zMin = Math.min(room.clientWidth / ow, room.clientHeight / oh) * 0.9; // 縮到看見整間房
+        const zMax = Math.max(room.clientWidth / ow, room.clientHeight / oh) * 3.5;
+        const nz = Math.max(zMin, Math.min(zMax, pochiZoom * factor)); if(nz === pochiZoom) return;
         pochiPan.x = px - (px - pochiPan.x) * nz / pochiZoom;
         pochiPan.y = py - (py - pochiPan.y) * nz / pochiZoom;
         pochiZoom = nz; clampPan(); };
-      const enterFs = () => { pochiFs = true; room.classList.add("fs"); pochiZoom = 1;
-        pochiPan = { x:-room.clientWidth * 0.275, y:-room.clientHeight * 0.42 };
+      const enterFs = () => { // 保持原房間比例：場景維持進全螢幕前的像素尺寸，只用等比 scale 放大填滿，不拉伸
+        pochiSceneSize = { w:room.clientWidth, h:room.clientHeight };
+        pochiFs = true; room.classList.add("fs");
+        scene.style.width = pochiSceneSize.w + "px"; scene.style.height = pochiSceneSize.h + "px";
+        const W = room.clientWidth, H = room.clientHeight;
+        pochiZoom = Math.max(W / pochiSceneSize.w, H / pochiSceneSize.h); // 等比放大剛好填滿（cover 裁切），不拉伸；要更大雙指/滾輪縮放
+        pochiPan = { x:(W - pochiSceneSize.w * pochiZoom) / 2, y:(H - pochiSceneSize.h * pochiZoom) * 0.62 };
         requestAnimationFrame(clampPan);
         try{ const pr = room.requestFullscreen && room.requestFullscreen(); if(pr && pr.then) pr.then(() => { pochiFsNative = true; }).catch(() => {}); }catch(e){} };
-      const exitFs = () => { pochiFs = false; pochiFsNative = false; pochiZoom = 1; room.classList.remove("fs"); scene.style.transform = "";
+      const exitFs = () => { pochiFs = false; pochiFsNative = false; pochiZoom = 1; room.classList.remove("fs");
+        scene.style.transform = ""; scene.style.width = ""; scene.style.height = "";
         try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){} };
       let drag = null, dragged = false, pinch = null;
       const pointers = new Map();
@@ -1596,7 +1605,10 @@ const App = (function(){
       if(!room.dataset.fsb){ room.dataset.fsb = "1";
         document.addEventListener("fullscreenchange", () => { if(pochiFsNative && !document.fullscreenElement && route === "pochi"){
           pochiFs = false; pochiFsNative = false; pochiZoom = 1; const r2 = $("pochiRoom"), s2 = $("pochiScene");
-          if(r2) r2.classList.remove("fs"); if(s2) s2.style.transform = ""; } }); }
+          if(r2) r2.classList.remove("fs"); if(s2){ s2.style.transform = ""; s2.style.width = ""; s2.style.height = ""; } } }); }
+      const onResize = () => { if(!document.body.contains(room)){ window.removeEventListener("resize", onResize); return; }
+        if(pochiFs) clampPan(); };
+      window.addEventListener("resize", onResize);
     }
     if(pochiEditing && room){
       room.querySelectorAll("[data-pitem],[data-pbed]").forEach(el => {
