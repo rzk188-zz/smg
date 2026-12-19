@@ -1140,10 +1140,79 @@ const App = (function(){
     hGoFirst = () => { hPage = 0; go("nest"); };
     show(hPage, 0);
   }
+
+  // ---------- Pochi 風試用主頁（不取代原主頁，入口在主頁標題下） ----------
+  function pochiCat(catId, sleep){
+    const pal = (window.Pix && Pix.palOf(catId)) || {O:'#5a3b2e',Y:'#f2b06a',S:'#d98546',P:'#f2a1ae',E:'#2b1d18',W:'#fff1df',B:'#f59aa6',N:'#e8798a'};
+    const eye = sleep
+      ? `<path d="M38 52 q5 4 10 0 M72 52 q5 4 10 0" stroke="${pal.E}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`
+      : `<circle cx="43" cy="51" r="4.6" fill="${pal.E}"/><circle cx="77" cy="51" r="4.6" fill="${pal.E}"/><circle cx="44.6" cy="49.4" r="1.6" fill="#fff"/><circle cx="78.6" cy="49.4" r="1.6" fill="#fff"/>`;
+    return `<svg viewBox="0 0 120 118" class="pochiCatSvg" aria-hidden="true">
+      <path d="M92 96 q24 -4 20 -30 q-2 -12 -12 -14" fill="none" stroke="${pal.O}" stroke-width="11" stroke-linecap="round"/>
+      <path d="M92 96 q24 -4 20 -30 q-2 -12 -12 -14" fill="none" stroke="${pal.Y}" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M100 54 q3 6 1 12" fill="none" stroke="${pal.W}" stroke-width="6.5" stroke-linecap="round"/>
+      <ellipse cx="60" cy="92" rx="34" ry="24" fill="${pal.Y}" stroke="${pal.O}" stroke-width="3.4"/>
+      <ellipse cx="60" cy="98" rx="19" ry="16" fill="${pal.W}"/>
+      <path d="M28 34 L24 10 L46 22 Z" fill="${pal.Y}" stroke="${pal.O}" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M92 34 L96 10 L74 22 Z" fill="${pal.Y}" stroke="${pal.O}" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M31 29 L29 17 L41 24 Z" fill="${pal.P}"/><path d="M89 29 L91 17 L79 24 Z" fill="${pal.P}"/>
+      <circle cx="60" cy="50" r="34" fill="${pal.Y}" stroke="${pal.O}" stroke-width="3.4"/>
+      <path d="M34 32 q8 -8 18 -9 l-3 10 q-9 0 -15 -1Z" fill="${pal.S}" opacity=".75"/>
+      <path d="M86 32 q-8 -8 -18 -9 l3 10 q9 0 15 -1Z" fill="${pal.S}" opacity=".55"/>
+      <ellipse cx="60" cy="64" rx="17" ry="13" fill="${pal.W}"/>
+      ${eye}
+      <ellipse cx="33" cy="62" rx="7" ry="4.6" fill="${pal.B}" opacity=".85"/><ellipse cx="87" cy="62" rx="7" ry="4.6" fill="${pal.B}" opacity=".85"/>
+      <path d="M56 60 h8 l-4 5 Z" fill="${pal.N}"/>
+      <path d="M60 65 q0 5 -6 5 M60 65 q0 5 6 5" stroke="${pal.O}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="42" cy="112" rx="10" ry="5" fill="${pal.W}" stroke="${pal.O}" stroke-width="3"/>
+      <ellipse cx="78" cy="112" rx="10" ry="5" fill="${pal.W}" stroke="${pal.O}" stroke-width="3"/>
+    </svg>`;
+  }
+  function viewPochi(v){
+    const p = partner();
+    const hearts = (stateCache.moqi && stateCache.moqi.state && stateCache.moqi.state.hearts) || 0;
+    const L = lvInfo(hearts), frac = L.next > L.cur ? Math.max(0, Math.min(1, (hearts - L.cur) / (L.next - L.cur))) : 1;
+    const coins = Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
+    const myName = me.name || "我", pName = p ? (p.name || "ta") : "";
+    v.innerHTML = `<div class="pochi">
+      <div class="pochiTop">
+        <span class="pochiAva">${pochiCat(me.cat || "orange", false)}</span>
+        <div class="pochiLv"><div class="pochiLvPill"><span class="pochiLvCat">🐱</span> Lv. ${L.n}</div>
+          <div class="pochiBar"><i style="width:${Math.round(frac*100)}%"></i><b>${hearts - L.cur}/${L.next - L.cur}</b></div></div>
+        <div class="pochiCoin"><span class="pochiCoinI">🪙</span>${coins.toLocaleString()}<button id="pochiCoinGo" aria-label="去賺貓幣">＋</button></div>
+      </div>
+      <div class="pochiRoom">
+        <div class="pochiWin"><i class="pochiSky"></i><i class="pochiCurtain"></i><span class="pochiSill">🪴</span></div>
+        <div class="pochiPic">🐱</div>
+        <div class="pochiHang">🌿</div>
+        <div class="pochiTree"><i></i></div>
+        <div class="pochiHeart h1">💗</div><div class="pochiHeart h2">💗</div>
+        ${p ? `<div class="pochiBed"><span class="pochiZzz">z z z</span><div class="pochiCatWrap sleep">${pochiCat(p.cat || "white", true)}</div><span class="pochiName">${esc(pName)}</span></div>` : ""}
+        <div class="pochiRug"></div>
+        <div class="pochiCatWrap main">${pochiCat(me.cat || "orange", false)}<span class="pochiName">${esc(myName)}</span></div>
+        <div class="pochiBowl">🍚</div><div class="pochiPlant">🪴</div><div class="pochiMouse">🐭</div><div class="pochiBall">🧶</div>
+      </div>
+      <div class="pochiCards">
+        <button class="pochiCard" id="pochiGames"><span>🎮</span><b>來玩遊戲</b><small>全部遊戲都在這</small></button>
+        ${isSolo() ? `<button class="pochiCard" id="pochiPet"><span>🐾</span><b>我的貓</b><small>照顧牠一下</small></button>`
+                   : `<button class="pochiCard" id="pochiChat"><span>💬</span><b>聊天</b><small>跟 ${esc(pName || "ta")} 說說話</small></button>`}
+        <button class="pochiCard" id="pochiBack"><span>🏠</span><b>回原版主頁</b><small>試用版隨時可切回</small></button>
+      </div>
+      <p class="pochiNote">🧪 這是試用版新主頁，原版主頁還在，點上面「回原版主頁」就切回去。</p>
+    </div>`;
+    const on = (id, fn) => { const el = $(id); if(el) el.addEventListener("click", () => { SFX.tap(); fn(); }); };
+    on("pochiGames", () => go("games"));
+    on("pochiChat", () => go("chat"));
+    on("pochiPet", () => go("game-pet"));
+    on("pochiBack", () => go("nest"));
+    on("pochiCoinGo", () => go("games"));
+    v.querySelectorAll(".pochiCatWrap").forEach(c => c.addEventListener("click", () => { SFX.meow && SFX.meow(); c.classList.remove("boing"); void c.offsetWidth; c.classList.add("boing"); }));
+  }
+
   function viewHome(v, force, section){
     if(isAdmin && !force) return viewAdmin(v);
     const p = partner();
-    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
+    let html = `<div class="title">喵喵<b>小窩</b>${isBestie()||isSolo()||isFam()?`<span class="modeTag">${modeArt(effMode())}${MI().name}</span>`:""}</div><div class="ttlRow" id="ttlRow"></div><button class="pochiEntry" id="pochiEntry">🐾 試用新主頁 <b>Pochi 風</b> ▶</button>${isFam() ? `<div id="famLive"></div><div class="box famBox" id="famBox">${famHtml()}</div>` : ""}<div id="truceHome">${truceBar()}</div><div class="hStat${p ? "" : " one"}">${p ? `<div class="box ckCard" id="ckCard">${ckHtml()}</div>` : ""}<button class="box fishCard" id="meter"></button></div>${p && effMode() === "couple" ? `<button class="box missBtn" id="missBtn"></button>` : ""}<div class="hTiles" id="hTiles">${homeTiles()}</div>`;
     if(!p && !isSolo()) html += `<div class="box banner warn waitBan"><span class="bi">⚠️</span><div style="flex:1">${pw()}還沒加入！把邀請碼 <b style="font-weight:400;color:var(--pinkT);letter-spacing:2px">${esc(B.code||"")}</b> 傳給 ta<div class="waitWarn">⏰ <b>90 天</b>都沒人加入、你也沒打開的話，<b>小窩會自動刪除</b>，裡面的紀錄也會不見！每個月會提醒你一次。</div></div><button class="btn" id="bInv">傳邀請</button></div>`;
     const alb = stateCache.album && stateCache.album.state, apct = alb ? (alb.bytes||0)/albumLimit : 0;
     if(apct >= .7 && !NO_MEDIA) html = html.replace('<div id="truceHome">', `<div class="box banner ${apct>=.85?"warn":""}" id="albBan"><span class="bi">${icon("camera")}</span><div style="flex:1">相簿已經用了 ${Math.round(apct*100)}%${apct>=.85?"，該刪一些照片了 🥺":"，可以開始整理照片囉"}</div><button class="btn" id="bAlbum">去整理</button></div><div id="truceHome">`);
@@ -1177,7 +1246,7 @@ const App = (function(){
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
-    ptEntryBind(); homePagesBind(v, section); bindMiss();
+    ptEntryBind(); homePagesBind(v, section); bindMiss(); { const pe2 = $("pochiEntry"); if(pe2) pe2.addEventListener("click", () => { SFX.tap(); go("pochi"); }); }
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
     const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
@@ -6202,9 +6271,9 @@ const App = (function(){
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
     setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
-    document.body.classList.toggle("compact", route!=="home" && route!=="nest"); document.body.classList.toggle("onHome", route==="home" || route==="nest" || route==="games");
+    document.body.classList.toggle("compact", route!=="home" && route!=="nest"); document.body.classList.toggle("onHome", route==="home" || route==="nest" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
     document.body.classList.toggle("ingame", route==="game");
-    document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || (route==="home"&&!isAdmin&&b.dataset.go==="nest")));
+    document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.go===route || (route==="game"&&b.dataset.go==="games") || ((route==="home"||route==="pochi")&&!isAdmin&&b.dataset.go==="nest")));
     const v=$("view");
     if(route==="chat" && isSolo()){ route = "home"; viewHome(v); }
     else if(route==="chat") viewChat(v);
@@ -6228,7 +6297,8 @@ const App = (function(){
       finvWatch(); if(finvCan(g)){ $("gArea").insertAdjacentHTML("beforebegin", `<button class="finvBtn" id="bFinv">${icon("chat")}<span>在聊天室邀請家人一起玩</span></button>`); $("bFinv").addEventListener("click", () => finvSend(g)); }
       g.mount($("gArea"), fAll ? famAllCtx(g.id) : ctx); qsGameStart(g);
       const fab=document.createElement("button"); fab.id="fab"; fab.className="fab"; fab.innerHTML=`${icon("chat")}<b id="fabBadge" class="hidden">0</b>`; fab.addEventListener("click", openSheet); document.body.appendChild(fab); if(!curGame || curGame.id !== "notes") stkFab();
-    } else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true, "nest"); // 主頁（遊戲左側）：只顯示主頁，不含遊戲頁
+    } else if(route==="pochi"){ lastGame = null; viewPochi(v); }
+    else if(route==="nest"){ lastGame = null; hPage = 0; viewHome(v, true, "nest"); // 主頁（遊戲左側）：只顯示主頁，不含遊戲頁
     } else if(route==="games"){ lastGame = null; if(hPage < 1) hPage = 1; viewHome(v, true, "games"); // 遊戲：只顯示遊戲頁，不含主頁
       }
     else { if(r==="home") lastGame = null; if(isAdmin) viewHome(v); else { hPage = 0; viewHome(v, true, "nest"); } }
