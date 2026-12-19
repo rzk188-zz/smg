@@ -6952,7 +6952,9 @@ const App = (function(){
   function onboarding(prefCode, errMsg, recover){   // recover＝找回原本的小窩：不給建立新小窩，避免誤建一個空的
     document.body.classList.remove("booting");
     $("nav").classList.add("hidden"); $("top").classList.add("hidden");
-    let pick = me.cat||"orange";
+    // 選貓只留新款六隻一行（舊 COLORS 12 個編號換新貓後每兩隻長一樣，會變兩行重複）
+    const PICK6 = ["milktea","black","gray","cow","orange","white"];   // 棕／黑／灰／灰白／橘／白，跟設定頁同順序
+    let pick = (me.cat || store.get("pochi_color")) ? (PROF_CAT2ID[pochiMyColor()] || "orange") : "orange";
     const v=$("view");
     v.innerHTML = `<div class="title" style="margin-top:8px">喵喵<b>小窩</b></div>${inAppBanner()}
       <div class="box form"><div class="preview" id="pv"></div><div>選一隻代表你的貓</div><div class="picks" id="pk"></div>
@@ -6965,7 +6967,7 @@ const App = (function(){
        <div id="joinBox" class="${recover ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:10px"><input id="cd" maxlength="6" placeholder="輸入 6 碼邀請碼" style="letter-spacing:6px;text-transform:uppercase"><div class="k joinTip">📱 換手機的話：輸入原本的邀請碼，上面的暱稱要填得<b>跟原本一模一樣</b>，就能回到原本的小窩。</div><button class="btn" id="bJoin">加入小窩</button></div>`}
       <div class="err" id="err">${esc(errMsg||"")}</div>
       ${standalone ? "" : `<div class="instRec"><b>📲 建議下載到手機上遊玩</b><span>加到主畫面後，從桌面圖示打開就像 App：全螢幕更順、收得到通知，也不用每次找網址。iPhone 請用 Safari「分享 → 加入主畫面」；Android 按下面按鈕安裝。</span>${installBtn("bInstW","sub")}</div>`}</div>`;
-    const drawPk=()=>{ $("pv").innerHTML=sprite(pick,"wave"); $("pk").innerHTML=COLORS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}">${sprite(c,"normal")}</button>`).join(""); $("pk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();})); };
+    const drawPk=()=>{ $("pv").innerHTML=sprite(pick,"wave"); $("pk").innerHTML=PICK6.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}" aria-label="新貓"><span class="pcat-${pochiColor(c)}"><span class="pochiPaidCat pochiPickCat" data-anim="idle"></span></span></button>`).join(""); $("pk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{pick=b.dataset.c;drawPk();})); };
     drawPk();
     const getName=()=>{ const n=$("nm").value.trim().slice(0,10); if(!n){ $("err").textContent="先取個暱稱吧～"; $("nm").focus(); return null; } return n; };
     const save=(n)=>{ me.name=n; me.cat=pick; store.set("mw_name",n); store.set("mw_cat",pick); store.set("pochi_color",pochiColor(pick)); };
