@@ -6997,6 +6997,7 @@ const App = (function(){
       const form=v.querySelector(".form");
       const stepTag=document.createElement("div"); stepTag.className="k"; stepTag.style.cssText="text-align:center;font-weight:700";
       form.insertBefore(stepTag, form.firstChild);
+      let knownBox=null;
       if(store.get("mw_logged_out") && !prefCode){
         const known = knownNests();
         if(known.length){
@@ -7009,7 +7010,7 @@ const App = (function(){
               </button>
               <button class="btn sub" data-known-del="${i}" aria-label="從清單移除" style="width:44px">✕</button>
             </div>`).join("");
-          stepTag.after(kb);
+          knownBox=kb; form.insertBefore(kb, form.firstChild);   // 已有小窩卡片放最上面
           kb.querySelectorAll("[data-known]").forEach(btn=>btn.addEventListener("click", async ()=>{
             const n=known[+btn.dataset.known]; if(!n) return;
             btn.disabled=true;
@@ -7071,6 +7072,7 @@ const App = (function(){
         // 第二步還原各區塊原本的顯示狀態（邀請碼／信箱框原本收起，點按鈕才展開，不要一進第二步就全攤開）
         step2Els.forEach(el=>el.classList.toggle("hidden", n===1 ? true : !!origHidden.get(el)));
         nextBtn.classList.toggle("hidden", n!==1);
+        if(knownBox) knownBox.classList.toggle("hidden", n!==1);
         loginBox.classList.toggle("hidden", n!==1);
         backBtn.classList.toggle("hidden", n!==2);
         if(n===2){ const bc=$("bCreate"); if(bc) bc.scrollIntoView({block:"center",behavior:"smooth"}); }
@@ -7079,7 +7081,7 @@ const App = (function(){
         save(n); profSave({ name:n, cat:pochiColor(pick) });   // 先存進玩家檔案，之後離開小窩也還在
         $("err").textContent=""; SFX.select(); setStep(2); });
       backBtn.addEventListener("click", ()=>{ SFX.tap(); setStep(1); $("nm").focus(); });
-      setStep(errMsg ? 2 : 1);   // 登出／登入失敗回來的人直接看第二步的登入選項
+      setStep(1);   // 登出後也回一開始的第 1 步選貓頁（已有小窩卡片在最上面、登入按鈕也在這步）
     }
     const mp=$("mPick"); if(mp) mp.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click", ()=>{
         const pick = ()=>{ pendingMode=b.dataset.m; mp.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); SFX.select(); const bc2=$("bCreate"); if(bc2) bc2.textContent = pendingMode==="solo" ? "建立我的小窩" : "建立我們的小窩"; };
@@ -7344,7 +7346,7 @@ const App = (function(){
       if(mem && gErr) setTimeout(()=>toast(/already linked|already exists/i.test(gErr)
         ? "這個 Google 之前被暗黑錄舊帳號佔用了。小窩跟暗黑錄帳號是分開的：請負責人到後台「小窩與使用者」最下面「被佔用的舊帳號」解除這個 Google，再回來綁定就好"
         : "Google 綁定沒成功："+gErr, 9000), 1200);
-      if(!mem && store.get("mw_logged_out") && !code){ onboarding("", "已登出。用 Google／信箱登入找回，或用邀請碼加入小窩。"); return; }
+      if(!mem && store.get("mw_logged_out") && !code){ onboarding(""); return; }
       if(!mem && me.name && !code){
         // 有暱稱＝以前進過小窩。查不到人先刷新憑證重試，不要馬上當新玩家丟回選貓畫面
         for(let i=0;i<2 && !mem;i++){ await new Promise(r=>setTimeout(r, 900*(i+1)));
