@@ -1346,7 +1346,7 @@ const App = (function(){
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
         ${allBeds.map(bd => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}" style="left:${bd.x}%;top:${bd.y}%;z-index:${4 + Math.round(bd.y)}"><div class="pochiBedImg bed-${bd.color}"></div>${!bd.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(bd.cat)}"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(bd.uid)}" data-anim="sleep"></div></div>` : ""}</div>`).join("")}
         <div class="pochiCatWrap roam main pcat-${pochiColor(me.cat)}" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="idle"></div></div>
-        ${allBeds.map(bd => `<div class="pochiBedName${allBeds.length > 2 ? " mini" : ""}" style="left:${bd.x}%;top:${bd.y}%"><span class="pochiName">${esc(bd.name)}${bd.online ? "" : " 💤"}</span></div>`).join("")}
+        ${allBeds.slice().sort((a,b)=>(a.online?0:1)-(b.online?0:1)).map(bd => `<div class="pochiBedName${allBeds.length > 2 ? " mini" : ""}${bd.online ? "" : " offline"}" style="left:${bd.x}%;top:${bd.y}%;z-index:${bd.online ? 260 : 999}"><span class="pochiName">${esc(bd.name)}${bd.online ? "" : " 💤"}</span></div>`).join("")}
         <span class="pochiName pochiNameTag" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%">${esc(me.name)} <i class="pochiOnDot"></i></span>
         </div></div>`;
       roomShown = true;
@@ -2302,7 +2302,7 @@ const App = (function(){
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || (pochiCatPos[b.uid] = { x:30 + Math.random() * 40, y:62 + Math.random() * 20 });
           return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat${pochiGlassesCls(b.uid)}" data-anim="idle"></div></div>`; }).join("")}
         <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" id="pochiMainCat" data-anim="idle"></div></div>
-        ${allBeds.map(b => `<div class="pochiBedName${allBeds.length > 2 ? " mini" : ""}" data-bedname="${b.uid}" style="left:${b.x}%;top:${b.y}%"><span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
+        ${allBeds.slice().sort((a,b)=>(a.online?0:1)-(b.online?0:1)).map(b => `<div class="pochiBedName${allBeds.length > 2 ? " mini" : ""}${b.online ? "" : " offline"}" data-bedname="${b.uid}" style="left:${b.x}%;top:${b.y}%;z-index:${b.online ? 260 : 999}"><span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || { x:50, y:70 }; return `<span class="pochiName pochiNameTag" data-roamname="${b.uid}" style="left:${pos.x}%;top:${pos.y}%">${esc(b.name)} <i class="pochiOnDot"></i></span>`; }).join("")}
         <span class="pochiName pochiNameTag" data-roamname="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%">${esc(myName)} <i class="pochiOnDot"></i></span>
         </div>
