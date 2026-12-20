@@ -1114,9 +1114,10 @@ const App = (function(){
   // Lv13 櫻花 H／14 玫瑰金愛心 F／15 翡翠 K／16 小惡魔 G／17 紫水晶 L／18 熔岩金 J／19 銀河 E／20 冰晶 I／21 彩虹 D／22 珍珠白金 C／23 黑金皇冠 B／24 粉紅熾天使 A（25-39 沿用 24 款）
   const TTL_HQ = {13:"H",14:"F",15:"K",16:"G",17:"L",18:"J",19:"E",20:"I",21:"D",22:"C",23:"B",24:"A"};
   const TTL_HQ_C = {A:"#ffe9d6",B:"#f5d98a",C:"#5a4632",D:"#4a2a5e",E:"#ffffff",F:"#6e1f38",G:"#e6ccff",H:"#7a2a44",I:"#083a5c",J:"#ffd9a0",K:"#ffe9b0",L:"#ffffff"};
-  // 惡魔版蝙蝠翅膀（Lv7-24 共用，牌面主題不變、換翅膀氛圍；左右拍動照現行 1.8s 節奏）
-  const BAT_SVG = `<svg viewBox="0 0 100 62" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="batG" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a1020"/><stop offset=".55" stop-color="#2a0a14"/><stop offset="1" stop-color="#12040a"/></linearGradient></defs><path d="M99 32 C74 8 42 1 4 7 C18 16 19 27 7 39 C21 36 27 44 25 57 C37 45 50 47 60 57 C64 43 80 37 99 40 Z" fill="url(#batG)" stroke="#ff6a45" stroke-width="2.4" stroke-linejoin="round"/><path d="M96 34 C72 20 44 14 16 15 M94 38 C70 32 46 34 28 48" fill="none" stroke="#a02838" stroke-width="2" stroke-linecap="round"/></svg>`;
-  const batHtml = dv => dv ? `<span class="tqBat l">${BAT_SVG}</span><span class="tqBat r">${BAT_SVG}</span>` : "";
+  // 惡魔版龍翼（Lv7-24，A 黑紅龍翼造型、色調融各階主色；左右拍動照現行 1.8s 節奏）
+  // 惡魔版 A 黑紅龍翼（2026-12-20 使用者選 A）：色調跟各階牌面主色 --dwc 融合（40 維持黑紅＋六色），骨刺＋膜翼分層拍動
+  const BAT_SVG = `<svg viewBox="0 0 100 62" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dwG" x1="1" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:#4a0a12;stop-color:hsl(from var(--dwc,#c22a2a) h calc(min(s*1.25,100%)) calc(l*.42))"/><stop offset=".5" style="stop-color:#2a050c;stop-color:hsl(from var(--dwc,#c22a2a) h calc(min(s*1.2,100%)) calc(l*.26))"/><stop offset="1" stop-color="#0d0207"/></linearGradient><radialGradient id="dwR" cx=".78" cy=".3" r=".85"><stop offset="0" style="stop-color:color-mix(in srgb,var(--dwc,#c22a2a) 30%,transparent)"/><stop offset="1" stop-color="transparent"/></radialGradient></defs><g class="dwg1"><path d="M99 27 C80 11 58 4 33 2 L37 9 C25 7 13 9 2 15 C11 19 15 25 14 34 C19 31 24 33 27 40 C31 35 36 35 41 42 C46 36 52 36 58 44 C64 37 73 37 81 44 C88 39 94 35 99 33 Z" fill="url(#dwG)" stroke="color-mix(in srgb,var(--dwc,#c22a2a) 75%,#2a050c)" stroke-width="1.6" stroke-linejoin="round"/><path d="M99 27 C80 11 58 4 33 2 L37 9 C25 7 13 9 2 15 C11 19 15 25 14 34 C19 31 24 33 27 40 C31 35 36 35 41 42 C46 36 52 36 58 44 C64 37 73 37 81 44 C88 39 94 35 99 33 Z" fill="url(#dwR)"/><path d="M92 30 C74 20 52 15 30 16 C48 20 66 27 84 36 Z M88 36 C72 31 56 31 42 37 C56 36 72 39 84 42 Z" style="fill:color-mix(in srgb,var(--dwc,#c22a2a) 30%,transparent)"/></g><g class="dwg2" fill="none" stroke-linecap="round"><path d="M98 28 C79 12 57 5 34 3" stroke="#3a1408" stroke-width="4.6"/><path d="M98 28 C79 12 57 5 34 3" style="stroke:color-mix(in srgb,var(--dwc,#c22a2a) 45%,#d8a860)" stroke-width="1.7"/><path d="M96 30 C76 24 50 22 16 28 M95 33 C76 33 55 37 29 43 M94 35 C80 39 68 42 59 45" style="stroke:color-mix(in srgb,var(--dwc,#c22a2a) 55%,#7a4a22)" stroke-width="1.8"/><path d="M34 3 C30 -1 24 -1 20 2 C25 3 29 6 31 10" fill="#2a0d06" style="stroke:color-mix(in srgb,var(--dwc,#c22a2a) 50%,#d8a860)" stroke-width="1.4"/></g><g class="dwg2" style="fill:color-mix(in srgb,var(--dwc,#c22a2a) 40%,#e8c088)"><path d="M84 13 L88 5 L90 14 Z"/><path d="M68 7 L73 0 L74 9 Z"/><path d="M52 4 L57 -2 L58 6 Z"/><path d="M14 34 L9 42 L18 38 Z"/><path d="M27 40 L23 48 L31 44 Z"/><path d="M41 42 L38 50 L45 46 Z"/></g></svg>`;
+  const batHtml = (dv, tier) => { if(!dv) return ""; const s = tier >= 21 ? 1.28 : tier >= 19 ? 1.22 : tier >= 13 ? 1.14 : tier >= 11 ? 1.08 : tier >= 9 ? 1.02 : .96; const w = (40*s).toFixed(1), l = (-7-(s-1)*24).toFixed(1); return `<span class="tqBat l" style="width:${w}%;left:${l}%">${BAT_SVG}</span><span class="tqBat r" style="width:${w}%;right:${l}%">${BAT_SVG}</span>`; };
   // 天使五色／惡魔六色（原本選色存檔 roomWc/roomDc 沿用，只套 Lv40（7-24 照各款主色、不套選色））
   const wingCls = (wing, wc) => wing === "devil" ? ` dc-${validDc(wc && wc.dc)}` : ` wc-${validWc(wc)}`;
   const wingVar = (wing, wc) => wing === "devil" ? `--dg:${D40C[validDc(wc && wc.dc)].gl};` : "";
@@ -1137,8 +1138,8 @@ const App = (function(){
     const flap = tier >= 21 ? 7.5 : tier >= 19 ? 6.5 : 5.5;
     const spk = tier >= 21 ? `<span class="tqSpk a"></span><span class="tqSpk b"></span>` : "";
     const glow = {13:"#ff9ec4",14:"#e5486c",15:"#2fbf8f",16:"#a06bff",17:"#9b6bff",18:"#ff6a2a",19:"#6a7bff",20:"#7fd4ff",21:"#ff9ec4",22:"#ffc9dd",23:"#f5c542",24:"#ffe9b0"}[tier] || "#ffe9b0";
-    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.95),0 0 7px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.9)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
-      + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(wing === "devil")}`
+    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--dwc:${glow};--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.95),0 0 7px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.9)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
+      + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(wing === "devil", tier)}`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}${spk}</span>`;
   }
@@ -1152,8 +1153,8 @@ const App = (function(){
       const hrn = dv ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
       const flap = tier >= 11 ? 6.5 : tier >= 9 ? 5.5 : 5;
       const glow = {7:"#a99bff",8:"#7fd4ff",9:"#ff9ec4",10:"#ffe9b0",11:"#f5c542",12:"#f5c542"}[tier];
-      return `<span class="ttlW ttlHQ ttlHQg ttlQ ttlQw${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
-        + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(dv)}`
+      return `<span class="ttlW ttlHQ ttlHQg ttlQ ttlQw${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--dwc:${glow};--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
+        + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(dv, tier)}`
         + `<img class="tqImg" src="${src}" alt="" draggable="false">`
         + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
     }
