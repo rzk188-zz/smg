@@ -1063,7 +1063,7 @@ const App = (function(){
     pink:    { n:"粉紅・櫻花翼", P:{O:"#8a2f52",D:"#d0648c",M:"#ee9bb8",L:"#fbcfe0",W:"#fff4f8"}, gl:"#ff9ec4", hc:"#ffb3d1", b1:"#e86b98", b2:"#ffc2d8", ol:"#8a2f52" },
     galaxy:  { n:"星空紫・銀河翼", P:{O:"#2e2470",D:"#6a5ad0",M:"#9d8ef0",L:"#cfc6ff",W:"#f6f3ff"}, gl:"#a99bff", hc:"#c9bfff", b1:"#5a48c8", b2:"#9f8ff5", ol:"#2e2470" },
     mint:    { n:"薄荷・精靈翼", P:{O:"#1f6a5a",D:"#3fb39a",M:"#7fd8c4",L:"#c4f0e6",W:"#f4fffb"}, gl:"#7fe8cf", hc:"#9ff3dd", b1:"#2fa58b", b2:"#9be9d6", ol:"#1f6a5a" },
-    rainbow: { n:"彩虹・極光翼", P:{O:"#4a3a6a",D:"#e88aa8",M:"#8ac8f0",L:"#f8e08a",W:"#ffffff"}, gl:"#ffd1f0", hc:"#fff0a0", b1:"#ff9ec4", b2:"#8ad8ff", ol:"#4a3a6a" },
+    rainbow: { n:"彩虹・極光翼", P:{O:"#4a3a6a",D:"#e88aa8",M:"#8ac8f0",L:"#f8e08a",W:"#ffffff"}, gl:"#a8e6ff", hc:"#fff0a0", b1:"#ff9ec4", b2:"#8ad8ff", ol:"#4a3a6a" },
   };
   const validWc = c => S40C[c] ? c : "gold";
   // Lv40 的稱號名牌（跟翅膀一樣細的像素畫：銀框、金線、寶石色底、上面一頂小皇冠）：左邊、中間（會重複）、右邊三張圖
@@ -1158,7 +1158,7 @@ const App = (function(){
         + `<img class="tqImg" src="${src}" alt="" draggable="false">`
         + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
     }
-    return `<span class="ttlW ttlHQ ttlQ${tier === 1 ? " ttlQ1" : ""}${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}" style="--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
+    return `<span class="ttlW ttlHQ ttlQ ttlQ${tier}${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}" style="--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span></span>`;
   }

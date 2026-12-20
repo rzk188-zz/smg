@@ -8672,6 +8672,9 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlHQ.ttlQ1.sm{height:34px}
 .ttlQ1 .tqTx{top:27%;height:46%;font-size:13px}
 .ttlQ1.sm .tqTx{font-size:10.5px}
+/* Lv2/5/6 牌面左右對稱，文字校正到牌面正中（1/3/4 左側有圖示，維持避開圖示置中） */
+.ttlQ.ttlQ2 .tqTx,.ttlQ.ttlQ5 .tqTx{left:8%;right:8%}
+.ttlQ.ttlQ6.long .tqTx{left:10%;right:10%;font-size:9px;gap:3px}
 /* 稱號文字強制最上層（實機回報 1-6 字不見：浮動圖層可能蓋字，文字獨立合成層壓在圖上） */
 .ttlHQ .tqTx{z-index:5;transform:translateZ(0);-webkit-transform:translateZ(0);pointer-events:none}
 /* Lv13-24 光暈照各款主色（--tqg），不要全紫；小惡魔翅膀模式也保留該款光色 */
@@ -8713,7 +8716,7 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
    逐款主色 --tqg 保留；選色只套 Lv40（天使色相跟著轉、惡魔用選色 --dg），7-24 照各款主色。動畫只動 opacity/transform，排行榜小尺寸降載。 */
 .ttlHQg{--tqGlow:var(--tqg,#ffe9b0);--tqHue:0deg}
 .ttlHQg.dv{--tqGlow:rgb(var(--dg,255,50,30))}
-.ttlHQg.wc-pink{--tqHue:-60deg}.ttlHQg.wc-galaxy{--tqHue:225deg}.ttlHQg.wc-mint{--tqHue:120deg}.ttlHQg.wc-rainbow{--tqHue:165deg}
+/* Lv40 光暈色 --tqg 已照選色給色，不要再 hue-rotate 一次（粉會變紫、紫變綠） */
 .ttlHQg :is(.tqImg,.tqW){filter:hue-rotate(var(--wchue,0deg)) saturate(var(--wcsat,1))}
 .ttlHQg.dv:not(.ttl40n) .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08)}
 .ttlHQg .tqBat{filter:hue-rotate(var(--dchue,0deg))}
