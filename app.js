@@ -1120,16 +1120,17 @@ const App = (function(){
     const src = (window.TTL_HQ_IMG||{})[L]||"";
     const flap = tier >= 21 ? 7.5 : tier >= 19 ? 6.5 : 5.5;
     const spk = tier >= 21 ? `<span class="tqSpk a"></span><span class="tqSpk b"></span>` : "";
-    return `<span class="ttlW ttlHQ${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
+    const glow = {13:"#ff9ec4",14:"#e5486c",15:"#2fbf8f",16:"#a06bff",17:"#9b6bff",18:"#ff6a2a",19:"#6a7bff",20:"#7fd4ff",21:"#ff9ec4",22:"#ffc9dd",23:"#f5c542",24:"#ffe9b0"}[tier] || "#ffe9b0";
+    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
       + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}${spk}</span>`;
   }
   // Q版稱號牌 Lv1-12（2026-12-20 使用者選定）：1-6 無翅膀輕微浮動；7-12 原造型 Q 版小翅膀拍動；文字疊加套各模式名稱與實際 Lv
-  const TTL_Q_C = {1:"#9a5a1e",2:"#c21847",3:"#b84e08",4:"#0f7a5c",5:"#ffffff",6:"#ffe9a8",7:"#ffffff",8:"#ffffff",9:"#6b3a2a",10:"#7a4a12",11:"#6b3a08",12:"#6b3a08"};
+  const TTL_Q_C = {1:"#7d470f",2:"#a80f3d",3:"#9a3d00",4:"#0a6349",5:"#ffffff",6:"#fff3c4",7:"#ffffff",8:"#ffffff",9:"#6b3a2a",10:"#7a4a12",11:"#6b3a08",12:"#6b3a08"};
   function qHtml(tier, tag, name, sm, wing){
     const src = (window.TTL_Q_IMG||{})[tier]||"";
-    const sh = tier === 5 ? "0 1px 3px rgba(10,60,140,.65),0 0 6px rgba(10,60,140,.45)" : tier === 6 ? "0 1px 3px rgba(120,20,20,.55),0 0 6px rgba(120,20,20,.35)" : tier === 7 || tier === 8 ? "0 1px 3px rgba(20,10,70,.55),0 0 6px rgba(20,10,70,.35)" : "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)";
+    const sh = tier === 5 ? "0 1px 3px rgba(10,60,140,.65),0 0 6px rgba(10,60,140,.45)" : tier === 6 ? "0 1px 3px rgba(100,10,10,.8),0 0 6px rgba(100,10,10,.5)" : tier === 7 || tier === 8 ? "0 1px 3px rgba(20,10,70,.55),0 0 6px rgba(20,10,70,.35)" : "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)";
     if(tier >= 7){
       const dv = wing === "devil";
       const hrn = dv ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
@@ -1139,7 +1140,7 @@ const App = (function(){
         + `<img class="tqImg" src="${src}" alt="" draggable="false">`
         + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
     }
-    return `<span class="ttlW ttlHQ ttlQ${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}" style="--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
+    return `<span class="ttlW ttlHQ ttlQ${tier === 1 ? " ttlQ1" : ""}${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}" style="--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span></span>`;
   }
