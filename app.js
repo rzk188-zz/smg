@@ -1951,6 +1951,7 @@ const App = (function(){
   };
   let pochiRoomSt = null, pochiEditing = false, pochiSel = null, pochiSubbed = false, pochiDragging = false, pochiMigrating = false;
   let pochiDecorTab = "items"; // 布置 A 版分頁：items 家具／wall 牆壁／floor 地板／placed 已放
+  const pochiDecorScroll = {}; // 各分頁家具格捲動位置：重繪（選家具/對方同步）後還原，不要跳回最上面
   let pochiZoom = { s:1, x:0, y:0 }; // 房間縮放平移（不全螢幕、只自己畫面不存檔）
   // 一開始房間只放每位成員自己的床（自己的也放，在線空床、離線睡自己床），其他全部清空，玩家自己加。
   // v2 起才是新制：舊存檔（v1 全放滿）第一次讀到就清成 v2 只剩貓床，只清這一次，之後玩家布置的都保留。
@@ -2271,6 +2272,9 @@ const App = (function(){
     const bix=$("bInstX"); if(bix) bix.addEventListener("click", ()=>{ store.set("mw_instHide","1"); const b=bix.closest(".instBan"); if(b) b.remove(); toast("之後可以在「設定 → 下載 App」下載"); });
   }
   function viewPochi(v){
+    const decorGrid0 = pochiEditing ? v.querySelector(".pochiDecorPanel .pochiDecorGrid") : null;
+    if(decorGrid0) pochiDecorScroll[pochiDecorTab] = decorGrid0.scrollTop;
+    const decorPageY = decorGrid0 ? window.scrollY : null;
     const p = partner();
     const hearts = (stateCache.moqi && stateCache.moqi.state && stateCache.moqi.state.hearts) || 0;
     const L = lvInfo(hearts), frac = L.next > L.cur ? Math.max(0, Math.min(1, (hearts - L.cur) / (L.next - L.cur))) : 1;
@@ -2321,6 +2325,10 @@ const App = (function(){
       </div>`; })() : ""}
       ${pochiOrigHtml()}
     </div>`;
+    if(pochiEditing){ const g = v.querySelector(".pochiDecorPanel .pochiDecorGrid");
+      if(g){ if(pochiDecorScroll[pochiDecorTab]) g.scrollTop = pochiDecorScroll[pochiDecorTab];
+        g.addEventListener("scroll", () => { pochiDecorScroll[pochiDecorTab] = g.scrollTop; }, { passive:true }); }
+      if(decorPageY != null && Math.abs(window.scrollY - decorPageY) > 2) window.scrollTo(0, decorPageY); }
     const on = (id, fn) => { const el = $(id); if(el) el.addEventListener("click", () => { SFX.tap(); fn(); }); };
     on("pochiWing", () => { SFX.tap(); ttlZoom(); }); // 翅膀跟原主頁一樣點開等級/稱號介面
     bindPochiOrig(v);
