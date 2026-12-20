@@ -8669,3 +8669,9 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 @keyframes tqFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
 @media (prefers-reduced-motion:reduce){.ttlQ .tqImg{animation:none}}
 .ttlW.ttlHQ.dv .hrn{position:absolute;top:-3px;width:11px;z-index:3;line-height:0;pointer-events:none}.ttlHQ .hrn svg{width:100%;height:auto;display:block}.ttlW.ttlHQ.dv .hrn.l{left:30%;transform:scaleX(-1)}.ttlW.ttlHQ.dv .hrn.r{right:30%}
+/* Q版小翅膀稱號牌 Lv7-12：同三層 clip，翅膀在兩端、根部（19%/81%,52%）為軸拍動，名牌文字不動 */
+.ttlQw .tqImg{clip-path:polygon(40% 0,60% 0,64% 10%,79% 13%,84% 28%,84% 74%,80% 97%,20% 97%,16% 74%,16% 28%,21% 13%,36% 10%);animation:none}
+.ttlQw .tqW.l{clip-path:polygon(0 0,24% 0,21% 18%,18.5% 38%,18.5% 66%,21% 86%,24% 100%,0 100%);transform-origin:19% 52%}
+.ttlQw .tqW.r{clip-path:polygon(100% 0,76% 0,79% 18%,81.5% 38%,81.5% 66%,79% 86%,76% 100%,100% 100%);transform-origin:81% 52%}
+.ttlQw .tqTx{left:19%;right:19%;top:33%;height:40%}
+.ttlQw.long .tqTx{left:16%;right:16%}
