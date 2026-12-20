@@ -1121,12 +1121,12 @@ const App = (function(){
   // 天使五色／惡魔六色（原本選色存檔 roomWc/roomDc 沿用，只套 Lv40（7-24 照各款主色、不套選色））
   const wingCls = (wing, wc) => wing === "devil" ? ` dc-${validDc(wc && wc.dc)}` : ` wc-${validWc(wc)}`;
   const wingVar = (wing, wc) => wing === "devil" ? `--dg:${D40C[validDc(wc && wc.dc)].gl};` : "";
-  // Lv40 B 六翼熾天使（天使版）／A 黑紅龍翼（惡魔版，龍鱗翼膜＋金色翼骨尖刺）小版：翅膀拍動、細膩光、字置中
+  // Lv40 A 六翼熾天使（天使版，三層白金羽翼＋金光環）／A 黑紅龍翼（惡魔版，龍鱗翼膜＋金色翼骨尖刺）小版：翅膀拍動、細膩光、字置中
   function new40Html(tag, name, sm, wing, wc){
     const dv = wing === "devil";
     const src = (window.TTL_40_IMG||{})[dv ? "demon" : "angel"]||"";
     const glow = dv ? "#ff5a3c" : S40C[validWc(wc)].gl;
-    return `<span class="ttlW ttlHQ ttlHQg ttl40n${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}${wingCls(wing, wc)}" style="--flap:7deg;--tqg:${glow};${wingVar(wing, wc)}--tqc:${dv ? "#ffd98a" : "#8a5a10"};--tqs:${dv ? "0 1px 3px rgba(60,20,0,.85),0 0 6px rgba(255,170,60,.35)" : "0 1px 2px rgba(255,255,255,.95),0 0 6px rgba(255,240,200,.8)"}">`
+    return `<span class="ttlW ttlHQ ttlHQg ttl40n${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}${wingCls(wing, wc)}" style="--flap:7deg;--tqg:${glow};${wingVar(wing, wc)}--tqc:${dv ? "#ffd98a" : "#ffe9b0"};--tqs:${dv ? "0 1px 3px rgba(60,20,0,.85),0 0 6px rgba(255,170,60,.35)" : "0 1px 3px rgba(40,16,80,.85),0 0 6px rgba(255,215,130,.45)"}">`
       + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span></span>`;
