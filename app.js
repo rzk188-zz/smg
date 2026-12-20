@@ -1109,34 +1109,27 @@ const App = (function(){
       + `<span class="tail bk"><img src="${D40.tb}" alt=""></span><span class="tail fr"><img src="${D40.tf}" alt=""></span>`
       + `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span><span class="ttl t40d"><span class="pcr">${D40.cr}</span><span class="psh"></span><span class="tlv">Lv${n}</span>${esc(name)}</span>${emb}<span class="aura"></span>${spk}</span>`;
   }
+  // ---- 高質量稱號牌（2026-12-20 生成 A-L 十二款全放進來）：無字底圖＋文字疊加，逐階不同造型 ----
+  // Lv1 櫻花 H／2 玫瑰金愛心 F／3 翡翠 K／4 小惡魔 G／5 紫水晶 L／6 熔岩金 J／7 銀河 E／8 冰晶 I／9 彩虹 D／10 珍珠白金 C／11 黑金皇冠 B／12 粉紅熾天使 A／40 同 A 放大
+  const TTL_HQ = {1:"H",2:"F",3:"K",4:"G",5:"L",6:"J",7:"E",8:"I",9:"D",10:"C",11:"B",12:"A",40:"A"};
+  const TTL_HQ_C = {A:"#ffe9d6",B:"#f5d98a",C:"#6b5a4a",D:"#5a3b6b",E:"#ffffff",F:"#7a3b4a",G:"#e6ccff",H:"#8a4a5a",I:"#0b3a5c",J:"#ffd9a0",K:"#ffe9b0",L:"#ffffff"};
+  function hqHtml(tier, tag, name, sm, wing, wc){
+    const L = TTL_HQ[tier] || "A";
+    const wcCls = tier >= 40 ? " wc-" + (wing === "devil" ? ((wc && wc.dc) || roomDc) : validWc(wc === undefined ? roomWc : wc)) : "";
+    const hrn = wing === "devil" && tier >= 7 ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
+    return `<span class="ttlW ttlHQ${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${tier >= 40 ? " s40" : ""}${wing === "devil" ? " dv" : ""}${wcCls}" style="--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
+      + `<img class="tqImg" src="${(window.TTL_HQ_IMG||{})[L]||""}" alt="" draggable="false">`
+      + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
+  }
   function ttlHtml(h, wing, sm, wc, sel){
-    const n = lvOf(h || 0), chosen = validTtl(sel, n) || n, t = Math.min(chosen, 11), name = lvName(chosen).replace(/^Lv\d+\s*/, "");
-    if(chosen >= 40 && wing === "devil") return d40Html(n, name, sm, wc && wc.dc);
-    if(chosen >= 40) return s40Html(n, name, sm, wc === undefined ? roomWc : wc);
-    const ic = TTL_IC[t] ? `<span class="tic">${TTL_IC[t]()}</span>` : "", cr = t >= 10 ? `<span class="tcr">${icon("crown")}</span>` : "";
-    const badge = `<span class="ttl t${t}${sm ? " sm" : ""}">${t === 11 ? `<span class="tsh"></span>` : ""}${cr}${ic}<span class="tlv">Lv${n}</span>${esc(name)}</span>`;
-    if(t < 7) return `<span class="ttlW">${badge}</span>`;
-    const w = (WING_SVG[wing] || WING_SVG.angel)(WING_EDGE[t]);
-    // Lv9 起翅膀會拍動＋小星星閃閃；Lv11 起再多愛心飄上去
-    const fx = t >= 9 ? `<span class="tfx s1">${icon("twk",{O:"#ffd36b"})}</span><span class="tfx s2">${icon("twk",{O:"#ff9ec4"})}</span><span class="tfx s3">${icon("twk",{O:WING_EDGE[t]})}</span>`
-      + (t >= 11 ? `<span class="tfx h1">${icon("heart")}</span><span class="tfx h2">${icon("heart")}</span>` : "") : "";
-    // 小惡魔：名牌上面長一對小惡魔角（跟 Lv40 同一個角），也不會有天使光環
-    const hrn = wing === "devil" ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
-    return `<span class="ttlW hw ${wing === "devil" ? "dv" : ""} ${t >= 9 ? "fl" : ""}"><span class="twg l">${w}</span><span class="twg r">${w}</span>${badge}${hrn}${fx}</span>`;
+    const n = lvOf(h || 0), chosen = validTtl(sel, n) || n;
+    const tier = chosen >= 40 ? 40 : Math.min(chosen, 12);
+    const name = lvName(chosen).replace(/^Lv\d+\s*/, "");
+    return hqHtml(tier, "Lv" + n, name, sm, wing, wc);
   }
   ctx.ttlHtml = (h, sm) => ttlHtml(h, roomWing, sm, undefined, roomTtl);
   // 給遊戲用的同款稱號牌：t 是外觀等級（0~11，40＝最高的大翅膀），name 是稱號、tag 是前面的小字（原本的 Lv 那格）
-  ctx.ttlBadge = (t, name, tag, sm) => {
-    if(t >= 40) return s40Html(0, name, sm, "gold").replace('<span class="tlv">Lv0</span>', `<span class="tlv">${esc(tag || "")}</span>`);
-    t = Math.max(0, Math.min(11, t | 0));
-    const ic = TTL_IC[t] ? `<span class="tic">${TTL_IC[t]()}</span>` : "", cr = t >= 10 ? `<span class="tcr">${icon("crown")}</span>` : "";
-    const badge = `<span class="ttl t${t}${sm ? " sm" : ""}">${t === 11 ? `<span class="tsh"></span>` : ""}${cr}${ic}${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}${esc(name)}</span>`;
-    if(t < 7) return `<span class="ttlW">${badge}</span>`;
-    const w = WING_SVG.angel(WING_EDGE[t]);
-    const fx = t >= 9 ? `<span class="tfx s1">${icon("twk",{O:"#ffd36b"})}</span><span class="tfx s2">${icon("twk",{O:"#ff9ec4"})}</span><span class="tfx s3">${icon("twk",{O:WING_EDGE[t]})}</span>`
-      + (t >= 11 ? `<span class="tfx h1">${icon("heart")}</span><span class="tfx h2">${icon("heart")}</span>` : "") : "";
-    return `<span class="ttlW hw ${t >= 9 ? "fl" : ""}"><span class="twg l">${w}</span><span class="twg r">${w}</span>${badge}${fx}</span>`;
-  };
+  ctx.ttlBadge = (t, name, tag, sm) => hqHtml(t >= 40 ? 40 : Math.max(1, Math.min(12, (t | 0) || 1)), tag || "", name, sm, "angel", "gold");
   // 會動的稱號只在畫面上看得到的時候才動，排行榜、圖鑑一次很多個也不會卡
   (() => {
     if(!("IntersectionObserver" in window) || !("MutationObserver" in window)) return;
