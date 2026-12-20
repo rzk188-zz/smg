@@ -8621,3 +8621,30 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .pochiBedName .pochiName{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%) scale(calc(1/var(--pz,1)));transform-origin:50% 100%;margin:0;font-size:11px;padding:0 7px;border-width:2px;white-space:nowrap}
 /* 活動貓名字牌掛在腳下（不往上疊身體）；房間縮放時反向縮放，螢幕上維持原大小不蓋貓 */
 .pochiNameTag{position:absolute;z-index:260;pointer-events:none;transform:translate(-50%,1px) scale(calc(1/var(--pz,1)));transform-origin:50% 0;margin:0;font-size:12px;padding:0 8px;border-width:2px;white-space:nowrap}
+
+/* 高質量稱號牌 A-L（2026-12-20）：無字底圖＋文字疊加 */
+.ttlHQ{position:relative;display:inline-block;width:202px;max-width:88vw;vertical-align:middle;line-height:0}
+.ttlHQ.sm{width:150px}
+.ttlHQ.s40{width:232px;margin:2px 0}
+.ttlHQ.sm.s40{width:172px;margin:0}
+.ttlHQ .tqImg{width:100%;height:auto;display:block;pointer-events:none;user-select:none}
+.ttlHQ .tqTx{position:absolute;left:16%;right:16%;top:41%;height:34%;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--tqc,#fff);font-size:14.5px;font-weight:700;line-height:1;white-space:nowrap;text-shadow:var(--tqs,0 1px 3px rgba(0,0,0,.45))}
+.ttlHQ.sm .tqTx{font-size:11px;gap:3px}
+.ttlHQ .tqTx .tlv{font-size:.78em;opacity:.92}
+.ttlHQ.dv .tqImg{filter:drop-shadow(0 0 7px rgba(160,90,255,.55))}
+.ttlHQ.wc-gold .tqImg{filter:hue-rotate(26deg) saturate(1.25)}
+.ttlHQ.wc-galaxy .tqImg{filter:hue-rotate(232deg) saturate(1.1)}
+.ttlHQ.wc-mint .tqImg{filter:hue-rotate(132deg) saturate(1.05)}
+.ttlHQ.wc-rainbow .tqImg{filter:hue-rotate(-18deg) saturate(1.7)}
+.ttlHQ.wc-red .tqImg{filter:saturate(1.35) contrast(1.05)}
+.ttlHQ.wc-purple .tqImg{filter:hue-rotate(258deg)}
+.tzStage .tzBadge>.ttlHQ{zoom:1.35}
+.ttlRow .ttlBig>.ttlHQ{zoom:1}
+.pochiWing>.ttlHQ{zoom:1}
+.lbRow .ttlHQ{width:196px}
+.wingPick .ttlHQ.sm{width:138px}
+.ttlHQ.wc-blue .tqImg{filter:hue-rotate(205deg)}
+.ttlHQ.wc-pink .tqImg{filter:none}
+
+.ttlHQ.long .tqTx{font-size:12px;left:13%;right:13%}
+.ttlHQ.long.sm .tqTx{font-size:9.5px}
