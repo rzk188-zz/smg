@@ -8683,3 +8683,6 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlQ1.sm .tqTx{font-size:10.5px}
 /* 稱號文字強制最上層（實機回報 1-6 字不見：浮動圖層可能蓋字，文字獨立合成層壓在圖上） */
 .ttlHQ .tqTx{z-index:5;transform:translateZ(0);-webkit-transform:translateZ(0);pointer-events:none}
+/* Lv13-24 光暈照各款主色（--tqg），不要全紫；小惡魔翅膀模式也保留該款光色 */
+.ttlHQg :is(.tqImg,.tqW){filter:drop-shadow(0 0 6px var(--tqg,#ffe9b0))}
+.ttlHQg.dv :is(.tqImg,.tqW){filter:drop-shadow(0 0 7px var(--tqg,#a06bff))}
