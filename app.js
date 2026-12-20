@@ -2443,11 +2443,25 @@ const App = (function(){
         if(sm) sm.addEventListener("click", async () => { SFX.tap(); await pochiSaveItem(pochiSel, { scale: applySize(+sz.value - 10) / 100 }); if(route === "pochi") viewPochi(v); });
         if(sp) sp.addEventListener("click", async () => { SFX.tap(); await pochiSaveItem(pochiSel, { scale: applySize(+sz.value + 10) / 100 }); if(route === "pochi") viewPochi(v); }); }
       const rs = $("pochiReset");
-      if(rs) rs.addEventListener("click", async () => {
+      if(rs) rs.addEventListener("click", () => {
         SFX.tap();
-        const r = await update("pochiroom", () => pochiDefaultState()).catch(() => null);
-        if(r) pochiRoomSt = r; pochiSel = null;
-        if(route === "pochi") viewPochi(v);
+        // 重設兩層保險：第一層說明影響範圍，第二層最終確認（按鈕延遲 1 秒啟用，防連點誤觸穿透）
+        const o1 = modal(`<h3>⚠️ 要重設房間嗎？</h3><p style="text-align:left;line-height:1.8">已佈置的家具、牆壁／地板、床的位置和顏色都會回到預設。<br>已買的家具和貓幣不會消失。</p><button class="btn sub" id="prCancel" style="width:100%">取消，不重設</button><button class="btn" id="prNext" style="width:100%;margin-top:8px">我知道，繼續</button>`);
+        o1.querySelector("#prCancel").addEventListener("click", () => { SFX.tap(); o1.remove(); });
+        o1.querySelector("#prNext").addEventListener("click", () => {
+          SFX.tap(); o1.remove();
+          const o2 = modal(`<h3>真的要重設嗎？</h3><p style="text-align:left;line-height:1.8">重設後目前的佈置就回不來了，要重新布置喔。</p><button class="btn sub" id="prCancel2" style="width:100%">不要，保留佈置</button><button class="btn" id="prGo" style="width:100%;margin-top:8px" disabled>等一下…</button>`);
+          const go = o2.querySelector("#prGo");
+          setTimeout(() => { if(go.isConnected){ go.disabled = false; go.textContent = "確定重設"; } }, 1000);
+          o2.querySelector("#prCancel2").addEventListener("click", () => { SFX.tap(); o2.remove(); });
+          go.addEventListener("click", async () => {
+            if(go.disabled) return;
+            go.disabled = true; SFX.del && SFX.del();
+            const r = await update("pochiroom", () => pochiDefaultState()).catch(() => null);
+            if(r) pochiRoomSt = r; pochiSel = null; o2.remove();
+            if(route === "pochi") viewPochi(v);
+          });
+        });
       });
     }
   }
