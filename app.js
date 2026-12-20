@@ -1117,9 +1117,13 @@ const App = (function(){
     const L = TTL_HQ[tier] || "A";
     const wcCls = tier >= 40 ? " wc-" + (wing === "devil" ? ((wc && wc.dc) || roomDc) : validWc(wc === undefined ? roomWc : wc)) : "";
     const hrn = wing === "devil" && tier >= 7 ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
-    return `<span class="ttlW ttlHQ${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${tier >= 40 ? " s40" : ""}${wing === "devil" ? " dv" : ""}${wcCls}" style="--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
-      + `<img class="tqImg" src="${(window.TTL_HQ_IMG||{})[L]||""}" alt="" draggable="false">`
-      + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
+    const src = (window.TTL_HQ_IMG||{})[L]||"";
+    const flap = tier >= 40 ? 9 : tier >= 9 ? 7.5 : tier >= 7 ? 6.5 : 5.5;
+    const spk = tier >= 9 ? `<span class="tqSpk a"></span><span class="tqSpk b"></span>${tier >= 40 ? `<span class="tqSpk c"></span><span class="tqSpk d"></span>` : ""}` : "";
+    return `<span class="ttlW ttlHQ${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${tier >= 40 ? " s40" : ""}${wing === "devil" ? " dv" : ""}${wcCls}" style="--flap:${flap}deg;--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
+      + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">`
+      + `<img class="tqImg" src="${src}" alt="" draggable="false">`
+      + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}${spk}</span>`;
   }
   function ttlHtml(h, wing, sm, wc, sel){
     const n = lvOf(h || 0), chosen = validTtl(sel, n) || n;
