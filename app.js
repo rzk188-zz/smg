@@ -4677,8 +4677,9 @@ const App = (function(){
                                  glasses:!!(m.outfit && m.outfit.glasses === "round"), mood:md }; });
       // 徽章顯示在名字後：自己這列用本機選擇即時顯示，其他人用後端回的 badge（update_133；只剩支持者徽章 🐟）
       const rankBadge = id => id === "fish" ? " 🐟" : "";
-      const names = me ? members.map((m,i)=>esc(m.name) + (spBadge(m.user_id) ? " " + spBadge(m.user_id) : "") + (cl[i].mood ? " " + cl[i].mood[2] : "")).join(sep)
-                       : w.map((m,i)=>esc(m.name) + rankBadge(m.badge) + (cl[i].mood ? " " + cl[i].mood[2] : "")).join(sep);
+      // 名字旁不顯示心情符號（2026-12-20 使用者要求移除）；貓的心情動作照舊（cl.anim 不動）
+      const names = me ? members.map(m=>esc(m.name) + (spBadge(m.user_id) ? " " + spBadge(m.user_id) : "")).join(sep)
+                       : w.map(m=>esc(m.name) + rankBadge(m.badge)).join(sep);
       const cats = cl.slice(0, 2).map(c=>`<span class="lrCat pcat-${c.color}"><span class="pochiPaidCat${c.glasses ? " pochiGlasses" : ""}" data-anim="${c.anim}"></span></span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
       return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc)), me ? roomTtl : x.ttl); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
