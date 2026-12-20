@@ -8545,6 +8545,7 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* 家具貓幣鎖定（B 中等版） */
 .pochiDecorItem.lock i{filter:grayscale(.45);opacity:.75}
 .pochiDecorItem.lock small{color:#c2436b;font-weight:900;opacity:1}
+.pochiDecorItem.on small{color:#c2436b;font-weight:900;opacity:1}
 
 /* Discord /小窩 卡片頁的房間（card.html）：跟主頁同款房間框，高度固定好截圖 */
 #cardRoom{padding:2px 8px 0}
