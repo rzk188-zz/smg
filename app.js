@@ -1125,16 +1125,25 @@ const App = (function(){
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}${spk}</span>`;
   }
-  // Q版稱號牌 Lv1-6（2026-12-20 使用者選定）：無翅膀、輕微浮動；文字疊加套各模式名稱與實際 Lv
-  const TTL_Q_C = {1:"#9a5a1e",2:"#c21847",3:"#b84e08",4:"#0f7a5c",5:"#ffffff",6:"#ffe9a8"};
-  function qHtml(tier, tag, name, sm){
+  // Q版稱號牌 Lv1-12（2026-12-20 使用者選定）：1-6 無翅膀輕微浮動；7-12 原造型 Q 版小翅膀拍動；文字疊加套各模式名稱與實際 Lv
+  const TTL_Q_C = {1:"#9a5a1e",2:"#c21847",3:"#b84e08",4:"#0f7a5c",5:"#ffffff",6:"#ffe9a8",7:"#ffffff",8:"#ffffff",9:"#6b3a2a",10:"#7a4a12",11:"#6b3a08",12:"#6b3a08"};
+  function qHtml(tier, tag, name, sm, wing){
     const src = (window.TTL_Q_IMG||{})[tier]||"";
-    const sh = tier === 5 ? "0 1px 3px rgba(10,60,140,.65),0 0 6px rgba(10,60,140,.45)" : tier === 6 ? "0 1px 3px rgba(120,20,20,.55),0 0 6px rgba(120,20,20,.35)" : "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)";
+    const sh = tier === 5 ? "0 1px 3px rgba(10,60,140,.65),0 0 6px rgba(10,60,140,.45)" : tier === 6 ? "0 1px 3px rgba(120,20,20,.55),0 0 6px rgba(120,20,20,.35)" : tier === 7 || tier === 8 ? "0 1px 3px rgba(20,10,70,.55),0 0 6px rgba(20,10,70,.35)" : "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)";
+    if(tier >= 7){
+      const dv = wing === "devil";
+      const hrn = dv ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
+      const flap = tier >= 11 ? 6.5 : tier >= 9 ? 5.5 : 5;
+      return `<span class="ttlW ttlHQ ttlQ ttlQw${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}" style="--flap:${flap}deg;--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
+        + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">`
+        + `<img class="tqImg" src="${src}" alt="" draggable="false">`
+        + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
+    }
     return `<span class="ttlW ttlHQ ttlQ${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}" style="--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span></span>`;
   }
-  // 原本稱號牌（Lv7-12 像素/CSS 版＋Lv40 熾天使/惡魔大翅膀，v1340 之前原樣）
+  // 原本稱號牌（只剩 Lv40 熾天使/惡魔大翅膀，v1340 之前原樣）
   function oldHtml(tier, tag, name, sm, wing, wc){
     if(tier >= 40) return wing === "devil" ? d40Html(40, name, sm, wc && wc.dc, tag) : s40Html(40, name, sm, wc, tag);
     const t = Math.min(tier, 11), hw = tier >= 7, dv = hw && wing === "devil";
@@ -1149,14 +1158,14 @@ const App = (function(){
   function ttlHtml(h, wing, sm, wc, sel){
     const n = lvOf(h || 0), chosen = validTtl(sel, n) || n;
     const name = lvName(chosen).replace(/^Lv\d+\s*/, "");
-    if(chosen <= 6) return qHtml(chosen, "Lv" + n, name, sm);
+    if(chosen <= 12) return qHtml(chosen, "Lv" + n, name, sm, wing);
     if(chosen >= 13 && chosen < 40) return hqHtml(Math.min(chosen, 24), "Lv" + n, name, sm, wing, wc);
     return oldHtml(chosen >= 40 ? 40 : chosen, "Lv" + n, name, sm, wing, wc);
   }
   ctx.ttlHtml = (h, sm) => ttlHtml(h, roomWing, sm, undefined, roomTtl);
   // 給遊戲用的同款稱號牌：t 是外觀等級（1~24，40＝最高的大翅膀），name 是稱號、tag 是前面的小字（原本的 Lv 那格）
   ctx.ttlBadge = (t, name, tag, sm) => { const tier = t >= 40 ? 40 : Math.max(1, Math.min(24, (t | 0) || 1));
-    return tier <= 6 ? qHtml(tier, tag || "", name, sm) : tier >= 13 && tier < 40 ? hqHtml(tier, tag || "", name, sm, "angel", "gold") : oldHtml(tier, tag || "", name, sm, "angel", "gold"); };
+    return tier <= 12 ? qHtml(tier, tag || "", name, sm, "angel") : tier >= 13 && tier < 40 ? hqHtml(tier, tag || "", name, sm, "angel", "gold") : oldHtml(tier, tag || "", name, sm, "angel", "gold"); };
   // 會動的稱號只在畫面上看得到的時候才動，排行榜、圖鑑一次很多個也不會卡
   (() => {
     if(!("IntersectionObserver" in window) || !("MutationObserver" in window)) return;
@@ -4593,7 +4602,7 @@ const App = (function(){
     const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${roomMode==="solo" ? `<b>怎麼拿小魚乾升等級</b>
         <span>每天打開小窩 +4<i id="lbB"></i></span><span>玩單人遊戲 +2<i id="lbP">每天最多 3 次</i></span><span>連續 7 天都有來 +10<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
         ${roomMode==="family" && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${roomMode==="family" ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${roomMode==="family" && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
-      <div class="k" style="text-align:center">已獲得的稱號可以自由切換，Lv 數字還是顯示目前等級<br>Lv7 開始會長出小翅膀（到設定選小天使或小惡魔）<br>Lv1–6 是 Q 版稱號牌（沒有翅膀），Lv13–24 是高質量新款，Lv40 回熾天使大翅膀</div><button class="btn sub" id="lbAuto" style="width:100%;margin-top:8px">${using ? "跟著等級自動換稱號" : "✓ 跟著等級自動換稱號（使用中）"}</button>
+      <div class="k" style="text-align:center">已獲得的稱號可以自由切換，Lv 數字還是顯示目前等級<br>Lv7 開始會長出小翅膀（到設定選小天使或小惡魔）<br>Lv1–12 是 Q 版稱號牌（Lv7 起小翅膀會拍動），Lv13–24 是高質量新款，Lv40 回熾天使大翅膀</div><button class="btn sub" id="lbAuto" style="width:100%;margin-top:8px">${using ? "跟著等級自動換稱號" : "✓ 跟著等級自動換稱號（使用中）"}</button>
       <div class="lbList">${rows}</div><button class="btn sub" id="lbOk" style="width:100%;margin-top:8px">關閉</button>`, "svModal lbModal");
     o.querySelector("#lbOk").addEventListener("click", ()=>o.remove());
     const pickTtl = async v => { if(roomTtl === v) return; SFX.select(); roomTtl = v; lastHdr = ""; renderHeader(); renderMeter();
