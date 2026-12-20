@@ -8672,9 +8672,15 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlHQ.ttlQ1.sm{height:34px}
 .ttlQ1 .tqTx{top:27%;height:46%;font-size:13px}
 .ttlQ1.sm .tqTx{font-size:10.5px}
-/* Lv2/5/6 牌面左右對稱，文字校正到牌面正中（1/3/4 左側有圖示，維持避開圖示置中） */
-.ttlQ.ttlQ2 .tqTx,.ttlQ.ttlQ5 .tqTx{left:8%;right:8%}
-.ttlQ.ttlQ6.long .tqTx{left:10%;right:10%;font-size:9px;gap:3px}
+/* Lv1-6 文字像素級置中（2026-12-20 量測底圖牌面中心校正）：
+   Lv6 牌面中心在圖檔 54.3%（金框 x101-515/560），字中心由 50% 移到 54.3%；
+   Lv1/3/4 左側圖示，字置中於圖示與右框之間（中心 59.7%）；
+   上下照各牌面本體中心（Lv2 耳朵蝴蝶結佔上方、本體中心 54%） */
+.ttlQ.ttlQ1 .tqTx{left:24.7%;right:5.3%;top:25%}
+.ttlQ.ttlQ2 .tqTx{left:8%;right:8%;top:33%}
+.ttlQ.ttlQ3 .tqTx,.ttlQ.ttlQ4 .tqTx{left:24.7%;right:5.3%;top:28.5%}
+.ttlQ.ttlQ5 .tqTx{left:8%;right:8%;top:27.6%}
+.ttlQ.ttlQ6.long .tqTx{left:14.3%;right:5.7%;top:29%;font-size:9px;gap:3px}
 /* 稱號文字強制最上層（實機回報 1-6 字不見：浮動圖層可能蓋字，文字獨立合成層壓在圖上） */
 .ttlHQ .tqTx{z-index:5;transform:translateZ(0);-webkit-transform:translateZ(0);pointer-events:none}
 /* Lv13-24 光暈照各款主色（--tqg），不要全紫；小惡魔翅膀模式也保留該款光色 */
