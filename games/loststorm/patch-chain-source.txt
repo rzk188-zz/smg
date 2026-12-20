@@ -1655,3 +1655,23 @@ __lsBundle=__lsBundle
   .split("compileAsync(e,t){let n=r.getRenderTarget();r.setRenderTarget(P===null?null:P.readBuffer),i.steady(e);try{return r.compileAsync(e,t,e instanceof Fn?e:s)}finally{r.setRenderTarget(n)}}").join("compileAsync(e,t){let n=r.getRenderTarget();r.setRenderTarget(P===null?null:P.readBuffer),i.steady(e);try{let scene=e instanceof Fn?e:s,seen=r.compileAsync(e,t,scene);if(!r.shadowMap.enabled||!N.castShadow)return seen;let casts=!1;e.traverse(o=>{o instanceof di&&o.castShadow&&(casts=!0)});if(!casts)return seen;let fog=scene?scene.fog:null;try{scene&&(scene.fog=null);let cast=uDt(e,!1,!1,()=>r.compileAsync(e,t,scene));return Promise.all([seen,cast]).then(()=>e)}finally{scene&&(scene.fog=fog)}}finally{r.setRenderTarget(n)}}")
   .split("a10d342e9cf46d8b097075ebba31961953fe708f").join("5ac2df4a5b560f013467d2d87c23f6da3bc24d3f")
 ;
+
+// 效能三條一起試（2026-12-20 使用者同意）：
+// 路1 動態解析度降更深更快（steps 到 .68、window 90->45、floor .9->.55；固定解析度不受影響）
+// 路2 粒子/雨/霧減量、特效密度 high .6->.45 medium .45->.35、遠怪動畫隔幀加大
+// 路3 陰影深度材質掃描 1500->400 物件/幀（新物件晚幾幀拿到深度材質，陰影短暫用預設）
+__lsBundle=__lsBundle
+  .split("var t7={budgetMs:1e3/60,missedAfter:1.35,gpuWorkShare:.6,gpuBacklog:2,deepQueue:4,deepShare:.4,queuedAfter:1.1,ignoreOverMs:250,window:90,dropShare:.16,raiseShare:.03,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:30,floorRatio:.9,steps:[1,.95,.9]}")
+  .join("var t7={budgetMs:1e3/60,missedAfter:1.35,gpuWorkShare:.6,gpuBacklog:2,deepQueue:4,deepShare:.4,queuedAfter:1.1,ignoreOverMs:250,window:45,dropShare:.12,raiseShare:.03,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:15,floorRatio:.55,steps:[1,.92,.84,.76,.68]}")
+  .split("particleCapacity:600,mistLayers:1").join("particleCapacity:420,mistLayers:1")
+  .split("rain:{near:40,mid:1500,far:1100,splashes:450,sprays:1,mist:3")
+  .join("rain:{near:32,mid:1000,far:750,splashes:300,sprays:1,mist:2")
+  .split("particleCapacity:700,mistLayers:2").join("particleCapacity:420,mistLayers:1")
+  .split("rain:{near:24,mid:2600,far:1400,splashes:700,sprays:1,mist:6")
+  .join("rain:{near:20,mid:1600,far:900,splashes:450,sprays:1,mist:4")
+  .split("medium:{pixelRatioCap:1.1,shadows:!0,shadowSize:512,bloom:!0,lights:2,effectsDensity:.45},high:{pixelRatioCap:1.25,shadows:!0,shadowSize:768,bloom:!0,lights:3,effectsDensity:.6}")
+  .join("medium:{pixelRatioCap:1.1,shadows:!0,shadowSize:512,bloom:!0,lights:2,effectsDensity:.35},high:{pixelRatioCap:1.25,shadows:!0,shadowSize:768,bloom:!0,lights:3,effectsDensity:.45}")
+  .split("_d2>1600?(_low?12:10):_d2>_very?(_low?8:6):(_low?4:3)")
+  .join("_d2>1600?(_low?12:10):_d2>_very?(_low?10:8):(_low?6:4)")
+  .split("YDt={objectsPerFrame:1500}").join("YDt={objectsPerFrame:400}")
+;
