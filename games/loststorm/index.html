@@ -115,7 +115,31 @@
           var title = document.getElementById('title');
           if (title) title.classList.add('stuck');
         }
+        // 診斷（v1325）：開機失敗時把第一個錯誤訊息顯示在狀態下方，
+        // 不再只有「未能載入」一句話猜不到原因（本次真因 ContentError 被吞）。
+        var diagMsg = '';
+        function showDiag() {
+          var status = document.getElementById('title-status');
+          if (!status || !diagMsg || document.getElementById('ls-diag')) return;
+          var d = document.createElement('div');
+          d.id = 'ls-diag';
+          d.style.cssText = 'font-size:11px;opacity:.75;word-break:break-all;max-width:90vw;margin:6px auto 0';
+          d.textContent = diagMsg;
+          status.after(d);
+        }
+        function noteDiag(msg) {
+          if (!diagMsg && msg) diagMsg = String(msg).slice(0, 300);
+          if (document.getElementById('title-status')?.classList.contains('failed')) showDiag();
+        }
+        new MutationObserver(function () {
+          if (document.getElementById('title-status')?.classList.contains('failed')) showDiag();
+        }).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        window.addEventListener('unhandledrejection', function (event) {
+          var r = event.reason;
+          noteDiag('unhandled: ' + (r && r.message ? r.message : r));
+        });
         window.addEventListener('error', function (event) {
+          if (event.message) noteDiag(event.message);
           var target = event.target;
           if (target instanceof HTMLScriptElement) {
             if (own(target.src)) fail();
@@ -1783,7 +1807,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1324').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1325').then(r=>r.text())));
 let __lsBundle=parts.join('');
 // v1324：685 段 patch 已離線預套進 play-p*.txt（原始鏈見 patch-chain-source.txt）。
 // 手機只剩 origin 佔位符替換，避免 iPhone Safari 逐段複製 7MB 字串爆記憶體跳 Reload。
