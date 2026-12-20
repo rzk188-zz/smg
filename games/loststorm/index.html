@@ -2174,6 +2174,7 @@ body.touch .tc .tc-menu-btn {
       /* 幀率依遊戲設定「顯示幀率」開關顯示（預設關）；不要強制隱藏，否則開了也看不到。
          手機原位置在畫面中央偏左三行除錯字擋畫面（2026-12-18 使用者回報）：
          改底部中央小膠囊只留一行幀率，tier/DPS/輸入除錯字手機不顯示。 */
+      body.touch .exit-label span, body.touch .npc-label span, body.touch .loot-label span { padding: 10px 18px 11px; }
       body.touch .hud-fps { left: 50% !important; right: auto !important; top: auto !important;
         bottom: calc(34px + env(safe-area-inset-bottom)) !important;
         transform: translateX(-50%) !important; max-width: 72vw; height: auto;
@@ -2621,7 +2622,8 @@ function setFakeLand(on){
     if(!inTc&&document.body.classList.contains('playing')&&
        !(e.target&&e.target.closest&&e.target.closest(
          'button,input,textarea,select,a[href],[role=button],[role=slider],'+
-         '.hud-panel,.pause,.emote-bar,#ls-social-panel,#ls-invite-panel,#ls-fs,.title-card,.lobby-screen'))){
+         '.hud-panel,.pause,.emote-bar,#ls-social-panel,#ls-invite-panel,#ls-fs,.title-card,.lobby-screen,'+
+         '.exit-label,.npc-label,.loot-label'))){
       rec.originTc=true;
       dispatchTc('pointerdown',e.pointerId,e.clientX,e.clientY);
     }
