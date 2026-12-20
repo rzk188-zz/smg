@@ -1113,7 +1113,7 @@ const App = (function(){
   // ---- 高質量稱號牌（2026-12-20 生成 A-L 十二款）：Lv13-24 用，Lv1-12 與 Lv40 回原本像素版 ----
   // Lv13 櫻花 H／14 玫瑰金愛心 F／15 翡翠 K／16 小惡魔 G／17 紫水晶 L／18 熔岩金 J／19 銀河 E／20 冰晶 I／21 彩虹 D／22 珍珠白金 C／23 黑金皇冠 B／24 粉紅熾天使 A（25-39 沿用 24 款）
   const TTL_HQ = {13:"H",14:"F",15:"K",16:"G",17:"L",18:"J",19:"E",20:"I",21:"D",22:"C",23:"B",24:"A"};
-  const TTL_HQ_C = {A:"#ffe9d6",B:"#f5d98a",C:"#6b5a4a",D:"#5a3b6b",E:"#ffffff",F:"#7a3b4a",G:"#e6ccff",H:"#8a4a5a",I:"#0b3a5c",J:"#ffd9a0",K:"#ffe9b0",L:"#ffffff"};
+  const TTL_HQ_C = {A:"#ffe9d6",B:"#f5d98a",C:"#5a4632",D:"#4a2a5e",E:"#ffffff",F:"#6e1f38",G:"#e6ccff",H:"#7a2a44",I:"#083a5c",J:"#ffd9a0",K:"#ffe9b0",L:"#ffffff"};
   // 惡魔版蝙蝠翅膀（Lv7-24 共用，牌面主題不變、換翅膀氛圍；左右拍動照現行 1.8s 節奏）
   const BAT_SVG = `<svg viewBox="0 0 100 62" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="batG" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a1020"/><stop offset=".55" stop-color="#2a0a14"/><stop offset="1" stop-color="#12040a"/></linearGradient></defs><path d="M99 32 C74 8 42 1 4 7 C18 16 19 27 7 39 C21 36 27 44 25 57 C37 45 50 47 60 57 C64 43 80 37 99 40 Z" fill="url(#batG)" stroke="#ff6a45" stroke-width="2.4" stroke-linejoin="round"/><path d="M96 34 C72 20 44 14 16 15 M94 38 C70 32 46 34 28 48" fill="none" stroke="#a02838" stroke-width="2" stroke-linecap="round"/></svg>`;
   const batHtml = dv => dv ? `<span class="tqBat l">${BAT_SVG}</span><span class="tqBat r">${BAT_SVG}</span>` : "";
@@ -1124,7 +1124,7 @@ const App = (function(){
     const flap = tier >= 21 ? 7.5 : tier >= 19 ? 6.5 : 5.5;
     const spk = tier >= 21 ? `<span class="tqSpk a"></span><span class="tqSpk b"></span>` : "";
     const glow = {13:"#ff9ec4",14:"#e5486c",15:"#2fbf8f",16:"#a06bff",17:"#9b6bff",18:"#ff6a2a",19:"#6a7bff",20:"#7fd4ff",21:"#ff9ec4",22:"#ffc9dd",23:"#f5c542",24:"#ffe9b0"}[tier] || "#ffe9b0";
-    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
+    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.95),0 0 7px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.9)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
       + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(wing === "devil")}`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}${spk}</span>`;
