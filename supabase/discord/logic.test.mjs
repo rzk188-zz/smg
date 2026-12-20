@@ -1,4 +1,4 @@
-// 喵喵小窩 Discord 等級同步純邏輯測試：node --test supabase/discord/logic.test.mjs
+// 貓窩 Discord 等級同步純邏輯測試：node --test supabase/discord/logic.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lvOf, titleFor, roleName, parseLvRole, colorForLevel, planRoleSync, planUnlink, validTtl } from "./logic.js";

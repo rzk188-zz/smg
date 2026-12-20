@@ -1,4 +1,4 @@
-// 喵喵小窩：遊戲等級同步 Discord 身分組（每一級一個「🐾 Lv{n} {遊戲內稱號}」身分組）
+// 貓窩：遊戲等級同步 Discord 身分組（每一級一個「🐾 Lv{n} {遊戲內稱號}」身分組）
 // 部署（單檔版）：Edge Functions → Deploy a new function → 名稱 discord → 只貼這一份 index.ts → Deploy
 //   不需要另外新增 logic.js（邏輯已併入本檔；同目錄 logic.js 只供本機測試，改邏輯時兩邊要同步）
 // Secrets 要設：DISCORD_CLIENT_ID、DISCORD_CLIENT_SECRET、DISCORD_BOT_TOKEN、DISCORD_GUILD_ID

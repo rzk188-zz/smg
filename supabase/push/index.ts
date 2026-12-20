@@ -1,4 +1,4 @@
-// 喵喵小窩：有新訊息時發送手機推播通知
+// 貓窩：有新訊息時發送手機推播通知
 // 由資料庫 Webhook（messages 表 INSERT）觸發。
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
       const { data: rows, error } = await supabase.from("push_subs").select("endpoint, sub, user_id").eq("user_id", String(n.user_id));
       if (error) throw error;
       const msg = JSON.stringify({
-        title: String(n.title || "喵喵小窩 🐾").slice(0, 80),
+        title: String(n.title || "貓窩 🐾").replaceAll("喵喵小窩", "貓窩").slice(0, 80),
         body: String(n.body || "").slice(0, 200),
         tag: String(n.tag || "meow-notify").slice(0, 40),
         url: String(n.url || "./#home").slice(0, 100),
@@ -52,12 +52,12 @@ Deno.serve(async (req) => {
     const m = payload?.record;
     if (!m || !m.couple_id || !m.sender) return new Response("skip");
 
-    const name = m.name || "另一半";
+    const name = m.name === "喵喵小窩" ? "貓窩" : (m.name || "另一半"); // 舊系統訊息名稱正規化
     let body = String(m.body || "");
     if (m.kind === "poke") body = "戳了你一下 🐾";
     else if (m.kind === "sticker") body = STICKER[body] || "傳了一張貼圖";
     if (body.length > 120) body = body.slice(0, 117) + "…";
-    const title = m.kind === "game" ? "喵喵小窩 🎮" : m.kind === "cleanup_warn" ? "喵喵小窩 ⏰" : `${name} 🐾`;
+    const title = m.kind === "game" ? "貓窩 🎮" : m.kind === "cleanup_warn" ? "貓窩 ⏰" : `${name} 🐾`;
 
     let q = supabase.from("push_subs").select("endpoint, sub, user_id").eq("couple_id", m.couple_id);
     if (m.kind === "cleanup_warn") {

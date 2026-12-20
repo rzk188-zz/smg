@@ -1,4 +1,4 @@
-// 喵喵小窩 /小窩 卡片截圖：用 Chrome headless 開網站的 card.html，
+// 貓窩 /小窩 卡片截圖：用 Chrome headless 開網站的 card.html，
 // 頁面直接用遊戲本身的 DOM/CSS/JS（app.js 房間渲染/ttlHtml、style.css、Cubic11）渲染小窩房間，
 // 截圖跟遊戲內像素級一致（SVG 重畫永遠有差異，這是根本解法）。
 // 多幀截圖合成 animated WebP（Discord 附件會播；APNG 在 Discord 只顯示第一幀，留作備援）。

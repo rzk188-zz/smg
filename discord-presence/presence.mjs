@@ -1,4 +1,4 @@
-// 喵喵小窩 Discord 機器人常駐在線 ＋ /小窩 指令
+// 貓窩 Discord 機器人常駐在線 ＋ /小窩 指令
 // 連上 Discord Gateway，讓 Bot 一直顯示在線（附自訂狀態文字），
 // 並接收 /小窩 斜線指令，回覆小窩成員與等級的圖片卡（公開顯示）。
 // 等級同步身分組仍由 Supabase Edge Function 處理，這支程式不碰身分組；
@@ -61,7 +61,7 @@ const GUILD_ID = (process.env.DISCORD_GUILD_ID || "").trim() || guildFromFile();
 // 真正的驗證是 x-bot-token，Edge Function 會向 Discord 確認 Bot 身分。
 const CARD_URL = process.env.MEOW_CARD_URL || "https://lgiskdxypwpkvppforym.supabase.co/functions/v1/discord";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_xmxPoOYs-zdXmurLCQ8vSQ_naK0a6WO";
-const ACTIVITY = process.env.DISCORD_ACTIVITY || "在喵喵小窩玩耍 🐾";
+const ACTIVITY = process.env.DISCORD_ACTIVITY || "在貓窩玩耍 🐾";
 const STATUS = ["online", "idle", "dnd"].includes(process.env.DISCORD_STATUS)
   ? process.env.DISCORD_STATUS
   : "online";
@@ -113,7 +113,7 @@ async function discordApi(path, init = {}) {
   return { ok: r.ok, status: r.status, body };
 }
 
-const NEST_COMMAND = [{ name: "小窩", description: "顯示我的喵喵小窩成員與親密等級", type: 1 }];
+const NEST_COMMAND = [{ name: "小窩", description: "顯示我的貓窩成員與親密等級", type: 1 }];
 let commandRegistered = false;
 
 // 註冊 /小窩 指令：有 guild.txt 註冊伺服器指令（立刻生效）並清掉全域指令避免重複；
@@ -170,7 +170,7 @@ async function handleNestCommand(d) {
   try {
     const card = await fetchCard(userId);
     if (!card.linked) {
-      await editText("🐾 你還沒綁定喵喵小窩喔！到小窩 → 設定 → Discord 社群 →「🔗 綁定 Discord 同步等級」，綁定後再打一次 `/小窩`。");
+      await editText("🐾 你還沒綁定貓窩喔！到小窩 → 設定 → Discord 社群 →「🔗 綁定 Discord 同步等級」，綁定後再打一次 `/小窩`。");
       return;
     }
     // 遊戲本身渲染截圖優先（card.html 同 DOM/CSS/JS，跟遊戲內一模一樣）；
@@ -385,5 +385,5 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   });
 }
 
-log(`🐾 喵喵小窩機器人常駐在線啟動中…（Ctrl+C 停止，${SHOT_VERSION}，Chrome：${findChrome() || "找不到，/小窩 會退回 SVG 版，請安裝 Google Chrome"}）`);
+log(`🐾 貓窩機器人常駐在線啟動中…（Ctrl+C 停止，${SHOT_VERSION}，Chrome：${findChrome() || "找不到，/小窩 會退回 SVG 版，請安裝 Google Chrome"}）`);
 connect();

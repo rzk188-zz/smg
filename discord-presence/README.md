@@ -1,6 +1,6 @@
-# 喵喵小窩 Discord 機器人常駐在線 ＋ /小窩 指令
+# 貓窩 Discord 機器人常駐在線 ＋ /小窩 指令
 
-讓等級同步的 Bot 一直顯示「在線」，狀態文字預設「在喵喵小窩玩耍 🐾」，
+讓等級同步的 Bot 一直顯示「在線」，狀態文字預設「在貓窩玩耍 🐾」，
 並提供 `/小窩` 斜線指令：玩家在 Discord 打 `/小窩`，Bot 會公開回覆一張圖片卡，
 顯示自己小窩的成員貓、名字、狀態與親密等級稱號。
 卡片是**遊戲本身渲染截圖**：機器人用 Chrome headless 開網站的 `card.html`，
@@ -53,7 +53,7 @@ zip 裡已經附了一個空的 `token.txt`，直接打開貼上存檔即可。�
 
 ```
 DISCORD_BOT_TOKEN=貼上你的BotToken
-DISCORD_ACTIVITY=在喵喵小窩玩耍 🐾
+DISCORD_ACTIVITY=在貓窩玩耍 🐾
 DISCORD_STATUS=online
 ```
 

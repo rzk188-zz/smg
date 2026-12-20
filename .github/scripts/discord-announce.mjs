@@ -42,7 +42,7 @@ try {
 if (process.env.ANNOUNCE_RULES_IMAGE === "1" || commitMessage.includes("[規範圖]")) {
   const buf = await readFile(join(root, "icons", "share.jpg"));
   const payload = {
-    username: "喵喵小窩",
+    username: "貓窩",
     allowed_mentions: { parse: [] },
   };
   if (process.env.DRY_RUN === "1") {
@@ -81,7 +81,7 @@ if (process.env.ANNOUNCE_FAQ === "1" || commitMessage.includes("[常見問題]")
   }
   if (cur) chunks.push(cur);
   const payloads = chunks.map((content) => ({
-    username: "喵喵小窩",
+    username: "貓窩",
     content,
     allowed_mentions: { parse: [] },
   }));
@@ -125,7 +125,7 @@ if (process.env.ANNOUNCE_RULES === "1" || commitMessage.includes("[守則]")) {
   }
   if (cur) chunks.push(cur);
   const payloads = chunks.map((content) => ({
-    username: "喵喵小窩",
+    username: "貓窩",
     content,
     allowed_mentions: { parse: [] },
   }));
@@ -174,14 +174,14 @@ async function attachmentFor(entry) {
 function payloadFor(entry, index, attachment = null) {
   const items = Array.isArray(entry.items) ? entry.items : [];
   return {
-    username: "喵喵小窩",
+    username: "貓窩",
     ...(index === 0
-      ? { content: sendAll ? "📢 喵喵小窩更新紀錄（全部）" : "📢 喵喵小窩更新公告" }
+      ? { content: sendAll ? "📢 貓窩更新紀錄（全部）" : "📢 貓窩更新公告" }
       : {}),
     allowed_mentions: { parse: [] },
     embeds: [
       {
-        title: entry.title || "喵喵小窩更新了",
+        title: entry.title || "貓窩更新了",
         url: "https://meow.haowan.pro/",
         description: items.map((line) => `• ${line}`).join("\n"),
         color: 0xff8fab, // 粉紅
@@ -190,7 +190,7 @@ function payloadFor(entry, index, attachment = null) {
           : entry.img
             ? { image: { url: /^https?:\/\//.test(entry.img) ? entry.img : "https://meow.haowan.pro/" + String(entry.img).replace(/^\//, "") } }
             : {}),
-        footer: { text: "喵喵小窩 meow.haowan.pro" },
+        footer: { text: "貓窩 meow.haowan.pro" },
         ...(entry.date
           ? { fields: [{ name: "日期", value: String(entry.date), inline: true }] }
           : {}),
