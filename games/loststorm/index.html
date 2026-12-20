@@ -1195,6 +1195,14 @@
       // 28m 內即時掛回，standIn 被指派成怪物時也一樣），另外做部位 LOD：
       // 15m 外藏眼睛/眉毛（每隻約 1750 三角形，遠處看不到）、陰影關閉或
       // 20m 外藏 shadowCaster（每隻一個 draw call，陰影關時純浪費）。
+      // v1336 手機 10 幀：觸控裝置卸載半徑 32m->26m（掛回 24m）；
+      // 12m 外 rig 的 skinned mesh 骨骼矩陣隔幀更新（動畫本來就隔幀，
+      // 但 skeleton.update 每幀照算，48 隻 x 11 mesh 是手機 CPU 大頭）。
+      var lsCoarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+      window.__lsCull2=lsCoarse?676:1024;
+      window.__lsCullIn2=lsCoarse?576:784;
+      window.__lsFrameNo=0;
+      (function lsFrameTick(){ requestAnimationFrame(lsFrameTick); window.__lsFrameNo++; })();
       var lsCulledRoots=[],lsCullZone=null;
       setInterval(function(){
         try{
@@ -1206,7 +1214,7 @@
             var r=lsCulledRoots[i];
             if(r.parent){ lsCulledRoots.splice(i,1); continue; }
             var dx=r.position.x-px,dz=r.position.z-pz;
-            if(dx*dx+dz*dz<784){ lsCulledRoots.splice(i,1); sc.add(r); }
+            if(dx*dx+dz*dz<window.__lsCullIn2){ lsCulledRoots.splice(i,1); sc.add(r); }
           }
           var keep1=window.__lsPlayerView&&window.__lsPlayerView.rig&&window.__lsPlayerView.rig.root;
           var keep2=window.__lsLobbyRig&&window.__lsLobbyRig.root;
@@ -1217,22 +1225,41 @@
             var o=kids[j];
             if(!o||o===keep1||o===keep2||o===keep3)continue;
             if(o.userData.__lsRigRoot===undefined){
-              var sk=0,eyes=[],casters=[];
+              var sk=0,eyes=[],casters=[],skins=[];
               o.traverse(function(x){
-                if(x.isSkinnedMesh)sk++;
+                if(x.isSkinnedMesh){ sk++; skins.push(x); }
                 if(x.name==='Eyes'||x.name==='Eyebrows')eyes.push(x);
                 if(x.name==='shadowCaster')casters.push(x);
               });
               o.userData.__lsRigRoot=sk>=3?1:0;
               o.userData.__lsEyes=eyes;
               o.userData.__lsCasters=casters;
+              o.userData.__lsSkins=skins;
+              if(sk>=3)for(var q=0;q<skins.length;q++){(function(m){
+                if(m.userData.__lsSkelWrapped)return;
+                m.userData.__lsSkelWrapped=1;
+                m.userData.__lsPhase=Math.abs(Math.floor(o.position.x*7+o.position.z*13))%3;
+                var orig=m.updateMatrixWorld.bind(m),p=Object.getPrototypeOf(m),seen=0,base=null;
+                while(p){ if(Object.prototype.hasOwnProperty.call(p,'updateMatrixWorld')){ seen++; if(seen===2){ base=p.updateMatrixWorld; break; } } p=Object.getPrototypeOf(p); }
+                if(!base)return;
+                m.updateMatrixWorld=function(force){
+                  if(this.userData.__lsSkipSkel&&((window.__lsFrameNo+this.userData.__lsPhase)%3)!==0){
+                    base.call(this,force);
+                    if(this.bindMatrix&&this.bindMatrixInverse){ this.bindMatrix.copy(this.matrixWorld); this.bindMatrixInverse.copy(this.bindMatrix).invert(); }
+                    return;
+                  }
+                  return orig(force);
+                };
+              })(skins[q]);}
             }
             if(!o.userData.__lsRigRoot)continue;
             var ddx=o.position.x-px,ddz=o.position.z-pz;
             var d2=ddx*ddx+ddz*ddz;
-            if(d2>1024){ o.removeFromParent(); lsCulledRoots.push(o); continue; }
+            if(d2>window.__lsCull2){ o.removeFromParent(); lsCulledRoots.push(o); continue; }
             var lod=o.userData.__lsPartLod||0;
-            var wantLod=d2>400?2:(d2>225?1:(d2<169?0:lod));
+            var wantLod=d2>196?2:(d2>121?1:(d2<81?0:lod));
+            var skins2=o.userData.__lsSkins||[],skipSkel=d2>144;
+            for(var c2=0;c2<skins2.length;c2++)skins2[c2].userData.__lsSkipSkel=skipSkel;
             if(wantLod!==lod||o.userData.__lsShadowOn!==shadowOn){
               o.userData.__lsPartLod=wantLod;
               o.userData.__lsShadowOn=shadowOn;
@@ -1867,7 +1894,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1335').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1336').then(r=>r.text())));
 let __lsBundle=parts.join('');
 // v1324：685 段 patch 已離線預套進 play-p*.txt（原始鏈見 patch-chain-source.txt）。
 // 手機只剩 origin 佔位符替換，避免 iPhone Safari 逐段複製 7MB 字串爆記憶體跳 Reload。
