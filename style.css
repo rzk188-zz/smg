@@ -728,7 +728,6 @@ body.rnLock{overflow:hidden}
 .prWin::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;background:var(--card);transform:translateX(-50%)}
 .prFloor{position:absolute;left:0;right:0;bottom:0;height:80px;border-top:3px solid var(--line);background:repeating-linear-gradient(90deg,#d9a877 0 40px,#cf9b69 40px 80px)}
 .prRug{position:absolute;left:50%;bottom:14px;width:190px;height:34px;transform:translateX(-50%);border-radius:50%;background:#f7b6c4;border:3px solid var(--line)}
-.prBowl{position:absolute;right:20px;bottom:24px;font-size:30px}
 .prCat{--sc:.6;position:absolute;left:50%;bottom:22px;width:180px;margin-left:-90px;transform:scale(var(--sc));transform-origin:50% 100%;cursor:pointer}
 .prCat svg{width:100%;height:auto;display:block}
 .prCat .crown{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font-size:40px}
