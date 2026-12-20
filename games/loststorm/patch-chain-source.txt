@@ -1680,3 +1680,17 @@ __lsBundle=__lsBundle
   .join("_d2>400?(_low?14:12):_d2>_very?(_low?10:8):(_low?6:4)")
   .split("YDt={objectsPerFrame:1500}").join("YDt={objectsPerFrame:400}")
 ;
+
+// 手機 10 幀再修（2026-12-20 v1336）：動態解析度原本只在 GPU 卡時降
+// （workMs 高就判定 CPU 卡、不降），手機 CPU 卡時永遠不降；改成掉幀就降、
+// 步階更深更快。手動解析度（原生/2x）原本把 renderScale 鎖 1，緊急降解析
+// 被擋，拿掉。手機卸載半徑改由 index.html 依觸控裝置設 __lsCull2=26m。
+__lsBundle=__lsBundle
+  .split('window:45,dropShare:.12,raiseShare:.03,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:15,floorRatio:.55,steps:[1,.92,.84,.76,.68]').join('window:30,dropShare:.12,raiseShare:.03,raiseAfter:1800,raiseMost:7200,backoff:2,undoneWithin:600,settle:8,floorRatio:.38,steps:[1,.88,.76,.64,.52,.42]')
+  .split('let t=e.intervalMs>r*t7.missedAfter,n=t&&(e.workMs<r*t7.gpuWorkShare||e.gpuQueued>=t7.gpuBacklog);').join('let t=e.intervalMs>r*t7.missedAfter,n=t;')
+  .split('setRenderScale(e){lsDisp&&lsDisp.resolution!==`auto`&&(e=1),e!==de&&(de=e,P?.setPixelRatio(r.getPixelRatio()*de))}').join('setRenderScale(e){e!==de&&(de=e,P?.setPixelRatio(r.getPixelRatio()*de))}')
+  .split('if(_dd>1024){e.__lsCulled=1;e.root.parent&&e.root.removeFromParent();Fe.visible=!1;return}if(_dd<784&&e.root&&!e.root.parent)').join('if(_dd>(window.__lsCull2||1024)){e.__lsCulled=1;e.root.parent&&e.root.removeFromParent();Fe.visible=!1;return}if(_dd<(window.__lsCullIn2||784)&&e.root&&!e.root.parent)')
+  .split('if(_d2>1024&&!e.__lsCulled').join('if(_d2>(window.__lsCull2||1024)&&!e.__lsCulled')
+  .split('else if(_d2<784&&e.__lsCulled)').join('else if(_d2<(window.__lsCullIn2||784)&&e.__lsCulled)')
+  .split('if(e.__lsAnimSkip<(_d2>400?(_low?14:12):_d2>_very?(_low?10:8):(_low?6:4)))E=null;').join('if(e.__lsAnimSkip<(_d2>400?(_low?18:16):_d2>_very?(_low?12:10):(_low?8:6)))E=null;')
+;
