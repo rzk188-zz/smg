@@ -8663,4 +8663,9 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 @media (prefers-reduced-motion:reduce){.ttlHQ .tqW,.ttlHQ .tqSpk{animation:none}}
 
 .lrT .ttlHQ{width:150px;height:46px}
+.ttlQ .tqImg{clip-path:none;animation:tqFloat 2.6s ease-in-out infinite}
+.ttlQ .tqTx{left:23%;right:7%;top:30%;height:42%}
+.ttlQ.long .tqTx{left:17%;right:7%}
+@keyframes tqFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+@media (prefers-reduced-motion:reduce){.ttlQ .tqImg{animation:none}}
 .ttlW.ttlHQ.dv .hrn{position:absolute;top:-3px;width:11px;z-index:3;line-height:0;pointer-events:none}.ttlHQ .hrn svg{width:100%;height:auto;display:block}.ttlW.ttlHQ.dv .hrn.l{left:30%;transform:scaleX(-1)}.ttlW.ttlHQ.dv .hrn.r{right:30%}
