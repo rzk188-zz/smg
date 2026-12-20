@@ -8629,20 +8629,11 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlHQ .tqTx{position:absolute;left:15%;right:15%;top:36%;height:38%;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--tqc,#fff);font-size:14.5px;font-weight:700;line-height:1;white-space:nowrap;text-shadow:var(--tqs,0 1px 3px rgba(0,0,0,.45))}
 .ttlHQ.sm .tqTx{font-size:11px;gap:3px}
 .ttlHQ .tqTx .tlv{font-size:.78em;opacity:.92}
-.ttlHQ.dv :is(.tqImg,.tqW){filter:drop-shadow(0 0 7px rgba(160,90,255,.55))}
-.ttlHQ.wc-gold :is(.tqImg,.tqW){filter:hue-rotate(26deg) saturate(1.25)}
-.ttlHQ.wc-galaxy :is(.tqImg,.tqW){filter:hue-rotate(232deg) saturate(1.1)}
-.ttlHQ.wc-mint :is(.tqImg,.tqW){filter:hue-rotate(132deg) saturate(1.05)}
-.ttlHQ.wc-rainbow :is(.tqImg,.tqW){filter:hue-rotate(-18deg) saturate(1.7)}
-.ttlHQ.wc-red :is(.tqImg,.tqW){filter:saturate(1.35) contrast(1.05)}
-.ttlHQ.wc-purple :is(.tqImg,.tqW){filter:hue-rotate(258deg)}
 .tzStage .tzBadge>.ttlHQ{zoom:1.35}
 .ttlRow .ttlBig>.ttlHQ{zoom:1}
 .pochiWing>.ttlHQ{zoom:1}
 .lbRow .ttlHQ{width:176px;height:54px}
 .wingPick .ttlHQ.sm{width:132px;height:40px}
-.ttlHQ.wc-blue :is(.tqImg,.tqW){filter:hue-rotate(205deg)}
-.ttlHQ.wc-pink :is(.tqImg,.tqW){filter:none}
 
 .ttlHQ.long .tqTx{font-size:12px;left:13%;right:13%}
 .ttlHQ.long.sm .tqTx{font-size:9.5px}
@@ -8684,17 +8675,36 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* 稱號文字強制最上層（實機回報 1-6 字不見：浮動圖層可能蓋字，文字獨立合成層壓在圖上） */
 .ttlHQ .tqTx{z-index:5;transform:translateZ(0);-webkit-transform:translateZ(0);pointer-events:none}
 /* Lv13-24 光暈照各款主色（--tqg），不要全紫；小惡魔翅膀模式也保留該款光色 */
-.ttlHQg :is(.tqImg,.tqW){filter:drop-shadow(0 0 2px color-mix(in srgb,var(--tqg,#ffe9b0) 85%,transparent)) drop-shadow(0 0 7px color-mix(in srgb,var(--tqg,#ffe9b0) 55%,transparent)) drop-shadow(0 0 16px color-mix(in srgb,var(--tqg,#ffe9b0) 28%,transparent))}
-.ttlHQg.dv :is(.tqImg,.tqW){filter:drop-shadow(0 0 7px var(--tqg,#a06bff))}
+.ttlHQg :is(.tqImg,.tqW){filter:drop-shadow(0 0 2px color-mix(in srgb,var(--tqg,#ffe9b0) 85%,transparent)) drop-shadow(0 0 7px color-mix(in srgb,var(--tqg,#ffe9b0) 55%,transparent)) drop-shadow(0 0 16px color-mix(in srgb,var(--tqg,#ffe9b0) 28%,transparent)) hue-rotate(var(--wchue,0deg)) saturate(var(--wcsat,1))}
 /* 惡魔版 Lv7-24：蝙蝠翅膀拍動＋牌面壓暗紅光＋角放大，文字改淺粉確保看得見 */
-.ttlHQ.dv .tqW{display:none}
-.ttlHQ .tqBat{position:absolute;top:-12%;width:39%;height:122%;z-index:0;pointer-events:none;filter:drop-shadow(0 0 2px rgba(255,90,60,.75)) drop-shadow(0 0 8px rgba(255,60,40,.4)) drop-shadow(0 0 16px rgba(255,40,20,.2))}
+.ttlHQ.dv:not(.ttl40n) .tqW{display:none}
+.ttlHQ .tqBat{position:absolute;top:-12%;width:39%;height:122%;z-index:0;pointer-events:none;filter:drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.75)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.4)) drop-shadow(0 0 16px rgba(var(--dg,255,50,30),.2)) hue-rotate(var(--dchue,0deg))}
 .ttlHQ .tqBat svg{width:100%;height:100%;display:block}
 .ttlHQ .tqBat.l{left:-8%;transform-origin:94% 55%;animation:tqFlapL 1.8s ease-in-out infinite}
 .ttlHQ .tqBat.r{right:-8%;transform-origin:6% 55%;animation:tqFlapR 1.8s ease-in-out infinite}
 .ttlHQ .tqBat.r svg{transform:scaleX(-1)}
-.ttlHQ.dv .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 2px rgba(255,80,50,.8)) drop-shadow(0 0 8px rgba(255,50,30,.45)) drop-shadow(0 0 18px rgba(255,40,20,.22))}
-.ttlHQg.dv .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 2px rgba(255,80,50,.8)) drop-shadow(0 0 8px rgba(255,50,30,.45)) drop-shadow(0 0 18px rgba(255,40,20,.22))}
-.ttlHQ.dv .tqTx{color:#ffe3e3;text-shadow:0 1px 3px rgba(80,0,0,.85),0 0 6px rgba(255,60,40,.45)}
+.ttlHQ.dv:not(.ttl40n) .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.8)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.45)) drop-shadow(0 0 18px rgba(var(--dg,255,50,30),.22))}
+.ttlHQg.dv:not(.ttl40n) .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.8)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.45)) drop-shadow(0 0 18px rgba(var(--dg,255,50,30),.22))}
+.ttlHQ.dv:not(.ttl40n) .tqTx{color:#ffe3e3;text-shadow:0 1px 3px rgba(80,0,0,.85),0 0 6px rgba(255,60,40,.45)}
 .ttlW.ttlHQ.dv .hrn{top:-8px;width:16px}
 @media (prefers-reduced-motion:reduce){.ttlHQ .tqBat{animation:none}}
+/* 天使五色／惡魔六色色相（原本選色，套 Lv7-40 翅膀與光暈） */
+.ttlHQ.wc-gold{--wchue:0deg;--wcsat:1}.ttlHQ.wc-pink{--wchue:-45deg;--wcsat:1.15}.ttlHQ.wc-galaxy{--wchue:225deg;--wcsat:1.05}.ttlHQ.wc-mint{--wchue:95deg;--wcsat:1.05}.ttlHQ.wc-rainbow{--wchue:165deg;--wcsat:1.5}
+.ttlHQ.dc-red{--dchue:0deg}.ttlHQ.dc-purple{--dchue:55deg}.ttlHQ.dc-blue{--dchue:175deg}.ttlHQ.dc-gold{--dchue:35deg}.ttlHQ.dc-pink{--dchue:-35deg}.ttlHQ.dc-green{--dchue:95deg}
+/* Lv40 B/D 小版：216x62，翅膀三層 clip 拍動，字在中央牌面 */
+.ttlHQ.ttl40n{width:216px;height:76px}
+.ttlHQ.ttl40n.sm{width:176px;height:62px}
+.lrT .ttlHQ.ttl40n{width:168px;height:58px}
+.lbRow .ttlHQ.ttl40n{width:216px;height:76px}
+.wingPick .ttlHQ.ttl40n.sm{width:150px;height:52px}
+.wcPick .ttlHQ.ttl40n.sm{width:150px;height:52px}
+.wcPick.g3 .wcPrev>.ttl40n{zoom:1}
+.ttl40n .tqImg{clip-path:polygon(38% 0,62% 0,68% 16%,74% 34%,74% 76%,68% 100%,32% 100%,26% 76%,26% 34%,32% 16%)}
+.ttl40n .tqW.l{clip-path:polygon(0 0,40% 0,34% 16%,29% 34%,29% 76%,35% 100%,0 100%);transform-origin:30% 52%}
+.ttl40n .tqW.r{clip-path:polygon(100% 0,60% 0,66% 16%,71% 34%,71% 76%,65% 100%,100% 100%);transform-origin:70% 52%}
+.ttl40n .tqTx{left:29%;right:29%;top:46%;height:32%;font-size:13.5px}
+.ttl40n.long .tqTx{left:27%;right:27%;font-size:11.5px}
+.ttl40n.sm .tqTx{font-size:11px}
+.ttl40n.long.sm .tqTx{font-size:9.5px}
+.ttl40n.dv .tqW{filter:drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.8)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.45)) drop-shadow(0 0 16px rgba(var(--dg,255,50,30),.22)) hue-rotate(var(--dchue,0deg))}
+.ttl40n.dv .tqImg{filter:drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.8)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.45)) drop-shadow(0 0 16px rgba(var(--dg,255,50,30),.22))}
