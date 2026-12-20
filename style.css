@@ -8708,3 +8708,57 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttl40n.long.sm .tqTx{font-size:9.5px}
 .ttl40n.dv .tqW{filter:drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.8)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.45)) drop-shadow(0 0 16px rgba(var(--dg,255,50,30),.22)) hue-rotate(var(--dchue,0deg))}
 .ttl40n.dv .tqImg{filter:drop-shadow(0 0 2px rgba(var(--dg,255,50,30),.8)) drop-shadow(0 0 8px rgba(var(--dg,255,50,30),.45)) drop-shadow(0 0 16px rgba(var(--dg,255,50,30),.22))}
+/* 稱號光效細膩化（2026-12-20 使用者實機回報光不夠細膩）：拿掉 drop-shadow 硬圈，
+   改多層徑向漸層柔光（中心亮→邊緣衰減到透明）＋星塵微粒＋翅膀邊緣高光＋呼吸微動。
+   逐款主色 --tqg 保留；選色只套 Lv40（天使色相跟著轉、惡魔用選色 --dg），7-24 照各款主色。動畫只動 opacity/transform，排行榜小尺寸降載。 */
+.ttlHQg{--tqGlow:var(--tqg,#ffe9b0);--tqHue:0deg}
+.ttlHQg.dv{--tqGlow:rgb(var(--dg,255,50,30))}
+.ttlHQg.wc-pink{--tqHue:-45deg}.ttlHQg.wc-galaxy{--tqHue:225deg}.ttlHQg.wc-mint{--tqHue:95deg}.ttlHQg.wc-rainbow{--tqHue:165deg}
+.ttlHQg :is(.tqImg,.tqW){filter:hue-rotate(var(--wchue,0deg)) saturate(var(--wcsat,1))}
+.ttlHQg.dv:not(.ttl40n) .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08)}
+.ttlHQg .tqBat{filter:hue-rotate(var(--dchue,0deg))}
+.ttl40n.dv .tqW{filter:hue-rotate(var(--dchue,0deg))}
+.ttl40n.dv .tqImg{filter:none}
+.ttlHQg::before{content:"";position:absolute;inset:-46% -13%;z-index:-1;pointer-events:none;border-radius:50%;
+ background:
+  radial-gradient(ellipse 34% 42% at 50% 50%,color-mix(in srgb,var(--tqGlow) 38%,transparent) 0%,color-mix(in srgb,var(--tqGlow) 17%,transparent) 44%,transparent 72%),
+  radial-gradient(ellipse 46% 60% at 50% 50%,color-mix(in srgb,var(--tqGlow) 15%,transparent) 0%,color-mix(in srgb,var(--tqGlow) 6%,transparent) 50%,transparent 80%),
+  radial-gradient(ellipse 17% 40% at 14% 46%,color-mix(in srgb,var(--tqGlow) 19%,transparent) 0%,transparent 70%),
+  radial-gradient(ellipse 17% 40% at 86% 46%,color-mix(in srgb,var(--tqGlow) 19%,transparent) 0%,transparent 70%);
+ filter:hue-rotate(var(--tqHue));
+ animation:tqGlowBreath 4.4s ease-in-out infinite alternate}
+.ttlHQg.dv::before{--tqHue:0deg}
+@keyframes tqGlowBreath{from{opacity:.78;transform:scale(.965,.94)}to{opacity:1;transform:scale(1.035,1.06)}}
+.ttlHQg::after{content:"";position:absolute;inset:-34% -8%;z-index:4;pointer-events:none;mix-blend-mode:screen;
+ background:
+  radial-gradient(ellipse 12% 30% at 7% 42%,rgba(255,255,255,.22) 0%,color-mix(in srgb,var(--tqGlow) 22%,transparent) 40%,transparent 72%),
+  radial-gradient(ellipse 12% 30% at 93% 42%,rgba(255,255,255,.22) 0%,color-mix(in srgb,var(--tqGlow) 22%,transparent) 40%,transparent 72%),
+  radial-gradient(circle 1.6px at 9% 18%,rgba(255,255,255,.95) 0 40%,transparent 72%),
+  radial-gradient(circle 1.2px at 17% 78%,color-mix(in srgb,var(--tqGlow) 85%,#fff) 0 40%,transparent 72%),
+  radial-gradient(circle 1.4px at 30% 8%,rgba(255,255,255,.8) 0 40%,transparent 72%),
+  radial-gradient(circle 1.1px at 46% 92%,color-mix(in srgb,var(--tqGlow) 80%,#fff) 0 40%,transparent 72%),
+  radial-gradient(circle 1.5px at 63% 6%,rgba(255,255,255,.85) 0 40%,transparent 72%),
+  radial-gradient(circle 1.2px at 76% 84%,color-mix(in srgb,var(--tqGlow) 85%,#fff) 0 40%,transparent 72%),
+  radial-gradient(circle 1.6px at 91% 20%,rgba(255,255,255,.95) 0 40%,transparent 72%),
+  radial-gradient(circle 1px at 84% 62%,rgba(255,255,255,.7) 0 40%,transparent 72%),
+  radial-gradient(circle 1px at 22% 34%,rgba(255,255,255,.65) 0 40%,transparent 72%);
+ filter:hue-rotate(var(--tqHue));
+ animation:tqDust 3.8s ease-in-out infinite alternate}
+.ttlHQg.dv::after{--tqHue:0deg}
+@keyframes tqDust{from{opacity:.5;transform:translateY(1px)}to{opacity:.92;transform:translateY(-1.5px)}}
+.ttlHQ .tqSpk{color:color-mix(in srgb,var(--tqg,#ffe9a8) 55%,#fff);text-shadow:0 0 3px color-mix(in srgb,var(--tqg,#ffe9a8) 70%,transparent),0 0 9px color-mix(in srgb,var(--tqg,#ffe9a8) 35%,transparent)}
+/* Lv1-6 無翅膀款補一層很淡的柔光，照字色走、不加粒子 */
+.ttlQ:not(.ttlQw)::before{content:"";position:absolute;inset:-46% -10%;z-index:-1;pointer-events:none;border-radius:50%;
+ background:radial-gradient(ellipse 44% 58% at 50% 50%,color-mix(in srgb,var(--tqc,#ffd9a0) 18%,transparent) 0%,color-mix(in srgb,var(--tqc,#ffd9a0) 7%,transparent) 48%,transparent 78%);
+ animation:tqGlowBreath 5s ease-in-out infinite alternate}
+/* 排行榜／小尺寸多個同時顯示：光暈縮小、粒子淡化、呼吸放慢，避免卡 */
+.lrT .ttlHQg::before,.ttlHQg.sm::before{inset:-44% -10%;animation-duration:6s}
+.lrT .ttlHQg::after,.ttlHQg.sm::after{opacity:.55;animation-duration:5.5s}
+@media (prefers-reduced-motion:reduce){.ttlHQg::before,.ttlHQg::after,.ttlQ:not(.ttlQw)::before{animation:none}}
+/* 惡魔龍翼和諧化：根部藏牌面後、光暈同牌面色系（40 維持黑紅＋六色選色） */
+.ttlHQ .tqBat{top:-30%;height:158%}
+.ttlHQg.dv:not(.ttl40n){--tqGlow:color-mix(in srgb,var(--tqg) 68%,#38060e)}
+.ttlHQ .tqBat .dwg1{transform-box:fill-box;transform-origin:96% 48%;animation:dwFlex 1.8s ease-in-out .1s infinite}
+.ttlHQ .tqBat .dwg2{transform-box:fill-box;transform-origin:96% 48%;animation:dwFlex 1.8s ease-in-out .2s infinite}
+@keyframes dwFlex{0%,100%{transform:rotate(0)}45%{transform:rotate(2.6deg)}}
+@media (prefers-reduced-motion:reduce){.ttlHQ .tqBat .dwg1,.ttlHQ .tqBat .dwg2{animation:none}}
