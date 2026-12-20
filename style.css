@@ -8563,3 +8563,20 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .gScroll .gcard .gb{font-size:10px}
 .gScrollWrap .gNote{margin-top:16px}
 
+
+/* 布置 A 版：頂部分頁籤（家具／牆壁／地板／已放）＋已選控制條貼面板頂 */
+.pochiDecorTabs{display:flex;gap:8px;margin-top:12px}
+.pochiDecorTab{flex:1;border:3px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-weight:900;font-size:15px;padding:7px 2px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
+.pochiDecorTab small{font-size:11px;font-weight:800;opacity:.65}
+.pochiDecorTab.on{background:#e85a7e;border-color:#e85a7e;color:#fff;box-shadow:0 3px 0 var(--shadow)}
+.pochiDecorTab.on small{opacity:.85}
+.pochiDecorTab:active{transform:translateY(2px)}
+.pochiSelBar{margin-top:12px;background:var(--card);border:3px solid var(--line);border-radius:16px;padding:8px 12px;box-shadow:3px 3px 0 var(--shadow)}
+.pochiSelBar .pochiSizeCtl{flex:1 1 100%;display:flex;align-items:center;gap:8px}
+.pochiSelBar .pochiSizeCtl input[type=range]{flex:1;width:auto;min-width:60px}
+.pochiSelBar>button{flex:1;padding:6px 10px}
+.pochiDecorEmpty{margin-top:10px;text-align:center;font-size:13px;opacity:.7;padding:14px 8px}
+.pochiDecorItem i.pochiBedThumb{width:48px;height:48px;margin:0;background-size:175% auto;background-repeat:no-repeat;background-position:center}
+.pochiWFThumb span{position:absolute;left:0;right:0;bottom:0;font-size:10px;font-weight:800;line-height:1.5;color:var(--ink);background:color-mix(in srgb,var(--paper) 82%,transparent);pointer-events:none}
+.pochiDecorPanel .pochiWFPick{margin-top:10px}
+@media (max-width:420px){.pochiDecorTab{font-size:14px;gap:3px}.pochiDecorTabs{gap:6px}}
