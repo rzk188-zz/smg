@@ -1188,8 +1188,13 @@
       // scene 上（實測 12238 物件/1632 skinned mesh），畫質調低也減不到
       // 這塊，每幀場景遍歷+骨骼矩陣照付。48m 外（鏡頭最遠約 40m）的
       // rig root 整隻移出場景、28m 內掛回（v1334 收緊 48->32m：實測
-      // 25-48m rig 佔場景約 5800/7900 物件，霧中 32m 外看不到）；只卸同步過的 rig
-      // （userData.__lsSitY，預熱 standIn 不碰），換區清單作廢不掛回。
+      // 25-48m rig 佔場景約 5800/7900 物件，霧中 32m 外看不到）；換區清單
+      // 作廢不掛回。v1335 再深查：原本只卸「同步過」的 rig（__lsSitY），
+      // 但遠處 rig 的 sync 被 LOD 跳過就永遠沒標記、永遠卸不掉，實測場景
+      // 會回到 12238 物件全掛。改成所有 rig 都卸（bundle sync 早退會在
+      // 28m 內即時掛回，standIn 被指派成怪物時也一樣），另外做部位 LOD：
+      // 15m 外藏眼睛/眉毛（每隻約 1750 三角形，遠處看不到）、陰影關閉或
+      // 20m 外藏 shadowCaster（每隻一個 draw call，陰影關時純浪費）。
       var lsCulledRoots=[],lsCullZone=null;
       setInterval(function(){
         try{
@@ -1206,17 +1211,35 @@
           var keep1=window.__lsPlayerView&&window.__lsPlayerView.rig&&window.__lsPlayerView.rig.root;
           var keep2=window.__lsLobbyRig&&window.__lsLobbyRig.root;
           var keep3=window.__lsProfileRig&&window.__lsProfileRig.root;
+          var shadowOn=!!(window.__lsRenderer&&window.__lsRenderer.shadowMap&&window.__lsRenderer.shadowMap.enabled);
           var kids=sc.children.slice();
           for(var j=0;j<kids.length;j++){
             var o=kids[j];
             if(!o||o===keep1||o===keep2||o===keep3)continue;
             if(o.userData.__lsRigRoot===undefined){
-              var sk=0; o.traverse(function(x){ if(x.isSkinnedMesh)sk++; });
+              var sk=0,eyes=[],casters=[];
+              o.traverse(function(x){
+                if(x.isSkinnedMesh)sk++;
+                if(x.name==='Eyes'||x.name==='Eyebrows')eyes.push(x);
+                if(x.name==='shadowCaster')casters.push(x);
+              });
               o.userData.__lsRigRoot=sk>=3?1:0;
+              o.userData.__lsEyes=eyes;
+              o.userData.__lsCasters=casters;
             }
-            if(!o.userData.__lsRigRoot||o.userData.__lsSitY===undefined)continue;
+            if(!o.userData.__lsRigRoot)continue;
             var ddx=o.position.x-px,ddz=o.position.z-pz;
-            if(ddx*ddx+ddz*ddz>1024){ o.removeFromParent(); lsCulledRoots.push(o); }
+            var d2=ddx*ddx+ddz*ddz;
+            if(d2>1024){ o.removeFromParent(); lsCulledRoots.push(o); continue; }
+            var lod=o.userData.__lsPartLod||0;
+            var wantLod=d2>400?2:(d2>225?1:(d2<169?0:lod));
+            if(wantLod!==lod||o.userData.__lsShadowOn!==shadowOn){
+              o.userData.__lsPartLod=wantLod;
+              o.userData.__lsShadowOn=shadowOn;
+              var eyes=o.userData.__lsEyes||[],casters=o.userData.__lsCasters||[];
+              for(var a=0;a<eyes.length;a++)eyes[a].visible=wantLod<1;
+              for(var b=0;b<casters.length;b++)casters[b].visible=shadowOn&&wantLod<2;
+            }
           }
         }catch(e){}
       },400);
@@ -1844,7 +1867,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1334').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1335').then(r=>r.text())));
 let __lsBundle=parts.join('');
 // v1324：685 段 patch 已離線預套進 play-p*.txt（原始鏈見 patch-chain-source.txt）。
 // 手機只剩 origin 佔位符替換，避免 iPhone Safari 逐段複製 7MB 字串爆記憶體跳 Reload。
