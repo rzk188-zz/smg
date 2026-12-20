@@ -8613,3 +8613,10 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="box"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS 1.8s steps(12) infinite}
 .pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="run"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS .6s steps(6) infinite}
 .pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="jump"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS .85s steps(12) infinite}
+
+/* 名字牌最上層（2026-12-20）：以前名字在床/貓的圖層裡，前面的床或家具一疊就把後面的名字蓋住只剩 💤；
+   改成獨立名字層 z260（家具/床/貓都在 210 以下、已選控制條 300 仍在上面），不擋點擊 */
+.pochiBedName{position:absolute;width:104px;height:104px;z-index:260;pointer-events:none}
+.pochiBedName.mini{width:88px;height:88px}
+.pochiBedName .pochiName{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);margin:0;font-size:11px;padding:0 7px;border-width:2px;white-space:nowrap}
+.pochiNameTag{position:absolute;z-index:260;pointer-events:none;transform:translate(-50%,-100%);margin:0;font-size:12px;padding:0 8px;border-width:2px;white-space:nowrap}

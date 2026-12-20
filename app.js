@@ -1344,8 +1344,10 @@ const App = (function(){
         <div class="pochiScene">
         <div class="pochiRoomBg room1">${roomCfg.wall ? `<div class="pochiWallL pw-${roomCfg.wall}"></div><div class="pochiWallR pw-${roomCfg.wall}"></div>` : ""}${roomCfg.floor ? `<div class="pochiFloor pf-${roomCfg.floor}"></div>` : ""}</div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
-        ${allBeds.map(bd => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}" style="left:${bd.x}%;top:${bd.y}%;z-index:${4 + Math.round(bd.y)}"><div class="pochiBedImg bed-${bd.color}"></div>${!bd.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(bd.cat)}"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(bd.uid)}" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(bd.name)}${bd.online ? "" : " 💤"}</span></div>`).join("")}
-        <div class="pochiCatWrap roam main pcat-${pochiColor(me.cat)}" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="idle"></div><span class="pochiName">${esc(me.name)} <i class="pochiOnDot"></i></span></div>
+        ${allBeds.map(bd => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}" style="left:${bd.x}%;top:${bd.y}%;z-index:${4 + Math.round(bd.y)}"><div class="pochiBedImg bed-${bd.color}"></div>${!bd.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(bd.cat)}"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(bd.uid)}" data-anim="sleep"></div></div>` : ""}</div>`).join("")}
+        <div class="pochiCatWrap roam main pcat-${pochiColor(me.cat)}" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="idle"></div></div>
+        ${allBeds.map(bd => `<div class="pochiBedName${allBeds.length > 2 ? " mini" : ""}" style="left:${bd.x}%;top:${bd.y}%"><span class="pochiName">${esc(bd.name)}${bd.online ? "" : " 💤"}</span></div>`).join("")}
+        <span class="pochiName pochiNameTag" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%">${esc(me.name)} <i class="pochiOnDot"></i></span>
         </div></div>`;
       roomShown = true;
       const top = $("top"); if(top) top.style.display = "none"; // 房間裡已有全員貓，上方雙貓舞台不重複
@@ -2164,10 +2166,13 @@ const App = (function(){
     cats.forEach(el => {
       const who = el.dataset.roam, spr = el.querySelector(".pochiPaidCat");
       if(!pochiCatPos[who]) pochiCatPos[who] = { x:30 + Math.random() * 40, y:62 + Math.random() * 20 };
+      const nameEl = [...room.querySelectorAll("[data-roamname]")].find(x => x.dataset.roamname === who);
       const place = (arc) => { const pos = pochiCatPos[who];
         el.style.left = pos.x + "%"; el.style.top = pos.y + "%";
         el.style.zIndex = 20 + Math.round(pos.y);
-        el.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`; };
+        el.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`;
+        if(nameEl){ nameEl.style.left = pos.x + "%"; nameEl.style.top = pos.y + "%";
+          nameEl.style.transform = `translate(-50%,-100%) translateY(${-(arc || 0)}px)`; } };
       const lvCat = who === "me" ? v.querySelector("#pochiLvCat") : null; // 等級區左邊的大貓，動作跟房間自己貓同步
       el.style.cursor = "pointer"; el.style.pointerEvents = "auto"; el.addEventListener("click", () => { if(!pochiEditing) homeCatMeow(); }); // 主頁點房間貓：喵一聲（布置模式不叫，避免拖家具誤觸）
       const setAnim = (anim, dur) => { // 換動作重啟動畫，眼鏡逐格 keyframes 跟 sprite 同相位（--gdur 同步時長）
@@ -2293,10 +2298,13 @@ const App = (function(){
         <div class="pochiScene" id="pochiScene" style="transform:translate(${pochiZoom.x}px,${pochiZoom.y}px) scale(${pochiZoom.s})">
         <div class="pochiRoomBg room1">${roomCfg.wall ? `<div class="pochiWallL pw-${roomCfg.wall}"></div><div class="pochiWallR pw-${roomCfg.wall}"></div>` : ""}${roomCfg.floor ? `<div class="pochiFloor pf-${roomCfg.floor}"></div>` : ""}</div>
         ${pochiLayout().filter(it => it.on).map(it => `<div class="pochiSpr pochiItem ${it.cls}${pochiSel === it.id ? " sel" : ""}" data-pitem="${it.id}" title="${it.name}" style="left:${it.x}%;top:${it.y}%;width:${it.w}px;height:${it.h}px;z-index:${5 + Math.round(it.y + it.h / 5)};transform:scaleX(${it.flip ? -1 : 1})"></div>`).join("")}
-        ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}" data-offcat="1" title="點一下聽呼嚕"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(b.uid)}" data-anim="sleep"></div></div>` : ""}<span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
+        ${allBeds.map(b => `<div class="pochiBedSpr${allBeds.length > 2 ? " mini" : ""}${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pbed="${b.uid}" title="${esc(b.name)}的床" style="left:${b.x}%;top:${b.y}%;z-index:${4 + Math.round(b.y)}"><div class="pochiBedImg bed-${b.color}"></div>${!b.online ? `<div class="pochiCatWrap sleep pcat-${pochiColor(b.cat)}" data-offcat="1" title="點一下聽呼嚕"><div class="pochiPaidCat pochiSleepAnim${pochiGlassesCls(b.uid)}" data-anim="sleep"></div></div>` : ""}</div>`).join("")}
         ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || (pochiCatPos[b.uid] = { x:30 + Math.random() * 40, y:62 + Math.random() * 20 });
-          return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat${pochiGlassesCls(b.uid)}" data-anim="idle"></div><span class="pochiName">${esc(b.name)} <i class="pochiOnDot"></i></span></div>`; }).join("")}
-        <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" id="pochiMainCat" data-anim="idle"></div><span class="pochiName">${esc(myName)} <i class="pochiOnDot"></i></span></div>
+          return `<div class="pochiCatWrap roam pcat-${pochiColor(b.cat)}" data-roam="${b.uid}" style="left:${pos.x}%;top:${pos.y}%"><div class="pochiPaidCat${pochiGlassesCls(b.uid)}" data-anim="idle"></div></div>`; }).join("")}
+        <div class="pochiCatWrap roam main pcat-${myColor}" data-roam="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%"><div class="pochiPaidCat${pochiGlassesCls(me.uid)}" id="pochiMainCat" data-anim="idle"></div></div>
+        ${allBeds.map(b => `<div class="pochiBedName${allBeds.length > 2 ? " mini" : ""}" data-bedname="${b.uid}" style="left:${b.x}%;top:${b.y}%"><span class="pochiName">${esc(b.name)}${b.online ? "" : " 💤"}</span></div>`).join("")}
+        ${beds.filter(b => b.online).map(b => { const pos = pochiCatPos[b.uid] || { x:50, y:70 }; return `<span class="pochiName pochiNameTag" data-roamname="${b.uid}" style="left:${pos.x}%;top:${pos.y}%">${esc(b.name)} <i class="pochiOnDot"></i></span>`; }).join("")}
+        <span class="pochiName pochiNameTag" data-roamname="me" style="left:${pochiCatPos.me.x}%;top:${pochiCatPos.me.y}%">${esc(myName)} <i class="pochiOnDot"></i></span>
         </div>
         <button class="pochiEditBtn${pochiEditing ? " on" : ""}" id="pochiEditBtn" title="${pochiEditing ? "完成布置" : "布置房間"}" aria-label="${pochiEditing ? "完成布置" : "布置房間"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>${pochiEditing ? '<span class="pochiEditDone" aria-hidden="true">✓</span>' : ""}</button>
         <button class="pochiZoomReset" id="pochiZoomReset" title="重置縮放位置" aria-label="重置縮放位置" ${pochiZoom.s > 1 || pochiZoom.x || pochiZoom.y ? "" : "hidden"}>⟲ 重置</button>
@@ -2393,6 +2401,8 @@ const App = (function(){
             const pos = pochiClampPos(ox + (ev.clientX - sx) / (r.width * pochiZoom.s) * 100, oy + (ev.clientY - sy) / (r.height * pochiZoom.s) * 100,
               el.offsetWidth, el.offsetHeight + (el.dataset.pbed ? 14 : 0), POCHI_WALL.has(el.dataset.pitem), el.dataset.pbed ? 82 : el.offsetHeight * 0.92);
             el.style.left = pos.x + "%"; el.style.top = pos.y + "%";
+            if(el.dataset.pbed){ const nm = [...room.querySelectorAll("[data-bedname]")].find(x => x.dataset.bedname === el.dataset.pbed);
+              if(nm){ nm.style.left = pos.x + "%"; nm.style.top = pos.y + "%"; } }
           };
           const up = async ev => {
             el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
