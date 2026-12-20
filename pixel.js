@@ -84,6 +84,18 @@ const PAL = {
   milktea:{O:'#6b4f3a',Y:'#eccd9f',S:'#d3a978',D:'#deb887',P:'#f6b2bf',E:'#2b1d18',H:'#ffffff',B:'#f7a8b8',N:'#e8798a',M:'#6b4f3a',W:'#fdf3e0',K:'#ec5f7e',T:'#7fc4ff'},
   blue:   {O:'#3d4a63',Y:'#9db1d1',S:'#7288ad',D:'#8499bd',P:'#f2b1bc',E:'#e8a83a',H:'#fff6c8',B:'#f0a5b2',N:'#d96a7a',M:'#3d4a63',W:'#dbe4f2',K:'#ec5f7e',T:'#7fc4ff'},
   pink:   {O:'#7a4a5e',Y:'#f8cfdd',S:'#efaec4',D:'#f2bdd0',P:'#ff9eb8',E:'#7a2b4a',H:'#ffffff',B:'#ff8fab',N:'#e85a7e',M:'#7a4a5e',W:'#fff0f5',K:'#ec5f7e',T:'#7fc4ff'},
+  pccalico:{O:'#4a3a30',Y:'#ffffff',S:'#e08a3e',D:'#38383f',P:'#f2a1ae',E:'#d99a26',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#4a3a30',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  pctuxedo:{O:'#2a2a30',Y:'#ffffff',S:'#38383f',D:'#dde1e6',P:'#f2a1ae',E:'#d99a26',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#2a2a30',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  pctortie:{O:'#2e1a0e',Y:'#8a5a34',S:'#c47a34',D:'#3a3230',P:'#c98a7a',E:'#d99a26',H:'#ffffff',B:'#e0a08a',N:'#a85a4a',M:'#2e1a0e',W:'#a87a4e',K:'#ec5f7e',T:'#7fc4ff'},
+  pcsiamese:{O:'#5a4632',Y:'#f7efe2',S:'#6e5238',D:'#dfc9a8',P:'#e8a8b8',E:'#4a7fd4',H:'#ffffff',B:'#f0b0a0',N:'#8a5a4a',M:'#5a4632',W:'#fbf0dd',K:'#ec5f7e',T:'#7fc4ff'},
+  pcbritblue:{O:'#3c4654',Y:'#9aa7b8',S:'#6e7f94',D:'#8494a8',P:'#e8a0b4',E:'#e08a1e',H:'#fff6c8',B:'#f0a5b2',N:'#d96a7a',M:'#3c4654',W:'#c8d2de',K:'#ec5f7e',T:'#7fc4ff'},
+  pcragdoll:{O:'#5c5044',Y:'#fdf8f0',S:'#7e7264',D:'#e2d3ba',P:'#f2a1ae',E:'#4a7fd4',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#5c5044',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  pcsphynx:{O:'#8a5f52',Y:'#f6d7ce',S:'#e0aa9c',D:'#eec4b8',P:'#e89aa8',E:'#1e9e8a',H:'#ffffff',B:'#f0a8a0',N:'#c97a7a',M:'#8a5f52',W:'#fbe8e0',K:'#ec5f7e',T:'#7fc4ff'},
+  pccow:{O:'#333338',Y:'#ffffff',S:'#38383f',D:'#dedede',P:'#f2a1ae',E:'#3a3a3a',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#333338',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  pcsnow:{O:'#5a6068',Y:'#ffffff',S:'#e4e9ee',D:'#ccd6de',P:'#f4b8cc',E:'#4a7fd4',H:'#ffffff',B:'#f7c0d0',N:'#e8798a',M:'#5a6068',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  pccream:{O:'#7a6238',Y:'#fbf0d8',S:'#e8cf9c',D:'#f4e2bc',P:'#f2a1ae',E:'#5a9e3a',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#7a6238',W:'#fff8e8',K:'#ec5f7e',T:'#7fc4ff'},
+  pcsilver:{O:'#4c545e',Y:'#f2f4f6',S:'#b4bcc4',D:'#d8dde2',P:'#f2a1ae',E:'#1e9e8a',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#4c545e',W:'#ffffff',K:'#ec5f7e',T:'#7fc4ff'},
+  pcgolden:{O:'#7a5a28',Y:'#f6e3bc',S:'#dcb26e',D:'#eccf96',P:'#f2a1ae',E:'#5a9e3a',H:'#ffffff',B:'#f7b0bb',N:'#e8798a',M:'#7a5a28',W:'#fdf3d8',K:'#ec5f7e',T:'#7fc4ff'},
 };
 const soft = p => Object.assign({}, p, {O: p.D});      // no-outline soft version
 const gb = {O:'#0f380f',Y:'#8bac0f',S:'#306230',D:'#306230',P:'#9bbc0f',E:'#0f380f',H:'#9bbc0f',B:'#306230',N:'#0f380f',M:'#0f380f',W:'#9bbc0f',K:'#0f380f',T:'#7fc4ff'};
@@ -261,7 +273,7 @@ function bdSprite(c, kind, plain, xm, mf){
   if(xm) rows = bdNoHat(rows);
   return pix(rows, pal, {pad: 1}).replace("</svg>", bdMouth(face, pal) + "</svg>");
 }
-const CNAME = Object.assign({orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓"}, Object.fromEntries(BD_IDS.map((id, i) => [id, "壽星貓・" + BD_COL[i][0]])));
+const CNAME = Object.assign({orange:"橘貓",white:"白灰斑貓",calico:"三花貓",black:"黑貓",gray:"灰貓",cow:"奶牛貓",siamese:"暹羅貓",tabby:"虎斑貓",milktea:"奶茶貓",blue:"藍貓",pink:"粉紅貓",off:"斷線喵",star:"博士貓",pj:"睡衣小貓",pccalico:"三花貓",pctuxedo:"賓士貓",pctortie:"玳瑁貓",pcsiamese:"暹羅貓",pcbritblue:"英短藍貓",pcragdoll:"布偶貓",pcsphynx:"無毛貓",pccow:"奶牛貓",pcsnow:"雪白異瞳貓",pccream:"奶油貓",pcsilver:"銀漸層貓",pcgolden:"金漸層貓"}, Object.fromEntries(BD_IDS.map((id, i) => [id, "壽星貓・" + BD_COL[i][0]])));
 // ---- 任務限定「雪之女王喵」（12/9）：冰晶皇冠＋金邊披風＋毛領＋寶石胸針，身邊會閃閃發亮；qn1～qn6 六種配色 ----
 const QN_COL = [
   ["冰雪銀",  {O:'#3f4a6e',Y:'#f7fbff',S:'#cfe2f5',D:'#dce8f6',W:'#ffffff',P:'#c9b8f0',E:'#3a5fa8',H:'#ffffff',B:'#f3c1d6',N:'#e88aa8',M:'#3f4a6e',V:'#4f7fd4',U:'#8f7ce8',G:'#ffd45c',F:'#ffffff',X:'#b9c6e0',C:'#9fdcff',L:'#f0fbff',R:'#8c6cff',r:'#c8b8ff',c:'#5fb4f0',Q:'#ffd45c',q:'#e8a83a',Z:'#fff7c2'}],
@@ -536,7 +548,7 @@ function galaxyOverlay(svg, kind){
 }
 const SPECIAL = ["star","pj"].concat(BD_IDS, PC_IDS, QN_IDS, Q2_IDS, SP_IDS);   // 特別的貓：要完成條件才能選（例如填問卷）
 const PC_YS = [["#efe3d3","#d7c3a8"],["#ffc68c","#f0a060"],["#c9ccd8","#a3a7b9"],["#ffffff","#e4e0ea"],["#a8775e","#8a5e48"],["#4a4452","#37323e"],["#e8c9a0","#b98d5c"],["#ffd6c8","#f4aa96"],["#fff0b0","#efd36c"],["#cdeedd","#9fd5bc"],["#d2e6fb","#9fc4ec"],["#e2d8f6","#bcaee6"]];
-const palOf = c => isSp(c) ? SP_PAL[c] : c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQ2(c) ? Q2_PAL[c] : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : PAL[c];
+const palOf = c => isSp(c) ? SP_PAL[c] : c==="off" ? Object.assign({}, PAL.white, OFF_PAL) : isQ2(c) ? Q2_PAL[c] : isQn(c) ? qnPal(c) : isPc(c) ? Object.assign({}, PAL.orange, {O:'#4a3428', Y: PC_YS[+c.slice(2)-1][0], S: PC_YS[+c.slice(2)-1][1], D: PC_YS[+c.slice(2)-1][1], M:'#4a3428'}) : isBd(c) ? bdPal(c) : c==="white" ? Object.assign({},PAL.white,{S:'#a9a4b6',D:'#a9a4b6'}) : (PAL[c] || PAL.orange);
 function siameseMark(rows){
   rows = rows.map(r=>[...r]);
   const put=(x,y)=>{ if(rows[y] && rows[y][x] && rows[y][x]!=='.') rows[y][x]='S'; };

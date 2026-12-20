@@ -1744,9 +1744,14 @@ const App = (function(){
       <ellipse cx="78" cy="112" rx="10" ry="5" fill="${pal.W}" stroke="${pal.O}" stroke-width="3"/>
     </svg>`;
   }
-  function pochiMyColor(){ const saved = store.get("pochi_color"); return ["brown","black","grey","greywhite","orange","white"].includes(saved) ? saved : pochiColor(me.cat); }
+  const PCAT_COLORS = ["brown","black","grey","greywhite","orange","white","calico","tuxedo","tortie","siamese","britblue","ragdoll","sphynx","cowcat","snow","cream","silver","golden"];   // 6 種原新貓＋2026-12-20 新增 12 款（B三花 C賓士 D玳瑁 E暹羅 F英短藍 G布偶 J無毛 K奶牛 N雪白異瞳 O奶油 Q銀漸層 R金漸層），圖在 cats2.css
+  const PCAT_ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white", calico:"pccalico", tuxedo:"pctuxedo", tortie:"pctortie", siamese:"pcsiamese", britblue:"pcbritblue", ragdoll:"pcragdoll", sphynx:"pcsphynx", cowcat:"pccow", snow:"pcsnow", cream:"pccream", silver:"pcsilver", golden:"pcgolden" };   // 貓色 -> 存進 members.cat 的 id（新款用 pc 前綴，不跟舊貓 id 撞）
+  const PCAT_BY_ID = Object.fromEntries(Object.entries(PCAT_ID).map(([c, id]) => [id, c]));
+  function pochiMyColor(){ const saved = store.get("pochi_color"); return PCAT_COLORS.includes(saved) ? saved : pochiColor(me.cat); }
   function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="${anim || "happy"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
   function pochiColor(catId){
+    if(PCAT_BY_ID[catId]) return PCAT_BY_ID[catId];   // 新增 12 款（pc 前綴 id）
+    if(PCAT_COLORS.includes(catId)) return catId;   // 直接存貓色（玩家檔案 profile.cat）
     if(catId === "orange") return "orange";
     if(catId === "black") return "black";
     if(catId === "gray" || catId === "blue") return "grey";
@@ -1873,7 +1878,7 @@ const App = (function(){
   // 離開小窩、進別的小窩、換手機登入同帳號，服飾擁有／貓／暱稱／徽章選擇都還在。
   // 家具與貓幣錢包維持小窩共用，不進玩家檔案。SQL 還沒跑時全部靜默失敗、維持舊行為。
   const PROF = { ok:false, loaded:false, name:"", cat:"", badge:null, outfits:[] };
-  const PROF_CAT2ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white" };
+  const PROF_CAT2ID = PCAT_ID;
   async function profLoad(){
     if(PROF.loaded) return PROF;
     try{ const r = await withTimeout(B.rpc("profile_me"), 6000);
@@ -2336,7 +2341,7 @@ const App = (function(){
     const hearts = (stateCache.moqi && stateCache.moqi.state && stateCache.moqi.state.hearts) || 0;
     const L = lvInfo(hearts), frac = L.next > L.cur ? Math.max(0, Math.min(1, (hearts - L.cur) / (L.next - L.cur))) : 1;
     const myName = me.name || "我", pName = p ? (p.name || "ta") : "";
-    const PCOLORS = [["brown","棕"],["black","黑"],["grey","灰"],["greywhite","灰白"],["orange","橘"],["white","白"]];
+    const PCOLORS = PCAT_COLORS.map(c => [c, c]);
     const savedColor = store.get("pochi_color");
     const myColor = PCOLORS.some(c => c[0] === savedColor) ? savedColor : pochiColor(me.cat);
     const beds = pochiBeds(), myBed = pochiMyBed(), allBeds = [myBed].concat(beds), roomCfg = pochiRoomCfg(); // 全部成員（含自己）的床＋貓；在線活動、離線睡自己床
@@ -7134,9 +7139,9 @@ const App = (function(){
         ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}${B && B.creatorUid === m.user_id ? "（創立人）" : ""}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : creatorLeft() ? `創立人${B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能移除成員和刪除小窩，你可以隨時離開小窩。` : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
         <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、共用紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、共用遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。<br>個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 建議先綁好），進別的小窩會自動帶回來。</div>` : !isCreator() ? `<button class="btn sub" id="bLeaveNest">離開小窩</button><div class="k">創立人${B && B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能刪除小窩，你可以隨時離開小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、共用遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 建議先綁好），進別的小窩會自動帶回來。</div>`}</div>
         </div>`;
-    // 貓只留新款：6 種新貓色，無名稱標籤；舊貓（生日/乞丐/女王/成就/贊助/限定）全刪
-    const NEWCATS = ["brown","black","grey","greywhite","orange","white"];
-    const NEWCAT_ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white" };
+    // 貓只留新款：6 種原新貓＋新增 12 款，無名稱標籤；舊貓（生日/乞丐/女王/成就/贊助/限定）全刪
+    const NEWCATS = PCAT_COLORS;
+    const NEWCAT_ID = PCAT_ID;
     let pick = pochiMyColor();
     const drawPk=()=>{ const pk=$("pk"); if(!pk) return;
       pk.innerHTML = NEWCATS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}" aria-label="新貓"><span class="pcat-${c}"><span class="pochiPaidCat pochiPickCat${c===pick?pochiGlassesCls(me.uid):""}" data-anim="idle"></span></span></button>`).join("");
@@ -7704,8 +7709,8 @@ const App = (function(){
   function onboarding(prefCode, errMsg, recover, opts){   // recover＝找回原本的小窩：不給建立新小窩，避免誤建一個空的；opts.boundLogin＝信箱／Google 已登入（登出／匿名不算）
     document.body.classList.remove("booting");
     $("nav").classList.add("hidden"); $("top").classList.add("hidden");
-    // 選貓只留新款六隻一行（舊 COLORS 12 個編號換新貓後每兩隻長一樣，會變兩行重複）
-    const PICK6 = ["milktea","black","gray","cow","orange","white"];   // 棕／黑／灰／灰白／橘／白，跟設定頁同順序
+    // 選貓只留新款（原 6 種＋新增 12 款，跟設定頁同順序，6 欄排 3 行）
+    const PICK6 = PCAT_COLORS.map(c => PCAT_ID[c]);
     let pick = (me.cat || store.get("pochi_color")) ? (PROF_CAT2ID[pochiMyColor()] || "orange") : "orange";
     const v=$("view");
     v.innerHTML = `<div class="title" style="margin-top:8px">貓<b>窩</b></div>${inAppBanner()}
