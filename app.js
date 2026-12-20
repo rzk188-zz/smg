@@ -7943,7 +7943,26 @@ const App = (function(){
         clearTimeout(sleepT); sleepT = setTimeout(() => { if(document.visibilityState === "hidden" && !CALL && !(PT && PT.room) && B.sleep) B.sleep(); }, 180000); }   // 背景 3 分鐘才斷線（以前 30 秒：切出去又回來就要重新連線＋重抓全部資料，人多時很吃資料庫）
     });
     window.addEventListener("pagehide", ()=>{ try{ B.track({ name: me.name, cat: me.cat, away: Date.now() }); }catch(e){} });
-    if("serviceWorker" in navigator && !window.__mock){ navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r=>r.update()).catch(()=>{}); navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); }); }
+    if("serviceWorker" in navigator && !window.__mock){
+      // 自動更新：新版 SW 接管（controllerchange）就自己重整一次套用，不用再叫人手動重新整理。
+      // 第一次安裝（原本沒有 controller）不重整，避免新玩家一進來就閃一次；打字打到一半／通話中先等，5 秒後再試，不打斷。
+      const hadController = !!navigator.serviceWorker.controller;
+      let swReloading = false, swReg = null, swCheckAt = 0;
+      const swReload = () => {
+        if(swReloading || !hadController) return;
+        const ae = document.activeElement;
+        const typing = ae && ((ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.value || ae.isContentEditable && ae.textContent);
+        if(typing || CALL){ setTimeout(swReload, 5000); return; }
+        swReloading = true; location.reload();
+      };
+      navigator.serviceWorker.addEventListener("controllerchange", swReload);
+      const swCheck = () => { const now = Date.now(); if(!swReg || now - swCheckAt < 30000) return; swCheckAt = now; swReg.update().catch(()=>{}); };
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { swReg = r; swCheckAt = Date.now(); return r.update(); }).catch(()=>{});
+      document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") swCheck(); });
+      window.addEventListener("focus", swCheck);
+      setInterval(swCheck, 60000);   // 一直開著不切走也會在一分鐘內發現新版並自動套用
+      navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); });
+    }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }
     document.body.classList.add("booting"); $("top").classList.add("hidden"); $("nav").classList.add("hidden"); // 載入畫面只留一隻新貓＋載入字：上下框/成員列/導覽全藏，貓在螢幕正中間
     $("view").innerHTML = `<div class="bootScreen" id="bootBox"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div><div class="help" id="bootWait"></div></div>`;
