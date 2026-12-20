@@ -1,5 +1,5 @@
 // 貓窩 service worker：負責跳通知、點通知打開 App
-const CACHE = "meow-pub-v1318";
+const CACHE = "meow-pub-v1319";
 const SHELL = ["./", "index.html"]; // 其他檔案用到時才存（帶版本號，存在 ASSET 裡，更新時沒改到的不用重新下載）
 const ASSET = "meow-pub-assets";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
@@ -48,7 +48,7 @@ self.addEventListener("push", e => {
  const VIB = { poke:[90,60,90,60,160], voice:[120,60,120], letter:[60,40,60,40,200] };
  try { await self.registration.showNotification(title, {
  body,
- icon: `icons/n/${love ? "love" : (ICON[kind] ? kind : "text")}.png`,
+ icon: `icons/n/${love ? "love" : (ICON[kind] ? kind : "text")}.png?v=pochi1220`,
  badge: "icons/logo.svg?v=logo2cat1220",
  tag: d.tag || "meow",
  renotify: true,
