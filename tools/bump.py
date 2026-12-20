@@ -14,6 +14,11 @@ def rep(m):
     return f'{m.group(1)}{path}?v={h}{m.group(3)}'
 new = re.sub(r'((?:src|href)=")([^"?:]+\.(?:js|css))\?v=[0-9a-zA-Z]+(")', rep, html)
 idx.write_text(new, encoding="utf-8")
+# card.html（Discord /小窩 卡片頁）也要同步版本號，不然會吃到舊 CSS/JS 快取顯示舊圖
+card = root / "card.html"
+if card.exists():
+    ch = card.read_text(encoding="utf-8")
+    card.write_text(re.sub(r'((?:src|href)=")([^"?:]+\.(?:js|css))\?v=[0-9a-zA-Z]+(")', rep, ch), encoding="utf-8")
 sw = root / "sw.js"
 s = sw.read_text(encoding="utf-8")
 s = re.sub(r'meow-pub-v(\d+)', lambda m: f"meow-pub-v{int(m.group(1)) + 1}", s, count=1)

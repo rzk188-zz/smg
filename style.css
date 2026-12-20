@@ -8589,3 +8589,27 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 #top .pochiPaidCat[data-anim="groom"]{--pcf:8;background-size:calc(var(--pcw)*8) var(--pcw);animation:pcAnimS 1.6s steps(8) infinite}
 #top .pochiPaidCat[data-anim="play"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .9s steps(4) infinite}
 #top .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+
+/* 全面查圖修正（2026-12-20）：地圖貓照 56px 縮放（以前沒照 --pcw、用 128px 原尺寸塞 56px 框只剩眼鏡＋耳朵）；
+   家人 3 人以上房間貓照 68px（以前舊 104px 規則蓋掉 --pcw:68，比雙人 80px 還大又溢出名字框右邊） */
+.lmMkC .pochiPaidCat[data-anim="idle"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+.lmMkC .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.lmMkC .pochiPaidCat[data-anim="dance"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .8s steps(4) infinite}
+.lmMkC .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+.lmMkC .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
+.lmMkC .pochiPaidCat[data-anim="groom"]{--pcf:8;background-size:calc(var(--pcw)*8) var(--pcw);animation:pcAnimS 1.6s steps(8) infinite}
+.lmMkC .pochiPaidCat[data-anim="play"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .9s steps(4) infinite}
+.lmMkC .pochiPaidCat[data-anim="box"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS 1.8s steps(12) infinite}
+.lmMkC .pochiPaidCat[data-anim="run"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS .6s steps(6) infinite}
+.lmMkC .pochiPaidCat[data-anim="jump"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS .85s steps(12) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat{width:var(--pcw);height:var(--pcw)}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="idle"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="dance"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .8s steps(4) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="excited"]{--pcf:3;background-size:calc(var(--pcw)*3) var(--pcw);animation:pcAnimS .7s steps(3) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="sleep"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS 2.2s steps(4) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="groom"]{--pcf:8;background-size:calc(var(--pcw)*8) var(--pcw);animation:pcAnimS 1.6s steps(8) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="play"]{--pcf:4;background-size:calc(var(--pcw)*4) var(--pcw);animation:pcAnimS .9s steps(4) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="box"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS 1.8s steps(12) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="run"]{--pcf:6;background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS .6s steps(6) infinite}
+.pochiRoom.many .pochiCatWrap.roam .pochiPaidCat[data-anim="jump"]{--pcf:12;background-size:calc(var(--pcw)*12) var(--pcw);animation:pcAnimS .85s steps(12) infinite}
