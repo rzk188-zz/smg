@@ -346,6 +346,12 @@
       const { data, error } = await sb.rpc("cas_state", { p_game: game, p_version: version, p_state: state });
       if (error) throw error; return data; // new version or null on conflict
     };
+    // 帳號存檔（update_215）：個人紀錄跟登入帳號走，刪小窩也保留。
+    // psave_get->{version,state,bound}|null、psave_all->[{game,version,state}]、
+    // psave_cas->newVersion|null（衝突）。SQL 還沒跑時 rpc 會丟錯，app.js 靜默退回小窩存檔。
+    B.psaveGet = (game) => rpcOrThrow("psave_get", { p_game: game });
+    B.psaveAll = () => rpcOrThrow("psave_all", {});
+    B.psaveCas = (game, version, state) => rpcOrThrow("psave_cas", { p_game: game, p_version: version, p_state: state });
     // 記事本提醒（需要 update_9_memo.sql）。回傳 true = 已排好準時推播
     B.memoSet = async (noteId, body, dueIso, toUids) => {
       const d = await sb.from("memo_alarms").delete().eq("note_id", noteId).eq("fired", false);
@@ -1107,6 +1113,17 @@
     B.getState = async (game) => call("get", { cid: B.coupleId, game });
     B.liveGames = async (games, mins) => call("live", { cid: B.coupleId, games, mins });
     B.casState = async (game, version, state) => call("cas", { cid: B.coupleId, game, version, state });
+    // 帳號存檔 mock：跟小窩分開存（刪小窩不刪），CAS 語意跟 update_215 一樣
+    B._psave = {};
+    B.psaveGet = async (game) => { const r = B._psave[B.uid + ":" + game];
+      return r ? { version: r.version, state: JSON.parse(JSON.stringify(r.state)), bound: false } : null; };
+    B.psaveAll = async () => Object.keys(B._psave).filter(k => k.startsWith(B.uid + ":"))
+      .map(k => ({ game: k.slice(B.uid.length + 1), version: B._psave[k].version,
+        state: JSON.parse(JSON.stringify(B._psave[k].state)) }));
+    B.psaveCas = async (game, version, state) => { const k = B.uid + ":" + game, r = B._psave[k];
+      if ((r ? r.version : 0) !== version) return null;
+      B._psave[k] = { version: version + 1, state: JSON.parse(JSON.stringify(state)) };
+      return version + 1; };
     B.savePush = async () => {};
     B.memoSet = async (noteId, body, dueIso, toUids) => { try{ return await call("memo", { cid: B.coupleId, noteId, body, dueIso, toUids }); }catch(e){ return true; } };
     B.connect = () => { B._h.status.forEach(h => h("SUBSCRIBED")); if (B._meta) call("track", { cid: B.coupleId, uid: B.uid, meta: B._meta }); };

@@ -709,13 +709,13 @@ function applySettle(st, out, advanceStage){
 // 強化只改傷害/屬性、不改裝備等級：武器加攻擊、其他裝備加生命（詞綴同步小幅成長），ilvl 永遠不動。
 // 強化不管等級、沒上限：想強幾次都可以，每次傷害/屬性 +5%，但越強化越貴（費用倍率隨強化次數成長）。
 const enhOf = it => Math.max(0,it.enh|0);
-const upgradeCostAt = (ilvl,rar,enh) => Math.max(5,
-  Math.round(Math.pow(ilvl,3)*0.25*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 2026-12-18 強化費用減半：Lv149神話+0約413萬；已強化不重置
+const upgradeCostAt = (ilvl,rar,enh) => Math.max(3,
+  Math.round(Math.pow(ilvl,3)*0.125*(rar+1)*(1+enh*0.3)*Math.pow(1.12,enh))) // 2026-12-20 強化再半價（原價1/4，update_216 同步）：Lv149神話+0約207萬；已強化不重置
 const upgradeCost = it => upgradeCostAt(it.ilvl, it.rar, enhOf(it));
-// 累計強化花費（閉式解，不用迴圈）：Σ ilvl^3*0.25*(rar+1)*(1+0.3i)*1.12^i，i=0..enh-1（費用減半後同步）
+// 累計強化花費（閉式解，不用迴圈）：Σ ilvl^3*0.125*(rar+1)*(1+0.3i)*1.12^i，i=0..enh-1（再半價後同步，分解退80%才不會超過實際花費刷錢）
 const upgradeSpent = it => { const n=enhOf(it); if(!n) return 0; const r=1.12, rn=Math.pow(r,n);
   const s1=(rn-1)/(r-1), s2=(r - n*rn + (n-1)*rn*r)/Math.pow(1-r,2);
-  return Math.pow(it.ilvl,3)*0.25*(it.rar+1)*(s1+0.3*s2); };
+  return Math.pow(it.ilvl,3)*0.125*(it.rar+1)*(s1+0.3*s2); };
 // 分解金幣：基礎值維持原公式（ilvl^3*0.05*(rar+1)），不因強化減半跟著砍分解收入
 // ＋強化花費退80%（2026-12-18 使用者指定；強化後分解淨虧20%強化費，不會刷錢循環）。手動分解在前端結算。
 const salvageGold = it => Math.round((3+it.ilvl*1.6) * [1,2,4,10,14][it.rar]
@@ -2250,7 +2250,7 @@ const dungeonGame = {
     function renderSoft(){
       // 查看介面（裝備/外觀/召喚/圖鑑/任務/升級/選關/個人檔案）時，背景進關/結算/升級/掉裝只更新數字與標頭，
       // 不整頁重繪目前介面，捲動位置與選中狀態保留；回戰鬥頁再同步場景。
-      if(lastReport && !reportShown){ reportShown=true; render(); return; } // 離線木牌只渲染一次跳出來
+      if(lastReport && !reportShown && !stagePick){ reportShown=true; render(); return; } // 離線木牌只渲染一次跳出來；選關中延後到關閉才跳，不整頁重繪塔樓
       if(stagePick||profileOpen||tab!=="battle"){ paintHudGain(); return; }
       if(battleKey()!==lastBattleKey){ lastBattleKey=battleKey(); // 升級/進關/外觀確認：局部更新，不整頁重繪
         const rig=el.querySelector(".dgCatRig");
@@ -3257,48 +3257,150 @@ const dungeonGame = {
       return `<div class="dgPortalAnim" aria-hidden="true"><div class="dgPortalFlash"></div></div>`;
     }
     // 塔樓選關介面：點狩獵頁關卡牌開啟；左右箭頭切區、點塔樓樓層選關、基礎/BOSS獎勵、關卡移動前往、最高關卡一鍵跳
-    function stagePickHtml(){
-      const maxSt=ownCap(); // 單人：未解鎖不能去高關，上限是自己最高關卡
+    // 選關閃爍真因：開/點樓層/切區/關以前都呼叫 render() 整頁 el.innerHTML 重建（戰鬥場景＋貓＋怪＋整座塔樓一起重繪、動畫重啟）。
+    // 修法：選關只動塔樓遮罩本身——開啟只插入遮罩、點樓層只換資訊區＋樓層 on 狀態、切區只重建樓層清單、關閉只移除遮罩；
+    // 背景戰鬥照常跑（不暫停），背景進關/掉裝/結算完成也不整頁重繪（見 mutateRaw/renderSoft 守衛）。
+    function towerState(){
+      const maxSt=ownCap(); // 單人：未解鎖不能去高關，上限/最高顯示照 maxStage（ownCap=st.maxStage||st.stage）
       const areaIdx = pickArea || areaOf(st.stage).idx;
       const a = areaIdx>AREAS.length ? areaOf(STAGE_MAX+1)
         : areaOf(AREAS[Math.max(0,Math.min(AREAS.length-1,areaIdx-1))][1]);
       const sel = pickStage || st.stage;
-      const inArea = sel>=a.start && sel<=a.end;
-      const eff=effOf(sel), boss=isBossStage(sel), areaEnd=isAreaEnd(sel);
-      // 無盡區只列已解鎖附近 300 層，避免層數太多畫面爆掉
-      const fTop=a.endless?Math.max(a.start,Math.min(maxSt,sel+150)):a.end;
-      const fBot=a.endless?Math.max(a.start,fTop-299):a.start;
-      const floors=[]; for(let f=fTop; f>=fBot; f--) floors.push(f);
-      const diff = sel<=maxSt-40 ? ["簡單","#57d977"] : sel<=maxSt ? ["普通","#ffd166"] : ["困難","#ff6b6b"];
-      return `<div class="dgTowerMask" id="dgTowerMask"><div class="dgTower">
-        <div class="dgTowerSign">
+      return {maxSt, areaIdx, a, sel, inArea:sel>=a.start && sel<=a.end,
+        eff:effOf(sel), boss:isBossStage(sel), areaEnd:isAreaEnd(sel),
+        diff: sel<=maxSt-40 ? ["簡單","#57d977"] : sel<=maxSt ? ["普通","#ffd166"] : ["困難","#ff6b6b"]};
+    }
+    function towerSignHtml(T){ const {a,areaIdx,maxSt,diff}=T;
+      return `<div class="dgTowerSign">
           <button class="dgTowerArrow" data-pickarea="-1" ${areaIdx<=1?"disabled":""} aria-label="上一區">‹</button>
           <div><b>${a.idx}.${esc(a.name)}</b><small>${a.endless?"無盡 1 層起・每層血+3%／傷+2.4%":a.start+"~"+a.end}</small><em style="color:${diff[1]}">${diff[0]}</em></div>
           <button class="dgTowerArrow" data-pickarea="1" ${a.endless||a.end>=maxSt&&a.idx>=AREAS.length?"disabled":""} aria-label="下一區">›</button>
           <button class="dgTowerClose" data-closestage aria-label="關閉">✕</button>
-        </div>
-        <div class="dgTowerScroll" id="dgTowerScroll"><div class="dgTowerCol">
-          ${floors.map(f=>{ const locked=f>maxSt, cur=f===st.stage, on=f===sel;
+        </div>`;
+    }
+    function towerFloorsHtml(T){ const {a,maxSt,sel}=T;
+      // 無盡區只列已解鎖附近 300 層，避免層數太多畫面爆掉
+      const fTop=a.endless?Math.max(a.start,Math.min(maxSt,sel+150)):a.end;
+      const fBot=a.endless?Math.max(a.start,fTop-299):a.start;
+      const floors=[]; for(let f=fTop; f>=fBot; f--) floors.push(f);
+      return floors.map(f=>{ const locked=f>maxSt, cur=f===st.stage, on=f===sel;
             return `<button class="dgFloor${on?" on":""}${cur?" cur":""}${locked?" locked":""}" data-pickstage="${f}" ${locked?"disabled":""}>
               <span class="dgFloorMon">${monsterSvg(a.idx+f, f)}</span>
               ${isBossStage(f)?'<i class="dgFloorBoss">BOSS</i>':""}
               ${cur?'<i class="dgFloorHere">▼ 目前</i>':""}
-              <b>${a.endless?"無盡 "+endlessLv(f):f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("")}
-        </div></div>
-        <div class="dgTowerInfo">
+              <b>${a.endless?"無盡 "+endlessLv(f):f}</b>${locked?'<small>🔒</small>':""}</button>`; }).join("");
+    }
+    function towerInfoHtml(T){ const {sel,eff,boss,areaEnd}=T;
+      return `<div class="dgTowerInfo">
           <div class="dgTowerReward"><small>基礎獎勵（每隻）・過關擊殺 0/${stageQuota(sel)}</small>
             <span>🪙 ${fmtGold(monGold(eff))}</span><span>⭐ ${fmt(monExpStage(sel))}</span><span>🎒 裝備</span></div>
           <div class="dgTowerReward boss"><small>BOSS 通關獎勵${boss?"":"（每10關）"}</small>
             <span>🪙 ${fmtGold(monGold(effOf(Math.max(sel,Math.ceil(sel/10)*10)))*(areaEnd?300:120))}</span>
             <span>⭐ ${fmt(monExpStage(Math.max(sel,Math.ceil(sel/10)*10))*(areaEnd?75:30))}</span></div>
-        </div>
-        <div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>
-        <div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>
-        <div class="dgTowerFoot">
+        </div>`;
+    }
+    function towerDiffHtml(T){ const {sel,boss}=T;
+      return `<div class="dgTowerDiff">${boss?`👑 BOSS單挑・血量 ${fmt(stageMonHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,1)))}/秒`:`👹 怪物血量 ${fmt(monHp(sel))}・傷害 ${fmt(Math.round(incomingDps(sel,statsOf(st).hp,5)))}/秒`}・建議 Lv.${stageLvReq(sel)}・過關擊殺 0/${stageQuota(sel)}</div>`;
+    }
+    function towerMonsHtml(T){ const {a,boss}=T;
+      return `<div class="dgTowerMons"><small>出現怪物</small>${boss?`<span class="boss">${monsterSvg(a.idx+3, 1)}<i>BOSS</i></span><em>只有BOSS一隻</em>`:[0,1,2].map(i=>`<span>${monsterSvg(a.idx+i, i)}</span>`).join("")}</div>`;
+    }
+    function towerFootHtml(T){ const {sel,maxSt,inArea}=T;
+      return `<div class="dgTowerFoot">
           <button class="dgTowerGo" data-gostage ${!inArea||sel===st.stage||sel>maxSt?"disabled":""}>${sel===st.stage?"目前在這一關":sel>maxSt?"🔒 還沒解鎖到 "+stageLabel(sel):"關卡移動 → "+stageLabel(sel)}</button>
           <button class="dgTowerMax" data-gomax ${st.stage>=maxSt?"disabled":""}>📍<small>最高 ${stageLabel(maxSt)}</small></button>
-        </div>
+        </div>`;
+    }
+    function stagePickHtml(){ const T=towerState();
+      return `<div class="dgTowerMask" id="dgTowerMask"><div class="dgTower">
+        ${towerSignHtml(T)}
+        <div class="dgTowerScroll" id="dgTowerScroll"><div class="dgTowerCol">${towerFloorsHtml(T)}</div></div>
+        ${towerInfoHtml(T)}
+        ${towerDiffHtml(T)}
+        ${towerMonsHtml(T)}
+        ${towerFootHtml(T)}
       </div></div>`;
+    }
+    async function goStagePick(target){ stagePick=false; pendingStageAnim=null; quotaDeferred=false; dgUi("select");
+      const dest=Math.max(1,Math.min(ownCap(),target)); // 未解鎖不能去高關
+      if(target>dest) ctx.toast(`🔒 ${stageLabel(target)}還沒解鎖，只能到 ${stageLabel(dest)}`);
+      manualStageAt=Date.now(); allowStageDrop(dest);
+      if(dest!==st.stage) showStageAnim(st.stage,dest,true); // 動畫照播，移動立刻寫入（排隊不被結算洗掉）
+      await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
+        cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
+        cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
+        "移動到 "+stageLabel(dest)+" 🗼");
+    }
+    function bindTower(){ // 只綁塔樓遮罩內的按鍵（已綁過的跳過，局部更新不重複綁）；捲動照 towerCenterNext/towerScrollTop 定位
+      const mask=el.querySelector("#dgTowerMask"); if(!mask) return;
+      if(!mask.dataset.dgBound){ mask.dataset.dgBound="1";
+        mask.addEventListener("pointerdown",e=>e.stopPropagation()); }
+      const sc=el.querySelector("#dgTowerScroll"), on=el.querySelector(".dgFloor.on")||el.querySelector(".dgFloor.cur");
+      if(sc){ if(towerCenterNext && on){ sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40); towerCenterNext=false; }
+        else if(towerScrollTop!=null) sc.scrollTop=towerScrollTop; // 保留玩家捲到的位置，不跳回選中樓層
+        else if(on) sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40);
+        towerScrollTop=sc.scrollTop; }
+      mask.querySelectorAll("[data-closestage]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>{ dgUi("tap"); closeStagePick(); }); });
+      mask.querySelectorAll("[data-pickarea]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>{
+          const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
+          pickArea=Math.min(AREAS.length+1,nx);
+          const a=pickArea>AREAS.length?areaOf(STAGE_MAX+1):areaOf(AREAS[pickArea-1][1]);
+          pickStage=a.endless?Math.max(a.start,st.maxStage||st.stage)
+            :Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; dgUi("tap");
+          if(!paintStagePick(true)) render(); }); }); // 切區只重建樓層清單，戰鬥場景/遮罩外殼不動
+      mask.querySelectorAll("[data-pickstage]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; dgUi("tap");
+          if(!paintStagePick(false)) render(); }); }); // 點樓層只換資訊區＋on 狀態，樓層 DOM/捲動不重建
+      mask.querySelectorAll("[data-gostage]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>goStagePick(pickStage||st.stage)); });
+      mask.querySelectorAll("[data-gomax]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
+        b.addEventListener("click",()=>goStagePick(ownCap())); });
+    }
+    function paintStagePick(rebuildFloors){ // 選關開啟中的局部更新：不整頁 render，捲動節點保留
+      const mask=el.querySelector("#dgTowerMask"); if(!mask) return false;
+      const sc=el.querySelector("#dgTowerScroll"), keepTop=sc?sc.scrollTop:null;
+      const T=towerState();
+      const swap=(sel,html)=>{ const n=mask.querySelector(sel); if(n) n.outerHTML=html; };
+      swap(".dgTowerSign",towerSignHtml(T)); swap(".dgTowerInfo",towerInfoHtml(T));
+      swap(".dgTowerDiff",towerDiffHtml(T)); swap(".dgTowerMons",towerMonsHtml(T));
+      swap(".dgTowerFoot",towerFootHtml(T));
+      if(rebuildFloors){ const col=mask.querySelector(".dgTowerCol"); if(col) col.innerHTML=towerFloorsHtml(T); }
+      else mask.querySelectorAll("[data-pickstage]").forEach(b=>{ const f=+b.dataset.pickstage;
+        const locked=f>T.maxSt, cur=f===st.stage, on=f===T.sel; // 背景進關後目前/解鎖照 st.stage/maxStage 原地更新
+        b.classList.toggle("on",on); b.classList.toggle("cur",cur); b.classList.toggle("locked",locked);
+        b.disabled=locked;
+        const here=b.querySelector(".dgFloorHere");
+        if(cur&&!here) b.insertAdjacentHTML("beforeend",'<i class="dgFloorHere">▼ 目前</i>');
+        else if(!cur&&here) here.remove();
+        const lock=b.querySelector("small");
+        if(locked&&!lock) b.insertAdjacentHTML("beforeend","<small>🔒</small>");
+        else if(!locked&&lock) lock.remove();
+      });
+      if(!towerCenterNext && keepTop!=null) towerScrollTop=keepTop;
+      bindTower();
+      return true;
+    }
+    function openStagePick(){ // 開啟只插入遮罩，不重建戰鬥場景（閃爍真因）
+      stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null;
+      const sg=el.querySelector("#dgStage");
+      if(tab!=="battle"||!sg){ render(); return; }
+      if(el.querySelector("#dgTowerMask")){ paintStagePick(true); return; }
+      const bar=sg.querySelector(".dgSkillBar");
+      if(bar) bar.insertAdjacentHTML("beforebegin",stagePickHtml());
+      else sg.insertAdjacentHTML("beforeend",stagePickHtml());
+      bindTower();
+    }
+    function closeStagePick(){ // 關閉只移除遮罩，不整頁重繪；再處理選關期間延後的進關/傳送/木牌/結算
+      const mask=el.querySelector("#dgTowerMask");
+      stagePick=false; towerCenterNext=false; towerScrollTop=null;
+      if(!mask){ render(); return; }
+      mask.remove(); paintHudGain();
+      if(lastReport && !reportShown){ reportShown=true; render(); return; } // 選關期間延後的離線木牌，關閉才跳
+      if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
+      else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
+      settle("tick");
     }
     function render(){
       if(!alive) return;
@@ -3746,7 +3848,7 @@ const dungeonGame = {
       }catch(e){ /* 結算失敗不打擾放置，下次再試 */ }
       if(guardRestored){ guardRestored=false; await mutateRaw(()=>{},null,{soft:true}); } // 守衛補回的經驗寫回存檔，重開不倒退
       settling=false; pendGold=0; pendExp=0; pendKills=0;
-      if(lastReport && !reportShown){ reportShown=true; render(); } else renderSoft(); // 木牌全分頁必跳，不靠戰鬥頁重繪
+      if(lastReport && !reportShown && !stagePick){ reportShown=true; render(); } else renderSoft(); // 木牌全分頁必跳；選關中延後到關閉才跳，不整頁重繪塔樓
       if(st.stage>prevStage) healFullNextStage(); // 離線結算推進到下一關也自動回滿血量（退關/同關不回）
       if(st.stage!==prevStage){
         if(st.stage>lastAnimStage) showStageAnim(prevStage,st.stage,false); }
@@ -3760,15 +3862,16 @@ const dungeonGame = {
         return cur; }); }
       catch(e){ ctx.toast("存檔失敗，再試一次 🐾"); }
       if(ns){ st=guardLvExp(norm(ns)); if(msg)ctx.toast(msg); }
-      if(opts&&opts.soft) renderSoft(); else render();
+      if(opts&&opts.soft) renderSoft();
+      else if(stagePick){ paintStagePick(false); paintHudGain(); } // 選關中背景寫入完成（結算校正/排隊操作）只局部更新塔樓，不整頁重繪閃爍
+      else render();
       return ns;
     }
     function bindCore(){ // 核心按鍵備援：bind 中途出錯時，底部七頁/查看關卡/頭像/技能/領獎至少能按
       el.querySelectorAll("[data-tab]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
         b.addEventListener("click",()=>{ tab=b.dataset.tab; stagePick=false; render(); }); });
       const os=el.querySelector("[data-openstage]");
-      if(os&&!os.dataset.dgBound){ os.dataset.dgBound="1"; os.addEventListener("click",()=>{
-        stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; render(); }); }
+      if(os&&!os.dataset.dgBound){ os.dataset.dgBound="1"; os.addEventListener("click",()=>openStagePick()); }
       const po=el.querySelector("[data-profile-open]");
       if(po&&!po.dataset.dgBound){ po.dataset.dgBound="1"; po.addEventListener("click",e=>{
         e.stopPropagation(); if(profileOpen)return; profileOpen=true; profileView="info"; render(); }); }
@@ -3778,17 +3881,17 @@ const dungeonGame = {
       if(cr&&!cr.dataset.dgBound){ cr.dataset.dgBound="1"; cr.addEventListener("click",()=>{
         lastReport=null; reportShown=false; saveReport(); render(); }); }
       el.querySelectorAll("[data-closestage]").forEach(b=>{ if(b.dataset.dgBound)return; b.dataset.dgBound="1";
-        b.addEventListener("click",()=>{ stagePick=false; render(); }); });
+        b.addEventListener("click",()=>closeStagePick()); });
     }
     // 事件委派備援（只綁一次在 el 上，整頁重繪換節點也不失效）：核心按鈕若沒被 bind 綁到，這裡接手
     el.addEventListener("click",e=>{
       const b=e.target.closest&&e.target.closest("[data-tab],[data-openstage],[data-profile-open],[data-close-report],[data-closestage]");
       if(!b||b.dataset.dgBound||!alive) return;
       if(b.dataset.tab){ tab=b.dataset.tab; stagePick=false; render(); }
-      else if(b.hasAttribute("data-openstage")){ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; render(); }
+      else if(b.hasAttribute("data-openstage")){ openStagePick(); }
       else if(b.hasAttribute("data-profile-open")){ if(!profileOpen){ profileOpen=true; profileView="info"; render(); } }
       else if(b.hasAttribute("data-close-report")){ lastReport=null; reportShown=false; saveReport(); render(); }
-      else if(b.hasAttribute("data-closestage")){ stagePick=false; render(); }
+      else if(b.hasAttribute("data-closestage")){ closeStagePick(); }
     });
     function bind(){
       const closeReport=el.querySelector("[data-close-report]");
@@ -3857,40 +3960,10 @@ const dungeonGame = {
         await mutate(cur=>{ if(cur.equip.weapon) cur.weaponSkin={theme:"original"}; },"已恢復裝備武器原本外觀 ↩️");
         dgUi("select"); }));
       el.querySelectorAll("[data-dexfilter]").forEach(b=>b.addEventListener("click",()=>{ dexFilter=b.dataset.dexfilter; dgUi("tap"); render(); }));
-      const towerMask=el.querySelector("#dgTowerMask");
-      if(towerMask){ towerMask.addEventListener("pointerdown",e=>e.stopPropagation());
-        const sc=el.querySelector("#dgTowerScroll"), on=el.querySelector(".dgFloor.on")||el.querySelector(".dgFloor.cur");
-        if(sc){ if(towerCenterNext && on){ sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40); towerCenterNext=false; }
-          else if(towerScrollTop!=null) sc.scrollTop=towerScrollTop; // 保留玩家捲到的位置，不跳回選中樓層
-          else if(on) sc.scrollTop=Math.max(0,on.offsetTop-sc.clientHeight/2+40);
-          towerScrollTop=sc.scrollTop; } }
+      bindTower(); // 塔樓按鍵/捲動統一在 bindTower，局部更新與整頁 render 共用（不重複綁）
       const openStage=el.querySelector("[data-openstage]");
       if(openStage)openStage.addEventListener("pointerdown",e=>e.stopPropagation());
-      if(openStage){openStage.dataset.dgBound="1";openStage.addEventListener("click",()=>{ stagePick=true; pickArea=areaOf(st.stage).idx; pickStage=st.stage; towerCenterNext=true; towerScrollTop=null; dgUi("tap"); render(); });}
-      el.querySelectorAll("[data-closestage]").forEach(b=>b.addEventListener("click",()=>{ stagePick=false; dgUi("tap"); render();
-        // 關閉選關才處理選關期間延後的進關/傳送/結算，戰鬥恢復
-        if(quotaDeferred){ quotaDeferred=false; quotaDone(); }
-        else if(pendingStageAnim){ const pa=pendingStageAnim; pendingStageAnim=null; showStageAnim(pa.from,pa.to,pa.manual); }
-        settle("tick"); }));
-      el.querySelectorAll("[data-pickarea]").forEach(b=>b.addEventListener("click",()=>{
-        const cur=pickArea||areaOf(st.stage).idx, nx=Math.max(1,cur+(+b.dataset.pickarea));
-        pickArea=Math.min(AREAS.length+1,nx);
-        const a=pickArea>AREAS.length?areaOf(STAGE_MAX+1):areaOf(AREAS[pickArea-1][1]);
-        pickStage=a.endless?Math.max(a.start,st.maxStage||st.stage)
-          :Math.max(a.start,Math.min(a.end,st.maxStage||st.stage)); towerCenterNext=true; dgUi("tap"); render(); }));
-      el.querySelectorAll("[data-pickstage]").forEach(b=>b.addEventListener("click",()=>{ pickStage=+b.dataset.pickstage; dgUi("tap"); render(); }));
-      const goStage=async target=>{ stagePick=false; pendingStageAnim=null; quotaDeferred=false; dgUi("select");
-        const dest=Math.max(1,Math.min(ownCap(),target)); // 未解鎖不能去高關
-        if(target>dest) ctx.toast(`🔒 ${stageLabel(target)}還沒解鎖，只能到 ${stageLabel(dest)}`);
-        manualStageAt=Date.now(); allowStageDrop(dest);
-        if(dest!==st.stage) showStageAnim(st.stage,dest,true); // 動畫照播，移動立刻寫入（排隊不被結算洗掉）
-        await mutate(cur=>{ const mx=cur.maxStage||cur.stage;
-          cur.stage=Math.max(1,Math.min(mx,target)); cur.stageKills=0;
-          cur.zone=effOf(cur.stage); cur.area=areaOf(cur.stage).idx; },
-          "移動到 "+stageLabel(dest)+" 🗼");
-        };
-      el.querySelectorAll("[data-gostage]").forEach(b=>b.addEventListener("click",()=>goStage(pickStage||st.stage)));
-      el.querySelectorAll("[data-gomax]").forEach(b=>b.addEventListener("click",()=>goStage(ownCap())));
+      if(openStage){openStage.dataset.dgBound="1";openStage.addEventListener("click",()=>{ dgUi("tap"); openStagePick(); });}
       el.querySelectorAll("[data-slotfilter]").forEach(b=>b.addEventListener("click",()=>{
         equipFilter=b.dataset.slotfilter; dgUi("tap"); render();
         const h=el.querySelector(".dgFilterRow"); if(h) h.scrollIntoView({block:"nearest"}); }));

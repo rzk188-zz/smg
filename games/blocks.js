@@ -1,7 +1,7 @@
 // 遊戲：喵喵方塊（把方塊拖進格子，排滿一行或一列就消掉）
 // 8×8 的格子，下面每次給 3 個貓貓方塊，拖到格子上放好；排滿一整行或一整列就會「喵～」爆掉。
 // 方塊不能旋轉。連續消除有 Combo，一次消越多分數越高。3 個都放不下就結束。
-// 沒玩完離開會幫你存著（存在這支手機）。
+// 沒玩完離開會幫你存著（這支手機＋帳號同步 "blocks_board"，個人跟帳號走；best 由小窩共用狀態處理）。
 (function(){
 const N = 8;
 const O = "#5a3b2e";
@@ -73,7 +73,17 @@ function play(opts){
     let g = null; try{ g = JSON.parse(localStorage.getItem(KEY) || "null"); }catch(e){}
     if(!g || !g.board || g.board.length !== N*N || opts.fresh) g = { board: Array(N*N).fill(-1), tray: null, score: 0, combo: 0, miss: 0, lines: 0 };
     if(!g.tray || !g.tray.length) g.tray = newTray(g.board);
-    const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(g)); }catch(e){} };
+    // 帳號同步：本機先行不擋玩；棋盤變更時 debounce 存帳號，本機沒進度才套用帳號棋盤，結束/重來清帳號存檔
+    const hadProgress = !!(g.score > 0 || g.board.some(v => v >= 0));
+    let accT = 0, accPend = null, touched = false;
+    const accSend = st => { if(!opts.accountSave) return;
+      try{ const pr = opts.accountSave("blocks_board", st); if(pr && pr.catch) pr.catch(() => {}); }catch(e){} };
+    const accFlush = () => { clearTimeout(accT); accT = 0; if(accPend){ const st = accPend; accPend = null; accSend(st); } };
+    const accQueue = () => { if(!opts.accountSave) return; accPend = JSON.parse(JSON.stringify(g));
+      clearTimeout(accT); accT = setTimeout(accFlush, 800); };
+    const accClear = () => { clearTimeout(accT); accT = 0; accPend = null; accSend(null); };
+    const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(g)); }catch(e){}
+      if(g.score > 0 || g.board.some(v => v >= 0)) accQueue(); };   // 全新空棋盤不存帳號，避免蓋掉帳號上的進度
     const ov = document.createElement("div"); ov.className = "bbGame";
     ov.innerHTML = `<div class="bbHud"><button class="bbQuit" id="bbX">◀ 離開</button><div class="bbBest">${Pix.icon("crown")}<span id="bbBest">${opts.best||0}</span></div><button class="bbQuit" id="bbRe">↻ 重來</button></div>
       <div class="bbScore" id="bbSc">${g.score}</div><div class="bbCombo" id="bbCombo"></div>
@@ -138,7 +148,7 @@ function play(opts){
       d.fl.remove(); place(d);
     }
     // ---------- placing + blasting ----------
-    function place(d){
+    function place(d){ touched = true;
       d.cells.forEach(([cx, cy]) => g.board[(d.y+cy)*N + d.x+cx] = d.p.c);
       g.tray[d.k] = null; g.score += d.cells.length; snd("place");
       if(navigator.vibrate) try{ navigator.vibrate(12); }catch(e){}
@@ -172,7 +182,7 @@ function play(opts){
       if(done) return; done = true; snd("miss");
       cellsEl.forEach((el, i) => { if(g.board[i] >= 0){ el.style.animationDelay = (Math.floor(i/N)*0.05) + "s"; el.classList.add("grey"); } });
       const score = g.score, lines = g.lines, best = Math.max(opts.best||0, score), rec = score > (opts.best||0) && score > 0, coins = Math.min(60, lines);
-      try{ localStorage.removeItem(KEY); }catch(e){}
+      try{ localStorage.removeItem(KEY); }catch(e){} accClear();
       setTimeout(() => {
         const E = $("#bbEnd"); E.classList.remove("hidden");
         E.innerHTML = `<div class="bbCard"><div class="bbCats">${[0,1,6,2].map(c=>`<img src="${cellUrl(c, "happy")}">`).join("")}</div><h3>${rec ? "🎉 新紀錄！" : "放不下了～"}</h3>
@@ -183,13 +193,28 @@ function play(opts){
         $("#bbAgain").addEventListener("click", () => close("again"));
       }, 900);
     }
-    function close(r){ if(ov.__closed) return; ov.__closed = true; window.removeEventListener("resize", size); if(drag){ drag.fl.remove(); drag = null; } ov.remove(); resolve(r); }
+    function close(r){ if(ov.__closed) return; ov.__closed = true; accFlush(); window.removeEventListener("resize", size); if(drag){ drag.fl.remove(); drag = null; } ov.remove(); resolve(r); }
     ov.__close = () => { if(!done) save(); close("back"); };
     $("#bbX").addEventListener("click", () => { snd("tap"); if(!done) save(); close("back"); });
-    $("#bbRe").addEventListener("click", () => { if(done) return; const t = Date.now(); if(t - reArm < 2500){ snd("tap"); try{ localStorage.removeItem(KEY); }catch(e){} close("again"); return; } reArm = t; const b = $("#bbRe"); b.textContent = "再按一次重來"; setTimeout(() => { if(b.isConnected) b.textContent = "↻ 重來"; }, 2500); });
+    $("#bbRe").addEventListener("click", () => { if(done) return; const t = Date.now(); if(t - reArm < 2500){ snd("tap"); try{ localStorage.removeItem(KEY); }catch(e){} accClear(); close("again"); return; } reArm = t; const b = $("#bbRe"); b.textContent = "再按一次重來"; setTimeout(() => { if(b.isConnected) b.textContent = "↻ 重來"; }, 2500); });
     window.addEventListener("resize", size);
     size(); drawBoard();
     if(!g.tray.some(p => p && canPlaceAnywhere(g.board, SHAPES[p.s][0]))) setTimeout(over, 400);
+    // 本機沒進度、還沒下第一步時，帳號棋盤到了就接上（不擋玩）
+    const accP = opts.accBoard || (opts.accountLoad ? Promise.resolve().then(() => opts.accountLoad("blocks_board")) : null);
+    if(accP && !hadProgress) Promise.resolve(accP).then(acc => {
+      if(done || touched || ov.__closed || !acc || !Array.isArray(acc.board) || acc.board.length !== N * N) return;
+      const board = acc.board.map(v => (v | 0) >= -1 && (v | 0) < FURS.length ? v | 0 : -1);
+      if(!(acc.score > 0 || board.some(v => v >= 0))) return;
+      const tray = Array.isArray(acc.tray) ? acc.tray.slice(0, 3).map(pp => pp && SHAPES[pp.s] && (pp.c | 0) >= 0 && (pp.c | 0) < FURS.length ? { s: pp.s | 0, c: pp.c | 0 } : null) : [];
+      while(tray.length < 3) tray.push(null);
+      g = { board, tray: tray.some(Boolean) ? tray : newTray(board), score: Math.max(0, acc.score | 0),
+        combo: Math.max(0, acc.combo | 0), miss: Math.max(0, acc.miss | 0), lines: Math.max(0, acc.lines | 0) };
+      try{ localStorage.setItem(KEY, JSON.stringify(g)); }catch(e){}
+      $("#bbSc").textContent = g.score; if(g.score > (opts.best || 0)) $("#bbBest").textContent = g.score;
+      drawBoard(); drawTray();
+      if(!g.tray.some(pp => pp && canPlaceAnywhere(g.board, SHAPES[pp.s][0]))) setTimeout(over, 400);
+    }).catch(() => {});
     if(window.__mock) window.__bb = { g: () => g, place: (k, x, y) => { const p = g.tray[k]; if(!p || blasting) return false; const cells = SHAPES[p.s][0]; if(!fits(g.board, cells, x, y)) return false; place({ k, p, cells, x, y }); return true; }, busy: () => blasting, fits: (k, x, y) => g.tray[k] && fits(g.board, SHAPES[g.tray[k].s][0], x, y), set: (b, tray) => { g.board = b; if(tray) g.tray = tray; drawBoard(); drawTray(); }, over };
   });
 }
@@ -207,6 +232,18 @@ App.registerGame({
     const { esc, SFX } = ctx;
     let s = null;
     const me = () => ctx.me.uid;
+    const accBoard = ctx.accountLoad ? Promise.resolve().then(() => ctx.accountLoad("blocks_board")).catch(() => null) : null;
+    if(accBoard) accBoard.then(acc => {
+      if(!acc || !Array.isArray(acc.board) || acc.board.length !== N * N) return;
+      if(!(acc.score > 0 || acc.board.some(v => v >= 0))) return;
+      let saved = null; try{ saved = JSON.parse(localStorage.getItem("mw_blast") || "null"); }catch(e){}
+      if(saved && (saved.score > 0 || (Array.isArray(saved.board) && saved.board.some(v => v >= 0)))) return;   // 本機有進度就用本機
+      if(document.querySelector(".bbGame")) return;   // 已進遊戲，play() 裡會套用
+      if(!acc.board.every(v => (v | 0) >= -1 && (v | 0) < FURS.length)) return;
+      if(acc.tray != null && !(Array.isArray(acc.tray) && acc.tray.every(pp => !pp || (SHAPES[pp.s] && (pp.c | 0) >= 0 && (pp.c | 0) < FURS.length)))) return;
+      try{ localStorage.setItem("mw_blast", JSON.stringify(acc)); }catch(e){}
+      if(el.querySelector("#tsGo")) lobby();
+    }).catch(() => {});
     function lobby(){
       const p = ctx.partner(), best = (s && s.best) || {}, ln = (s && s.lines) || {};
       let saved = null; try{ saved = JSON.parse(localStorage.getItem("mw_blast") || "null"); }catch(e){}
@@ -223,9 +260,11 @@ App.registerGame({
     async function go(){
       if(document.querySelector(".bbGame")) return;
       SFX.tap();
-      let again = true;
+      let again = true, first = true;
       while(again){
-        const opts = { sfx: SFX, best: (s && s.best && s.best[me()]) || 0, hasPet: true };
+        const opts = { sfx: SFX, best: (s && s.best && s.best[me()]) || 0, hasPet: true,
+          accountSave: ctx.accountSave, accountLoad: ctx.accountLoad, accBoard: first ? accBoard : null };
+        first = false;
         ctx.getState("pet").then(pet=>{ opts.hasPet = !!(pet && pet.state); }).catch(()=>{});
         const r = await play(Object.assign(opts, { onEnd: async r => {
           await ctx.update("blast", st=>{ st = st || {}; st.best = st.best||{}; st.lines = st.lines||{}; st.plays = st.plays||{};

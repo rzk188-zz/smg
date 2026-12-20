@@ -103,8 +103,21 @@ App.registerGame({
     const meObj = () => ({ cat: ctx.me.cat, name: ctx.me.name });
     stampDefs();
     const SK = () => "bg_stamp_" + me();
+    const hadStamp = (() => { try{ return localStorage.getItem(SK()) != null; }catch(e){ return false; } })();
     let myStamp = (() => { try{ const v = localStorage.getItem(SK()); return STAMP[v] ? v : "A"; }catch(e){ return "A"; } })();
-    const setStamp = v => { myStamp = v; try{ localStorage.setItem(SK(), v); }catch(e){} };
+    // 帳號同步：印章是個人的，跟帳號走（"bingo_stamp"）；本機先行，換印章時 debounce 存帳號
+    let stampTouched = false, accT = 0, accPend = null;
+    const accFlush = () => { clearTimeout(accT); accT = 0; if(accPend && ctx.accountSave){ const st = accPend; accPend = null;
+      try{ const pr = ctx.accountSave("bingo_stamp", st); if(pr && pr.catch) pr.catch(() => {}); }catch(e){} } };
+    const setStamp = v => { myStamp = v; stampTouched = true; try{ localStorage.setItem(SK(), v); }catch(e){}
+      if(ctx.accountSave){ accPend = { stamp: v }; clearTimeout(accT); accT = setTimeout(accFlush, 800); } };
+    if(ctx.accountLoad) Promise.resolve().then(() => ctx.accountLoad("bingo_stamp")).then(acc => {
+      const v = typeof acc === "string" ? acc : acc && acc.stamp;
+      if(!alive || stampTouched) return;
+      if(STAMP[v] && !hadStamp){ myStamp = v; try{ localStorage.setItem(SK(), v); }catch(e){} if(!mode) lobby(); }
+      else if(!acc && hadStamp && ctx.accountSave){   // 本機選過、帳號還沒有：補存上去，換裝置才接得到
+        try{ const pr = ctx.accountSave("bingo_stamp", { stamp: myStamp }); if(pr && pr.catch) pr.catch(() => {}); }catch(e){} }
+    }).catch(() => {});
     const stampOf = g => (g && g.stamps && g.stamps[me()]) || myStamp;
     const stampPrev = (id, n) => `<span class="bgCell mark st-${id} bgPrevCell"><i class="bgSt">${stampSvg(id, 2)}</i><span>${n || 7}</span></span>`;
     function stampPicker(after){
@@ -372,7 +385,7 @@ App.registerGame({
       if(mode === "vs" || mode === "watch"){ const g = s.g; if(g && prev && g.id !== prev.id) resetLocal(); render(); }
       else if(!mode){ const g = s.g; if(g && g.phase !== "end" && pt() && g.players.includes(me()) && (!prev || prev.id !== g.id)){ mode = "vs"; resetLocal(); } render(); } });
     if(FA && ctx.onMembers) this._m = ctx.onMembers(() => render());
-    this._stop = () => { alive = false; if(this._m) this._m(); clearTimeout(cpuTimer); document.querySelectorAll(".bgEnd,.bgPick2").forEach(x => x.remove()); };
+    this._stop = () => { alive = false; accFlush(); if(this._m) this._m(); clearTimeout(cpuTimer); document.querySelectorAll(".bgEnd,.bgPick2").forEach(x => x.remove()); };
   },
   unmount(){ if(this._u) this._u(); if(this._stop) this._stop(); },
 });

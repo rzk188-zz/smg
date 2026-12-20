@@ -2,7 +2,7 @@
 // 在「喵喵脆皮超市」的籃子裡挑捏捏 → 放進購物籃 → 結帳（嗶）→ 放到桌上按壓：
 // 外殼一塊一塊（PL）越壓越裂，裂到底就碎掉飛出去，裡面的內餡（FILL）擠出來、流下來、冒泡泡…
 // 圖全部是 24x24 的像素格（ART 裡用畫筆畫），聲音全部 WebAudio 合成。
-// 只把購物籃存在這支手機（localStorage mw_crispy），不上傳。
+// 購物籃存這支手機（localStorage mw_crispy），並同步到帳號（ctx.accountSave "crispy"，個人跟帳號走）。
 (function(){
 let G = 24; const OL = "#5a3b2e";   // G＝這個捏捏的格子大小：一般 24x24，特別大的（big）36x36，桌上放大 1.5 倍
 // ---------- 內餡 ----------
@@ -425,7 +425,24 @@ App.registerGame({
     const st0 = LS.get();
     let cart = Array.isArray(st0.cart) ? st0.cart.filter(id => ITM[id]).slice(0, CART_MAX) : [];
     let aisle = Math.max(0, Math.min(AISLE.length - 1, st0.aisle | 0));
-    const saveCart = () => LS.set({ cart, aisle });
+    // 帳號同步：本機先行不擋玩；購物籃變更時 debounce 存帳號，載入時本機購物籃是空的才套用帳號的
+    let accT = 0, accPend = null, cartTouched = false;
+    const accFlush = () => { clearTimeout(accT); accT = 0; if(accPend && ctx.accountSave){ const st = accPend; accPend = null;
+      try{ const pr = ctx.accountSave("crispy", st); if(pr && pr.catch) pr.catch(() => {}); }catch(e){} } };
+    const accQueue = () => { if(!ctx.accountSave) return; accPend = Object.assign(LS.get(), { cart: cart.slice(), aisle });
+      clearTimeout(accT); accT = setTimeout(accFlush, 800); };
+    const saveCart = () => { cartTouched = true; LS.set({ cart, aisle }); accQueue(); };
+    if(ctx.accountLoad){ const hadLocal = (() => { try{ return localStorage.getItem("mw_crispy") != null; }catch(e){ return false; } })();
+      Promise.resolve().then(() => ctx.accountLoad("crispy")).then(acc => {
+        if(!alive || cartTouched || cart.length || !acc || !Array.isArray(acc.cart)) return;
+        const c = acc.cart.filter(id => ITM[id]).slice(0, CART_MAX); if(!c.length) return;
+        cart = c;
+        if(!hadLocal){ aisle = Math.max(0, Math.min(AISLE.length - 1, acc.aisle | 0));
+          LS.set({ cart, aisle, view: acc.view === "table" ? "table" : "market" });
+          if(acc.view === "table") showTable(); else showMarket(); return; }
+        LS.set({ cart, aisle });
+        if(view === "table") trayPaint(); else barPaint();
+      }).catch(() => {}); }
     const vib = ms => { try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} };
     const imgTag = (id, cls) => `<img class="${cls || ""}${ITM[id] && ITM[id].photo ? " crPhoto" : ""}${ITM[id] && ITM[id].a === "sushi" ? " crSushi" : ""}${id === "snowman" ? " crSnow" : ""}" src="${itemImg(id)}" alt="">`;
 
@@ -1015,7 +1032,7 @@ App.registerGame({
 
     if(view === "table") showTable(); else showMarket();
     STOP = () => { alive = false; ov.remove(); el.removeAttribute("data-notap"); el.classList.remove("crRoot"); cancelAnimationFrame(raf); window.removeEventListener("resize", fitT); setTimeout(() => { try{ ac && ac.close(); }catch(e){} }, 300);
-      if(item && !item.broken){ cart.unshift(item.id); saveCart(); } };
+      if(item && !item.broken){ cart.unshift(item.id); saveCart(); } accFlush(); };
     if(window.__mock) window.__crDbg = { get touches(){ return touches.size; }, get cs(){ return cs; }, place, hit: (x, y, a) => hit(x, y, a), get item(){ return item; }, get parts(){ return parts; }, cart: () => cart, showTable, showMarket };
   },
   unmount(){ if(STOP) STOP(); STOP = null; },

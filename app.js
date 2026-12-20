@@ -434,12 +434,437 @@ const App = (function(){
   function burst(){ for(let i=0;i<10;i++) setTimeout(()=>{ const d=document.createElement("div"); d.className="float"; d.innerHTML=icon(i%3===0?"fish":i%3===1?"heart":"star"); d.style.left=(8+Math.random()*80)+"vw"; d.style.top=(60+Math.random()*20)+"vh"; document.body.appendChild(d); setTimeout(()=>d.remove(),2300); }, i*80); }
   function floatSvg(svg, left){ const d=document.createElement("div"); d.className="float"; d.innerHTML=svg; d.style.left=(left??(20+Math.random()*60))+"vw"; d.style.top="70vh"; document.body.appendChild(d); setTimeout(()=>d.remove(),2300); }
 
+  // ---------- 帳號存檔層（update_215 psave_*）：個人紀錄跟綁定帳號走 ----------
+  // 共用紀錄留小窩（聊天、pet/store/notes/stars/pool/littlecity 等不動）；
+  // 個人整份 key（dg/nobump/typing 單人/wheel）與共用列裡自己的 uid 切片
+  // （各小遊戲 best/wins/col 等）透明鏡像到帳號存檔，刪小窩後進新小窩自動帶回。
+  // SQL 還沒跑（psave_* 不存在）時全部靜默退回現行小窩存檔，不擋玩、不跳錯。
+  /*PSAVE-PURE-START*/
+  const psClone = o => o == null ? o : JSON.parse(JSON.stringify(o));
+  const psEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const psObj = v => v && typeof v === "object" && !Array.isArray(v);
+  // 深淵強弱：(maxStage, lv, kills) 字典序；合併時三項取 max，最高關卡不可倒退
+  const psDgMetric = s => [Math.max(0, +((s && (s.maxStage || s.stage)) || 0)), Math.max(0, +((s && s.lv) || 0)), Math.max(0, +((s && s.kills) || 0))];
+  function psMergeDungeon(a, b){
+    if(!psObj(a)) return psClone(b); if(!psObj(b)) return psClone(a);
+    const ma = psDgMetric(a), mb = psDgMetric(b);
+    let base = a; for(let i = 0; i < 3; i++){ if(mb[i] !== ma[i]){ base = mb[i] > ma[i] ? b : a; break; } }
+    const out = psClone(base);
+    out.maxStage = Math.max(ma[0], mb[0]); out.lv = Math.max(ma[1], mb[1]); out.kills = Math.max(ma[2], mb[2]);
+    return out;
+  }
+  // 通用合併：數字取 max、物件逐鍵合併、陣列 union、布林 OR、字串留 base 非空者
+  function psMergeVal(a, b){
+    if(a === undefined) return psClone(b); if(b === undefined) return psClone(a);
+    if(typeof a === "number" && typeof b === "number") return Math.max(a, b);
+    if(Array.isArray(a) && Array.isArray(b)){
+      const out = [], seen = new Set();
+      for(const x of a.concat(b)){ const k = JSON.stringify(x); if(!seen.has(k)){ seen.add(k); out.push(psClone(x)); } }
+      return out;
+    }
+    if(psObj(a) && psObj(b)){
+      const out = {}; for(const k of Object.keys(a)) out[k] = psClone(a[k]);
+      for(const k of Object.keys(b)) out[k] = k in out ? psMergeVal(out[k], b[k]) : psClone(b[k]);
+      return out;
+    }
+    if(typeof a === "boolean" && typeof b === "boolean") return a || b;
+    if(typeof a === "string" && typeof b === "string") return a || b;
+    return psClone(a);
+  }
+  const psMinPos = (a, b) => { const x = +a || 0, y = +b || 0; return x > 0 && y > 0 ? Math.min(x, y) : Math.max(x, y); };
+  // 切片欄位合併（base＝小窩現值、other＝帳號值；結果只會變強、不倒退）
+  function psMergeSliceFields(key, base, other){
+    base = psObj(base) ? base : {}; other = psObj(other) ? other : {};
+    const out = {};
+    for(const f of new Set(Object.keys(base).concat(Object.keys(other)))){
+      const a = base[f], b = other[f];
+      if(a === undefined){ out[f] = psClone(b); continue; }
+      if(b === undefined){ out[f] = psClone(a); continue; }
+      if(key === "memory" && f === "best"){ out[f] = psMinPos(a, b); continue; }   // 翻牌步數越小越好，不能取 max
+      if((key === "claw" || key === "claw3d") && f === "tries" && psObj(a) && psObj(b)){
+        // 每日次數以較新日期為準，舊日期的次數不能復活；同日取較多（已用掉的算數）
+        out[f] = String(a.day || "") === String(b.day || "") ? { day: a.day, n: Math.max(+a.n || 0, +b.n || 0) }
+          : psClone(String(a.day || "") > String(b.day || "") ? a : b); continue;
+      }
+      if((key === "claw" || key === "claw3d") && f === "day" && psObj(a) && psObj(b)){
+        out[f] = String(a.d || "") === String(b.d || "") ? { d: a.d, t: psMergeVal(a.t || [], b.t || []) }
+          : psClone(String(a.d || "") > String(b.d || "") ? a : b); continue;
+      }
+      if((key === "claw" || key === "claw3d") && (f === "first" || f === "shiny") && psObj(a) && psObj(b)){
+        const o = {}; for(const k of new Set(Object.keys(a).concat(Object.keys(b)))) o[k] = (k in a && k in b) ? psMinPos(a[k], b[k]) : psClone(k in a ? a[k] : b[k]);
+        out[f] = o; continue;   // 首次拿到／升級時間留最早的
+      }
+      if(key === "runner" && f === "daily" && psObj(a) && psObj(b)){
+        const o = {}; for(const d of new Set(Object.keys(a).concat(Object.keys(b)))) o[d] = Math.max(+a[d] || 0, +b[d] || 0);
+        const ds = Object.keys(o).sort(); while(ds.length > 40) delete o[ds.shift()];
+        out[f] = o; continue;
+      }
+      if(key === "catlife" && f === "lives" && Array.isArray(a) && Array.isArray(b)){
+        out[f] = psMergeVal(a, b).sort((x, y) => (+(x && x.at) || 0) - (+(y && y.at) || 0)).slice(-5); continue;
+      }
+      out[f] = psMergeVal(a, b);
+    }
+    if(key === "catlife" && (out.best !== undefined || out.score !== undefined)){
+      // best（月數）與 score/bt 是同一局的成績，要整組跟較強那邊走，不能拼湊
+      const ab = +base.best || 0, bb = +other.best || 0, as = +base.score || 0, bs = +other.score || 0;
+      const src = (bb > ab || (bb === ab && bs > as)) ? other : base;
+      if(src.score !== undefined) out.score = psClone(src.score);
+      if(src.bt !== undefined) out.bt = psClone(src.bt);
+    }
+    return out;
+  }
+  // 從共用列抽自己那份：top-level 物件欄位含 uid 子鍵的才抽（對戰局 g/deck/sc 等不含 uid 子鍵，不搬）
+  function psExtractSlice(state, uid, key){
+    const fields = {};
+    if(psObj(state) && uid){
+      for(const f of Object.keys(state)){
+        const v = state[f];
+        if(psObj(v) && uid in v && v[uid] !== undefined && v[uid] !== null) fields[f] = psClone(v[uid]);
+      }
+      if(key === "runner" && psObj(state.daily)){   // runner 是 daily:{日期:{uid:公尺}}，抽成 {日期:公尺}
+        const d = {}; for(const day of Object.keys(state.daily)){ const row = state.daily[day]; if(psObj(row) && row[uid] != null) d[day] = psClone(row[uid]); }
+        if(Object.keys(d).length) fields.daily = d;
+      }
+    }
+    return { uid, fields };
+  }
+  // 把切片合併回共用列：只寫自己 uid 子鍵，別人的子鍵與共用欄位原樣保留
+  function psApplySlice(state, uid, key, fields){
+    const out = psObj(state) ? psClone(state) : {};
+    if(!uid || !psObj(fields)) return out;
+    for(const f of Object.keys(fields)){
+      if(fields[f] === undefined) continue;
+      if(key === "runner" && f === "daily" && psObj(fields.daily)){
+        out.daily = psObj(out.daily) ? out.daily : {};
+        for(const day of Object.keys(fields.daily)){
+          out.daily[day] = psObj(out.daily[day]) ? out.daily[day] : {};
+          out.daily[day][uid] = Math.max(+out.daily[day][uid] || 0, +fields.daily[day] || 0);
+        }
+        continue;
+      }
+      out[f] = psObj(out[f]) ? out[f] : {};
+      out[f][uid] = psClone(fields[f]);
+    }
+    return out;
+  }
+  /*PSAVE-PURE-END*/
+  const PS_SLICE_KEYS = ["bingo", "blast", "catlife", "chalk", "claw", "claw3d", "elevator", "fishing", "fruit", "match3", "memory", "runaway", "runner", "catstack", "whack"];
+  const PS_WHOLE_IDS = ["dungeon", "nobump", "typing_solo", "wheel"];
+  const PS_KNOWN_IDS = PS_WHOLE_IDS.concat(PS_SLICE_KEYS.map(k => "slice:" + k));
+  const PS = { off:false, coolUntil:0, cache:{}, pending:{}, timers:{}, flushing:{}, fetching:{}, bound:null,
+    adoptP:null, adoptedFor:"", baseVer:{}, nestWriting:{}, nestQueued:{}, ensured:{} };
+  const psMyWholeKey = id => !me.uid ? null
+    : id === "dungeon" ? "dg:" + String(me.uid).replace(/-/g, "").slice(0, 16)
+    : id === "nobump" ? "nobump:" + String(me.uid).slice(0, 8)
+    : id === "typing_solo" ? "typing:" + String(me.uid).slice(0, 8)
+    : id === "wheel" ? "wheel:" + String(me.uid).slice(0, 8) : null;
+  // 只認自己那份 key：觀戰別人的對局列、讀別人的 dg 列都不鏡像不還原
+  function psKind(game){
+    if(!me.uid || typeof game !== "string") return null;
+    for(const id of PS_WHOLE_IDS) if(game === psMyWholeKey(id)) return { type:"whole", id };
+    const base = game.split(":")[0];
+    if(PS_SLICE_KEYS.includes(base) && (game === base || game === base + ":fam" ||
+      (base === "bingo" && game.startsWith("bingo:") && game.slice(6).split("-").includes(String(me.uid).slice(0, 8)))))
+      return { type:"slice", id:"slice:" + base, base };
+    return null;
+  }
+  function psNoteErr(e){
+    const m = String((e && e.message) || e || "");
+    if(/psave_|PGRST202|schema cache|could not find the function|function .* does not exist/i.test(m)) PS.off = true;   // update_215 還沒跑：本工作階段不再問，退回小窩存檔
+    else PS.coolUntil = Date.now() + 20000;   // 網路抖動：冷卻 20 秒不連打，之後自動再試
+  }
+  const psNormRow = r => {
+    if(Array.isArray(r)) r = r[0];
+    if(!r || typeof r !== "object") return null;
+    if("bound" in r) PS.bound = !!r.bound;
+    if(r.state === undefined && r.version === undefined) return null;
+    return { version: +r.version || 0, state: r.state === undefined ? null : r.state };
+  };
+  async function psFetch(game, fresh, force){
+    if(!fresh && game in PS.cache) return PS.cache[game];
+    if(PS.off || !B || (!force && Date.now() < PS.coolUntil)) return undefined;   // undefined＝不知道（退回小窩），null＝帳號確定沒有
+    if(PS.fetching[game]) return PS.fetching[game];
+    PS.fetching[game] = (async () => {
+      try{
+        const r = B.psaveGet ? await B.psaveGet(game) : await B.rpc("psave_get", { p_game: game });
+        const row = psNormRow(r); PS.cache[game] = row; return row;
+      }catch(e){ psNoteErr(e); return undefined; }
+      finally{ delete PS.fetching[game]; }
+    })();
+    return PS.fetching[game];
+  }
+  const psEnsure = game => PS.pending[game]
+    ? Promise.resolve({ version: (PS.cache[game] && PS.cache[game].version) || 0, state: PS.pending[game].state })
+    : psFetch(game, false, false);
+  async function psAll(force){
+    if(PS.off || !B || (!force && Date.now() < PS.coolUntil)) return undefined;
+    try{
+      const rows = B.psaveAll ? await B.psaveAll() : await B.rpc("psave_all", {});
+      if(!Array.isArray(rows)) return undefined;
+      const seen = new Set();
+      for(const r of rows){ if(r && r.game){ seen.add(r.game); const row = psNormRow(r); if(row) PS.cache[r.game] = row; } }
+      for(const id of PS_KNOWN_IDS) if(!seen.has(id) && !PS.pending[id]) PS.cache[id] = null;   // 沒回來的就是帳號還沒有，之後不用逐款再問
+      return rows;
+    }catch(e){ psNoteErr(e); return undefined; }
+  }
+  function psQueueMirror(game, state, delay){
+    if(PS.off || !B || state == null) return false;
+    const prev = PS.pending[game];
+    if(prev && psEq(prev.state, state)) return true;
+    if(!prev && PS.cache[game] && psEq(PS.cache[game].state, state)) return true;
+    PS.pending[game] = { state: clone(state), firstAt: prev ? prev.firstAt : Date.now(),
+      baseVersion: prev ? prev.baseVersion : (PS.cache[game] ? PS.cache[game].version : null) };
+    clearTimeout(PS.timers[game]);
+    const wait = delay != null ? delay : (game === "dungeon" ? 2500 : 800);   // 深淵高頻寫入合併 2.5 秒再鏡像，不每秒打爆
+    const due = Math.min(wait, Math.max(0, PS.pending[game].firstAt + (game === "dungeon" ? 10000 : 5000) - Date.now()));
+    PS.timers[game] = setTimeout(() => { psFlushOne(game).catch(() => {}); }, due);
+    return true;
+  }
+  function psMergeForCas(game, curState, pendingState){
+    if(game === "dungeon") return psMergeDungeon(curState, pendingState);
+    if(game.startsWith("slice:")) return { uid: me.uid, fields: psMergeSliceFields(game.slice(6),
+      (curState && curState.fields) || {}, (pendingState && pendingState.fields) || {}) };
+    return pendingState;
+  }
+  async function psFlushOne(game, force){
+    if(PS.flushing[game]) return PS.flushing[game];
+    if(PS.off || !PS.pending[game]) return !PS.pending[game];
+    clearTimeout(PS.timers[game]);
+    const run = (async () => {
+      while(PS.pending[game]){
+        const p = PS.pending[game]; let ok = false;
+        for(let i = 0; i < 4 && !ok; i++){
+          const cur = await psFetch(game, i > 0, force || i > 0);
+          if(cur === undefined) break;   // 還沒跑 SQL／網路不通：留著待鏡像，不擋玩
+          // 帳號那份在排隊期間被別台裝置改過（或排隊時還不知道帳號現況）才合併；
+          // 一般情況照最新寫入原樣鏡像，夾娃娃花掉／送出的數量才不會被 max 復活
+          let state = p.state;
+          if(cur && cur.state && (i > 0 || p.baseVersion == null || cur.version !== p.baseVersion))
+            state = psMergeForCas(game, cur.state, p.state);
+          if(cur && psEq(state, cur.state)){ PS.cache[game] = cur; ok = true; break; }
+          let nv;
+          try{ nv = B.psaveCas ? await B.psaveCas(game, cur ? cur.version : 0, state)
+            : await B.rpc("psave_cas", { p_game: game, p_version: cur ? cur.version : 0, p_state: state }); }
+          catch(e){ psNoteErr(e); break; }
+          if(nv && typeof nv === "object") nv = nv.version;
+          if(nv != null && nv !== false){ PS.cache[game] = { version: +nv || ((cur ? cur.version : 0) + 1), state: clone(state) }; ok = true; }
+          else delete PS.cache[game];   // CAS 衝突：重讀帳號現況合併再試
+        }
+        if(ok){ if(PS.pending[game] === p) delete PS.pending[game]; }
+        else{
+          if(!PS.off && PS.pending[game]){ clearTimeout(PS.timers[game]);
+            PS.timers[game] = setTimeout(() => { psFlushOne(game).catch(() => {}); }, 30000); }
+          break;
+        }
+      }
+      return !PS.pending[game];
+    })();
+    PS.flushing[game] = run;
+    try{ return await run; } finally{ delete PS.flushing[game]; }
+  }
+  const psFlushAll = force => Promise.all(Object.keys(PS.pending).map(g => psFlushOne(g, force).catch(() => false)))
+    .then(rs => rs.every(Boolean));
+  // 把還原結果寫回小窩列：切片只動自己 uid 子鍵（guard_state 擋改別人），整份只寫自己那列
+  async function psWriteNest(game, kind, desired){
+    if(PS.nestWriting[game]){ PS.nestQueued[game] = { kind, desired }; return false; }
+    PS.nestWriting[game] = true;
+    try{
+      let cur = desired;
+      while(cur){
+        for(let i = 0; i < 4; i++){
+          const fresh = await B.getState(game).catch(() => undefined);
+          if(fresh === undefined) break;
+          let ns;
+          if(kind.type === "whole"){
+            if(kind.id !== "dungeon" && cur.baseVersion != null && fresh && fresh.version > cur.baseVersion && !psEq(fresh.state, cur.state)){
+              psQueueMirror(kind.id, fresh.state); break;   // 別台裝置剛寫了更新的小窩存檔：鏡像它，不要用舊帳號份蓋回去
+            }
+            ns = kind.id === "dungeon" ? psMergeDungeon(fresh && fresh.state, cur.state) : clone(cur.state);
+          }else{
+            const merged = psMergeSliceFields(kind.base, psExtractSlice(fresh && fresh.state, me.uid, kind.base).fields, cur.fields);
+            ns = psApplySlice(fresh && fresh.state, me.uid, kind.base, merged);
+          }
+          if(fresh && psEq(ns, fresh.state)) break;
+          const v = await B.casState(game, fresh ? fresh.version : 0, ns).catch(() => null);
+          if(v){
+            if(!stateCache[game] || v > stateCache[game].version){ stateCache[game] = { version: v, state: ns }; emitState(game); }
+            break;
+          }
+        }
+        const q = PS.nestQueued[game]; delete PS.nestQueued[game];
+        cur = q ? q.desired : null; if(q) kind = q.kind;
+      }
+      return true;
+    }catch(e){ return false; }
+    finally{ delete PS.nestWriting[game]; }
+  }
+  // 讀取合併：回傳要給遊戲的 state、要不要寫回小窩、要不要鏡像回帳號
+  function psMergeRead(game, kind, nestRow, acctRow){
+    const nest = nestRow ? nestRow.state : null, acct = acctRow ? acctRow.state : null;
+    if(kind.type === "whole" && kind.id === "dungeon"){
+      if(!nest && !acct) return { state: null };
+      if(!acct) return { state: nest, mirrorState: nest };
+      if(!nest) return { state: acct, writeDesired: { state: acct } };
+      const mn = psDgMetric(nest), ma = psDgMetric(acct);
+      if(mn.every((x, i) => x >= ma[i])) return { state: nest, mirrorState: psEq(nest, acct) ? null : nest };
+      if(ma.every((x, i) => x >= mn[i])) return { state: acct, writeDesired: { state: acct } };
+      const merged = psMergeDungeon(nest, acct);
+      return { state: merged, writeDesired: { state: merged }, mirrorState: merged };
+    }
+    if(kind.type === "whole"){
+      const nestVer = nestRow ? nestRow.version : 0, baseVer = PS.baseVer[game];
+      PS.baseVer[game] = nestVer;
+      if(acct && nest && baseVer != null && nestVer > baseVer && !PS.pending[kind.id] && !psEq(nest, acct))
+        return { state: nest, mirrorState: nest };   // 進小窩後別台裝置寫的新進度，不要被帳號舊份倒退
+      if(acct) return { state: acct, writeDesired: psEq(acct, nest) ? null : { state: acct, baseVersion: nestVer } };
+      if(nest) return { state: nest, mirrorState: nest };
+      return { state: null };
+    }
+    const nestFields = psExtractSlice(nest, me.uid, kind.base).fields;
+    const acctFields = acct && psObj(acct.fields) ? acct.fields : {};
+    const merged = psMergeSliceFields(kind.base, nestFields, acctFields);
+    if(!Object.keys(merged).length) return { state: nest };
+    return { state: psApplySlice(nest, me.uid, kind.base, merged),
+      writeDesired: psEq(merged, nestFields) ? null : { fields: merged },
+      mirrorState: psEq(merged, acctFields) ? null : { uid: me.uid, fields: merged } };
+  }
+  async function psApplyMerge(game, kind, nestRow, acctRow, awaitWrite){
+    const m = psMergeRead(game, kind, nestRow, acctRow);
+    if(m.mirrorState) psQueueMirror(kind.id, m.mirrorState);
+    if(!m.state) return stateCache[game] || null;
+    const prev = stateCache[game];
+    const changed = !prev || (prev.state !== m.state && !psEq(prev.state, m.state));
+    stateCache[game] = { version: nestRow ? nestRow.version : (prev ? prev.version : 0), state: m.state };
+    if(changed && stateSubs[game] && stateSubs[game].length) emitState(game);
+    if(m.writeDesired){ const p = psWriteNest(game, kind, m.writeDesired); if(awaitWrite) await p; }
+    return stateCache[game];
+  }
+  function psAfterWrite(game, state){
+    const kind = psKind(game);
+    if(!kind || !state) return;
+    if(kind.type === "whole"){
+      let s = state;
+      if(kind.id === "dungeon"){   // 鏡像前先跟帳號現況合併，最高關卡／等級／擊殺不可倒退
+        const acct = PS.pending[kind.id] ? PS.pending[kind.id].state : (PS.cache[kind.id] && PS.cache[kind.id].state);
+        if(acct) s = psMergeDungeon(state, acct);
+      }
+      psQueueMirror(kind.id, s);
+    }else{
+      let fields = psExtractSlice(state, me.uid, kind.base).fields;
+      // best/wins/plays 等單調紀錄跟帳號現況合併再鏡像（賓果不同對局列的勝場不會互相倒退）；
+      // 夾娃娃 col/luck 會花掉／重置，照最新寫入原樣鏡像
+      if(kind.base !== "claw" && kind.base !== "claw3d"){
+        const acct = PS.pending[kind.id] ? PS.pending[kind.id].state : (PS.cache[kind.id] && PS.cache[kind.id].state);
+        if(acct && psObj(acct.fields)) fields = psMergeSliceFields(kind.base, acct.fields, fields);
+      }
+      if(Object.keys(fields).length) psQueueMirror(kind.id, { uid: me.uid, fields });
+    }
+  }
+  // 進小窩後 adopt/restore 一次：帳號切片合併進小窩列、整份較強寫回小窩，
+  // 同時把現有小窩個人紀錄回寫帳號（刪窩前先備份）。force＝刪／離開前再跑一次。
+  async function psAdopt(force){
+    if(!B || !me.uid || !B.coupleId) return false;
+    if(PS.adoptP){ const r = await PS.adoptP.catch(() => false); if(!force) return r; }
+    const key = B.coupleId + ":" + me.uid;
+    if(!force && PS.adoptedFor === key) return true;
+    PS.adoptP = (async () => {
+      const rows = await psAll(force);
+      if(rows === undefined) return false;   // update_215 還沒跑：靜默維持現行行為
+      const acctOf = id => PS.pending[id] ? { state: PS.pending[id].state } : (id in PS.cache ? PS.cache[id] : null);
+      const jobs = [];
+      for(const id of PS_WHOLE_IDS) jobs.push(async () => {
+        const nestKey = psMyWholeKey(id);
+        const nest = await B.getState(nestKey).catch(() => undefined);
+        if(nest === undefined) return;
+        if(nest && (!stateCache[nestKey] || nest.version > stateCache[nestKey].version))
+          stateCache[nestKey] = { version: nest.version, state: nest.state };
+        await psApplyMerge(nestKey, { type:"whole", id }, stateCache[nestKey] || nest, acctOf(id), true);
+      });
+      for(const base of PS_SLICE_KEYS) jobs.push(async () => {
+        const kind = { type:"slice", id:"slice:" + base, base };
+        const nestKeys = base === "bingo"
+          ? [...new Set([gk("bingo")].concat(roomMode === "family" ? ["bingo:fam"] : []))] : [base];
+        const nests = [];
+        for(const nestKey of nestKeys){
+          const nest = await B.getState(nestKey).catch(() => undefined);
+          if(nest === undefined) return;
+          if(nest && (!stateCache[nestKey] || nest.version > stateCache[nestKey].version))
+            stateCache[nestKey] = { version: nest.version, state: nest.state };
+          nests.push({ nestKey, nest: stateCache[nestKey] || nest });
+        }
+        const acct = acctOf(kind.id);
+        const acctFields = acct && acct.state && psObj(acct.state.fields) ? acct.state.fields : {};
+        let combined = acctFields;
+        for(const { nest } of nests)
+          combined = psMergeSliceFields(base, combined, psExtractSlice(nest && nest.state, me.uid, base).fields);
+        if(!Object.keys(combined).length) return;
+        if(!psEq(combined, acctFields)) psQueueMirror(kind.id, { uid: me.uid, fields: combined });
+        for(const { nestKey, nest } of nests){
+          const state = psApplySlice(nest && nest.state, me.uid, base, combined);
+          if(nest && psEq(state, nest.state)) continue;
+          stateCache[nestKey] = { version: nest ? nest.version : 0, state };
+          if(stateSubs[nestKey] && stateSubs[nestKey].length) emitState(nestKey);
+          await psWriteNest(nestKey, kind, { fields: combined });
+        }
+      });
+      for(let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(j => j().catch(() => {})));
+      await psFlushAll(force);
+      PS.adoptedFor = key;
+      return true;
+    })().catch(() => false);
+    try{ return await PS.adoptP; } finally{ PS.adoptP = null; }
+  }
+  async function psBound(force){
+    if(!force && PS.bound != null) return PS.bound;
+    try{
+      if(B && B.nestAuthInfo){ const info = await withTimeout(B.nestAuthInfo(), 4000);
+        if(info){ PS.bound = !info.anon; return PS.bound; } }
+    }catch(e){}
+    return PS.bound;
+  }
+  const psKeepText = bound => bound === true
+    ? "個人單人遊戲紀錄（喵喵深淵、別亂碰、打字、轉盤和各小遊戲的最佳成績等）會保留在你的綁定帳號，之後進別的小窩會自動帶回來。"
+    : bound === false
+    ? "個人單人遊戲紀錄會保留在這個帳號，但你還沒綁定信箱／Google，換手機或登出後可能找不回來，建議先到「設定 → 帳號綁定」綁好再繼續。"
+    : "個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 的話，建議先綁好，換手機才找得回來）。";
+  // 本機遊戲（crispy/blocks/catlife/bingo 印章等）直接存帳號：失敗靜默回 false/null
+  async function psAccountSave(game, state){
+    try{
+      if(!game || state === undefined || PS.off || !B) return false;
+      psQueueMirror(String(game), state, 0);
+      const ok = await psFlushOne(String(game), true);
+      return ok && !PS.off;
+    }catch(e){ return false; }
+  }
+  async function psAccountLoad(game){
+    try{
+      const row = await withTimeout(psEnsure(String(game)), 6000);
+      return row && row.state !== undefined ? clone(row.state) : null;
+    }catch(e){ return null; }
+  }
+  document.addEventListener("visibilitychange", () => { if(document.hidden) psFlushAll().catch(() => {}); });
+  window.addEventListener("pagehide", () => { psFlushAll().catch(() => {}); });
+
   // ---------- shared game state (compare-and-swap) ----------
   async function getState(game){
-    if(stateCache[game]) return stateCache[game];
-    const r = await B.getState(game);
-    if(r && (!stateCache[game] || r.version > stateCache[game].version)) stateCache[game] = { version:r.version, state:r.state };
-    return stateCache[game] || null;
+    const kind = psKind(game);
+    if(!kind){
+      if(stateCache[game]) return stateCache[game];
+      const r = await B.getState(game);
+      if(r && (!stateCache[game] || r.version > stateCache[game].version)) stateCache[game] = { version:r.version, state:r.state };
+      return stateCache[game] || null;
+    }
+    // 個人整份／切片：小窩存檔與帳號存檔同時讀，取較強／較新合併後再給遊戲
+    if(!stateCache[game]){
+      const r = await B.getState(game);
+      if(r && (!stateCache[game] || r.version > stateCache[game].version)) stateCache[game] = { version:r.version, state:r.state };
+    }
+    let acctRow, known = true;
+    try{ acctRow = await withTimeout(psEnsure(kind.id), 4000); }
+    catch(e){ known = false;   // 帳號存檔讀太慢不擋玩：先給小窩份，讀到後再合併通知畫面
+      psEnsure(kind.id).then(row => { if(row !== undefined && stateCache[game]) psApplyMerge(game, kind, stateCache[game], row); }).catch(() => {}); }
+    if(!known || acctRow === undefined) return stateCache[game] || null;
+    return psApplyMerge(game, kind, stateCache[game] || null, acctRow);
   }
   function emitState(game){ (stateSubs[game]||[]).forEach(h=>{ try{ h(stateCache[game] ? clone(stateCache[game].state) : null); }catch(e){ console.error(e); } }); if(game==="moqi"){ renderMeter(); dcSyncSoon(); } if(game==="notes") refreshTiles(); }
   async function update(game, fn){
@@ -455,19 +880,44 @@ const App = (function(){
             const c0 = Math.floor(+(cur && cur.state && cur.state.coins) || 0), want = Math.floor(+(ns && ns.coins) || 0) - c0, got = Math.floor(+(real.state && real.state.coins) || 0) - c0;
             if(want > 0 && got < want) setTimeout(() => toast(got <= 0 ? "今天的貓幣已經賺滿 1,500 個囉！<br>這次沒有入帳，半夜 12 點後就能繼續賺" : want > 100 && got === 100 ? "一場遊戲最多入帳 100 個貓幣，<br>這次入帳 100 個" : `今天的貓幣快賺滿了（每天最多 1,500 個）<br>這次只入帳 ${got} 個，半夜 12 點後重新計算`, 5200), 600);
             return real.state; } }
-        if(!stateCache[game] || v > stateCache[game].version){ stateCache[game] = { version:v, state:ns }; emitState(game); } return ns; }
+        if(!stateCache[game] || v > stateCache[game].version){ stateCache[game] = { version:v, state:ns }; emitState(game); }
+        psAfterWrite(game, ns);   // 小窩寫成功後鏡像個人份到帳號（節流合併，失敗靜默）
+        return ns; }
       const fresh = await B.getState(game), had = stateCache[game];
       // 別人剛好先改了：把新的進度也通知畫面（不然即時通知晚到時會被當成舊的丟掉，畫面就卡在舊的樣子）
       if(fresh){ stateCache[game] = { version:fresh.version, state:fresh.state }; if(!had || fresh.version > had.version) emitState(game); } else delete stateCache[game];
     }
     toast("同步失敗，請再試一次"); return null;
   }
-  function onState(game, h){ (stateSubs[game] = stateSubs[game]||[]).push(h); return ()=>{ stateSubs[game] = stateSubs[game].filter(x=>x!==h); }; }
+  function onState(game, h){
+    const kind = psKind(game);
+    let handler = h;
+    if(kind){
+      handler = st => {
+        if(st && (kind.id in PS.cache || PS.pending[kind.id])){
+          const acct = PS.pending[kind.id] ? { state: PS.pending[kind.id].state } : PS.cache[kind.id];
+          const m = psMergeRead(game, kind, { version: (stateCache[game] && stateCache[game].version) || 0, state: st }, acct);
+          h(m && m.state ? clone(m.state) : st);
+          if(m && m.mirrorState) psQueueMirror(kind.id, m.mirrorState);
+          if(m && m.writeDesired) psWriteNest(game, kind, m.writeDesired);
+        }else h(st);
+      };
+      if(!PS.ensured[game]){ PS.ensured[game] = 1;
+        psEnsure(kind.id).then(row => { if(row !== undefined && stateCache[game]) psApplyMerge(game, kind, stateCache[game], row); }).catch(() => {}); }
+    }
+    (stateSubs[game] = stateSubs[game]||[]).push(handler);
+    return ()=>{ stateSubs[game] = stateSubs[game].filter(x=>x!==handler); };
+  }
   async function notifyPartner(text){ const p=partner(); if(!p || isOnline(p.user_id)) return; try{ const row=await B.send(text,"game",me.name,me.cat); addMessage(row); }catch(e){} }
 
   const ctx = { get me(){return me}, partner, isOnline, nameOf, catOf, players, sprite, icon, SFX, burst, toast, floatSvg, esc,
     getState: g => getState(gk(g)), update: (g, fn) => { soloPlayed(g); return update(gk(g), fn); }, onState: (g, h) => onState(gk(g), h), notifyPartner, back: ()=>go("home") };
   ctx.rawGetState = getState; ctx.rawOnState = onState;
+  // 帳號存檔（update_215）：本機遊戲直接存／讀綁定帳號，刪小窩也保留；失敗靜默
+  // accountSave(game,state)->Promise<boolean>（已寫入帳號）、accountLoad(game)->Promise<state|null>
+  ctx.accountSave = psAccountSave; ctx.accountLoad = psAccountLoad;
+  ctx.accountFlush = g => g ? psFlushOne(String(g), true) : psFlushAll(true);
+  ctx.accountBound = () => psBound(true);
   // 只補還沒問過的（設定頁問過就不再問伺服器）
   ctx.myCats = async () => { try{ await Promise.all([SV.ok ? 0 : svLoad(), GIFT.ok ? 0 : giftLoad(), PC.ok ? 0 : pcLoad(), BD.ok ? 0 : bdLoad(), QS.ok ? 0 : qsLoad(), Q2.ok ? 0 : q2Load(), SPON.ok ? 0 : spLoad()].map(p => Promise.resolve(p).catch(() => {}))); }catch(e){} return ownedCats(); };
   // 用自己的名字在聊天室說一句話（例如轉盤結果「傳給 ta」）；成功回傳 true
@@ -3504,7 +3954,7 @@ const App = (function(){
     el.querySelectorAll(".admN").forEach(card=>{ const n = admUsersData.find(x=>x.id===card.dataset.id); if(!n) return;
       const names = (n.members||[]).map(m=>`「${esc(m.name||"沒有暱稱")}」`).join("和") || "這個";
       const dn = card.querySelector('[data-a="delnest"]');
-      if(dn) dn.addEventListener("click", ()=>admConfirm(`🗑 刪除小窩`, `確定要刪除${names}的小窩（${esc(n.code||"")}）嗎？<br><br>聊天、遊戲紀錄、記事都會一起刪掉，<b>沒辦法復原</b>。<br>對方下次打開 App 會回到一開始的畫面。`, "刪除小窩",
+      if(dn) dn.addEventListener("click", ()=>admConfirm(`🗑 刪除小窩`, `確定要刪除${names}的小窩（${esc(n.code||"")}）嗎？<br><br>聊天、共用紀錄、記事會刪掉，<b>沒辦法復原</b>；個人單人遊戲紀錄保留在各自的綁定帳號。<br>對方下次打開 App 會回到一開始的畫面。`, "刪除小窩",
         async ()=>{ await B.adminDeleteNest(n.id); admUsersData = admUsersData.filter(x=>x!==n); toast("小窩刪除了"); }));
       card.querySelectorAll('[data-a="rm"]').forEach(b=>{ const u = b.closest(".admU").dataset.uid, m = (n.members||[]).find(x=>x.uid===u);
         b.addEventListener("click", ()=>admConfirm(`把人移出小窩`, `確定要把「${esc(m.name||"沒有暱稱")}」移出小窩（${esc(n.code||"")}）嗎？<br><br>ta 下次打開 App 會回到一開始的畫面，小窩和另一個人的資料會留著。<br><span class="k">如果 ta 還記得邀請碼，還是可以重新加入；要完全擋掉，請刪除整個小窩。</span>`, "移出",
@@ -3665,22 +4115,26 @@ const App = (function(){
     }).catch(()=>{});
   }
   function nestGone(){
-    const o = modal(`<h3>這個小窩已經被刪除了 🐾</h3><p>${esc(partner() ? partner().name : "ta")} 刪除了你們的小窩，聊天和遊戲紀錄都已經清掉了。</p><button class="btn" id="ngOk" style="width:100%">好</button>`);
+    const o = modal(`<h3>這個小窩已經被刪除了 🐾</h3><p>${esc(partner() ? partner().name : "ta")} 刪除了你們的小窩，聊天和共用紀錄都已經清掉了。<br>你的個人單人遊戲紀錄會保留在綁定帳號，之後進別的小窩會自動帶回來。</p><button class="btn" id="ngOk" style="width:100%">好</button>`);
     const go2 = ()=>{ wipeLocal(); location.replace(location.pathname); };
     o.querySelector("#ngOk").addEventListener("click", go2); setTimeout(go2, 8000);
   }
   // 離開小窩：只有自己離開，對方和紀錄都留著（判斷用真實模式 roomMode／成員，單人畫面切換不影響）
-  function askLeave(){
+  async function askLeave(){
     SFX.tap();
     const fam = roomMode === "family", other = others()[0];
     const place = fam ? "這個家" : "小窩";
     const who = fam ? "其他家人" : esc(other ? other.name : "對方");
-    const o = modal(`<h3>要離開${place}嗎？</h3><p>離開之後你就看不到${fam ? "家裡" : "小窩裡"}的聊天和遊戲了，${who}和聊天、遊戲紀錄都會留著。<br>想回來的話，再請${fam ? "家人" : who}給你邀請碼，重新加入就好。</p>
+    const bound = await psBound(true).catch(() => null);
+    const o = modal(`<h3>要離開${place}嗎？</h3><p>離開之後你就看不到${fam ? "家裡" : "小窩裡"}的聊天和遊戲了，${who}和聊天、共用紀錄都會留著。<br>${psKeepText(bound)}<br>想回來的話，再請${fam ? "家人" : who}給你邀請碼，重新加入就好。</p>
       <button class="btn" id="lvGo" style="width:100%">確定離開</button><button class="btn sub" id="lvNo" style="width:100%;margin-top:8px">先不要</button>`);
     o.querySelector("#lvNo").addEventListener("click", ()=>o.remove());
     o.querySelector("#lvGo").addEventListener("click", async ()=>{
-      const b = o.querySelector("#lvGo"); b.disabled = true; b.textContent = "離開中…";
+      const b = o.querySelector("#lvGo"); b.disabled = true; b.textContent = "備份個人紀錄中…";
       try{
+        await withTimeout(psAdopt(true), 8000).catch(() => {});   // 離開前先把個人紀錄鏡像進帳號（失敗不擋離開）
+        await withTimeout(psFlushAll(true), 4000).catch(() => {});
+        b.textContent = "離開中…";
         try{ await B.send(`${me.name||(fam ? "家人" : "我")} 離開了${place}`, "game", me.name, me.cat); }catch(e){}
         await B.leaveNest(); wipeLocal();
         o.querySelector(".cmBox").innerHTML = `<h3>已經離開了 🐾</h3><p>謝謝你來玩！</p>`;
@@ -3708,10 +4162,11 @@ const App = (function(){
         toast(String(e && e.message || e).includes("not_creator") ? "只有創立小窩的人可以這樣做喔" : /remove_member|function|schema/i.test(String(e && e.message || e)) ? "網站還沒設定好移除功能，請聯絡負責人" : "移除失敗，請檢查網路再試一次", 4000); }
     });
   }
-  function askDeleteNest(){
+  async function askDeleteNest(){
     if(isFam() && members.length > 2) return askLeaveFam();
     SFX.tap();
-    const o = modal(`<h3>🗑 要刪除小窩嗎？</h3><p>${isFam() ? "家裡所有人" : "你們兩個"}的<b>聊天、遊戲紀錄、記事本、養的貓</b>會全部刪掉，${esc(partner() ? partner().name : "ta")} 也會看不到。<br><b>刪了就救不回來喔</b></p>
+    const bound = await psBound(true).catch(() => null);
+    const o = modal(`<h3>🗑 要刪除小窩嗎？</h3><p>${isFam() ? "家裡所有人" : "你們兩個"}的<b>聊天、共用遊戲紀錄、記事本、養的貓</b>會全部刪掉，${esc(partner() ? partner().name : "ta")} 也會看不到。<br>${psKeepText(bound)}<br><b>聊天與共用紀錄刪了就救不回來喔</b></p>
       <button class="btn" id="dnNext" style="width:100%">繼續</button><button class="btn sub" id="dnNo" style="width:100%;margin-top:8px">不要刪</button>`);
     o.querySelector("#dnNo").addEventListener("click", ()=>o.remove());
     o.querySelector("#dnNext").addEventListener("click", ()=>{
@@ -3720,12 +4175,15 @@ const App = (function(){
       o.querySelector("#dnNo2").addEventListener("click", ()=>o.remove());
       o.querySelector("#dnGo").addEventListener("click", async ()=>{
         if(o.querySelector("#dnTxt").value.trim() !== "刪除"){ toast("要輸入「刪除」兩個字喔"); return; }
-        const b = o.querySelector("#dnGo"); b.disabled = true; b.textContent = "刪除中…";
+        const b = o.querySelector("#dnGo"); b.disabled = true; b.textContent = "備份個人紀錄中…";
         try{
+          await withTimeout(psAdopt(true), 8000).catch(() => {});   // 刪除前先把個人紀錄鏡像進帳號（失敗不擋刪除）
+          await withTimeout(psFlushAll(true), 4000).catch(() => {});
+          b.textContent = "刪除中…";
           ctx.broadcast({ g:"nest", k:"gone" });
           await B.deleteNest();
           wipeLocal();
-          o.querySelector(".cmBox").innerHTML = `<h3>小窩刪除了 🐾</h3><p>資料都清掉了，謝謝你們來玩！</p>`;
+          o.querySelector(".cmBox").innerHTML = `<h3>小窩刪除了 🐾</h3><p>聊天與共用紀錄都清掉了，個人單人遊戲紀錄保留在你的帳號。謝謝你們來玩！</p>`;
           setTimeout(()=>location.replace(location.pathname), 1800);
         }catch(e){ console.error(e); b.disabled = false; b.textContent = "確定刪除";
           const em = String(e.message||e); toast(em.includes("not_creator") ? "只有創立小窩的人可以這樣做喔" : em.includes("family_leave_instead") ? "家裡人數多的時候不能刪掉整個小窩，可以用離開喔" : em.includes("NEED_SQL") ? "網站還沒設定好刪除功能，請聯絡負責人" : "刪除失敗，請檢查網路再試一次", 4000); }
@@ -4248,7 +4706,7 @@ const App = (function(){
         const R = PT.room; if(!R) return null;
         const ns = fn(clone(R.state)); if(ns === undefined) return null;
         let v; try{ v = await B.rpc("party_cas", { p_room: R.id, p_version: R.version, p_state: ns }); }catch(e){ toast(/too_big/.test(String(e.message||e)) ? "這局的資料太多了，重新開一局吧" : ptErr(e)); return null; }
-        if(v){ ptSetState(v, ns); return ns; }
+        if(v){ ptSetState(v, ns); psAfterWrite(G(), ns); return ns; }   // 房間裡的賓果勝場等個人切片也鏡像到帳號
         let f; try{ f = await B.rpc("party_mine"); }catch(e){ f = null; }
         if(!f || f.id !== R.id){ ptRefresh(); return null; }
         if(PT.room === R){ R.members = f.members; if(f.version > R.version) ptSetState(f.version, f.state); }
@@ -6551,7 +7009,7 @@ const App = (function(){
       <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bAdminGo">👑 後台</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
         ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}${B && B.creatorUid === m.user_id ? "（創立人）" : ""}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : creatorLeft() ? `創立人${B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能移除成員和刪除小窩，你可以隨時離開小窩。` : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
-        <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、遊戲紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。</div>` : !isCreator() ? `<button class="btn sub" id="bLeaveNest">離開小窩</button><div class="k">創立人${B && B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能刪除小窩，你可以隨時離開小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。</div>`}</div>
+        <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、共用紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、共用遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。<br>個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 建議先綁好），進別的小窩會自動帶回來。</div>` : !isCreator() ? `<button class="btn sub" id="bLeaveNest">離開小窩</button><div class="k">創立人${B && B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能刪除小窩，你可以隨時離開小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、共用遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 建議先綁好），進別的小窩會自動帶回來。</div>`}</div>
         </div>`;
     // 貓只留新款：6 種新貓色，無名稱標籤；舊貓（生日/乞丐/女王/成就/贊助/限定）全刪
     const NEWCATS = ["brown","black","grey","greywhite","orange","white"];
@@ -7040,7 +7498,7 @@ const App = (function(){
   }
 
   // ---------- routing ----------
-  function go(r){ if(location.hash!=="#"+r) location.hash=r; else render(); }
+  function go(r){ psFlushAll().catch(() => {}); if(location.hash!=="#"+r) location.hash=r; else render(); }   // 離開遊戲頁先把待鏡像的個人紀錄寫進帳號
   function render(){
     if(document.body.classList.contains("booting")) return; // 載入中只留一隻貓：資料還沒載完前，任何 render 都不能把上方框/導覽叫出來
     document.body.classList.toggle("solo", isSolo());
@@ -7351,6 +7809,7 @@ const App = (function(){
       if(route==="home") render(); }).catch(()=>{});
     try{ const rm = await withTimeout(getState("room"), 8000); roomMode = validMode(rm && rm.state && rm.state.mode); roomWing = rm && rm.state && rm.state.wing === "devil" ? "devil" : "angel"; roomWc = validWc(rm && rm.state && rm.state.wc); roomDc = validDc(rm && rm.state && rm.state.dc); roomTtl = validTtl(rm && rm.state && rm.state.ttl); }catch(e){}
     if(justCreated && pendingMode!=="couple"){ roomMode = pendingMode; await update("room", st=>Object.assign(st||{}, { mode:pendingMode })); }
+    psAdopt().then(ok => { if(!ok && !PS.off) setTimeout(() => psAdopt().catch(() => {}), 30000); }).catch(() => {});   // 帳號存檔 adopt/restore 一次（不擋載入；update_215 沒跑就靜默跳過，網路抖動 30 秒後再試）
     finvWatch();
     onState("room", st=>{ const m = validMode(st && st.mode), w = st && st.wing === "devil" ? "devil" : "angel", wc = validWc(st && st.wc), dc = validDc(st && st.dc), tt = validTtl(st && st.ttl); if(m!==roomMode || w!==roomWing || wc!==roomWc || dc!==roomDc || tt!==roomTtl){ roomMode = m; roomWing = w; roomWc = wc; roomDc = dc; roomTtl = tt; lastHdr = ""; render(); dcSyncSoon(true); } });
     await Promise.all(["daily","pet","fishing","album","notes"].map(g => withTimeout(getState(g), 8000).catch(()=>{})));

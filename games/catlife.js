@@ -1,7 +1,7 @@
 // 遊戲：貓貓的一生（單人）
 // 選一隻貓、取名字、選出身，每長大一歲遇到一件事，做選擇會改變「健康、快樂、聰明、人緣」。
 // 健康變 0 或年紀大了就會回到喵星。比誰的貓活得最久（全站排行榜，更新 82）。
-// 一局大約 5～10 分鐘；玩到一半離開，下次可以接著玩（存在這支手機 mw_catlife_run）。
+// 一局大約 5～10 分鐘；玩到一半離開，下次可以接著玩（這支手機 mw_catlife_run＋帳號同步 "catlife_run"，個人跟帳號走）。
 (function(){
 const COLORS = ["orange", "white", "calico", "black", "gray"];
 const CNAME = { orange:"橘貓", white:"白貓", calico:"三花", black:"黑貓", gray:"灰貓" };
@@ -387,7 +387,17 @@ App.registerGame({
     el.classList.add("clRoot"); this._el = el;   // sub：活動畫面裡打開的小選單（"friend"／"job"）
     const I = n => `<span class="clI">${Pix.icon(n)}</span>`;
     const load = () => { try{ const r = JSON.parse(localStorage.getItem(SAVE) || "null"); if(r && r.uid === me() && r.st && r.alive) return norm(r); }catch(e){} return null; };
-    const save = () => { try{ if(run && run.alive) localStorage.setItem(SAVE, JSON.stringify(run)); else localStorage.removeItem(SAVE); }catch(e){} };
+    // 帳號同步：本機先行不擋玩；進行中 run 變更時 debounce 存帳號（upd 比新舊），死亡清帳號存檔
+    let accT = 0, accPend = null;
+    const accFlush = () => { clearTimeout(accT); accT = 0; if(accPend && ctx.accountSave){ const st = accPend; accPend = null;
+      try{ const pr = ctx.accountSave("catlife_run", st); if(pr && pr.catch) pr.catch(() => {}); }catch(e){} } };
+    const accQueue = st => { if(!ctx.accountSave) return; accPend = JSON.parse(JSON.stringify(st));
+      clearTimeout(accT); accT = setTimeout(accFlush, 800); };
+    const accClear = () => { clearTimeout(accT); accT = 0; accPend = null; if(!ctx.accountSave) return;
+      try{ const pr = ctx.accountSave("catlife_run", null); if(pr && pr.catch) pr.catch(() => {}); }catch(e){} };
+    // 注意：run 是 null（在大廳沒繼續）或已死亡時只清本機、不清帳號；清帳號只在 die() 明確做
+    const save = () => { try{ if(run && run.alive){ run.upd = Date.now(); localStorage.setItem(SAVE, JSON.stringify(run)); accQueue(run); }
+      else localStorage.removeItem(SAVE); }catch(e){} };
     const face = r => !r.alive ? "sleep" : r.st.h < 30 ? "cry" : r.st.j >= 75 ? "happy" : r.age >= 12 ? (r.st.j >= 50 ? "love" : "normal") : r.st.j < 35 ? "normal" : "happy";
     const fill = t => String(t).replace(/\{n\}/g, esc(run ? run.n : ""));
     const statN = k => STAT.find(x => x[0] === k)[1];
@@ -595,7 +605,7 @@ App.registerGame({
       const txt = esc(E.t).replace(/\{n\}/g, esc(run.n)).replace(/\{job\}/g, esc(run.job ? jobOf(run.job.id).lv[run.job.lv] : "")).replace(/\{mate\}/g, mate ? "「" + esc(mate.n) + "」" : "伴侶").replace(/\{gen\}/g, run.gen);
       const bd = BADGE.filter(x => x[2](run)), sc = scoreOf(run), coins = Math.max(1, Math.min(12, Math.floor(run.age / 2)));
       const kids = run.rel.filter(r => r.k === "kid");
-      try{ localStorage.removeItem(SAVE); }catch(e){}
+      try{ localStorage.removeItem(SAVE); }catch(e){} accClear();   // 這一生結束了，帳號上的進行中存檔一起清掉
       const prev = (s && s.best && s.best[me()]) || 0, rec = m > prev, C0 = col();
       const A = window.ClArt, place = E.hid ? "star" : where(run), shotSvg = A ? A.scene(place, run.age % 4, E.hid ? "night" : A.TOD(run.age)) : "";
       const hi = (run.hi || []).slice(0, 8), catFace = E.hid ? "love" : "sleep";
@@ -747,7 +757,17 @@ App.registerGame({
 
     this._u = ctx.onState("catlife", st => { s = st; if(el.querySelector(".clLobby")) lobby(); });
     (async () => { const cur = await ctx.getState("catlife").catch(() => null); s = cur ? cur.state : null; lobby(); })();
-    this._end = () => { alive = false; save(); };
+    // 帳號上有進行中的一生、且本機沒有或比較舊，就接帳號的（uid 換成現在的，換小窩也接得回來）
+    if(ctx.accountLoad) Promise.resolve().then(() => ctx.accountLoad("catlife_run")).then(acc => {
+      if(!alive || run || !acc || !acc.st || !acc.alive || !Array.isArray(acc.f) || !ORIGIN[acc.o]) return;
+      const R = load();
+      if(R && (R.upd || R.at || 0) >= (acc.upd || acc.at || 0)) return;   // 本機較新或一樣，用本機，下次 save 同步上去
+      try{ acc.uid = me(); const nr = norm(acc);
+        try{ localStorage.setItem(SAVE, JSON.stringify(nr)); }catch(e){}
+        if(el.querySelector(".clLobby")) lobby();
+      }catch(e){}
+    }).catch(() => {});
+    this._end = () => { alive = false; save(); accFlush(); };
   },
   unmount(){ if(this._u) this._u(); if(this._end) this._end(); if(this._el) this._el.classList.remove("clRoot"); },
 });
