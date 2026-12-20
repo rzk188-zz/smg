@@ -8684,17 +8684,17 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* 稱號文字強制最上層（實機回報 1-6 字不見：浮動圖層可能蓋字，文字獨立合成層壓在圖上） */
 .ttlHQ .tqTx{z-index:5;transform:translateZ(0);-webkit-transform:translateZ(0);pointer-events:none}
 /* Lv13-24 光暈照各款主色（--tqg），不要全紫；小惡魔翅膀模式也保留該款光色 */
-.ttlHQg :is(.tqImg,.tqW){filter:drop-shadow(0 0 6px var(--tqg,#ffe9b0))}
+.ttlHQg :is(.tqImg,.tqW){filter:drop-shadow(0 0 2px color-mix(in srgb,var(--tqg,#ffe9b0) 85%,transparent)) drop-shadow(0 0 7px color-mix(in srgb,var(--tqg,#ffe9b0) 55%,transparent)) drop-shadow(0 0 16px color-mix(in srgb,var(--tqg,#ffe9b0) 28%,transparent))}
 .ttlHQg.dv :is(.tqImg,.tqW){filter:drop-shadow(0 0 7px var(--tqg,#a06bff))}
 /* 惡魔版 Lv7-24：蝙蝠翅膀拍動＋牌面壓暗紅光＋角放大，文字改淺粉確保看得見 */
 .ttlHQ.dv .tqW{display:none}
-.ttlHQ .tqBat{position:absolute;top:-12%;width:39%;height:122%;z-index:0;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,60,40,.6))}
+.ttlHQ .tqBat{position:absolute;top:-12%;width:39%;height:122%;z-index:0;pointer-events:none;filter:drop-shadow(0 0 2px rgba(255,90,60,.75)) drop-shadow(0 0 8px rgba(255,60,40,.4)) drop-shadow(0 0 16px rgba(255,40,20,.2))}
 .ttlHQ .tqBat svg{width:100%;height:100%;display:block}
 .ttlHQ .tqBat.l{left:-8%;transform-origin:94% 55%;animation:tqFlapL 1.8s ease-in-out infinite}
 .ttlHQ .tqBat.r{right:-8%;transform-origin:6% 55%;animation:tqFlapR 1.8s ease-in-out infinite}
 .ttlHQ .tqBat.r svg{transform:scaleX(-1)}
-.ttlHQ.dv .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 6px rgba(255,50,30,.55))}
-.ttlHQg.dv .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 6px rgba(255,50,30,.55))}
+.ttlHQ.dv .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 2px rgba(255,80,50,.8)) drop-shadow(0 0 8px rgba(255,50,30,.45)) drop-shadow(0 0 18px rgba(255,40,20,.22))}
+.ttlHQg.dv .tqImg{filter:brightness(.74) saturate(1.3) contrast(1.08) drop-shadow(0 0 2px rgba(255,80,50,.8)) drop-shadow(0 0 8px rgba(255,50,30,.45)) drop-shadow(0 0 18px rgba(255,40,20,.22))}
 .ttlHQ.dv .tqTx{color:#ffe3e3;text-shadow:0 1px 3px rgba(80,0,0,.85),0 0 6px rgba(255,60,40,.45)}
 .ttlW.ttlHQ.dv .hrn{top:-8px;width:16px}
 @media (prefers-reduced-motion:reduce){.ttlHQ .tqBat{animation:none}}
