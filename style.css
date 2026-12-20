@@ -8690,7 +8690,7 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 @media (prefers-reduced-motion:reduce){.ttlHQ .tqBat{animation:none}}
 /* 天使五色／惡魔六色色相（原本選色，套 Lv7-40 翅膀與光暈） */
 .ttlHQ.wc-gold{--wchue:0deg;--wcsat:1}.ttlHQ.wc-pink{--wchue:-45deg;--wcsat:1.15}.ttlHQ.wc-galaxy{--wchue:225deg;--wcsat:1.05}.ttlHQ.wc-mint{--wchue:95deg;--wcsat:1.05}.ttlHQ.wc-rainbow{--wchue:165deg;--wcsat:1.5}
-.ttlHQ.dc-red{--dchue:0deg}.ttlHQ.dc-purple{--dchue:55deg}.ttlHQ.dc-blue{--dchue:175deg}.ttlHQ.dc-gold{--dchue:35deg}.ttlHQ.dc-pink{--dchue:-35deg}.ttlHQ.dc-green{--dchue:95deg}
+.ttlHQ.dc-red{--dchue:0deg}.ttlHQ.dc-purple{--dchue:255deg}.ttlHQ.dc-blue{--dchue:195deg}.ttlHQ.dc-gold{--dchue:35deg}.ttlHQ.dc-pink{--dchue:-35deg}.ttlHQ.dc-green{--dchue:125deg}
 /* Lv40 B/D 小版：216x62，翅膀三層 clip 拍動，字在中央牌面 */
 .ttlHQ.ttl40n{width:216px;height:76px}
 .ttlHQ.ttl40n.sm{width:176px;height:62px}
@@ -8762,3 +8762,6 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlHQ .tqBat .dwg2{transform-box:fill-box;transform-origin:96% 48%;animation:dwFlex 1.8s ease-in-out .2s infinite}
 @keyframes dwFlex{0%,100%{transform:rotate(0)}45%{transform:rotate(2.6deg)}}
 @media (prefers-reduced-motion:reduce){.ttlHQ .tqBat .dwg1,.ttlHQ .tqBat .dwg2{animation:none}}
+
+/* Lv40 惡魔 A 黑紅龍翼：牌面中心約 59%，字置中牌面 */
+.ttl40n.dv .tqTx{top:43%;height:32%}
