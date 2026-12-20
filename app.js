@@ -1802,7 +1802,13 @@ const App = (function(){
     ["cozy_floorlamp","落地燈","pochiCozy_floorlamp pochiSmooth",40,50,42,110],
     ["cozy_cart2","卡帶盒2","pochiCozy_cart2 pochiSmooth",40,70,64,46],
     ["cozy_tv","電視","pochiCozy_tv pochiSmooth",40,55,104,113],
-    ["cozy_plant_l","大盆栽","pochiCozy_plant_l pochiSmooth",40,60,76,67]
+    ["cozy_plant_l","大盆栽","pochiCozy_plant_l pochiSmooth",40,60,76,67],
+    ["lp_treadmill","跑步機","pochiLp_treadmill pochiSmooth",40,55,150,156],
+    ["lp_ac","冷氣","pochiLp_ac pochiSmooth",58,10,110,82],
+    ["lp_toilet","馬桶","pochiLp_toilet pochiSmooth",40,60,74,110],
+    ["lp_fridge","冰箱","pochiLp_fridge pochiSmooth",40,50,82,160],
+    ["lp_counter","廚房流理台","pochiLp_counter pochiSmooth",28,50,220,177],
+    ["lp_sink","洗手台＋鏡","pochiLp_sink pochiSmooth",40,50,72,161]
 
 
 
@@ -1876,7 +1882,7 @@ const App = (function(){
   const POCHI_PRICE = { curtain:100, picplant:30, tag1:30, hearttag:30, shelf:100, plant:60, scratch:60, roundscratch:100,
     table:60, foodbag:30, bowl2:30, catfood:30, carrier:100, home:150, bowl:30, stripescratch:60, playground:150,
     blinds:60, bigwin:100, tower3:150, stairs:150, pole:60, smallframe:30,
-    cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_lowcab:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_tv:100, cozy_plant_l:60 };
+    cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_lowcab:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_tv:100, cozy_plant_l:60, lp_treadmill:150, lp_ac:60, lp_toilet:60, lp_fridge:100, lp_counter:150, lp_sink:100 };
   const GLASSES_PRICE = 100;
   const pochiOwnId = (id, uid) => id === "glasses" ? "pochi_glasses_" + (uid || me.uid) : "pochi_" + id;
   const petCoins = () => Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
@@ -1956,7 +1962,7 @@ const App = (function(){
   const pochiBedColor = c => POCHI_BED_COLORS.some(x => x[0] === c) ? c : "purple";
   // 家具只能放房間內：整盒不超出框；牆面件貼牆（屋頂線～地板邊之間），落地件/床的底邊中心在地板菱形內
   // 房間幾何（背景150%等比）：屋頂尖(50,5)、地板菱形中心(50,62.7)半寬72半高23.9
-  const POCHI_WALL = new Set(["curtain","picplant","tag1","hearttag","blinds","bigwin","smallframe","cozy_pic1","cozy_pic2","cozy_wallshelf"]);
+  const POCHI_WALL = new Set(["curtain","picplant","tag1","hearttag","blinds","bigwin","smallframe","cozy_pic1","cozy_pic2","cozy_wallshelf","lp_ac"]);
   function pochiRoomWH(){ const el = document.querySelector("#pochiRoom");
     if(el && el.clientWidth) return [el.clientWidth, el.clientHeight];
     const w = Math.max(300, Math.min(552, (window.innerWidth || 390) - 16)); return [w, w * 1.5]; }

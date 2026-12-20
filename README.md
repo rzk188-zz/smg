@@ -42,6 +42,7 @@
 - 字型：DotGothic16（Google Fonts，SIL Open Font License）
 - 程式庫：supabase-js（MIT License）
 - 房間家具（Cozy Living Room）：[PolyOne Studio](https://sketchfab.com/3d-models/free-pack-cozy-living-room-91d11e0501034a8d97c689c6668f9607)，CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），逐件渲染成圖使用
+- 房間家具（Low Poly Isometric Rooms）：[Brynn](https://sketchfab.com/3d-models/low-poly-isometric-rooms-d53af0ad289a403598ee2cb41d84608b)，CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），逐件渲染成圖使用
 
 ## 聲明
 
