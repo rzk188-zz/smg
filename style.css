@@ -8631,20 +8631,35 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlHQ .tqTx{position:absolute;left:16%;right:16%;top:41%;height:34%;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--tqc,#fff);font-size:14.5px;font-weight:700;line-height:1;white-space:nowrap;text-shadow:var(--tqs,0 1px 3px rgba(0,0,0,.45))}
 .ttlHQ.sm .tqTx{font-size:11px;gap:3px}
 .ttlHQ .tqTx .tlv{font-size:.78em;opacity:.92}
-.ttlHQ.dv .tqImg{filter:drop-shadow(0 0 7px rgba(160,90,255,.55))}
-.ttlHQ.wc-gold .tqImg{filter:hue-rotate(26deg) saturate(1.25)}
-.ttlHQ.wc-galaxy .tqImg{filter:hue-rotate(232deg) saturate(1.1)}
-.ttlHQ.wc-mint .tqImg{filter:hue-rotate(132deg) saturate(1.05)}
-.ttlHQ.wc-rainbow .tqImg{filter:hue-rotate(-18deg) saturate(1.7)}
-.ttlHQ.wc-red .tqImg{filter:saturate(1.35) contrast(1.05)}
-.ttlHQ.wc-purple .tqImg{filter:hue-rotate(258deg)}
+.ttlHQ.dv :is(.tqImg,.tqW){filter:drop-shadow(0 0 7px rgba(160,90,255,.55))}
+.ttlHQ.wc-gold :is(.tqImg,.tqW){filter:hue-rotate(26deg) saturate(1.25)}
+.ttlHQ.wc-galaxy :is(.tqImg,.tqW){filter:hue-rotate(232deg) saturate(1.1)}
+.ttlHQ.wc-mint :is(.tqImg,.tqW){filter:hue-rotate(132deg) saturate(1.05)}
+.ttlHQ.wc-rainbow :is(.tqImg,.tqW){filter:hue-rotate(-18deg) saturate(1.7)}
+.ttlHQ.wc-red :is(.tqImg,.tqW){filter:saturate(1.35) contrast(1.05)}
+.ttlHQ.wc-purple :is(.tqImg,.tqW){filter:hue-rotate(258deg)}
 .tzStage .tzBadge>.ttlHQ{zoom:1.35}
 .ttlRow .ttlBig>.ttlHQ{zoom:1}
 .pochiWing>.ttlHQ{zoom:1}
 .lbRow .ttlHQ{width:196px}
 .wingPick .ttlHQ.sm{width:138px}
-.ttlHQ.wc-blue .tqImg{filter:hue-rotate(205deg)}
-.ttlHQ.wc-pink .tqImg{filter:none}
+.ttlHQ.wc-blue :is(.tqImg,.tqW){filter:hue-rotate(205deg)}
+.ttlHQ.wc-pink :is(.tqImg,.tqW){filter:none}
 
 .ttlHQ.long .tqTx{font-size:12px;left:13%;right:13%}
 .ttlHQ.long.sm .tqTx{font-size:9.5px}
+/* 稱號翅膀拍動（照舊 Lv40 熾天使：1.8s ease-in-out、上翼轉 -10deg 感覺、根部為軸；名牌文字不動）
+   同一張圖三層 clip：左右翅膀層在名牌底下，根部被名牌蓋住所以拍動不脫根 */
+.ttlHQ .tqImg{position:relative;z-index:1;clip-path:polygon(34% 0,66% 0,76% 14%,83% 38%,83% 70%,78% 100%,22% 100%,17% 70%,17% 38%,24% 14%)}
+.ttlHQ .tqW{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;user-select:none}
+.ttlHQ .tqW.l{clip-path:polygon(0 0,41% 0,31% 14%,24% 38%,24% 70%,29% 100%,0 100%);transform-origin:21% 46%;animation:tqFlapL 1.8s ease-in-out infinite}
+.ttlHQ .tqW.r{clip-path:polygon(100% 0,59% 0,69% 14%,76% 38%,76% 70%,71% 100%,100% 100%);transform-origin:79% 46%;animation:tqFlapR 1.8s ease-in-out infinite}
+@keyframes tqFlapL{0%,100%{transform:rotate(-1.5deg)}45%{transform:rotate(var(--flap,6deg)) scale(1.015)}}
+@keyframes tqFlapR{0%,100%{transform:rotate(1.5deg)}45%{transform:rotate(calc(var(--flap,6deg) * -1)) scale(1.015)}}
+.ttlHQ .tqTx{z-index:2}
+.ttlHQ .tqSpk{position:absolute;z-index:3;pointer-events:none;color:#ffe9a8;font-size:11px;line-height:1;text-shadow:0 0 5px rgba(255,205,90,.95);animation:s40Tw 1.3s steps(2) infinite}
+.ttlHQ .tqSpk:before{content:"✦"}
+.ttlHQ .tqSpk.a{left:1%;top:2%}.ttlHQ .tqSpk.b{right:1%;top:0;animation-delay:.6s}
+.ttlHQ .tqSpk.c{right:3%;bottom:6%;animation-delay:.3s}.ttlHQ .tqSpk.d{left:3%;bottom:4%;animation-delay:.9s}
+.ttlHQ.sm .tqSpk{font-size:8px}
+@media (prefers-reduced-motion:reduce){.ttlHQ .tqW,.ttlHQ .tqSpk{animation:none}}
