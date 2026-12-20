@@ -103,7 +103,6 @@ App.registerGame({
         <div class="ptStage" id="ptStage"><div class="ptRooms" id="ptRooms"></div>
         <div class="petRoom" id="ptRoom">
           <div class="prWin"></div><div class="prSky" id="ptSky"></div><div class="prFloor"></div><div class="prRug" id="ptRug"></div><div id="ptDeco"></div>
-          <div class="prBowl" id="ptBowl">🥣</div>
           <div id="ptCats"></div><div class="prSay" id="ptSay"></div>
         </div><div class="ptStrip" id="ptStrip"></div></div>
         <div class="petBars">
