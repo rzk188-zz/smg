@@ -1117,6 +1117,19 @@ const App = (function(){
   // 惡魔版蝙蝠翅膀（Lv7-24 共用，牌面主題不變、換翅膀氛圍；左右拍動照現行 1.8s 節奏）
   const BAT_SVG = `<svg viewBox="0 0 100 62" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="batG" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a1020"/><stop offset=".55" stop-color="#2a0a14"/><stop offset="1" stop-color="#12040a"/></linearGradient></defs><path d="M99 32 C74 8 42 1 4 7 C18 16 19 27 7 39 C21 36 27 44 25 57 C37 45 50 47 60 57 C64 43 80 37 99 40 Z" fill="url(#batG)" stroke="#ff6a45" stroke-width="2.4" stroke-linejoin="round"/><path d="M96 34 C72 20 44 14 16 15 M94 38 C70 32 46 34 28 48" fill="none" stroke="#a02838" stroke-width="2" stroke-linecap="round"/></svg>`;
   const batHtml = dv => dv ? `<span class="tqBat l">${BAT_SVG}</span><span class="tqBat r">${BAT_SVG}</span>` : "";
+  // 天使五色／惡魔六色（原本選色存檔 roomWc/roomDc 沿用，套用到 Lv7-40 新圖翅膀與光暈）
+  const wingCls = (wing, wc) => wing === "devil" ? ` dc-${validDc(wc && wc.dc)}` : ` wc-${validWc(wc)}`;
+  const wingVar = (wing, wc) => wing === "devil" ? `--dg:${D40C[validDc(wc && wc.dc)].gl};` : "";
+  // Lv40 B 六翼熾天使（天使版）／D 黑金龍翼（惡魔版）小版：翅膀拍動、細膩光、字置中
+  function new40Html(tag, name, sm, wing, wc){
+    const dv = wing === "devil";
+    const src = (window.TTL_40_IMG||{})[dv ? "demon" : "angel"]||"";
+    const glow = dv ? "#ff5a3c" : S40C[validWc(wc)].gl;
+    return `<span class="ttlW ttlHQ ttlHQg ttl40n${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}${wingCls(wing, wc)}" style="--flap:7deg;--tqg:${glow};${wingVar(wing, wc)}--tqc:${dv ? "#ffd98a" : "#8a5a10"};--tqs:${dv ? "0 1px 3px rgba(60,20,0,.85),0 0 6px rgba(255,170,60,.35)" : "0 1px 2px rgba(255,255,255,.95),0 0 6px rgba(255,240,200,.8)"}">`
+      + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">`
+      + `<img class="tqImg" src="${src}" alt="" draggable="false">`
+      + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span></span>`;
+  }
   function hqHtml(tier, tag, name, sm, wing, wc){
     const L = TTL_HQ[tier] || "A";
     const hrn = wing === "devil" ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
@@ -1124,21 +1137,22 @@ const App = (function(){
     const flap = tier >= 21 ? 7.5 : tier >= 19 ? 6.5 : 5.5;
     const spk = tier >= 21 ? `<span class="tqSpk a"></span><span class="tqSpk b"></span>` : "";
     const glow = {13:"#ff9ec4",14:"#e5486c",15:"#2fbf8f",16:"#a06bff",17:"#9b6bff",18:"#ff6a2a",19:"#6a7bff",20:"#7fd4ff",21:"#ff9ec4",22:"#ffc9dd",23:"#f5c542",24:"#ffe9b0"}[tier] || "#ffe9b0";
-    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}" style="--flap:${flap}deg;--tqg:${glow};--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.95),0 0 7px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.9)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
+    return `<span class="ttlW ttlHQ ttlHQg${name.length >= 7 ? " long" : ""}${sm ? " sm" : ""}${wing === "devil" ? " dv" : ""}${wingCls(wing, wc)}" style="--flap:${flap}deg;--tqg:${glow};${wingVar(wing, wc)}--tqc:${TTL_HQ_C[L]};--tqs:${"CDFHI".includes(L) ? "0 1px 2px rgba(255,255,255,.95),0 0 7px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.9)" : "0 1px 3px rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.25)"}">`
       + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(wing === "devil")}`
       + `<img class="tqImg" src="${src}" alt="" draggable="false">`
       + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}${spk}</span>`;
   }
   // Q版稱號牌 Lv1-12（2026-12-20 使用者選定）：1-6 無翅膀輕微浮動；7-12 原造型 Q 版小翅膀拍動；文字疊加套各模式名稱與實際 Lv
   const TTL_Q_C = {1:"#7d470f",2:"#a80f3d",3:"#9a3d00",4:"#0a6349",5:"#ffffff",6:"#fff3c4",7:"#ffffff",8:"#ffffff",9:"#6b3a2a",10:"#7a4a12",11:"#6b3a08",12:"#6b3a08"};
-  function qHtml(tier, tag, name, sm, wing){
+  function qHtml(tier, tag, name, sm, wing, wc){
     const src = (window.TTL_Q_IMG||{})[tier]||"";
     const sh = tier === 5 ? "0 1px 3px rgba(10,60,140,.65),0 0 6px rgba(10,60,140,.45)" : tier === 6 ? "0 1px 3px rgba(100,10,10,.8),0 0 6px rgba(100,10,10,.5)" : tier === 7 || tier === 8 ? "0 1px 3px rgba(20,10,70,.55),0 0 6px rgba(20,10,70,.35)" : "0 1px 2px rgba(255,255,255,.85),0 0 5px rgba(255,255,255,.6)";
     if(tier >= 7){
       const dv = wing === "devil";
       const hrn = dv ? `<span class="hrn l">${D40H}</span><span class="hrn r">${D40H}</span>` : "";
       const flap = tier >= 11 ? 6.5 : tier >= 9 ? 5.5 : 5;
-      return `<span class="ttlW ttlHQ ttlQ ttlQw${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}" style="--flap:${flap}deg;--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
+      const glow = {7:"#a99bff",8:"#7fd4ff",9:"#ff9ec4",10:"#ffe9b0",11:"#f5c542",12:"#f5c542"}[tier];
+      return `<span class="ttlW ttlHQ ttlHQg ttlQ ttlQw${name.length >= 6 ? " long" : ""}${sm ? " sm" : ""}${dv ? " dv" : ""}${wingCls(wing, wc)}" style="--flap:${flap}deg;--tqg:${glow};${wingVar(wing, wc)}--tqc:${TTL_Q_C[tier]};--tqs:${sh}">`
         + `<img class="tqW l" src="${src}" alt="" draggable="false"><img class="tqW r" src="${src}" alt="" draggable="false">${batHtml(dv)}`
         + `<img class="tqImg" src="${src}" alt="" draggable="false">`
         + `<span class="tqTx">${tag ? `<span class="tlv">${esc(tag)}</span>` : ""}<span class="tqNm">${esc(name)}</span></span>${hrn}</span>`;
@@ -1162,14 +1176,16 @@ const App = (function(){
   function ttlHtml(h, wing, sm, wc, sel){
     const n = lvOf(h || 0), chosen = validTtl(sel, n) || n;
     const name = lvName(chosen).replace(/^Lv\d+\s*/, "");
-    if(chosen <= 12) return qHtml(chosen, "Lv" + n, name, sm, wing);
+    if(wc === undefined) wc = wing === "devil" ? { dc: roomDc } : roomWc;
+    if(chosen <= 12) return qHtml(chosen, "Lv" + n, name, sm, wing, wc);
     if(chosen >= 13 && chosen < 40) return hqHtml(Math.min(chosen, 24), "Lv" + n, name, sm, wing, wc);
-    return oldHtml(chosen >= 40 ? 40 : chosen, "Lv" + n, name, sm, wing, wc);
+    if(chosen >= 40) return new40Html("Lv" + n, name, sm, wing, wc);
+    return oldHtml(chosen, "Lv" + n, name, sm, wing, wc);
   }
   ctx.ttlHtml = (h, sm) => ttlHtml(h, roomWing, sm, undefined, roomTtl);
   // 給遊戲用的同款稱號牌：t 是外觀等級（1~24，40＝最高的大翅膀），name 是稱號、tag 是前面的小字（原本的 Lv 那格）
   ctx.ttlBadge = (t, name, tag, sm) => { const tier = t >= 40 ? 40 : Math.max(1, Math.min(24, (t | 0) || 1));
-    return tier <= 12 ? qHtml(tier, tag || "", name, sm, "angel") : tier >= 13 && tier < 40 ? hqHtml(tier, tag || "", name, sm, "angel", "gold") : oldHtml(tier, tag || "", name, sm, "angel", "gold"); };
+    return tier <= 12 ? qHtml(tier, tag || "", name, sm, roomWing, roomWing === "devil" ? { dc: roomDc } : roomWc) : tier >= 13 && tier < 40 ? hqHtml(tier, tag || "", name, sm, roomWing, roomWing === "devil" ? { dc: roomDc } : roomWc) : new40Html(tag || "", name, sm, roomWing, roomWing === "devil" ? { dc: roomDc } : roomWc); };
   // 會動的稱號只在畫面上看得到的時候才動，排行榜、圖鑑一次很多個也不會卡
   (() => {
     if(!("IntersectionObserver" in window) || !("MutationObserver" in window)) return;
@@ -4602,7 +4618,7 @@ const App = (function(){
     const rows = Array.from({ length: 24 }, (_, i) => i + 1).concat([40]).map(n => {
       const need = lvNeed(n), got = h >= need, on = using === n;
       return `<div class="lbRow ${n === cur ? "cur" : ""} ${got ? "got pick" : ""} ${on ? "on" : ""}" ${got ? `data-ttl="${n}" role="button" tabindex="0"` : ""}><div class="lbT">${ttlHtml(need, roomWing, undefined, undefined, n)}</div>
-        <small>${on ? "<b>使用中</b>" : got ? "已經解鎖・點一下使用" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === cur ? `<br><b>${roomMode==="solo" ? "你" : "你們"}目前 Lv${cur}</b>` : ""}${n === 24 ? "<br>之後每一級都是傳說喵（用這款），一直升下去" : n === 40 ? `<br>Lv40 起${roomWing === "devil" ? "換成會變色的惡魔大翅膀，還有尾巴纏著" : "換成會發光的熾天使大翅膀"}` : ""}</small></div>`; }).join("");
+        <small>${on ? "<b>使用中</b>" : got ? "已經解鎖・點一下使用" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === cur ? `<br><b>${roomMode==="solo" ? "你" : "你們"}目前 Lv${cur}</b>` : ""}${n === 24 ? "<br>之後每一級都是傳說喵（用這款），一直升下去" : n === 40 ? `<br>Lv40 是${roomWing === "devil" ? "黑金龍翼惡魔版" : "六翼熾天使版"}，顏色到設定選` : ""}</small></div>`; }).join("");
     const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${roomMode==="solo" ? `<b>怎麼拿小魚乾升等級</b>
         <span>每天打開小窩 +4<i id="lbB"></i></span><span>玩單人遊戲 +2<i id="lbP">每天最多 3 次</i></span><span>連續 7 天都有來 +10<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
         ${roomMode==="family" && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${roomMode==="family" ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${roomMode==="family" && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
@@ -7090,8 +7106,8 @@ const App = (function(){
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(7), w, true)}</span><b>${w==="angel"?"天使版":"惡魔版"}</b></button>`).join("")}</div><div class="k">Lv7–24 稱號可選天使版或惡魔版，翅膀會拍動，兩個人會一起換；Lv25–39 沿用 Lv24 所選版。</div>
-      <h3 class="wcH" id="dcH" ${roomWing==="devil"?"":"hidden"}>Lv40 惡魔翅膀・選顏色</h3><div class="wcPick g3" id="dcPick" ${roomWing==="devil"?"":"hidden"}>${Object.keys(D40C).map(k=>`<button data-dc="${k}" class="${roomDc===k?"on":""}"><span class="wcPrev dcPrev">${d40Html(40, "", true, k)}</span><b>${D40C[k].n}</b></button>`).join("")}</div>
-      <h3 class="wcH" id="wcH" ${roomWing==="devil"?"hidden":""}>Lv40 熾天使翅膀・選顏色</h3><div class="wcPick g3" id="wcPick" ${roomWing==="devil"?"hidden":""}>${Object.keys(S40C).map(k=>`<button data-wc="${k}" class="${roomWc===k?"on":""}"><span class="wcPrev">${s40Html(40, "", true, k)}</span><b>${S40C[k].n}</b></button>`).join("")}</div>
+      <h3 class="wcH" id="dcH" ${roomWing==="devil"?"":"hidden"}>惡魔版翅膀・選顏色（Lv7–40）</h3><div class="wcPick g3" id="dcPick" ${roomWing==="devil"?"":"hidden"}>${Object.keys(D40C).map(k=>`<button data-dc="${k}" class="${roomDc===k?"on":""}"><span class="wcPrev dcPrev">${new40Html("", "傳說喵情侶", true, "devil", { dc:k })}</span><b>${D40C[k].n}</b></button>`).join("")}</div>
+      <h3 class="wcH" id="wcH" ${roomWing==="devil"?"hidden":""}>天使版翅膀・選顏色（Lv7–40）</h3><div class="wcPick g3" id="wcPick" ${roomWing==="devil"?"hidden":""}>${Object.keys(S40C).map(k=>`<button data-wc="${k}" class="${roomWc===k?"on":""}"><span class="wcPrev">${new40Html("", "傳說喵情侶", true, "angel", k)}</span><b>${S40C[k].n}</b></button>`).join("")}</div>
       <div class="k">${(() => { const hh = stateCache.moqi && stateCache.moqi.state ? stateCache.moqi.state.hearts || 0 : 0; return lvOf(hh) >= 40 ? "你們已經是 Lv40 了！選好的顏色會馬上換上" : `親密等級到 Lv40（${lvNeed(40)} 條小魚乾）會換成會發光的大翅膀，可以先選好顏色`; })()}</div><button class="btn sub" id="wBook" style="margin-top:8px">${icon("star")} 看所有稱號</button></div>
       <div class="box set"><h2>整體風格</h2><div class="sthemes" id="sthm">${SITE_THEMES.map(([id,n,bg,pa,ln,ac,sh])=>`<button data-st="${id}" class="${(store.get("mw_theme")||"cream")===id?"on":""}"><span class="stPrev" style="background-color:${bg};background-image:linear-gradient(${ln}14 1px,transparent 1px),linear-gradient(90deg,${ln}14 1px,transparent 1px)"><b style="background:${pa};border-color:${ln};box-shadow:2px 2px 0 ${sh}"></b><i style="background:${ac};border-color:${ln}"></i><s>${icon("heart",{K:ac,W:pa,O:ln})}</s></span>${n}</button>`).join("")}</div></div>
       <div class="box set"><h2>字體</h2><div class="fontPick" id="fPick"><button data-f="pixel" class="${["sys","huninn","jason","pop"].includes(store.get("mw_font"))?"":"on"}" style="font-family:Cubic11">像素字 貓窩</button><button data-f="sys" class="${store.get("mw_font")==="sys"?"on":""}" style="font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif">一般字 貓窩</button><button data-f="huninn" class="${store.get("mw_font")==="huninn"?"on":""}" style="font-family:HuninnPreview">粉圓體 貓窩</button><button data-f="jason" class="${store.get("mw_font")==="jason"?"on":""}" style="font-family:JasonPreview">清松手寫體 貓窩</button><button data-f="pop" class="${store.get("mw_font")==="pop"?"on":""}" style="font-family:PopPreview">大波浪圓體 貓窩</button></div></div>
@@ -7242,10 +7258,10 @@ const App = (function(){
       try{ await update("room", st=>Object.assign(st||{}, { wing:w })); }catch(e){} toast(`換成${w==="angel"?"天使版":"惡魔版"}稱號了`); }));
     $("dcPick") && $("dcPick").querySelectorAll("[data-dc]").forEach(b=>b.addEventListener("click", async ()=>{ const c = b.dataset.dc; if(c===roomDc) return; SFX.select();
       roomDc = c; $("dcPick").querySelectorAll("[data-dc]").forEach(x=>x.classList.toggle("on", x===b)); lastHdr = ""; renderHeader(); renderMeter();
-      try{ await update("room", st=>Object.assign(st||{}, { dc:c })); }catch(e){} toast(`Lv40 惡魔翅膀換成「${D40C[c].n}」了`); }));
+      try{ await update("room", st=>Object.assign(st||{}, { dc:c })); }catch(e){} toast(`惡魔版翅膀換成「${D40C[c].n}」了`); }));
     $("wcPick") && $("wcPick").querySelectorAll("[data-wc]").forEach(b=>b.addEventListener("click", async ()=>{ const c = b.dataset.wc; if(c===roomWc) return; SFX.select();
       roomWc = c; $("wcPick").querySelectorAll("[data-wc]").forEach(x=>x.classList.toggle("on", x===b)); lastHdr = ""; renderHeader(); renderMeter();
-      try{ await update("room", st=>Object.assign(st||{}, { wc:c })); }catch(e){} toast(`Lv40 翅膀換成「${S40C[c].n}」了`); }));
+      try{ await update("room", st=>Object.assign(st||{}, { wc:c })); }catch(e){} toast(`天使版翅膀換成「${S40C[c].n}」了`); }));
     v.querySelectorAll("[data-tog]").forEach(b=>b.addEventListener("click", ()=>{ const k = b.dataset.tog, on = store.get(k)==="0"; store.set(k, on?"1":"0"); b.classList.toggle("on", on); SFX.select(); }));
     $("fPick").querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_font", b.dataset.f); applyFont(); SFX.select(); dcSyncSoon(true); $("fPick").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
     $("sthm").querySelectorAll("[data-st]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_theme", b.dataset.st); applyTheme(); SFX.select(); dcSyncSoon(true); $("sthm").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
