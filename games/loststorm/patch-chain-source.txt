@@ -1694,3 +1694,14 @@ __lsBundle=__lsBundle
   .split('else if(_d2<784&&e.__lsCulled)').join('else if(_d2<(window.__lsCullIn2||784)&&e.__lsCulled)')
   .split('if(e.__lsAnimSkip<(_d2>400?(_low?14:12):_d2>_very?(_low?10:8):(_low?6:4)))E=null;').join('if(e.__lsAnimSkip<(_d2>400?(_low?18:16):_d2>_very?(_low?12:10):(_low?8:6)))E=null;')
 ;
+
+// 手機 10 幀＋看不到怪物（2026-12-20 v1337）：
+// 幀率上限 Qxt 原本用「歷史最小 rAF 間隔」算跳幀數且永遠不重置，iOS 只要
+// 出現一次異常短間隔（如 3ms）就永久鎖成約 10 幀，降解析/卸怪都救不了。
+// 改成時間制：距上次執行 >= 目標間隔-earlyMs 才跑，晚到不補跑。
+// 怪物消失是 index.html 骨骼隔幀改寫 bindMatrix 造成（見 index.html 註解），
+// 已移除該改寫；卸載半徑放寬手機 36m/32m、電腦 40m/36m。
+__lsBundle=__lsBundle
+  .split('function Qxt(e){let t=e===null||!(e>0)?null:1e3/e,n=null,r=0,i=0,a=1;return{due(e){if(t===null)return!0;if(n!==null){let o=e-n;if(o>2&&o<50&&(r===0||o<r))r=o}n=e;if(r>0)a=Math.max(1,Math.round(t/r));i+=1;return i%a===0},setRate(e){let o=e===null||!(e>0)?null:1e3/e;o!==t&&(t=o,i=0)}}}')
+  .join('function Qxt(e){let t=e===null||!(e>0)?null:1e3/e,n=null;return{due(e){if(t===null)return!0;if(n===null||e-n>=t-Zxt.earlyMs){n=n===null||e-n>=t*2?e:n+t;return!0}return!1},setRate(e){let o=e===null||!(e>0)?null:1e3/e;o!==t&&(t=o,n=null)}}}')
+;
