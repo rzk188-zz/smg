@@ -138,8 +138,8 @@ async function memberOf(uid: string) {
 }
 // 現行貓只有 6 種新貓色（設定頁無名稱標籤，後台用顏色辨識）；舊貓/限定貓/生日/成就補發已全刪，不要加回
 const CAT_COLORS = ["milktea", "black", "gray", "cow", "orange", "white"];
-// Pochi 家具 23 件（小窩共用擁有 pet.pochiOwned 的 pochi_<id>；眼鏡各買各的 pochi_glasses_<uid>，也可存玩家檔案 outfits 的 "glasses"）
-const POCHI_ITEMS = ["curtain","picplant","tag1","hearttag","shelf","plant","scratch","roundscratch","table","foodbag","bowl2","catfood","carrier","home","bowl","stripescratch","playground","blinds","bigwin","tower3","stairs","pole","smallframe"];
+// Pochi 家具 42 件（小窩共用擁有 pet.pochiOwned 的 pochi_<id>；眼鏡各買各的 pochi_glasses_<uid>，也可存玩家檔案 outfits 的 "glasses"）
+const POCHI_ITEMS = ["curtain","picplant","tag1","hearttag","shelf","plant","scratch","roundscratch","table","foodbag","bowl2","catfood","carrier","home","bowl","stripescratch","playground","blinds","bigwin","tower3","stairs","pole","smallframe","cozy_pic1","cozy_pic2","cozy_desklamp","cozy_sofa1","cozy_lowcab","cozy_cart1","cozy_sofa3","cozy_stool","cozy_coffee","cozy_console","cozy_wallshelf","cozy_bookcase","cozy_plant_s","cozy_floorlamp","cozy_cart2","cozy_tv","cozy_plant_l","cozy_tile1","cozy_tile2"];
 async function pochiView(coupleId: string, uid: string) {
   const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", coupleId).eq("game", "pet").maybeSingle();
   const { data: room } = await supabase.from("game_state").select("state").eq("couple_id", coupleId).eq("game", "pochiroom").maybeSingle();
