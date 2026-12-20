@@ -31,11 +31,17 @@ jobs:
             base64 -d "$f" > "$out"
             echo "$out $(stat -c%s "$out") bytes"
           done
+          mkdir -p icons/n
+          for f in icons/b64/n/*.b64.txt; do
+            out="icons/n/$(basename "$f" .b64.txt)"
+            base64 -d "$f" > "$out"
+            echo "$out $(stat -c%s "$out") bytes"
+          done
       - name: 有變才 commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add icons/share.jpg icons/apple-touch-icon.png icons/icon-192.png icons/icon-512.png icons/icon-maskable-512.png icons/badge-96.png
+          git add icons/share.jpg icons/apple-touch-icon.png icons/icon-192.png icons/icon-512.png icons/icon-maskable-512.png icons/badge-96.png icons/n/*.png
           if git diff --cached --quiet; then
             echo "圖檔沒變，不 commit"
           else
