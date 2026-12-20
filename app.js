@@ -1802,9 +1802,7 @@ const App = (function(){
     ["cozy_floorlamp","落地燈","pochiCozy_floorlamp pochiSmooth",40,50,42,110],
     ["cozy_cart2","卡帶盒2","pochiCozy_cart2 pochiSmooth",40,70,64,46],
     ["cozy_tv","電視","pochiCozy_tv pochiSmooth",40,55,104,113],
-    ["cozy_plant_l","大盆栽","pochiCozy_plant_l pochiSmooth",40,60,76,67],
-    ["cozy_tile1","地磚・灰","pochiCozy_tile1 pochiSmooth",40,70,96,51],
-    ["cozy_tile2","地磚・米","pochiCozy_tile2 pochiSmooth",40,70,96,51]
+    ["cozy_plant_l","大盆栽","pochiCozy_plant_l pochiSmooth",40,60,76,67]
 
 
 
@@ -1878,7 +1876,7 @@ const App = (function(){
   const POCHI_PRICE = { curtain:100, picplant:30, tag1:30, hearttag:30, shelf:100, plant:60, scratch:60, roundscratch:100,
     table:60, foodbag:30, bowl2:30, catfood:30, carrier:100, home:150, bowl:30, stripescratch:60, playground:150,
     blinds:60, bigwin:100, tower3:150, stairs:150, pole:60, smallframe:30,
-    cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_lowcab:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_tv:100, cozy_plant_l:60, cozy_tile1:30, cozy_tile2:30 };
+    cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_lowcab:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_tv:100, cozy_plant_l:60 };
   const GLASSES_PRICE = 100;
   const pochiOwnId = (id, uid) => id === "glasses" ? "pochi_glasses_" + (uid || me.uid) : "pochi_" + id;
   const petCoins = () => Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
@@ -2045,7 +2043,7 @@ const App = (function(){
     if(r) pochiRoomSt = r;
     return r;
   }
-  const POCHI_REMOVED = ["toyfish","dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","play","cans","fish","mouse","tag2","ball","ball-blue","ball-orange","ball-pink","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
+  const POCHI_REMOVED = ["cozy_tile1","cozy_tile2","toyfish","dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","play","cans","fish","mouse","tag2","ball","ball-blue","ball-orange","ball-pink","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
   let pochiCleaning = false;
   async function pochiCleanRemoved(st){ // 已移除的 7 件物品從存檔清掉（含已放的）
     const legacyIds = Object.entries(POCHI_VARIANTS).flatMap(([gid,vars]) => vars.map(v => v[0]).filter(id => id !== gid));
