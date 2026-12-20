@@ -6933,7 +6933,7 @@ body[data-theme="night"] @media (prefers-reduced-motion:reduce){.cgHolo,.cgSpark
 .dgTowerInfo{flex:none;display:flex;gap:8px;padding:8px 10px 0}
 .dgTowerReward{flex:1;background:linear-gradient(180deg,#fffaf0,#f8efdb);border:2px solid #d8c49a;border-radius:11px;padding:7px 9px;text-align:center}
 .dgTowerReward small{display:block;font-size:12px;font-weight:900;color:#8a6f4d;margin-bottom:3px}
-.dgTowerReward span{display:inline-block;font-weight:900;font-size:14.5px;color:#4a3421;background:#fff;border:1.5px solid #e2d2ae;border-radius:8px;padding:2px 8px;margin:1px}
+.dgTowerReward span{display:inline-block;font-weight:900;font-size:14px;color:#4a3421;background:#fff;border:1.5px solid #e2d2ae;border-radius:8px;padding:2px 8px;margin:1px}
 .dgTowerMons{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px 0}
 .dgTowerMons small{font-weight:900;color:#5a4632;font-size:13px}
 .dgTowerMons>span{position:relative;width:44px;height:44px;background:linear-gradient(160deg,#3a4a6b,#22304a);border:2px solid #6b4a2e;border-radius:9px;padding:3px}
@@ -8622,13 +8622,11 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* 活動貓名字牌掛在腳下（不往上疊身體）；房間縮放時反向縮放，螢幕上維持原大小不蓋貓 */
 .pochiNameTag{position:absolute;z-index:260;pointer-events:none;transform:translate(-50%,1px) scale(calc(1/var(--pz,1)));transform-origin:50% 0;margin:0;font-size:12px;padding:0 8px;border-width:2px;white-space:nowrap}
 
-/* 高質量稱號牌 A-L（2026-12-20）：無字底圖＋文字疊加 */
-.ttlHQ{position:relative;display:inline-block;width:202px;max-width:88vw;vertical-align:middle;line-height:0}
-.ttlHQ.sm{width:150px}
-.ttlHQ.s40{width:232px;margin:2px 0}
-.ttlHQ.sm.s40{width:172px;margin:0}
-.ttlHQ .tqImg{width:100%;height:auto;display:block;pointer-events:none;user-select:none}
-.ttlHQ .tqTx{position:absolute;left:16%;right:16%;top:41%;height:34%;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--tqc,#fff);font-size:14.5px;font-weight:700;line-height:1;white-space:nowrap;text-shadow:var(--tqs,0 1px 3px rgba(0,0,0,.45))}
+/* 高質量稱號牌 A-L（Lv13-24）：無字底圖＋文字疊加；壓扁到接近原本稱號牌尺寸（176x54，原本約 150-200x40-70） */
+.ttlHQ{position:relative;display:inline-block;width:176px;height:54px;max-width:88vw;vertical-align:middle;line-height:0}
+.ttlHQ.sm{width:140px;height:43px}
+.ttlHQ .tqImg{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+.ttlHQ .tqTx{position:absolute;left:15%;right:15%;top:36%;height:38%;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--tqc,#fff);font-size:14.5px;font-weight:700;line-height:1;white-space:nowrap;text-shadow:var(--tqs,0 1px 3px rgba(0,0,0,.45))}
 .ttlHQ.sm .tqTx{font-size:11px;gap:3px}
 .ttlHQ .tqTx .tlv{font-size:.78em;opacity:.92}
 .ttlHQ.dv :is(.tqImg,.tqW){filter:drop-shadow(0 0 7px rgba(160,90,255,.55))}
@@ -8641,8 +8639,8 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .tzStage .tzBadge>.ttlHQ{zoom:1.35}
 .ttlRow .ttlBig>.ttlHQ{zoom:1}
 .pochiWing>.ttlHQ{zoom:1}
-.lbRow .ttlHQ{width:196px}
-.wingPick .ttlHQ.sm{width:138px}
+.lbRow .ttlHQ{width:176px;height:54px}
+.wingPick .ttlHQ.sm{width:132px;height:40px}
 .ttlHQ.wc-blue :is(.tqImg,.tqW){filter:hue-rotate(205deg)}
 .ttlHQ.wc-pink :is(.tqImg,.tqW){filter:none}
 
@@ -8663,3 +8661,6 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 .ttlHQ .tqSpk.c{right:3%;bottom:6%;animation-delay:.3s}.ttlHQ .tqSpk.d{left:3%;bottom:4%;animation-delay:.9s}
 .ttlHQ.sm .tqSpk{font-size:8px}
 @media (prefers-reduced-motion:reduce){.ttlHQ .tqW,.ttlHQ .tqSpk{animation:none}}
+
+.lrT .ttlHQ{width:150px;height:46px}
+.ttlW.ttlHQ.dv .hrn{position:absolute;top:-3px;width:11px;z-index:3;line-height:0;pointer-events:none}.ttlHQ .hrn svg{width:100%;height:auto;display:block}.ttlW.ttlHQ.dv .hrn.l{left:30%;transform:scaleX(-1)}.ttlW.ttlHQ.dv .hrn.r{right:30%}
