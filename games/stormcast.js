@@ -1,11 +1,12 @@
-// 遊戲：釣魚（原作 Stormcast，官方站 stormcastgame.com；原始碼不複製進本倉庫，
-// 直接嵌入官方站遊玩，保留官方 credit，公開前需先取得作者授權）
+// 遊戲：釣魚（原作 Stormcast by YIMin0123，已付費授權私人試玩，公開前再告知作者；credit 見 games/stormcast/CREDITS.md）
 // 未公開：密碼鎖沿用未公開遊戲同一組（只存雜湊、每次輸入不記住），公告未發。
-// 存檔／多人都在官方那邊，貓窩不碰資料、不加貓幣。
+// 正式搬入：遊戲本體在 games/stormcast/，不連原作者伺服器；權威邏輯本機跑，
+// 存檔存貓窩 Supabase 綁定帳號（ctx.accountSave），多人位置經 Supabase Realtime 廣播同步。不加貓幣。
 (function(){
 "use strict";
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
 const OFFICIAL = "https://stormcastgame.com/";
+const LOCAL = "games/stormcast/index.html";
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -41,13 +42,52 @@ App.registerGame({
     el.querySelector("#scGo").addEventListener("click", go);
     el.querySelector("#scPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
   },
-  _start(el, ctx){
+  async _start(el, ctx){
     el.innerHTML = `<div id="scWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#0b2a3f;overflow:hidden">
       <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
       <button id="scFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:5;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
     const wrap = el.querySelector("#scWrap"), frame = el.querySelector("iframe"),
           fsBtn = el.querySelector("#scFs");
-    frame.src = OFFICIAL;
+    // 帳號存檔先放進 localStorage，遊戲本機伺服器進房時讀；之後遊戲存檔經 postMessage 回來存帳號
+    try{
+      const remote = ctx.accountLoad ? await Promise.race([ctx.accountLoad("stormcast"),
+        new Promise(r => setTimeout(() => r(null), 4000))]) : null;
+      let local = null; try{ local = JSON.parse(localStorage.getItem("stormcast.account") || "null"); }catch(e){}
+      if(remote && (!local || (remote.at || 0) > (local.at || 0)))
+        localStorage.setItem("stormcast.account", JSON.stringify(remote));
+    }catch(e){}
+    // 多人橋：本機遊戲送出的位置等訊息經 Supabase Realtime 廣播給同窩的人；收到對方的轉進遊戲
+    let myName = "", myLook = "girl", helloTimer = null, flushTimer = null; const pending = {};
+    const onMsg = e => {
+      if(e.origin !== location.origin || !e.data) return;
+      if(e.data.type === "stormcast-save" && ctx.accountSave) ctx.accountSave("stormcast", e.data.state).catch(() => {});
+      else if(e.data.type === "stormcast-out"){
+        const m = e.data.m;
+        if(m.t === "p" || m.t === "b"){   // 位置 10Hz 太密，廣播節流 5Hz（留最新）
+          pending[m.t] = m;
+          if(!flushTimer) flushTimer = setTimeout(() => { flushTimer = null;
+            for(const k of ["p", "b"]) if(pending[k]){ ctx.broadcast({ g: "stormcast", k: "msg", m: pending[k], name: myName, look: myLook }); pending[k] = null; } }, 200);
+        } else ctx.broadcast({ g: "stormcast", k: "msg", m, name: myName, look: myLook });
+      }
+      else if(e.data.type === "stormcast-joined"){
+        myName = e.data.name || ""; myLook = e.data.look || "girl";
+        ctx.broadcast({ g: "stormcast", k: "hello", name: myName, look: myLook });
+        if(helloTimer) clearInterval(helloTimer); if(flushTimer) clearTimeout(flushTimer);
+        helloTimer = setInterval(() => ctx.broadcast({ g: "stormcast", k: "hello", name: myName, look: myLook }), 5000);
+      }
+    };
+    addEventListener("message", onMsg);
+    const offBc = ctx.onBroadcast(p => {
+      if(!p || p.g !== "stormcast" || p.from === (ctx.me && ctx.me.uid)) return;
+      try{ frame.contentWindow.postMessage({ type: "stormcast-remote", uid: p.from, k: p.k, m: p.m, name: p.name, look: p.look }, location.origin); }catch(e){}
+    });
+    this._bridgeStop = () => {
+      removeEventListener("message", onMsg); offBc();
+      if(helloTimer) clearInterval(helloTimer); if(flushTimer) clearTimeout(flushTimer);
+      try{ ctx.broadcast({ g: "stormcast", k: "bye" }); }catch(e){}
+      if(ctx.accountFlush) ctx.accountFlush("stormcast").catch(() => {});
+    };
+    frame.src = LOCAL;
 
     // 全螢幕（照微光溪谷）：右上 ⛶ 點了才進；電腦/安卓真全螢幕，iPhone 假全螢幕蓋滿畫面
     let fakeFs = false, fsLast = 0;
@@ -82,6 +122,6 @@ App.registerGame({
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
     };
   },
-  unmount(){ document.body.classList.remove("elOn"); if(this._stop) this._stop(); },
+  unmount(){ document.body.classList.remove("elOn"); if(this._bridgeStop) this._bridgeStop(); if(this._stop) this._stop(); },
 });
 })();
