@@ -5248,39 +5248,77 @@ const TOWN_ME=(()=>{try{const d=localStorage.getItem('mw_kanpai_cat')||'';
   for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
   return URL.createObjectURL(new Blob([buf],{type:'image/png'}));
  }catch(e){return TOWN_GIRL}})();
-/* 主角貓走路動畫：引擎只吃單張貼圖，攔截它上傳主角圖的那張 WebGL 貼圖，
-   之後逐幀把貓窩 run 圖條的幀重新上傳到同一張貼圖（移動播走路、停下 idle）。
-   方向翻面沿用引擎對主角平面的處理。 */
+/* 主角貓走路動畫（overlay 版）：
+   真因1：three.js 在 WebGL2 用 texStorage2D+texSubImage2D 上傳貼圖，舊版只攔 texImage2D 永遠不命中。
+   真因2：引擎走路動畫把人物平面上下分離晃動，換貼圖也消除不了。
+   改法：攔截主角圖上傳（texImage2D/texSubImage2D 都攔）換成透明圖，引擎主角隱形；
+   同時攔截 draw 與 modelView/projection 矩陣，投影出主角螢幕座標，
+   用 DOM overlay 播貓窩 run 逐幀（移動播走路、停下 idle），大小放大到與 NPC 相稱。 */
 (()=>{try{
   const raw=localStorage.getItem('mw_kanpai_cat_frames'); if(!raw||TOWN_ME===TOWN_GIRL)return;
   const F=JSON.parse(raw); if(!F||!Array.isArray(F.run)||F.run.length<2)return;
-  const imgs=F.run.map(src=>{const im=new Image();im.src=src;return im});
-  const idleIm=new Image(); idleIm.src=F.idle||F.run[0];
-  let cap=null,movingUntil=0,fi=0,lastKey='';
+  const runSrc=F.run, idleSrc=F.idle||F.run[0];
+  let movingUntil=0,fi=0,flip=1,lastX=null;
   const bump=()=>{movingUntil=Date.now()+450};
   addEventListener('keydown',bump,true); addEventListener('touchmove',bump,{capture:true,passive:true});
   addEventListener('pointermove',e=>{if(e.buttons)bump()},{capture:true,passive:true});
-  const patch=proto=>{ if(!proto||proto.__mwCat)return; proto.__mwCat=1;
-    const orig=proto.texImage2D;
-    proto.texImage2D=function(){ const src=arguments[arguments.length-1];
-      const r=orig.apply(this,arguments);
-      try{ if(src&&src.src===TOWN_ME) cap={gl:this,tex:this.getParameter(this.TEXTURE_BINDING_2D)}; }catch(e){}
-      return r; }; };
-  patch(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);
-  patch(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);
-  setInterval(()=>{ if(!cap||!cap.tex)return;
-    const moving=Date.now()<movingUntil;
-    const im=moving?imgs[fi++%imgs.length]:idleIm;
-    const key=(moving?'r'+(fi%imgs.length):'idle');
-    if(key===lastKey||!im.complete||!im.naturalWidth)return; lastKey=key;
-    const gl=cap.gl; try{
-      const prev=gl.getParameter(gl.TEXTURE_BINDING_2D);
-      gl.bindTexture(gl.TEXTURE_2D,cap.tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-      gl.bindTexture(gl.TEXTURE_2D,prev);
-    }catch(e){ cap=null; }
+  /* overlay DOM */
+  const ov=document.createElement('img'); ov.alt=''; ov.draggable=false;
+  ov.style.cssText='position:fixed;z-index:60;pointer-events:none;display:none;image-rendering:auto;transform-origin:50% 100%';
+  ov.src=idleSrc; document.body.appendChild(ov);
+  let lastDraw=0,acc=null;
+  const isMe=src=>{try{return src&&(src.src===TOWN_ME||(src.width===320&&src.height===470&&src.src&&String(src.src).indexOf('blob:')===0))}catch(e){return false}};
+  const blank=()=>{const c=document.createElement('canvas');c.width=320;c.height=470;return c};
+  const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let v=0;for(let k=0;k<4;k++)v+=a[k*4+r]*b[c*4+k];o[c*4+r]=v}return o};
+  const proj=(m,x,y)=>{const w=m[3]*x+m[7]*y+m[15];return [ (m[0]*x+m[4]*y+m[12])/w, (m[1]*x+m[5]*y+m[13])/w ]};
+  const patch=proto=>{ if(!proto||proto.__mwCat2)return; proto.__mwCat2=1;
+    const locName=new WeakMap(), mats={}, units={}; let activeUnit=0, capTex=null;
+    const origLoc=proto.getUniformLocation;
+    proto.getUniformLocation=function(pr,name){const l=origLoc.call(this,pr,name); if(l)locName.set(l,name); return l};
+    const origUM=proto.uniformMatrix4fv;
+    proto.uniformMatrix4fv=function(loc,tr,val){ try{const n=locName.get(loc); if(n==='modelViewMatrix'||n==='projectionMatrix')mats[n]=Float32Array.from(val)}catch(e){} return origUM.apply(this,arguments)};
+    const origAU=proto.activeTexture;
+    proto.activeTexture=function(u){activeUnit=u-this.TEXTURE0; return origAU.call(this,u)};
+    const origBT=proto.bindTexture;
+    proto.bindTexture=function(t,tex){ if(t===this.TEXTURE_2D)units[activeUnit]=tex; return origBT.apply(this,arguments)};
+    const capUpload=(gl,src)=>{ if(isMe(src)){capTex=units[activeUnit]||gl.getParameter(gl.TEXTURE_BINDING_2D); return blank()} return null };
+    const origTI=proto.texImage2D;
+    proto.texImage2D=function(){ const a=[...arguments],src=a[a.length-1],b=capUpload(this,src); if(b)a[a.length-1]=b; return origTI.apply(this,a)};
+    if(proto.texSubImage2D){ const origTS=proto.texSubImage2D;
+      proto.texSubImage2D=function(){ const a=[...arguments],src=a[a.length-1],b=capUpload(this,src); if(b)a[a.length-1]=b; return origTS.apply(this,a)}; }
+    const onDraw=gl=>{ try{
+      if(!capTex||!mats.modelViewMatrix||!mats.projectionMatrix)return;
+      let bound=false; for(const u in units)if(units[u]===capTex)bound=true;
+      if(!bound)return;
+      const cv=gl.canvas, r=cv.getBoundingClientRect(); if(!r.width)return;
+      const m=mul(mats.projectionMatrix,mats.modelViewMatrix);
+      const c=proj(m,0,0), t=proj(m,0,0.5), b=proj(m,0,-0.5);
+      const sx=v=>r.left+(v+1)/2*r.width, sy=v=>r.top+(1-v)/2*r.height;
+      const pt={x:sx(c[0]),top:sy(t[1]),bot:sy(b[1])};
+      if(!isFinite(pt.x+pt.top+pt.bot))return;
+      /* 上下分離的兩半會各 draw 一次：合併成完整範圍 */
+      if(!acc||Date.now()-acc.at>50)acc={x:pt.x,top:pt.top,bot:pt.bot,at:Date.now()};
+      else{acc.x=(acc.x+pt.x)/2;acc.top=Math.min(acc.top,pt.top);acc.bot=Math.max(acc.bot,pt.bot);acc.at=Date.now()}
+      lastDraw=Date.now();
+    }catch(e){} };
+    const origDE=proto.drawElements;
+    proto.drawElements=function(){ onDraw(this); return origDE.apply(this,arguments)};
+    const origDA=proto.drawArrays;
+    proto.drawArrays=function(){ onDraw(this); return origDA.apply(this,arguments)};
+  };
+  patch(window.WebGLRenderingContext&&window.WebGLRenderingContext.prototype);
+  patch(window.WebGL2RenderingContext&&window.WebGL2RenderingContext.prototype);
+  setInterval(()=>{ const now=Date.now();
+    if(!acc||now-lastDraw>350){ov.style.display='none';return}
+    const planeH=Math.max(24,acc.bot-acc.top), H=planeH*1.65, W=H*320/470;
+    if(lastX!==null&&Math.abs(acc.x-lastX)>2)flip=acc.x>lastX?1:-1;
+    lastX=acc.x;
+    const moving=now<movingUntil;
+    const src=moving?runSrc[fi++%runSrc.length]:idleSrc;
+    if(ov.getAttribute('src')!==src)ov.src=src;
+    ov.style.display='block'; ov.style.width=W+'px'; ov.style.height=H+'px';
+    ov.style.left=(acc.x-W/2)+'px'; ov.style.top=(acc.bot-H+planeH*0.04)+'px';
+    ov.style.transform='scaleX('+flip+')';
   },140);
 }catch(e){}})();
 const TOWN_LOOK={iz:{wall:'#7a3f24',wall2:'#5c2c18',noren:'#23315c',ink:'#f3e6c8',kan:'居酒屋',lan:'#d8452f'},
