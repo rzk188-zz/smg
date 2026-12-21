@@ -74,6 +74,26 @@ App.registerGame({
         lastHash = JSON.stringify(collect());
       }
     }catch(e){}
+    // 主角換自己的貓：用貓窩現行新貓跑姿（側面站姿幀）＋自己穿的服飾（眼鏡／聖誕帽／圍巾）
+    // 合成一張透明 PNG 存 localStorage，居酒屋街景／住家的主角圖改讀它；換貓換服飾下次進來即更新。
+    // 畫布比例照原主角圖（約 160:235），貓站在底部，大小與原人物對齊、NPC 不動。
+    try{
+      let svg = ctx.sprite(ctx.me.cat || "orange", "out", { uid: ctx.me.uid });
+      if(svg && svg.indexOf('viewBox="0 0 64 64"') >= 0){
+        svg = svg.replace('viewBox="0 0 64 64"', 'viewBox="320 0 64 64"')
+                 .replace('<g fill="none"', '<g transform="translate(320 0)" fill="none"');
+        const im = new Image();
+        await Promise.race([new Promise((ok, no) => { im.onload = ok; im.onerror = no;
+          im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); }),
+          new Promise(r => setTimeout(r, 3000))]);
+        if(im.naturalWidth){
+          const cv = document.createElement("canvas"); cv.width = 320; cv.height = 470;
+          const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+          g.drawImage(im, -20, 102, 360, 360);
+          localStorage.setItem("mw_kanpai_cat", cv.toDataURL("image/png"));
+        }
+      }
+    }catch(e){}
     frame.src = LOCAL;
     const saveTimer = setInterval(pushSave, 5000);
     this._saveStop = () => { clearInterval(saveTimer); pushSave();

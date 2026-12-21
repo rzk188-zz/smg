@@ -5239,7 +5239,9 @@ let TOWN=null,TOWNBACK='',ARCTOWN=null;
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(r||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 const TOWN_WIN={iz:'img/home-ffe867f5r.webp',sushi:'img/bg-sushi-b2a51cbc.webp',tep:'img/bg-tep-a4f780a7.webp'};
-const TOWN_ME='img/staff-girl-1.webp';
+const TOWN_GIRL='img/staff-girl-1.webp';
+/* 主角換玩家自己的貓（貓窩父頁進遊戲時合成存 mw_kanpai_cat，含服飾）；沒有就用原人物。NPC／好友島主維持原圖 */
+const TOWN_ME=(()=>{try{return localStorage.getItem('mw_kanpai_cat')||TOWN_GIRL}catch(e){return TOWN_GIRL}})();
 const TOWN_LOOK={iz:{wall:'#7a3f24',wall2:'#5c2c18',noren:'#23315c',ink:'#f3e6c8',kan:'居酒屋',lan:'#d8452f'},
   rm:{wall:'#3b2a22',wall2:'#2a1d17',noren:'#b8261c',ink:'#fff3d6',kan:'らーめん',lan:'#e2553a',yatai:1},
   sushi:{wall:'#d9c49a',wall2:'#bfa67a',noren:'#1f5a8a',ink:'#ffffff',kan:'寿司',lan:'#e9e1cf'},
@@ -8833,10 +8835,10 @@ async function homeOpen(who){if(!homeDev()||!HOME)return;
   let data=null,owner=null,msgs=null,post=null;
   if(own){data=await homeSync(me);if(!data&&HOME_NOCLOUD){fail('讀不到雲端的島，請檢查網路後再試一次');return}if(!data)data=Home3D.freshHome(homeNick()+'的小店');
     if(me&&CL.api&&CL.api.homeMsgs)msgs=()=>CL.api.homeMsgs(me.uid)}
-  else if(demo){data=Home3D.demoHome();owner={name:'千代',src:(SPR.chiyo&&SPR.chiyo.walk)||TOWN_ME};msgs=()=>Promise.resolve([{id:'d1',from:'x',name:'日向',msg:'奶奶的店好香，糖果我收下了！',t:Date.now()-5400e3},{id:'d2',from:'y',name:'大造',msg:'這間的榻榻米鋪得不錯。',t:Date.now()-86400e3}]);post=()=>Promise.reject(new Error('demo'))}
+  else if(demo){data=Home3D.demoHome();owner={name:'千代',src:(SPR.chiyo&&SPR.chiyo.walk)||TOWN_GIRL};msgs=()=>Promise.resolve([{id:'d1',from:'x',name:'日向',msg:'奶奶的店好香，糖果我收下了！',t:Date.now()-5400e3},{id:'d2',from:'y',name:'大造',msg:'這間的榻榻米鋪得不錯。',t:Date.now()-86400e3}]);post=()=>Promise.reject(new Error('demo'))}
   else{const cl=await homeCloudGet(who);const x=(FR.data&&FR.data.lbs&&FR.data.lbs[who])||{};
     if(!cl){fail(`${esc(x.name||'這位好友')} 還沒有布置自己的島（或雲端還沒開通）<br><small>可以先看他的店況，或去示範島逛逛</small><br><button class="btn" data-act="frstats" data-id="${esc(who)}" style="margin-top:10px">📋 看他的店況</button> <button class="btn alt" data-act="h3demo" style="margin-top:10px">逛示範島</button>`);return}
-    data=cl;owner={name:x.name||cl.name||'好友',src:TOWN_ME,av:cl.av||null};msgs=()=>CL.api.homeMsgs(who);
+    data=cl;owner={name:x.name||cl.name||'好友',src:TOWN_GIRL,av:cl.av||null};msgs=()=>CL.api.homeMsgs(who);
     post=m=>CL.api.homePost(who,{from:me.uid,name:String(homeNick()).slice(0,24),msg:m.msg,gift:m.gift||''}).then(()=>{if(m.gift)homeGiftMark(who)})}
   if(!document.contains(tw))return;ld.remove();if(HOME3)HOME3.dead=1;HOME3=null;
   /* 先到島上（開放地圖）；點自己家的門進屋（室內布置），走出門回島上。兩個場景輪流用新的 canvas（舊的 WebGL 已釋放） */
