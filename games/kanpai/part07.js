@@ -5156,7 +5156,7 @@ function modal(html){const h=HOME&&$('homeModal');(h||$('modalLayer')).innerHTML
 function rcpBd(act){const m=document.querySelector('#modalLayer .modal,#homeModal .modal');if(m)m.dataset.rcp=act}
 document.addEventListener('click',e=>{const m=e.target;if(!m.classList||!m.classList.contains('modal')||!m.dataset.rcp)return;e.stopImmediatePropagation();e.preventDefault();const b=m.querySelector('[data-act="'+m.dataset.rcp+'"]');if(b)b.click()},true);
 function closeModal(){SETBACK=false;$('modalLayer').innerHTML='';const h=$('homeModal');if(h)h.innerHTML='';try{homeDots()}catch(e){}}
-const HOME_IMG='img/home-ffe867f5r.webp';
+const HOME_IMG=window.__KANPAI_HOME_CAT||'img/home-ffe867f5r.webp';
 let HOME=false;
 function homeArt(w,h,port){
   const cx=port?w/2:w*.7,gy=h-34,sc=port?1:1.15;
