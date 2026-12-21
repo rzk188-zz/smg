@@ -127,9 +127,36 @@ App.registerGame({
       localStorage.setItem("mw_kanpai_cat", idleFrame);
       localStorage.setItem("mw_kanpai_cat_frames", JSON.stringify({ run: runFrames, idle: idleFrame }));
     }catch(e){ try{ localStorage.removeItem("mw_kanpai_cat"); localStorage.removeItem("mw_kanpai_cat_frames"); }catch(_){} }
+
+    // 排行榜免登入：用貓窩身分（暱稱＋貓）自動上榜，成績存小窩共用存檔 kanpailb，
+    // 全員成績寫進 localStorage 給遊戲內排行榜直接讀，不連官方 Firebase、不需信箱/Google 登入。
+    try{ localStorage.setItem("mw_kanpai_me", JSON.stringify({ uid: ctx.me.uid, name: ctx.me.name || "我", cat: ctx.me.cat || "orange" })); }catch(e){}
+    const lbEntryOf = () => { let r = {}; try{ r = JSON.parse(localStorage.getItem("izakaya-rec-v1") || "{}"); }catch(e){}
+      let g = null; try{ g = JSON.parse(localStorage.getItem("izakaya-cook-v1") || "null"); }catch(e){}
+      if(g && g.cheat) return null;
+      const d = { uid: ctx.me.uid, name: String(r.nick || ctx.me.name || "我").slice(0,12), cat: ctx.me.cat || "orange",
+        best: Math.max(0, Math.round(r.bestDay || 0)), earned: Math.max(0, Math.round(r.earned || 0)) };
+      if(r.maxDay > 0) d.days = Math.round(r.maxDay);
+      if(r.chal > 0) d.chal = Math.round(r.chal);
+      if(r.chalh > 0) d.chalh = Math.round(r.chalh);
+      return d; };
+    const lbWriteRows = st => { const rows = st && st.rows && typeof st.rows === "object" ? Object.values(st.rows) : [];
+      try{ localStorage.setItem("mw_kanpai_lb_rows", JSON.stringify(rows)); }catch(e){} };
+    let lbLast = "";
+    const lbSync = async () => { const d = lbEntryOf(); if(!d) return;
+      const h = JSON.stringify(d); if(h === lbLast) return; lbLast = h;
+      try{ const ns = await ctx.update("kanpailb", st => { st = st && typeof st === "object" ? st : {}; st.rows = st.rows || {};
+          const cur = st.rows[d.uid] || {}; const m = Object.assign({}, cur, d);
+          for(const k of ["best","earned","days","chal","chalh","fc"]) if(typeof cur[k] === "number" && (typeof d[k] !== "number" || cur[k] > d[k])) m[k] = cur[k];
+          m.at = Date.now(); st.rows[d.uid] = m; return st; });
+        if(ns) lbWriteRows(ns); }catch(e){ lbLast = ""; } };
+    try{ ctx.getState("kanpailb").then(c => lbWriteRows(c && c.state)).catch(() => {}); }catch(e){}
+    const lbUnsub = ctx.onState ? ctx.onState("kanpailb", st => lbWriteRows(st)) : null;
+    lbSync();
+    const lbTimer = setInterval(lbSync, 5000);
     frame.src = LOCAL;
     const saveTimer = setInterval(pushSave, 5000);
-    this._saveStop = () => { clearInterval(saveTimer); pushSave();
+    this._saveStop = () => { clearInterval(saveTimer); clearInterval(lbTimer); if(lbUnsub) lbUnsub(); lbSync(); pushSave();
       if(ctx.accountFlush) ctx.accountFlush("kanpai").catch(() => {}); };
 
     // 全螢幕（照微光溪谷）：右上 ⛶ 點了才進；電腦/安卓真全螢幕，iPhone 假全螢幕蓋滿畫面

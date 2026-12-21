@@ -5399,7 +5399,7 @@ function showHome(){ARCTOWN=null;if(CHG)chQuit();LB.ch=0;CHEND='';if(RP.on)aband
   const nbtn=NOTICE?`<button class="langbtn noticefab" data-act="notice" aria-label="${T('公告')}">📢 ${T('公告')}${noticeDue()?'<i class="rdot"></i>':''}</button>`:'';
   homeLayer().innerHTML=`<div class="home ${LAY==='port'?'port':''}"><img class="homeimg" src="${HOME_IMG}" alt="" draggable="false"><i class="hvig"></i>
   <div class="htitle"><h1 class="logo">${CJK()?`<img src="img/logo-9e60dada.webp" alt="${T('乾杯！居酒屋')}" draggable="false">`:`<span class="lt" role="img" aria-label="${T('乾杯！居酒屋')}">${T('乾杯！居酒屋').replace(' ','<br>')}</span>`}${nbtn&&LAY!=='port'?nbtn:''}${LAY!=='port'?`<span id="sponslot" class="sponttl">${sponBtn()}</span>`:''}</h1><div class="sub">${T(sgAll()?'～ 巷子裡，什麼都會來的居酒屋 ～':'～ 巷子裡的小居酒屋 ～')}</div></div>
-  <div class="menu"><div class="mhrow"></div>${'<div class="pricol"><button class="chbtn" data-act="chopen">♾️ '+T('無限挑戰')+'</button>'+(saved?plaque('cont','繼續營業',T('第 {0} 天',saved.day+(saved.pendingNext?1:0))+`・${yen(saved.coins)}`,1):plaque('newgame','開始營業','',1))+'</div>'}${(saved?plaque('asknew','新的一局',0,0,'sm'):'')+plaque('rwfr','獎勵',0,0,'sm')+(FB_CONFIG?plaque('mp','多人模式',0,0,'sm mp'):'')}</div><div class="side">${sideBtn('ach','成就')}${sideBtn('arcade','遊戲廳')}${saved&&!FB_CONFIG?sideBtn('replay','選日重玩'):''}${FB_CONFIG?sideBtn('lb','排行榜'):''}</div><div class="side-rw"><div class="side side-r">${sideBtn('records','個人資料')}${sideBtn('dex','圖鑑')}${sideBtn('snd','設定')}${FB_CONFIG?sideBtn('fb','留言板'):''}</div></div><div class="topl">${nbtn&&LAY==='port'?nbtn:''}</div><div class="topr"><span id="tstslot">${tstBtn()}</span>${LAY==='port'?`<span id="sponslot">${sponBtn()}</span>`:''}${acctBtn()}</div>${NEWVER?updBar():''}${FB_CONFIG?`<button class="chatfab" data-act="chat"><b>💬</b>${T('聊天室')}</button>`:''}${FB_CONFIG&&saved?`<div class="replayfab">${sideBtn('replay','選日重玩')}</div>`:''}<div id="homeModal"></div></div>`;
+  <div class="menu"><div class="mhrow"></div>${'<div class="pricol"><button class="chbtn" data-act="chopen">♾️ '+T('無限挑戰')+'</button>'+(saved?plaque('cont','繼續營業',T('第 {0} 天',saved.day+(saved.pendingNext?1:0))+`・${yen(saved.coins)}`,1):plaque('newgame','開始營業','',1))+'</div>'}${(saved?plaque('asknew','新的一局',0,0,'sm'):'')+plaque('rwfr','獎勵',0,0,'sm')+(FB_CONFIG?plaque('mp','多人模式',0,0,'sm mp'):'')}</div><div class="side">${sideBtn('ach','成就')}${sideBtn('arcade','遊戲廳')}${saved&&!FB_CONFIG?sideBtn('replay','選日重玩'):''}${sideBtn('lb','排行榜')}</div><div class="side-rw"><div class="side side-r">${sideBtn('records','個人資料')}${sideBtn('dex','圖鑑')}${sideBtn('snd','設定')}${FB_CONFIG?sideBtn('fb','留言板'):''}</div></div><div class="topl">${nbtn&&LAY==='port'?nbtn:''}</div><div class="topr"><span id="tstslot">${tstBtn()}</span>${LAY==='port'?`<span id="sponslot">${sponBtn()}</span>`:''}${acctBtn()}</div>${NEWVER?updBar():''}${FB_CONFIG?`<button class="chatfab" data-act="chat"><b>💬</b>${T('聊天室')}</button>`:''}${FB_CONFIG&&saved?`<div class="replayfab">${sideBtn('replay','選日重玩')}</div>`:''}<div id="homeModal"></div></div>`;
   placeChat();requestAnimationFrame(placeChat);setTimeout(placeChat,300);syncRewardDot();achSoon();sgHomeCat();sgHomeDog();
   if(false){if(NOTICE_LOADED||!FB_CONFIG)setTimeout(()=>{if(HOME&&!document.querySelector('#homeModal .modal')){NAUTOREQ=true;showNotice()}},400);else setTimeout(noticePop,3500)}else if(CL.pick)setTimeout(cloudAsk,0);
 }
@@ -5567,7 +5567,7 @@ function showDex(){const dates=loadRec().metDates||{},met=metSet(),n=CHARS.filte
   <div class="btns"><button class="btn alt" data-act="mishapdex" style="position:relative">😵 ${T('事故圖鑑')}${nwM?'<i class="rdot" style="top:-6px;right:-6px"></i>':''}</button><button class="btn alt" data-act="holdex" style="position:relative">🎉 ${T('節日客圖鑑')}${nwH?'<i class="rdot" style="top:-6px;right:-6px"></i>':''}</button>${sgSeen()?`<button class="btn alt" data-act="sgdex" style="position:relative">🕵️ ${T('神祕訪客')}${dxsNew('s:').length?'<i class="rdot" style="top:-6px;right:-6px"></i>':''}</button>`:''}<button class="btn alt" data-act="calendar">📅 ${T('日曆')}</button><button class="btn" data-act="closem">${T('返回')}</button></div>`)}
 const PF={back:false};
 function showProfile(){const r=loadRec(),me=CL.user;
-  const nk=!me?`<div class="lbme"><span>${T('登入後才能取暱稱。')}</span><button class="btn" data-act="login">${T(fbLoginOn()?'登入':'用 Google 登入')}</button></div>`
+  const nk=!me?`<div class="lbme"><span>${T('你的暱稱：{0}',esc(r.nick||((()=>{try{return (JSON.parse(localStorage.getItem('mw_kanpai_me')||'null')||{}).name}catch(e){return ''}})())||T('還沒取暱稱')))}</span><button class="btn alt" data-act="pfnick">${T(r.nick?'改暱稱':'取暱稱')}</button></div>`
     :`<div class="lbme"><span>${T('你的暱稱：{0}',esc(r.nick||T('還沒取暱稱')))}</span><button class="btn ${r.nick?'alt':''}" data-act="pfnick">${T(r.nick?'改暱稱':'取暱稱')}</button></div>`;
   modal(`<h2>${T('個人資料')}</h2>${nk}
   <div class="btns" style="margin:6px 0 14px"><button class="btn" data-act="lb">${T('排行榜')}</button></div>
@@ -8624,8 +8624,7 @@ for(const l in A){if(I18N[l])Object.assign(I18N[l],{'你的暱稱「{0}」含有
 /* merge an upload into the row the server already has: score boards only ever go up, so a device with missing or older local data cannot erase or lower a score */
 const LB_KEEP=['chal','chalh','best','earned','days','fc'];
 function lbMerge(cur,d){const m=Object.assign({},cur&&typeof cur==='object'?cur:{},d);for(const k of LB_KEEP){const a=cur&&typeof cur[k]==='number'?cur[k]:null,b=typeof d[k]==='number'?d[k]:null;if(a!=null&&(b==null||a>b))m[k]=a}return m}
-function lbEntry(){const r=loadRec();
-  if(!r.nick||nickBad(r.nick))return null;const d={name:r.nick,best:Math.max(0,Math.round(r.bestDay||0)),earned:Math.max(0,Math.round(r.earned||0))};if(r.maxDay>0&&!isAdmin())d.days=Math.round(r.maxDay); /* the author's test runs (1000+ days) stay off the 最長營業 board */if(r.chal>0)d.chal=Math.round(r.chal);if(r.chalh>0)d.chalh=Math.round(r.chalh);const dx=gachaDex(r.gacha);if(dx>0)d.dex=dx;{let fe=0;try{fe=window.fcBest(JSON.parse(localStorage.getItem('izakaya-fc-v1')||'null'))}catch(e){}if(fe>=1&&isFinite(fe))d.fc=Math.round(fe)}return d} /* 點食成金累計賺取（只讀、不改它的存檔）*/
+function lbEntry(){const r=loadRec();let nk=r.nick;if(!nk||nickBad(nk)){try{nk=(JSON.parse(localStorage.getItem('mw_kanpai_me')||'null')||{}).name}catch(e){}}if(!nk)return null;const d={name:String(nk).slice(0,12),best:Math.max(0,Math.round(r.bestDay||0)),earned:Math.max(0,Math.round(r.earned||0))};if(r.maxDay>0&&!isAdmin())d.days=Math.round(r.maxDay); /* the author's test runs (1000+ days) stay off the 最長營業 board */if(r.chal>0)d.chal=Math.round(r.chal);if(r.chalh>0)d.chalh=Math.round(r.chalh);const dx=gachaDex(r.gacha);if(dx>0)d.dex=dx;{let fe=0;try{fe=window.fcBest(JSON.parse(localStorage.getItem('izakaya-fc-v1')||'null'))}catch(e){}if(fe>=1&&isFinite(fe))d.fc=Math.round(fe)}return d} /* 點食成金累計賺取（只讀、不改它的存檔）*/
 /* 2026-12-13 玩家回報「有名次但榜上沒有我」：以前整筆上傳被擋一次就把 天數／圖鑑／無限／極限／點食成金 一起丟掉、還當成成功。
    現在先寫必要欄位，其他一項一項補，只有被擋的那項失敗，並把原因丟給呼叫端（打開排行榜時顯示並重試） */
 const LB_OPT=['days','dex','chal','chalh','fc'],LB_RETRY_MS=600000;
@@ -8729,7 +8728,26 @@ function saveLbEdit(){if(!isAdmin())return;const err=x=>{const e=$('lbeerr');if(
 function clearLbEdit(){if(!isAdmin())return;lbEdWrite(LBED.f==='best'||LBED.f==='earned'?0:null)}
 async function toggleLbBan(){if(!isAdmin()||!LBED.uid)return;try{const b=await CL.api.lbBanGet(LBED.uid);await CL.api.setLbBan(LBED.uid,b?null:{name:LBED.name,t:Date.now()});toast(b?'已解除擋上傳':'已擋上傳：'+LBED.name);const c=LB.cache[LB.tab],i=c?c.rows.findIndex(r=>r.uid===LBED.uid):-1;if(i>=0)showLbEdit(i);else showLB()}catch(e){toast('失敗：'+String((e&&(e.code||e.message))||e))}}
 const LB_TOP=100; /* 第 100 名以後不上榜（列表只寫「未上榜」），但自己還是看得到實際名次和百分比 */
-async function showLB(){if(!LBT.some(x=>x[0]===LB.tab))LB.tab='best';if(!CL.api&&FB_CONFIG){await cloudInit();if(!CL.api)return cloudDown()}if(LB.tab==='fr')return showFriends();
+
+/* ===== 貓窩版排行榜（免登入）：小窩成員用貓窩暱稱自動上榜，成績由父頁同步到小窩共用存檔，
+   父頁把全員成績寫進 localStorage mw_kanpai_lb_rows，這裡直接讀來顯示，不連官方 Firebase、不需登入 ===== */
+function showLbLocal(){if(!LBT.some(x=>x[0]===LB.tab))LB.tab='best';
+  const tb=LBT.find(x=>x[0]===LB.tab),f=tb[0],asc=tb[2]==='asc';
+  let meId=null;try{meId=JSON.parse(localStorage.getItem('mw_kanpai_me')||'null')}catch(e){}
+  let rows=[];try{rows=JSON.parse(localStorage.getItem('mw_kanpai_lb_rows')||'[]')}catch(e){}
+  if(!Array.isArray(rows))rows=[];
+  const mine=lbEntry();
+  if(mine&&meId&&meId.uid){const i=rows.findIndex(r=>r.uid===meId.uid);
+    const merged=lbMerge(i>=0?rows[i]:null,Object.assign({uid:meId.uid},mine));
+    if(i>=0)rows[i]=merged;else rows.push(merged)}
+  rows=rows.filter(r=>r&&typeof r[f]==='number'&&(!asc||r[f]>0)).sort((a,b)=>asc?a[f]-b[f]:b[f]-a[f]).slice(0,50);
+  const myIdx=meId?rows.findIndex(r=>r.uid===meId.uid):-1;
+  const body=rows.length?rows.map((r,i)=>`<div class="lbrow ${meId&&r.uid===meId.uid?'me':''}"><b>${i<3?['🥇','🥈','🥉'][i]:i+1}</b><span>${esc(r.name||'?')}</span><em>${lbVal(f,r[f])}</em></div>`).join('')
+    :`<p>${T('還沒有人上榜，快來搶第一！')}</p>`;
+  const foot=mine?`<div class="lbme"><span>${T('你的暱稱：{0}',esc(mine.name))}${myIdx>=0?`<br><small>${T('第 {0} 名（共 {1} 人）',myIdx+1,rows.length)}</small>`:''}</span><button class="btn alt" data-act="pfnick">${T('改暱稱')}</button></div>`
+    :`<div class="lbme"><span>${T('取個暱稱就能加入排行榜。')}</span><button class="btn" data-act="pfnick">${T('取暱稱')}</button></div>`;
+  modal(`${lbHead(tb)}<div class="lblist">${body}</div>${foot}<div class="btns"><button class="btn" data-act="${LB.fcb?'fc':LB.ch?'chback':'closem'}">${T('返回')}</button></div>`)}
+async function showLB(){if(!FB_CONFIG)return showLbLocal();if(!LBT.some(x=>x[0]===LB.tab))LB.tab='best';if(!CL.api&&FB_CONFIG){await cloudInit();if(!CL.api)return cloudDown()}if(LB.tab==='fr')return showFriends();
   const tb=LBT.find(x=>x[0]===LB.tab),me=CL.user,mine=lbEntry();
   const chs=(()=>{try{const g=JSON.parse(lsGet(KEY)||'null');return !!(g&&g.cheat)}catch(e){return false}})(); /* save touched by test tools: never uploaded */
   /* opening the board retries the upload (a failed one is never remembered as done) and keeps the real server error to show under the board; at most one retry per 15s */
