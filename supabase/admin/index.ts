@@ -436,6 +436,29 @@ function dungeonView(st0: any) {
     equip, inv, invCount: inv.length, lastSettle: dgNum(st.lastSettle, 9999999999999),
   };
 }
+
+// 乾杯！居酒屋存檔（player_saves game="kanpai"，state={at,ls:{izakaya-*}}；
+// 主進度在 ls["izakaya-cook-v1"] JSON：day 天數、coins 錢包、debt 欠款）
+function kanpaiView(state: any) {
+  const ls = state?.ls && typeof state.ls === "object" ? state.ls : null;
+  if (!ls) return null;
+  let cook: any = null, rec: any = null;
+  try { cook = JSON.parse(ls["izakaya-cook-v1"] || "null"); } catch (_e) {}
+  try { rec = JSON.parse(ls["izakaya-rec-v1"] || "null"); } catch (_e) {}
+  if (!cook && !rec) return null;
+  const stars = cook?.stars && typeof cook.stars === "object"
+    ? Object.values(cook.stars).reduce((a: number, v: any) => a + dgNum(v, 999), 0) : 0;
+  return {
+    day: Math.max(1, dgNum(cook?.day, 999999) || 1),
+    coins: Math.floor(+cook?.coins || 0),
+    debt: dgNum(cook?.debt, 999999999),
+    where: typeof cook?.where === "string" ? cook.where : "",
+    stars, nick: typeof rec?.nick === "string" ? rec.nick : "",
+    maxDay: dgNum(rec?.maxDay, 999999),
+    at: dgNum(state?.at, 9999999999999),
+  };
+}
+
 async function dungeonRow(uid: string) {
   const m = await memberOf(uid);
   if (!m) return { m: null, row: null };
@@ -1071,6 +1094,57 @@ Deno.serve(async (req) => {
       await supabase.from("game_state").delete().eq("couple_id", m.couple_id).in("game", [dgKey(uid), "dungeon:" + uid]);
       return json({ ok: true });
     }
+
+    // ---- 乾杯！居酒屋（後台專區）：看玩家／改錢／改天數，改前備份 ----
+    if (a === "kanpai_list") {
+      const { data: rows, error } = await supabase.from("player_saves")
+        .select("user_id, state, version, updated_at").eq("game", "kanpai");
+      if (error) return json({ error: /player_saves|schema cache/i.test(error.message || "") ? "player_saves_missing" : error.message }, 400);
+      const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, updated_at");
+      const { data: couples } = await supabase.from("couples").select("id, code, is_owner");
+      const cOf = new Map((couples || []).map((c) => [c.id, c]));
+      const mOf = new Map((members || []).map((m) => [m.user_id, m]));
+      const out = (rows || []).map((r) => {
+        const m: any = mOf.get(r.user_id);
+        return { uid: r.user_id, name: m?.name || null, cat: m?.cat || null,
+          code: m ? (cOf.get(m.couple_id)?.code || "") : "",
+          owner: m ? !!cOf.get(m.couple_id)?.is_owner : false,
+          seen: m?.updated_at || null, updated_at: r.updated_at,
+          kanpai: kanpaiView(r.state) };
+      }).filter((x) => x.kanpai);
+      out.sort((x, y) => (y.kanpai!.day - x.kanpai!.day) || (+new Date(y.updated_at) - +new Date(x.updated_at)));
+      return json(out);
+    }
+    if (a === "kanpai_set") {
+      const uid = String(body.uid || "");
+      const { data: row, error: e0 } = await supabase.from("player_saves")
+        .select("state, version, source_couple_id").eq("user_id", uid).eq("game", "kanpai").maybeSingle();
+      if (e0) return json({ error: /player_saves|schema cache/i.test(e0.message || "") ? "player_saves_missing" : e0.message }, 400);
+      if (!row) return json({ error: "not_found" }, 404);
+      const state: any = row.state && typeof row.state === "object" ? JSON.parse(JSON.stringify(row.state)) : {};
+      state.ls = state.ls && typeof state.ls === "object" ? state.ls : {};
+      let cook: any = null;
+      try { cook = JSON.parse(state.ls["izakaya-cook-v1"] || "null"); } catch (_e) {}
+      if (!cook || typeof cook !== "object") return json({ error: "no_cook_save" }, 400);
+      // 改前備份：整份舊存檔另存一列 kanpai:bak（每人留最新一份）
+      await supabase.from("player_saves").upsert(
+        { user_id: uid, game: "kanpai:bak", version: 1, state: row.state,
+          source_couple_id: row.source_couple_id || null, updated_at: new Date().toISOString() },
+        { onConflict: "user_id,game" });
+      if (body.day !== undefined) cook.day = Math.max(1, dgNum(body.day, 999999) || 1);
+      if (body.coins !== undefined) cook.coins = Math.max(0, Math.min(999999999, Math.floor(+body.coins || 0)));
+      if (body.debt !== undefined) cook.debt = dgNum(body.debt, 999999999);
+      // 改天數後今日事件/歷史照舊存檔走，遊戲 pickToday 會依新 day 重抽（today.day 對不上就重抽）
+      state.ls["izakaya-cook-v1"] = JSON.stringify(cook);
+      state.at = Date.now(); // 比玩家本機新，下次進遊戲採用後台版
+      const { error } = await supabase.from("player_saves").upsert(
+        { user_id: uid, game: "kanpai", version: (row.version || 0) + 1, state,
+          source_couple_id: row.source_couple_id || null, updated_at: new Date().toISOString() },
+        { onConflict: "user_id,game" });
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, kanpai: kanpaiView(state) });
+    }
+
     // ---- 喵喵暗黑錄後台專區 ----
     // 暗黑錄帳號跟小窩完全分開：設定 LS_SUPABASE_URL＋LS_SERVICE_ROLE_KEY
     // （暗黑錄專用專案的 service_role，只放 Secrets）就讀那邊；
