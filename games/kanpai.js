@@ -49,13 +49,15 @@ App.registerGame({
           fsBtn = el.querySelector("#kpFs");
     frame.src = OFFICIAL;
 
-    // 公告／支持移除：官方站跨網域不能改 DOM，用 clip-path 把首頁兩個按鈕的位置裁掉
-    // （直向：左上公告、右上支持；橫向：logo 左邊公告、右邊支持），裁掉處露底色、也點不到。
+    // 公告／支持／聊天室移除：官方站跨網域不能改 DOM，用 clip-path 把首頁按鈕的位置裁掉
+    // （直向：左上公告、右上支持；橫向：logo 左邊公告、右邊支持；聊天室在左側欄排行榜旁），
+    // 裁掉處露底色、也點不到。
     const clipBtns = () => {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       if(!W || !H) return;
       let rects;
-      if(W < 760 && W / H < 1.05){ // 直向版面
+      const port = W < 760 && W / H < 1.05;
+      if(port){ // 直向版面
         rects = [[0, 0, 118, 58], [W - 202, 0, W - 100, 58]];
       } else { // 橫向：logo 寬 min(46vw,108vh,820)、中心在 44% 寬、top 3.5vh
         const lw = Math.min(W * .46, H * 1.08, 820), lh = lw * 350 / 1500;
@@ -66,6 +68,12 @@ App.registerGame({
         rects = [[nRight - 100, cy - 24, nRight + 4, cy + 24],
                  [sLeft - 4, cy - 24, sLeft + 84, cy + 24]];
       }
+      // 聊天室：左側欄排行榜圖示右邊，placeChat() 對齊該圖示中心
+      const icon = port ? 44 : Math.max(44, Math.min(W * .062, 62));
+      const sideLeft = port ? 60 : Math.max(10, Math.min(W * .022, 34));
+      const chatX = sideLeft + icon + 10;
+      const chatCy = H * (port ? .22 : .23) + 2 * (icon + (port ? 19 : 36)) + icon / 2;
+      rects.push([chatX - 6, chatCy - 28, chatX + 124, chatCy + 28]);
       // 外框多邊形繞進每個矩形再繞回來（1px 縫），等效挖洞
       let pts = [[0, 0], [W, 0], [W, H], [0, H]];
       for(const [x1, y1, x2, y2] of rects){
