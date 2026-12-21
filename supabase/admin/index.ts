@@ -153,6 +153,8 @@ async function pochiView(coupleId: string, uid: string) {
     furniture: POCHI_ITEMS.filter((id) => owned.has("pochi_" + id) || items[id]),
     placed: POCHI_ITEMS.filter((id) => items[id] && items[id].on),
     glasses: owned.has("pochi_glasses_" + uid) || (profile?.outfits || []).includes("glasses"),
+    xmasHat: owned.has("pochi_xmasHat_" + uid) || (profile?.outfits || []).includes("xmasHat"),
+    xmasScarf: owned.has("pochi_xmasScarf_" + uid) || (profile?.outfits || []).includes("xmasScarf"),
     wall: /^[A-X]$/.test(room?.state?.room?.wall || "") ? room.state.room.wall : null,
     floor: /^[A-X]$/.test(room?.state?.room?.floor || "") ? room.state.room.floor : null,
     beds: room?.state?.beds && typeof room.state.beds === "object" ? Object.keys(room.state.beds).length : 0,
@@ -166,20 +168,24 @@ async function pochiSet(coupleId: string, uid: string, body: any) {
   if (Array.isArray(body.furniture)) {
     for (const id of POCHI_ITEMS) { if (body.furniture.includes(id)) owned.add("pochi_" + id); else owned.delete("pochi_" + id); }
   }
-  if (typeof body.glasses === "boolean") {
-    if (body.glasses) owned.add("pochi_glasses_" + uid); else owned.delete("pochi_glasses_" + uid);
+  for (const oid of ["glasses", "xmasHat", "xmasScarf"]) {
+    if (typeof body[oid] === "boolean") {
+      if (body[oid]) owned.add("pochi_" + oid + "_" + uid); else owned.delete("pochi_" + oid + "_" + uid);
+    }
   }
   state.pochiOwned = [...owned];
   const { error } = await supabase.from("game_state").upsert(
     { couple_id: coupleId, game: "pet", state, version: (pet?.version || 0) + 1, updated_at: new Date().toISOString() },
     { onConflict: "couple_id,game" });
   if (error) throw new Error(String(error.message || error));
-  // 眼鏡同步進玩家檔案（有跑 update_212 才寫得進去；沒跑就只存小窩這份）
-  if (typeof body.glasses === "boolean") {
+  // 服飾同步進玩家檔案（有跑 update_212 才寫得進去；沒跑就只存小窩這份）
+  if (["glasses", "xmasHat", "xmasScarf"].some((oid) => typeof body[oid] === "boolean")) {
     const pr = await supabase.from("player_profiles").select("outfits").eq("user_id", uid).maybeSingle();
     if (!pr.error) {
       const outfits = new Set<string>((pr.data?.outfits || []).map(String));
-      if (body.glasses) outfits.add("glasses"); else outfits.delete("glasses");
+      for (const oid of ["glasses", "xmasHat", "xmasScarf"]) {
+        if (typeof body[oid] === "boolean") { if (body[oid]) outfits.add(oid); else outfits.delete(oid); }
+      }
       await supabase.from("player_profiles").upsert(
         { user_id: uid, outfits: [...outfits], updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     }

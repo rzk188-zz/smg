@@ -331,15 +331,17 @@ async function loadDetail(uid, box) {
       <button class="btn sub" data-savenm style="padding:4px 10px">儲存暱稱</button><span class="small" data-m1></span></div>
     <div class="row" style="margin-top:8px"><label class="small">目前的貓 <select data-cat style="width:auto;padding:4px 6px">${ALL_CATS.map(c => `<option value="${c}" ${m.cat === c ? "selected" : ""}>${CATS[c] || c}</option>`).join("")}</select></label>
       <button class="btn sub" data-savecat style="padding:4px 10px">換上這隻貓</button><span class="small" data-m2></span></div>
-    <div style="margin-top:8px"><b class="small">👓 圓框眼鏡（各買各的）</b>
-      <label class="small" style="margin-left:8px"><input type="checkbox" data-po-glasses ${po.glasses ? "checked" : ""} style="width:auto"> 已擁有</label>
+    <div style="margin-top:8px"><b class="small">👓 服飾（各買各的）</b>
+      <label class="small" style="margin-left:8px"><input type="checkbox" data-po-glasses ${po.glasses ? "checked" : ""} style="width:auto"> 圓框眼鏡</label>
+      <label class="small" style="margin-left:8px"><input type="checkbox" data-po-xmashat ${po.xmasHat ? "checked" : ""} style="width:auto"> 🎅 聖誕帽</label>
+      <label class="small" style="margin-left:8px"><input type="checkbox" data-po-xmasscarf ${po.xmasScarf ? "checked" : ""} style="width:auto"> 🧣 聖誕圍巾</label>
       <span class="small">勾選＝補發、取消＝收回（同步玩家檔案，離開小窩也還在）</span></div>
     <div style="margin-top:8px"><b class="small">🛋️ 家具擁有（小窩共用 ${po.furniture.length}/23）</b>
       <span class="small">勾選＝補發、取消＝收回；●＝目前放房間裡</span>
       <div class="qgrid">${POCHI_ITEMS.map(([id, n]) => `<label class="small"><input type="checkbox" data-po-furn="${id}" ${po.furniture.includes(id) ? "checked" : ""} style="width:auto"> ${n}${po.placed.includes(id) ? " ●" : ""}</label>`).join("")}</div>
-      <div class="row" style="margin-top:6px"><button class="btn mint" data-po-save style="padding:4px 12px">💾 儲存眼鏡＋家具</button><span class="small" data-po-msg></span></div></div>
+      <div class="row" style="margin-top:6px"><button class="btn mint" data-po-save style="padding:4px 12px">💾 儲存服飾＋家具</button><span class="small" data-po-msg></span></div></div>
     <p class="small" style="margin:6px 0 0">🏠 房間：牆壁 ${po.wall ? esc(POCHI_WF[po.wall][0]) : "預設"}・地板 ${po.floor ? esc(POCHI_WF[po.floor][1]) : "預設"}・貓床 ${po.beds} 張・放著的家具 ${po.placed.length} 件</p>
-    <p class="small" style="margin:4px 0">🪪 玩家檔案：${!po.profileSql ? "還沒跑 update_212 SQL（跑完服飾/貓/名字/徽章才跟著帳號走）" : po.profile ? `暱稱 ${esc(po.profile.name || "—")}・貓 ${esc(CATS[po.profile.cat] || po.profile.cat || "—")}・徽章 ${esc(po.profile.badge || "—")}・服飾 ${(po.profile.outfits || []).includes("glasses") ? "圓框眼鏡" : "無"}` : "還沒有檔案（玩家進小窩後自動建立）"}</p>
+    <p class="small" style="margin:4px 0">🪪 玩家檔案：${!po.profileSql ? "還沒跑 update_212 SQL（跑完服飾/貓/名字/徽章才跟著帳號走）" : po.profile ? `暱稱 ${esc(po.profile.name || "—")}・貓 ${esc(CATS[po.profile.cat] || po.profile.cat || "—")}・徽章 ${esc(po.profile.badge || "—")}・服飾 ${[["glasses","圓框眼鏡"],["xmasHat","聖誕帽"],["xmasScarf","聖誕圍巾"]].filter(([k]) => (po.profile.outfits || []).includes(k)).map(([,n]) => n).join("、") || "無"}` : "還沒有檔案（玩家進小窩後自動建立）"}</p>
     <div class="row" style="margin-top:8px"><label class="small">📈 股票現金 <input data-stock type="number" min="0" value="${d.stock ? Math.floor(d.stock.cash) : 10000}" style="width:110px;padding:4px 6px"></label>
       <button class="btn sub" data-savestock style="padding:4px 10px">設定現金</button><span class="small" data-m4>${d.stock ? "已交易 " + d.stock.trades + " 次" : "還沒開股票帳戶，設定後會自動開"}</span></div>
     <p class="small" style="margin:4px 0">🪙 這個小窩目前有 ${d.coins || 0} 貓幣（貓幣是整個小窩共用的，在上面小窩設定那排改）。</p>
@@ -363,6 +365,7 @@ async function loadDetail(uid, box) {
   });
   box.querySelector("[data-po-save]").addEventListener("click", async () => {
     try { await api("pochi_set", { uid, glasses: box.querySelector("[data-po-glasses]").checked,
+        xmasHat: box.querySelector("[data-po-xmashat]").checked, xmasScarf: box.querySelector("[data-po-xmasscarf]").checked,
         furniture: [...box.querySelectorAll("[data-po-furn]")].filter(c => c.checked).map(c => c.dataset.poFurn) });
       say("[data-po-msg]", '<span class="ok">已儲存，玩家重開小窩生效</span>'); loadDetail(uid, box); }
     catch (e) { say("[data-po-msg]", '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒重新部署到新版，請重新部署 admin 函式" : e.message) + "</span>"); }

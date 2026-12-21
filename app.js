@@ -1362,7 +1362,9 @@ const App = (function(){
       if(k && STATUS_BY[k]) status["card" + i] = { s: k, at: now, until: now + 3600e3 };
       if(m && m.mood && MOOD_BY[m.mood]) moods["card" + i] = { m: m.mood, at: now };
       if(m && typeof m.hat === "string") hats["card" + i] = m.hat;   // ""＝不戴；沒傳＝沒選過（聖誕期間卡片預設聖誕帽）
-      if(m && m.outfit && m.outfit.glasses === "round") outfits["card" + i] = { glasses:"round" };
+      if(m && m.outfit){ const oo = {}; if(m.outfit.glasses === "round") oo.glasses = "round";
+        if(m.outfit.hat === "xmas") oo.hat = "xmas"; if(m.outfit.scarf === "xmas") oo.scarf = "xmas";
+        if(Object.keys(oo).length) outfits["card" + i] = oo; }
     });
     moodSt = { status, moods, hats, outfits };
     roomWing = data && data.wing === "devil" ? "devil" : "angel";
@@ -1801,15 +1803,16 @@ const App = (function(){
     const anim = NEWCAT_ANIM[face] || "idle";
     const color = newCatColor(c, opts.uid);
     let glasses = c === "star" || !!(opts.outfit && opts.outfit.glasses === "round");
+    let xhat = !!(opts.outfit && opts.outfit.hat === "xmas"), xscarf = !!(opts.outfit && opts.outfit.scarf === "xmas");
     try{
-      // 明確傳 outfit（含 null）就以它為準：排行榜其他小窩的貓不能誤套自己的眼鏡
-      if(!("outfit" in opts)){
-        const uid = opts.uid || (me.cat && c === me.cat ? me.uid : null);
-        if(uid && outfitOf(uid)) glasses = true;
-      } else if(opts.uid && outfitOf(opts.uid)) glasses = true;
+      // 明確傳 outfit（含 null）就以它為準：排行榜其他小窩的貓不能誤套自己的服飾
+      const uid = ("outfit" in opts) ? opts.uid : (opts.uid || (me.cat && c === me.cat ? me.uid : null));
+      const oo = uid && outfitOf(uid);
+      if(oo){ if(oo.glasses) glasses = true; if(oo.hat) xhat = true; if(oo.scarf) xscarf = true; }
     }catch(e){}
     if(anim === "sleep" || anim === "groom" || anim === "play") glasses = false;
-    const key = color + "|" + anim + "|" + (glasses ? 1 : 0);
+    if(anim === "happy") xscarf = false;   // 開心不顯示圍巾（使用者定版）
+    const key = color + "|" + anim + "|" + (glasses ? 1 : 0) + (xhat ? "h" : "") + (xscarf ? "s" : "");
     if(newCatSvgCache[key]) return newCatSvgCache[key];
     const uri = newCatUri(color, anim);
     if(!uri) return oldSprite(c, kind, opts);   // 素材還沒載入時的保底，避免空白
@@ -1820,7 +1823,12 @@ const App = (function(){
       const gs = (anim === "run" || anim === "jump") ? 0.84 : 1;   // 躺著伸展（run/jump）頭較小、眼距較窄，眼鏡縮小才不會超出臉
       g = `<g fill="none" stroke="#5a3b2e" stroke-width="1.6"><circle cx="${(ex-6.8*gs).toFixed(1)}" cy="${ey.toFixed(1)}" r="${(5.7*gs).toFixed(1)}"/><circle cx="${(ex+6.8*gs).toFixed(1)}" cy="${ey.toFixed(1)}" r="${(5.7*gs).toFixed(1)}"/><path d="M${(ex-1.1*gs).toFixed(1)} ${ey.toFixed(1)}h${(2.2*gs).toFixed(1)}"/></g>`; // 尺寸照動畫版眼鏡圖（寬44%、54x28、鏡心±13 r11）換算
     }
-    return newCatSvgCache[key] = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><image href="${uri}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>${g}</svg>`;
+    let xo = "";
+    if(xhat || xscarf){ const combo = xhat && xscarf ? "both" : xhat ? "hat" : "scarf";
+      try{ const v = getComputedStyle(document.documentElement).getPropertyValue("--xo-" + combo + "-" + anim) || "";
+        const m = /url\(["']?(data:[^"')]+)["']?\)/.exec(v);
+        if(m) xo = `<image href="${m[1]}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>`; }catch(e){} }
+    return newCatSvgCache[key] = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><image href="${uri}" x="0" y="0" width="${frames*64}" height="64" style="image-rendering:pixelated"/>${xo}${g}</svg>`;
   }
   Pix.sprite = sprite;   // 遊戲內直接用 Pix.sprite 的舊貓也一起換新款
 
@@ -1907,10 +1915,11 @@ const App = (function(){
     if(profSynced) return; profSynced = true;
     await profLoad();
     try{
-      if(PROF.outfits.includes("glasses") && !pochiOwned("glasses")){
+      const profBring = ["glasses","xmasHat","xmasScarf"].filter(id => PROF.outfits.includes(id) && !pochiOwned(id));
+      if(profBring.length){
         await update("pet", st => { st = st || {}; st.pochiOwned = st.pochiOwned || [];
-          if(st.pochiOwned.includes(pochiOwnId("glasses"))) return undefined;
-          st.pochiOwned.push(pochiOwnId("glasses")); return st; }).catch(() => null);
+          let ch = false; profBring.forEach(id => { if(!st.pochiOwned.includes(pochiOwnId(id))){ st.pochiOwned.push(pochiOwnId(id)); ch = true; } });
+          return ch ? st : undefined; }).catch(() => null);
       }
       if(PROF.badge && badgeChoice(me.uid) !== PROF.badge){
         moodSt = moodSt || {}; moodSt.badges = moodSt.badges || {}; moodSt.badges[me.uid] = PROF.badge;
@@ -1922,7 +1931,10 @@ const App = (function(){
       }
     }catch(e){}
     const outfits = [];
-    if(pochiOwned("glasses") || outfitOf(me.uid)) outfits.push("glasses");
+    const myOo = outfitOf(me.uid) || {};
+    if(pochiOwned("glasses") || myOo.glasses) outfits.push("glasses");
+    if(pochiOwned("xmasHat") || myOo.hat) outfits.push("xmasHat");
+    if(pochiOwned("xmasScarf") || myOo.scarf) outfits.push("xmasScarf");
     const ch = badgeChoice(me.uid);
     await profSave({ name: me.name || PROF.name, cat: pochiMyColor(),
       badge: ch || PROF.badge || undefined, outfits });
@@ -1942,18 +1954,20 @@ const App = (function(){
     blinds:60, bigwin:100, tower3:150, stairs:150, pole:60, smallframe:30,
     cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_lowcab:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_tv:100, cozy_plant_l:60, lp_treadmill:150, lp_ac:60, lp_toilet:60, lp_fridge:100, lp_sink:100 };
   const GLASSES_PRICE = 100;
-  const pochiOwnId = (id, uid) => id === "glasses" ? "pochi_glasses_" + (uid || me.uid) : "pochi_" + id;
+  const OUTFIT_PRICE = 100;   // 聖誕帽／聖誕圍巾各 100 貓幣、各買各的（比照眼鏡）
+  const OUTFIT_IDS = ["glasses","xmasHat","xmasScarf"];
+  const pochiOwnId = (id, uid) => OUTFIT_IDS.includes(id) ? "pochi_" + id + "_" + (uid || me.uid) : "pochi_" + id;
   const petCoins = () => Math.floor(+((stateCache.pet && stateCache.pet.state && stateCache.pet.state.coins) || 0));
   function pochiOwned(id, uid){
     if(ctx.testAll && ctx.testAll()) return true;
-    if(id === "glasses" && (!uid || uid === me.uid) && PROF.outfits.includes("glasses")) return true;   // 玩家檔案裡有＝這個帳號買過，進哪個小窩都算擁有
+    if(OUTFIT_IDS.includes(id) && (!uid || uid === me.uid) && PROF.outfits.includes(id)) return true;   // 玩家檔案裡有＝這個帳號買過，進哪個小窩都算擁有
     const pst = (stateCache.pet && stateCache.pet.state) || {};
     return (pst.pochiOwned || []).includes(pochiOwnId(id, uid)) || (pst.owned || []).includes(pochiOwnId(id, uid));
   }
   async function pochiBuy(id, name, price){
     if(pochiOwned(id)) return true;
     if(petCoins() < price){ SFX.tap(); toast(`還差 ${price - petCoins()} 個貓幣～玩遊戲賺貓幣吧！`); return false; }
-    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，${id === "glasses" ? "只有你自己能戴，對方要另外買；綁定帳號後離開小窩也還在。" : "兩個人共用。"}\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
+    if(!confirm(`花 ${price} 貓幣買「${name}」？\n買一次永久擁有，${OUTFIT_IDS.includes(id) ? "只有你自己能戴，對方要另外買；綁定帳號後離開小窩也還在。" : "兩個人共用。"}\n你們現在有 ${petCoins()} 個貓幣。`)) return false;
     let bought = false;
     const ns = await update("pet", st => { st = st || {}; st.pochiOwned = st.pochiOwned || [];
       if(st.pochiOwned.includes(pochiOwnId(id)) || (st.owned || []).includes(pochiOwnId(id))) return undefined;
@@ -1961,7 +1975,7 @@ const App = (function(){
       st.coins -= price; st.pochiOwned.push(pochiOwnId(id));
       st.log = (st.log || []).concat([{ by:me.name, a:"buy", t:name, at:Date.now() }]).slice(-24); return st; }).catch(() => null);
     bought = pochiOwned(id) || !!(ns && (ns.pochiOwned || []).includes(pochiOwnId(id)));   // 伺服器真的存進去才算買到，不誤報
-    if(bought){ if(id === "glasses") profSave({ outfits:["glasses"] });
+    if(bought){ if(OUTFIT_IDS.includes(id)) profSave({ outfits:[id] });
       if(SFX.level) SFX.level(); burst(); toast(`買了「${name}」！`); return true; }
     toast("貓幣不夠或同步失敗，請再試一次"); return false;
   }
@@ -1971,8 +1985,11 @@ const App = (function(){
     const ids = [];
     // 放過的家具都算擁有：items 裡有紀錄＝曾經放上房間（改版前免費放的、或買了放的），移除後紀錄還在
     if(pochiRoomSt && pochiRoomSt.v >= 2) pochiLayout().filter(it => pochiRoomSt.items && pochiRoomSt.items[it.id]).forEach(it => ids.push(it.id));
-    const wearers = [];
-    try{ if(moodSt && moodSt.outfits) Object.entries(moodSt.outfits).forEach(([uid, o]) => { if(o && o.glasses === "round") wearers.push(uid); }); }catch(e){}
+    const wearers = [], hatWearers = [], scarfWearers = [];
+    try{ if(moodSt && moodSt.outfits) Object.entries(moodSt.outfits).forEach(([uid, o]) => { if(!o) return;
+      if(o.glasses === "round") wearers.push(uid);
+      if(o.hat === "xmas") hatWearers.push(uid);
+      if(o.scarf === "xmas") scarfWearers.push(uid); }); }catch(e){}
     const petSt = (stateCache.pet && stateCache.pet.state) || {};
     const legacy = (petSt.owned || []).includes("pochi_glasses");
     if(legacy){ // 舊版共用眼鏡紀錄轉給實際戴著／買的人，轉完刪掉共用紀錄
@@ -1982,12 +1999,16 @@ const App = (function(){
     }
     const missing = [...new Set(ids)].filter(id => !pochiOwned(id));
     const missingWearers = [...new Set(wearers)].filter(uid => !pochiOwned("glasses", uid));
-    if(!missing.length && !missingWearers.length && !(legacy && wearers.length)){ if(pochiRoomSt) pochiGrantDone = true; return; }
+    const missingHat = [...new Set(hatWearers)].filter(uid => !pochiOwned("xmasHat", uid));
+    const missingScarf = [...new Set(scarfWearers)].filter(uid => !pochiOwned("xmasScarf", uid));
+    if(!missing.length && !missingWearers.length && !missingHat.length && !missingScarf.length && !(legacy && wearers.length)){ if(pochiRoomSt) pochiGrantDone = true; return; }
     pochiGranting = true;
     const gr = await update("pet", st => { st = st || {}; st.pochiOwned = st.pochiOwned || [];
       let changed = false;
       missing.filter(id => !st.pochiOwned.includes(pochiOwnId(id))).forEach(id => { st.pochiOwned.push(pochiOwnId(id)); changed = true; });
       missingWearers.filter(uid => !st.pochiOwned.includes(pochiOwnId("glasses", uid))).forEach(uid => { st.pochiOwned.push(pochiOwnId("glasses", uid)); changed = true; });
+      missingHat.filter(uid => !st.pochiOwned.includes(pochiOwnId("xmasHat", uid))).forEach(uid => { st.pochiOwned.push(pochiOwnId("xmasHat", uid)); changed = true; });
+      missingScarf.filter(uid => !st.pochiOwned.includes(pochiOwnId("xmasScarf", uid))).forEach(uid => { st.pochiOwned.push(pochiOwnId("xmasScarf", uid)); changed = true; });
       if(wearers.length && (st.owned || []).includes("pochi_glasses")){ st.owned = st.owned.filter(x => x !== "pochi_glasses"); changed = true; }
       return changed ? st : undefined; }).catch(() => null);
     pochiGranting = false;
@@ -3554,10 +3575,13 @@ const App = (function(){
   let moodSt = null, truceTimer = null;
   // 貓咪帽子：選擇存 mood state.hats[uid]（""＝不戴）；沒選過的人聖誕期間預設戴聖誕帽，可以換掉或不戴，不再強制
   const hatOf = () => null;   // 原本的服飾（帽子/配飾/衣服）已全刪
-  // 新貓服飾測試 E：只認圓框眼鏡，存 mood.outfits[uid]={glasses:"round"}，其他成員同步看得到
-  const outfitOf = uid => { const o = moodSt && moodSt.outfits && moodSt.outfits[uid];
-    return o && o.glasses === "round" ? { glasses:"round" } : null; };
-  function pochiGlassesCls(uid){ return outfitOf(uid) ? " pochiGlasses" : ""; }
+  // 新貓服飾：圓框眼鏡＋聖誕帽＋聖誕圍巾，存 mood.outfits[uid]={glasses:"round",hat:"xmas",scarf:"xmas"}，其他成員同步看得到
+  const outfitOf = uid => { const o = moodSt && moodSt.outfits && moodSt.outfits[uid]; if(!o) return null;
+    const r = {}; if(o.glasses === "round") r.glasses = "round";
+    if(o.hat === "xmas") r.hat = "xmas"; if(o.scarf === "xmas") r.scarf = "xmas";
+    return Object.keys(r).length ? r : null; };
+  const outfitCls = o => o ? ((o.glasses ? " pochiGlasses" : "") + (o.hat ? " pochiXmasHat" : "") + (o.scarf ? " pochiXmasScarf" : "")) : "";
+  function pochiGlassesCls(uid){ return outfitCls(outfitOf(uid)); }
   const hatSprite = (c, kind, uid, opts) => sprite(c, kind, Object.assign({}, opts, { hat: null, outfit: null, uid }));
   ctx.hatSprite = hatSprite; // 舊像素貓不再套任何服飾
   const moodOf = uid => { const m = moodSt && moodSt.moods && moodSt.moods[uid]; return m && (Date.now()-m.at < 36*3600e3) ? MOOD_BY[m.m] : null; };
@@ -4676,16 +4700,16 @@ const App = (function(){
         : status && status !== "free" && STATUS_FACE[status] ? (NEWCAT_ANIM[STATUS_FACE[status]] || "idle")
         : isFam() || roomMode === "solo" ? "happy" : "dance";
       const cl = me ? members.map(m=>{ const md = moodOf(m.user_id), st = statusOf(m.user_id);
-                        return { color:newCatColor(m.cat, m.user_id), anim:rankAnim(st && st.def[0], md && md[0]), glasses:!!outfitOf(m.user_id), mood:md }; })
+                        return { color:newCatColor(m.cat, m.user_id), anim:rankAnim(st && st.def[0], md && md[0]), outfit:outfitOf(m.user_id), mood:md }; })
                     : w.map(m=>{ const md = MOOD_BY[m.mood] || null;
                         return { color:newCatColor(m.cat || "orange", "rank"), anim:rankAnim(m.status, md && md[0]),
-                                 glasses:!!(m.outfit && m.outfit.glasses === "round"), mood:md }; });
+                                 outfit:m.outfit || null, mood:md }; });
       // 徽章顯示在名字後：自己這列用本機選擇即時顯示，其他人用後端回的 badge（update_133；只剩支持者徽章 🐟）
       const rankBadge = id => id === "fish" ? " 🐟" : "";
       // 名字旁不顯示心情符號（2026-12-20 使用者要求移除）；貓的心情動作照舊（cl.anim 不動）
       const names = me ? members.map(m=>esc(m.name) + (spBadge(m.user_id) ? " " + spBadge(m.user_id) : "")).join(sep)
                        : w.map(m=>esc(m.name) + rankBadge(m.badge)).join(sep);
-      const cats = cl.slice(0, 2).map(c=>`<span class="lrCat pcat-${c.color}"><span class="pochiPaidCat${c.glasses ? " pochiGlasses" : ""}" data-anim="${c.anim}"></span></span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
+      const cats = cl.slice(0, 2).map(c=>`<span class="lrCat pcat-${c.color}"><span class="pochiPaidCat${outfitCls(c.outfit)}" data-anim="${c.anim}"></span></span>`).join("") + (cl.length > 2 ? `<em class="lrMore">+${cl.length - 2}</em>` : "");
       const th = wk ? (x.tot || 0) : x.h;
       return `<div class="lrRow ${me?"me":""} ${x.rk<=3?"top"+x.rk:""}"><b class="lrRk">${x.rk<=3 ? icon("crown") : ""}<i>${x.rk}</i></b><span class="lrCats">${cats}</span><span class="lrWho"><b>${names}</b><span class="lrT">${(() => { const dv = me ? roomWing === "devil" : x.wing === "devil"; return ttlHtml(th, dv ? "devil" : "angel", true, dv ? { dc: me ? roomDc : validDc(x.dc) } : (me ? roomWc : validWc(x.wc)), me ? roomTtl : x.ttl); })()}</span></span><span class="lrH">${icon("fish")}${wk ? "+" : ""}${x.h}</span></div>`; };
     const top = (r && r.top) || [], me = r && r.mine;
@@ -7146,24 +7170,27 @@ const App = (function(){
     const drawPk=()=>{ const pk=$("pk"); if(!pk) return;
       pk.innerHTML = NEWCATS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}" aria-label="新貓"><span class="pcat-${c}"><span class="pochiPaidCat pochiPickCat${c===pick?pochiGlassesCls(me.uid):""}" data-anim="idle"></span></span></button>`).join("");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{ pick=b.dataset.c; store.set("pochi_color",pick); drawPk(); if(typeof drawOutfit==="function") drawOutfit(); })); };
-    // 新貓服飾測試 E：圓框眼鏡（原本的服飾已全刪）
-    const drawOutfit=()=>{ const hp=$("glassPk"); if(!hp) return; const on = !!outfitOf(me.uid);
-      const own = pochiOwned("glasses") || on;
-      const prev = g => `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiOutfitPrev${g ? " pochiGlasses" : ""}" data-anim="idle"></span></span>`;
-      hp.innerHTML = `<button class="${on?"":"on"}" data-glasses="">${prev(false)}<i>不戴</i></button>`
-        + `<button class="${on?"on":""}${own?"":" lock"}" data-glasses="round">${prev(true)}<i><span class="oName">圓框眼鏡</span>${own?"":`<span class="oPrice">🪙 ${GLASSES_PRICE}</span>`}</i></button>`;
-      hp.querySelectorAll("[data-glasses]").forEach(b=>b.addEventListener("click", async ()=>{ const id=b.dataset.glasses;
-        if(!!id === on) return;
-        if(id && !own){ if(!await pochiBuy("glasses", "圓框眼鏡", GLASSES_PRICE)){ drawOutfit(); return; } }
+    // 新貓服飾：圓框眼鏡／聖誕帽／聖誕圍巾，各 100 貓幣、各買各的，可分開穿搭
+    const OUTFIT_ITEMS = [["glasses","圓框眼鏡","glasses","round","👓"],["xmasHat","聖誕帽","hat","xmas","🎅"],["xmasScarf","聖誕圍巾","scarf","xmas","🧣"]];
+    const drawOutfit=()=>{ const hp=$("glassPk"); if(!hp) return; const cur = outfitOf(me.uid) || {};
+      const prev = o => `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiOutfitPrev${outfitCls(o)}" data-anim="idle"></span></span>`;
+      hp.innerHTML = OUTFIT_ITEMS.map(([id,name,key,val])=>{ const on = cur[key] === val;
+        const own = pochiOwned(id) || on;
+        const trial = Object.assign({}, cur); if(on) delete trial[key]; else trial[key] = val;
+        return `<button class="${on?"on":""}${own?"":" lock"}" data-outfit="${id}">${prev(on ? cur : trial)}<i><span class="oName">${name}</span>${own ? (on ? `<span class="oPrice">穿戴中</span>` : "") : `<span class="oPrice">🪙 ${OUTFIT_PRICE}</span>`}</i></button>`; }).join("");
+      hp.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click", async ()=>{
+        const [id,name,key,val,emo] = OUTFIT_ITEMS.find(x=>x[0]===b.dataset.outfit);
+        const cur2 = outfitOf(me.uid) || {}; const on = cur2[key] === val;
+        if(!on && !pochiOwned(id)){ if(!await pochiBuy(id, name, OUTFIT_PRICE)){ drawOutfit(); return; } }
         SFX.select();
-        const next = id ? { glasses:"round" } : {};
+        const next = Object.assign({}, cur2); if(on) delete next[key]; else next[key] = val;
         moodSt = moodSt || {}; moodSt.outfits = moodSt.outfits || {}; moodSt.outfits[me.uid] = next;
         if(moodSt.hats) delete moodSt.hats[me.uid];
         lastHdr=""; lastFamTop=""; renderHeader(); drawOutfit();
         try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next;
           if(st.hats) delete st.hats[me.uid]; return st; }); }catch(e){}
-        if(id) profSave({ outfits:["glasses"] });
-        toast(id ? "戴上「圓框眼鏡」了 👓" : "眼鏡拿下來了"); })); };
+        if(!on) profSave({ outfits:[id] });
+        toast(on ? `「${name}」拿下來了` : `戴上「${name}」了 ${emo}`); })); };
     drawOutfit();
     pochiGrantPlaced().then(()=>drawOutfit());
     getState("pet").then(()=>drawOutfit()).catch(()=>{});
