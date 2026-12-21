@@ -98,11 +98,17 @@ App.registerGame({
           sg.drawImage(im, frameIdx * fw, 0, fw, fh, 0, 0, 192, 192); }
         const gm = /<g fill="none" stroke="([^"]+)" stroke-width="([\d.]+)">([\s\S]*?)<\/g>/.exec(svg || "");
         if(gm){ const k = 3; sg.strokeStyle = gm[1]; sg.lineWidth = (+gm[2]) * k; sg.lineCap = "round";
+          // 眼鏡向量在 sprite 裡固定於第 1 幀眼睛座標；run 逐幀眼睛會移位，
+          // 照主頁 pcGlasses-run keyframes 逐幀位移（% of 64 格），眼鏡才貼齊眼睛
+          const RUN_EYES = [[66.67,52.86],[68.23,55.99],[66.67,57.55],[66.67,59.11],[66.67,60.67],[66.67,57.55]];
+          const eye = kind === "out" ? RUN_EYES[frameIdx % 6] : null;
+          const dx = eye ? (eye[0] - RUN_EYES[0][0]) * 64 / 100 : 0;
+          const dy = eye ? (eye[1] - RUN_EYES[0][1]) * 64 / 100 : 0;
           for(const c of gm[3].matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/g)){
-            sg.beginPath(); sg.arc((+c[1]) * k, (+c[2]) * k, (+c[3]) * k, 0, 7); sg.stroke(); }
+            sg.beginPath(); sg.arc(((+c[1]) + dx) * k, ((+c[2]) + dy) * k, (+c[3]) * k, 0, 7); sg.stroke(); }
           const pm = /<path d="M([\d.]+) ([\d.]+)h([\d.]+)"/.exec(gm[3]);
-          if(pm){ sg.beginPath(); sg.moveTo((+pm[1]) * k, (+pm[2]) * k);
-            sg.lineTo(((+pm[1]) + (+pm[3])) * k, (+pm[2]) * k); sg.stroke(); } }
+          if(pm){ sg.beginPath(); sg.moveTo(((+pm[1]) + dx) * k, ((+pm[2]) + dy) * k);
+            sg.lineTo(((+pm[1]) + (+pm[3]) + dx) * k, ((+pm[2]) + dy) * k); sg.stroke(); } }
         const px = sg.getImageData(0, 0, 192, 192).data;
         let x0=192,y0=192,x1=0,y1=0,solid=0;
         for(let y=0;y<192;y++) for(let x=0;x<192;x++) if(px[(y*192+x)*4+3] > 20){
