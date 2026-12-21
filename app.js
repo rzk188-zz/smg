@@ -4666,7 +4666,7 @@ const App = (function(){
     const rows = Array.from({ length: 24 }, (_, i) => i + 1).concat([40]).map(n => {
       const need = lvNeed(n), got = h >= need, on = using === n;
       return `<div class="lbRow ${n === cur ? "cur" : ""} ${got ? "got pick" : ""} ${on ? "on" : ""}" ${got ? `data-ttl="${n}" role="button" tabindex="0"` : ""}><div class="lbT">${ttlHtml(need, roomWing, undefined, undefined, n)}</div>
-        <small>${on ? "<b>使用中</b>" : got ? "已經解鎖・點一下使用" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === cur ? `<br><b>${roomMode==="solo" ? "你" : "你們"}目前 Lv${cur}</b>` : ""}${n === 24 ? "<br>之後每一級都是傳說喵（用這款），一直升下去" : n === 40 ? `<br>Lv40 是${roomWing === "devil" ? "黑紅龍翼惡魔版" : "六翼熾天使版"}，顏色到設定選` : ""}</small></div>`; }).join("");
+        <small>${on ? "<b>使用中</b>" : got ? "已經解鎖・點一下使用" : `需要 ${need} 條小魚乾・還差 ${need - h} 條`}${n === cur ? `<br><b>${roomMode==="solo" ? "你" : "你們"}目前 Lv${cur}</b>` : ""}${n === 40 ? `<br>Lv40 是${roomWing === "devil" ? "黑紅龍翼惡魔版" : "六翼熾天使版"}，顏色到設定選` : ""}</small></div>`; }).join("");
     const o = modal(`<div class="lrHd">${icon("star")}<h3>稱號圖鑑</h3></div><div class="lbHow" id="lbHow">${roomMode==="solo" ? `<b>怎麼拿小魚乾升等級</b>
         <span>每天打開小窩 +4<i id="lbB"></i></span><span>玩單人遊戲 +2<i id="lbP">每天最多 3 次</i></span><span>連續 7 天都有來 +10<i id="lbS"></i></span><i id="lbM" hidden></i></div>` : `<b>怎麼拿親密小魚乾</b>
         ${roomMode==="family" && others().length > 1 ? `<i id="lbM" hidden></i>` : `<span>默契大考驗答得一樣 +1<i id="lbM">每天最多 20</i></span>`}<span>${roomMode==="family" ? "家裡有兩個人當天都打開小窩" : "兩個人當天都打開小窩"} +2<i id="lbB"></i></span>${roomMode==="family" && others().length > 1 ? `<span>全家當天都到齊 +3<i></i></span>` : ""}<span>一起玩你畫我猜猜對 +1<i id="lbP">每天最多 3</i></span><span>連續 7 天兩個人都有來 +5<i id="lbS"></i></span></div>`}
