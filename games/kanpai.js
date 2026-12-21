@@ -78,22 +78,38 @@ App.registerGame({
     // 合成一張透明 PNG 存 localStorage，居酒屋街景／住家的主角圖改讀它；換貓換服飾下次進來即更新。
     // 畫布比例照原主角圖（約 160:235），貓站在底部，大小與原人物對齊、NPC 不動。
     try{
-      let svg = ctx.sprite(ctx.me.cat || "orange", "out", { uid: ctx.me.uid });
-      if(svg && svg.indexOf('viewBox="0 0 64 64"') >= 0){
-        svg = svg.replace('viewBox="0 0 64 64"', 'viewBox="320 0 64 64"')
-                 .replace('<g fill="none"', '<g transform="translate(320 0)" fill="none"');
-        const im = new Image();
-        await Promise.race([new Promise((ok, no) => { im.onload = ok; im.onerror = no;
-          im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); }),
-          new Promise(r => setTimeout(r, 3000))]);
-        if(im.naturalWidth){
-          const cv = document.createElement("canvas"); cv.width = 320; cv.height = 470;
-          const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
-          g.drawImage(im, -20, 102, 360, 360);
-          localStorage.setItem("mw_kanpai_cat", cv.toDataURL("image/png"));
+      localStorage.removeItem("mw_kanpai_cat"); // 舊的壞圖先清掉，合成失敗就退回原人物、不留破圖
+      const svg = ctx.sprite(ctx.me.cat || "orange", "out", { uid: ctx.me.uid });
+      // 直接抽 SVG 裡內嵌的 PNG 圖條來裁切，不把整張 SVG 丟給 Image：
+      // iOS Safari 對「SVG 裡再嵌圖片」當 Image 載入常只剩空白/破圖（v1401 實機回報）。
+      const uris = svg ? [...svg.matchAll(/<image href="(data:image\/[^"]+)"/g)].map(m => m[1]) : [];
+      if(uris.length){
+        const load = src => Promise.race([new Promise((ok, no) => { const im = new Image();
+          im.onload = () => ok(im); im.onerror = no; im.src = src; }),
+          new Promise((_, no) => setTimeout(no, 3000))]);
+        const cv = document.createElement("canvas"); cv.width = 320; cv.height = 470;
+        const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+        for(const uri of uris){ // 第 1 張貓、第 2 張聖誕服飾（若有）；圖條每格是正方形，取最後一格
+          const im = await load(uri);
+          if(!im.naturalWidth || !im.naturalHeight) throw new Error("cat img");
+          const fw = im.naturalHeight;
+          g.drawImage(im, im.naturalWidth - fw, 0, fw, fw, -20, 102, 360, 360);
         }
+        const gm = /<g fill="none" stroke="([^"]+)" stroke-width="([\d.]+)">([\s\S]*?)<\/g>/.exec(svg);
+        if(gm){ // 圓框眼鏡是 SVG 向量，照原座標換算到畫布上手繪
+          const k = 360 / 64; g.strokeStyle = gm[1]; g.lineWidth = (+gm[2]) * k; g.lineCap = "round";
+          for(const c of gm[3].matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/g)){
+            g.beginPath(); g.arc(-20 + (+c[1]) * k, 102 + (+c[2]) * k, (+c[3]) * k, 0, 7); g.stroke(); }
+          const pm = /<path d="M([\d.]+) ([\d.]+)h([\d.]+)"/.exec(gm[3]);
+          if(pm){ g.beginPath(); g.moveTo(-20 + (+pm[1]) * k, 102 + (+pm[2]) * k);
+            g.lineTo(-20 + ((+pm[1]) + (+pm[3])) * k, 102 + (+pm[2]) * k); g.stroke(); }
+        }
+        const px = g.getImageData(0, 0, 320, 470).data; let solid = 0;
+        for(let i = 3; i < px.length; i += 16) if(px[i] > 20) solid++;
+        if(solid < 500) throw new Error("cat blank"); // 幾乎全透明＝合成失敗，不存壞圖
+        localStorage.setItem("mw_kanpai_cat", cv.toDataURL("image/png"));
       }
-    }catch(e){}
+    }catch(e){ try{ localStorage.removeItem("mw_kanpai_cat"); }catch(_){} }
     frame.src = LOCAL;
     const saveTimer = setInterval(pushSave, 5000);
     this._saveStop = () => { clearInterval(saveTimer); pushSave();
