@@ -1,5 +1,5 @@
-// 遊戲：Stormcast 風暴釣手（官方站 stormcastgame.com；原始碼不複製進本倉庫，
-// 直接嵌入官方站遊玩，保留原名與 credit，公開前需先取得作者授權）
+// 遊戲：釣魚（原作 Stormcast，官方站 stormcastgame.com；原始碼不複製進本倉庫，
+// 直接嵌入官方站遊玩，保留官方 credit，公開前需先取得作者授權）
 // 未公開：密碼鎖沿用未公開遊戲同一組（只存雜湊、每次輸入不記住），公告未發。
 // 存檔／多人都在官方那邊，貓窩不碰資料、不加貓幣。
 (function(){
@@ -17,14 +17,14 @@ const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http:
 
 App.registerGame({
   id: "stormcast", added: "2026-12-21", solo: true,
-  name: "Stormcast 風暴釣手",
+  name: "釣魚",
   desc: "開船出海釣魚，賣魚升級！",
   icon: ICON,
   mount(el, ctx){
     document.body.classList.add("elOn");
     el.innerHTML = `<div class="box skLobby">
       <div style="text-align:center;font-size:44px">⛵</div>
-      <h2 style="text-align:center;margin:4px 0">Stormcast 風暴釣手</h2>
+      <h2 style="text-align:center;margin:4px 0">釣魚</h2>
       <p style="text-align:center">這個遊戲還在準備中，輸入密碼才能進去查看</p>
       <p class="muted" style="text-align:center">開船出海、手釣賣魚<br>升級船隻，跟其他玩家一起釣</p>
       <input id="scPw" type="password" placeholder="輸入密碼" autocomplete="off"
