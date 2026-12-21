@@ -1344,25 +1344,14 @@
                 sm.traverse(function(x){ x.matrixWorldNeedsUpdate=true; });
               }
               sm.userData.__lsSkelDiv=skelDiv;
-              // v1375：遠怪部位原本 frustumCulled=false，畫面外的遠怪
-              // 每幀照樣送 draw call（場上 50+ 隻、每隻 2 部位）。
-              // 16m 外開視錐剔除，包圍球用幾何 bind pose 球放大一倍
-              // 加 1m，動畫肢體不會被誤剔；14m 內還原不剔。
-              var wantFc=d2>256&&!sm.userData.__lsLodHidden;
-              if(wantFc&&!sm.userData.__lsFc){
-                try{
-                  if(!sm.boundingSphere&&sm.geometry){
-                    if(!sm.geometry.boundingSphere)sm.geometry.computeBoundingSphere();
-                    if(sm.geometry.boundingSphere){
-                      sm.boundingSphere=sm.geometry.boundingSphere.clone();
-                      sm.boundingSphere.radius=sm.boundingSphere.radius*2+1;
-                    }
-                  }
-                  sm.frustumCulled=true; sm.userData.__lsFc=1;
-                }catch(e){}
-              }else if(d2<196&&sm.userData.__lsFc){
-                sm.frustumCulled=false; sm.userData.__lsFc=0;
-              }
+              // v1377 退剔除：v1375 遠怪部位開視錐剔除後使用者回報看不到
+              // 怪物。真因是 SkinnedMesh.boundingSphere 會被 three 的
+              // computeBoundingSphere() 重算成緊貼單一部位的小球（實測
+              // Head 半徑只剩 0.19m，我們放大的包圍球被覆蓋），部位被
+              // 逐個誤剔、頭身分離甚至整隻消失。一律不剔除（原作行為），
+              // 每輪強制關閉，連 v1375 已開的也一併還原。
+              if(sm.frustumCulled)sm.frustumCulled=false;
+              if(sm.userData.__lsFc)sm.userData.__lsFc=0;
             }
             if(wantLod!==lod||o.userData.__lsShadowOn!==shadowOn){
               o.userData.__lsPartLod=wantLod;
