@@ -1232,9 +1232,10 @@
             var o=kids[j];
             if(!o||o===keep1||o===keep2||o===keep3)continue;
             if(o.userData.__lsRigRoot===undefined){
-              var sk=0,eyes=[],casters=[],skins=[];
+              var sk=0,eyes=[],casters=[],skins=[],boneRoots=[];
               o.traverse(function(x){
                 if(x.isSkinnedMesh){ sk++; skins.push(x); }
+                if(x.isBone&&!(x.parent&&x.parent.isBone))boneRoots.push(x);
                 if(x.name==='Eyes'||x.name==='Eyebrows')eyes.push(x);
                 if(x.name==='shadowCaster')casters.push(x);
               });
@@ -1242,31 +1243,75 @@
               o.userData.__lsEyes=eyes;
               o.userData.__lsCasters=casters;
               o.userData.__lsSkins=skins;
+              o.userData.__lsBoneRoots=boneRoots;
+              o.userData.__lsPhase=Math.abs(Math.floor(o.position.x*7+o.position.z*13))%16;
+              o.userData.__lsSkelDiv=1;
+              // v1375 同步後卡頓深查：遠怪骨頭子樹每幀整棵 updateMatrixWorld
+              // （一隻約 60 根骨頭、場上 50+ 隻遠怪），但動畫本來就隔
+              // 6~16 幀才跳一幀，非動畫幀骨頭姿勢沒變、骨骼矩陣也不重算，
+              // 這棵遍歷純浪費。非動畫幀跳過骨頭子樹：skin mesh 本身照常
+              // 跟著 rig root 移動，boneMatrix 是相對矩陣，畫面位置正確、
+              // 移動不跳格。骨頭下掛著非 skinned 武器/附件的 rig 不跳，
+              // 避免武器跟不上身體。
+              if(sk>=3)for(var br2=0;br2<boneRoots.length;br2++){(function(br,rig){
+                if(br.userData.__lsBoneWrapped)return;
+                var hasAttach=false;
+                br.traverse(function(x){ if(x.isMesh&&!x.isSkinnedMesh)hasAttach=true; });
+                if(hasAttach)return;
+                br.userData.__lsBoneWrapped=1;
+                var origB=br.updateMatrixWorld.bind(br);
+                br.updateMatrixWorld=function(force){
+                  var div=rig.userData.__lsSkelDiv||1;
+                  if(div>1&&((window.__lsFrameNo+(rig.userData.__lsPhase||0))%div)!==0)return;
+                  return origB(force);
+                };
+              })(boneRoots[br2],o);}
               // 部位依三角形數排序，遠處只留前幾名（身體輪廓）
               var ranked=skins.slice().sort(function(a,b){
                 var ta=a.geometry&&a.geometry.index?a.geometry.index.count:0;
                 var tb=b.geometry&&b.geometry.index?b.geometry.index.count:0;
                 return tb-ta; });
               for(var rk=0;rk<ranked.length;rk++)ranked[rk].userData.__lsRank=rk;
-              if(sk>=3)for(var q=0;q<skins.length;q++){(function(m){
+              if(sk>=3)for(var q=0;q<skins.length;q++){(function(m,rig){
                 if(m.userData.__lsSkelWrapped)return;
                 m.userData.__lsSkelWrapped=1;
-                m.userData.__lsPhase=Math.abs(Math.floor(o.position.x*7+o.position.z*13))%3;
+                m.userData.__lsPhase=rig.userData.__lsPhase||0;
+                m.userData.__lsSkelDiv=1;
                 var orig=m.updateMatrixWorld.bind(m),p=Object.getPrototypeOf(m),seen=0,base=null;
                 while(p){ if(Object.prototype.hasOwnProperty.call(p,'updateMatrixWorld')){ seen++; if(seen===2){ base=p.updateMatrixWorld; break; } } p=Object.getPrototypeOf(p); }
                 if(!base)return;
                 m.updateMatrixWorld=function(force){
-                  if(this.userData.__lsSkipSkelAll||(this.userData.__lsSkipSkel&&((window.__lsFrameNo+this.userData.__lsPhase)%3)!==0)){
+                  var ud=this.userData;
+                  // 藏起的部位整棵子樹不遍歷（還原時 interval 會標
+                  // matrixWorldNeedsUpdate，位置不會停在舊處）
+                  if(ud.__lsLodHidden)return;
+                  var div=ud.__lsSkelDiv||1;
+                  if(div>1&&((window.__lsFrameNo+ud.__lsPhase)%div)!==0){
                     // v1337：絕不能改 bindMatrix/bindMatrixInverse——那是綁定姿勢，
                     // 改成目前 matrixWorld 後怪物會變形消失，而且 orig 路徑不會還原，
                     // 曾在 12m 外的怪靠近後也永遠看不到（使用者回報看不到怪物）。
-                    // 只跳過 skeleton.update，骨骼矩陣晚 2 幀更新就好。
+                    // 只跳過 skeleton.update，骨骼矩陣跟動畫同節奏更新。
                     base.call(this,force);
                     return;
                   }
+                  // v1375：同一隻怪 11 個部位共用同一副 skeleton，原本每個
+                  // 部位都呼叫一次 skeleton.update（近怪 11 次/幀重算同一組
+                  // 骨骼矩陣）。同一幀只算第一次，其餘只更新自己的 matrixWorld。
+                  var skel=this.skeleton;
+                  if(skel&&skel.__lsUpdFrame===window.__lsFrameNo){
+                    base.call(this,force);
+                    return;
+                  }
+                  if(skel)skel.__lsUpdFrame=window.__lsFrameNo;
+                  // 遠怪動畫幀：先把骨頭子樹更新到最新姿勢再算骨骼矩陣，
+                  // 不管場景遍歷順序是骨頭先還是部位先，姿勢都不慢一拍。
+                  if(div>1&&rig.userData.__lsBoneRoots){
+                    var brs=rig.userData.__lsBoneRoots;
+                    for(var bi=0;bi<brs.length;bi++)brs[bi].updateMatrixWorld(true);
+                  }
                   return orig(force);
                 };
-              })(skins[q]);}
+              })(skins[q],o);}
             }
             if(!o.userData.__lsRigRoot)continue;
             var ddx=o.position.x-px,ddz=o.position.z-pz;
@@ -1274,7 +1319,13 @@
             if(d2>window.__lsCull2){ o.removeFromParent(); lsCulledRoots.push(o); continue; }
             var lod=o.userData.__lsPartLod||0;
             var wantLod=d2>196?2:(d2>121?1:(d2<81?0:lod));
-            var skins2=o.userData.__lsSkins||[],skipSkel=d2>144;
+            var skins2=o.userData.__lsSkins||[];
+            // v1375：骨骼更新節奏跟 bundle 動畫隔幀一致（8m 外隔 6 幀、
+            // 14m 外隔 10 幀、20m 外隔 16 幀），原本固定隔 3 幀，遠怪
+            // 骨骼矩陣+骨頭貼圖上傳比動畫本身還勤，純浪費。畫面不變：
+            // 姿勢本來就只在動畫幀更新。
+            var skelDiv=d2>400?16:(d2>196?10:(d2>64?6:1));
+            o.userData.__lsSkelDiv=skelDiv;
             // v1338 遠怪簡化：16m 外留前 3 部位、22m 外留前 2 部位
             // （2m hysteresis 防邊界閃爍）。每輪都檢查：遊戲中途打開的
             // 部位遠處照樣藏；只還原我們藏過的。
@@ -1289,11 +1340,29 @@
                 if(sm.visible){ sm.visible=false; sm.userData.__lsLodHidden=1; }
               }else if(sm.userData.__lsLodHidden){
                 sm.visible=true; sm.userData.__lsLodHidden=0;
+                // 藏著時子樹矩陣沒更新，還原時整棵標記重算，位置不殘留
+                sm.traverse(function(x){ x.matrixWorldNeedsUpdate=true; });
               }
-              // 藏起的部位骨骼矩陣完全不算（skipSkel 隔幀邏輯改全跳：
-              // __lsSkipSkelAll 時 wrapper 每幀都走 base，不碰 bindMatrix）
-              sm.userData.__lsSkipSkel=skipSkel;
-              sm.userData.__lsSkipSkelAll=!!sm.userData.__lsLodHidden;
+              sm.userData.__lsSkelDiv=skelDiv;
+              // v1375：遠怪部位原本 frustumCulled=false，畫面外的遠怪
+              // 每幀照樣送 draw call（場上 50+ 隻、每隻 2 部位）。
+              // 16m 外開視錐剔除，包圍球用幾何 bind pose 球放大一倍
+              // 加 1m，動畫肢體不會被誤剔；14m 內還原不剔。
+              var wantFc=d2>256&&!sm.userData.__lsLodHidden;
+              if(wantFc&&!sm.userData.__lsFc){
+                try{
+                  if(!sm.boundingSphere&&sm.geometry){
+                    if(!sm.geometry.boundingSphere)sm.geometry.computeBoundingSphere();
+                    if(sm.geometry.boundingSphere){
+                      sm.boundingSphere=sm.geometry.boundingSphere.clone();
+                      sm.boundingSphere.radius=sm.boundingSphere.radius*2+1;
+                    }
+                  }
+                  sm.frustumCulled=true; sm.userData.__lsFc=1;
+                }catch(e){}
+              }else if(d2<196&&sm.userData.__lsFc){
+                sm.frustumCulled=false; sm.userData.__lsFc=0;
+              }
             }
             if(wantLod!==lod||o.userData.__lsShadowOn!==shadowOn){
               o.userData.__lsPartLod=wantLod;
