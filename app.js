@@ -122,11 +122,11 @@ const App = (function(){
   const players = () => { if(isSolo()) return [me.uid]; if(isFam()){ const p = partner(); return (p ? [me.uid, p.user_id] : [me.uid]).sort(); } return members.map(m=>m.user_id).sort(); };
   // 家人模式：雙人遊戲的存檔分開存（每一對家人各自一份），才不會兩組人同時玩同一個遊戲互相打架
   // 單人模式：玩完單人遊戲（遊戲存成績的時候）就算玩了一局，可以升等級（伺服器每天最多算 3 次）
-  const SOLO_LV = new Set(["catlife","catstack","runaway","runner","blast","fishing","memory","bingo"]);
+  const SOLO_LV = new Set(["catlife","catstack","runaway","blast","fishing","memory","bingo"]);
   let soloLvAt = 0;
   // 單人遊戲小魚乾只給真單人小窩；多人小窩切單人畫面玩不能刷（資料還是共用的親密小魚乾）
   const soloPlayed = g => { if(roomMode!=="solo" || !SOLO_LV.has(g) || Date.now() - soloLvAt < 60000) return; soloLvAt = Date.now(); setTimeout(() => ctx.lvPlay(g), 800); };
-  const PAIR_GAMES = new Set(["banqi","battleship","bingo","boat","chess","defense","draw","fight","gomoku","guess","kitchen","meld","memoryduo","quickdraw","pool"]);
+  const PAIR_GAMES = new Set(["banqi","bingo","defense","draw","gomoku","guess","kitchen","meld","memoryduo","quickdraw","pool"]);
   // 存檔 key 看真實模式：家人小窩切單人畫面玩賓果，還是原本那份存檔，不會多出一份共用存檔跟家人打架
   const gk = g => { if(roomMode!=="family" || !PAIR_GAMES.has(g)) return g; const p = realPartner(); if(!p) return g; return g + ":" + [me.uid, p.user_id].map(u => String(u).slice(0, 8)).sort().join("-"); };
   const clone = o => o==null ? o : JSON.parse(JSON.stringify(o));
@@ -481,24 +481,6 @@ const App = (function(){
       if(a === undefined){ out[f] = psClone(b); continue; }
       if(b === undefined){ out[f] = psClone(a); continue; }
       if(key === "memory" && f === "best"){ out[f] = psMinPos(a, b); continue; }   // 翻牌步數越小越好，不能取 max
-      if((key === "claw" || key === "claw3d") && f === "tries" && psObj(a) && psObj(b)){
-        // 每日次數以較新日期為準，舊日期的次數不能復活；同日取較多（已用掉的算數）
-        out[f] = String(a.day || "") === String(b.day || "") ? { day: a.day, n: Math.max(+a.n || 0, +b.n || 0) }
-          : psClone(String(a.day || "") > String(b.day || "") ? a : b); continue;
-      }
-      if((key === "claw" || key === "claw3d") && f === "day" && psObj(a) && psObj(b)){
-        out[f] = String(a.d || "") === String(b.d || "") ? { d: a.d, t: psMergeVal(a.t || [], b.t || []) }
-          : psClone(String(a.d || "") > String(b.d || "") ? a : b); continue;
-      }
-      if((key === "claw" || key === "claw3d") && (f === "first" || f === "shiny") && psObj(a) && psObj(b)){
-        const o = {}; for(const k of new Set(Object.keys(a).concat(Object.keys(b)))) o[k] = (k in a && k in b) ? psMinPos(a[k], b[k]) : psClone(k in a ? a[k] : b[k]);
-        out[f] = o; continue;   // 首次拿到／升級時間留最早的
-      }
-      if(key === "runner" && f === "daily" && psObj(a) && psObj(b)){
-        const o = {}; for(const d of new Set(Object.keys(a).concat(Object.keys(b)))) o[d] = Math.max(+a[d] || 0, +b[d] || 0);
-        const ds = Object.keys(o).sort(); while(ds.length > 40) delete o[ds.shift()];
-        out[f] = o; continue;
-      }
       if(key === "catlife" && f === "lives" && Array.isArray(a) && Array.isArray(b)){
         out[f] = psMergeVal(a, b).sort((x, y) => (+(x && x.at) || 0) - (+(y && y.at) || 0)).slice(-5); continue;
       }
@@ -521,10 +503,6 @@ const App = (function(){
         const v = state[f];
         if(psObj(v) && uid in v && v[uid] !== undefined && v[uid] !== null) fields[f] = psClone(v[uid]);
       }
-      if(key === "runner" && psObj(state.daily)){   // runner 是 daily:{日期:{uid:公尺}}，抽成 {日期:公尺}
-        const d = {}; for(const day of Object.keys(state.daily)){ const row = state.daily[day]; if(psObj(row) && row[uid] != null) d[day] = psClone(row[uid]); }
-        if(Object.keys(d).length) fields.daily = d;
-      }
     }
     return { uid, fields };
   }
@@ -534,29 +512,20 @@ const App = (function(){
     if(!uid || !psObj(fields)) return out;
     for(const f of Object.keys(fields)){
       if(fields[f] === undefined) continue;
-      if(key === "runner" && f === "daily" && psObj(fields.daily)){
-        out.daily = psObj(out.daily) ? out.daily : {};
-        for(const day of Object.keys(fields.daily)){
-          out.daily[day] = psObj(out.daily[day]) ? out.daily[day] : {};
-          out.daily[day][uid] = Math.max(+out.daily[day][uid] || 0, +fields.daily[day] || 0);
-        }
-        continue;
-      }
       out[f] = psObj(out[f]) ? out[f] : {};
       out[f][uid] = psClone(fields[f]);
     }
     return out;
   }
   /*PSAVE-PURE-END*/
-  const PS_SLICE_KEYS = ["bingo", "blast", "catlife", "chalk", "claw", "claw3d", "elevator", "fishing", "fruit", "match3", "memory", "runaway", "runner", "catstack", "whack"];
-  const PS_WHOLE_IDS = ["dungeon", "nobump", "typing_solo", "wheel"];
+  const PS_SLICE_KEYS = ["bingo", "blast", "catlife", "chalk", "elevator", "fishing", "fruit", "match3", "memory", "runaway", "catstack", "whack"];
+  const PS_WHOLE_IDS = ["dungeon", "nobump", "wheel"];
   const PS_KNOWN_IDS = PS_WHOLE_IDS.concat(PS_SLICE_KEYS.map(k => "slice:" + k));
   const PS = { off:false, coolUntil:0, cache:{}, pending:{}, timers:{}, flushing:{}, fetching:{}, bound:null,
     adoptP:null, adoptedFor:"", baseVer:{}, nestWriting:{}, nestQueued:{}, ensured:{} };
   const psMyWholeKey = id => !me.uid ? null
     : id === "dungeon" ? "dg:" + String(me.uid).replace(/-/g, "").slice(0, 16)
     : id === "nobump" ? "nobump:" + String(me.uid).slice(0, 8)
-    : id === "typing_solo" ? "typing:" + String(me.uid).slice(0, 8)
     : id === "wheel" ? "wheel:" + String(me.uid).slice(0, 8) : null;
   // 只認自己那份 key：觀戰別人的對局列、讀別人的 dg 列都不鏡像不還原
   function psKind(game){
@@ -751,9 +720,8 @@ const App = (function(){
       psQueueMirror(kind.id, s);
     }else{
       let fields = psExtractSlice(state, me.uid, kind.base).fields;
-      // best/wins/plays 等單調紀錄跟帳號現況合併再鏡像（賓果不同對局列的勝場不會互相倒退）；
-      // 夾娃娃 col/luck 會花掉／重置，照最新寫入原樣鏡像
-      if(kind.base !== "claw" && kind.base !== "claw3d"){
+      // best/wins/plays 等單調紀錄跟帳號現況合併再鏡像（賓果不同對局列的勝場不會互相倒退）
+      {
         const acct = PS.pending[kind.id] ? PS.pending[kind.id].state : (PS.cache[kind.id] && PS.cache[kind.id].state);
         if(acct && psObj(acct.fields)) fields = psMergeSliceFields(kind.base, acct.fields, fields);
       }
@@ -1424,7 +1392,7 @@ const App = (function(){
       ${others().length > 1 ? `<div class="k famTip">點家人的貓咪，就能換成跟 ta 一起玩雙人遊戲</div>` : ""}`;
   }
   // ---- 家人模式觀戰：家人之間正在下的棋，其他家人可以點進去看（只能看不能下）----
-  const WATCHABLE = ["gomoku","chess","banqi","pool"];   // 海戰有藏起來的船，不開放觀戰
+  const WATCHABLE = ["gomoku","banqi","pool"];
   let WATCH = null, famLiveT = 0;
   function famLiveParse(rows){
     const myP = String(me.uid).slice(0, 8);
@@ -4050,7 +4018,7 @@ const App = (function(){
       <div id="fbMine"><div class="k" style="text-align:center">讀取中…</div></div>
       <h4 class="fbMH">✏️ 寫新的回報</h4>
       <p class="k" style="margin:0 0 8px;text-align:left">遇到的問題、想要的功能、想請負責人幫忙的事，都可以寫在這裡。負責人會看到你的暱稱和小窩邀請碼，方便幫你處理。</p>
-      <textarea id="fbTxt" maxlength="500" rows="4" placeholder="例如：玩喵喵方塊的時候畫面卡住了…" class="fbTxt"></textarea>
+      <textarea id="fbTxt" maxlength="500" rows="4" placeholder="例如：玩遊戲的時候畫面卡住了…" class="fbTxt"></textarea>
       <div class="fbCnt"><span id="fbN">0</span> / 500</div>
       <button class="btn" id="fbGo" style="width:100%">送出新回報</button><button class="btn sub" id="fbNo" style="width:100%;margin-top:8px">關閉</button>`, "fbModal");
     const tooMany = m => m.includes("too_many") ? "一小時最多只能傳 10 則喔，晚點再試" : null;
@@ -4363,9 +4331,9 @@ const App = (function(){
   const SV_PAGES = [
     { t:"整體感覺", q:[["r1","star","整體來說，你喜歡貓窩嗎？"],["r2","star","畫面好不好看、可不可愛？"],["r3","star","用起來順不順、會不會卡卡的？"]] },
     { t:"平常怎麼用", q:[["q4","one","你通常跟誰一起用？",SV_O("couple:情侶|bestie:閨蜜|bro:兄弟|+family:家人|solo:自己一個人")],
-      ["q5","many","你最常用哪些功能？（最多選 3 個）",SV_O("chat:聊天|sticker:傳貼圖|pet:養貓咪|deco:佈置房間|games:小遊戲|claw:夾娃娃|stock:貓貓股市|"+(NO_MEDIA?"":"album:相簿|")+"daily:早安晚安|notes:記事本|+money:記帳存錢|+keyboard:喵喵鍵盤"),3],
+      ["q5","many","你最常用哪些功能？（最多選 3 個）",SV_O("chat:聊天|sticker:傳貼圖|pet:養貓咪|deco:佈置房間|games:小遊戲|"+(NO_MEDIA?"":"album:相簿|")+"daily:早安晚安|notes:記事本|+money:記帳存錢|+keyboard:喵喵鍵盤"),3],
       ["q6","one","你多久來一次？",SV_O("many:每天好幾次|daily:每天一次|week:一週幾次|rare:偶爾想到才來")]] },
-    { t:"遊戲", q:[["q7","many","你最喜歡哪幾個遊戲？（最多選 3 個）",SV_O("moqi:默契大考驗|meld:想到一起|draw:你畫我猜|bingo:喵喵賓果|fishing:釣魚大賽|claw:喵喵夾娃娃機|claw3d:3D 夾娃娃機|stock:貓貓股市|match3:喵喵消消樂|tetris:喵喵方塊|catstack:疊貓貓|runner:跳跳貓|whack:打老鼠|memory:貓貓翻牌配對|defense:守護罐罐大作戰|boat:喵喵划龍舟|runaway:喵喵大逃亡|fight:貓咪格鬥|quickdraw:西部快槍手|pool:喵喵撞球|gomoku:五子棋|chess:喵喵西洋棋|banqi:喵喵暗棋|battleship:喵喵海戰|guess:終極密碼|sashimi:喵喵廚房|stars:等你的星星罐|+catlife:貓貓的一生|+nobump:喵喵別亂碰|+typing:喵喵打字|+wheel:幫我選||+crispy:脆皮捏捏"),3],
+    { t:"遊戲", q:[["q7","many","你最喜歡哪幾個遊戲？（最多選 3 個）",SV_O("moqi:默契大考驗|meld:想到一起|draw:你畫我猜|bingo:喵喵賓果|fishing:釣魚大賽|match3:喵喵消消樂|catstack:疊貓貓|whack:打老鼠|memory:貓貓翻牌配對|defense:守護罐罐大作戰|runaway:喵喵大逃亡|quickdraw:西部快槍手|pool:喵喵撞球|gomoku:五子棋|banqi:喵喵暗棋|guess:終極密碼|sashimi:喵喵廚房|stars:等你的星星罐|+catlife:貓貓的一生|+nobump:喵喵別亂碰|+wheel:幫我選||+crispy:脆皮捏捏"),3],
       ["q8","one","遊戲的難度你覺得？",SV_O("easy:太簡單|ok:剛剛好|hard:有點難|toohard:太難了")]] },
     { t:"希望小窩多什麼", q:[["q9","many","你最希望小窩多出什麼？（最多選 3 個）",SV_O("duo:更多雙人遊戲|deco:更多家具和裝飾|gift:送禮物給另一半|sticker:更多貼圖|breed:更多貓咪品種|room2:第二個房間|holiday:節日活動|spend:更多可以花貓幣的地方|+quest:做任務拿限定小貓"),3],
       ["q10","many","有沒有遇到讓你不開心的地方？（可以複選）",SV_O("lag:會卡卡的|howto:看不懂怎麼玩|small:字太小|coins:貓幣太難賺|none:沒有遇到，都很好"),5]] },
@@ -4824,9 +4792,9 @@ const App = (function(){
   }
 
   // ---------- 跟其他小窩的朋友開房間一起玩（更新 40）----------
-  const PARTY_GAMES = ["draw","typing","pool","gomoku","chess","banqi","battleship"];
+  const PARTY_GAMES = ["draw","pool","gomoku","banqi"];
   // 單人小窩隨機配對陌生人（更新 66）：只開放雙人、不用打字的遊戲；只能用固定短句
-  const MATCH_GAMES = ["typing","gomoku","pool","chess","banqi","battleship"];   // 喵喵打字打的是固定的句子，不能自己打字聊天，所以可以配對
+  const MATCH_GAMES = ["gomoku","pool","banqi"];
   const QP = [["happy","你好～"],["love","好厲害！"],["surprised","哇！"],["cry","嗚嗚我輸了"],["happy","再玩一局？"],["wave","謝謝你陪我玩～"],["sleep","我先去休息囉"],["normal","等我一下"]];
   const PT = { room:null, online:new Set(), subs:[], bcs:[], msubs:[], psubs:[], rs:{}, view:false, conn:null, mounted:null, loaded:false, busy:false, leaveArm:0, poll:0, waitAt:0 };
   const ptPub = () => !!(PT.room && PT.room.pub);
