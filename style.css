@@ -8799,3 +8799,17 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 
 .ttl40n.long:not(.dv) .tqTx{left:28.5%;right:28.5%;font-size:11px}
 .ttl40n.long:not(.dv).sm .tqTx{font-size:9px}
+
+/* 主頁橫向（手機橫放）：房間框原本 width:100%+aspect 2/3，橫放時寬 552 高 828，
+   只看得到上半截、貓/床被底部導覽蓋住。改左右兩欄：左房間整間縮進一屏高，
+   右邊簽到/磚塊；場景用 JS zoom 等比縮放（家具/貓/床 px 設計尺寸不變、比例不跑掉） */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  .pochi{max-width:min(880px,100%);display:grid;grid-template-columns:calc((100dvh - 152px)*0.6667) minmax(0,1fr);column-gap:14px;align-items:start;padding-top:0}
+  .pochiTop{grid-column:1/-1;padding:0 2px 4px}
+  .pochiLvCatWrap{flex-basis:60px;width:60px;height:58px;transform:none;margin-bottom:0}
+  .pochiLvCat{--pcw:64px}
+  .pochiBar{height:20px}
+  .pochiRoom{width:100%}
+  .pochiOrig{margin-top:0;min-width:0}
+  .pochiDecorPanel{grid-column:1/-1}
+}
