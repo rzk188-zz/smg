@@ -5253,30 +5253,34 @@ const TOWN_ME=(()=>{try{const d=localStorage.getItem('mw_kanpai_cat')||'';
    真因2：引擎走路動畫把人物平面上下分離晃動，換貼圖也消除不了。
    改法：攔截主角圖上傳（texImage2D/texSubImage2D 都攔）換成透明圖，引擎主角隱形；
    同時攔截 draw 與 modelView/projection 矩陣，投影出主角螢幕座標，
-   用 DOM overlay 播貓窩 run 逐幀（移動播走路、停下 idle），大小放大到與 NPC 相稱。 */
+   用 DOM overlay 播貓窩 run 逐幀（移動播走路、停下 idle），辨識只認 map sampler 指向主角貼圖的那次 draw，平面 local y 0..1。 */
 (()=>{try{
   const raw=localStorage.getItem('mw_kanpai_cat_frames'); if(!raw||TOWN_ME===TOWN_GIRL)return;
   const F=JSON.parse(raw); if(!F||!Array.isArray(F.run)||F.run.length<2)return;
   const runSrc=F.run, idleSrc=F.idle||F.run[0];
   let movingUntil=0,fi=0,flip=1,lastX=null;
   const bump=()=>{movingUntil=Date.now()+450};
-  addEventListener('keydown',bump,true); addEventListener('touchmove',bump,{capture:true,passive:true});
+  const keysDown=new Set(); addEventListener('keydown',e=>{keysDown.add(e.key);bump()},true); addEventListener('keyup',e=>keysDown.delete(e.key),true); addEventListener('touchmove',bump,{capture:true,passive:true});
   addEventListener('pointermove',e=>{if(e.buttons)bump()},{capture:true,passive:true});
-  /* overlay DOM */
   const ov=document.createElement('img'); ov.alt=''; ov.draggable=false;
-  ov.style.cssText='position:fixed;z-index:60;pointer-events:none;display:none;image-rendering:auto;transform-origin:50% 100%';
+  ov.style.cssText='position:fixed;z-index:9999;pointer-events:none;display:none;transform-origin:50% 100%';
   ov.src=idleSrc; document.body.appendChild(ov);
   let lastDraw=0,acc=null;
-  const isMe=src=>{try{return src&&(src.src===TOWN_ME||(src.width===320&&src.height===470&&src.src&&String(src.src).indexOf('blob:')===0))}catch(e){return false}};
-  const blank=()=>{const c=document.createElement('canvas');c.width=320;c.height=470;return c};
+  /* 貓幀畫布 384x320（舊 320x470 也認） */
+  const isMe=src=>{try{return src&&(src.src===TOWN_ME||(((src.width===384&&src.height===320)||(src.width===320&&src.height===470))&&src.src&&String(src.src).indexOf('blob:')===0))}catch(e){return false}};
+  const blank=()=>{const c=document.createElement('canvas');c.width=384;c.height=320;return c};
   const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let v=0;for(let k=0;k<4;k++)v+=a[k*4+r]*b[c*4+k];o[c*4+r]=v}return o};
-  const proj=(m,x,y)=>{const w=m[3]*x+m[7]*y+m[15];return [ (m[0]*x+m[4]*y+m[12])/w, (m[1]*x+m[5]*y+m[13])/w ]};
-  const patch=proto=>{ if(!proto||proto.__mwCat2)return; proto.__mwCat2=1;
-    const locName=new WeakMap(), mats={}, units={}; let activeUnit=0, capTex=null;
+  const proj=(m,x,y)=>{const w=m[3]*x+m[7]*y+m[15];return [(m[0]*x+m[4]*y+m[12])/w,(m[1]*x+m[5]*y+m[13])/w]};
+  const patch=proto=>{ if(!proto||proto.__mwCat3)return; proto.__mwCat3=1;
+    const locName=new WeakMap(), mats={}, units={}, progSamplers=new WeakMap(); let activeUnit=0, capTex=null, curProg=null;
     const origLoc=proto.getUniformLocation;
     proto.getUniformLocation=function(pr,name){const l=origLoc.call(this,pr,name); if(l)locName.set(l,name); return l};
     const origUM=proto.uniformMatrix4fv;
     proto.uniformMatrix4fv=function(loc,tr,val){ try{const n=locName.get(loc); if(n==='modelViewMatrix'||n==='projectionMatrix')mats[n]=Float32Array.from(val)}catch(e){} return origUM.apply(this,arguments)};
+    const origU1=proto.uniform1i;
+    proto.uniform1i=function(loc,val){ try{const n=locName.get(loc); if(n&&curProg){let m=progSamplers.get(curProg); if(!m){m={};progSamplers.set(curProg,m)} m[n]=val}}catch(e){} return origU1.apply(this,arguments)};
+    const origUP=proto.useProgram;
+    proto.useProgram=function(pr){curProg=pr; return origUP.apply(this,arguments)};
     const origAU=proto.activeTexture;
     proto.activeTexture=function(u){activeUnit=u-this.TEXTURE0; return origAU.call(this,u)};
     const origBT=proto.bindTexture;
@@ -5287,18 +5291,21 @@ const TOWN_ME=(()=>{try{const d=localStorage.getItem('mw_kanpai_cat')||'';
     if(proto.texSubImage2D){ const origTS=proto.texSubImage2D;
       proto.texSubImage2D=function(){ const a=[...arguments],src=a[a.length-1],b=capUpload(this,src); if(b)a[a.length-1]=b; return origTS.apply(this,a)}; }
     const onDraw=gl=>{ try{
-      if(!capTex||!mats.modelViewMatrix||!mats.projectionMatrix)return;
-      let bound=false; for(const u in units)if(units[u]===capTex)bound=true;
-      if(!bound)return;
+      /* 只認這次 draw 的 map sampler 真的指向主角貼圖（舊版只看貼圖還綁在某個 unit，
+         每個物件 draw 都誤認，矩陣全是別人的，overlay 位置大小全錯） */
+      const smp=curProg?progSamplers.get(curProg):null;
+      if(!capTex||!smp||smp.map===undefined||units[smp.map]!==capTex)return;
+      if(!mats.modelViewMatrix||!mats.projectionMatrix)return;
       const cv=gl.canvas, r=cv.getBoundingClientRect(); if(!r.width)return;
       const m=mul(mats.projectionMatrix,mats.modelViewMatrix);
-      const c=proj(m,0,0), t=proj(m,0,0.5), b=proj(m,0,-0.5);
+      /* 角色平面 PlaneGeometry(1,1) translate(0,.5)：local y 0(腳底)..1(頭頂) */
+      const c=proj(m,0,0), t=proj(m,0,1);
       const sx=v=>r.left+(v+1)/2*r.width, sy=v=>r.top+(1-v)/2*r.height;
-      const pt={x:sx(c[0]),top:sy(t[1]),bot:sy(b[1])};
+      const pt={x:sx(c[0]),top:sy(t[1]),bot:sy(c[1])};
       if(!isFinite(pt.x+pt.top+pt.bot))return;
-      /* 上下分離的兩半會各 draw 一次：合併成完整範圍 */
-      if(!acc||Date.now()-acc.at>50)acc={x:pt.x,top:pt.top,bot:pt.bot,at:Date.now()};
-      else{acc.x=(acc.x+pt.x)/2;acc.top=Math.min(acc.top,pt.top);acc.bot=Math.max(acc.bot,pt.bot);acc.at=Date.now()}
+      const ph=pt.bot-pt.top;
+      if(ph<16||ph>r.height*0.95)return;
+      acc={x:pt.x,top:pt.top,bot:pt.bot,at:Date.now(),cv}; 
       lastDraw=Date.now();
     }catch(e){} };
     const origDE=proto.drawElements;
@@ -5309,15 +5316,15 @@ const TOWN_ME=(()=>{try{const d=localStorage.getItem('mw_kanpai_cat')||'';
   patch(window.WebGLRenderingContext&&window.WebGLRenderingContext.prototype);
   patch(window.WebGL2RenderingContext&&window.WebGL2RenderingContext.prototype);
   setInterval(()=>{ const now=Date.now();
-    if(!acc||now-lastDraw>350){ov.style.display='none';return}
-    const planeH=Math.max(24,acc.bot-acc.top), H=planeH*1.65, W=H*320/470;
-    if(lastX!==null&&Math.abs(acc.x-lastX)>2)flip=acc.x>lastX?1:-1;
+    if(!acc||now-lastDraw>1500||!document.contains(acc.cv)){ov.style.display='none';return}
+    const planeH=acc.bot-acc.top, H=planeH*0.92, W=H*384/320;
+    if(lastX!==null&&Math.abs(acc.x-lastX)>2){flip=acc.x>lastX?1:-1; movingUntil=now+300}
     lastX=acc.x;
-    const moving=now<movingUntil;
+    const moving=now<movingUntil||keysDown.size>0;
     const src=moving?runSrc[fi++%runSrc.length]:idleSrc;
     if(ov.getAttribute('src')!==src)ov.src=src;
     ov.style.display='block'; ov.style.width=W+'px'; ov.style.height=H+'px';
-    ov.style.left=(acc.x-W/2)+'px'; ov.style.top=(acc.bot-H+planeH*0.04)+'px';
+    ov.style.left=(acc.x-W/2)+'px'; ov.style.top=(acc.bot-H)+'px';
     ov.style.transform='scaleX('+flip+')';
   },140);
 }catch(e){}})();
