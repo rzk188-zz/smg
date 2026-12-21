@@ -2027,7 +2027,7 @@ const App = (function(){
   // 家具只能放房間內：整盒不超出框；牆面件貼牆（屋頂線～地板邊之間），落地件/床的底邊中心在地板菱形內
   // 房間幾何（背景150%等比）：屋頂尖(50,5)、地板菱形中心(50,62.7)半寬72半高23.9
   const POCHI_WALL = new Set(["curtain","picplant","tag1","hearttag","blinds","bigwin","smallframe","cozy_pic1","cozy_pic2","cozy_wallshelf","lp_ac"]);
-  const pochiLandscape = () => matchMedia("(orientation:landscape) and (max-height:500px) and (pointer:coarse)").matches;
+  const pochiLandscape = () => matchMedia("(orientation:landscape) and (max-height:560px) and (min-width:600px)").matches;
   let pochiFitS = 1; // 橫向場景等比縮放倍率（設計寬 385 縮到房間欄寬），直向 1
   function pochiApplyScene(){ const scene = document.querySelector("#pochiScene"); if(!scene) return;
     scene.style.setProperty("--pz", pochiZoom.s * pochiFitS);

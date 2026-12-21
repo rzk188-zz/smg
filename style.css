@@ -8803,7 +8803,10 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 /* 主頁橫向（手機橫放，使用者選 B）：維持直向原排版上下依序（大貓+翅膀+經驗條、
    房間、簽到/磚塊），整體以直向設計寬置中、不拉寬爆版，可上下捲動。
    房間 aspect 2/3 不變，場景 JS 等比縮放（家具/貓/床比例與直向一致） */
-@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
-  .pochi{max-width:min(430px,100%);margin:0 auto;display:block}
-  .pochiRoom{width:100%}
+@media (orientation:landscape) and (max-height:560px) and (min-width:600px){
+  body.pochiOn #app{max-width:430px!important;margin:0 auto!important}
+  .pochi{max-width:min(430px,100%)!important;margin:0 auto!important;display:block!important}
+  .pochiRoom{width:100%!important}
+  .pochiTop,.pochiOrig{width:auto!important}
 }
+html:has(body[data-theme="night"]){background:#1b1f35}
