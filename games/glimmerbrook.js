@@ -1,13 +1,16 @@
 // 遊戲：喵喵微光溪谷（原作 Glimmerbrook by Xiaoyu Guan，MIT，credit 見 games/glimmerbrook/CREDITS.md）
 // 農場生活：種田、畜牧、料理、釣魚、洞窟、四季節慶。長期遊玩。
-// 未公開（2026-12-21）：wip 負責人限定，其他玩家看到「待開發中」進不去；
-// 負責人批准公開時拿掉 wip 即可。公告未發。
+// 未公開（2026-12-21）：密碼鎖沿用未公開遊戲同一組（只存雜湊、每次輸入不記住），
+// 公開時移除密碼大廳即可。公告未發。
 // 存檔：遊戲本體存 IndexedDB「glimmerbrook_saves_v1」三槽（同源父頁可讀寫）；
 // 父頁把三槽備份到綁定帳號存檔（ctx.accountSave，256KB 上限，超了只留本機），
 // 進遊戲前若帳號版較新就還原。單人進度跟帳號走，不共用小窩。
 // 貓幣：遊玩每滿 10 分鐘給 2 個，每日上限 20 個（共用錢包）。
 (function(){
 "use strict";
+const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
+async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <ellipse cx="32" cy="54" rx="27" ry="7" fill="#8fd18b"/>
   <path d="M12 54V36l10-8 10 8v18z" fill="#fff4e0" stroke="#3a2f2a" stroke-width="2"/>
@@ -41,12 +44,31 @@ const writeSlots = async records => {
 const newestAt = records => Math.max(0, ...records.map(r => (r && (r.writtenAt || (r.meta && (r.meta.writtenAt || Date.parse(r.meta.savedAtIso))) || 0)) || 0));
 
 App.registerGame({
-  id: "glimmerbrook", added: "2026-12-21", solo: true, wip: true,
+  id: "glimmerbrook", added: "2026-12-21", solo: true,
   name: "喵喵微光溪谷",
   desc: "種田畜牧料理釣魚，慢慢過農場生活！",
   icon: ICON,
   mount(el, ctx){
     document.body.classList.add("elOn");
+    el.innerHTML = `<div class="box skLobby">
+      <div style="text-align:center;font-size:44px">🌱</div>
+      <h2 style="text-align:center;margin:4px 0">喵喵微光溪谷</h2>
+      <p style="text-align:center">這個遊戲還在準備中，輸入密碼才能進去查看</p>
+      <p class="muted" style="text-align:center">種田畜牧料理釣魚<br>慢慢過農場生活，手機觸控可玩</p>
+      <input id="gbPw" type="password" placeholder="輸入密碼" autocomplete="off"
+        style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
+      <div id="gbPwErr" style="color:#d33;min-height:20px;text-align:center"></div>
+      <button class="btn" id="gbGo" style="width:100%">進入微光溪谷</button>
+      <p class="muted" style="text-align:center;font-size:12px">Glimmerbrook（MIT），credit 見遊戲內說明</p>
+    </div>`;
+    const go = async () => {
+      if(await sha256(el.querySelector("#gbPw").value) === LOCK_HASH) this._start(el, ctx);
+      else { el.querySelector("#gbPwErr").textContent = "密碼不對喔"; el.querySelector("#gbPw").value = ""; }
+    };
+    el.querySelector("#gbGo").addEventListener("click", go);
+    el.querySelector("#gbPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
+  },
+  _start(el, ctx){
     let alive = true, lastBackupHash = "", backing = false;
     el.innerHTML = `<div id="gbWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#2c243b;overflow:hidden">
       <div id="gbSync" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#f2e8d5;font-size:15px">
