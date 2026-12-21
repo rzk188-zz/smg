@@ -1,0 +1,1 @@
+document.documentElement.classList.toggle('iphone',/iPhone/.test(navigator.userAgent))

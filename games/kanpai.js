@@ -1,11 +1,13 @@
 // 遊戲：乾杯！居酒屋（原作 harrychu0201-web，作者 2026-12-21 同意私人使用，
-// 公開前需再告知作者；原始碼不複製進本倉庫，直接嵌入官方站遊玩，保留原名與 credit）
+// 公開前需再告知作者；credit 見 games/kanpai/CREDITS.md）
 // 未公開：密碼鎖沿用未公開遊戲同一組（只存雜湊、每次輸入不記住），公告未發。
-// 存檔／多人／贊助都在官方那邊，貓窩不碰資料、不加貓幣。
+// 正式搬入：本體在 games/kanpai/，公告／支持／聊天室已移除，停用官方 Firebase，
+// 存檔存貓窩 Supabase 綁定帳號（ctx.accountSave），圖片音樂仍由官方站載入。不加貓幣。
 (function(){
 "use strict";
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
 const OFFICIAL = "https://harrychu0201-web.github.io/kanpai-izakaya/";
+const LOCAL = "games/kanpai/index.html";
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const ICON = () => `<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -41,51 +43,39 @@ App.registerGame({
     el.querySelector("#kpGo").addEventListener("click", go);
     el.querySelector("#kpPw").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
   },
-  _start(el, ctx){
+  async _start(el, ctx){
     el.innerHTML = `<div id="kpWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#24140c;overflow:hidden">
       <iframe allow="fullscreen; microphone" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
       <button id="kpFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:5;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
     const wrap = el.querySelector("#kpWrap"), frame = el.querySelector("iframe"),
           fsBtn = el.querySelector("#kpFs");
-    frame.src = OFFICIAL;
-
-    // 公告／支持／聊天室移除：官方站跨網域不能改 DOM，用 clip-path 把首頁按鈕的位置裁掉
-    // （直向：左上公告、右上支持；橫向：logo 左邊公告、右邊支持；聊天室在左側欄排行榜旁），
-    // 裁掉處露底色、也點不到。
-    const clipBtns = () => {
-      const W = wrap.clientWidth, H = wrap.clientHeight;
-      if(!W || !H) return;
-      let rects;
-      const port = W < 760 && W / H < 1.05;
-      if(port){ // 直向版面
-        rects = [[0, 0, 118, 58], [W - 202, 0, W - 100, 58]];
-      } else { // 橫向：logo 寬 min(46vw,108vh,820)、中心在 44% 寬、top 3.5vh
-        const lw = Math.min(W * .46, H * 1.08, 820), lh = lw * 350 / 1500;
-        const cx = W * .44, cy = H * .035 + lh * .46;
-        const gap = Math.max(10, Math.min(W * .018, 26));
-        const nRight = cx - lw / 2 + lw * .027 - gap;
-        const sLeft = cx + lw / 2 - lw * .027 + gap;
-        rects = [[nRight - 100, cy - 24, nRight + 4, cy + 24],
-                 [sLeft - 4, cy - 24, sLeft + 84, cy + 24]];
+    // 存檔橋：進遊戲前把帳號存檔寫回 localStorage（同源），遊戲照原本方式讀；
+    // 之後每 5 秒把 izakaya-* 存檔收回來存貓窩帳號，離開時再存一次。
+    const collect = () => { const ls = {};
+      try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i);
+        if(k && k.indexOf("izakaya-") === 0 && k.indexOf("-test") < 0) ls[k] = localStorage.getItem(k); } }catch(e){}
+      return ls; };
+    let lastHash = "";
+    const pushSave = () => { if(!ctx.accountSave) return;
+      const ls = collect(); if(!Object.keys(ls).length) return;
+      const h = JSON.stringify(ls); if(h === lastHash) return; lastHash = h;
+      const at = Date.now();
+      try{ localStorage.setItem("mw_kanpai_at", String(at)); }catch(e){}
+      ctx.accountSave("kanpai", { at, ls }).catch(() => {}); };
+    try{
+      const remote = ctx.accountLoad ? await Promise.race([ctx.accountLoad("kanpai"),
+        new Promise(r => setTimeout(() => r(null), 4000))]) : null;
+      const localAt = +(localStorage.getItem("mw_kanpai_at") || 0);
+      if(remote && remote.ls && ((remote.at || 0) >= localAt || !localStorage.getItem("izakaya-cook-v1"))){
+        for(const k of Object.keys(remote.ls)) try{ localStorage.setItem(k, remote.ls[k]); }catch(e){}
+        try{ localStorage.setItem("mw_kanpai_at", String(remote.at || Date.now())); }catch(e){}
+        lastHash = JSON.stringify(collect());
       }
-      // 聊天室：左側欄排行榜圖示右邊，placeChat() 對齊該圖示中心
-      const icon = port ? 44 : Math.max(44, Math.min(W * .062, 62));
-      const sideLeft = port ? 60 : Math.max(10, Math.min(W * .022, 34));
-      const chatX = sideLeft + icon + 10;
-      const chatCy = H * (port ? .22 : .23) + 2 * (icon + (port ? 19 : 36)) + icon / 2;
-      rects.push([chatX - 6, chatCy - 28, chatX + 124, chatCy + 28]);
-      // 外框多邊形繞進每個矩形再繞回來（1px 縫），等效挖洞
-      let pts = [[0, 0], [W, 0], [W, H], [0, H]];
-      for(const [x1, y1, x2, y2] of rects){
-        const a = Math.max(0, Math.min(x1, W)), b = Math.max(0, Math.min(y1, H));
-        const c = Math.max(0, Math.min(x2, W)), d = Math.max(0, Math.min(y2, H));
-        pts.push([a, 0], [a, b], [c, b], [c, d], [a, d], [a, 0]);
-      }
-      frame.style.clipPath = `polygon(evenodd, ${pts.map(p => p[0].toFixed(1) + "px " + p[1].toFixed(1) + "px").join(",")})`;
-    };
-    clipBtns();
-    const ro = new ResizeObserver(clipBtns);
-    ro.observe(wrap);
+    }catch(e){}
+    frame.src = LOCAL;
+    const saveTimer = setInterval(pushSave, 5000);
+    this._saveStop = () => { clearInterval(saveTimer); pushSave();
+      if(ctx.accountFlush) ctx.accountFlush("kanpai").catch(() => {}); };
 
     // 全螢幕（照微光溪谷）：右上 ⛶ 點了才進；電腦/安卓真全螢幕，iPhone 假全螢幕蓋滿畫面
     let fakeFs = false, fsLast = 0;
@@ -113,7 +103,6 @@ App.registerGame({
     document.addEventListener("fullscreenchange", syncFsBtn);
     document.addEventListener("webkitfullscreenchange", syncFsBtn);
     this._stop = () => {
-      ro.disconnect();
       document.removeEventListener("fullscreenchange", syncFsBtn);
       document.removeEventListener("webkitfullscreenchange", syncFsBtn);
       if(fakeFs) setFakeFs(false);
@@ -121,6 +110,6 @@ App.registerGame({
         (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
     };
   },
-  unmount(){ document.body.classList.remove("elOn"); if(this._stop) this._stop(); },
+  unmount(){ document.body.classList.remove("elOn"); if(this._saveStop) this._saveStop(); if(this._stop) this._stop(); },
 });
 })();

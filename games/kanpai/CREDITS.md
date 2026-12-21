@@ -1,0 +1,9 @@
+# 乾杯！居酒屋
+
+原作：harrychu0201-web
+官方網站：https://harrychu0201-web.github.io/kanpai-izakaya/
+GitHub：https://github.com/harrychu0201-web/kanpai-izakaya
+
+2026-12-21 作者同意在貓窩私人（密碼鎖）使用，公開前需再告知作者。
+貓窩版修改：公告／支持／聊天室按鈕移除；停用官方 Firebase（登入／聊天／留言板／多人／官方雲端存檔），
+存檔改存貓窩 Supabase 綁定帳號；圖片與音樂素材仍由官方站載入。

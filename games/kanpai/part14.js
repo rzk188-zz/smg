@@ -1,0 +1,1 @@
+/* 拉麵台味噌／擔擔圖下加字 (2026-11-10) */Object.assign(I18N["zh-Hans"],{"味噌":"味噌","擔擔":"担担"});Object.assign(I18N["en"],{"味噌":"Miso","擔擔":"Dan"});Object.assign(I18N["ja"],{"味噌":"味噌","擔擔":"担々"});Object.assign(I18N["ko"],{"味噌":"미소","擔擔":"탄탄"});Object.assign(I18N["id"],{"味噌":"Miso","擔擔":"Dandan"});
