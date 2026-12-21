@@ -1750,7 +1750,19 @@ const App = (function(){
   const PCAT_ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white", calico:"pccalico", tuxedo:"pctuxedo", tortie:"pctortie", siamese:"pcsiamese", britblue:"pcbritblue", ragdoll:"pcragdoll", sphynx:"pcsphynx", cowcat:"pccow", snow:"pcsnow", cream:"pccream", silver:"pcsilver", golden:"pcgolden" };   // 貓色 -> 存進 members.cat 的 id（新款用 pc 前綴，不跟舊貓 id 撞）
   const PCAT_BY_ID = Object.fromEntries(Object.entries(PCAT_ID).map(([c, id]) => [id, c]));
   function pochiMyColor(){ const saved = store.get("pochi_color"); return PCAT_COLORS.includes(saved) ? saved : pochiColor(me.cat); }
-  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="${anim || "idle"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
+  // 載入畫面貓套服飾（含眼鏡）：開機時 mood 還沒載入，先用本機記住的上次服飾；mood 載入後 rememberMyOutfit 會即時換上正確的
+  function bootOutfitCls(){ try{
+      if(moodSt && moodSt.outfits && me.uid && (me.uid in moodSt.outfits)) return outfitCls(outfitOf(me.uid));
+      const o = JSON.parse(store.get("mw_my_outfit") || "null");
+      if(o) return outfitCls({ glasses:o.glasses==="round"?"round":null, hat:o.hat==="xmas"?"xmas":null, scarf:o.scarf==="xmas"?"xmas":null });
+    }catch(e){} return ""; }
+  function rememberMyOutfit(){ try{
+      if(!me.uid || !moodSt || !moodSt.outfits || !(me.uid in moodSt.outfits)) return;
+      store.set("mw_my_outfit", JSON.stringify(outfitOf(me.uid) || {}));
+      const bc = document.querySelector(".bootScreen .bootCat");
+      if(bc && document.body.classList.contains("booting")) bc.innerHTML = bootPochiCat("play");
+    }catch(e){} }
+  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${bootOutfitCls()}" data-anim="${anim || "idle"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫＋服飾（含眼鏡）
   // 載入畫面 V 極簡肉球（2026-12-21 使用者選 V，並指定移除「貓窩」兩字）：奶油白底＋翻滾玩自己貓（2026-12-21 使用者選 J）＋五個粉紅肉球依序亮起
   const BOOT_PAW = `<svg viewBox="0 0 40 36" aria-hidden="true"><ellipse cx="20" cy="25" rx="10.5" ry="8"/><ellipse cx="5.5" cy="16" rx="4.2" ry="6" transform="rotate(-18 5.5 16)"/><ellipse cx="13.5" cy="9" rx="4.6" ry="6.6" transform="rotate(-6 13.5 9)"/><ellipse cx="23" cy="8.2" rx="4.6" ry="6.6" transform="rotate(6 23 8.2)"/><ellipse cx="32" cy="13.5" rx="4.2" ry="6" transform="rotate(18 32 13.5)"/></svg>`;
   function bootScreenHTML(id, wait){ return `<div class="bootScreen"${id ? ` id="${id}"` : ""}><div class="bootInner"><div class="preview bootCat">${bootPochiCat("play")}</div><div class="bootPaws" aria-hidden="true">${BOOT_PAW.repeat(5)}</div><div class="bootText">喵～載入中…</div><div class="bootSub">馬上就好</div>${wait === false ? "" : `<div class="help" id="bootWait"></div>`}</div></div>`; }
@@ -3851,6 +3863,7 @@ const App = (function(){
     o.querySelector("#loGo").addEventListener("click", async ()=>{
       const b=o.querySelector("#loGo"); b.disabled=true; b.textContent="登出中…";
       saveKnownNest();   // 先把代碼＋成員記好：之後用綁定帳號登入回來、帳號不在小窩時，靠卡片接回（登出畫面不顯示卡片）
+      store.set("mw_my_outfit", "");
       try{ await B.nestLogout(); }catch(e){}
       location.reload();
     });
@@ -6172,7 +6185,7 @@ const App = (function(){
     else toast(fam ? `${sprite(me.cat||"orange", slot==="m"?"wave":"sleep")} 已經跟全家說${word}，還差 ${left} 人就算一天` : `${sprite(me.cat||"orange", slot==="m"?"wave":"sleep")} 已經跟 ${esc(p.name)} 說${word}，等 ta 也說就算一天`);
   }
   function onMood(st){
-    const prev = moodSt; moodSt = st;
+    const prev = moodSt; moodSt = st; rememberMyOutfit();
     const mk = st && st.makeup && st.makeup.last;
     if(mk && shownMakeup!==null && mk.n !== shownMakeup) playHug(mk.n);
     if(mk) shownMakeup = mk.n; else if(shownMakeup===null) shownMakeup = 0;
@@ -7190,7 +7203,7 @@ const App = (function(){
         if(!on && !pochiOwned(id)){ if(!await pochiBuy(id, name, OUTFIT_PRICE)){ drawOutfit(); return; } }
         SFX.select();
         const next = Object.assign({}, cur2); if(on) delete next[key]; else next[key] = val;
-        moodSt = moodSt || {}; moodSt.outfits = moodSt.outfits || {}; moodSt.outfits[me.uid] = next;
+        moodSt = moodSt || {}; moodSt.outfits = moodSt.outfits || {}; moodSt.outfits[me.uid] = next; rememberMyOutfit();
         if(moodSt.hats) delete moodSt.hats[me.uid];
         lastHdr=""; lastFamTop=""; renderHeader(); drawOutfit();
         try{ await update("mood", st=>{ st = st || {}; st.outfits = st.outfits || {}; st.outfits[me.uid] = next;
@@ -7961,7 +7974,7 @@ const App = (function(){
     try{ messages = await withTimeout(B.messages(), 10000); }catch(e){ messages=[]; }
     if(messages.length < 80) olderDone = true;
     await withTimeout(getState("moqi"), 8000).catch(()=>{});
-    try{ const md = await withTimeout(getState("mood"), 8000); moodSt = md ? clone(md.state) : null; shownMakeup = moodSt && moodSt.makeup && moodSt.makeup.last ? moodSt.makeup.last.n : 0; }catch(e){}
+    try{ const md = await withTimeout(getState("mood"), 8000); moodSt = md ? clone(md.state) : null; shownMakeup = moodSt && moodSt.makeup && moodSt.makeup.last ? moodSt.makeup.last.n : 0; rememberMyOutfit(); }catch(e){}
     onState("mood", onMood);
     try{ const q = await withTimeout(B.quotaMB(), 8000); if(q) albumLimit = q*1e6; }catch(e){}
     setTimeout(loadSite, 5000); setInterval(loadSite, 6*3600e3);
