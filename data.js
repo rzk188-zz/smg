@@ -171,7 +171,7 @@
     // 負責人後台＋回報信箱
     const rpcOrThrow = async (fn, args) => { const { data, error } = await sb.rpc(fn, args || {}); if (error) throw error; return data; };
     B.sendFeedback = (body) => rpcOrThrow("send_feedback", { p_body: body });
-    B.rpc = (fn, args) => rpcOrThrow(fn, args);   // 遊戲用（例如夾娃娃機的投幣，由伺服器處理）
+    B.rpc = (fn, args) => rpcOrThrow(fn, args);   // 遊戲用（由伺服器處理）
     // 連結裝置：換成另一台裝置的帳號（link_poll 拿到的登入憑證）
     B.linkSession = async (t) => {
       // Supabase 版 link_poll 只回 refresh_token（V1 12 字），要用它向 Auth 換一組新 session；

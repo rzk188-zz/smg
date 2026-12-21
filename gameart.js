@@ -45,14 +45,11 @@ const PAL = { K:"#f0708d", W:"#ffffff", Y:"#ffd36b", E:"#2b1d18", B:"#6fb7e8", G
 window.GameArt = {
   moqi: () => L(S("orange","love"), "left:0;bottom:0;width:46%") + L(S("white","love",1), "right:0;bottom:0;width:46%") + L(P(QB, PAL), "left:36%;top:-4%;width:28%"),
   gomoku: () => L(board(), "left:12%;top:4%;width:76%"),
-  fight: () => L(S("gray","angry"), "left:-4%;bottom:0;width:50%") + L(S("orange","angry",1), "right:-4%;bottom:0;width:50%") + L(P(SPARK, PAL), "left:38%;top:16%;width:24%"),
   draw: () => L(P(CANVAS, PAL), "left:6%;top:10%;width:70%") + L(P(PENCIL, PAL), "right:2%;bottom:2%;width:40%"),
-  battleship: () => L(P(SHIP, PAL), "left:10%;top:8%;width:80%") + L(P(WAVES, PAL), "left:6%;bottom:6%;width:88%"),
   quickdraw: () => L(S("calico","surprised"), "left:4%;bottom:0;width:62%") + L(P(HAT, { Y:"#c98a4a", R:"#e5486a" }), "left:14%;top:4%;width:42%") + L(P(EXCL, PAL), "right:10%;top:10%;width:9%"),
   fishing: () => L(S("white","happy"), "left:0;bottom:0;width:56%") + L(P(ROD, { G:"#a0703c" }), "left:40%;top:0;width:44%") + L(Pix.icon("fish"), "right:0;bottom:8%;width:30%") + `<span class="gaLine"></span>`,
   mono: () => L(P(DICE5, { W:"#ffffff" }), "left:8%;top:12%;width:30%") + L(P(DICE3, { W:"#ffffff" }), "left:40%;top:30%;width:26%") + L(S("orange","love"), "right:0;bottom:0;width:44%") + L(P(HOUSE, { G:"#5cb87a", W:"#fff6e6" }), "left:4%;bottom:4%;width:26%"),
   defense: () => L(S("calico","angry"), "left:0;bottom:0;width:46%") + L(P(CAN, { W:"#d6dbe3", K:"#f0708d" }), "right:30%;bottom:4%;width:20%") + L(P(MOUSE, { G:"#a7aec2", K:"#f7a7b8", E:"#2b1d18" }), "right:0;bottom:4%;width:28%"),
-  boat: () => L(P(BOAT, { R:"#e5486a", Y:"#ffcf4a", G:"#5cb87a", W:"#ffffff" }), "left:4%;top:24%;width:92%") + L(S("orange","happy"), "left:22%;top:0;width:30%") + L(S("white","happy",1), "left:50%;top:0;width:30%") + `<span class="gaWater"></span>`,
   kitchen: () => L(S("white","happy"), "left:0;bottom:0;width:48%") + L(P(POT, { G:"#8a8aa0", F:"#ff7a3a", Y:"#ffcf4a", W:"#ffffff" }), "right:4%;bottom:6%;width:40%"),
   escape: () => L(S("calico","surprised"), "left:0;bottom:0;width:50%") + L(P(DOOR, { N:"#c98b4f", Y:"#ffcf4a" }), "right:6%;bottom:4%;width:34%") + L(P(KEY, { Y:"#ffcf4a" }), "left:40%;top:4%;width:24%"),
   coop: () => L(S("orange","happy"), "left:0;bottom:0;width:48%") + L(S("white","happy",1), "right:0;bottom:0;width:48%") + L(P(FLAME, { Y:"#ffcf4a", R:"#ff7a3a", K:"#e5486a" }), "left:16%;top:0;width:16%") + L(P(DROP, { B:"#4a90d6", L:"#7fc4ff" }), "right:16%;top:0;width:14%"),
@@ -63,6 +60,5 @@ window.GameArt = {
     const bk = P(["OOOOOOOOOOOOOOOOOOOO", "OpPpPpPpPpPpPpPpPpPO", ".OpwpwpwpwpwpwpwpwO.", ".OpPpPpPpPpPpPpPpPO.", ".OpwpwpwpwpwpwpwpwO.", "..OpPpPpPpPpPpPpPO..", "..OOOOOOOOOOOOOOOO.."], { p: "#e86f84", P: "#f49aaa", w: "#fff3f0" });
     return L(im("egg"), "left:30%;bottom:26%;width:34%") + L(im("melon"), "left:6%;bottom:16%;width:38%;transform:rotate(-10deg)") + L(im("star"), "left:50%;bottom:16%;width:38%;transform:rotate(9deg)") + L(bk, "left:4%;bottom:0;width:84%"); },
   squish: () => L(S("orange","happy"), "left:16%;bottom:0;width:62%;transform:scale(1.22,.7);transform-origin:50% 100%") + L(Pix.icon("paw"), "left:38%;top:4%;width:24%") + L(Pix.icon("heart"), "left:6%;top:8%;width:15%") + L(Pix.icon("heart"), "right:6%;top:20%;width:12%"),
-  runner: () => L(S("white","wave"), "left:4%;top:-4%;width:50%") + L(P(CACTUS, PAL), "right:10%;bottom:6%;width:22%") + `<span class="gaGround"></span>`,
 };
 })();
