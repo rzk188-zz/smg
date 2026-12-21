@@ -11,7 +11,8 @@ function wgClose(home){const o=document.getElementById('wg3');if(!o)return;if(P)
     if(typeof ST!=='undefined'&&ST&&!HOME&&typeof showDayIntro==='function'){showDayIntro();return}}catch(e){}
   try{closeModal()}catch(e){}}
 window.wgClose=wgClose;
-window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='wg3x')wgClose(e.data.home)});
+/* iframe 經 base 從官方站載入（跨來源），回店訊息 origin 是官方站不是貓窩，只認 location.origin 會擋掉（同招牌菜工房 v1391 修法） */
+window.addEventListener('message',e=>{if((e.origin!==location.origin&&e.origin!=='https://harrychu0201-web.github.io')||!e.data||e.data.type!=='wg3x')return;const f=document.querySelector('#wg3 iframe');if(!f||e.source!==f.contentWindow)return;wgClose(e.data.home)});
 /* 選了和果子屋卡片 → 先出跟其他店一樣的「開店前」畫面（選店卡片、營業說明、開店營業／商店／做法／主頁），按「開店營業」才進 3D 店 */
 /*WGSAVE-BEGIN*/
 /* 2026-12-05：和果子屋進度放在主存檔的 wg 欄位（跟著雲端、自動備份、開新的一局）。
@@ -115,6 +116,9 @@ function wgOpen(mode){
   const o=document.createElement('div');o.id='wg3';
   o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#f3e3c8';
   o.innerHTML='<iframe src="dev/wagashi3d/wagashi.html?ingame&'+mode+'=1&lang='+encodeURIComponent(typeof LANG==='string'?LANG:'')+'&t='+Date.now()+'" title="和果子屋" style="border:0;width:100%;height:100%;display:block"></iframe>';
+  const backBtn=document.createElement('button');backBtn.type='button';backBtn.textContent='‹ 回遊戲';
+  backBtn.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:2147483001;padding:10px 18px;border:0;border-radius:12px;background:#4a2c14;color:#fff3db;font:700 16px/1.2 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer';
+  backBtn.addEventListener('click',()=>wgClose());o.appendChild(backBtn);
   document.body.appendChild(o);
 }
 window.wgAct=function(act,a){

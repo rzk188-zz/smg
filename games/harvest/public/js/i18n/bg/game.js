@@ -62,7 +62,7 @@ export default {
   'game.photo.failed': '這次照片沒有拍成功。',
   'game.canvas.touch': '農場。點田地來播種或收成；雙指捏合縮放，雙指扭轉來轉動視角，雙指上下拖曳來調整傾斜角度。',
 
-  // the partner's heads-ups (game/feedback.js); {_a} is English's "a" / "an"
+  // the partner's heads-ups (game/feedback.js);  is English's "a" / "an"
   'game.spend.coins': { one: '{n} 金幣', other: '{n} 金幣' },
   'game.spend.acorns': { one: '{n} 橡實', other: '{n} 橡實' },
   'game.spend.daily': { one: '（今天 {n} 橡實）', other: '（今天 {n} 橡實）' },
@@ -76,7 +76,7 @@ export default {
   'game.spend.landNamed': '{who} 正在買新土地：{land} — {price}',
   'game.spend.goldenSeeds': '{who} 正在買黃金種子 — {price}{daily}',
   'game.spend.big': '{who} 正在買一樣大東西 — {price}{daily}',
-  'game.spend.thingA': '{who} 正在買{_a}{thing} — {price}{daily}',
+  'game.spend.thingA': '{who} 正在買{thing} — {price}{daily}',
   'game.spend.thing': '{who} 正在買{thing} — {price}{daily}',
   'game.spend.burstCrops': '{who} 正在花 {price} 提早完成 {n} 株作物',
   'game.spend.burstThings': '{who} 正在花 {price} 提早完成 {n} 樣東西',
@@ -108,7 +108,7 @@ export default {
   // pairing (game/pairing.js)
   'game.pair.theAnimal': '這隻動物',
   'game.pair.both': '{a} 和 {b}',
-  'game.pair.oneNamed': '{a} 和{_a}{sp}',
+  'game.pair.oneNamed': '{a} 和{sp}',
   'game.pair.two': '兩隻{sp:pl}',
   'game.pair.pickTwo': '選兩隻成年{sp:pl}來配對',
   'game.pair.pickTwoAny': '選兩隻同種類的成年動物來配對',

@@ -201,7 +201,7 @@ export default {
   'weekly.folk.friends': '村莊裡的朋友',
   'weekly.folk.friendsIntro': '完成請求和黃金訂單能交朋友。每位鄰居也喜歡收到他們最愛的東西當禮物，每天一次。每 {n} 顆愛心，他們會回送一些東西。',
   'weekly.folk.heartsLabel': '友誼 {n} / {of}',
-  'weekly.folk.nextFor': '再 {n} ♥ 就有{_a}{gift}',
+  'weekly.folk.nextFor': '再 {n} ♥ 就有{gift}',
   'weekly.folk.nextGift': '再 {n} ♥ 就有一份禮物',
   'weekly.folk.best': '最好的朋友！',
   'weekly.folk.likesLabel': '{npc}喜歡的禮物',
