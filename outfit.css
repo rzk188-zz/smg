@@ -62,3 +62,25 @@
 .pochiPaidCat.pochiXmasHat.pochiXmasScarf[data-anim="play"]::before{--xof:4;--xod:0.9s;background-image:var(--xo-both-play)}
 .pochiPaidCat.pochiXmasHat::before,.pochiPaidCat.pochiXmasScarf::before{content:"";position:absolute;inset:0;pointer-events:none;background-repeat:no-repeat;background-size:calc(100% * var(--xof,1)) 100%;image-rendering:pixelated;animation:xoAnim var(--gdur,var(--xod,1.2s)) steps(var(--xof,1)) infinite}
 @keyframes xoAnim{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+/* 每種動作各自 animation-name：換 data-anim 時 ::before 跟貓 sprite 同相位重啟（比照眼鏡 pcGlasses-*）。
+   共用同名 xoAnim 時換動作不重啟、相位跑掉，跳躍上下位移大帽子就不在頭上。 */
+.pochiPaidCat.pochiXmasHat[data-anim="idle"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="idle"]::before{animation-name:xoAnim-idle}
+.pochiPaidCat.pochiXmasHat[data-anim="excited"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="excited"]::before{animation-name:xoAnim-excited}
+.pochiPaidCat.pochiXmasHat[data-anim="happy"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="happy"]::before{animation-name:xoAnim-happy}
+.pochiPaidCat.pochiXmasHat[data-anim="dance"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="dance"]::before{animation-name:xoAnim-dance}
+.pochiPaidCat.pochiXmasHat[data-anim="box"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="box"]::before{animation-name:xoAnim-box}
+.pochiPaidCat.pochiXmasHat[data-anim="sleep"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="sleep"]::before{animation-name:xoAnim-sleep}
+.pochiPaidCat.pochiXmasHat[data-anim="run"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="run"]::before{animation-name:xoAnim-run}
+.pochiPaidCat.pochiXmasHat[data-anim="jump"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="jump"]::before{animation-name:xoAnim-jump}
+.pochiPaidCat.pochiXmasHat[data-anim="groom"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="groom"]::before{animation-name:xoAnim-groom}
+.pochiPaidCat.pochiXmasHat[data-anim="play"]::before,.pochiPaidCat.pochiXmasScarf[data-anim="play"]::before{animation-name:xoAnim-play}
+@keyframes xoAnim-idle{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-excited{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-happy{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-dance{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-box{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-sleep{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-run{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-jump{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-groom{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
+@keyframes xoAnim-play{to{background-position:calc(100% * var(--xof,1) / (var(--xof,1) - 1)) 0}}
