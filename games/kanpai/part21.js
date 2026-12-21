@@ -104,7 +104,7 @@ function pushSoon(){if(!FCP.uid||FCP.t)return;FCP.t=setTimeout(()=>{FCP.t=null;f
 function cloudBadge(){
   const el=document.getElementById('fcCl');if(!el)return;
   const on=typeof CL!=='undefined'&&CL.user;
-  const m=!on?'☁️ '+T('未登入'):FCP.st==='ok'?'☁️ '+T('已同步'):FCP.st==='err'?'☁️ '+T('同步失敗，點一下重試'):'☁️ '+T('同步中…');
+  const m=FCP.st==='ok'?'☁️ '+T('已同步'):FCP.st==='err'?'☁️ '+T('同步失敗，點一下重試'):'☁️ '+T('同步中…');
   el.textContent=m;el.className='fc-cl'+(!on?' off':FCP.st==='ok'?' ok':FCP.st==='err'?' err':'');
 }
 async function flush(force){
@@ -120,8 +120,8 @@ async function flush(force){
   FCP.busy=false;cloudBadge();
 }
 async function manual(){
-  if(typeof CL==='undefined'||!CL.user){say(T('請先到首頁登入 Google 帳號，才能雲端同步'));return}
-  if(!CL.api){say(T('登入服務還沒準備好，稍後再試'));return}
+  if(typeof CL==='undefined'||!CL.user){say(T('食券會自動存到你的貓窩帳號，不用另外同步'));return}
+  if(!CL.api){say(T('食券會自動存到你的貓窩帳號，不用另外同步'));return}
   FCP.st='sync';cloudBadge();
   try{const c=await CL.api.get(CL.user.uid);window.fcCloud.sync(c&&c.fc||null,CL.user.uid);FCP.n=0;await flush(true);
     if(FCP.st==='err')say(T('同步失敗：{0}',FCP.err));else say(T('已同步'))}
@@ -141,7 +141,7 @@ window.fcCloud={
       if(L.e>0||L.tp>0){try{const b=pg(JSON.parse(localStorage.getItem('izakaya-fc-bak')));if(!gt(b,L))localStorage.setItem('izakaya-fc-bak',localStorage.getItem(KEY))}catch(e){try{localStorage.setItem('izakaya-fc-bak',localStorage.getItem(KEY))}catch(x){}}}
       co.ts=Date.now();
       try{localStorage.setItem(KEY,JSON.stringify(co))}catch(e){return}
-      if(FC.s&&document.getElementById('fcRoot')){FC.s=load();calc();FC.lv=level(FC.s.e);checkAchSilent();renderList();tabLabels();upd(false);FC.last=Date.now();say(T('已從雲端同步你的進度'))}
+      if(FC.s&&document.getElementById('fcRoot')){FC.s=load();calc();FC.lv=level(FC.s.e);checkAchSilent();renderList();tabLabels();upd(false);FC.last=Date.now();say(T('已同步你的進度'))}
     }else if(fcWins(lo,co)){if(keepBest){try{localStorage.setItem(KEY,JSON.stringify(lo))}catch(e){}if(FC.s)FC.s.best=best}flush()}
   }
 };
@@ -422,14 +422,14 @@ function open(){
   if(off>=30&&FC.ps>0){const g=FC.ps*off*OFFLINE;s.c+=g;s.e+=g;offTxt=T('你不在的時候，幫手賺了 {0} 食券',fmt(g));calc();FC.lv=level(s.e)}
   checkAchSilent();
   const v=visCounts();FC.sig=v.vh+','+v.vt;
-  modal(`<style>${CSS}</style><div id="fcRoot" class="fc"><div class="fc-top">${T('點食成金')}</h2><span class="fc-cl" id="fcCl" data-act="fccloud"></span><button class="btn alt fc-x" data-act="fcnew">🔄 ${T('開新局')}</button><button class="btn alt fc-x" data-act="fclb">🏆 ${T('排行榜')}</button><button class="btn alt fc-x" data-act="arcade">${T('返回')}</button></div>
+  modal(`<style>${CSS}</style><div id="fcRoot" class="fc"><div class="fc-top">${T('點食成金')}</h2><button class="btn alt fc-x" data-act="fcnew">🔄 ${T('開新局')}</button><button class="btn alt fc-x" data-act="fclb">🏆 ${T('排行榜')}</button><button class="btn alt fc-x" data-act="arcade">${T('返回')}</button></div>
 <div class="fc-grid"><div class="fc-left"><div class="fc-coinrow"><b id="fcCoin">0</b><small>${T('食券')}</small></div><div class="fc-rate"><span id="fcPT"></span><span id="fcPS"></span></div>
 <div class="fc-wrap" id="fcWrap">${fcBooth}<div class="fc-dish" id="fcDish">🍚</div><div class="fc-msg" id="fcMsg"></div></div>
 <div class="fc-name" id="fcName"></div><div class="fc-bar"><i id="fcBar"></i></div><div class="fc-next" id="fcNext"></div></div>
 <div class="fc-right"><div class="fc-tabs"><button class="fc-tab" data-act="fctab" data-t="shop">${T('商店')}</button><button class="fc-tab" data-act="fctab" data-t="up" id="fcTup"></button><button class="fc-tab" data-act="fctab" data-t="dex" id="fcTdex"></button><button class="fc-tab" data-act="fctab" data-t="ach" id="fcTach"></button></div>
 <div class="fc-qty" id="fcQty"><button class="fc-q" data-act="fcqty" data-q="1">×1</button><button class="fc-q" data-act="fcqty" data-q="10">×10</button><button class="fc-q" data-act="fcqty" data-q="100">×100</button><button class="fc-q" data-act="fcqty" data-q="max">${T('最多')}</button></div>
 <div class="fc-list" id="fcList"></div></div></div>
-<div class="fc-foot" id="fcFoot"></div><div class="fc-save">${T(typeof CL!=='undefined'&&CL.user?'食券會跟著 Google 帳號同步到其他裝置，與店裡的錢完全分開。':'登入 Google 帳號後，食券會同步到其他裝置，與店裡的錢完全分開。')}</div></div>`);
+<div class="fc-foot" id="fcFoot"></div><div class="fc-save">${T('食券會自動存到你的貓窩帳號，換裝置也能接著玩，與店裡的錢完全分開。')}</div></div>`);
   const d=document.getElementById('fcDish');
   if(d)d.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();tap(e)});
   renderList();tabLabels();upd(false);cloudBadge();
@@ -599,16 +599,10 @@ const D={
 '你不在的時候，幫手賺了 {0} 食券':['你不在的时候，帮手赚了 {0} 食券','While you were away, helpers earned {0} tickets','留守中に助っ人が {0} 食券を稼ぎました','자리를 비운 사이 도우미가 {0} 식권을 벌었어요','Saat kamu pergi, pembantu mendapat {0} kupon'],
 '幫手回來工作了！':['帮手回来工作了！','Helpers are back at work!','助っ人が仕事に戻りました！','도우미가 다시 일해요!','Pembantu kembali bekerja!'],
 '幫手休息了，點一下食物就會繼續工作':['帮手休息了，点一下食物就会继续工作','Helpers are resting — tap the food to wake them up','助っ人はお休み中。料理をタップすると再開します','도우미가 쉬고 있어요. 음식을 누르면 다시 일해요','Pembantu istirahat — ketuk makanan untuk melanjutkan'],
-'未登入':['未登录','Signed out','未ログイン','로그아웃됨','Belum masuk'],
 '已同步':['已同步','Synced','同期済み','동기화됨','Tersinkron'],
 '同步失敗，點一下重試':['同步失败，点一下重试','Sync failed — tap to retry','同期失敗・タップで再試行','동기화 실패 — 눌러서 재시도','Gagal sinkron — ketuk untuk coba lagi'],
 '同步中…':['同步中…','Syncing…','同期中…','동기화 중…','Menyinkronkan…'],
-'請先到首頁登入 Google 帳號，才能雲端同步':['请先到首页登录 Google 账号，才能云端同步','Sign in with Google on the home screen first to sync','先にホーム画面でGoogleログインしてください','먼저 홈 화면에서 Google 로그인을 해 주세요','Masuk dengan Google di layar utama dulu'],
-'登入服務還沒準備好，稍後再試':['登录服务还没准备好，稍后再试','Sign-in service is not ready yet, try again shortly','ログインサービスの準備中です。少し待ってください','로그인 서비스가 아직 준비 중이에요. 잠시 후 다시 시도해 주세요','Layanan masuk belum siap, coba lagi sebentar'],
 '同步失敗：{0}':['同步失败：{0}','Sync failed: {0}','同期失敗：{0}','동기화 실패: {0}','Gagal sinkron: {0}'],
-'已從雲端同步你的進度':['已从云端同步你的进度','Progress synced from the cloud','クラウドから進行状況を同期しました','클라우드에서 진행 상황을 동기화했어요','Progres disinkronkan dari cloud'],
-'食券會跟著 Google 帳號同步到其他裝置，與店裡的錢完全分開。':['食券会跟着 Google 账号同步到其他设备，与店里的钱完全分开。','Tickets sync to your other devices through your Google account, separate from your shop money.','食券はGoogleアカウントで他の端末に同期され、お店のお金とは完全に別です。','식권은 Google 계정으로 다른 기기에 동기화되며 가게 돈과 완전히 별개예요.','Kupon disinkronkan ke perangkat lain lewat akun Google, terpisah dari uang toko.'],
-'登入 Google 帳號後，食券會同步到其他裝置，與店裡的錢完全分開。':['登录 Google 账号后，食券会同步到其他设备，与店里的钱完全分开。','Sign in with Google and your tickets sync to other devices, separate from your shop money.','Googleアカウントでログインすると食券が他の端末に同期され、お店のお金とは完全に別です。','Google 계정으로 로그인하면 식권이 다른 기기에 동기화되며 가게 돈과 완전히 별개예요.','Masuk dengan akun Google agar kupon tersinkron ke perangkat lain, terpisah dari uang toko.'],
 '食券只存在這台裝置，與店裡的錢完全分開。':['食券只存在这台设备，与店里的钱完全分开。','Tickets are stored on this device only, separate from your shop money.','食券はこの端末にだけ保存され、お店のお金とは完全に別です。','식권은 이 기기에만 저장되며 가게 돈과 완전히 별개예요.','Kupon hanya disimpan di perangkat ini, terpisah dari uang toko.'],
 // 食物（圖鑑、進化階段）
 '飯糰':['饭团','Onigiri','おにぎり','주먹밥','Onigiri'],
