@@ -8363,8 +8363,8 @@ body.booting{background-color:#fffaf2;background-image:none}
 .bootText{margin-top:20px;font-size:17px;font-weight:800;letter-spacing:1px;color:#5a3b2e}
 .bootSub{margin-top:7px;font-size:12.5px;letter-spacing:2px;color:#a98a78}
 /* 載入貓眼鏡：翻滾玩（play）其他畫面照原規則藏眼鏡，只有載入畫面顯示，逐幀跟眼睛（2026-12-21 使用者指定套服飾含眼鏡） */
-.bootScreen .pochiPaidCat.pochiGlasses[data-anim="play"]::after{display:block;width:37%;animation-name:pcGlasses-bootPlay;animation-duration:.9s;animation-iteration-count:infinite;animation-timing-function:step-end;animation-delay:var(--bootDelay,0s)}
-@keyframes pcGlasses-bootPlay{0%{left:67.1%;top:59%;transform:translate(-50%,-50%) rotate(27deg);animation-timing-function:step-end}25%{left:65.6%;top:57.4%;transform:translate(-50%,-50%) rotate(27deg);animation-timing-function:step-end}50%{left:67.1%;top:53.5%;transform:translate(-50%,-50%) rotate(27deg);animation-timing-function:step-end}75%{left:65.6%;top:57.4%;transform:translate(-50%,-50%) rotate(27deg);animation-timing-function:step-end}100%{left:67.1%;top:59%;transform:translate(-50%,-50%) rotate(27deg)}}
+.bootScreen .pochiPaidCat.pochiGlasses[data-anim="play"]::after{display:block;width:42.2%;animation-name:pcGlasses-bootPlay;animation-duration:.9s;animation-iteration-count:infinite;animation-timing-function:step-end;animation-delay:var(--bootDelay,0s)}
+@keyframes pcGlasses-bootPlay{0%{left:63.4%;top:51.6%;transform:translate(-50%,-50%) rotate(41deg);animation-timing-function:step-end}25%{left:63.4%;top:49.2%;transform:translate(-50%,-50%) rotate(41deg);animation-timing-function:step-end}50%{left:58.1%;top:44.2%;transform:translate(-50%,-50%) rotate(30deg);animation-timing-function:step-end}75%{left:63.4%;top:49.2%;transform:translate(-50%,-50%) rotate(41deg);animation-timing-function:step-end}100%{left:63.4%;top:51.6%;transform:translate(-50%,-50%) rotate(41deg)}}
 .bootScreen #bootWait{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 20px);width:min(92vw,420px);max-height:34dvh;overflow:auto;text-align:center}
 @media (prefers-reduced-motion:reduce){.bootScreen .preview.bootCat,.bootPaws svg{animation:none}.bootPaws svg{opacity:.55}}
 
