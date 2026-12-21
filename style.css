@@ -8344,15 +8344,15 @@ body.booting #top,body.booting #nav,body.booting #decos{display:none!important}
 .mpArt .pochiPaidCat[data-anim="happy"]{--pcf:10;background-size:calc(var(--pcw)*10) var(--pcw);animation:pcAnimS 1.6s steps(10) infinite}
 .mpArt.fam .mpA .pochiPaidCat{--pcw:48px}
 .mpArt.fam .mpB .pochiPaidCat{--pcw:36px}
-/* 載入畫面 V 極簡肉球（2026-12-21 使用者選 V、移除「貓窩」兩字）：奶油白底無格紋、坐姿貓、五肉球依序亮起 */
+/* 載入畫面 V 極簡肉球（2026-12-21 使用者選 V、移除「貓窩」兩字）：奶油白底無格紋、翻滾玩貓（J）、五肉球依序亮起 */
 body.booting{background-color:#fffaf2;background-image:none}
 .bootScreen{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;text-align:center;background:#fffaf2}
 .bootInner{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:5dvh}
 .bootScreen .preview.bootCat{background:none;border:none;box-shadow:none;padding:0;margin:0;width:150px;height:150px;animation:bootBreath 2.4s ease-in-out infinite}
 @keyframes bootBreath{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 .preview.bootCat .pochiPaidCat{width:150px;height:150px}
-.preview.bootCat .pochiPaidCat[data-anim="idle"]{background-size:900px 150px;animation:pcAnim-idle150 1.2s steps(6) infinite}
-@keyframes pcAnim-idle150{to{background-position:-900px 0}}
+.preview.bootCat .pochiPaidCat[data-anim="play"]{background-size:600px 150px;animation:pcAnim-play150 .9s steps(4) infinite}
+@keyframes pcAnim-play150{to{background-position:-600px 0}}
 .bootPaws{display:flex;justify-content:center;gap:15px;margin-top:20px;color:#f28bab}
 .bootPaws svg{width:23px;height:21px;display:block;fill:currentColor;opacity:.16;animation:bootPaw 1.5s ease-in-out infinite}
 .bootPaws svg:nth-child(2){animation-delay:.18s}.bootPaws svg:nth-child(3){animation-delay:.36s}.bootPaws svg:nth-child(4){animation-delay:.54s}.bootPaws svg:nth-child(5){animation-delay:.72s}
