@@ -20,7 +20,7 @@ App.registerGame({
   mount(el, ctx){
     document.body.classList.add("elOn");
     el.innerHTML = `<div class="box skLobby">
-      <div style="text-align:center;font-size:44px">🏮</div>
+      <div style="text-align:center">${ICON().replace("width:96px;height:76px", "width:192px;height:152px;margin:0 auto")}</div>
       <h2 style="text-align:center;margin:4px 0">乾杯！居酒屋</h2>
       <input id="kpPw" type="password" placeholder="輸入密碼" autocomplete="off"
         style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
