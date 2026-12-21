@@ -106,7 +106,7 @@ function wgIntro(){
   const sv=wgSave(),day=sv.day||1,o=(typeof ST!=='undefined'&&ST)||(typeof load==='function'&&load())||{};
   modal(`<h2>🍡 ${T('和果子屋')} <span style="font-size:16px;color:#7a4a2a">${T('第 {0} 天',day)}</span></h2>
   ${shopCards(o,'wg',back==='branch'?'pickbranch':'where',false)}
-  <details class="infowrap"><summary>📖 ${T('這家店的營業說明')}</summary><div><p>${T('營業時間 16:00 到 00:30。客人在展示櫃後面點單，你在工作台親手做：串糰子、烤醬油糰子、包草莓大福、刷抹茶，做好放進展示櫃，點展示櫃裡的和菓子交給客人。作業板是<b>自由</b>的：什麼都能疊、什麼都能串、什麼都能包，做出來的怪東西可以給點「隨便做！」的客人。商店可以買新的和菓子（蒸籠、煎餅台、烤箱、冷菓、糖飴五間新廚房），每道菜都能自己決定上架或下架。第一次玩可以按「新手教學」，小夜會帶你做第一份三色糰子。')}</p></div></details>
+  <details class="infowrap"><summary>📖 ${T('這家店')}</summary><div><p>${T('營業時間 16:00 到 00:30。客人在展示櫃後面點單，你在工作台親手做：串糰子、烤醬油糰子、包草莓大福、刷抹茶，做好放進展示櫃，點展示櫃裡的和菓子交給客人。作業板是<b>自由</b>的：什麼都能疊、什麼都能串、什麼都能包，做出來的怪東西可以給點「隨便做！」的客人。商店可以買新的和菓子（蒸籠、煎餅台、烤箱、冷菓、糖飴五間新廚房），每道菜都能自己決定上架或下架。第一次玩可以按「新手教學」，小夜會帶你做第一份三色糰子。')}</p></div></details>
   <div class="btns"><button class="btn" data-act="wgopen">${T('開店營業')}</button>${wgDutyBtn(sv)}<button class="btn alt" data-act="wgshop">${T('商店')}</button><button class="btn alt" data-act="wgbook">📖 ${T('做法')}</button><button class="btn alt" data-act="wgtut">🎓 ${T('新手教學')}</button><button class="btn alt" data-act="home">${T('主頁')}</button></div>`);
   centerShopCar();
 }

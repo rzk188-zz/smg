@@ -14,7 +14,7 @@ window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.d
 window.okfOpen=function(){
   if(document.getElementById('okf3'))return;
   const o=document.createElement('div');o.id='okf3';o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#1d100b';
-  o.innerHTML='<iframe allow="web-share" src="dev/okonomi3d/okonomi.html?ingame&lang='+LANG+'&t='+Date.now()+'" title="大阪燒工坊" style="border:0;width:100%;height:100%;display:block"></iframe>';
+  o.innerHTML='<iframe src="dev/okonomi3d/okonomi.html?ingame&lang=zh-Hant&t='+Date.now()+'" title="大阪燒工坊" style="border:0;width:100%;height:100%;display:block"></iframe>';
   document.body.appendChild(o);
 };
 })();

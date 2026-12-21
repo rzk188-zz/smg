@@ -1,1 +1,1 @@
-(function(){var L="";try{L=localStorage.getItem("izakaya-lang")||""}catch(e){}if(!L)L=(navigator.languages&&navigator.languages[0])||navigator.language||"";document.getElementById("ldtxt").textContent=/^zh/i.test(L)?"載入中":"Loading"})()
+(function(){try{localStorage.setItem('izakaya-lang','zh-Hant')}catch(e){}document.getElementById('ldtxt').textContent='載入中'})()
