@@ -7,7 +7,6 @@
 (function(){
 "use strict";
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
-const OFFICIAL = "https://harrychu0201-web.github.io/kanpai-izakaya/";
 const LOCAL = "games/kanpai/index.html";
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
@@ -28,14 +27,10 @@ App.registerGame({
     el.innerHTML = `<div class="box skLobby">
       <div style="text-align:center;font-size:44px">🏮</div>
       <h2 style="text-align:center;margin:4px 0">乾杯！居酒屋</h2>
-      <p style="text-align:center">這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <p class="muted" style="text-align:center">烤串炸物送啤酒<br>認識 13 位常客，把小店經營成老字號</p>
       <input id="kpPw" type="password" placeholder="輸入密碼" autocomplete="off"
         style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
       <div id="kpPwErr" style="color:#d33;min-height:20px;text-align:center"></div>
       <button class="btn" id="kpGo" style="width:100%">進入居酒屋</button>
-      <p class="muted" style="text-align:center;font-size:12px">原作：harrychu0201-web<br>
-      <a href="${OFFICIAL}" target="_blank" rel="noopener">官方網站</a></p>
     </div>`;
     const go = async () => {
       if(await sha256(el.querySelector("#kpPw").value) === LOCK_HASH) this._start(el, ctx);

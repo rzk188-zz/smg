@@ -5,7 +5,6 @@
 (function(){
 "use strict";
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
-const OFFICIAL = "https://stormcastgame.com/";
 const LOCAL = "games/stormcast/index.html";
 async function sha256(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
@@ -26,14 +25,10 @@ App.registerGame({
     el.innerHTML = `<div class="box skLobby">
       <div style="text-align:center;font-size:44px">⛵</div>
       <h2 style="text-align:center;margin:4px 0">釣魚</h2>
-      <p style="text-align:center">這個遊戲還在準備中，輸入密碼才能進去查看</p>
-      <p class="muted" style="text-align:center">開船出海、手釣賣魚<br>升級船隻，跟其他玩家一起釣</p>
       <input id="scPw" type="password" placeholder="輸入密碼" autocomplete="off"
         style="width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;box-sizing:border-box">
       <div id="scPwErr" style="color:#d33;min-height:20px;text-align:center"></div>
       <button class="btn" id="scGo" style="width:100%">出海釣魚</button>
-      <p class="muted" style="text-align:center;font-size:12px">官方網站：stormcastgame.com<br>
-      <a href="${OFFICIAL}" target="_blank" rel="noopener">官方網站</a></p>
     </div>`;
     const go = async () => {
       if(await sha256(el.querySelector("#scPw").value) === LOCK_HASH) this._start(el, ctx);
@@ -56,8 +51,22 @@ App.registerGame({
       if(remote && (!local || (remote.at || 0) > (local.at || 0)))
         localStorage.setItem("stormcast.account", JSON.stringify(remote));
     }catch(e){}
-    // 多人橋：本機遊戲送出的位置等訊息經 Supabase Realtime 廣播給同窩的人；收到對方的轉進遊戲
-    let myName = "", myLook = "girl", helloTimer = null, flushTimer = null; const pending = {};
+    // 多人橋：全站同世界（照暗黑錄已驗證模式）——全站頻道 loststorm-world 廣播給所有小窩的人，
+    // 小窩頻道當備援，兩條都送、收端用 sid+seq 去重。以前只送小窩頻道：單人窩各一條頻道、
+    // 家人模式只送給 partner、同帳號雙裝置被 uid 過濾，全部互相看不到，就是「沒辦法多人」。
+    // sid 是每台裝置自己的：同帳號開手機＋電腦也看得到彼此。
+    let myName = "", myLook = "girl", myBoat = null, helloTimer = null, flushTimer = null, seq = 0;
+    const pending = {};
+    const sid = "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const seen = new Map();
+    const sendBc = p => { try {
+      const o = Object.assign({ g: "stormcast", from: (ctx.me && ctx.me.uid) || "", sid,
+        seq: ++seq, name: myName, look: myLook, boat: myBoat }, p);
+      const B = ctx.backend;
+      if(B && B.lsWorldSend) B.lsWorldSend(o);          // 全站頻道（跨小窩）
+      if(B && B.bcast) B.bcast(o);                      // 小窩頻道備援（不加 to，家人全員都收）
+      else ctx.broadcast(o);
+    } catch(e){} };
     const onMsg = e => {
       if(e.origin !== location.origin || !e.data) return;
       if(e.data.type === "stormcast-save" && ctx.accountSave) ctx.accountSave("stormcast", e.data.state).catch(() => {});
@@ -66,25 +75,38 @@ App.registerGame({
         if(m.t === "p" || m.t === "b"){   // 位置 10Hz 太密，廣播節流 5Hz（留最新）
           pending[m.t] = m;
           if(!flushTimer) flushTimer = setTimeout(() => { flushTimer = null;
-            for(const k of ["p", "b"]) if(pending[k]){ ctx.broadcast({ g: "stormcast", k: "msg", m: pending[k], name: myName, look: myLook }); pending[k] = null; } }, 200);
-        } else ctx.broadcast({ g: "stormcast", k: "msg", m, name: myName, look: myLook });
+            for(const k of ["p", "b"]) if(pending[k]){ sendBc({ k: "msg", m: pending[k] }); pending[k] = null; } }, 200);
+        } else sendBc({ k: "msg", m });
       }
       else if(e.data.type === "stormcast-joined"){
-        myName = e.data.name || ""; myLook = e.data.look || "girl";
-        ctx.broadcast({ g: "stormcast", k: "hello", name: myName, look: myLook });
+        myName = e.data.name || ""; myLook = e.data.look || "girl"; myBoat = e.data.boat || null;
+        sendBc({ k: "hello" });
         if(helloTimer) clearInterval(helloTimer); if(flushTimer) clearTimeout(flushTimer);
-        helloTimer = setInterval(() => ctx.broadcast({ g: "stormcast", k: "hello", name: myName, look: myLook }), 5000);
+        helloTimer = setInterval(() => sendBc({ k: "hello" }), 5000);
       }
     };
     addEventListener("message", onMsg);
-    const offBc = ctx.onBroadcast(p => {
-      if(!p || p.g !== "stormcast" || p.from === (ctx.me && ctx.me.uid)) return;
-      try{ frame.contentWindow.postMessage({ type: "stormcast-remote", uid: p.from, k: p.k, m: p.m, name: p.name, look: p.look }, location.origin); }catch(e){}
-    });
+    const recv = p => {
+      if(!p || p.g !== "stormcast") return;
+      if(p.sid ? p.sid === sid : p.from === (ctx.me && ctx.me.uid)) return;  // 只濾自己這台
+      if(p.seq != null){ const key = (p.sid || p.from) + ":" + p.seq;
+        if(seen.has(key)) return; seen.set(key, Date.now());
+        if(seen.size > 4000){ const cut = Date.now() - 30000;
+          for(const [k, t] of seen) if(t < cut) seen.delete(k); } }
+      try{ frame.contentWindow.postMessage({ type: "stormcast-remote",
+        uid: p.sid || p.from, selfUid: (ctx.me && ctx.me.uid) || "", k: p.k, m: p.m,
+        name: p.name, look: p.look, boat: p.boat }, location.origin); }catch(e){}
+    };
+    const offBc = ctx.onBroadcast(recv);
+    let offWorld = null;
+    try{ const B = ctx.backend;
+      if(B && B.lsWorldConnect) offWorld = B.lsWorldConnect(recv,
+        ok => { if(ok && myName) sendBc({ k: "hello" }); });
+    }catch(e){}
     this._bridgeStop = () => {
-      removeEventListener("message", onMsg); offBc();
+      sendBc({ k: "bye" });
+      removeEventListener("message", onMsg); offBc(); if(offWorld) offWorld();
       if(helloTimer) clearInterval(helloTimer); if(flushTimer) clearTimeout(flushTimer);
-      try{ ctx.broadcast({ g: "stormcast", k: "bye" }); }catch(e){}
       if(ctx.accountFlush) ctx.accountFlush("stormcast").catch(() => {});
     };
     frame.src = LOCAL;
