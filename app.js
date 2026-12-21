@@ -1750,7 +1750,10 @@ const App = (function(){
   const PCAT_ID = { brown:"milktea", black:"black", grey:"gray", greywhite:"cow", orange:"orange", white:"white", calico:"pccalico", tuxedo:"pctuxedo", tortie:"pctortie", siamese:"pcsiamese", britblue:"pcbritblue", ragdoll:"pcragdoll", sphynx:"pcsphynx", cowcat:"pccow", snow:"pcsnow", cream:"pccream", silver:"pcsilver", golden:"pcgolden" };   // 貓色 -> 存進 members.cat 的 id（新款用 pc 前綴，不跟舊貓 id 撞）
   const PCAT_BY_ID = Object.fromEntries(Object.entries(PCAT_ID).map(([c, id]) => [id, c]));
   function pochiMyColor(){ const saved = store.get("pochi_color"); return PCAT_COLORS.includes(saved) ? saved : pochiColor(me.cat); }
-  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="${anim || "happy"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
+  function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="${anim || "idle"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
+  // 載入畫面 V 極簡肉球（2026-12-21 使用者選 V，並指定移除「貓窩」兩字）：奶油白底＋坐姿自己貓＋五個粉紅肉球依序亮起
+  const BOOT_PAW = `<svg viewBox="0 0 40 36" aria-hidden="true"><ellipse cx="20" cy="25" rx="10.5" ry="8"/><ellipse cx="5.5" cy="16" rx="4.2" ry="6" transform="rotate(-18 5.5 16)"/><ellipse cx="13.5" cy="9" rx="4.6" ry="6.6" transform="rotate(-6 13.5 9)"/><ellipse cx="23" cy="8.2" rx="4.6" ry="6.6" transform="rotate(6 23 8.2)"/><ellipse cx="32" cy="13.5" rx="4.2" ry="6" transform="rotate(18 32 13.5)"/></svg>`;
+  function bootScreenHTML(id, wait){ return `<div class="bootScreen"${id ? ` id="${id}"` : ""}><div class="bootInner"><div class="preview bootCat">${bootPochiCat("idle")}</div><div class="bootPaws" aria-hidden="true">${BOOT_PAW.repeat(5)}</div><div class="bootText">喵～載入中…</div><div class="bootSub">馬上就好</div>${wait === false ? "" : `<div class="help" id="bootWait"></div>`}</div></div>`; }
   function pochiColor(catId){
     if(PCAT_BY_ID[catId]) return PCAT_BY_ID[catId];   // 新增 12 款（pc 前綴 id）
     if(PCAT_COLORS.includes(catId)) return catId;   // 直接存貓色（玩家檔案 profile.cat）
@@ -7912,7 +7915,7 @@ const App = (function(){
     // 載入畫面只留一隻貓：enterNest 後面還要 await 成員/訊息/狀態，全部載完、render 前才解除 booting，
     // 不然上方成員框＋底部導覽會先跑出來陪載入貓（2026-12-19 實機回報）
     document.body.classList.add("booting"); $("top").classList.add("hidden"); $("nav").classList.add("hidden");
-    if(!$("view").querySelector(".bootScreen")) $("view").innerHTML = `<div class="bootScreen"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div><div class="help" id="bootWait"></div></div>`;
+    if(!$("view").querySelector(".bootScreen") || !$("view").querySelector(".bootScreen .pochiPaidCat")) $("view").innerHTML = bootScreenHTML();
     // 看門狗：20 秒還在載入就給重新整理按鈕，不要讓人無限看著載入貓
     setTimeout(() => { const w = $("bootWait"); if(!w || !document.body.classList.contains("booting")) return;
       w.innerHTML = `伺服器有點慢，資料都還在。<br><button class="btn" data-reload="1" style="margin-top:10px">重新整理</button>`;
@@ -8065,7 +8068,7 @@ const App = (function(){
     }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }
     document.body.classList.add("booting"); $("top").classList.add("hidden"); $("nav").classList.add("hidden"); // 載入畫面只留一隻新貓＋載入字：上下框/成員列/導覽全藏，貓在螢幕正中間
-    $("view").innerHTML = `<div class="bootScreen" id="bootBox"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div><div class="help" id="bootWait"></div></div>`;
+    $("view").innerHTML = bootScreenHTML("bootBox");
     // 伺服器很慢時不要讓人一直看著「載入中」：8 秒後說明、可以重新整理（載入完成就不會顯示）
     const ntcP = fetch("notice.json", { cache:"no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);   // 有維護公告（card）時，等很久的說明改成維護中
     const bootT = [8000, 20000].map((ms, i) => setTimeout(async () => { const w = $("bootWait"); if(!w) return;
@@ -8105,7 +8108,7 @@ const App = (function(){
     };
     const showRecover = async () => {
       document.body.classList.add("booting"); $("nav").classList.add("hidden"); $("top").classList.add("hidden");
-      $("view").innerHTML = `<div class="bootScreen"><div class="preview bootCat">${bootPochiCat("happy")}</div><div class="bootText">喵～載入中…</div></div>`;
+      $("view").innerHTML = bootScreenHTML("", false);
       if (!autoRecTried) {
         autoRecTried = true;
         try { if (await autoRecover()) return; } catch (e) { console.error(e); }
