@@ -2360,8 +2360,24 @@ body.touch .tc .tc-menu-btn {
       body.ls-land .lobby-screen[data-hero=choose] {
         grid-template-areas: "sheet stage ladder" "sheet dock ladder" !important; }
       body.ls-land .lobby-screen:before { min-height: 0 !important; }
-      body.ls-land .lobby-side { touch-action: none; -webkit-overflow-scrolling: touch; min-height: 0; max-height: 100%; align-self: stretch;
-        margin-inline: 0; padding: 0 2px 8px; overflow-y: auto; }
+      /* 同步 55 後大廳左欄多了 .lobby-column 包裝：真實直向的媒體查詢在
+         假橫向仍成立，column 變成 sheet 區的捲動盒，side 被壓成窄條、
+         天梯疊到左欄下方（右欄全空）、捲動軸又是錯的（2026-12-21 截圖）。
+         假橫向把 column 攤平，讓 side／天梯回到三欄 grid 各自的位置，
+         side 自己捲（自訂觸控捲動認 .lobby-side）。 */
+      body.ls-land .lobby-column { display: contents !important; }
+      body.ls-land .lobby-side { grid-area: sheet !important; touch-action: none !important;
+        -webkit-overflow-scrolling: touch; min-height: 0 !important; max-height: 100% !important;
+        align-self: stretch !important; width: auto !important;
+        margin-inline: 0 !important; padding: 0 2px 8px !important;
+        overflow-y: auto !important; overflow-x: hidden !important; mask-image: none !important; }
+      body.ls-land .lobby-ladder { grid-area: ladder !important; align-self: stretch !important;
+        min-height: 0 !important; max-height: 100% !important; width: auto !important;
+        margin-inline: 0 !important; overflow-y: auto !important; overflow-x: hidden !important;
+        touch-action: none !important; }
+      body.ls-land .lobby-emotes:not([hidden]) { grid-area: stage !important;
+        align-self: end !important; justify-self: start !important;
+        flex-direction: column !important; flex-wrap: nowrap !important; }
       body.ls-land .lobby-sheet { min-height: 0; padding: 12px 14px; }
       body.ls-land .lobby-dock { gap: 6px; padding-bottom: 0; position: relative; z-index: 2; }
       body.ls-land .lobby-primary { min-width: 180px; min-height: 44px; }
