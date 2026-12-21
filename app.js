@@ -1751,9 +1751,9 @@ const App = (function(){
   const PCAT_BY_ID = Object.fromEntries(Object.entries(PCAT_ID).map(([c, id]) => [id, c]));
   function pochiMyColor(){ const saved = store.get("pochi_color"); return PCAT_COLORS.includes(saved) ? saved : pochiColor(me.cat); }
   function bootPochiCat(anim){ return `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="${anim || "idle"}"></span></span>`; } // 載入畫面用自己貓色的新貓動畫
-  // 載入畫面 V 極簡肉球（2026-12-21 使用者選 V，並指定移除「貓窩」兩字）：奶油白底＋坐姿自己貓＋五個粉紅肉球依序亮起
+  // 載入畫面 V 極簡肉球（2026-12-21 使用者選 V，並指定移除「貓窩」兩字）：奶油白底＋翻滾玩自己貓（2026-12-21 使用者選 J）＋五個粉紅肉球依序亮起
   const BOOT_PAW = `<svg viewBox="0 0 40 36" aria-hidden="true"><ellipse cx="20" cy="25" rx="10.5" ry="8"/><ellipse cx="5.5" cy="16" rx="4.2" ry="6" transform="rotate(-18 5.5 16)"/><ellipse cx="13.5" cy="9" rx="4.6" ry="6.6" transform="rotate(-6 13.5 9)"/><ellipse cx="23" cy="8.2" rx="4.6" ry="6.6" transform="rotate(6 23 8.2)"/><ellipse cx="32" cy="13.5" rx="4.2" ry="6" transform="rotate(18 32 13.5)"/></svg>`;
-  function bootScreenHTML(id, wait){ return `<div class="bootScreen"${id ? ` id="${id}"` : ""}><div class="bootInner"><div class="preview bootCat">${bootPochiCat("idle")}</div><div class="bootPaws" aria-hidden="true">${BOOT_PAW.repeat(5)}</div><div class="bootText">喵～載入中…</div><div class="bootSub">馬上就好</div>${wait === false ? "" : `<div class="help" id="bootWait"></div>`}</div></div>`; }
+  function bootScreenHTML(id, wait){ return `<div class="bootScreen"${id ? ` id="${id}"` : ""}><div class="bootInner"><div class="preview bootCat">${bootPochiCat("play")}</div><div class="bootPaws" aria-hidden="true">${BOOT_PAW.repeat(5)}</div><div class="bootText">喵～載入中…</div><div class="bootSub">馬上就好</div>${wait === false ? "" : `<div class="help" id="bootWait"></div>`}</div></div>`; }
   function pochiColor(catId){
     if(PCAT_BY_ID[catId]) return PCAT_BY_ID[catId];   // 新增 12 款（pc 前綴 id）
     if(PCAT_COLORS.includes(catId)) return catId;   // 直接存貓色（玩家檔案 profile.cat）
