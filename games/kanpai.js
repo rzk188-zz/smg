@@ -2,7 +2,8 @@
 // 公開前需再告知作者；credit 見 games/kanpai/CREDITS.md）
 // 未公開：密碼鎖沿用未公開遊戲同一組（只存雜湊、每次輸入不記住），公告未發。
 // 正式搬入：本體在 games/kanpai/，公告／支持／聊天室已移除，停用官方 Firebase，
-// 存檔存貓窩 Supabase 綁定帳號（ctx.accountSave），圖片音樂仍由官方站載入。不加貓幣。
+// 存檔存貓窩 Supabase 綁定帳號（ctx.accountSave("kanpai")，跟信箱／Google 綁定帳號走、刪小窩保留），
+// 圖片音樂仍由官方站載入。不加貓幣。好友／說明／分享／隱私權已移除，語言只留繁體中文。
 (function(){
 "use strict";
 const LOCK_HASH = "c8b0fda2d0faa53fdd94731aeb3551530e0d8b21915712b2c71f8a0a23f0bd06";
@@ -51,9 +52,19 @@ App.registerGame({
           fsBtn = el.querySelector("#kpFs");
     // 存檔橋：進遊戲前把帳號存檔寫回 localStorage（同源），遊戲照原本方式讀；
     // 之後每 5 秒把 izakaya-* 存檔收回來存貓窩帳號，離開時再存一次。
+    // 只存進度相關鍵到綁定帳號（信箱／Google）：聊天、公告、美術／排版快取不進帳號存檔，
+    // 避免超過帳號存檔 256KB 上限整份存不進去；語言不存，永遠繁體中文。
+    const SKIP = /-(test|lang|chat|chatcache|chat-seen|chatroom2|notice|notice-seen|notice-del|notice-draft|fb|fbq|fb-drafts|art|artdraft|txov|lyov|lyed|lyed-on|pview|iabox|iostip|how-open|emo-rc|nrc)$/;
     const collect = () => { const ls = {};
       try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i);
-        if(k && k.indexOf("izakaya-") === 0 && k.indexOf("-test") < 0) ls[k] = localStorage.getItem(k); } }catch(e){}
+        if(k && k.indexOf("izakaya-") === 0 && !SKIP.test(k)) ls[k] = localStorage.getItem(k); } }catch(e){}
+      ls["izakaya-lang"] = "zh-Hant";
+      // 保險：整份太大時先丟非核心鍵，核心進度（cook/rec）永遠保留
+      let size = JSON.stringify(ls).length;
+      if(size > 240000){ const core = ["izakaya-cook-v1","izakaya-rec-v1","izakaya-lang"];
+        for(const k of Object.keys(ls).sort((a,b)=>(ls[b]||"").length-(ls[a]||"").length)){
+          if(size <= 240000) break; if(core.includes(k)) continue;
+          size -= (ls[k]||"").length + k.length + 8; delete ls[k]; } }
       return ls; };
     let lastHash = "";
     const pushSave = () => { if(!ctx.accountSave) return;
@@ -68,6 +79,7 @@ App.registerGame({
       const localAt = +(localStorage.getItem("mw_kanpai_at") || 0);
       if(remote && remote.ls && ((remote.at || 0) >= localAt || !localStorage.getItem("izakaya-cook-v1"))){
         for(const k of Object.keys(remote.ls)) try{ localStorage.setItem(k, remote.ls[k]); }catch(e){}
+        try{ localStorage.setItem("izakaya-lang", "zh-Hant"); }catch(e){}
         try{ localStorage.setItem("mw_kanpai_at", String(remote.at || Date.now())); }catch(e){}
         lastHash = JSON.stringify(collect());
       }
