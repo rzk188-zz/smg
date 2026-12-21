@@ -73,7 +73,7 @@
       <button data-t="fb">📮 負責人信箱</button>
       <button data-t="store">🏪 便利商店</button>
       <button data-t="dungeon">⚔️ 喵喵深淵</button>
-      <button data-t="kanpai">🏮 居酒屋</button>
+      <button data-t="kanpai">🏮 小巷居酒屋</button>
       <button data-t="loststorm">🗡️ 喵喵暗黑錄</button>
       <button data-t="sponsor">💖 贊助</button>
       <button data-t="play">🎮 遊玩</button>
@@ -799,14 +799,14 @@ async function loadKanpai() {
   const el = $("v-kanpai"); el.innerHTML = '<div class="box">讀取中…</div>';
   try { KANPAI = await api("kanpai_list"); drawKanpai(""); }
   catch (e) {
-    el.innerHTML = `<div class="box"><b>🏮 乾杯！居酒屋</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有居酒屋專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message === "player_saves_missing" ? "還沒跑 update_215_player_saves.sql（小窩專案 SQL Editor），跑完這裡就會顯示" : e.message)}</p></div>`;
+    el.innerHTML = `<div class="box"><b>🏮 小巷居酒屋</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有居酒屋專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message === "player_saves_missing" ? "還沒跑 update_215_player_saves.sql（小窩專案 SQL Editor），跑完這裡就會顯示" : e.message)}</p></div>`;
   }
 }
 function drawKanpai(q) {
   const el = $("v-kanpai");
   const list = KANPAI.filter(x => !q || String(x.code || "").toLowerCase().includes(q) || String(x.name || "").toLowerCase().includes(q) || String(x.kanpai?.nick || "").toLowerCase().includes(q));
   const top = KANPAI.slice().sort((a,b) => b.kanpai.day - a.kanpai.day)[0];
-  el.innerHTML = `<div class="box"><b>🏮 乾杯！居酒屋（每位玩家各自一份存檔，綁定帳號）</b>
+  el.innerHTML = `<div class="box"><b>🏮 小巷居酒屋（每位玩家各自一份存檔，綁定帳號）</b>
     <p class="small" style="margin:6px 0">只列有居酒屋存檔的玩家。改天數／錢包／欠款後存檔，改前會自動備份整份舊存檔；玩家下次進居酒屋生效（正在玩的話請他離開遊戲再進）。</p>
     <div class="grid" style="margin:8px 0">
       <div class="stat"><b>${KANPAI.length}</b><span>有居酒屋存檔的玩家</span></div>
