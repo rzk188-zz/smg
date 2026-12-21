@@ -5241,7 +5241,13 @@ if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prot
 const TOWN_WIN={iz:'img/home-ffe867f5r.webp',sushi:'img/bg-sushi-b2a51cbc.webp',tep:'img/bg-tep-a4f780a7.webp'};
 const TOWN_GIRL='img/staff-girl-1.webp';
 /* 主角換玩家自己的貓（貓窩父頁進遊戲時合成存 mw_kanpai_cat，含服飾）；沒有就用原人物。NPC／好友島主維持原圖 */
-const TOWN_ME=(()=>{try{return localStorage.getItem('mw_kanpai_cat')||TOWN_GIRL}catch(e){return TOWN_GIRL}})();
+const TOWN_ME=(()=>{try{const d=localStorage.getItem('mw_kanpai_cat')||'';
+  if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d)||d.length<2000)return TOWN_GIRL;
+  /* 轉 blob URL 再給 3D 引擎：data URL 貼圖在 iOS 上有破圖回報，blob 跟一般圖片同路徑 */
+  const bin=atob(d.slice(22)),buf=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([buf],{type:'image/png'}));
+ }catch(e){return TOWN_GIRL}})();
 const TOWN_LOOK={iz:{wall:'#7a3f24',wall2:'#5c2c18',noren:'#23315c',ink:'#f3e6c8',kan:'居酒屋',lan:'#d8452f'},
   rm:{wall:'#3b2a22',wall2:'#2a1d17',noren:'#b8261c',ink:'#fff3d6',kan:'らーめん',lan:'#e2553a',yatai:1},
   sushi:{wall:'#d9c49a',wall2:'#bfa67a',noren:'#1f5a8a',ink:'#ffffff',kan:'寿司',lan:'#e9e1cf'},
