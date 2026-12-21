@@ -1267,7 +1267,14 @@
                 };
               })(boneRoots[br2],o);}
               // 部位依三角形數排序，遠處只留前幾名（身體輪廓）
+              // v1417 怪物只剩頭修復：shadowCaster 是隱形部位、Eyes/Eyebrows
+              // 由 partLod 另外控制，三者原本佔掉遠怪保留名額（實測 16m 外
+              // keep=3 只剩身體+頭可見、腿全藏）。排名時把三者排到最後，
+              // 保留名額全給看得見的身體部位。
               var ranked=skins.slice().sort(function(a,b){
+                var sa=(a.name==='shadowCaster'||a.name==='Eyes'||a.name==='Eyebrows')?1:0;
+                var sb=(b.name==='shadowCaster'||b.name==='Eyes'||b.name==='Eyebrows')?1:0;
+                if(sa!==sb)return sa-sb;
                 var ta=a.geometry&&a.geometry.index?a.geometry.index.count:0;
                 var tb=b.geometry&&b.geometry.index?b.geometry.index.count:0;
                 return tb-ta; });
@@ -1313,6 +1320,19 @@
                 };
               })(skins[q],o);}
             }
+            if(o.userData.__lsRigRoot){
+              // v1417：rig 池重用換模型時，舊 __lsSkins 指向已拆下的部位，
+              // 新模型部位（常帶著複製來的 visible=false/__lsLodHidden）
+              // 永遠沒人還原，近處也只剩頭。每輪驗證快取部位還掛在
+              // root 底下、數量相符，不符就作廢重掃（下一輪 400ms 內完成，
+              // 重掃後依距離立即套用保留/還原）。
+              var cached=o.userData.__lsSkins||[],stale=cached.length===0;
+              if(!stale){ var n0=cached[0],anc=n0; while(anc&&anc!==o)anc=anc.parent; if(anc!==o)stale=true; }
+              if(!stale){ var cnt=0; o.traverse(function(x){ if(x.isSkinnedMesh)cnt++; });
+                if(cnt!==cached.length)stale=true; }
+              if(stale){ o.userData.__lsRigRoot=undefined; o.userData.__lsKeepParts=undefined;
+                o.userData.__lsPartLod=undefined; continue; }
+            }
             if(!o.userData.__lsRigRoot)continue;
             var ddx=o.position.x-px,ddz=o.position.z-pz;
             var d2=ddx*ddx+ddz*ddz;
@@ -1332,16 +1352,26 @@
             var keep=o.userData.__lsKeepParts;
             if(keep===undefined)keep=99;
             var wantKeep=d2>484?2:(d2>256?3:99);
-            if(wantKeep>keep&&d2>(wantKeep===99?196:400))wantKeep=keep;
+            // v1417：16m 內立即全還原（原本 hysteresis 拖到 14m 才還原，
+            // 怪衝到面前仍缺部位）；只保留 22m->20m 的 2->3 防閃爍。
+            if(wantKeep===3&&keep===2&&d2>400)wantKeep=keep;
             o.userData.__lsKeepParts=wantKeep;
             for(var c2=0;c2<skins2.length;c2++){
               var sm=skins2[c2];
-              if((sm.userData.__lsRank||0)>=wantKeep){
+              if(sm.name==='shadowCaster'||sm.name==='Eyes'||sm.name==='Eyebrows'){
+                // 特殊部位不佔保留名額、每輪直接依規則顯示（陰影關時
+                // shadowCaster 不可被全還原打開，眼睛 11m 外藏）
+                sm.userData.__lsLodHidden=0;
+                sm.visible=sm.name==='shadowCaster'?(shadowOn&&wantLod<2):(wantLod<1);
+              }else if((sm.userData.__lsRank||0)>=wantKeep){
                 if(sm.visible){ sm.visible=false; sm.userData.__lsLodHidden=1; }
+                else sm.userData.__lsLodHidden=1;
               }else if(sm.userData.__lsLodHidden){
-                sm.visible=true; sm.userData.__lsLodHidden=0;
-                // 藏著時子樹矩陣沒更新，還原時整棵標記重算，位置不殘留
-                sm.traverse(function(x){ x.matrixWorldNeedsUpdate=true; });
+                // 只還原我們藏的（含複製模型帶來的 __lsLodHidden 標記）；
+                // 遊戲自己藏的裝備部位不打開
+                if(d2<=256){ sm.visible=true; sm.userData.__lsLodHidden=0;
+                  sm.traverse(function(x){ x.matrixWorldNeedsUpdate=true; });
+                  if(sm.skeleton)sm.skeleton.__lsUpdFrame=-1; }
               }
               sm.userData.__lsSkelDiv=skelDiv;
               // v1377 退剔除：v1375 遠怪部位開視錐剔除後使用者回報看不到
