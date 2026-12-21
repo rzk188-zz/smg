@@ -76,10 +76,12 @@ App.registerGame({
       if(e.data.type === "stormcast-save" && ctx.accountSave) ctx.accountSave("stormcast", e.data.state).catch(() => {});
       else if(e.data.type === "stormcast-out"){
         const m = e.data.m;
-        if(m.t === "p" || m.t === "b"){   // 位置 10Hz 太密，廣播節流 5Hz（留最新）
+        if(m.t === "p" || m.t === "b"){   // 位置照原設計 10Hz；p+b 合併一包送，總量跟以前 5Hz 分開送一樣（限流 50/s 兩條頻道）
           pending[m.t] = m;
           if(!flushTimer) flushTimer = setTimeout(() => { flushTimer = null;
-            for(const k of ["p", "b"]) if(pending[k]){ sendBc({ k: "msg", m: pending[k] }); pending[k] = null; } }, 200);
+            const ms = ["p", "b"].map(k => pending[k]).filter(Boolean);
+            pending.p = pending.b = null;
+            if(ms.length) sendBc({ k: "msg", m: ms[0], ms }); }, 100);   // m 留給舊版接收端（至少人會動）
         } else sendBc({ k: "msg", m });
       }
       else if(e.data.type === "stormcast-party"){
@@ -101,9 +103,10 @@ App.registerGame({
         if(seen.has(key)) return; seen.set(key, Date.now());
         if(seen.size > 4000){ const cut = Date.now() - 30000;
           for(const [k, t] of seen) if(t < cut) seen.delete(k); } }
-      try{ frame.contentWindow.postMessage({ type: "stormcast-remote",
+      try{ for(const m of (Array.isArray(p.ms) && p.ms.length ? p.ms : [p.m]))
+        frame.contentWindow.postMessage({ type: "stormcast-remote",
         // selfUid 要給 sid 不是帳號 uid：遊戲裡別人標籤用的是 sid，給 uid 站船/組隊目標全對不上
-        uid: p.sid || p.from, selfUid: sid, k: p.k, m: p.m,
+        uid: p.sid || p.from, selfUid: sid, k: p.k, m,
         name: p.name, look: p.look, boat: p.boat, party: p.party || null }, location.origin); }catch(e){}
     };
     const offBc = ctx.onBroadcast(recv);
