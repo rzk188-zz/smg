@@ -243,7 +243,7 @@ function lsTitleGate(title,enter){
  var gate=document.createElement('div');gate.className='title-gate';gate.id='title-gate';gate.dataset.pose='shut';gate.setAttribute('aria-hidden','true');
  gate.innerHTML='<div class="gate-stage"><div class="gate-beyond"></div><div class="gate-scene"></div><div class="gate-dawn"></div><div class="gate-leaf left"></div><div class="gate-leaf right"></div></div><div class="gate-mist"></div><div class="gate-shade"></div>';
  title.insertBefore(gate,card||title.firstChild);
- var opening=false,awayTimer=0;
+ var opening=false,awayTimer=0,wasGone=false;
  function pose(p){if(!opening||p==='open')gate.dataset.pose=p}
  function raise(){if(gate.classList.contains('away'))return;var imgs=['scene.webp','leaves.webp','mist.webp'].map(function(n){var im=new Image();im.src=base+n;return im.decode?im.decode().catch(function(){}):Promise.resolve()});Promise.all(imgs).then(function(){if(!gate.classList.contains('away'))gate.classList.add('raised')})}
  enter.addEventListener('pointerenter',function(){pose('ajar')});
@@ -253,8 +253,8 @@ function lsTitleGate(title,enter){
  enter.addEventListener('pointerdown',function(){opening=true;pose('open')});
  enter.addEventListener('click',function(){opening=true;pose('open');setTimeout(function(){if(opening)title.classList.add('clear','crossing')},600)});
  new MutationObserver(function(){
-  if(title.classList.contains('gone')){clearTimeout(awayTimer);awayTimer=setTimeout(function(){gate.classList.add('away');gate.classList.remove('raised')},2000)}
-  else{clearTimeout(awayTimer);gate.classList.remove('away');title.classList.remove('clear','crossing');opening=false;gate.dataset.pose=(document.activeElement===enter?'ajar':'shut');raise()}
+  if(title.classList.contains('gone')){wasGone=true;clearTimeout(awayTimer);awayTimer=setTimeout(function(){gate.classList.add('away');gate.classList.remove('raised')},2000)}
+  else{clearTimeout(awayTimer);gate.classList.remove('away');if(wasGone){wasGone=false;title.classList.remove('clear','crossing');opening=false;gate.dataset.pose=(document.activeElement===enter?'ajar':'shut')}raise()}
  }).observe(title,{attributes:true,attributeFilter:['class']});
  raise();
 }
