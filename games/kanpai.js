@@ -108,11 +108,11 @@ App.registerGame({
         for(let y=0;y<192;y++) for(let x=0;x<192;x++) if(px[(y*192+x)*4+3] > 20){
           solid++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
         if(solid < 800 || x1<=x0 || y1<=y0) throw new Error("cat blank");
-        const cv = document.createElement("canvas"); cv.width = 320; cv.height = 470;
+        const cv = document.createElement("canvas"); cv.width = 384; cv.height = 320;
         const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
-        const bw = x1-x0+1, bh = y1-y0+1, sc = Math.min(316/bw, 300/bh);
+        const bw = x1-x0+1, bh = y1-y0+1, sc = Math.min(380/bw, 316/bh);
         const dw = bw*sc, dh = bh*sc;
-        g.drawImage(sm, x0, y0, bw, bh, (320-dw)/2, 468-dh, dw, dh); // 腳底貼齊畫布底
+        g.drawImage(sm, x0, y0, bw, bh, (384-dw)/2, 318-dh, dw, dh); // 腳底貼齊畫布底，貓填滿畫布不再小小一隻
         return cv.toDataURL("image/png");
       };
       const runFrames = [];
