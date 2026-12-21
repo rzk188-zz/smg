@@ -6382,12 +6382,19 @@ function openKitchen(){
   frame.id='kt3';frame.title='招牌菜工房';
   frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff3db;z-index:2147483000';
   frame.src='dev/kitchen/kitchen.html?ingame&v=C24';
+  /* 廚房 iframe 經 base 從官方站載入（跨來源），回本店訊息的 origin 是官方站不是貓窩，
+     原本只認 location.origin 會把訊息擋掉、「本店」按了沒反應。官方來源也認，
+     再加一顆外層「本店」備援鈕，訊息沒送到也回得去。 */
+  const back=document.createElement('button');back.type='button';back.textContent='‹ 本店';
+  back.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:2147483001;padding:10px 18px;border:0;border-radius:12px;background:#4a2c14;color:#fff3db;font:700 16px/1.2 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer';
+  function close(){window.removeEventListener('message',exit);frame.remove();back.remove();
+    if(prev&&prev.isConnected)prev.focus({preventScroll:true});}
   function exit(e){
-    if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data!=='ktx')return;
-    window.removeEventListener('message',exit);frame.remove();
-    if(prev&&prev.isConnected)prev.focus({preventScroll:true});
+    if((e.origin!==location.origin&&e.origin!=='https://harrychu0201-web.github.io')||e.source!==frame.contentWindow||e.data!=='ktx')return;
+    close();
   }
-  window.addEventListener('message',exit);document.body.appendChild(frame);frame.focus();
+  back.addEventListener('click',close);
+  window.addEventListener('message',exit);document.body.appendChild(frame);document.body.appendChild(back);frame.focus();
 }
 function showDayIntro(arrive){
   if(BARDEMO)endBarDemo(true);
