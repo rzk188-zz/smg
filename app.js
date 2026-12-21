@@ -2027,7 +2027,23 @@ const App = (function(){
   // 家具只能放房間內：整盒不超出框；牆面件貼牆（屋頂線～地板邊之間），落地件/床的底邊中心在地板菱形內
   // 房間幾何（背景150%等比）：屋頂尖(50,5)、地板菱形中心(50,62.7)半寬72半高23.9
   const POCHI_WALL = new Set(["curtain","picplant","tag1","hearttag","blinds","bigwin","smallframe","cozy_pic1","cozy_pic2","cozy_wallshelf","lp_ac"]);
+  const pochiLandscape = () => matchMedia("(orientation:landscape) and (max-height:500px) and (pointer:coarse)").matches;
+  let pochiFitS = 1; // 橫向場景等比縮放倍率（設計寬 385 縮到房間欄寬），直向 1
+  function pochiApplyScene(){ const scene = document.querySelector("#pochiScene"); if(!scene) return;
+    scene.style.setProperty("--pz", pochiZoom.s * pochiFitS);
+    scene.style.transform = `translate(${pochiZoom.x}px,${pochiZoom.y}px) scale(${pochiZoom.s * pochiFitS})`; }
+  function pochiFitLandscape(){ const room = document.querySelector("#pochiRoom"), scene = document.querySelector("#pochiScene"); if(!room || !scene) return;
+    if(pochiLandscape() && room.clientWidth){ pochiFitS = room.clientWidth / 385;
+      Object.assign(scene.style, { width:"385px", height:"578px", left:"50%", top:"50%", right:"auto", bottom:"auto", marginLeft:"-192.5px", marginTop:"-289px" }); }
+    else { pochiFitS = 1; Object.assign(scene.style, { width:"", height:"", left:"", top:"", right:"", bottom:"", marginLeft:"", marginTop:"" }); }
+    pochiApplyScene(); }
+  // iOS 旋轉當下 resize 的尺寸常還是舊方向，補 orientationchange/visualViewport + 延遲重算
+  let pochiFitT = [];
+  function pochiFitSoon(){ pochiFitLandscape(); pochiFitT.forEach(clearTimeout); pochiFitT = [120, 350].map(ms => setTimeout(pochiFitLandscape, ms)); }
+  addEventListener("resize", pochiFitSoon); addEventListener("orientationchange", pochiFitSoon);
+  if(window.visualViewport) visualViewport.addEventListener("resize", pochiFitSoon);
   function pochiRoomWH(){ const el = document.querySelector("#pochiRoom");
+    if(pochiLandscape()) return [385, 578]; // 橫向場景 zoom 縮放，家具/床 px 是設計尺寸，夾取/避障要用設計座標
     if(el && el.clientWidth) return [el.clientWidth, el.clientHeight];
     const w = Math.max(300, Math.min(552, (window.innerWidth || 390) - 16)); return [w, w * 1.5]; }
   function pochiClampPos(x, y, wPx, hPx, wall, footPx){ // footPx=實際落地底邊（sprite 有透明邊距，床只算床身）
@@ -2157,7 +2173,7 @@ const App = (function(){
   let pochiRoamTimers = [];
   function pochiStopRoam(){ pochiRoamTimers.forEach(t => { clearTimeout(t); cancelAnimationFrame(t); }); pochiRoamTimers = []; }
   function pochiObstacles(room){
-    const W = room.clientWidth || 400, H = room.clientHeight || 470;
+    const [W, H] = pochiLandscape() ? [385, 578] : [room.clientWidth || 400, room.clientHeight || 470];
     const obs = [pochiMyBed()].concat(pochiBeds()).map(b => { const wPct = 100 / W * 100, hPct = 100 / H * 100;
       return { x0:b.x, x1:b.x + wPct, y0:b.y + hPct * 0.45, y1:b.y + hPct }; }); // 每位成員的床都避開
     pochiLayout().filter(it => it.on).forEach(it => {
@@ -2252,7 +2268,7 @@ const App = (function(){
           if(!alive()) return;
           const dt = Math.min(0.05, (now - last) / 1000); last = now;
           const pos = pochiCatPos[who], goal = path[seg];
-          const W = room.clientWidth || 400, H = room.clientHeight || 470;
+          const [W, H] = pochiLandscape() ? [385, 578] : [room.clientWidth || 400, room.clientHeight || 470];
           const dx = (goal.x - pos.x) / 100 * W, dy = (goal.y - pos.y) / 100 * H;
           const dist = Math.hypot(dx, dy), move = speed * dt;
           if(Math.abs(dx) > 2) setFlip(dx < 0);
@@ -2410,6 +2426,7 @@ const App = (function(){
     const eb = $("pochiEditBtn");
     if(eb) eb.addEventListener("click", () => { SFX.select(); pochiEditing = !pochiEditing; if(!pochiEditing) pochiSel = null; viewPochi(v); });
     const room = $("pochiRoom");
+    pochiFitSoon();
     if(room){ // 房間雙指/滾輪縮放＋拖曳平移（不全螢幕）
       const scene = $("pochiScene"), zr = $("pochiZoomReset");
       const applyZ = () => { const r = room.getBoundingClientRect();
@@ -2417,7 +2434,7 @@ const App = (function(){
         const mx = (pochiZoom.s - 1) * r.width / 2, my = (pochiZoom.s - 1) * r.height / 2;
         pochiZoom.x = Math.max(-mx, Math.min(mx, pochiZoom.x)); pochiZoom.y = Math.max(-my, Math.min(my, pochiZoom.y));
         if(pochiZoom.s <= 1){ pochiZoom.s = 1; pochiZoom.x = 0; pochiZoom.y = 0; }
-        if(scene){ scene.style.setProperty("--pz", pochiZoom.s); scene.style.transform = `translate(${pochiZoom.x}px,${pochiZoom.y}px) scale(${pochiZoom.s})`; }
+        pochiApplyScene();
         room.classList.toggle("zoomed", pochiZoom.s > 1);
         if(zr) zr.hidden = !(pochiZoom.s > 1 || pochiZoom.x || pochiZoom.y); };
       const zoomAt = (cx, cy, ns) => { const r = room.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2;
