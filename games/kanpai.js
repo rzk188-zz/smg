@@ -74,42 +74,53 @@ App.registerGame({
         lastHash = JSON.stringify(collect());
       }
     }catch(e){}
-    // 主角換自己的貓：用貓窩現行新貓跑姿（側面站姿幀）＋自己穿的服飾（眼鏡／聖誕帽／圍巾）
-    // 合成一張透明 PNG 存 localStorage，居酒屋街景／住家的主角圖改讀它；換貓換服飾下次進來即更新。
-    // 畫布比例照原主角圖（約 160:235），貓站在底部，大小與原人物對齊、NPC 不動。
+    // 主角換自己的貓（走路動畫）：貓窩 run 圖條 6 幀＋idle 1 幀，含服飾逐幀合成。
+    // 破圖真因：run 貓本體只佔 64 格中間約 52x37，舊版整格塞進人物畫布又取最後一格，
+    // 變成小小一隻橫躺。改逐幀裁本體範圍、放大填滿畫布寬、腳底貼齊畫布底。
     try{
-      localStorage.removeItem("mw_kanpai_cat"); // 舊的壞圖先清掉，合成失敗就退回原人物、不留破圖
-      const svg = ctx.sprite(ctx.me.cat || "orange", "out", { uid: ctx.me.uid });
-      // 直接抽 SVG 裡內嵌的 PNG 圖條來裁切，不把整張 SVG 丟給 Image：
-      // iOS Safari 對「SVG 裡再嵌圖片」當 Image 載入常只剩空白/破圖（v1401 實機回報）。
-      const uris = svg ? [...svg.matchAll(/<image href="(data:image\/[^"]+)"/g)].map(m => m[1]) : [];
-      if(uris.length){
-        const load = src => Promise.race([new Promise((ok, no) => { const im = new Image();
-          im.onload = () => ok(im); im.onerror = no; im.src = src; }),
-          new Promise((_, no) => setTimeout(no, 3000))]);
+      localStorage.removeItem("mw_kanpai_cat"); localStorage.removeItem("mw_kanpai_cat_frames");
+      const load = src => Promise.race([new Promise((ok, no) => { const im = new Image();
+        im.onload = () => ok(im); im.onerror = no; im.src = src; }),
+        new Promise((_, no) => setTimeout(no, 3000))]);
+      const layersOf = async kind => {
+        const svg = ctx.sprite(ctx.me.cat || "orange", kind, { uid: ctx.me.uid });
+        const uris = svg ? [...svg.matchAll(/<image href="(data:image\/[^"]+)"/g)].map(m => m[1]) : [];
+        const ims = []; for(const u of uris) ims.push(await load(u));
+        return { svg, ims };
+      };
+      const compose = async (kind, frameIdx, frames) => {
+        const { svg, ims } = await layersOf(kind);
+        if(!ims.length) throw new Error("no cat");
+        // 先在 64x64 小畫布疊貓＋服飾該幀，再量本體範圍裁切放大
+        const sm = document.createElement("canvas"); sm.width = sm.height = 192;
+        const sg = sm.getContext("2d"); sg.imageSmoothingEnabled = false;
+        for(const im of ims){ const fh = im.naturalHeight, fw = im.naturalWidth / frames;
+          sg.drawImage(im, frameIdx * fw, 0, fw, fh, 0, 0, 192, 192); }
+        const gm = /<g fill="none" stroke="([^"]+)" stroke-width="([\d.]+)">([\s\S]*?)<\/g>/.exec(svg || "");
+        if(gm){ const k = 3; sg.strokeStyle = gm[1]; sg.lineWidth = (+gm[2]) * k; sg.lineCap = "round";
+          for(const c of gm[3].matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/g)){
+            sg.beginPath(); sg.arc((+c[1]) * k, (+c[2]) * k, (+c[3]) * k, 0, 7); sg.stroke(); }
+          const pm = /<path d="M([\d.]+) ([\d.]+)h([\d.]+)"/.exec(gm[3]);
+          if(pm){ sg.beginPath(); sg.moveTo((+pm[1]) * k, (+pm[2]) * k);
+            sg.lineTo(((+pm[1]) + (+pm[3])) * k, (+pm[2]) * k); sg.stroke(); } }
+        const px = sg.getImageData(0, 0, 192, 192).data;
+        let x0=192,y0=192,x1=0,y1=0,solid=0;
+        for(let y=0;y<192;y++) for(let x=0;x<192;x++) if(px[(y*192+x)*4+3] > 20){
+          solid++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+        if(solid < 800 || x1<=x0 || y1<=y0) throw new Error("cat blank");
         const cv = document.createElement("canvas"); cv.width = 320; cv.height = 470;
         const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
-        for(const uri of uris){ // 第 1 張貓、第 2 張聖誕服飾（若有）；圖條每格是正方形，取最後一格
-          const im = await load(uri);
-          if(!im.naturalWidth || !im.naturalHeight) throw new Error("cat img");
-          const fw = im.naturalHeight;
-          g.drawImage(im, im.naturalWidth - fw, 0, fw, fw, -20, 102, 360, 360);
-        }
-        const gm = /<g fill="none" stroke="([^"]+)" stroke-width="([\d.]+)">([\s\S]*?)<\/g>/.exec(svg);
-        if(gm){ // 圓框眼鏡是 SVG 向量，照原座標換算到畫布上手繪
-          const k = 360 / 64; g.strokeStyle = gm[1]; g.lineWidth = (+gm[2]) * k; g.lineCap = "round";
-          for(const c of gm[3].matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/g)){
-            g.beginPath(); g.arc(-20 + (+c[1]) * k, 102 + (+c[2]) * k, (+c[3]) * k, 0, 7); g.stroke(); }
-          const pm = /<path d="M([\d.]+) ([\d.]+)h([\d.]+)"/.exec(gm[3]);
-          if(pm){ g.beginPath(); g.moveTo(-20 + (+pm[1]) * k, 102 + (+pm[2]) * k);
-            g.lineTo(-20 + ((+pm[1]) + (+pm[3])) * k, 102 + (+pm[2]) * k); g.stroke(); }
-        }
-        const px = g.getImageData(0, 0, 320, 470).data; let solid = 0;
-        for(let i = 3; i < px.length; i += 16) if(px[i] > 20) solid++;
-        if(solid < 500) throw new Error("cat blank"); // 幾乎全透明＝合成失敗，不存壞圖
-        localStorage.setItem("mw_kanpai_cat", cv.toDataURL("image/png"));
-      }
-    }catch(e){ try{ localStorage.removeItem("mw_kanpai_cat"); }catch(_){} }
+        const bw = x1-x0+1, bh = y1-y0+1, sc = Math.min(316/bw, 300/bh);
+        const dw = bw*sc, dh = bh*sc;
+        g.drawImage(sm, x0, y0, bw, bh, (320-dw)/2, 468-dh, dw, dh); // 腳底貼齊畫布底
+        return cv.toDataURL("image/png");
+      };
+      const runFrames = [];
+      for(let i=0;i<6;i++) runFrames.push(await compose("out", i, 6));
+      const idleFrame = await compose("normal", 0, 6);
+      localStorage.setItem("mw_kanpai_cat", idleFrame);
+      localStorage.setItem("mw_kanpai_cat_frames", JSON.stringify({ run: runFrames, idle: idleFrame }));
+    }catch(e){ try{ localStorage.removeItem("mw_kanpai_cat"); localStorage.removeItem("mw_kanpai_cat_frames"); }catch(_){} }
     frame.src = LOCAL;
     const saveTimer = setInterval(pushSave, 5000);
     this._saveStop = () => { clearInterval(saveTimer); pushSave();

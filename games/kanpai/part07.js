@@ -5248,6 +5248,41 @@ const TOWN_ME=(()=>{try{const d=localStorage.getItem('mw_kanpai_cat')||'';
   for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
   return URL.createObjectURL(new Blob([buf],{type:'image/png'}));
  }catch(e){return TOWN_GIRL}})();
+/* 主角貓走路動畫：引擎只吃單張貼圖，攔截它上傳主角圖的那張 WebGL 貼圖，
+   之後逐幀把貓窩 run 圖條的幀重新上傳到同一張貼圖（移動播走路、停下 idle）。
+   方向翻面沿用引擎對主角平面的處理。 */
+(()=>{try{
+  const raw=localStorage.getItem('mw_kanpai_cat_frames'); if(!raw||TOWN_ME===TOWN_GIRL)return;
+  const F=JSON.parse(raw); if(!F||!Array.isArray(F.run)||F.run.length<2)return;
+  const imgs=F.run.map(src=>{const im=new Image();im.src=src;return im});
+  const idleIm=new Image(); idleIm.src=F.idle||F.run[0];
+  let cap=null,movingUntil=0,fi=0,lastKey='';
+  const bump=()=>{movingUntil=Date.now()+450};
+  addEventListener('keydown',bump,true); addEventListener('touchmove',bump,{capture:true,passive:true});
+  addEventListener('pointermove',e=>{if(e.buttons)bump()},{capture:true,passive:true});
+  const patch=proto=>{ if(!proto||proto.__mwCat)return; proto.__mwCat=1;
+    const orig=proto.texImage2D;
+    proto.texImage2D=function(){ const src=arguments[arguments.length-1];
+      const r=orig.apply(this,arguments);
+      try{ if(src&&src.src===TOWN_ME) cap={gl:this,tex:this.getParameter(this.TEXTURE_BINDING_2D)}; }catch(e){}
+      return r; }; };
+  patch(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);
+  patch(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);
+  setInterval(()=>{ if(!cap||!cap.tex)return;
+    const moving=Date.now()<movingUntil;
+    const im=moving?imgs[fi++%imgs.length]:idleIm;
+    const key=(moving?'r'+(fi%imgs.length):'idle');
+    if(key===lastKey||!im.complete||!im.naturalWidth)return; lastKey=key;
+    const gl=cap.gl; try{
+      const prev=gl.getParameter(gl.TEXTURE_BINDING_2D);
+      gl.bindTexture(gl.TEXTURE_2D,cap.tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+      gl.bindTexture(gl.TEXTURE_2D,prev);
+    }catch(e){ cap=null; }
+  },140);
+}catch(e){}})();
 const TOWN_LOOK={iz:{wall:'#7a3f24',wall2:'#5c2c18',noren:'#23315c',ink:'#f3e6c8',kan:'居酒屋',lan:'#d8452f'},
   rm:{wall:'#3b2a22',wall2:'#2a1d17',noren:'#b8261c',ink:'#fff3d6',kan:'らーめん',lan:'#e2553a',yatai:1},
   sushi:{wall:'#d9c49a',wall2:'#bfa67a',noren:'#1f5a8a',ink:'#ffffff',kan:'寿司',lan:'#e9e1cf'},
