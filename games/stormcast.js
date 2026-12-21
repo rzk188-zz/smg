@@ -55,13 +55,17 @@ App.registerGame({
     // 小窩頻道當備援，兩條都送、收端用 sid+seq 去重。以前只送小窩頻道：單人窩各一條頻道、
     // 家人模式只送給 partner、同帳號雙裝置被 uid 過濾，全部互相看不到，就是「沒辦法多人」。
     // sid 是每台裝置自己的：同帳號開手機＋電腦也看得到彼此。
-    let myName = "", myLook = "girl", myBoat = null, helloTimer = null, flushTimer = null, seq = 0;
+    let myName = "", myLook = "girl", myBoat = null, myParty = null, helloTimer = null, flushTimer = null, seq = 0;
     const pending = {};
     const sid = "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     const seen = new Map();
     const sendBc = p => { try {
+      // 隊伍快照：遊戲給的標籤 -1=我自己，換成我的 sid 別人才能對回我這台
+      const party = myParty ? { ...myParty,
+        lead: myParty.lead === -1 ? sid : myParty.lead,
+        members: (myParty.members || []).map(t => t === -1 ? sid : t) } : null;
       const o = Object.assign({ g: "stormcast", from: (ctx.me && ctx.me.uid) || "", sid,
-        seq: ++seq, name: myName, look: myLook, boat: myBoat }, p);
+        seq: ++seq, name: myName, look: myLook, boat: myBoat, party }, p);
       const B = ctx.backend;
       if(B && B.lsWorldSend) B.lsWorldSend(o);          // 全站頻道（跨小窩）
       if(B && B.bcast) B.bcast(o);                      // 小窩頻道備援（不加 to，家人全員都收）
@@ -77,6 +81,10 @@ App.registerGame({
           if(!flushTimer) flushTimer = setTimeout(() => { flushTimer = null;
             for(const k of ["p", "b"]) if(pending[k]){ sendBc({ k: "msg", m: pending[k] }); pending[k] = null; } }, 200);
         } else sendBc({ k: "msg", m });
+      }
+      else if(e.data.type === "stormcast-party"){
+        myParty = e.data.party || null;
+        if(myName) sendBc({ k: "hello" });   // 隊伍一變馬上廣播，別人不用等 5 秒 hello
       }
       else if(e.data.type === "stormcast-joined"){
         myName = e.data.name || ""; myLook = e.data.look || "girl"; myBoat = e.data.boat || null;
@@ -94,8 +102,9 @@ App.registerGame({
         if(seen.size > 4000){ const cut = Date.now() - 30000;
           for(const [k, t] of seen) if(t < cut) seen.delete(k); } }
       try{ frame.contentWindow.postMessage({ type: "stormcast-remote",
-        uid: p.sid || p.from, selfUid: (ctx.me && ctx.me.uid) || "", k: p.k, m: p.m,
-        name: p.name, look: p.look, boat: p.boat }, location.origin); }catch(e){}
+        // selfUid 要給 sid 不是帳號 uid：遊戲裡別人標籤用的是 sid，給 uid 站船/組隊目標全對不上
+        uid: p.sid || p.from, selfUid: sid, k: p.k, m: p.m,
+        name: p.name, look: p.look, boat: p.boat, party: p.party || null }, location.origin); }catch(e){}
     };
     const offBc = ctx.onBroadcast(recv);
     let offWorld = null;
