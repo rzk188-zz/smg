@@ -1929,7 +1929,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1361').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1365').then(r=>r.text())));
 let __lsBundle=parts.join('');
 // v1324：1014 段 patch 已離線預套進 play-p*.txt（原始鏈見 patch-chain-source.txt）。
 // 手機只剩 origin 佔位符替換，避免 iPhone Safari 逐段複製 7MB 字串爆記憶體跳 Reload。
