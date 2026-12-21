@@ -7135,7 +7135,7 @@ const App = (function(){
   }
   function viewSettings(v){
     const ps=pushState();
-    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div class="picks hatPick" id="glassPk"></div></div>
+    v.innerHTML = `${appBox()}<div class="box set"><h2>我的貓</h2><div class="picks" id="pk"></div><input id="nm" maxlength="10" value="${esc(me.name)}" style="font-size:17px;padding:8px;border:3px solid var(--line);text-align:center;border-radius:0"><button class="btn" id="bSave">儲存</button></div><div class="box set"><h2>貓咪服飾</h2><div id="glassPk"></div></div>
       ${roomMode!=="solo" ? `<div class="box set"><h2>單人／多人切換</h2><div class="modePick" id="vPick"><button data-vs="0" class="${viewSoloOn()?"":"on"}">${modeArt(roomMode)}<b>多人模式</b><i>跟大家一起的畫面</i></button><button data-vs="1" class="${viewSoloOn()?"on":""}">${modeArt("solo")}<b>單人模式</b><i>一個人的畫面</i></button></div><div class="k">只切換你這支手機的畫面，對方不受影響。切到單人後，畫面會跟單人模式一模一樣（沒有聊天、只看得到單人遊戲），隨時可以切回來。遊戲進度、養的貓、記事還是同一個小窩共用的。</div></div>` : ""}
       <div class="box set"><h2>小窩模式</h2><div class="modePick" id="mSet">${Object.keys(MODES).map(m=>`<button data-m="${m}" class="${roomMode===m?"on":""}">${modeArt(m)}<b>${MODES[m].name}</b></button>`).join("")}</div><div class="k">${isFam() ? "全家人會一起切換。" : "兩個人會一起切換。"}閨蜜／兄弟／家人模式會換掉情侶向的題目和用語${isFam() ? "<br>家人模式最多 6 個人，家裡超過 2 個人時不能換成其他模式" : ""}</div></div>
       <div class="box set"><h2>稱號翅膀</h2><div class="wingPick" id="wPick">${["angel","devil"].map(w=>`<button data-w="${w}" class="${roomWing===w?"on":""}"><span class="wpPrev">${ttlHtml(lvNeed(40), w, true, undefined, 40)}</span><b>${w==="angel"?"天使版":"惡魔版"}</b></button>`).join("")}</div>
@@ -7170,14 +7170,17 @@ const App = (function(){
     const drawPk=()=>{ const pk=$("pk"); if(!pk) return;
       pk.innerHTML = NEWCATS.map(c=>`<button class="${c===pick?"on":""}" data-c="${c}" aria-label="新貓"><span class="pcat-${c}"><span class="pochiPaidCat pochiPickCat${c===pick?pochiGlassesCls(me.uid):""}" data-anim="idle"></span></span></button>`).join("");
       pk.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{ pick=b.dataset.c; store.set("pochi_color",pick); drawPk(); if(typeof drawOutfit==="function") drawOutfit(); })); };
-    // 新貓服飾：圓框眼鏡／聖誕帽／聖誕圍巾，各 100 貓幣、各買各的，可分開穿搭
-    const OUTFIT_ITEMS = [["glasses","圓框眼鏡","glasses","round","👓"],["xmasHat","聖誕帽","hat","xmas","🎅"],["xmasScarf","聖誕圍巾","scarf","xmas","🧣"]];
+    // 新貓服飾：照以前分區（帽子／脖子／眼鏡／衣服），各 100 貓幣、各買各的，可分開穿搭
+    const OUTFIT_ZONES = [["hat","🎩 帽子"],["neck","🧣 脖子"],["eyes","👓 眼鏡"],["clothes","👕 衣服"]];
+    const OUTFIT_ITEMS = [["xmasHat","聖誕帽","hat","xmas","🎅","hat"],["xmasScarf","聖誕圍巾","scarf","xmas","🧣","neck"],["glasses","圓框眼鏡","glasses","round","👓","eyes"]];
     const drawOutfit=()=>{ const hp=$("glassPk"); if(!hp) return; const cur = outfitOf(me.uid) || {};
       const prev = o => `<span class="pcat-${pochiMyColor()}"><span class="pochiPaidCat pochiOutfitPrev${outfitCls(o)}" data-anim="idle"></span></span>`;
-      hp.innerHTML = OUTFIT_ITEMS.map(([id,name,key,val])=>{ const on = cur[key] === val;
+      const itemHtml = ([id,name,key,val])=>{ const on = cur[key] === val;
         const own = pochiOwned(id) || on;
         const trial = Object.assign({}, cur); if(on) delete trial[key]; else trial[key] = val;
-        return `<button class="${on?"on":""}${own?"":" lock"}" data-outfit="${id}">${prev(on ? cur : trial)}<i><span class="oName">${name}</span>${own ? (on ? `<span class="oPrice">穿戴中</span>` : "") : `<span class="oPrice">🪙 ${OUTFIT_PRICE}</span>`}</i></button>`; }).join("");
+        return `<button class="${on?"on":""}${own?"":" lock"}" data-outfit="${id}">${prev(on ? cur : trial)}<i><span class="oName">${name}</span>${own ? (on ? `<span class="oPrice">穿戴中</span>` : "") : `<span class="oPrice">🪙 ${OUTFIT_PRICE}</span>`}</i></button>`; };
+      hp.innerHTML = OUTFIT_ZONES.map(([zone,label])=>{ const items = OUTFIT_ITEMS.filter(x=>x[5]===zone);
+        return `<div style="margin-top:10px"><div style="font-weight:700;font-size:14px;padding:2px 2px 5px;border-bottom:2px dashed var(--line)">${label}</div>${items.length ? `<div class="picks hatPick" style="grid-template-columns:repeat(auto-fill,104px);margin-top:6px">${items.map(itemHtml).join("")}</div>` : `<div class="k" style="margin:6px 2px 0">還沒有衣服，之後新增會放在這裡</div>`}</div>`; }).join("");
       hp.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click", async ()=>{
         const [id,name,key,val,emo] = OUTFIT_ITEMS.find(x=>x[0]===b.dataset.outfit);
         const cur2 = outfitOf(me.uid) || {}; const on = cur2[key] === val;
