@@ -7658,7 +7658,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 @media (max-width:420px){.pochiDecCurtain{width:76px;height:114px}.pochiDecShelf{width:64px;height:82px}.pochiDecPlant{width:34px;height:82px}.pochiDecExtraBed{width:82px;height:61px}.pochiDecRoundScratch{width:45px;height:75px}}
 
 /* Pochi 布置模式 */
-.pochiItem{z-index:1}
+.pochiItem{position:absolute;pointer-events:none}
 .pochiRoom.editing .pochiItem{pointer-events:auto;cursor:grab;touch-action:none;outline:2px dashed rgba(232,90,126,.55);outline-offset:2px;border-radius:8px}
 .pochiRoom.editing .pochiItem.sel{outline:3px solid #e85a7e;background-color:rgba(255,201,217,.25)}
 .pochiEditBtn{position:absolute;right:10px;top:10px;z-index:5;width:36px;height:36px;padding:0;display:grid;place-items:center;border:3px solid #6b4232;border-radius:50%;background:#fff8ec;color:#5b3a2e;cursor:pointer;box-shadow:0 3px 0 #6b4232}
@@ -7676,7 +7676,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiDecorItem{border:3px solid var(--shadow);border-radius:14px;background:var(--card);color:var(--ink);padding:6px 2px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;opacity:.55}
 .pochiDecorItem.on{opacity:1;border-color:var(--line)}
 .pochiDecorItem.sel{box-shadow:0 0 0 3px #e85a7e}
-.pochiDecorItem i{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:48px;height:48px;transform:none}
+.pochiDecorItem>i{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:48px;height:48px;transform:none;display:block}
 .pochiDecorItem span{font-size:12px;font-weight:800}
 .pochiDecorItem small{font-size:11px;opacity:.7}
 .pochiDecorSel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:14px}
@@ -7716,7 +7716,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiCatWrap.roam{position:absolute;width:128px;transform:translate(-50%,-100%);text-align:center;cursor:pointer}
 .pochiCatWrap.roam .pochiName{margin-top:-22px}
 .pochiOnDot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#37c978;border:2px solid #fff;vertical-align:1px}
-.pochiRoom.editing .pochiItem.sel{z-index:300!important}
+/* 選取不強制最上層：布置時也要看得到玩家選的上下層（被蓋住的從「已放」分頁選） */
 .pochiRoom.editing .pochiCatWrap.roam{pointer-events:none}
 @media (max-width:420px){.pochiCatWrap.main{bottom:auto}}
 .pochiCatWrap.roam.main{bottom:auto;left:auto}
@@ -7730,7 +7730,7 @@ body.pochiOn #nav button.on{color:#e85a7e}
 .pochiBedSpr .pochiName{top:auto;bottom:-6px;font-size:13px;padding:0 10px;white-space:nowrap}
 .pochiRoom.many .pochiCatWrap.roam{width:104px}
 .pochiRoom.many .pochiCatWrap.roam .pochiPaidCat{width:104px;height:104px}
-.pochiRoom.editing .pochiBedSpr{z-index:210!important;cursor:grab;touch-action:none;outline:2px dashed rgba(232,90,126,.55);outline-offset:2px;border-radius:14px}
+.pochiRoom.editing .pochiBedSpr{cursor:grab;touch-action:none;outline:2px dashed rgba(232,90,126,.55);outline-offset:2px;border-radius:14px}
 .pochiRoom.editing .pochiBedSpr.sel{outline:3px solid #e85a7e}
 .pochiBedSpr .pochiSleepAnim{animation:pcAnim-sleep112 2.2s steps(4) infinite}
 @keyframes pcAnim-sleep112{to{background-position:-448px 0}}
@@ -8245,12 +8245,12 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
 
 /* 名字牌最上層（2026-12-20）：以前名字在床/貓的圖層裡，前面的床或家具一疊就把後面的名字蓋住只剩 💤；
    改成獨立名字層 z260（家具/床/貓都在 210 以下、已選控制條 300 仍在上面），不擋點擊 */
-.pochiBedName{position:absolute;width:104px;height:104px;z-index:260;pointer-events:none}
-.pochiBedName.offline{z-index:999!important}
+.pochiBedName{position:absolute;width:104px;height:104px;z-index:10000;pointer-events:none}
+.pochiBedName.offline{z-index:10000!important}
 .pochiBedName.mini{width:88px;height:88px}
 .pochiBedName .pochiName{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%) scale(calc(1/var(--pz,1)));transform-origin:50% 100%;margin:0;font-size:11px;padding:0 7px;border-width:2px;white-space:nowrap}
 /* 活動貓名字牌掛在腳下（不往上疊身體）；房間縮放時反向縮放，螢幕上維持原大小不蓋貓 */
-.pochiNameTag{position:absolute;z-index:260;pointer-events:none;transform:translate(-50%,1px) scale(calc(1/var(--pz,1)));transform-origin:50% 0;margin:0;font-size:12px;padding:0 8px;border-width:2px;white-space:nowrap}
+.pochiNameTag{position:absolute;z-index:10000;pointer-events:none;transform:translate(-50%,1px) scale(calc(1/var(--pz,1)));transform-origin:50% 0;margin:0;font-size:12px;padding:0 8px;border-width:2px;white-space:nowrap}
 
 /* 高質量稱號牌 A-L（Lv13-24）：無字底圖＋文字疊加；壓扁到接近原本稱號牌尺寸（176x54，原本約 150-200x40-70） */
 .ttlHQ{position:relative;display:inline-block;width:176px;height:54px;max-width:88vw;vertical-align:middle;line-height:0}
@@ -8516,37 +8516,40 @@ body.deskFsLand.ingame #gArea.stFsHost>.box{max-width:1100px!important;width:100
 body.deskFsLand.ingame #gArea.stFsHost .stScene2{aspect-ratio:auto;height:min(620px,calc(100svh / var(--z,1) - 180px));min-height:320px}
 
 /* 家具更多顏色色調（同 sprite 套色調） */
-.pochiTintCream{filter:sepia(.32) saturate(.72) brightness(.99)}
-.pochiTintRose{filter:sepia(.55) saturate(1.12) hue-rotate(-58deg) brightness(.95)}
-.pochiTintPeach{filter:sepia(.5) saturate(1.02) hue-rotate(-16deg) brightness(.96)}
-.pochiTintLemon{filter:sepia(.55) saturate(1.08) hue-rotate(14deg) brightness(.97)}
-.pochiTintMint{filter:sepia(.5) saturate(.95) hue-rotate(112deg) brightness(.95)}
-.pochiTintSky{filter:sepia(.5) saturate(.98) hue-rotate(172deg) brightness(.95)}
-.pochiTintLavender{filter:sepia(.5) saturate(.88) hue-rotate(232deg) brightness(.96)}
-.pochiTintGray{filter:saturate(.28) brightness(.95)}
-.pochiBedImg.bed-cream{filter:sepia(.42) saturate(0.49) brightness(1.16)}
-.pochiBedImg.bed-orange{filter:hue-rotate(72deg) saturate(0.85) brightness(1.05)}
-.pochiBedImg.bed-yellow{filter:hue-rotate(96deg) saturate(0.94) brightness(1.12)}
-.pochiBedImg.bed-mint{filter:hue-rotate(178deg) saturate(0.73) brightness(1.07)}
-.pochiBedImg.bed-sky{filter:hue-rotate(-122deg) saturate(0.73) brightness(1.08)}
-.pochiBedImg.bed-lavender{filter:hue-rotate(-62deg) saturate(0.59) brightness(1.14)}
-.pochiBedImg.bed-gray{filter:saturate(0.09) brightness(1.08)}
-.pochiTintInk{filter:saturate(.2) brightness(.52) contrast(1.02)}
-.pochiTintDbrown{filter:sepia(.6) saturate(.85) hue-rotate(-12deg) brightness(.68)}
-.pochiTintWine{filter:sepia(.6) saturate(1.0) hue-rotate(-52deg) brightness(.68)}
-.pochiTintDgreen{filter:sepia(.55) saturate(.85) hue-rotate(95deg) brightness(.66)}
-.pochiTintNavy{filter:sepia(.55) saturate(.9) hue-rotate(185deg) brightness(.66)}
-.pochiTintDpurple{filter:sepia(.55) saturate(.85) hue-rotate(235deg) brightness(.68)}
-.pochiTintCharcoal{filter:saturate(.16) brightness(.64)}
-.pochiTintDteal{filter:sepia(.55) saturate(.85) hue-rotate(135deg) brightness(.64)}
-.pochiBedImg.bed-black{filter:saturate(0.20) brightness(.52)}
-.pochiBedImg.bed-ink{filter:saturate(0.11) brightness(.38) contrast(1.05)}
-.pochiBedImg.bed-dbrown{filter:sepia(.95) hue-rotate(-18deg) saturate(1.22) brightness(.55)}
-.pochiBedImg.bed-wine{filter:hue-rotate(12deg) saturate(1.51) brightness(.55)}
-.pochiBedImg.bed-dgreen{filter:hue-rotate(190deg) saturate(1.08) brightness(.5)}
-.pochiBedImg.bed-navy{filter:hue-rotate(-128deg) saturate(1.15) brightness(.52)}
-.pochiBedImg.bed-dpurple{filter:hue-rotate(-38deg) saturate(1.08) brightness(.55)}
-.pochiBedImg.bed-charcoal{filter:saturate(0.07) brightness(.5)}
-.pochiBedImg.bed-dteal{filter:hue-rotate(208deg) saturate(1.08) brightness(.5)}
+.pochiTintCream{filter:sepia(.30) saturate(.78) brightness(1.0)}
+.pochiTintRose{filter:sepia(.42) saturate(.92) hue-rotate(-58deg) brightness(.98)}
+.pochiTintPeach{filter:sepia(.40) saturate(.88) hue-rotate(-16deg) brightness(.99)}
+.pochiTintLemon{filter:sepia(.42) saturate(.90) hue-rotate(14deg) brightness(1.0)}
+.pochiTintMint{filter:sepia(.40) saturate(.82) hue-rotate(112deg) brightness(.98)}
+.pochiTintSky{filter:sepia(.40) saturate(.85) hue-rotate(172deg) brightness(.98)}
+.pochiTintLavender{filter:sepia(.40) saturate(.78) hue-rotate(232deg) brightness(.99)}
+.pochiTintGray{filter:saturate(.32) brightness(.98)}
+.pochiBedImg.bed-cream{filter:sepia(.36) saturate(.55) brightness(1.10)}
+.pochiBedImg.bed-orange{filter:hue-rotate(72deg) saturate(.72) brightness(1.02)}
+.pochiBedImg.bed-yellow{filter:hue-rotate(96deg) saturate(.80) brightness(1.06)}
+.pochiBedImg.bed-mint{filter:hue-rotate(178deg) saturate(.62) brightness(1.03)}
+.pochiBedImg.bed-sky{filter:hue-rotate(-122deg) saturate(.62) brightness(1.04)}
+.pochiBedImg.bed-lavender{filter:hue-rotate(-62deg) saturate(.52) brightness(1.08)}
+.pochiBedImg.bed-gray{filter:saturate(.14) brightness(1.04)}
+.pochiTintInk{filter:saturate(.25) brightness(.60) contrast(1.02)}
+.pochiTintDbrown{filter:sepia(.50) saturate(.78) hue-rotate(-12deg) brightness(.74)}
+.pochiTintWine{filter:sepia(.50) saturate(.88) hue-rotate(-52deg) brightness(.74)}
+.pochiTintDgreen{filter:sepia(.45) saturate(.78) hue-rotate(95deg) brightness(.72)}
+.pochiTintNavy{filter:sepia(.45) saturate(.82) hue-rotate(185deg) brightness(.72)}
+.pochiTintDpurple{filter:sepia(.45) saturate(.78) hue-rotate(235deg) brightness(.74)}
+.pochiTintCharcoal{filter:saturate(.20) brightness(.70)}
+.pochiTintDteal{filter:sepia(.45) saturate(.78) hue-rotate(135deg) brightness(.70)}
+.pochiBedImg.bed-black{filter:saturate(.22) brightness(.62)}
+.pochiBedImg.bed-ink{filter:saturate(.14) brightness(.50) contrast(1.04)}
+.pochiBedImg.bed-dbrown{filter:sepia(.80) hue-rotate(-18deg) saturate(1.0) brightness(.66)}
+.pochiBedImg.bed-wine{filter:hue-rotate(12deg) saturate(1.15) brightness(.66)}
+.pochiBedImg.bed-dgreen{filter:hue-rotate(190deg) saturate(.88) brightness(.62)}
+.pochiBedImg.bed-navy{filter:hue-rotate(-128deg) saturate(.95) brightness(.64)}
+.pochiBedImg.bed-dpurple{filter:hue-rotate(-38deg) saturate(.88) brightness(.66)}
+.pochiBedImg.bed-charcoal{filter:saturate(.10) brightness(.62)}
+.pochiBedImg.bed-dteal{filter:hue-rotate(208deg) saturate(.88) brightness(.62)}
 
-.pochiKeep{position:absolute;inset:0;background-repeat:no-repeat;background-size:contain;background-position:0 0;pointer-events:none}
+.pochiKeep{position:absolute;inset:0;z-index:1;background-repeat:no-repeat;background-size:contain;background-position:0 0;image-rendering:pixelated;pointer-events:none}
+/* 家具本體層：色調 filter 只套這層；保留層是兄弟元素不跟著變色。尺寸強制滿格蓋掉 sprite 類別自帶的 w/h/left/top */
+.pochiBase{position:absolute;z-index:0;left:0!important;top:0!important;width:100%!important;height:100%!important;background-repeat:no-repeat;background-size:contain;background-position:0 0;image-rendering:pixelated;pointer-events:none}
+.pochiLayerVal{font-size:12px;opacity:.75;white-space:nowrap}
