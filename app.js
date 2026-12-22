@@ -2921,6 +2921,12 @@ const App = (function(){
       </div>`;
     drawList(true);
     const txt=$("txt");
+    // 原生鍵盤跳出：聊天改滿版貼齊 visualViewport（輸入列貼鍵盤上方），不讓 iOS 把頁面往下拉留大空白
+    txt.addEventListener("focus", ()=>{ document.body.classList.add("kbOpen");
+      const pin=()=>{ if(document.activeElement===txt) window.scrollTo(0,0); };
+      requestAnimationFrame(pin); setTimeout(pin,120); setTimeout(pin,350);
+      const L=$("list"); if(L) setTimeout(()=>{ L.scrollTop=L.scrollHeight; },380); });
+    txt.addEventListener("blur", ()=> setTimeout(()=>{ if(document.activeElement!==txt) document.body.classList.remove("kbOpen"); },80));
     const autoSize = () => { txt.style.height="44px"; txt.style.height=Math.max(44, Math.min(110,txt.scrollHeight))+"px"; };
     txt.addEventListener("input", e=>{ autoSize(); if(chatUpdSend) chatUpdSend(); typeFx(e.inputType && e.inputType.startsWith("delete") ? "del" : "key"); });
     txt.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); sendText(); } });

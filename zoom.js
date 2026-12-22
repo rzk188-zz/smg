@@ -35,7 +35,8 @@
   // 滑鼠、手指的座標
   wrapGet(MouseEvent.prototype, ["clientX", "clientY", "pageX", "pageY", "x", "y", "offsetX", "offsetY"], div);
   if(window.Touch) wrapGet(Touch.prototype, ["clientX", "clientY", "pageX", "pageY"], div);
-  const vvH = window.VisualViewport && desc(VisualViewport.prototype, "height"); // 先抓原始 getter，下面 wrap 後會被除過
+  const vvH = window.VisualViewport && desc(VisualViewport.prototype, "height");
+  const vvT = window.VisualViewport && desc(VisualViewport.prototype, "offsetTop"); // 先抓原始 getter，下面 wrap 後會被除過
   if(window.VisualViewport) wrapGet(VisualViewport.prototype, ["width", "height", "offsetLeft", "offsetTop", "pageLeft", "pageTop"], div);
   // 座標找元素
   for(const k of ["elementFromPoint", "elementsFromPoint", "caretRangeFromPoint", "caretPositionFromPoint"]){ const f = Document.prototype[k]; if(!f) continue;
@@ -53,11 +54,13 @@
     // iPad Safari 工具列收放時 visualViewport 才是真的可見高度；換算回 zoom 前 CSS px
     const vh = (vvH && window.visualViewport ? vvH.get.call(window.visualViewport) : realH()) / Z;
     d.style.setProperty("--vvh", vh + "px");
+    const vt = (vvT && window.visualViewport ? vvT.get.call(window.visualViewport) : 0) / Z;
+    d.style.setProperty("--vvt", vt + "px");
   }
   window.__zoom = () => Z;
   apply();
   window.addEventListener("resize", apply);
-  if(window.visualViewport) visualViewport.addEventListener("resize", apply);
+  if(window.visualViewport){ visualViewport.addEventListener("resize", apply); visualViewport.addEventListener("scroll", apply); }
 
 // 全螢幕強制橫向（2026-12-22 使用者定案）：安卓/有 orientation.lock 的裝置
 // 真全螢幕＋lock landscape； iOS 無 lock 改假橫向（直向時整個 wrap 轉 90 度
