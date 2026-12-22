@@ -1,5 +1,5 @@
 // 貓窩 service worker：負責跳通知、點通知打開 App
-const CACHE = "meow-pub-v1430";
+const CACHE = "meow-pub-v1431";
 const SHELL = ["./", "index.html"]; // 其他檔案用到時才存（帶版本號，存在 ASSET 裡，更新時沒改到的不用重新下載）
 const ASSET = "meow-pub-assets";
 // 不 skipWaiting：新版 SW 先待命，完全關閉重開網站（舊頁面全關）才接管，開著玩不被打斷
