@@ -837,7 +837,7 @@ function lsSpellTrails(scene){
   geometry.setIndex(indices);geometry.setDrawRange(0,0);
   var material=new Da({transparent:!0,depthWrite:!1,side:2,blending:2,
     vertexShader:"attribute vec3 alongTrail;attribute vec3 tint;attribute vec2 edge;varying vec3 lightTint;varying float across;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec2 d=(modelViewMatrix*vec4(alongTrail,0.)).xy;p.xy+=vec2(-d.y,d.x)*edge.x*inversesqrt(max(dot(d,d),.000001));gl_Position=projectionMatrix*p;across=edge.y;lightTint=tint;}",
-    fragmentShader:"varying vec3 lightTint;varying float across;void main(){float a=max(0.,1.-abs(across));float core=pow(a,9.);gl_FragColor=vec4(lightTint*(.54*a*a+1.7*core)+.28*core*lightTint.gbr,1.);#include <colorspace_fragment>}"});
+    fragmentShader:"varying vec3 lightTint;varying float across;void main(){float a=max(0.,1.-abs(across));float core=pow(a,9.);gl_FragColor=vec4(lightTint*(.54*a*a+1.7*core)+.28*core*lightTint.gbr,1.);\n#include <colorspace_fragment>\n}"});
   material.forceSinglePass=!0;
   var mesh=new di(geometry,material);
   mesh.name=`SpellTrails`;mesh.visible=!1;mesh.frustumCulled=!1;
