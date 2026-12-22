@@ -1520,13 +1520,13 @@ const App = (function(){
     // 遊戲頁 B 版（2026-12-20 使用者選定）：取消翻頁，一頁滑到底——置頂／最近玩在最上，下面全部遊戲
     if(section === "games" && groups){
       const sec = groups.filter(g=>g.cards.length).map(g=>`<div class="gSecT">${g.title}</div><div class="games gPage gScroll ${g.cls||""}${pinEdit?" pinEdit":""}">${g.cards.join("")}</div>`).join("");
-      return `<div class="gScrollWrap"><div class="gHead gScrollHead"><span>遊戲</span><button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button></div>${PT.ok ? ptEntryHtml() : ""}${sec}${note}</div>`;
+      return `<div class="gScrollWrap"><div class="gHead gScrollHead"><span>遊戲</span><button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button></div>${sec}${note}</div>`;
     }
     // 一頁 G_PER 格；定位卡（.gWide）佔兩格
     const gp = []; let cur = [], used = 0;
     cards.forEach(c => { const w = c.indexOf("gWide") >= 0 ? 2 : 1; if(used + w > G_PER){ gp.push(cur); cur = []; used = 0; } cur.push(c); used += w; });
     if(cur.length) gp.push(cur);
-    const gamePages = gp.map((pg, k) => `<div class="gHead"><span>遊戲 <b>${k+1}</b> / ${gp.length}</span>${k===0 ? `<button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button>` : ""}</div>${PT.ok ? ptEntryHtml() : ""}<div class="games gPage${pinEdit?" pinEdit":""}">${pg.join("")}</div>${k === gp.length-1 ? note : ""}`);
+    const gamePages = gp.map((pg, k) => `<div class="gHead"><span>遊戲 <b>${k+1}</b> / ${gp.length}</span>${k===0 ? `<button class="gPinBtn${pinEdit?" on":""}" id="gPinEd">${pinEdit ? "完成" : "置頂設定"}</button>` : ""}</div><div class="games gPage${pinEdit?" pinEdit":""}">${pg.join("")}</div>${k === gp.length-1 ? note : ""}`);
     const pages = section==="home" ? [top] : section==="games" ? gamePages : [top].concat(gamePages);
     return `<div class="hPages" id="hPages">${pages.map((h, k)=>`<section class="hPg${k===0?" first":""}" data-p="${k}">${h}</section>`).join("")}</div>`
       + (section==="home" ? "" : `<div class="hPgBar" id="hPgBar"><button class="hArr" id="hPrev" aria-label="上一頁">◀</button><span class="hDots">${pages.map((_, k)=>`<i data-pg="${section==="games"?k+1:k}" class="${section!=="games"&&k===0?"home":""}"></i>`).join("")}</span><button class="hArr" id="hNext" aria-label="下一頁"></button></div>`);
@@ -2503,7 +2503,7 @@ const App = (function(){
     const bfh=$("bFbH"); if(bfh) bfh.addEventListener("click", ()=>askFeedback());
     v.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{ if(pinEdit){ SFX.tap(); gPinToggle(b.dataset.g); render(); return; } go("game-"+b.dataset.g); }));
     const pe = $("gPinEd"); if(pe) pe.addEventListener("click", ()=>{ SFX.tap(); pinEdit = !pinEdit; render(); if(pinEdit) toast("點遊戲就能置頂或取消置頂，好了按「完成」", 3500); });
-    ptEntryBind(); homePagesBind(v, section); bindMiss();
+    homePagesBind(v, section); bindMiss();
     v.querySelectorAll("[data-wip]").forEach(b=>b.addEventListener("click",()=>{ SFX.tap(); toast("🚧 這個遊戲還在開發中，敬請期待～"); }));
     bindTiles();
     const bi=$("bInv"); if(bi) bi.addEventListener("click", shareInvite);
@@ -6654,7 +6654,7 @@ const App = (function(){
       <div class="box set"><h2>我的徽章</h2><div class="k">選一個徽章顯示在首頁與排行榜名字旁，對方也看得到。已擁有的點了就換上；還沒擁有的會寫取得來源，之後有新徽章也會出現在這裡。</div><div class="badgePick" id="badgePk"></div></div>
       <div class="box set"><h2>贊助貓窩</h2><div class="k">喜歡貓窩的話，歡迎贊助支持我們。不贊助也完全不影響遊玩。付款後到 Discord「問題回報」開單附截圖，確認後獎勵就會發放。</div><button class="btn" id="bSponsor" style="background:#f0708d;color:#fff">💖 贊助貓窩</button></div>
       <div class="box set"><h2>Discord 社群</h2><div class="k">公告、回報問題、開客服頻道都在這裡，歡迎加入跟其他玩家聊天。</div><a class="btn" href="https://discord.gg/r8wEdP4Nrs" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#5865F2;color:#fff">💬 加入 Discord 社群</a><div id="dcLinkBox" style="margin-top:10px"></div></div>
-      <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bLob">${lobOff()?"配對提醒 關":"配對提醒 開"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bAdminGo">👑 後台</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
+      <div class="box set"><h2>其他</h2><div class="row" style="justify-content:flex-start"><button class="btn sub" id="bSnd">${SFX.on?"♪ 音效 開":"♪ 音效 關"}</button><button class="btn sub" id="bTapFx">${store.get("mw_tapfx")!=="0"?"點螢幕特效 開":"點螢幕特效 關"}</button><button class="btn sub" id="bNews">📢 更新紀錄</button>${xmasDeco() ? `<button class="btn sub" id="bSnow">${store.get("mw_snow")!=="0"?"下雪 開":"下雪 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bXmPrev">${store.get("mw_xmasPrev")==="1"?"聖誕預覽 開":"聖誕預覽 關"}</button><button class="btn sub" id="bXmEve">${store.get("mw_xmasEve")==="1"?"聖誕夜預覽 開":"聖誕夜預覽 關"}</button><button class="btn sub" id="bQsPrev">${store.get("mw_qsPrev")==="1"?"任務卡預覽 開":"任務卡預覽 關"}</button>` : ""}${isAdmin ? `<button class="btn sub" id="bAdminGo">👑 後台</button>` : ""}<button class="btn sub" id="bReload">重新整理</button></div>
         <div class="fbRow"><button class="btn sub" id="bFeedback">📮 負責人信箱・回報問題${fbUnread ? ` <span class="fbDot">${fbUnread}</span>` : ""}</button><div class="k">遇到 bug、有建議，或想請負責人幫忙，都可以寫給負責人。</div></div>
         ${members.length >= 2 ? `<div class="delNest"><div class="k"><b>小窩成員</b></div>${others().map(m=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="lrCats"><span>${sprite(m.cat||"white","normal")}</span></span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name||"")}${B && B.creatorUid === m.user_id ? "（創立人）" : ""}</b>${isCreator() ? `<button class="btn sub" data-rmuid="${esc(m.user_id)}">移除</button>` : ""}</div>`).join("")}<div class="k">${isCreator() ? "移除後對方就看不到聊天和遊戲了，小窩和紀錄會留著；對方還記得邀請碼的話可以重新加入。" : creatorLeft() ? `創立人${B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能移除成員和刪除小窩，你可以隨時離開小窩。` : "只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。"}</div></div>` : ""}
         <div class="delNest">${members.length >= 2 && !isCreator() ? `<button class="btn sub" id="bLeaveNest">${roomMode === "family" ? "離開這個家" : "離開小窩"}</button><div class="k">只有創立小窩的人可以移除成員和刪除小窩，你可以隨時離開小窩。</div>` : roomMode === "family" && members.length > 2 ? `<button class="btn sub" id="bLeaveNest">離開這個家</button><div class="k">只有你會離開，家裡其他人的聊天和紀錄都會留著。家裡人數多的時候，為了安全不能一個人刪掉整個小窩。</div>` : members.length >= 2 ? `<div class="row" style="justify-content:flex-start"><button class="btn sub" id="bLeaveNest">離開小窩</button><button class="btn sub" id="bDelNest">🗑 刪除小窩</button></div><div class="k">離開：只有你離開，${esc((others()[0]||{}).name || "對方")}和聊天、共用紀錄都留著，想回來用邀請碼重新加入。<br>刪除：把聊天、共用遊戲紀錄、記事本全部刪掉，${roomMode === "family" ? "家裡的人" : "兩個人"}都看不到，救不回來。<br>個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 建議先綁好），進別的小窩會自動帶回來。</div>` : !isCreator() ? `<button class="btn sub" id="bLeaveNest">離開小窩</button><div class="k">創立人${B && B.creatorName ? "「" + esc(B.creatorName) + "」" : ""}目前不在小窩裡，創立人不會換人；只有創立人回來才能刪除小窩，你可以隨時離開小窩。</div>` : `<button class="btn sub" id="bDelNest">🗑 刪除小窩</button><div class="k">把這個小窩的聊天、共用遊戲紀錄、記事本全部刪掉，${isFam() ? "家裡的人" : "兩個人"}都會看不到，刪了就救不回來。個人單人遊戲紀錄會保留在綁定帳號（還沒綁信箱／Google 建議先綁好），進別的小窩會自動帶回來。</div>`}</div>
@@ -6738,7 +6738,6 @@ const App = (function(){
       const bv = $("bBgmVol"); if(bv) bv.addEventListener("input", e=>{ BGM.setVol(e.target.value); }); BGM.paint(); }
     $("bSnd").addEventListener("click", e=>{ SFX.toggle(); e.target.textContent = SFX.on?"♪ 音效 開":"♪ 音效 關"; });
     $("bTapFx").addEventListener("click", e=>{ const on = store.get("mw_tapfx")==="0"; store.set("mw_tapfx", on ? "1" : "0"); e.target.textContent = on ? "點螢幕特效 開" : "點螢幕特效 關"; toast(on ? "點螢幕會冒出小貓掌" : "點螢幕不會再冒出小貓掌了"); });
-    $("bLob").addEventListener("click", e=>{ const off = !lobOff(); try{ localStorage.setItem("mw_lobOff", off ? "1" : "0"); }catch(_){} e.target.textContent = off ? "配對提醒 關" : "配對提醒 開"; toast(off ? "不會再跳出「有喵友在等配對」" : "有喵友在等配對時會提醒你"); lobbyPaint(); });
     { const blv = $("bLeaveNest"); if(blv) blv.addEventListener("click", ()=>askLeave());
       const bdn = $("bDelNest"); if(bdn) bdn.addEventListener("click", ()=>askDeleteNest());
       v.querySelectorAll("[data-rmuid]").forEach(b=>b.addEventListener("click", ()=>askRemoveMember(members.find(m=>m.user_id===b.dataset.rmuid)))); }
@@ -6846,7 +6845,6 @@ const App = (function(){
         ids.forEach(id => { const b = otherBox.querySelector("#"+id); if(b) row.appendChild(b); });
         return row.children.length ? row : null; };
       const sndRow = rowOf(["bSnd","bTapFx","bSnow"]); if(sndRow && sndBox) sndBox.appendChild(sndRow);
-      const lobRow = rowOf(["bLob"]); if(lobRow && notiBox) notiBox.appendChild(lobRow);
       [...otherBox.querySelectorAll(".delNest")].forEach(d => {
         if(d.querySelector("#bLeaveNest, #bDelNest")){ if(outBox) outBox.appendChild(d); }
         else { const card = document.createElement("div"); card.className = "box set";
@@ -7149,7 +7147,6 @@ const App = (function(){
     route = r.startsWith("game-") ? "game" : r;
     if(route === "home") route = "pochi"; // 主頁就是 #home；後台 #admin
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
-    setTimeout(lobbyPaint, 0);
     document.body.classList.toggle("admsolo", isAdmin && isSolo());
     document.body.classList.toggle("compact", route!=="home"); document.body.classList.toggle("hOnGames", route==="games"); if(route!=="games") pinEdit = false; document.body.classList.toggle("onHome", route==="home" || route==="games" || route==="pochi"); document.body.classList.toggle("pochiOn", route==="pochi");
     document.body.classList.toggle("ingame", route==="game");
@@ -7158,7 +7155,7 @@ const App = (function(){
     if(route==="chat" && isSolo()){ route = "pochi"; viewPochi(v); }
     else if(route==="chat") viewChat(v);
     else if(route==="settings") viewSettings(v);
-    else if(route==="party") viewParty(v);
+    else if(route==="party"){ route = "pochi"; viewPochi(v); } // 跟其他小窩玩遊戲已移除，舊連結回主頁
     else if(route==="watch"){ const fb = $("famBan"); if(fb) fb.remove(); viewWatch(v); }
     else if(route==="xmas") viewXmas(v);
     else if(route==="album"){ if(NO_MEDIA){ route="pochi"; viewPochi(v); } else viewAlbum(v); }
@@ -7473,13 +7470,12 @@ const App = (function(){
     let seenT = 0; const touchSeen = () => { if(!B.touchSeen || Date.now() - seenT < 2.9e5 * LF()) return; seenT = Date.now(); B.touchSeen().catch(e=>{ seenT = /touch_seen|function|404/i.test(String(e&&e.message||e)) ? Date.now() + 36e5 : 0; }); };   // 資料庫還沒更新的話，1 小時後再試
     touchSeen(); setInterval(()=>{ if(document.visibilityState==="visible") touchSeen(); }, 1.2e5);
     document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") touchSeen(); });
-    B.connect(); lobbyStart();
+    B.connect(); // 跨窩配對大廳已移除，不再訂閱配對提醒
     if(justCreated) location.hash = isSolo() ? "home" : "settings"; else if(!location.hash || location.hash==="#") location.hash="home";
-    ptRefresh();
-    { const rc = new URLSearchParams(location.search).get("room");
-      if(rc){ try{ localStorage.setItem("mw_ptJoin", rc.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)); }catch(e){}
-        try{ const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u.pathname + u.search + "#party"); }catch(e){}
-        location.hash = "party"; } }
+    { const rc = new URLSearchParams(location.search).get("room"); // 跨窩房間碼連結已停用，清掉參數回主頁
+      if(rc){ try{ localStorage.removeItem("mw_ptJoin"); }catch(e){}
+        try{ const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u.pathname + u.search + "#home"); }catch(e){}
+        location.hash = "home"; } }
     profSyncNest().catch(() => {});   // 玩家檔案：服飾／徽章帶進來、目前狀態寫回去（不擋畫面）
     document.body.classList.remove("booting"); $("top").classList.remove("hidden"); $("nav").classList.remove("hidden"); // 資料載完了，這時才顯示上方框＋導覽
     render();
