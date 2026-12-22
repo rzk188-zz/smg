@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1412" />
+  <meta name="description" content="雲海仙途 · 修仙升級頁遊，打坐、突破、斬妖、煉丹，手機上也能玩。" />
+  <title>雲海仙途 · 修仙升級</title>
+  <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/ljr556/xiuxian-online@7c83471e9f8e8d4834c7ad2cb3e1fda6a5a3c854/assets/favicon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="realm-badge">
+        <span class="realm-name" id="realmName">煉氣</span>
+        <span class="realm-layer" id="realmLayer">一層</span>
+      </div>
+      <div class="wallet">
+        <div class="wallet-item" title="靈氣">
+          <img class="icon" id="iconQi" src="https://cdn.jsdelivr.net/gh/ljr556/xiuxian-online@7c83471e9f8e8d4834c7ad2cb3e1fda6a5a3c854/assets/icons/icon_qi.png" alt="" onerror="this.style.display='none'" />
+          <span class="num" id="qiValue">0</span>
+        </div>
+        <div class="wallet-item" title="靈石">
+          <img class="icon" id="iconStone" src="https://cdn.jsdelivr.net/gh/ljr556/xiuxian-online@7c83471e9f8e8d4834c7ad2cb3e1fda6a5a3c854/assets/icons/icon_stone.png" alt="" onerror="this.style.display='none'" />
+          <span class="num" id="stoneValue">0</span>
+        </div>
+        <button class="sound-toggle" id="soundToggle" title="音效開關">♪</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <img class="bg" id="bgImage" src="https://cdn.jsdelivr.net/gh/ljr556/xiuxian-online@7c83471e9f8e8d4834c7ad2cb3e1fda6a5a3c854/assets/bg_mountain.png" alt="" />
+      <div class="mist"></div>
+      <div class="bg-tint"></div>
+      <div class="qi-particles" id="particles"></div>
+      <div class="fx-layer" id="fxLayer"></div>
+      <div class="weather-layer" id="weatherLayer"></div>
+      <div class="weather-chip" id="weatherChip">晴空 · 晝</div>
+
+      <div class="hero-wrap" id="heroWrap">
+        <div class="hero-aura"></div>
+        <img class="hero" id="heroImage" src="https://cdn.jsdelivr.net/gh/ljr556/xiuxian-online@7c83471e9f8e8d4834c7ad2cb3e1fda6a5a3c854/assets/hero.png" alt="修士" />
+        <div class="slash" id="slashFx"></div>
+        <div class="hero-shadow"></div>
+      </div>
+
+      <div class="float-layer" id="floatLayer"></div>
+
+      <div class="progress-block">
+        <div class="progress-labels">
+          <span id="progressLabel">修為</span>
+          <span id="progressValue">0 / 0</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="progressFill"></div></div>
+        <div class="progress-labels sub">
+          <span id="qiRate">靈氣 0 / 秒</span>
+          <span id="stoneRate">靈石 0 / 秒</span>
+        </div>
+      </div>
+
+      <button class="breakthrough-btn hidden" id="breakthroughBtn">
+        <span class="bt-glow"></span>
+        <span class="bt-text">突破 · 渡雷劫</span>
+        <span class="bt-chance" id="btChance">成功率 60%</span>
+      </button>
+    </main>
+
+    <section class="combat" id="combatPanel">
+      <div class="dmg-layer" id="dmgLayer"></div>
+      <div class="beast-side">
+        <img class="beast" id="beastImage" src="https://cdn.jsdelivr.net/gh/ljr556/xiuxian-online@7c83471e9f8e8d4834c7ad2cb3e1fda6a5a3c854/assets/beast.png" alt="妖獸" />
+        <div class="beast-name" id="beastName">妖狼</div>
+        <div class="boss-tag hidden" id="bossTag">妖王降臨</div>
+      </div>
+      <div class="battle-side">
+        <div class="bar beast-bar"><div class="bar-fill beast-hp" id="beastHpFill"></div></div>
+        <div class="battle-meta">
+          <span id="beastHpText">0 / 0</span>
+          <span id="attackPower">劍意 0</span>
+        </div>
+        <div class="battle-actions">
+          <button class="btn primary" id="attackBtn">御劍攻擊</button>
+          <button class="btn ghost" id="autoBtn">自動：關</button>
+        </div>
+        <div class="battle-log" id="battleLog">斬妖可得靈石，靈石可換功法。</div>
+      </div>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="cultivate">修煉</button>
+      <button class="tab" data-tab="skills">功法</button>
+      <button class="tab" data-tab="gear">衣冠</button>
+      <button class="tab" data-tab="pills">丹藥</button>
+      <button class="tab" data-tab="quests">任務</button>
+      <button class="tab" data-tab="grotto">洞天</button>
+    </nav>
+
+    <section class="panel" id="panel-cultivate">
+      <button class="cultivate-btn" id="cultivateBtn">
+        <span class="cb-ring"></span>
+        <span class="cb-text">打 坐 吐 納</span>
+        <span class="cb-sub" id="cultivateGain">+1 靈氣</span>
+      </button>
+      <p class="hint">點選打坐吸納靈氣，靈氣化為修為。修為圓滿即可突破境界。</p>
+      <div class="section-title">靈根 <span class="section-sub">開局隨機 · 可洗髓更換</span></div>
+      <div class="root-card" id="rootCard"></div>
+      <div class="section-title">靈礦脈 <span class="section-sub">開採得靈石與靈礦</span></div>
+      <div class="card" id="mineCard"></div>
+      <div class="section-title">境界階梯</div>
+      <div class="ladder" id="realmLadder"></div>
+      <div class="section-title">近事</div>
+      <div class="mini-log" id="miniLog"></div>
+    </section>
+
+    <section class="panel hidden" id="panel-skills">
+      <div class="section-title">境界神通 <span class="section-sub" id="skillTreeCount"></span></div>
+      <div class="ach-list" id="skillTree"></div>
+      <div class="list" id="skillList"></div>
+    </section>
+
+    <section class="panel hidden" id="panel-pills">
+      <div class="list" id="pillList"></div>
+    </section>
+
+    <section class="panel hidden" id="panel-gear">
+      <div class="section-title">當前裝扮 <span class="section-sub" id="gearBonusText"></span></div>
+      <div class="outfit-current" id="outfitCurrent"></div>
+      <div class="section-title">衣櫃 <span class="section-sub" id="outfitCount"></span></div>
+      <div class="outfit-grid" id="outfitGrid"></div>
+      <div class="section-title">法寶</div>
+      <div class="list" id="equipList"></div>
+      <div class="section-title">靈寵</div>
+      <div class="list" id="petList"></div>
+      <p class="hint">點場景中的主角形象，也能開啟衣櫃快速換裝。</p>
+    </section>
+
+    <section class="panel hidden" id="panel-quests">
+      <div class="section-title">師徒主線 <span class="section-sub" id="mainQuestCount"></span></div>
+      <div class="card quest" id="mainQuestCard"></div>
+      <div class="section-title">歷練支線 <span class="section-sub">完成即重新整理</span></div>
+      <div class="list" id="sideList"></div>
+      <div class="section-title">今日日課</div>
+      <div class="daily-head">
+        <span id="dailyDate"></span>
+        <span id="dailyProgress"></span>
+      </div>
+      <div class="list" id="questList"></div>
+      <p class="hint">日課每日零時重置；師徒主線按章節推進；歷練支線完成一條立刻補一條。</p>
+    </section>
+
+    <section class="panel hidden" id="panel-grotto">
+      <div class="section-title">師妹 · 蘇青瑤 <span class="section-sub" id="sisterFavor"></span></div>
+      <div class="card sister" id="sisterCard"></div>
+      <div class="section-title">宗門</div>
+      <div class="sect-card" id="sectCard"></div>
+      <div class="section-title">天榜 · 道行排行</div>
+      <div class="rank-list" id="rankList"></div>
+      <p class="rank-note" id="rankNote"></p>
+      <div class="section-title">道號 <span class="section-sub" id="achCount"></span></div>
+      <div class="ach-list" id="achList"></div>
+      <div class="section-title">道途統計</div>
+      <div class="stats" id="statsBox"></div>
+      <div class="section-title">修行記事</div>
+      <div class="log" id="logBox"></div>
+      <div class="records-actions">
+        <button class="btn ghost" id="tutorialBtn">重看新手教程</button>
+        <button class="btn ghost" id="saveBtn">手動存檔</button>
+        <button class="btn danger" id="resetBtn">轉世重修</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span id="saveHint">自動存檔已開啟</span>
+    </footer>
+  </div>
+
+  <div class="toast-layer" id="toastLayer"></div>
+  <div class="ach-layer" id="achLayer"></div>
+  <div class="tut-dim hidden" id="tutDim"></div>
+  <div class="tut-tip hidden" id="tutTip">
+    <h4 id="tutTitle"></h4>
+    <p id="tutText"></p>
+    <div class="tut-foot">
+      <div class="dots" id="tutDots"></div>
+      <div class="tut-btns">
+        <button id="tutSkip">跳過</button>
+        <button id="tutPrev">上一步</button>
+        <button class="primary" id="tutNext">下一步</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal hidden" id="modal">
+    <div class="modal-card">
+      <h2 id="modalTitle">閉關歸來</h2>
+      <p id="modalBody"></p>
+      <div class="modal-choices hidden" id="modalChoices"></div>
+      <button class="btn primary" id="modalOk">繼續修行</button>
+    </div>
+  </div>
+  <div class="modal hidden" id="wardrobe">
+    <div class="modal-card wide">
+      <h2>衣冠 · 換裝</h2>
+      <div class="outfit-grid" id="wardrobeGrid"></div>
+      <button class="btn primary" id="wardrobeClose">收好</button>
+    </div>
+  </div>
+  <div class="thunder-layer" id="thunderLayer"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>
