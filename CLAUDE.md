@@ -13,6 +13,15 @@
 - 資料庫建立：`supabase/all.sql`（setup 與各 update 依序合併）。新版 Supabase 用 SQL 建表後不會自動給表權限，要另外 grant（usage on schema public、DML on all tables、usage/select on sequences、default privileges，皆 to anon, authenticated）。
 - `index.html` 的 CSP 網域要跟著 Supabase 專案走（img／media／connect 的 https＋wss）。
 
+
+## 原始碼保護（2026-12-22 起）
+
+- 本站目錄裡的 JS/CSS/HTML 是混淆壓縮後的公開版，**不要直接改**（改了下次建置會被蓋掉）。
+- 可讀原始碼在 `~/workspace/meow-nest-private-src/`（不在倉庫、不推送；含根目錄與 `games/*.js` 的 JS/CSS/HTML）。
+- 改版流程：改 private-src → `node tools/protect.mjs`（產生混淆版回本站目錄）→ `python3 tools/bump.py` → 推送改到的檔案。
+- `guard.js` 擋右鍵/F12/Ctrl+U 等（輸入框不擋）；新頁面要保護就加 `<script src="guard.js">`。
+- 子目錄遊戲本體（`games/kanpai/`、`games/stormcast/`、`games/loststorm/` 等）與 `supabase/` 不在保護範圍。
+
 ## 安全規則
 
 - **絕對不要**把 service_role／secret key、資料庫密碼、任何帳號密碼寫進檔案或 commit；publishable key 是公開值，可以放在 `config.js`。
