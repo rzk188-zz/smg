@@ -1072,9 +1072,10 @@ const App = (function(){
 
   // ---------- Discord 等級同步（綁定後身分組跟著親密等級走）----------
   let dcStatus = null, dcSyncT = 0, dcRetryN = 0, dcRetryTimer = 0, dcLastLv = null, dcLastTheme = null, dcLastFont = null, dcLastTtl = undefined;
-  // 整體風格/字體是個人設定（localStorage mw_theme/mw_font）：同步時一併傳給後端存，/小窩 卡片以打指令者自己的設定渲染
+  // 貓窩背景/字體是個人設定（localStorage mw_bg/mw_font）：同步時一併傳給後端存，/小窩 卡片以打指令者自己的設定渲染
   const DC_THEMES = ["cream","strawberry","mint","sky","lavender","honey","gameboy","night","mono"];
-  const dcTheme = () => { const t = store.get("mw_theme") || "cream"; return DC_THEMES.includes(t) ? t : "cream"; };
+  const BG_DC = { a:"cream",b:"strawberry",c:"night",d:"strawberry",e:"mint",f:"honey",g:"sky",h:"mint",i:"sky",j:"cream",k:"strawberry",l:"lavender",m:"cream",n:"honey",o:"sky",p:"honey",q:"lavender",r:"honey",s:"strawberry",t:"night",u:"cream",v:"cream",w:"night",x:"night" };
+  const dcTheme = () => BG_DC[store.get("mw_bg")] || "cream";
   const DC_FONTS = ["pixel","sys","huninn","jason","pop"];
   const dcFont = () => { const f = store.get("mw_font") || "pixel"; return DC_FONTS.includes(f) ? f : "pixel"; };
   async function dcCall(action, payload){ try{ return await B.discord(action, payload); }catch(e){ return { error: String(e && e.message || e) }; } }
@@ -3203,106 +3204,32 @@ const App = (function(){
     }
   }
 
-  // ---------- keyboard look ----------
-  const SITE_THEMES = [["cream","奶茶喵","#f6eee3","#fffaf2","#5a3b2e","#f08aa0","#e3cfba"],["strawberry","草莓牛奶","#ffeef2","#fff8fa","#6b2f3f","#ff7fa3","#f5c3cf"],
-    ["mint","薄荷汽水","#e4f5ee","#f6fffb","#2f5a4b","#4fb894","#bde2d2"],["sky","海鹽藍","#e7f0fb","#f8fbff","#34496a","#5e9de6","#c6d7ee"],
-    ["lavender","薰衣草","#f0eafa","#fbf8ff","#4e3a6e","#a77fe6","#dacdef"],["honey","蜂蜜吐司","#fff1cf","#fffaee","#6b4a1f","#f0973a","#eed29a"],
-    ["gameboy","經典掌機","#b9c78f","#cfdba6","#1f3a1f","#3f6b30","#879a5e"],["night","星空夜貓","#1b1f35","#272c48","#0b0d1a","#ff8fb1","#0b0d1a"],["mono","黑白漫畫","#efefef","#fafafa","#222222","#333333","#bdbdbd"]];
-  function applyTheme(){ const t = store.get("mw_theme") || "cream"; if(t==="cream") delete document.body.dataset.theme; else document.body.dataset.theme = t;
-    const d = SITE_THEMES.find(x=>x[0]===t); const m = document.querySelector('meta[name="theme-color"]'); if(m && d) m.setAttribute("content", d[2]); }
+  // ---------- 貓窩背景 A–X（全站＋聊天共用；原整體風格／聊天背景選項已移除） ----------
+  const SITE_BGS = [["a","奶油格紙","cream","#f6eee3"],["b","粉色肉球","strawberry","#ffeef2"],["c","星月夜空","night","#1b1f35"],["d","櫻花飄落","strawberry","#ffeef2"],
+    ["e","薄荷條紋","mint","#e4f5ee"],["f","蜂蜜蜂巢","honey","#fff1cf"],["g","天空雲朵","sky","#e7f0fb"],["h","草地小花","mint","#e4f5ee"],
+    ["i","海洋波浪","sky","#e7f0fb"],["j","彩虹拱門","cream","#f6eee3"],["k","野餐格紋","strawberry","#ffeef2"],["l","薰衣草波點","lavender","#f0eafa"],
+    ["m","奶茶棋盤","cream","#f6eee3"],["n","夕陽山丘","honey","#fff1cf"],["o","雪花冰藍","sky","#e7f0fb"],["p","秋楓落葉","honey","#fff1cf"],
+    ["q","薰衣草田","lavender","#f0eafa"],["r","檸檬切片","honey","#fff1cf"],["s","草莓奶油","strawberry","#ffeef2"],["t","宇宙星球","night","#241b45"],
+    ["u","木紋小屋","cream","#f6eee3"],["v","磚牆咖啡館","cream","#f6eee3"],["w","霓虹街機","night","#14142e"],["x","黑金星塵","night","#17130e"]];
+  function curBg(){
+    let b = store.get("mw_bg");
+    if(!SITE_BGS.some(x => x[0] === b)){
+      const th = { cream:"a", strawberry:"b", mint:"e", sky:"g", lavender:"l", honey:"f", gameboy:"h", night:"c", mono:"a" }[store.get("mw_theme")];
+      const wl = { paws:"b", night:"c", aqua:"i", sky:"g", sakura:"d", picnic:"k", meadow:"h", dots:"l", photo:"a" }[store.get("mw_wall")];
+      b = (th && th !== "a") ? th : (wl || th || "a");
+      store.set("mw_bg", b);
+    }
+    return b;
+  }
+  function applyBg(){
+    const b = curBg(), d = SITE_BGS.find(x => x[0] === b);
+    document.body.dataset.bg = b;
+    if(d[2] === "cream") delete document.body.dataset.theme; else document.body.dataset.theme = d[2];
+    delete document.body.dataset.wall;
+    const m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", d[3]);
+    try{ ["mw_theme","mw_wall","mw_wall_img","mw_wall_src","mw_wall_pos"].forEach(k => localStorage.removeItem(k)); }catch(e){}
+  }
   function applyFont(){ const f=store.get("mw_font"); if(f==="sys"||f==="huninn"||f==="jason"||f==="pop") document.body.dataset.font=f; else delete document.body.dataset.font; }
-  const WALLS = [["paws","貓掌"],["night","星空"],["aqua","魚缸"],["sky","雲朵"],["sakura","櫻花"],["picnic","野餐布"],["meadow","小花園"],["dots","點點"],["photo","我的照片"]];
-  function applyWall(){
-    const w = store.get("mw_wall") || "paws", img = store.get("mw_wall_img");
-    document.body.dataset.wall = (w==="photo" && !img) ? "paws" : w;
-    if(img) document.body.style.setProperty("--wall-img", `url("${img}")`);
-    const wp = wallPos(); document.body.style.setProperty("--wall-fog", wp && wp.fog != null ? (Math.max(0, Math.min(70, +wp.fog)) / 100) : .35);
-  }
-  const WALL_CSS = {};   // 每種聊天背景的預覽只算一次（每次算都要量畫面，很慢）
-  function wallCss(id){
-    const wk = id + "|" + (document.body.dataset.theme || "") + "|" + (id === "photo" ? (store.get("mw_wall_img") || "").length + (store.get("mw_wall_pos") || "") : "");
-    if(WALL_CSS[wk]) return WALL_CSS[wk];
-    return WALL_CSS[wk] = wallCss0(id);
-  }
-  function wallCss0(id){
-    const prev = document.body.dataset.wall;
-    const probe = document.createElement("div"); probe.className="chat"; probe.style.cssText="position:absolute;left:-9999px;width:60px;height:80px"; probe.innerHTML='<div class="list" style="height:80px"></div>';
-    document.body.appendChild(probe); document.body.dataset.wall = (id==="photo" && !store.get("mw_wall_img")) ? "paws" : id;
-    const cs = getComputedStyle(probe.firstChild); const css = `background:${cs.backgroundImage==="none"?"":cs.backgroundImage} ${cs.backgroundColor};background-size:${cs.backgroundSize};background-position:${cs.backgroundPosition};background-repeat:${cs.backgroundRepeat}`;
-    document.body.dataset.wall = prev; probe.remove(); return css;
-  }
-  // 聊天背景用自己的照片：選好照片後可以拖曳移動、兩指／滑桿放大縮小、調整白霧，存成剛好聊天畫面大小的圖
-  // mw_wall_src＝原圖（縮到 1400px，給之後重新調整用）、mw_wall_img＝裁好的圖、mw_wall_pos＝{x,y,s,fog}
-  function pickWallPhoto(){
-    return new Promise(res=>{
-      const inp=document.createElement("input"); inp.type="file"; inp.accept="image/*";
-      inp.onchange = ()=>{ const f=inp.files&&inp.files[0]; if(!f) return res(false);
-        const url=URL.createObjectURL(f); const im=new Image();
-        im.onload=()=>{ const max=1400, sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)); const c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*sc); c.height=Math.round(im.naturalHeight*sc);
-          c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
-          let q=.8, data=c.toDataURL("image/jpeg",q); while(data.length>900000 && q>.35){ q-=.12; data=c.toDataURL("image/jpeg",q); }
-          wallEditor(data, null).then(res); };
-        im.onerror=()=>{ URL.revokeObjectURL(url); toast("這張照片讀不出來，換一張試試"); res(false); }; im.src=url; };
-      inp.click();
-    });
-  }
-  function wallPos(){ try{ return JSON.parse(store.get("mw_wall_pos")||"null"); }catch(e){ return null; } }
-  function wallEditor(src, pos){
-    return new Promise(done=>{
-      const p0 = Object.assign({ x:0, y:0, s:1, fog:35 }, pos || {});
-      const ar = Math.max(.45, Math.min(1.2, innerWidth / Math.max(300, innerHeight - 250)));   // 聊天畫面大約的寬高比
-      const o = modal(`<h3 class="wpH">${icon("camera")} 調整聊天背景</h3>
-        <div class="wpFrame" id="wpF"><img id="wpI" alt="" draggable="false"><div class="wpFog" id="wpFog"></div>
-          <div class="wpBub l"><span>${sprite(me.cat||"orange","happy")}</span><i>今天也好想你～</i></div><div class="wpBub r"><i>我也是 ♡</i></div>
-          <div class="wpHint" id="wpHint">拖曳移動・兩指放大縮小</div></div>
-        <label class="wpRow"><span>大小</span><input type="range" id="wpS" min="100" max="400" step="1" value="${Math.round(p0.s*100)}"></label>
-        <label class="wpRow"><span>白霧</span><input type="range" id="wpG" min="0" max="70" step="1" value="${p0.fog}"></label>
-        <div class="wpBtns"><button class="btn sub" id="wpC">置中</button><button class="btn sub" id="wpNew">換一張</button></div>
-        <div class="row" style="gap:8px;margin-top:8px"><button class="btn sub" id="wpX" style="flex:1">取消</button><button class="btn" id="wpOk" style="flex:1">完成</button></div>`, "wpModal");
-      const F = o.querySelector("#wpF"), I = o.querySelector("#wpI"), S = o.querySelector("#wpS"), G = o.querySelector("#wpG"), fogEl = o.querySelector("#wpFog");
-      let st = { x:p0.x, y:p0.y, s:p0.s, fog:p0.fog }, iw = 1, ih = 1, fw = 1, fh = 1, fin = false;
-      { const bw = F.parentElement.clientWidth || 320, h = Math.min(innerHeight * .52, bw / ar); F.style.height = Math.round(h) + "px"; F.style.width = Math.round(h * ar) + "px"; }
-      const finish = v => { if(fin) return; fin = true; o.remove(); done(v); };
-      const dims = () => { const r = F.getBoundingClientRect(); fw = r.width; fh = r.height; const base = Math.max(fw/iw, fh/ih), dw = iw*base*st.s, dh = ih*base*st.s; return { dw, dh }; };
-      const draw = () => { const { dw, dh } = dims();
-        const mx = Math.max(0, (dw - fw) / 2) / fw, my = Math.max(0, (dh - fh) / 2) / fh;   // 圖一定蓋滿框框
-        st.x = Math.max(-mx, Math.min(mx, st.x)); st.y = Math.max(-my, Math.min(my, st.y));
-        I.style.width = dw + "px"; I.style.height = dh + "px"; I.style.left = (fw/2 - dw/2 + st.x*fw) + "px"; I.style.top = (fh/2 - dh/2 + st.y*fh) + "px";
-        fogEl.style.background = `rgba(255,255,255,${st.fog/100})`; };
-      I.onload = () => { iw = I.naturalWidth || 1; ih = I.naturalHeight || 1; draw(); };
-      I.src = src;
-      const pts = new Map(); let g0 = null;
-      const hint = () => { const h = o.querySelector("#wpHint"); if(h) h.remove(); };
-      F.addEventListener("pointerdown", e => { e.preventDefault(); F.setPointerCapture && F.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); g0 = null; hint(); });
-      F.addEventListener("pointermove", e => { if(!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
-        if(pts.size === 1){ st.x += (e.clientX - prev.x) / fw; st.y += (e.clientY - prev.y) / fh; draw(); }
-        else if(pts.size >= 2){ const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-          if(!g0) g0 = { d, s: st.s }; else { st.s = Math.max(1, Math.min(4, g0.s * d / Math.max(10, g0.d))); S.value = Math.round(st.s*100); draw(); } } });
-      const up = e => { pts.delete(e.pointerId); g0 = null; };
-      F.addEventListener("pointerup", up); F.addEventListener("pointercancel", up);
-      F.addEventListener("wheel", e => { e.preventDefault(); st.s = Math.max(1, Math.min(4, st.s * (e.deltaY < 0 ? 1.08 : 1/1.08))); S.value = Math.round(st.s*100); draw(); hint(); }, { passive:false });
-      S.addEventListener("input", () => { st.s = +S.value / 100; draw(); });
-      G.addEventListener("input", () => { st.fog = +G.value; draw(); });
-      o.querySelector("#wpC").addEventListener("click", () => { SFX.tap(); st.x = 0; st.y = 0; draw(); });
-      o.querySelector("#wpNew").addEventListener("click", () => { SFX.tap(); finish(false); pickWallPhoto().then(ok => { if(ok) render(); }); });
-      o.querySelector("#wpX").addEventListener("click", () => { SFX.tap(); finish(false); });
-      o.addEventListener("click", e => { if(e.target === o) finish(false); });
-      o.querySelector("#wpOk").addEventListener("click", () => {
-        const { dw, dh } = dims(), CW = 720, CH = Math.round(CW * fh / fw), k = CW / fw;
-        const c = document.createElement("canvas"); c.width = CW; c.height = CH; const x = c.getContext("2d");
-        x.fillStyle = "#fff8f2"; x.fillRect(0, 0, CW, CH);
-        x.drawImage(I, (fw/2 - dw/2 + st.x*fw) * k, (fh/2 - dh/2 + st.y*fh) * k, dw * k, dh * k);
-        let q = .82, data = c.toDataURL("image/jpeg", q); while(data.length > 700000 && q > .35){ q -= .12; data = c.toDataURL("image/jpeg", q); }
-        try{ localStorage.removeItem("mw_wall_img"); }catch(e){}
-        store.set("mw_wall_img", data);
-        if(store.get("mw_wall_img") !== data){ toast("手機空間不夠，存不下這張照片 🥺"); return; }
-        store.set("mw_wall_src", src); if(store.get("mw_wall_src") !== src){ try{ localStorage.removeItem("mw_wall_src"); }catch(e){} }   // 原圖存不下就算了，只是之後不能重新調整
-        store.set("mw_wall_pos", JSON.stringify(st)); store.set("mw_wall", "photo");
-        applyWall(); finish(true);
-      });
-    });
-  }
-
 
   // ================= 吵架救援：心情、休戰旗、和好信箱、和好儀式 =================
   const MOODS = [["happy","開心","😊","happy"],["love","超愛你","🥰","love"],["ok","普通","🙂","normal"],["tired","好累","😴","sleep"],["sad","難過","😢","cry"],["angry","生氣","😠","angry"],["hug","需要抱抱","🫂","hug"]];
@@ -3646,11 +3573,10 @@ const App = (function(){
   }
   // ---- 連結裝置：手機＋電腦一起用同一個帳號（需求 docs/link_device.md，後端 link_*）----
   // 舊裝置：設定 → 換手機 →「連結另一台裝置」產生 6 位數；新裝置輸入 → 舊裝置按允許 → 新裝置拿到同一個帳號的登入憑證
-  const LINK_KEYS = ["mw_theme","mw_font","mw_wall","mw_sfx","mw_chStyle","mw_tapfx","mw_snow","mw_lobOff","mw_pins","mw_pick_mode",
+  const LINK_KEYS = ["mw_bg","mw_font","mw_sfx","mw_chStyle","mw_tapfx","mw_snow","mw_lobOff","mw_pins","mw_pick_mode",
     "mw_newsSeen","mw_offSeen","mw_pcSeen","mw_gSeen","mw_instHide"];
   function linkPrefs(){ const o = {}; let n = 0;
     LINK_KEYS.forEach(k => { const v = store.get(k); if(v == null || v.length > 6000 || n + v.length > 14000) return; o[k] = v; n += v.length; });
-    if(o.mw_wall === "photo") o.mw_wall = "paws";   // 照片背景太大不帶過去
     return o; }
   function linkApplyPrefs(p){ if(!p || typeof p !== "object") return; Object.keys(p).forEach(k => { if(LINK_KEYS.includes(k) && typeof p[k] === "string") store.set(k, p[k]); }); }
   function devName(){
@@ -6718,10 +6644,8 @@ const App = (function(){
       <h3 class="wcH" id="dcH" ${roomWing==="devil"?"":"hidden"}>Lv40 惡魔翅膀</h3><div class="wcPick g3" id="dcPick" ${roomWing==="devil"?"":"hidden"}>${Object.keys(D40C).map(k=>`<button data-dc="${k}" class="${roomDc===k?"on":""}"><span class="wcPrev dcPrev">${new40Html("", "傳說喵情侶", true, "devil", { dc:k })}</span><b>${D40C[k].n}</b></button>`).join("")}</div>
       <h3 class="wcH" id="wcH" ${roomWing==="devil"?"hidden":""}>Lv40 天使翅膀</h3><div class="wcPick g3" id="wcPick" ${roomWing==="devil"?"hidden":""}>${Object.keys(S40C).map(k=>`<button data-wc="${k}" class="${roomWc===k?"on":""}"><span class="wcPrev">${new40Html("", "傳說喵情侶", true, "angel", k)}</span><b>${S40C[k].n}</b></button>`).join("")}</div>
       <button class="btn sub" id="wBook" style="margin-top:8px">${icon("star")} 看所有稱號</button></div>
-      <div class="box set"><h2>整體風格</h2><div class="sthemes" id="sthm">${SITE_THEMES.map(([id,n,bg,pa,ln,ac,sh])=>`<button data-st="${id}" class="${(store.get("mw_theme")||"cream")===id?"on":""}"><span class="stPrev" style="background-color:${bg};background-image:linear-gradient(${ln}14 1px,transparent 1px),linear-gradient(90deg,${ln}14 1px,transparent 1px)"><b style="background:${pa};border-color:${ln};box-shadow:2px 2px 0 ${sh}"></b><i style="background:${ac};border-color:${ln}"></i><s>${icon("heart",{K:ac,W:pa,O:ln})}</s></span>${n}</button>`).join("")}</div></div>
+      <div class="box set"><h2>貓窩背景</h2><div class="siteBgs" id="sbgs">${SITE_BGS.map(([id,n])=>`<button data-bg="${id}" class="${curBg()===id?"on":""}"><span class="bgPrev" data-bg="${id}"></span>${id.toUpperCase()} ${n}</button>`).join("")}</div><div class="k">主頁、聊天、設定一起換，只存在這支手機。</div></div>
       <div class="box set"><h2>字體</h2><div class="fontPick" id="fPick"><button data-f="pixel" class="${["sys","huninn","jason","pop"].includes(store.get("mw_font"))?"":"on"}" style="font-family:Cubic11">像素字 貓窩</button><button data-f="sys" class="${store.get("mw_font")==="sys"?"on":""}" style="font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif">一般字 貓窩</button><button data-f="huninn" class="${store.get("mw_font")==="huninn"?"on":""}" style="font-family:HuninnPreview">粉圓體 貓窩</button><button data-f="jason" class="${store.get("mw_font")==="jason"?"on":""}" style="font-family:JasonPreview">清松手寫體 貓窩</button><button data-f="pop" class="${store.get("mw_font")==="pop"?"on":""}" style="font-family:PopPreview">大波浪圓體 貓窩</button></div></div>
-      <div class="box set"><h2>聊天背景</h2><div class="walls" id="wls">${WALLS.map(([id,n])=>`<button data-w="${id}" class="${(store.get("mw_wall")||"paws")===id?"on":""}"><span class="wv" data-wall="${id}"><span class="chat"><span class="list"></span></span></span>${n}</button>`).join("")}</div><button class="btn sub wpAdj ${store.get("mw_wall")==="photo" && store.get("mw_wall_src") ? "" : "hidden"}" id="wpAdj">${icon("camera")} 調整照片的位置和大小</button>
-        <div class="k">「我的照片」可以選一張你們的合照當背景（只存在這支手機）。</div></div>
       <div class="box set"><h2>通知</h2><div class="k">${ps==="on"?(isSolo()?"✅ 已開啟：記事提醒時間到了手機會跳通知":"✅ 已開啟：ta 傳訊息時你的手機會跳通知"):ps==="denied"?"❌ 通知被封鎖了，請到手機的瀏覽器設定裡允許通知":ps==="ios-home"?"📱 iPhone 要先把這個網頁「加入主畫面」，從主畫面圖示打開後才能開通知":ps==="unsupported"?"這個瀏覽器不支援通知，請用 Chrome（Android）或 Safari 加入主畫面（iPhone）":"還沒開啟"}</div>
         ${ps!=="on"&&ps!=="unsupported"&&ps!=="ios-home"?`<button class="btn mint" id="bPush2">開啟通知</button>`:""}${ps==="on"?`<button class="btn mint" id="bSelfTest" style="margin-bottom:8px">🔔 傳一則測試通知給自己</button>${isSolo()?"":`<button class="btn sub" id="bTest">傳一則測試訊息給 ta</button>`}`:""}${store.get("mw_diag")==="1"?'<div class="k" id="pdg" style="margin:8px 0 0;cursor:pointer"></div>':""}<button class="btn sub" id="bPushHelp" style="margin-top:8px">🤔 收不到通知？看這裡</button>${ps==="on"?`<button class="btn sub" id="bPushOff" style="margin-top:8px">🔕 關掉通知</button>`:""}</div>
       <div class="box set" id="locSetBox"><h2>定位分享</h2><div class="k">開啟後，${pw()}看得到你在哪、離多遠；兩個人都開啟才看得到彼此。開著小窩才會即時更新，關掉小窩就停在最後位置。隨時可以關掉。</div><button class="btn mint" id="bLocTog">📍 開啟定位分享</button><button class="btn sub" id="bLocHelp" style="margin-top:8px">🤔 定位開不起來？看這裡</button></div>
@@ -6816,17 +6740,6 @@ const App = (function(){
         bl.disabled = false; locPaint(); }); locPaint(); locLoad(); }
     { const bb = $("bBgmTog"); if(bb) bb.addEventListener("click", ()=>{ BGM.toggle(); });
       const bv = $("bBgmVol"); if(bv) bv.addEventListener("input", e=>{ BGM.setVol(e.target.value); }); BGM.paint(); }
-    // wallpaper previews reuse the real CSS by scoping data-wall on each swatch
-    $("wls").querySelectorAll(".wv").forEach(v=>{ const id=v.dataset.wall; v.querySelector(".list").style.cssText = wallCss(id); });
-    { const adj=$("wpAdj"); if(adj) adj.addEventListener("click", async ()=>{ SFX.tap(); const ok = await wallEditor(store.get("mw_wall_src"), wallPos()); if(ok){ $("wls").querySelectorAll(".wv").forEach(v=>{ v.querySelector(".list").style.cssText = wallCss(v.dataset.wall); }); toast(`${sprite(me.cat||"orange","love")} 聊天背景調整好了！`); } }); }
-    $("wls").querySelectorAll("button").forEach(b=>b.addEventListener("click", async ()=>{
-      const id=b.dataset.w;
-      if(id==="photo"){ const ok = await pickWallPhoto(); if(!ok) return; } else { store.set("mw_wall", id); applyWall(); }
-      const adj=$("wpAdj"); if(adj) adj.classList.toggle("hidden", !(id==="photo" && store.get("mw_wall_src")));
-      $("wls").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); SFX.select();
-      $("wls").querySelectorAll(".wv").forEach(v=>{ v.querySelector(".list").style.cssText = wallCss(v.dataset.wall); });
-      toast(`${sprite(me.cat||"orange","love")} 聊天背景換好了！`);
-    }));
     $("bSnd").addEventListener("click", e=>{ SFX.toggle(); e.target.textContent = SFX.on?"♪ 音效 開":"♪ 音效 關"; });
     $("bTapFx").addEventListener("click", e=>{ const on = store.get("mw_tapfx")==="0"; store.set("mw_tapfx", on ? "1" : "0"); e.target.textContent = on ? "點螢幕特效 開" : "點螢幕特效 關"; toast(on ? "點螢幕會冒出小貓掌" : "點螢幕不會再冒出小貓掌了"); });
     $("bLob").addEventListener("click", e=>{ const off = !lobOff(); try{ localStorage.setItem("mw_lobOff", off ? "1" : "0"); }catch(_){} e.target.textContent = off ? "配對提醒 關" : "配對提醒 開"; toast(off ? "不會再跳出「有喵友在等配對」" : "有喵友在等配對時會提醒你"); lobbyPaint(); });
@@ -6879,7 +6792,7 @@ const App = (function(){
       try{ await update("room", st=>Object.assign(st||{}, { wc:c })); }catch(e){} toast(`天使版翅膀換成「${S40C[c].n}」了`); }));
     v.querySelectorAll("[data-tog]").forEach(b=>b.addEventListener("click", ()=>{ const k = b.dataset.tog, on = store.get(k)==="0"; store.set(k, on?"1":"0"); b.classList.toggle("on", on); SFX.select(); }));
     $("fPick").querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_font", b.dataset.f); applyFont(); SFX.select(); dcSyncSoon(true); $("fPick").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
-    $("sthm").querySelectorAll("[data-st]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_theme", b.dataset.st); applyTheme(); SFX.select(); dcSyncSoon(true); $("sthm").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }));
+    $("sbgs").querySelectorAll("[data-bg]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_bg", b.dataset.bg); applyBg(); SFX.select(); dcSyncSoon(true); $("sbgs").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); toast(`${sprite(me.cat||"orange","love")} 背景換好了！`); }));
   }
   const setOpen = new Set(); // 舊折疊設定遺留（生日區塊已移除，保留避免引用出錯）
   // 設定 B 版：頂部四分頁（貓咪／外觀／小窩／帳號）。區塊與按鈕綁定不重做，
@@ -6888,8 +6801,8 @@ const App = (function(){
     const titleOf = box => { const h = box.querySelector("h2"); return h ? h.textContent.trim() : ""; };
     const boxes = () => [...v.querySelectorAll(".box.set")];
     const byTitle = t => boxes().find(b => titleOf(b) === t);
-    // 單人模式：沒有模式切換、邀請碼、聊天背景、定位分享；其他模式不能切成單人
-    if(isSolo()) boxes().forEach(box => { if(["小窩模式","邀請碼","聊天背景","定位分享"].includes(titleOf(box))) box.remove(); });
+    // 單人模式：沒有模式切換、邀請碼、定位分享；其他模式不能切成單人
+    if(isSolo()) boxes().forEach(box => { if(["小窩模式","邀請碼","定位分享"].includes(titleOf(box))) box.remove(); });
     if(!isSolo()) v.querySelectorAll('#mSet [data-m="solo"]').forEach(x => x.remove());
 
     const TABS = [["cat","貓咪"],["look","外觀"],["nest","小窩"],["account","帳號"]];
@@ -6911,8 +6824,8 @@ const App = (function(){
     // 貓咪頁：我的貓／服飾／徽章／稱號翅膀
     move("我的貓","cat"); move("貓咪服飾","cat"); move("我的徽章","cat"); move("稱號翅膀","cat");
 
-    // 外觀頁：整體風格／字體／聊天背景／聲音與特效（背景音樂＋音效／特效／下雪）
-    move("整體風格","look"); move("字體","look"); move("聊天背景","look");
+    // 外觀頁：貓窩背景／字體／聲音與特效（背景音樂＋音效／特效／下雪）
+    move("貓窩背景","look"); move("字體","look");
     const sndBox = move("背景音樂","look"); rename(sndBox, "聲音與特效");
 
     // 小窩頁：小窩模式／單人多人／通知與定位／邀請碼／小窩成員
@@ -7588,7 +7501,7 @@ const App = (function(){
   // ---------- start ----------
   async function start(){
     dcCapturePending();   // Discord 授權回來先存 code，進小窩後再綁
-    setupHaptic(); try{ Object.keys(localStorage).filter(k=>/^mw_(kb|sysKb|imeLearn|anim|caret)/.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){} applyTheme(); applyFont(); applyWall(); xmasApply();
+    setupHaptic(); try{ Object.keys(localStorage).filter(k=>/^mw_(kb|sysKb|imeLearn|anim|caret)/.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){} applyBg(); applyFont(); xmasApply();
     noticeLoad(); setInterval(noticeLoad, 120000); document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") noticeLoad(); });
     document.addEventListener("pointerdown", e=>{ if(e.button>0) return;
       if(e.target.closest && e.target.closest("[data-notap]")) return;   // 遊戲自己要安靜（例如脆皮捏捏：要聽捏的聲音）
