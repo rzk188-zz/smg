@@ -7541,7 +7541,7 @@ function lockLand(){try{if(TOUCH&&screen.orientation&&screen.orientation.lock)sc
 lockLand();addEventListener('pointerup',lockLand,{once:true});
 /* 2026-12-18 使用者要求改回「點一下就全螢幕」（接受 Chrome 的退出提示）：Android 觸控預設開，設定裡可關。自己關掉過（'0'）或在舊詢問卡選過「不用」的玩家維持關閉 */
 function FSPREF(){try{const v=localStorage.getItem('izakaya-fs');return v!==null?v==='1':localStorage.getItem('izakaya-fsask')!=='1'}catch(e){return true}}
-function startGo(){goFS();startDay();if(chOn())DAYLEN=159*24/8.5;playReset();refitBurst();let seen=false;try{seen=localStorage.getItem('izakaya-iostip')==='1'}catch(e){}if(IOS&&!STANDALONE&&!seen)setTimeout(()=>{if(R&&!TUT)iosTip()},400)}
+function startGo(){goFS();startDay();if(chOn())DAYLEN=159*24/8.5;playReset();refitBurst();let seen=false;try{seen=localStorage.getItem('izakaya-iostip')==='1'}catch(e){}/* iOS 不跳全螢幕提示（2026-12-22），玩家自己轉橫向 */}
 function goFS(){if(!TOUCH||IOS||!FSPREF()||document.fullscreenElement||document.webkitFullscreenElement)return;
   /* manifest display:"fullscreen" only stops Chrome drawing its own address bar — it does NOT hide the Android status bar or nav bar by itself (confirmed on device: both stayed visible on launch from an installed icon). Only the real Fullscreen API actually hides them, so always call it on first touch instead of skipping when display-mode already reports fullscreen. */
   const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)return;try{const p=f.call(e,{navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(x){}}).catch(()=>{})}catch(x){}}
