@@ -1337,11 +1337,13 @@
               // v1418：整棵 traverse 數部位每輪 75 隻太貴（實測桌面 1.26ms/
               // 輪、手機數倍，400ms 一頓）。改 root 子物件數簽章：換模型
               // 子物件數幾乎必變，變了才整棵重數；簽章沒變就信任快取。
-              if(!stale){ var sig=o.children.length;
+              if(!stale){ var sig=o.children.map(function(c){return c.uuid;}).join(',');
                 if(o.userData.__lsChildSig===undefined)o.userData.__lsChildSig=sig;
                 else if(sig!==o.userData.__lsChildSig){ o.userData.__lsChildSig=sig;
                   var cnt=0; o.traverse(function(x){ if(x.isSkinnedMesh)cnt++; });
-                  if(cnt!==cached.length)stale=true; } }
+                  if(cnt!==cached.length)stale=true;
+                  else for(var ci=0;ci<cached.length;ci++){ var an=cached[ci];
+                    while(an&&an!==o)an=an.parent; if(an!==o){stale=true;break;} } } }
               if(stale){ o.userData.__lsRigRoot=undefined; o.userData.__lsKeepParts=undefined;
                 o.userData.__lsPartLod=undefined; continue; }
             }
@@ -1361,12 +1363,12 @@
             // v1338 遠怪簡化：16m 外留前 3 部位、22m 外留前 2 部位
             // （2m hysteresis 防邊界閃爍）。每輪都檢查：遊戲中途打開的
             // 部位遠處照樣藏；只還原我們藏過的。
-            var keep=o.userData.__lsKeepParts;
-            if(keep===undefined)keep=99;
-            var wantKeep=d2>484?2:(d2>256?3:99);
-            // v1417：16m 內立即全還原（原本 hysteresis 拖到 14m 才還原，
-            // 怪衝到面前仍缺部位）；只保留 22m->20m 的 2->3 防閃爍。
-            if(wantKeep===3&&keep===2&&d2>400)wantKeep=keep;
+            // v1420 怪物只剩頭徹底修：遠怪部位簡化整個關閉。v1417/v1419
+            // 後實機仍有只剩頭，部位藏/還原這條路不可靠（rig 池重用、
+            // clone 帶 visible=false、快取失效任一環節漏掉就缺部位）。
+            // 效能改靠原作者 lean-shape 普通怪三角面 1/4 補回，所有怪
+            // 整隻顯示、不再藏任何身體部位。
+            var wantKeep=99;
             o.userData.__lsKeepParts=wantKeep;
             for(var c2=0;c2<skins2.length;c2++){
               var sm=skins2[c2];
@@ -1374,16 +1376,16 @@
                 // 特殊部位不佔保留名額、每輪直接依規則顯示（陰影關時
                 // shadowCaster 不可被全還原打開，眼睛 11m 外藏）
                 sm.userData.__lsLodHidden=0;
-                sm.visible=sm.name==='shadowCaster'?(shadowOn&&wantLod<1):(wantLod<1); // v1418：陰影投射只留 11m 內，11-14m 怪影看不出、省 shadow draw call
+                sm.visible=sm.name==='shadowCaster'?(shadowOn&&wantLod<1):true; // v1420：眼睛/眉毛全程顯示；shadowCaster 仍只留 11m 內
               }else if((sm.userData.__lsRank||0)>=wantKeep){
                 if(sm.visible){ sm.visible=false; sm.userData.__lsLodHidden=1; }
                 else sm.userData.__lsLodHidden=1;
               }else if(sm.userData.__lsLodHidden){
                 // 只還原我們藏的（含複製模型帶來的 __lsLodHidden 標記）；
                 // 遊戲自己藏的裝備部位不打開
-                if(d2<=256){ sm.visible=true; sm.userData.__lsLodHidden=0;
-                  sm.traverse(function(x){ x.matrixWorldNeedsUpdate=true; });
-                  if(sm.skeleton)sm.skeleton.__lsUpdFrame=-1; }
+                sm.visible=true; sm.userData.__lsLodHidden=0;
+                sm.traverse(function(x){ x.matrixWorldNeedsUpdate=true; });
+                if(sm.skeleton)sm.skeleton.__lsUpdFrame=-1;
               }
               sm.userData.__lsSkelDiv=skelDiv;
               // v1377 退剔除：v1375 遠怪部位開視錐剔除後使用者回報看不到
@@ -1399,7 +1401,7 @@
               o.userData.__lsPartLod=wantLod;
               o.userData.__lsShadowOn=shadowOn;
               var eyes=o.userData.__lsEyes||[],casters=o.userData.__lsCasters||[];
-              for(var a=0;a<eyes.length;a++)if(!eyes[a].userData.__lsLodHidden)eyes[a].visible=wantLod<1;
+              for(var a=0;a<eyes.length;a++)eyes[a].visible=true;
               for(var b=0;b<casters.length;b++)casters[b].visible=shadowOn&&wantLod<1;
             }
           }
@@ -2029,7 +2031,7 @@ try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1419').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1420').then(r=>r.text())));
 let __lsBundle=parts.join('');
 // v1324：1014 段 patch 已離線預套進 play-p*.txt（原始鏈見 patch-chain-source.txt）。
 // 手機只剩 origin 佔位符替換，避免 iPhone Safari 逐段複製 7MB 字串爆記憶體跳 Reload。
