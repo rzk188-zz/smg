@@ -7637,7 +7637,9 @@ function stableVisH(){
   if(RAWFIT)return Math.max(200,window.innerHeight);
   /* iPhone 加到主畫面（全螢幕）橫向時，實際可用高度就是螢幕短邊，不必靠量測；量測偶爾讀到偏矮的值，
      會讓舞台的虛擬寬度被放大到 1800、整個遊戲縮成約四分之一。這裡直接用螢幕短邊。 */
-  if(IOS&&STANDALONE&&innerWidth>innerHeight)return Math.max(Math.min(screen.width,screen.height),window.innerHeight);
+  /* 但嵌在貓窩 iframe 裡時不行：外層平板 zoom 後 iframe 實際可見高度比螢幕短邊小（例如 607 vs 820），
+     用螢幕短邊算舞台會放大到超出可見範圍、底部按鈕被切掉。iframe 內一律用實際可見高度 visH()。 */
+  if(IOS&&STANDALONE&&innerWidth>innerHeight){let framed=false;try{framed=window.top!==window}catch(e){framed=true}return framed?visH():Math.max(Math.min(screen.width,screen.height),window.innerHeight)}
   if(IOS){if(/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''))return IOSDB.h||visH();return iosApply().h}
   const o=innerWidth>innerHeight?'l':'p',v=visH();
   if(STAB.o!==o||!STAB.h){STAB={o,h:v,m:v};return v}
@@ -7701,7 +7703,10 @@ function fit(){
   /* screen.width/height 是「裝置」的 CSS 尺寸，不會跟著頁面縮放走。iPhone Safari 的頁面縮放（aA 選單）或「要求桌面版網站」會讓版面視窗變成螢幕的兩倍大，
      只用 screen 當上限，遊戲就只剩一半寬、一半高（約四分之一）。上限取 screen 與實際版面視窗較大者。 */
   const cw=(pinLand()&&!RAWFIT)?Math.max(screen.width,screen.height,window.innerWidth):window.innerWidth,ch=(pinLand()&&!RAWFIT)?Math.max(Math.min(screen.width,screen.height),window.innerHeight):window.innerHeight;
-  const s=Math.min(Math.min(w,Math.max(200,cw))/W,Math.min(maxH,Math.max(200,ch))/H);box.style.width=(W*s)+'px';box.style.height=(H*s)+'px';
+  /* 硬上限 contain：不管量測怎麼錯，舞台高度不超過實際可見高度扣掉 HUD，主畫面 fixed 層也只到可見高度，底部按鈕永遠在畫面內 */
+  const capH=Math.max(200,visH()-(ovl?safeBottom():$('hud').offsetHeight+(window.innerHeight<560?18:16)+(TOUCH?safeBottom():0)));
+  const hl=$('homeLayer');if(hl){hl.style.height=visH()+'px';hl.style.bottom='auto'}
+  const s=Math.min(Math.min(w,Math.max(200,cw),Math.max(200,window.innerWidth-12))/W,Math.min(maxH,capH,Math.max(200,ch))/H);box.style.width=(W*s)+'px';box.style.height=(H*s)+'px';
   /* 左側錨定：用「釘住的寬度」排版，而不是目前寬度置中。手機橫向時，右側系統導覽列滑出會讓可見寬度變窄，置中的畫面就會整個左右移動。 */
   if(TOUCH){box.style.alignSelf='flex-start';box.style.marginLeft=Math.max(0,(Math.min(w,Math.max(200,cw))-W*s)/2)+'px'}else{box.style.alignSelf='';box.style.marginLeft=''}
   $('game').style.transform=`scale(${s})`;
