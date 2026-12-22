@@ -8045,23 +8045,9 @@ const App = (function(){
     });
     window.addEventListener("pagehide", ()=>{ try{ B.track({ name: me.name, cat: me.cat, away: Date.now() }); }catch(e){} });
     if("serviceWorker" in navigator && !window.__mock){
-      // 自動更新：新版 SW 接管（controllerchange）就自己重整一次套用，不用再叫人手動重新整理。
-      // 第一次安裝（原本沒有 controller）不重整，避免新玩家一進來就閃一次；打字打到一半／通話中先等，5 秒後再試，不打斷。
-      const hadController = !!navigator.serviceWorker.controller;
-      let swReloading = false, swReg = null, swCheckAt = 0;
-      const swReload = () => {
-        if(swReloading || !hadController) return;
-        const ae = document.activeElement;
-        const typing = ae && ((ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.value || ae.isContentEditable && ae.textContent);
-        if(typing || CALL){ setTimeout(swReload, 5000); return; }
-        swReloading = true; location.reload();
-      };
-      navigator.serviceWorker.addEventListener("controllerchange", swReload);
-      const swCheck = () => { const now = Date.now(); if(!swReg || now - swCheckAt < 30000) return; swCheckAt = now; swReg.update().catch(()=>{}); };
-      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { swReg = r; swCheckAt = Date.now(); return r.update(); }).catch(()=>{});
-      document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") swCheck(); });
-      window.addEventListener("focus", swCheck);
-      setInterval(swCheck, 60000);   // 一直開著不切走也會在一分鐘內發現新版並自動套用
+      // 不自動更新：開著的頁面不重整、不定時檢查新版；完全關閉重開網站才套用新版
+      //（register 本身會在開啟時檢查 sw.js，新版 SW 等舊頁面全關才接管，見 sw.js 不 skipWaiting）。
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(()=>{});
       navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); });
     }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }

@@ -1,8 +1,9 @@
 // 貓窩 service worker：負責跳通知、點通知打開 App
-const CACHE = "meow-pub-v1429";
+const CACHE = "meow-pub-v1430";
 const SHELL = ["./", "index.html"]; // 其他檔案用到時才存（帶版本號，存在 ASSET 裡，更新時沒改到的不用重新下載）
 const ASSET = "meow-pub-assets";
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
+// 不 skipWaiting：新版 SW 先待命，完全關閉重開網站（舊頁面全關）才接管，開著玩不被打斷
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", e => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== CACHE && k !== ASSET) await caches.delete(k);
  await self.clients.claim(); })()); });
 // 首頁永遠先問網路（更新才會馬上出現）；帶版本號的檔案、字型、圖示內容不會變，直接用手機裡存好的，開啟才快
