@@ -7147,6 +7147,8 @@ const App = (function(){
     document.querySelectorAll(".careModal").forEach(x=>x.remove());   // 換頁時把彈窗收掉，不然遮罩會留在新頁面上擋住所有點擊（像卡住）
     { const ab=$("alBar"); if(ab) ab.remove(); const vr=$("vrec"); if(vr){ const c=vr.querySelector("#vrX"); if(c) c.click(); else vr.remove(); } }
     ptLeaveView();
+    // 電腦版橫向遊戲自動全螢幕：離開/換遊戲先退出（同款續玩在下面 enter 會保留）；手機不動
+    if(window.__meowDeskFs && !(r.startsWith("game-") && window.__meowDeskFs.games.includes(r.slice(5)))) window.__meowDeskFs.leave();
     if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
     route = r.startsWith("game-") ? "game" : r;
     if(route === "home") route = "pochi"; // 主頁就是 #home；後台 #admin
@@ -7173,6 +7175,7 @@ const App = (function(){
       $("bBack").addEventListener("click", ()=>go(isAdmin ? "games" : "home"));
       if($("bPaw")) $("bPaw").addEventListener("click", ()=>pawCall(g));
       curGame = g; lastGame = r; gRecentPush(g.id);
+      if(window.__meowDeskFs) window.__meowDeskFs.enter(g.id); // 點遊戲卡的手勢還在：電腦橫向遊戲自動全螢幕填滿
       const fAll = famAllOn(g.id);
       if(famAllOk(g.id)){ $("gArea").insertAdjacentHTML("beforebegin", `<div class="famAllSw"><button data-fa="0" class="${fAll ? "" : "on"}">${g.id === "fishing" ? "自己釣" : `跟 ${esc((partner()||{}).name || "家人")} 兩個人`}</button><button data-fa="1" class="${fAll ? "on" : ""}">全家一起玩</button></div>`);
         v.querySelectorAll("[data-fa]").forEach(b => b.addEventListener("click", () => { if((b.dataset.fa === "1") === fAll) return; SFX.tap(); try{ sessionStorage.setItem("mw_famAll_" + g.id, b.dataset.fa); }catch(e){} render(); })); }

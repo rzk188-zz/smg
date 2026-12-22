@@ -67,8 +67,47 @@
 // 安卓/桌機：真全螢幕＋lock landscape，退出還原 lock any；失敗不做假橫向。
 window.__meowIsIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// 電腦版橫向遊戲自動全螢幕（2026-12-22）：點遊戲卡進遊戲時由 app.js 呼叫，
+// 用同一次點擊手勢 requestFullscreen；離開遊戲自動 exit。手機/平板（coarse）完全不動、無按鈕自己轉。
+// 使用者自己按 Esc 退出後，同一個遊戲不再自動重進（離開再進才會）。
+(function(){
+  const LAND = new Set(["store","littlecity","loststorm","kanpai","stormcast","brushwild","kitchen"]);
+  let owned = false, pending = false, curId = null, suppressedId = null;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const isDesktop = () => !window.__meowIsIOS && matchMedia("(pointer:fine) and (hover:hover)").matches;
+  const sync = () => { document.body.classList.toggle("deskFsLand", !!(owned && (pending || fsEl())));
+    try{ window.dispatchEvent(new Event("resize")); }catch(e){} };
+  const exitOwned = () => { if(owned && fsEl() === document.documentElement){
+      try{ (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); }catch(e){} }
+    owned = false; pending = false; sync(); };
+  const onFs = () => { if(fsEl() === document.documentElement){ pending = false; sync(); return; }
+    if(owned && !pending){ suppressedId = curId; owned = false; } // Esc 手動退出：本遊戲不再自動重進
+    sync(); };
+  document.addEventListener("fullscreenchange", onFs);
+  document.addEventListener("webkitfullscreenchange", onFs);
+  window.__meowDeskFs = {
+    games: [...LAND],
+    enter(id){
+      if(!LAND.has(id)){ this.leave(); return; }
+      if(curId !== id) suppressedId = null;
+      curId = id;
+      if(!isDesktop() || suppressedId === id) return;
+      if(fsEl()){ if(fsEl() === document.documentElement){ owned = true; sync(); } return; }
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if(!req) return;
+      owned = true; pending = true; sync();
+      let pr; try{ pr = req.call(document.documentElement, { navigationUI: "hide" }); }
+      catch(e){ try{ pr = req.call(document.documentElement); }catch(e2){ pr = null; } }
+      const fail = () => { if(curId === id){ owned = false; pending = false; sync(); } };
+      if(pr && pr.then) pr.then(() => { pending = false; sync(); }).catch(fail);
+      else setTimeout(() => { if(!fsEl()) fail(); else { pending = false; sync(); } }, 350);
+    },
+    leave(){ curId = null; suppressedId = null; exitOwned(); },
+    state(){ return { owned, pending, curId, suppressedId, desktop: isDesktop(), fullscreen: !!fsEl() }; }
+  };
+})();
 window.__meowFsLand = function(wrap, btn){
-  if(true){ if(btn) btn.remove(); // 全螢幕按鈕全部移除（2026-12-22），所有遊戲自己轉橫向
+  if(true){ if(btn) btn.remove(); // 全螢幕按鈕全部移除（2026-12-22），手機自己轉橫向；電腦改進遊戲自動全螢幕（上）
     return { toggle(){}, stop(){} }; }
   let last = 0;
   const lock = o => { try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(o); if(p && p.catch) p.catch(()=>{}); }catch(e){} };
