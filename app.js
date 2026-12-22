@@ -1742,7 +1742,6 @@ const App = (function(){
     ["cozy_pic2","掛畫・山丘","pochiCozy_pic2 pochiSmooth",58,10,110,107],
     ["cozy_desklamp","桌燈","pochiCozy_desklamp pochiSmooth",40,60,44,67],
     ["cozy_sofa1","單人沙發","pochiCozy_sofa1 pochiSmooth",40,55,130,119],
-    ["cozy_lowcab","電視櫃","pochiCozy_lowcab pochiSmooth",40,60,150,108],
     ["cozy_cart1","卡帶盒1","pochiCozy_cart1 pochiSmooth",40,70,70,49],
     ["cozy_sofa3","三人沙發","pochiCozy_sofa3 pochiSmooth",35,50,200,153],
     ["cozy_stool","小凳子","pochiCozy_stool pochiSmooth",40,60,58,70],
@@ -1753,7 +1752,6 @@ const App = (function(){
     ["cozy_plant_s","小盆栽","pochiCozy_plant_s pochiSmooth",40,70,56,38],
     ["cozy_floorlamp","落地燈","pochiCozy_floorlamp pochiSmooth",40,50,42,110],
     ["cozy_cart2","卡帶盒2","pochiCozy_cart2 pochiSmooth",40,70,64,46],
-    ["cozy_tv","電視","pochiCozy_tv pochiSmooth",40,55,104,113],
     ["cozy_plant_l","大盆栽","pochiCozy_plant_l pochiSmooth",40,60,76,67],
     ["lp_treadmill","跑步機","pochiLp_treadmill pochiSmooth",40,55,150,156],
     ["lp_ac","冷氣","pochiLp_ac pochiSmooth",58,10,110,82],
@@ -1837,7 +1835,7 @@ const App = (function(){
   const POCHI_PRICE = { curtain:100, picplant:30, tag1:30, hearttag:30, shelf:100, plant:60, scratch:60, roundscratch:100,
     table:60, foodbag:30, bowl2:30, catfood:30, carrier:100, home:150, bowl:30, stripescratch:60, playground:150,
     blinds:60, bigwin:100, tower3:150, stairs:150, pole:60, smallframe:30,
-    cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_lowcab:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_tv:100, cozy_plant_l:60, lp_treadmill:150, lp_ac:60, lp_toilet:60, lp_fridge:100, lp_sink:100 };
+    cozy_pic1:30, cozy_pic2:30, cozy_desklamp:30, cozy_sofa1:100, cozy_cart1:30, cozy_sofa3:150, cozy_stool:30, cozy_coffee:60, cozy_console:30, cozy_wallshelf:60, cozy_bookcase:150, cozy_plant_s:30, cozy_floorlamp:60, cozy_cart2:30, cozy_plant_l:60, lp_treadmill:150, lp_ac:60, lp_toilet:60, lp_fridge:100, lp_sink:100 };
   const GLASSES_PRICE = 100;
   const OUTFIT_PRICE = 100;   // 聖誕帽／聖誕圍巾各 100 貓幣、各買各的（比照眼鏡）
   const OUTFIT_IDS = ["glasses","xmasHat","xmasScarf"];
@@ -2031,7 +2029,7 @@ const App = (function(){
     if(r) pochiRoomSt = r;
     return r;
   }
-  const POCHI_REMOVED = ["cozy_tile1","cozy_tile2","lp_counter","toyfish","dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","play","cans","fish","mouse","tag2","ball","ball-blue","ball-orange","ball-pink","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
+  const POCHI_REMOVED = ["cozy_tv","cozy_lowcab","cozy_tile1","cozy_tile2","lp_counter","toyfish","dice","mouse-toy","fish-1","fish-2","fish-3","fish-4","wand","miniplants","play","cans","fish","mouse","tag2","ball","ball-blue","ball-orange","ball-pink","extrabed","bed-brown","bed-green","bed-pink","bed-purple","bed-red"];
   let pochiCleaning = false;
   async function pochiCleanRemoved(st){ // 已移除的 7 件物品從存檔清掉（含已放的）
     const legacyIds = Object.entries(POCHI_VARIANTS).flatMap(([gid,vars]) => vars.map(v => v[0]).filter(id => id !== gid));

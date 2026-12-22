@@ -138,8 +138,8 @@ async function memberOf(uid: string) {
 }
 // 貓只有新款：6 種原新貓＋2026-12-20 新增 12 款 pc 前綴 id（設定頁無名稱標籤，後台用名稱辨識）；舊貓/限定貓/生日/成就補發已全刪，不要加回
 const CAT_COLORS = ["milktea", "black", "gray", "cow", "orange", "white", "pccalico", "pctuxedo", "pctortie", "pcsiamese", "pcbritblue", "pcragdoll", "pcsphynx", "pccow", "pcsnow", "pccream", "pcsilver", "pcgolden"];
-// Pochi 家具 46 件（小窩共用擁有 pet.pochiOwned 的 pochi_<id>；眼鏡各買各的 pochi_glasses_<uid>，也可存玩家檔案 outfits 的 "glasses"）
-const POCHI_ITEMS = ["curtain","picplant","tag1","hearttag","shelf","plant","scratch","roundscratch","table","foodbag","bowl2","catfood","carrier","home","bowl","stripescratch","playground","blinds","bigwin","tower3","stairs","pole","smallframe","cozy_pic1","cozy_pic2","cozy_desklamp","cozy_sofa1","cozy_lowcab","cozy_cart1","cozy_sofa3","cozy_stool","cozy_coffee","cozy_console","cozy_wallshelf","cozy_bookcase","cozy_plant_s","cozy_floorlamp","cozy_cart2","cozy_tv","cozy_plant_l","lp_treadmill","lp_ac","lp_toilet","lp_fridge","lp_counter","lp_sink"];
+// Pochi 家具 43 件（小窩共用擁有 pet.pochiOwned 的 pochi_<id>；眼鏡各買各的 pochi_glasses_<uid>，也可存玩家檔案 outfits 的 "glasses"）
+const POCHI_ITEMS = ["curtain","picplant","tag1","hearttag","shelf","plant","scratch","roundscratch","table","foodbag","bowl2","catfood","carrier","home","bowl","stripescratch","playground","blinds","bigwin","tower3","stairs","pole","smallframe","cozy_pic1","cozy_pic2","cozy_desklamp","cozy_sofa1","cozy_cart1","cozy_sofa3","cozy_stool","cozy_coffee","cozy_console","cozy_wallshelf","cozy_bookcase","cozy_plant_s","cozy_floorlamp","cozy_cart2","cozy_plant_l","lp_treadmill","lp_ac","lp_toilet","lp_fridge","lp_sink"];
 async function pochiView(coupleId: string, uid: string) {
   const { data: pet } = await supabase.from("game_state").select("state").eq("couple_id", coupleId).eq("game", "pet").maybeSingle();
   const { data: room } = await supabase.from("game_state").select("state").eq("couple_id", coupleId).eq("game", "pochiroom").maybeSingle();
