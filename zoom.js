@@ -69,22 +69,56 @@ window.__meowIsIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 // 電腦版橫向遊戲自動全螢幕（2026-12-22）：點遊戲卡進遊戲時由 app.js 呼叫，
 // 用同一次點擊手勢 requestFullscreen；離開遊戲自動 exit。手機/平板（coarse）完全不動、無按鈕自己轉。
-// 使用者自己按 Esc 退出後，同一個遊戲不再自動重進（離開再進才會）。
+// 使用者自己按 Esc 退出後不立刻重進（不跟使用者搶），但下一次點遊戲畫面就用那次點擊手勢再進全螢幕；
+// 進遊戲當下沒手勢被瀏覽器擋下（直接貼網址/重新整理）也一樣，點畫面就進。
 (function(){
   const LAND = new Set(["store","littlecity","loststorm","kanpai","stormcast","brushwild","kitchen"]);
   let owned = false, pending = false, curId = null, suppressedId = null;
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
   const isDesktop = () => !window.__meowIsIOS && matchMedia("(pointer:fine) and (hover:hover)").matches;
-  const sync = () => { document.body.classList.toggle("deskFsLand", !!(owned && (pending || fsEl())));
+  const sync = () => { if(document.body) document.body.classList.toggle("deskFsLand", !!(owned && (pending || fsEl())));
     try{ window.dispatchEvent(new Event("resize")); }catch(e){} };
-  const exitOwned = () => { if(owned && fsEl() === document.documentElement){
-      try{ (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); }catch(e){} }
+  const exitFs = () => { try{ (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); }catch(e){} };
+  const exitOwned = () => { if(owned && fsEl() === document.documentElement) exitFs();
     owned = false; pending = false; sync(); };
+  const requestFs = id => {
+    const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if(!req) return;
+    owned = true; pending = true; sync();
+    let pr; try{ pr = req.call(document.documentElement, { navigationUI: "hide" }); }
+    catch(e){ try{ pr = req.call(document.documentElement); }catch(e2){ pr = null; } }
+    // 被擋（沒手勢/Esc 後冷卻）就重新武裝：下一次點畫面再試，不會用不回去
+    const fail = () => { if(curId === id){ owned = false; pending = false; suppressedId = id; sync(); } };
+    const ok = () => { pending = false;
+      if(curId !== id || !owned){ if(fsEl() === document.documentElement) exitFs(); sync(); return; } // 進去前已離開遊戲：不要留在全螢幕
+      suppressedId = null; sync(); };
+    if(pr && pr.then) pr.then(ok).catch(fail);
+    else setTimeout(() => { if(!fsEl()) fail(); else ok(); }, 350);
+  };
+  // 點畫面重進：只在 Esc 退出/被擋武裝中才觸發，不擋遊戲自己的點擊
+  const tryReenter = () => { if(!suppressedId || suppressedId !== curId || !LAND.has(curId) ||
+      pending || fsEl() || !isDesktop()) return;
+    suppressedId = null; requestFs(curId); };
+  // iframe 遊戲（釣魚/居酒屋/暗黑/筆野/小城市）的點擊不會冒泡到父頁，同源直接掛進 iframe 文件；
+  // iframe 重載（load）再掛一次。巢狀跨源 iframe（居酒屋工坊）掛不到，靠下面 blur 備援。
+  const hookedDocs = new WeakSet(), hookedFrames = new WeakSet();
+  const hookFrame = f => { const attach = () => { try{ const d = f.contentDocument;
+        if(!d || hookedDocs.has(d)) return; hookedDocs.add(d);
+        d.addEventListener("click", tryReenter, true); }catch(e){} };
+    if(!hookedFrames.has(f)){ hookedFrames.add(f); f.addEventListener("load", attach); }
+    attach(); };
+  const scanFrames = () => { try{ document.querySelectorAll("#view iframe").forEach(hookFrame); }catch(e){} };
   const onFs = () => { if(fsEl() === document.documentElement){ pending = false; sync(); return; }
-    if(owned && !pending){ suppressedId = curId; owned = false; } // Esc 手動退出：本遊戲不再自動重進
+    if(owned && !pending){ suppressedId = curId; owned = false; scanFrames(); } // Esc 手動退出：武裝點畫面重進
     sync(); };
   document.addEventListener("fullscreenchange", onFs);
   document.addEventListener("webkitfullscreenchange", onFs);
+  document.addEventListener("click", e => { if(!suppressedId) return;
+    const t = e.target;
+    if(!t || !t.closest || !t.closest("#view") || t.closest("#bBack")) return; // 回小窩/導覽列/聊天鈕不觸發
+    tryReenter(); }, true);
+  window.addEventListener("blur", () => { // 點進巢狀跨源 iframe：父頁收不到 click，焦點進 iframe 時試一次（失敗會重新武裝）
+    if(suppressedId && document.activeElement && document.activeElement.tagName === "IFRAME") tryReenter(); });
   window.__meowDeskFs = {
     games: [...LAND],
     enter(id){
@@ -93,14 +127,8 @@ window.__meowIsIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
       curId = id;
       if(!isDesktop() || suppressedId === id) return;
       if(fsEl()){ if(fsEl() === document.documentElement){ owned = true; sync(); } return; }
-      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-      if(!req) return;
-      owned = true; pending = true; sync();
-      let pr; try{ pr = req.call(document.documentElement, { navigationUI: "hide" }); }
-      catch(e){ try{ pr = req.call(document.documentElement); }catch(e2){ pr = null; } }
-      const fail = () => { if(curId === id){ owned = false; pending = false; sync(); } };
-      if(pr && pr.then) pr.then(() => { pending = false; sync(); }).catch(fail);
-      else setTimeout(() => { if(!fsEl()) fail(); else { pending = false; sync(); } }, 350);
+      scanFrames();
+      requestFs(id);
     },
     leave(){ curId = null; suppressedId = null; exitOwned(); },
     state(){ return { owned, pending, curId, suppressedId, desktop: isDesktop(), fullscreen: !!fsEl() }; }
