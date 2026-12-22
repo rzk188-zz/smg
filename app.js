@@ -1912,14 +1912,18 @@ const App = (function(){
     pole:[["pole-1","黃綠","pochiDec_pole_1","#d5dd9a"],["pole-2","薄荷","pochiDec_pole_2","#9fd4b4"],["pole-3","紫","pochiDec_pole_3","#c4b3e0"],["pole-4","藍","pochiDec_pole_4","#9fc8dd"],["pole-5","粉","pochiDec_pole_5","#eec4b4"],["pole-6","米","pochiDec_pole_6","#e0c491"]],
     smallframe:[["smallframe-1","條紋","pochiDec_smallframe_1","#cacaca"],["smallframe-2","晚霞","pochiDec_smallframe_2","#cf9a86"]]
   };
-  // 家具更多顏色：適合改色的家具共用 8 種色調（同 sprite 套色調，造型/光影不變）；
-  // 原本已能改色的 11 件在原有顏色後再加 8 色，其餘適合的家具新增「原色＋8 色」。
+  // 家具更多顏色：適合改色的家具共用 16 種色調（淺色 8＋深色 8，同 sprite 套色調，造型/光影不變）；
+  // 原本已能改色的 11 件在原有顏色後再加 16 色，其餘適合的家具新增「原色＋16 色」。
   // 植物、掛畫、飼料類不硬改色，避免變成不自然的顏色。
   const POCHI_TINTS = [
     ["cream","奶油","pochiTintCream","#f3e2c7"],["rose","玫瑰","pochiTintRose","#e58bb1"],
     ["peach","蜜桃","pochiTintPeach","#f2b183"],["lemon","檸檬","pochiTintLemon","#f2d16b"],
     ["mint","薄荷","pochiTintMint","#8fd0b2"],["sky","天空","pochiTintSky","#87b7e8"],
-    ["lavender","薰衣草","pochiTintLavender","#b49ae0"],["gray","霧灰","pochiTintGray","#b8bcc2"]
+    ["lavender","薰衣草","pochiTintLavender","#b49ae0"],["gray","霧灰","pochiTintGray","#b8bcc2"],
+    ["ink","墨黑","pochiTintInk","#2b2b30"],["dbrown","深棕","pochiTintDbrown","#5a3a26"],
+    ["wine","酒紅","pochiTintWine","#7a2233"],["dgreen","墨綠","pochiTintDgreen","#24513c"],
+    ["navy","藏青","pochiTintNavy","#26355e"],["dpurple","深紫","pochiTintDpurple","#4a2c6d"],
+    ["charcoal","炭灰","pochiTintCharcoal","#4a4a50"],["dteal","深青","pochiTintDteal","#1f4d4a"]
   ];
   const POCHI_TINTABLE = ["curtain","tag1","hearttag","shelf","scratch","roundscratch","table","bowl2",
     "carrier","home","bowl","stripescratch","playground","blinds","bigwin","tower3","stairs","pole","smallframe",
@@ -1942,7 +1946,7 @@ const App = (function(){
   // 每位其他成員一張自己的床（家人模式全員都有）：位置存共用存檔 beds[uid]，布置模式可拖（離線玩家的床也能編輯）
   const POCHI_BED_SPOTS = [[2,48],[22,62],[44,48],[60,62],[74,48]];
   // 成員床直接選色（布置清單不再放貓床物品）：6 色存共用存檔 beds[uid].color
-  const POCHI_BED_COLORS = [["blue","藍","#6f9fd8"],["brown","棕","#a67c52"],["green","綠","#6fae72"],["pink","粉","#e58bb1"],["purple","紫","#9a7bc8"],["red","紅","#d96a6a"],["cream","奶油","#f3e2c7"],["orange","橘","#f0a35e"],["yellow","黃","#f2d16b"],["mint","薄荷","#8fd0b2"],["sky","天空","#87b7e8"],["lavender","薰衣草","#b49ae0"],["gray","霧灰","#b8bcc2"],["black","曜黑","#4a4a52"]];
+  const POCHI_BED_COLORS = [["blue","藍","#6f9fd8"],["brown","棕","#a67c52"],["green","綠","#6fae72"],["pink","粉","#e58bb1"],["purple","紫","#9a7bc8"],["red","紅","#d96a6a"],["cream","奶油","#f3e2c7"],["orange","橘","#f0a35e"],["yellow","黃","#f2d16b"],["mint","薄荷","#8fd0b2"],["sky","天空","#87b7e8"],["lavender","薰衣草","#b49ae0"],["gray","霧灰","#b8bcc2"],["black","曜黑","#4a4a52"],["ink","墨黑","#2b2b30"],["dbrown","深棕","#5a3a26"],["wine","酒紅","#7a2233"],["dgreen","墨綠","#24513c"],["navy","藏青","#26355e"],["dpurple","深紫","#4a2c6d"],["charcoal","炭灰","#4a4a50"],["dteal","深青","#1f4d4a"]];
   const pochiBedColor = c => POCHI_BED_COLORS.some(x => x[0] === c) ? c : "purple";
   // 家具只能放房間內：整盒不超出框；牆面件貼牆（屋頂線～地板邊之間），落地件/床的底邊中心在地板菱形內
   // 房間幾何（背景150%等比）：屋頂尖(50,5)、地板菱形中心(50,62.7)半寬72半高23.9
