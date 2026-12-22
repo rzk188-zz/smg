@@ -8810,3 +8810,9 @@ body[data-theme="night"].pochiOn #nav button.on{color:var(--pinkT)}
   .pochiTop,.pochiOrig{width:auto!important}
 }
 html:has(body[data-theme="night"]){background:#1b1f35}
+
+/* 建立貓頁：上方大圖新貓置中、格子貓置中（sprite 本體偏左，右移補正） */
+.preview{display:flex;justify-content:center}
+.pochiPrevCat{--pcw:140px;width:140px;height:140px;display:block;margin:0 auto;transform:translateX(14%)}
+.pochiPrevCat[data-anim="idle"]{background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
+#pk .pochiPickCat{transform:translateX(16%)}
