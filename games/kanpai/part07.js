@@ -6441,7 +6441,7 @@ function showSndModal(fromGame){
       <div><b>🚶 ${T('進遊戲後先到哪')}</b><br><small>${T('按「繼續」或「前往下一天」之後，先看到哪個畫面。只影響這台裝置。')}</small></div>
       <div class="entryrow" style="display:flex;gap:6px"><button class="btn ${entryTown()?'alt':''}" data-act="entrymode" data-id="list">${T('店家選單')}</button><button class="btn ${entryTown()?'':'alt'}" data-act="entrymode" data-id="town">🚶 ${T('暖簾街')}</button></div>
     </div>
-    ${TOUCH&&!IOS?`<div class="how-row" style="justify-content:space-between;gap:14px">
+    ${false?`<div class="how-row" style="justify-content:space-between;gap:14px">
       <div><b>📱 ${T('全螢幕')}</b><br><small>${T('隱藏手機的系統列。開啟後 Chrome 會跳出一則退出全螢幕的提示，那是瀏覽器自己的訊息，遊戲無法關閉。')}</small></div>
       <button class="btn ${FSPREF()?'':'alt'}" style="min-width:130px;white-space:nowrap" data-act="togfs">${FSPREF()?'📱 '+T('開啟中'):'📱 '+T('已關閉')}<br><small style="font-size:12px;opacity:.85">${T(FSPREF()?'點一下關閉':'點一下開啟')}</small></button>
     </div>`:''}
@@ -7542,7 +7542,7 @@ lockLand();addEventListener('pointerup',lockLand,{once:true});
 /* 2026-12-18 使用者要求改回「點一下就全螢幕」（接受 Chrome 的退出提示）：Android 觸控預設開，設定裡可關。自己關掉過（'0'）或在舊詢問卡選過「不用」的玩家維持關閉 */
 function FSPREF(){try{const v=localStorage.getItem('izakaya-fs');return v!==null?v==='1':localStorage.getItem('izakaya-fsask')!=='1'}catch(e){return true}}
 function startGo(){goFS();startDay();if(chOn())DAYLEN=159*24/8.5;playReset();refitBurst();let seen=false;try{seen=localStorage.getItem('izakaya-iostip')==='1'}catch(e){}/* iOS 不跳全螢幕提示（2026-12-22），玩家自己轉橫向 */}
-function goFS(){if(!TOUCH||IOS||!FSPREF()||document.fullscreenElement||document.webkitFullscreenElement)return;
+function goFS(){if(true||!TOUCH||IOS||!FSPREF()||document.fullscreenElement||document.webkitFullscreenElement)return;
   /* manifest display:"fullscreen" only stops Chrome drawing its own address bar — it does NOT hide the Android status bar or nav bar by itself (confirmed on device: both stayed visible on launch from an installed icon). Only the real Fullscreen API actually hides them, so always call it on first touch instead of skipping when display-mode already reports fullscreen. */
   const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)return;try{const p=f.call(e,{navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(x){}}).catch(()=>{})}catch(x){}}
 const IOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -7554,7 +7554,7 @@ function armFSRetry(){
      玩家從螢幕邊緣滑出系統列/導覽列時，Android 會直接把全螢幕模式關掉，
      之前完全沒有機制再把它叫回來，畫面就一直卡在被系統列擠壓的狀態。
      現在只要偵測到全螢幕被關掉，就重新武裝這個監聽，玩家下一下點擊就會自動補叫一次全螢幕。 */
-  if(!TOUCH||IOS||fsArmed||!FSPREF())return;
+  if(true||!TOUCH||IOS||fsArmed||!FSPREF())return;
   fsArmed=true;let fsTry=0;
   document.addEventListener('pointerup',function f(){
     goFS();
