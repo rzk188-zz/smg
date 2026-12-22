@@ -2130,6 +2130,10 @@ body.touch .tc .tc-menu-btn {
       body.ls-land { background: #05070b; }
       body.ls-land #ls-fs { top: auto; bottom: calc(8px + env(safe-area-inset-bottom));
         right: calc(8px + env(safe-area-inset-right)); transform: rotate(90deg); }
+      /* 打字中暫回直向貼齊可見區（iOS 鍵盤是直的，旋轉輸入列會被擠下半） */
+      body.ls-land.ls-typing #app { left: 0; top: 0; width: var(--ls-vw, 100dvw);
+        height: var(--ls-vh, 100dvh); transform: none; }
+      body.ls-land.ls-typing #ls-fs { transform: none; }
       /* 桌機底部按鈕說明名稱：原作 fit 判定在視窗不夠寬時會把 .menu-name 藏起來只剩按鍵，
          使用者要揹包／角色／技能樹／地圖等標籤常駐顯示，桌機強制顯示（手機觸控版不動）。 */
       body:not(.touch) .hud .menu-name { opacity: 1 !important; max-width: 180px !important; }
@@ -2442,7 +2446,8 @@ document.addEventListener('keyup',function(e){delete heldKeys[e.code];},true);
 setInterval(function(){if(Date.now()<resurrectUntil)resurrectHeld();},200);
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.focus();},50);});
 window.addEventListener('load',function(){window.focus();});
-var fakeLand=false, realW=0, realH=0;
+var fakeLand=false, fakeTyping=false, realW=0, realH=0;
+function lsRotated(){return fakeLand&&!fakeTyping;}
 function sync(){b.textContent=(document.fullscreenElement||document.webkitFullscreenElement||fakeLand)?'✕':'⛶';}
 document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
 // 假橫向（iOS）：#app 旋轉 90° 後，視覺座標 (vx,vy) 對應遊戲座標 (vy, W-vx)，
@@ -2450,7 +2455,7 @@ document.addEventListener('fullscreenchange',sync);document.addEventListener('we
 // innerWidth/innerHeight 一併對調，搖桿判定與標籤定位才會用橫向尺寸。
 ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mousemove','mouseup','click'].forEach(function(type){
   window.addEventListener(type,function(e){
-    if(!fakeLand||e.target===b||e.__lsFwd)return; // 轉發事件座標已是遊戲座標，不二次改寫
+    if(!lsRotated()||e.target===b||e.__lsFwd)return; // 轉發事件座標已是遊戲座標，不二次改寫
     var vx=e.clientX, vy=e.clientY;
     try{
       Object.defineProperty(e,'clientX',{value:vy,configurable:true});
@@ -2478,22 +2483,40 @@ function measure(){
 // 載入後才掛，假橫向先啟動時雙指會先把頁面縮放掉、座標全錯位）。
 ['gesturestart','gesturechange'].forEach(function(type){
   document.addEventListener(type,function(e){
-    if(fakeLand&&!(e.target&&e.target.closest&&e.target.closest('input,textarea,select')))
+    if(lsRotated()&&!(e.target&&e.target.closest&&e.target.closest('input,textarea,select')))
       e.preventDefault();
   },{passive:false,capture:true});
 });
-function setFakeLand(on){
-  fakeLand=on;
+function applyFakeLand(){
   measure();
-  document.body.classList.toggle('ls-land',on);
+  document.body.classList.toggle('ls-land',fakeLand);
+  document.body.classList.toggle('ls-typing',fakeLand&&fakeTyping);
   try{
-    Object.defineProperty(window,'innerWidth',{configurable:true,get:function(){return fakeLand?realH:realW||document.documentElement.clientWidth;}});
-    Object.defineProperty(window,'innerHeight',{configurable:true,get:function(){return fakeLand?realW:realH||document.documentElement.clientHeight;}});
+    Object.defineProperty(window,'innerWidth',{configurable:true,get:function(){return lsRotated()?realH:realW||document.documentElement.clientWidth;}});
+    Object.defineProperty(window,'innerHeight',{configurable:true,get:function(){return lsRotated()?realW:realH||document.documentElement.clientHeight;}});
   }catch(err){}
-  if(!on){try{delete window.innerWidth;delete window.innerHeight;}catch(err){}}
+  if(!fakeLand){try{delete window.innerWidth;delete window.innerHeight;}catch(err){}}
   sync();
   setTimeout(function(){window.dispatchEvent(new Event('resize'));},60);
 }
+function setFakeLand(on){ fakeLand=on; if(!on)fakeTyping=false; applyFakeLand(); }
+// 打字暫回直向（2026-12-22）：iOS 原生鍵盤跟著裝置直向，假橫向旋轉的
+// 輸入列會被擠到下半。focus 可編輯欄位時取消旋轉、#app 貼齊可見區，
+// blur 後自動恢復假橫向。鍵盤把可見高度吃掉時 aspectLand 會誤判橫向，
+// checkFlip/healRotate 在打字中不退出假橫向。
+(function(){
+  var blurTimer=0;
+  function editable(el){return !!el&&(el.isContentEditable||el.tagName==='TEXTAREA'||
+    (el.tagName==='INPUT'&&!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(el.type||'text')));}
+  document.addEventListener('focusin',function(e){
+    if(!editable(e.target))return; clearTimeout(blurTimer);
+    if(fakeLand&&!fakeTyping){fakeTyping=true;applyFakeLand();}});
+  document.addEventListener('focusout',function(e){
+    if(!editable(e.target)||editable(e.relatedTarget))return;
+    clearTimeout(blurTimer);
+    blurTimer=setTimeout(function(){
+      if(fakeTyping){fakeTyping=false;applyFakeLand();}},250);});
+})();
 // 手機真的轉成橫向時自動退出假橫向，用真橫向畫面
 // 假橫向左欄觸控捲動：原作 body.still touch-action:none 擋住大廳欄位原生捲動，
 // 且 #app 旋轉 90° 後欄位捲動軸在視覺上是橫的，手指直滑不會捲。
@@ -2523,7 +2546,7 @@ function setFakeLand(on){
     var x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-lx,dy=y-ly;
     lx=x; ly=y;
     // 假橫向：右滑/上滑往下捲；直式：上滑往下捲
-    var d=fakeLand?(Math.abs(dx)>=Math.abs(dy)?dx:-dy):-dy;
+    var d=lsRotated()?(Math.abs(dx)>=Math.abs(dy)?dx:-dy):-dy;
     if(!moved&&Math.hypot(x-sx,y-sy)<9)return; // 門檻內是點按，不攔
     if(d!==0){
       sc.scrollTop+=d; moved=true;
@@ -2575,7 +2598,7 @@ function setFakeLand(on){
 // 卻還留著 touch pointer，取消掉（touchend 整個遺失時）。
 (function(){
   var pointers=new Map(), touches=new Map(), lastTouchAt=0;
-  function gameXY(vx,vy){return fakeLand?{x:vy,y:realW-vx}:{x:vx,y:vy};}
+  function gameXY(vx,vy){return lsRotated()?{x:vy,y:realW-vx}:{x:vx,y:vy};}
   function tcEl(){return document.querySelector('.tc');}
   function clearVisuals(){
     document.querySelectorAll('.tc-btn.down,.tc-btn.held').forEach(function(el){
@@ -2765,7 +2788,7 @@ function setFakeLand(on){
 // 自己觸發自己、每 30ms 無限重算 renderer 尺寸，畫面一直重縮放。
 // 改成尺寸真的變了才補派發一次，補派發那次量到沒變就停。
 window.addEventListener('resize',function(){
-  if(fakeLand&&window.matchMedia('(orientation: landscape)').matches){setFakeLand(false);return;}
+  if(fakeLand&&!fakeTyping&&window.matchMedia('(orientation: landscape)').matches){setFakeLand(false);return;}
   if(fakeLand&&measure())setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);
 });
 // 轉向後操作修復（2026-12-18）：手機實體旋轉時 iOS 會取消進行中的
@@ -2780,7 +2803,7 @@ window.addEventListener('resize',function(){
   function aspectLand(){return realW&&realH?realW>realH:landMq.matches;}
   var wasLand=landMq.matches,wasAngle=angle(),wasAspect=aspectLand(),timers=[];
   function healRotate(ids){
-    if(fakeLand&&landMq.matches)setFakeLand(false);
+    if(fakeLand&&!fakeTyping&&landMq.matches)setFakeLand(false);
     // 先定向取消轉向前那批 pointer（原作觸控表逐筆清掉，不誤殺新觸控）
     if(window.__lsCancelPointers)window.__lsCancelPointers(ids);
     // 取消後按鍵/搖桿還亮著＝原作表還有殘留，再派 blur 全清
