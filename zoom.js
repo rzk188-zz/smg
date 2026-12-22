@@ -62,87 +62,35 @@
   window.addEventListener("resize", apply);
   if(window.visualViewport){ visualViewport.addEventListener("resize", apply); visualViewport.addEventListener("scroll", apply); }
 
-// 全螢幕強制橫向（2026-12-22 使用者定案）：安卓/有 orientation.lock 的裝置
-// 真全螢幕＋lock landscape； iOS 無 lock 改假橫向（直向時整個 wrap 轉 90 度
-// 蓋滿畫面，裝置轉橫自動回正）。退出還原 lock any（跟著裝置轉）。
+// 全螢幕按鈕只給安卓/桌機（2026-12-22 使用者定案）：iOS 不做假橫向旋轉、
+// 按鈕直接隱藏，玩家自己把手機轉橫向（鍵盤自然跟著橫向）。
+// 安卓/桌機：真全螢幕＋lock landscape，退出還原 lock any；失敗不做假橫向。
+window.__meowIsIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 window.__meowFsLand = function(wrap, btn){
-  let fake=false, last=0, saved=null, typing=false, blurTimer=0, typingMode=false;
+  if(window.__meowIsIOS){ if(btn) btn.style.display = "none";
+    return { toggle(){}, stop(){} }; }
+  let last = 0;
   const lock = o => { try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(o); if(p && p.catch) p.catch(()=>{}); }catch(e){} };
-  const sync = () => { if(btn) btn.textContent = (document.fullscreenElement || document.webkitFullscreenElement || fake) ? "✕" : "⛶"; };
-  const editable = el => !!el && (el.isContentEditable ||
-    (el.tagName === "TEXTAREA") ||
-    (el.tagName === "INPUT" && !/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(el.type || "text")));
-  const notifyFrame = () => setTimeout(() => { wrap.querySelectorAll("iframe").forEach(f => {
-    try{ f.contentWindow.dispatchEvent(new Event("resize")); }catch(e){} }); }, 60);
-  const fitFake = () => { if(!fake) return;
-    const vv = window.visualViewport;
-    const vw = vv ? vv.width : window.innerWidth;
-    const vh = vv ? vv.height : window.innerHeight;
-    // iOS 原生鍵盤永遠跟著裝置方向（直向），假橫向旋轉的輸入列會被擠到
-    // 畫面下半、鍵盤又是直的。打字期間暫回直向、貼齊 visualViewport
-    // （鍵盤正上方那塊可見區），收起鍵盤自動恢復假橫向。
-    // typing 沒抓到（iframe 載入競態）時，可見高度被鍵盤吃掉 >120px 也算打字中。
-    const kb = typing || (vv && window.innerHeight - vh > 120);
-    const s = wrap.style;
-    s.position="fixed"; s.zIndex="9998"; s.margin="0";
-    if(kb){ s.left=(vv ? vv.offsetLeft : 0)+"px"; s.top=(vv ? vv.offsetTop : 0)+"px";
-      s.right="auto"; s.bottom="auto";
-      s.width=vw+"px"; s.height=vh+"px"; s.transform=""; }
-    else if(vh > vw){ s.left="50%"; s.top="50%"; s.right="auto"; s.bottom="auto";
-      s.width=vh+"px"; s.height=vw+"px";
-      s.transform="translate(-50%,-50%) rotate(90deg)"; }
-    else { s.left="0"; s.top="0"; s.right="auto"; s.bottom="auto";
-      s.width=vw+"px"; s.height=vh+"px"; s.transform=""; }
-    if(kb !== typingMode){ typingMode = kb; notifyFrame(); }
-  };
-  const setTyping = on => { clearTimeout(blurTimer);
-    if(on){ if(!typing){ typing = true; fitFake(); } }
-    else blurTimer = setTimeout(() => { typing = false; fitFake(); }, 250); };
-  const bindDoc = doc => { if(!doc) return;
-    // 同一份 document 可能先後掛多款遊戲（釣魚→居酒屋），handler 用清單累積、
-    // 只掛一組 listener，舊遊戲的 closure fake=false 不會動作。
-    if(!doc.__meowFsLandKb){ doc.__meowFsLandKb = [];
-      doc.addEventListener("focusin", e => doc.__meowFsLandKb.forEach(h => h(true, e)));
-      doc.addEventListener("focusout", e => doc.__meowFsLandKb.forEach(h => h(false, e))); }
-    doc.__meowFsLandKb.push((on, e) => { if(editable(e.target) && (on || !editable(e.relatedTarget))) setTyping(on); }); };
-  const bindFrames = () => { bindDoc(document);
-    wrap.querySelectorAll("iframe").forEach(f => { f.addEventListener("load", () => { try{ bindDoc(f.contentDocument); }catch(e){} });
-      try{ bindDoc(f.contentDocument); }catch(e){} }); };
-  bindFrames();
-  const setFake = on => { fake=on;
-    if(on){ saved = wrap.getAttribute("style") || ""; fitFake();
-      addEventListener("resize", fitFake); addEventListener("orientationchange", fitFake);
-      if(window.visualViewport){ visualViewport.addEventListener("resize", fitFake);
-        visualViewport.addEventListener("scroll", fitFake); } }
-    else { typing=false; typingMode=false; clearTimeout(blurTimer);
-      removeEventListener("resize", fitFake); removeEventListener("orientationchange", fitFake);
-      if(window.visualViewport){ visualViewport.removeEventListener("resize", fitFake);
-        visualViewport.removeEventListener("scroll", fitFake); }
-      if(saved != null) wrap.setAttribute("style", saved); saved=null; }
-    sync(); };
-  const toggle = () => { const now=Date.now(); if(now-last<600) return; last=now;
+  const sync = () => { if(btn) btn.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? "✕" : "⛶"; };
+  const toggle = () => { const now = Date.now(); if(now - last < 600) return; last = now;
     if(btn) btn.blur();
-    if(fake){ setFake(false); return; }
     if(document.fullscreenElement || document.webkitFullscreenElement){
       lock("any");
       (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
-    const canLock = !!(screen.orientation && screen.orientation.lock);
     const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
-    if(req && canLock){ let pr; try{ pr = req.call(wrap); }catch(e){ pr=null; }
-      if(pr && pr.then){ pr.then(()=>lock("landscape")).catch(()=>setFake(true)); return; }
-      lock("landscape");
-      setTimeout(()=>{ if(!(document.fullscreenElement||document.webkitFullscreenElement)) setFake(true); },350);
-      return; }
-    setFake(true); };
+    if(!req) return;
+    let pr; try{ pr = req.call(wrap); }catch(e){ pr = null; }
+    if(pr && pr.then) pr.then(()=>lock("landscape")).catch(()=>{});
+    else lock("landscape"); };
   if(btn){ btn.addEventListener("pointerup", e=>{ e.preventDefault(); e.stopPropagation(); toggle(); });
            btn.addEventListener("click", e=>{ e.preventDefault(); toggle(); }); }
-  const onFs = () => { if(!(document.fullscreenElement||document.webkitFullscreenElement)) lock("any"); sync(); };
+  const onFs = () => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) lock("any"); sync(); };
   document.addEventListener("fullscreenchange", onFs);
   document.addEventListener("webkitfullscreenchange", onFs);
   return { toggle, stop(){ document.removeEventListener("fullscreenchange", onFs);
     document.removeEventListener("webkitfullscreenchange", onFs);
-    if(fake) setFake(false);
-    if(document.fullscreenElement===wrap || document.webkitFullscreenElement===wrap){ lock("any");
+    if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap){ lock("any");
       (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); } } };
 };
 })();

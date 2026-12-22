@@ -74,6 +74,7 @@ App.registerGame({
     // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕把遊戲
     // 蓋滿整個畫面（底部導覽也蓋掉），再點一次 ✕ 回來。
     const wrap = el.querySelector("#lcWrap"), fsBtn = el.querySelector("#lcFs");
+    if(window.__meowIsIOS) fsBtn.style.display = "none"; // iOS 無全螢幕鈕，玩家自己轉橫向
     let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0;
     const syncFsBtn = () => { fsBtn.textContent =
       (document.fullscreenElement || document.webkitFullscreenElement || fakeFs) ? "✕" : "⛶"; };

@@ -2402,6 +2402,9 @@ body.touch .tc .tc-menu-btn {
   <button id="ls-fs" type="button" aria-label="全螢幕" title="全螢幕" style="position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button>
 <script>
 (function(){var b=document.getElementById('ls-fs');
+// iOS 無全螢幕鈕、不假橫向（2026-12-22）：玩家自己轉手機橫向，鍵盤自然橫向
+var lsIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(lsIOS)b.style.display='none';
 // 鍵盤失效修復：按鈕被點後會搶走焦點，之後 Space/Enter 變成重按按鈕、技能鍵像失效。
 // 全螢幕鈕不搶焦點；任何按鈕點完自動失焦把焦點還給遊戲；按鈕聚焦時 Space/Enter 不觸發按鈕、照常進遊戲。
 b.addEventListener('mousedown',function(e){e.preventDefault();});
@@ -2863,21 +2866,18 @@ function toggleFs(){
   var portrait=window.matchMedia('(orientation: portrait)').matches;
   var touch=document.body.classList.contains('touch')||('ontouchstart' in window);
   var canLock=!!(screen.orientation&&screen.orientation.lock);
-  // 安卓有 lock：走真全螢幕＋lock landscape（下方）；只有 iOS 無 lock 才假橫向
-  if(portrait&&touch&&!canLock){setFakeLand(true);return;}
+  // iOS 不假橫向（按鈕已隱藏）；安卓/桌機走真全螢幕＋lock landscape
+  if(lsIOS)return;
   var el=document.documentElement;
   var lockLand=function(){try{var lp=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(lp&&lp.catch)lp.catch(function(){});}catch(e){}};
   var req=el.requestFullscreen||el.webkitRequestFullscreen;
   if(req){
     var p;
     try{p=req.call(el);}catch(e){p=null;}
-    if(p&&p.then){p.then(lockLand).catch(function(){if(portrait)setFakeLand(true);});return;}
-    // 同步回傳（Safari webkit 版）：稍等確認真的進了全螢幕，沒進就假橫向
+    if(p&&p.then){p.then(lockLand).catch(function(){});return;}
     lockLand();
-    setTimeout(function(){if(!(document.fullscreenElement||document.webkitFullscreenElement)&&portrait)setFakeLand(true);},350);
     return;
   }
-  if(portrait)setFakeLand(true);
 }
 window.__lsToggleFs=toggleFs;
 b.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();toggleFs();});
