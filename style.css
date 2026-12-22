@@ -8498,3 +8498,19 @@ body[data-bg] #nav button.on{color:var(--pinkT)}
 .bgPrev{width:100%;aspect-ratio:3/4;border-radius:6px;border:1px solid rgba(0,0,0,.16);background:var(--sitebg);background-size:var(--sitebg-size,auto);background-repeat:var(--sitebg-rep,repeat);position:relative;overflow:hidden}
 .bgPrev::after{content:"";position:absolute;left:14%;right:14%;top:16%;height:34%;background:rgba(255,255,255,.88);border:2px solid rgba(90,59,46,.55);border-radius:7px}
 .bgPrev::before{content:"";position:absolute;left:18%;right:34%;top:60%;height:11%;background:rgba(255,255,255,.9);border-radius:6px;z-index:1}
+
+/* 電腦版橫向遊戲自動全螢幕填滿（2026-12-22，zoom.js __meowDeskFs 加 deskFsLand）：
+   只在電腦進橫向遊戲且全螢幕成立/請求中套用；手機無此 class、版面不變。回小窩鈕浮動保留可離開。 */
+body.deskFsLand.ingame{padding:0!important;overflow:hidden}
+body.deskFsLand.ingame #app{max-width:none!important;width:100%;height:var(--vvh,calc(100dvh / var(--z,1)));gap:0;margin:0}
+body.deskFsLand.ingame #top,body.deskFsLand.ingame #nav{display:none!important}
+body.deskFsLand.ingame #view{height:100%;width:100%}
+body.deskFsLand.ingame .gtop{position:fixed;top:8px;left:8px;z-index:140;background:transparent;padding:0;margin:0;box-shadow:none}
+body.deskFsLand.ingame .gtop .gname{display:none}
+body.deskFsLand.ingame .gtop .btn{opacity:.85}
+body.deskFsLand.ingame #gArea{height:100%;width:100%}
+body.deskFsLand.ingame #kpWrap,body.deskFsLand.ingame #scWrap,body.deskFsLand.ingame #bwWrap,
+body.deskFsLand.ingame #lcWrap,body.deskFsLand.ingame #lsWrap{width:100%!important;height:100%!important}
+body.deskFsLand.ingame #gArea.stFsHost{width:100%;height:100%;overflow-y:auto;overflow-x:hidden;background:#fff8ec}
+body.deskFsLand.ingame #gArea.stFsHost>.box{max-width:1100px!important;width:100%;margin:0 auto}
+body.deskFsLand.ingame #gArea.stFsHost .stScene2{aspect-ratio:auto;height:min(620px,calc(100svh / var(--z,1) - 180px));min-height:320px}
