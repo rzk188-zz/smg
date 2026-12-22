@@ -67,16 +67,15 @@ App.registerGame({
     el.innerHTML = `<div id="lcWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#f2ede3;overflow:hidden">
       <div id="lcSync" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#6b5a4a;font-size:15px">
         <div style="font-size:34px">🏙️</div><div>同步小鎮中…</div></div>
-      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe>
-      <button id="lcFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:5;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
+      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:none"></iframe></div>`;
     const frame = el.querySelector("iframe"), syncBox = el.querySelector("#lcSync");
     // 全螢幕（2026-12-18，照暗黑錄右上 ⛶ 鈕）：點了才進，不自動全螢幕。
     // 電腦/安卓走真全螢幕；iPhone 沒有元素全螢幕，退回假全螢幕把遊戲
     // 蓋滿整個畫面（底部導覽也蓋掉），再點一次 ✕ 回來。
     const wrap = el.querySelector("#lcWrap"), fsBtn = el.querySelector("#lcFs");
-    if(window.__meowIsIOS) fsBtn.style.display = "none"; // iOS 無全螢幕鈕，玩家自己轉橫向
+    // 全螢幕按鈕已移除，玩家自己轉橫向（橫放自動填滿保留）
     let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0;
-    const syncFsBtn = () => { fsBtn.textContent =
+    const syncFsBtn = () => { if(fsBtn) fsBtn.textContent =
       (document.fullscreenElement || document.webkitFullscreenElement || fakeFs) ? "✕" : "⛶"; };
     // 填滿畫面（假全螢幕或手機橫向自動模式共用）：蓋掉上方標題與底部導覽
     const setFill = on => {
@@ -131,12 +130,12 @@ App.registerGame({
     frame.addEventListener("load", () => { try{
       const d = frame.contentDocument; if(!d || d.getElementById("lc-meow-fs-css")) return;
       const st = d.createElement("style"); st.id = "lc-meow-fs-css";
-      st.textContent = ".lc-corner-right{right:calc(58px + env(safe-area-inset-right))!important}" +
-        ".lc-stats{right:calc(58px + env(safe-area-inset-right))!important}";
+      st.textContent = ".lc-corner-right{right:calc(8px + env(safe-area-inset-right))!important}" +
+        ".lc-stats{right:calc(8px + env(safe-area-inset-right))!important}";
       d.head.appendChild(st);
     }catch(e){} });
     const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now;
-      fsBtn.blur();
+      if(fsBtn) fsBtn.blur();
       if(fakeRotate && !document.fullscreenElement && !document.webkitFullscreenElement){ setFakeFs(false); return; }
       if(fakeFs){ setFakeFs(false); return; }
       if(document.fullscreenElement || document.webkitFullscreenElement){
@@ -149,8 +148,8 @@ App.registerGame({
         setTimeout(() => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) setFakeFs(true); }, 350);
         return; }
       setFakeFs(true); };
-    fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
-    fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
+    if(fsBtn) fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
+    if(fsBtn) fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
     const onFsChange = () => { syncFsBtn();
       // 進真全螢幕後只解除方向鎖定：直向維持直向，橫放維持橫向
       if(document.fullscreenElement || document.webkitFullscreenElement){

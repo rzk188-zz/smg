@@ -20,8 +20,7 @@ App.registerGame({
   },
   async _start(el, ctx){
     el.innerHTML = `<div id="kpWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#24140c;overflow:hidden">
-      <iframe allow="fullscreen; microphone" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
-      <button id="kpFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:5;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
+      <iframe allow="fullscreen; microphone" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
     const wrap = el.querySelector("#kpWrap"), frame = el.querySelector("iframe"),
           fsBtn = el.querySelector("#kpFs");
     // 存檔橋：進遊戲前把帳號存檔寫回 localStorage（同源），遊戲照原本方式讀；

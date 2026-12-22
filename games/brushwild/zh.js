@@ -179,7 +179,7 @@ function walk(n){if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n
  n.childNodes.forEach(walk)}
 new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")walk(m.target);if(m.type==="attributes")walk(m.target);m.addedNodes.forEach(walk)}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["title","aria-label","placeholder"]});
 // 全螢幕只給安卓/桌機（2026-12-22）：iOS 隱藏原作全螢幕開關，玩家自己轉橫向
-if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+if(true){
  const hideFs=()=>document.querySelectorAll('button,[role="button"]').forEach(b=>{
   const t=(b.getAttribute("aria-label")||"")+" "+(b.getAttribute("title")||"")+" "+(b.textContent||"");
   if(/Full screen|全螢幕/.test(t))b.style.display="none";});

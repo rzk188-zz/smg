@@ -33,8 +33,7 @@ App.registerGame({
   },
   async _start(el, ctx){
     el.innerHTML = `<div id="bwWrap" style="position:relative;width:100%;height:calc(100dvh - 64px);background:#f3ecd9;overflow:hidden">
-      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
-      <button id="bwFs" type="button" aria-label="全螢幕" title="全螢幕" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:5;width:40px;height:40px;border-radius:10px;border:1px solid #00000022;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer">⛶</button></div>`;
+      <iframe allow="fullscreen" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
     const wrap = el.querySelector("#bwWrap"), frame = el.querySelector("iframe"), fsBtn = el.querySelector("#bwFs");
     try{
       const remote = ctx.accountLoad ? await Promise.race([ctx.accountLoad("brushwild"),

@@ -146,7 +146,7 @@ App.registerGame({
           <div class="ktBtns"><button class="ktB grab" id="ktGrab"><span class="ktBi" id="ktGrabI">✋</span><b id="ktGrabL">拿／放</b></button><button class="ktB chop" id="ktChop"><span class="ktBi">🔪</span><b>按住切</b></button></div>
         </div></div>`;
       document.body.appendChild(R);
-      const fit = () => { if(!R) return; const st = R.querySelector("#ktStageL"), vw = window.innerWidth, vh = window.innerHeight, portrait = vh > vw && !window.__meowIsIOS, long = portrait ? vh : vw, short = portrait ? vw : vh;
+      const fit = () => { if(!R) return; const st = R.querySelector("#ktStageL"), vw = window.innerWidth, vh = window.innerHeight, portrait = false, long = portrait ? vh : vw, short = portrait ? vw : vh;
         st.classList.toggle("rot", portrait); st.style.width = long + "px"; st.style.height = short + "px";
         const topH = 64, hintH = 26, avH = short - topH - hintH - 14, avW = long - 2*Math.min(170, long*.2) - 24;
         const h = Math.max(140, Math.min(avH, avW * ROWS / COLS)); const c = R.querySelector("#ktC"); c.style.height = h + "px"; c.style.width = (h * COLS / ROWS) + "px"; };

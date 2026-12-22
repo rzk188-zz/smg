@@ -2404,7 +2404,7 @@ body.touch .tc .tc-menu-btn {
 (function(){var b=document.getElementById('ls-fs');
 // iOS 無全螢幕鈕、不假橫向（2026-12-22）：玩家自己轉手機橫向，鍵盤自然橫向
 var lsIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-if(lsIOS)b.style.display='none';
+b.style.display='none'; // 全螢幕按鈕全部移除（2026-12-22）
 // 鍵盤失效修復：按鈕被點後會搶走焦點，之後 Space/Enter 變成重按按鈕、技能鍵像失效。
 // 全螢幕鈕不搶焦點；任何按鈕點完自動失焦把焦點還給遊戲；按鈕聚焦時 Space/Enter 不觸發按鈕、照常進遊戲。
 b.addEventListener('mousedown',function(e){e.preventDefault();});
@@ -2867,7 +2867,7 @@ function toggleFs(){
   var touch=document.body.classList.contains('touch')||('ontouchstart' in window);
   var canLock=!!(screen.orientation&&screen.orientation.lock);
   // iOS 不假橫向（按鈕已隱藏）；安卓/桌機走真全螢幕＋lock landscape
-  if(lsIOS)return;
+  return; // 全螢幕全部移除，自己轉橫向
   var el=document.documentElement;
   var lockLand=function(){try{var lp=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(lp&&lp.catch)lp.catch(function(){});}catch(e){}};
   var req=el.requestFullscreen||el.webkitRequestFullscreen;
@@ -2879,6 +2879,9 @@ function toggleFs(){
     return;
   }
 }
+// 原作內建全螢幕鈕一併隱藏（2026-12-22 全部移除）
+(function(){function hideFs(){document.querySelectorAll('button,[role="button"]').forEach(function(x){var t=(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')+' '+(x.textContent||'');if(/Fullscreen|Full screen|全螢幕/.test(t)&&x.id!=='ls-fs')x.style.display='none';});}
+new MutationObserver(hideFs).observe(document.documentElement,{childList:true,subtree:true});hideFs();})();
 window.__lsToggleFs=toggleFs;
 b.addEventListener('pointerup',function(e){e.preventDefault();e.stopPropagation();toggleFs();});
 b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
@@ -3064,7 +3067,7 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
     var tc=document.querySelector('.tc-menu');
     if(tc&&!tc.querySelector('#ls-social-tc'))tc.appendChild(makeSocial('tc-menu-btn'));
     var row=document.querySelector('.hud-row');
-    b.style.display=lsIOS?'none':''; // iOS 無全螢幕鈕（2026-12-22），安卓/桌機右上浮動鈕常駐
+    b.style.display='none'; // iOS 無全螢幕鈕（2026-12-22），安卓/桌機右上浮動鈕常駐
     if(!row){ paintBadge(); return; }
     if(!row.querySelector('#ls-social'))row.appendChild(makeSocial('hud-menu-btn'));
     if(!document.body.classList.contains('touch')&&!row.querySelector('#ls-settings')){

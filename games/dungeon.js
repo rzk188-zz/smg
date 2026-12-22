@@ -741,7 +741,7 @@ const dungeonGame = {
     const fsBtn=document.createElement("button");
     fsBtn.type="button"; fsBtn.textContent="⛶"; fsBtn.setAttribute("aria-label","全螢幕"); fsBtn.title="全螢幕";
     fsBtn.style.cssText="position:fixed;top:calc(112px + env(safe-area-inset-top));right:max(calc(8px + env(safe-area-inset-right)),calc(50vw / var(--z,1) - 236px));z-index:9999;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
-    if(window.__meowIsIOS) fsBtn.style.display="none"; // iOS 無全螢幕鈕，玩家自己轉橫向
+    fsBtn.style.display="none"; // 全螢幕按鈕全部移除，玩家自己轉橫向
     let fakeFs=false, fsLast=0;
     const syncFsBtn=()=>{ const on=!!(document.fullscreenElement||document.webkitFullscreenElement||fakeFs);
       fsBtn.textContent=on?"✕":"⛶";

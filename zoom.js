@@ -68,7 +68,7 @@
 window.__meowIsIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 window.__meowFsLand = function(wrap, btn){
-  if(window.__meowIsIOS){ if(btn) btn.style.display = "none";
+  if(true){ if(btn) btn.remove(); // 全螢幕按鈕全部移除（2026-12-22），所有遊戲自己轉橫向
     return { toggle(){}, stop(){} }; }
   let last = 0;
   const lock = o => { try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(o); if(p && p.catch) p.catch(()=>{}); }catch(e){} };

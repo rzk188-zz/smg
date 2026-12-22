@@ -203,7 +203,7 @@ App.registerGame({
       cv = $("#drCv"); if(!cv) return;
       const full = box.classList.contains("drFull"), dpr = Math.min(2.5, window.devicePixelRatio||1) * (full ? 1.4 : 1);
       if(full){ // big canvas is landscape: turn the whole panel sideways when the phone is held upright
-        const vw = window.innerWidth, vh = window.innerHeight, portrait = vh > vw && !window.__meowIsIOS, long = portrait ? vh : vw, short = portrait ? vw : vh;
+        const vw = window.innerWidth, vh = window.innerHeight, portrait = false, long = portrait ? vh : vw, short = portrait ? vw : vh;
         box.classList.toggle("rot", portrait); box.style.width = long + "px"; box.style.height = short + "px";
         const side = Math.min(190, long * .22), cw = Math.max(200, Math.min((short - 20) * W / H, long - side*2 - 36));
         cv.style.width = cw + "px";
@@ -422,7 +422,7 @@ App.registerGame({
                 <div class="drToolRow">${TOOLS.map(([k,ic,nm])=>`<button data-t="${k}" title="${nm}"><span>${ic}</span><i>${nm}</i></button>`).join("")}</div>
                 <div class="drColRow"><div class="drCols">${PALETTE.map(c=>`<button data-c="${c}" style="background:${c}"></button>`).join("")}</div><label class="drPickC" title="自己調顏色"><input type="color" id="drColor">🎨</label></div>
                 <div class="drSzRow"><span class="drDot" id="drDot"></span><input type="range" id="drSize" min="2" max="48" step="1"><span class="drSzN" id="drSzN"></span></div>
-                <div class="drActRow"><button id="drUndo">↩ 復原</button><button id="drRedo">↪ 重做</button><button id="drClr">🗑 清空</button><button id="drHint">💡 提示</button>${window.__meowIsIOS ? "" : `<button id="drFull">⛶ 大畫布</button>`}</div>
+                <div class="drActRow"><button id="drUndo">↩ 復原</button><button id="drRedo">↪ 重做</button><button id="drClr">🗑 清空</button><button id="drHint">💡 提示</button></div>
               </div>
               <div class="drFeed" id="drFeed"></div><button class="btn sub drGive" id="drGive">😵 放棄這題</button>`
             : solvedMe ? `<div class="drFeed" id="drFeed"></div><div class="drSolved">🎉 你猜對了！等其他人猜…</div>`

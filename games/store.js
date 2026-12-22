@@ -1465,7 +1465,7 @@ App.registerGame({
     const fsBtn = document.createElement("button");
     fsBtn.type = "button"; fsBtn.textContent = "⛶"; fsBtn.setAttribute("aria-label", "全螢幕"); fsBtn.title = "全螢幕";
     fsBtn.style.cssText = "position:absolute;top:8px;right:8px;z-index:10;width:40px;height:40px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:#fff;font-size:20px;line-height:1;cursor:pointer";
-    if(window.__meowIsIOS) fsBtn.style.display="none"; // iOS 無全螢幕鈕，玩家自己轉橫向
+    fsBtn.style.display="none"; // 全螢幕按鈕全部移除，玩家自己轉橫向
     let fakeFs = false, fsLast = 0, autoLand = false, fakeRotate = false, rotateTimer = 0, fsAlive = true;
     // 手機捲動卡住修復：tick 每 0.9 秒 paintTab 整段重建 #stTab，手指捲動/慣性捲動中
     // DOM 被換掉會讓 iOS 捲動直接卡死。捲動中先擱置重建，停下來才補畫一次。
