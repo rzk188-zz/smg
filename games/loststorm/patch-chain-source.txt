@@ -3460,3 +3460,16 @@ __lsBundle=__lsBundle.split("const site=lsS55RidgeSite(zone,[`storm_rim`]);").jo
 __lsBundle=__lsBundle.split('a3054cb6118b60e08c2f8a8f09d871335cbf6b6a').join('56c6149');
 
 // 2026-12-22 sync21: 56c6149 -> 9666d06, 225 patches (perf39/echo45/mage9/shots68/vault64), supporter packs 095ca32+f58e69e excluded, asset pin 9666d06. Vault ls21Eased renamed ls21VaultEased. SW v1494.
+
+// 2026-12-22 「出了點問題」橫幅修復：原作 Md 幀迴圈只要任一幀 throw 就呼叫
+// fault()，oFe 的 faulted 是終端狀態（nFe 永遠回 faulted），單幀 transient
+// 錯誤（切區/遠端玩家加入等）會讓橫幅永久掛著、遊戲明明還在跑。
+// 改連續 30 幀都 throw 才跳橫幅（真故障照跳），成功一幀就歸零；
+// 每波第一個錯誤存 localStorage meow-ls-last-fault 供日後診斷。
+__lsBundle=__lsBundle
+  .split("function Md(e,t,n,r){let i=!1,a=0,o=Ace,s=()=>{o(),a+=1;let e=a,t=t=>{e===a&&(a+=1,o(),c(t))};o=r.timers.after(kce.fallbackMs,()=>t(r.now())),n.request(t)},c=n=>{s();try{e(n)}catch(e){if(i)return;i=!0,t(e)}};return s(),{rearm:s}}")
+  .join("function Md(e,t,n,r){let i=!1,a=0,f=0,o=Ace,s=()=>{o(),a+=1;let e=a,t=t=>{e===a&&(a+=1,o(),c(t))};o=r.timers.after(kce.fallbackMs,()=>t(r.now())),n.request(t)},c=n=>{s();try{e(n);f=0}catch(e){f+=1;if(f===1){try{localStorage.setItem(`meow-ls-last-fault`,JSON.stringify({at:Date.now(),msg:String(e&&e.stack||e).slice(0,2000)}))}catch(_){}}if(i||f<30)return;i=!0,t(e)}};return s(),{rearm:s}}")
+  // spell trails fragment shader 的 #include 必須在行首 three 才會展開，
+  // 原 patch 寫在 ; 後同行，shader 編譯失敗（軌跡材質壞掉＋console 噴錯）。
+  .split("1.);#include <colorspace_fragment>}\"")
+  .join("1.);\\n#include <colorspace_fragment>\\n}\"");
