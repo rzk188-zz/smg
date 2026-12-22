@@ -1210,8 +1210,12 @@
       window.__lsCullIn2=lsCoarse?1024:1296;
       window.__lsFrameNo=0;
       (function lsFrameTick(){ requestAnimationFrame(lsFrameTick); window.__lsFrameNo++; })();
-      var lsCulledRoots=[],lsCullZone=null;
+      var lsCulledRoots=[],lsCullZone=null,lsCullBatch=0;
+      // v1418 卡頓：原本每 400ms 一次處理全部 rig（75 隻）＋v1417 每隻
+      // 整棵 traverse 驗證，手機上是規律性頓一下。改 200ms 分兩批輪流
+      // （每隻仍 400ms 處理一次，單次尖峰減半），驗證改便宜簽章。
       setInterval(function(){
+        lsCullBatch^=1;
         try{
           var sc=window.__lsScene,w=window.__lsWorld;
           if(!sc||!w||!w.player||!w.zone)return;
@@ -1229,6 +1233,7 @@
           var shadowOn=!!(window.__lsRenderer&&window.__lsRenderer.shadowMap&&window.__lsRenderer.shadowMap.enabled);
           var kids=sc.children.slice();
           for(var j=0;j<kids.length;j++){
+            if((j&1)!==lsCullBatch)continue;
             var o=kids[j];
             if(!o||o===keep1||o===keep2||o===keep3)continue;
             if(o.userData.__lsRigRoot===undefined){
@@ -1328,8 +1333,15 @@
               // 重掃後依距離立即套用保留/還原）。
               var cached=o.userData.__lsSkins||[],stale=cached.length===0;
               if(!stale){ var n0=cached[0],anc=n0; while(anc&&anc!==o)anc=anc.parent; if(anc!==o)stale=true; }
-              if(!stale){ var cnt=0; o.traverse(function(x){ if(x.isSkinnedMesh)cnt++; });
-                if(cnt!==cached.length)stale=true; }
+              if(!stale){ var n1=cached[cached.length-1],anc2=n1; while(anc2&&anc2!==o)anc2=anc2.parent; if(anc2!==o)stale=true; }
+              // v1418：整棵 traverse 數部位每輪 75 隻太貴（實測桌面 1.26ms/
+              // 輪、手機數倍，400ms 一頓）。改 root 子物件數簽章：換模型
+              // 子物件數幾乎必變，變了才整棵重數；簽章沒變就信任快取。
+              if(!stale){ var sig=o.children.length;
+                if(o.userData.__lsChildSig===undefined)o.userData.__lsChildSig=sig;
+                else if(sig!==o.userData.__lsChildSig){ o.userData.__lsChildSig=sig;
+                  var cnt=0; o.traverse(function(x){ if(x.isSkinnedMesh)cnt++; });
+                  if(cnt!==cached.length)stale=true; } }
               if(stale){ o.userData.__lsRigRoot=undefined; o.userData.__lsKeepParts=undefined;
                 o.userData.__lsPartLod=undefined; continue; }
             }
@@ -1344,7 +1356,7 @@
             // 14m 外隔 10 幀、20m 外隔 16 幀），原本固定隔 3 幀，遠怪
             // 骨骼矩陣+骨頭貼圖上傳比動畫本身還勤，純浪費。畫面不變：
             // 姿勢本來就只在動畫幀更新。
-            var skelDiv=d2>400?16:(d2>196?10:(d2>64?6:1));
+            var skelDiv=d2>400?16:(d2>196?10:(d2>64?6:(d2>25?2:1))); // v1418：5-8m 骨骼隔幀（姿勢慢 1 幀看不出，骨頭貼圖上傳減半）
             o.userData.__lsSkelDiv=skelDiv;
             // v1338 遠怪簡化：16m 外留前 3 部位、22m 外留前 2 部位
             // （2m hysteresis 防邊界閃爍）。每輪都檢查：遊戲中途打開的
@@ -1362,7 +1374,7 @@
                 // 特殊部位不佔保留名額、每輪直接依規則顯示（陰影關時
                 // shadowCaster 不可被全還原打開，眼睛 11m 外藏）
                 sm.userData.__lsLodHidden=0;
-                sm.visible=sm.name==='shadowCaster'?(shadowOn&&wantLod<2):(wantLod<1);
+                sm.visible=sm.name==='shadowCaster'?(shadowOn&&wantLod<1):(wantLod<1); // v1418：陰影投射只留 11m 內，11-14m 怪影看不出、省 shadow draw call
               }else if((sm.userData.__lsRank||0)>=wantKeep){
                 if(sm.visible){ sm.visible=false; sm.userData.__lsLodHidden=1; }
                 else sm.userData.__lsLodHidden=1;
@@ -1388,11 +1400,11 @@
               o.userData.__lsShadowOn=shadowOn;
               var eyes=o.userData.__lsEyes||[],casters=o.userData.__lsCasters||[];
               for(var a=0;a<eyes.length;a++)if(!eyes[a].userData.__lsLodHidden)eyes[a].visible=wantLod<1;
-              for(var b=0;b<casters.length;b++)casters[b].visible=shadowOn&&wantLod<2;
+              for(var b=0;b<casters.length;b++)casters[b].visible=shadowOn&&wantLod<1;
             }
           }
         }catch(e){}
-      },400);
+      },200);
 
       // 裝備外觀先移除（2026-12-18），武器外觀保留。
       // 坐騎已完整移除（2026-12-19 使用者決定）：不再掛坐騎模型、
