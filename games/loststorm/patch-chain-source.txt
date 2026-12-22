@@ -3458,3 +3458,5 @@ __lsBundle=__lsBundle.split("const site=lsS55RidgeSite(zone,[`lava_depths_2`]);"
 __lsBundle=__lsBundle.split("const site=lsS55RidgeSite(zone,[`storm_rim`]);").join("const site=lsWindListed(zone)?lsS55RidgeSite(zone,[`storm_rim`]):null;");
 
 __lsBundle=__lsBundle.split('a3054cb6118b60e08c2f8a8f09d871335cbf6b6a').join('56c6149');
+
+// 2026-12-22 sync21: 56c6149 -> 9666d06, 225 patches (perf39/echo45/mage9/shots68/vault64), supporter packs 095ca32+f58e69e excluded, asset pin 9666d06. Vault ls21Eased renamed ls21VaultEased. SW v1494.
