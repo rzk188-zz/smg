@@ -35,6 +35,7 @@
   // 滑鼠、手指的座標
   wrapGet(MouseEvent.prototype, ["clientX", "clientY", "pageX", "pageY", "x", "y", "offsetX", "offsetY"], div);
   if(window.Touch) wrapGet(Touch.prototype, ["clientX", "clientY", "pageX", "pageY"], div);
+  const vvH = window.VisualViewport && desc(VisualViewport.prototype, "height"); // 先抓原始 getter，下面 wrap 後會被除過
   if(window.VisualViewport) wrapGet(VisualViewport.prototype, ["width", "height", "offsetLeft", "offsetTop", "pageLeft", "pageTop"], div);
   // 座標找元素
   for(const k of ["elementFromPoint", "elementsFromPoint", "caretRangeFromPoint", "caretPositionFromPoint"]){ const f = Document.prototype[k]; if(!f) continue;
@@ -47,10 +48,14 @@
     return Math.max(1, Math.min(1.6, Math.round(z * 20) / 20));
   }
   function apply(){
-    const z = calc(), d = document.documentElement; if(z === Z && (z === 1 || d.style.zoom)) return;
-    Z = z; d.style.zoom = z === 1 ? "" : String(z); d.style.setProperty("--z", String(z));
+    const z = calc(), d = document.documentElement;
+    if(z !== Z || (z !== 1 && !d.style.zoom)){ Z = z; d.style.zoom = z === 1 ? "" : String(z); d.style.setProperty("--z", String(z)); }
+    // iPad Safari 工具列收放時 visualViewport 才是真的可見高度；換算回 zoom 前 CSS px
+    const vh = (vvH && window.visualViewport ? vvH.get.call(window.visualViewport) : realH()) / Z;
+    d.style.setProperty("--vvh", vh + "px");
   }
   window.__zoom = () => Z;
   apply();
   window.addEventListener("resize", apply);
+  if(window.visualViewport) visualViewport.addEventListener("resize", apply);
 })();

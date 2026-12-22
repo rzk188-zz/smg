@@ -8816,3 +8816,19 @@ html:has(body[data-theme="night"]){background:#1b1f35}
 .pochiPrevCat{--pcw:140px;width:140px;height:140px;display:block;margin:0 auto;transform:translateX(14%)}
 .pochiPrevCat[data-anim="idle"]{background-size:calc(var(--pcw)*6) var(--pcw);animation:pcAnimS 1.2s steps(6) infinite}
 #pk .pochiPickCat{transform:translateX(16%)}
+
+/* iPad/平板橫向遊戲滿版：標題列改浮動不佔高、去 body/#app 留白，
+   iframe 遊戲高度用 visualViewport（--vvh，zoom.js 換算）不用 100dvh（zoom 下會超出被切底） */
+@media (orientation:landscape) and (pointer:coarse) and (min-width:700px){
+  body.ingame{padding:0!important}
+  body.ingame #app{max-width:none!important;width:100%;gap:0}
+  body.ingame #top{display:none}
+  body.ingame .gtop{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:30;background:transparent;padding:0;margin:0;box-shadow:none}
+  body.ingame .gtop .gname{display:none}
+  body.ingame .gtop .btn{opacity:.85}
+  body.ingame #view{height:var(--vvh,calc(100dvh / var(--z,1)))}
+  body.ingame #gArea:has(>#kpWrap),body.ingame #gArea:has(>#scWrap),body.ingame #gArea:has(>#lsWrap){height:100%}
+  #kpWrap,#scWrap{height:100%!important}
+  #lsWrap{height:var(--vvh,calc(100dvh / var(--z,1)))!important}
+  #kpWrap:fullscreen,#scWrap:fullscreen,#kpWrap:-webkit-full-screen,#scWrap:-webkit-full-screen{width:100%!important;height:100%!important}
+}
