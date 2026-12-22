@@ -2835,10 +2835,13 @@ function toggleFs(){
   b.blur();
   if(fakeLand){setFakeLand(false);return;}
   var fsEl=document.fullscreenElement||document.webkitFullscreenElement;
-  if(fsEl){(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);return;}
+  if(fsEl){try{var ap=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('any');if(ap&&ap.catch)ap.catch(function(){});}catch(e){}
+    (document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);return;}
   var portrait=window.matchMedia('(orientation: portrait)').matches;
   var touch=document.body.classList.contains('touch')||('ontouchstart' in window);
-  if(portrait&&touch){setFakeLand(true);return;}
+  var canLock=!!(screen.orientation&&screen.orientation.lock);
+  // 安卓有 lock：走真全螢幕＋lock landscape（下方）；只有 iOS 無 lock 才假橫向
+  if(portrait&&touch&&!canLock){setFakeLand(true);return;}
   var el=document.documentElement;
   var lockLand=function(){try{var lp=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(lp&&lp.catch)lp.catch(function(){});}catch(e){}};
   var req=el.requestFullscreen||el.webkitRequestFullscreen;
