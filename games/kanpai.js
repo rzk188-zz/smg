@@ -143,38 +143,9 @@ App.registerGame({
     this._saveStop = () => { clearInterval(saveTimer); clearInterval(lbTimer); if(lbUnsub) lbUnsub(); lbSync(); pushSave();
       if(ctx.accountFlush) ctx.accountFlush("kanpai").catch(() => {}); };
 
-    // 全螢幕（照微光溪谷）：右上 ⛶ 點了才進；電腦/安卓真全螢幕，iPhone 假全螢幕蓋滿畫面
-    let fakeFs = false, fsLast = 0;
-    const syncFsBtn = () => { fsBtn.textContent =
-      (document.fullscreenElement || document.webkitFullscreenElement || fakeFs) ? "✕" : "⛶"; };
-    const setFakeFs = on => { fakeFs = on;
-      wrap.style.position = on ? "fixed" : "relative";
-      wrap.style.inset = on ? "0" : "";
-      wrap.style.height = on ? "100dvh" : "calc(100dvh - 64px)";
-      wrap.style.width = "100%"; wrap.style.zIndex = on ? "9998" : "";
-      syncFsBtn(); };
-    const toggleFs = () => { const now = Date.now(); if(now - fsLast < 600) return; fsLast = now;
-      fsBtn.blur();
-      if(fakeFs){ setFakeFs(false); return; }
-      if(document.fullscreenElement || document.webkitFullscreenElement){
-        (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
-      const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
-      if(req){ let pr; try{ pr = req.call(wrap); }catch(e){ pr = null; }
-        if(pr && pr.then){ pr.catch(() => setFakeFs(true)); return; }
-        setTimeout(() => { if(!(document.fullscreenElement || document.webkitFullscreenElement)) setFakeFs(true); }, 350);
-        return; }
-      setFakeFs(true); };
-    fsBtn.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); toggleFs(); });
-    fsBtn.addEventListener("click", e => { e.preventDefault(); toggleFs(); });
-    document.addEventListener("fullscreenchange", syncFsBtn);
-    document.addEventListener("webkitfullscreenchange", syncFsBtn);
-    this._stop = () => {
-      document.removeEventListener("fullscreenchange", syncFsBtn);
-      document.removeEventListener("webkitfullscreenchange", syncFsBtn);
-      if(fakeFs) setFakeFs(false);
-      if(document.fullscreenElement === wrap || document.webkitFullscreenElement === wrap)
-        (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document);
-    };
+    // 全螢幕強制橫向：安卓真全螢幕＋lock landscape，iOS 假橫向（zoom.js 共用）
+    const fsLand = window.__meowFsLand(wrap, fsBtn);
+    this._stop = () => fsLand.stop();
   },
   unmount(){ document.body.classList.remove("elOn"); if(this._saveStop) this._saveStop(); if(this._stop) this._stop(); },
 });

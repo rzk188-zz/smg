@@ -58,4 +58,55 @@
   apply();
   window.addEventListener("resize", apply);
   if(window.visualViewport) visualViewport.addEventListener("resize", apply);
+
+// 全螢幕強制橫向（2026-12-22 使用者定案）：安卓/有 orientation.lock 的裝置
+// 真全螢幕＋lock landscape； iOS 無 lock 改假橫向（直向時整個 wrap 轉 90 度
+// 蓋滿畫面，裝置轉橫自動回正）。退出還原 lock any（跟著裝置轉）。
+window.__meowFsLand = function(wrap, btn){
+  let fake=false, last=0, saved=null;
+  const lock = o => { try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(o); if(p && p.catch) p.catch(()=>{}); }catch(e){} };
+  const sync = () => { if(btn) btn.textContent = (document.fullscreenElement || document.webkitFullscreenElement || fake) ? "✕" : "⛶"; };
+  const fitFake = () => { if(!fake) return;
+    const vw = window.innerWidth, vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const s = wrap.style;
+    s.position="fixed"; s.zIndex="9998"; s.margin="0";
+    if(vh > vw){ s.left="50%"; s.top="50%"; s.right="auto"; s.bottom="auto";
+      s.width=vh+"px"; s.height=vw+"px";
+      s.transform="translate(-50%,-50%) rotate(90deg)"; }
+    else { s.left="0"; s.top="0"; s.right="auto"; s.bottom="auto";
+      s.width=vw+"px"; s.height=vh+"px"; s.transform=""; }
+  };
+  const setFake = on => { fake=on;
+    if(on){ saved = wrap.getAttribute("style") || ""; fitFake();
+      addEventListener("resize", fitFake); addEventListener("orientationchange", fitFake);
+      if(window.visualViewport) visualViewport.addEventListener("resize", fitFake); }
+    else { removeEventListener("resize", fitFake); removeEventListener("orientationchange", fitFake);
+      if(window.visualViewport) visualViewport.removeEventListener("resize", fitFake);
+      if(saved != null) wrap.setAttribute("style", saved); saved=null; }
+    sync(); };
+  const toggle = () => { const now=Date.now(); if(now-last<600) return; last=now;
+    if(btn) btn.blur();
+    if(fake){ setFake(false); return; }
+    if(document.fullscreenElement || document.webkitFullscreenElement){
+      lock("any");
+      (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); return; }
+    const canLock = !!(screen.orientation && screen.orientation.lock);
+    const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+    if(req && canLock){ let pr; try{ pr = req.call(wrap); }catch(e){ pr=null; }
+      if(pr && pr.then){ pr.then(()=>lock("landscape")).catch(()=>setFake(true)); return; }
+      lock("landscape");
+      setTimeout(()=>{ if(!(document.fullscreenElement||document.webkitFullscreenElement)) setFake(true); },350);
+      return; }
+    setFake(true); };
+  if(btn){ btn.addEventListener("pointerup", e=>{ e.preventDefault(); e.stopPropagation(); toggle(); });
+           btn.addEventListener("click", e=>{ e.preventDefault(); toggle(); }); }
+  const onFs = () => { if(!(document.fullscreenElement||document.webkitFullscreenElement)) lock("any"); sync(); };
+  document.addEventListener("fullscreenchange", onFs);
+  document.addEventListener("webkitfullscreenchange", onFs);
+  return { toggle, stop(){ document.removeEventListener("fullscreenchange", onFs);
+    document.removeEventListener("webkitfullscreenchange", onFs);
+    if(fake) setFake(false);
+    if(document.fullscreenElement===wrap || document.webkitFullscreenElement===wrap){ lock("any");
+      (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); } } };
+};
 })();
