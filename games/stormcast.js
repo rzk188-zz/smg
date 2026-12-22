@@ -56,7 +56,12 @@ App.registerGame({
     // sid 是每台裝置自己的：同帳號開手機＋電腦也看得到彼此。
     let myName = "", myLook = "girl", myBoat = null, myParty = null, helloTimer = null, flushTimer = null, seq = 0;
     const pending = {};
-    const sid = "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    // sid 固定在這個分頁（sessionStorage）：退出再進還是同一個 sid，別人那邊沿用同一個玩家物件，
+    // 不會新舊兩個分身並排；開新分頁/別台裝置 sessionStorage 不同，照樣是不同玩家。
+    let sid = null;
+    try{ sid = sessionStorage.getItem("stormcast.sid"); }catch(e){}
+    if(!sid){ sid = "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      try{ sessionStorage.setItem("stormcast.sid", sid); }catch(e){} }
     const seen = new Map();
     const sendBc = p => { try {
       // 隊伍快照：遊戲給的標籤 -1=我自己，換成我的 sid 別人才能對回我這台
@@ -114,8 +119,11 @@ App.registerGame({
       if(B && B.lsWorldConnect) offWorld = B.lsWorldConnect(recv,
         ok => { if(ok && myName) sendBc({ k: "hello" }); });
     }catch(e){}
+    const onHide = () => { if(myName) sendBc({ k: "bye" }); };   // 關分頁/切走 App 也通知別人清掉我（unmount 不一定會跑）
+    addEventListener("pagehide", onHide);
     this._bridgeStop = () => {
       sendBc({ k: "bye" });
+      removeEventListener("pagehide", onHide);
       removeEventListener("message", onMsg); offBc(); if(offWorld) offWorld();
       if(helloTimer) clearInterval(helloTimer); if(flushTimer) clearTimeout(flushTimer);
       if(ctx.accountFlush) ctx.accountFlush("stormcast").catch(() => {});
