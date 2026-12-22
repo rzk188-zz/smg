@@ -2154,10 +2154,10 @@ const App = (function(){
     pochiCleaning = false; if(r) pochiRoomSt = r;
   }
   // 房間外觀：牆壁/地板風格 A-X 分開選混搭，存共用存檔 room.wall/floor（房間顏色調整已刪除）
-  const POCHI_WF = [["A","奶油素牆","淺原木"],["B","粉紅格紋","白木"],["C","薄荷條紋","淺灰木"],["D","天空雲朵","白瓷磚"],["E","奶茶磚牆","深胡桃木"],["F","櫻花花瓣","粉白棋盤"],["G","森綠葉紋","原木拼花"],["H","薰衣草星月","紫灰木"],["I","檸檬圓點","蜂蜜木"],["J","海洋波浪","沙色木"],["K","草莓紅格","奶油瓷磚"],["L","黑白線條","灰水泥"],["M","和紙米牆","榻榻米"],["N","北歐木條","人字橡木"],["O","復古綠花磚","菱格地"],["P","咖啡館磚","深木寬板"],["Q","彩虹漸層","粉彩木"],["R","夜空星星","深灰木"],["S","珊瑚拱形","陶土磚"],["T","青瓷格磚","米白石紋"],["U","紫藤花牆","淺紫木"],["V","焦糖棋盤","焦糖木"],["W","冰藍雪花","冰白瓷磚"],["X","黑金牆","黑大理石"]];
+  const POCHI_WF = [["A","奶油素牆","淺原木"],["B","粉紅格紋","白木"],["C","薄荷條紋","淺灰木"],["D","天空雲朵","白瓷磚"],["E","奶茶磚牆","深胡桃木"],["F","櫻花花瓣","粉白棋盤"],["G","森綠葉紋","原木拼花"],["H","薰衣草星月","紫灰木"],["I","檸檬圓點","蜂蜜木"],["J","海洋波浪","沙色木"],["K","草莓紅格","奶油瓷磚"],["L","黑白線條","灰水泥"],["M","和紙米牆","榻榻米"],["N","北歐木條","人字橡木"],["O","復古綠花磚","菱格地"],["P","咖啡館磚","深木寬板"],["Q","彩虹漸層","粉彩木"],["R","夜空星星","深灰木"],["S","珊瑚拱形","陶土磚"],["T","青瓷格磚","米白石紋"],["U","紫藤花牆","淺紫木"],["V","焦糖棋盤","焦糖木"],["W","冰藍雪花","冰白瓷磚"],["X","黑金牆","黑大理石"],["Y","淺藍格紋",null]];
   function pochiRoomCfg(){
     const r = (pochiRoomSt && pochiRoomSt.room) || {};
-    return { wall: /^[A-X]$/.test(r.wall || "") ? r.wall : null, floor: /^[A-X]$/.test(r.floor || "") ? r.floor : null,
+    return { wall: /^[A-Y]$/.test(r.wall || "") ? r.wall : null, floor: /^[A-X]$/.test(r.floor || "") ? r.floor : null,
       bg: "theme" }; // 房子外背景只跟隨現在風格，已選自訂色強制跟隨
   }
   async function pochiSaveRoom(patch){
@@ -2389,11 +2389,11 @@ const App = (function(){
       </div>
       ${pochiEditing ? (() => { const layout = pochiLayout(), placed = layout.filter(it => it.on);
         const itemBtn = it => { const own = pochiOwned(it.id) || it.on; return `<button class="pochiDecorItem${it.on ? " on" : ""}${own ? "" : " lock"}${pochiSel === it.id ? " sel" : ""}" data-pcat="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>${it.on ? "已佈置" : own ? "已擁有" : "🪙 " + POCHI_PRICE[it.id]}</small></button>`; };
-        const tabs = [["items","家具",layout.length],["wall","牆壁",POCHI_WF.length],["floor","地板",POCHI_WF.length],["placed","已放",placed.length + allBeds.length]];
+        const tabs = [["items","家具",layout.length],["wall","牆壁",POCHI_WF.length],["floor","地板",POCHI_WF.filter(w=>w[2]).length],["placed","已放",placed.length + allBeds.length]];
         const body = pochiDecorTab === "wall"
           ? `<div class="pochiWFPick"><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pw-${w[0]}${roomCfg.wall===w[0]?" sel":""}" data-pwall="${w[0]}" title="${w[1]}"><span>${w[1]}</span></button>`).join("")}</div></div>`
           : pochiDecorTab === "floor"
-          ? `<div class="pochiWFPick"><div class="pochiWFGrid">${POCHI_WF.map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[2]}"><span>${w[2]}</span></button>`).join("")}</div></div>`
+          ? `<div class="pochiWFPick"><div class="pochiWFGrid">${POCHI_WF.filter(w=>w[2]).map(w=>`<button class="pochiWFThumb pf-${w[0]}${roomCfg.floor===w[0]?" sel":""}" data-pfloor="${w[0]}" title="${w[2]}"><span>${w[2]}</span></button>`).join("")}</div></div>`
           : pochiDecorTab === "placed"
           ? `<div class="pochiDecorGrid">${allBeds.map(b => `<button class="pochiDecorItem on${pochiSel === "bed:" + b.uid ? " sel" : ""}" data-pplaced="bed:${b.uid}"><i class="pochiBedImg pochiBedThumb bed-${b.color}"></i><span>${b.mine ? "我的床" : esc(b.name) + "的床"}</span><small>已佈置・點選調整</small></button>`).join("")}${placed.map(it => `<button class="pochiDecorItem on${pochiSel === it.id ? " sel" : ""}" data-pplaced="${it.id}"><i class="pochiSpr ${it.cls}"></i><span>${it.name}</span><small>已佈置・點選調整</small></button>`).join("")}</div>${placed.length ? "" : `<div class="pochiDecorEmpty">還沒放家具，去「家具」分頁挑一件吧</div>`}`
           : `<div class="pochiDecorGrid">${layout.map(itemBtn).join("")}</div>`;

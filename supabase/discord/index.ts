@@ -309,7 +309,7 @@ async function handleCard(req: Request, discordId: unknown): Promise<Response> {
     });
     const cfg = (pochi.room && typeof pochi.room === "object") ? pochi.room : {};
     return { v: 2, items, beds, room: {
-      wall: typeof cfg.wall === "string" && /^[A-X]$/.test(cfg.wall) ? cfg.wall : null,
+      wall: typeof cfg.wall === "string" && /^[A-Y]$/.test(cfg.wall) ? cfg.wall : null,
       floor: typeof cfg.floor === "string" && /^[A-X]$/.test(cfg.floor) ? cfg.floor : null,
     } };
   })();

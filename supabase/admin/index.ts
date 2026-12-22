@@ -155,7 +155,7 @@ async function pochiView(coupleId: string, uid: string) {
     glasses: owned.has("pochi_glasses_" + uid) || (profile?.outfits || []).includes("glasses"),
     xmasHat: owned.has("pochi_xmasHat_" + uid) || (profile?.outfits || []).includes("xmasHat"),
     xmasScarf: owned.has("pochi_xmasScarf_" + uid) || (profile?.outfits || []).includes("xmasScarf"),
-    wall: /^[A-X]$/.test(room?.state?.room?.wall || "") ? room.state.room.wall : null,
+    wall: /^[A-Y]$/.test(room?.state?.room?.wall || "") ? room.state.room.wall : null,
     floor: /^[A-X]$/.test(room?.state?.room?.floor || "") ? room.state.room.floor : null,
     beds: room?.state?.beds && typeof room.state.beds === "object" ? Object.keys(room.state.beds).length : 0,
     profile, profileSql,
