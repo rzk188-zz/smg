@@ -154,7 +154,7 @@ App.registerGame({
     function fsLayout(){
       const st = $("#ptStage"); if(!st || !FS.on) return;
       const vw = window.innerWidth, vh = window.innerHeight, W = st.offsetWidth, H = st.offsetHeight, m = 10;
-      FS.rot = vh > vw * 1.15; document.body.classList.toggle("ptFsRot", FS.rot);
+      FS.rot = !window.__meowIsIOS && vh > vw * 1.15; document.body.classList.toggle("ptFsRot", FS.rot);
       if(FS.rot){ FS.s = Math.min((vh - m*2)/W, (vw - m*2)/H); FS.tx = vw - (vw - H*FS.s)/2; FS.ty = (vh - W*FS.s)/2; st.style.transform = `translate(${FS.tx}px,${FS.ty}px) rotate(90deg) scale(${FS.s})`; }
       else { FS.s = Math.min((vw - m*2)/W, (vh - m*2)/H); FS.tx = (vw - W*FS.s)/2; FS.ty = (vh - H*FS.s)/2; st.style.transform = `translate(${FS.tx}px,${FS.ty}px) scale(${FS.s})`; }
     }
@@ -408,7 +408,7 @@ App.registerGame({
     }
     function drawStrip(){
       const bar = $("#ptStrip"); if(!bar) return; { const st = $("#ptStage"); if(st) st.classList.toggle("edit", editing); }
-      const fsBtn = FS.on ? `<button class="btn sub" data-s="fsoff">✕ 離開全螢幕</button>` : `<button class="btn sub" data-s="fs">全螢幕（橫的）</button>`;
+      const fsBtn = window.__meowIsIOS ? "" : FS.on ? `<button class="btn sub" data-s="fsoff">✕ 離開全螢幕</button>` : `<button class="btn sub" data-s="fs">全螢幕（橫的）</button>`;
       if(!editing){
         bar.innerHTML = `<div class="ptSRow">${fsBtn}<button class="btn sub" data-s="edit">擺家具</button></div><div class="ptSTip">按住貓咪可以拖到旁邊，別擋住家具</div>`;
       } else {

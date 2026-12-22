@@ -89,7 +89,7 @@ App.registerGame({
         <div class="ktHero">${sprite(ctx.catOf(ctx.players()[0])||"orange","happy")}<span class="ktPan">${(()=>{ const c = document.createElement("canvas"); c.width = 48; c.height = 32; const g = c.getContext("2d"); drawItem(g, { t:"plate", on:["fishC","riceC"] }, 24, 18, 40); return `<img src="${c.toDataURL()}">`; })()}</span>${sprite(ctx.catOf(ctx.players()[1])||"white","happy")}</div>
         <p class="ktIntro">兩隻貓開了一間小餐館！<br>客人點了菜，要<b>拿食材、切魚、煮飯熱牛奶、裝盤、出餐</b>。<br>一個人忙不過來，要分工合作喔～</p>
         <div class="ktRec">${RECIPES.map(r=>`<div><b>${esc(r.n)}</b>${recipeHtml(r)}<span>${r.need.map(k=>`${esc(IN[STEP[k][0]])}${STEP[k][2]}`).join("、")}，裝盤出餐</span></div>`).join("")}</div>
-        <div class="ktHow"><span>🕹 左下搖桿：走路</span><span>✋ 右下大按鈕：拿 / 放 / 裝盤 / 出餐（按鈕會告訴你現在會做什麼）</span><span>🔪 按住「切」：在砧板切魚</span><span>🔥 米和牛奶放上爐子會自己煮，太久會燒焦！</span><span>📋 上面會提示「下一步」</span><span>📱 會變成橫向全螢幕</span></div>
+        <div class="ktHow"><span>🕹 左下搖桿：走路</span><span>✋ 右下大按鈕：拿 / 放 / 裝盤 / 出餐（按鈕會告訴你現在會做什麼）</span><span>🔪 按住「切」：在砧板切魚</span><span>🔥 米和牛奶放上爐子會自己煮，太久會燒焦！</span><span>📋 上面會提示「下一步」</span><span>📱 把手機轉橫向玩</span></div>
         <div class="cpOn">${ctx.partner() ? (partnerOn() ? `🟢 ${esc(ctx.partner().name)} 在線上，可以開店！` : `⚪ ${esc(ctx.partner().name)} 不在線上，要兩個人一起才能開店`) : "等 ta 加入小窩"}</div>
         <div class="ktMode"><button class="${mode==="lv"?"on":""}" data-m="lv">闖關模式</button><button class="${mode==="free"?"on":""}" data-m="free">自由營業</button></div>
         ${mode==="lv" ? lvHtml() : `<button class="btn ktGo" id="ktGo">🍳 開店！（3 分鐘）</button>
@@ -146,7 +146,7 @@ App.registerGame({
           <div class="ktBtns"><button class="ktB grab" id="ktGrab"><span class="ktBi" id="ktGrabI">✋</span><b id="ktGrabL">拿／放</b></button><button class="ktB chop" id="ktChop"><span class="ktBi">🔪</span><b>按住切</b></button></div>
         </div></div>`;
       document.body.appendChild(R);
-      const fit = () => { if(!R) return; const st = R.querySelector("#ktStageL"), vw = window.innerWidth, vh = window.innerHeight, portrait = vh > vw, long = portrait ? vh : vw, short = portrait ? vw : vh;
+      const fit = () => { if(!R) return; const st = R.querySelector("#ktStageL"), vw = window.innerWidth, vh = window.innerHeight, portrait = vh > vw && !window.__meowIsIOS, long = portrait ? vh : vw, short = portrait ? vw : vh;
         st.classList.toggle("rot", portrait); st.style.width = long + "px"; st.style.height = short + "px";
         const topH = 64, hintH = 26, avH = short - topH - hintH - 14, avW = long - 2*Math.min(170, long*.2) - 24;
         const h = Math.max(140, Math.min(avH, avW * ROWS / COLS)); const c = R.querySelector("#ktC"); c.style.height = h + "px"; c.style.width = (h * COLS / ROWS) + "px"; };

@@ -3064,7 +3064,7 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
     var tc=document.querySelector('.tc-menu');
     if(tc&&!tc.querySelector('#ls-social-tc'))tc.appendChild(makeSocial('tc-menu-btn'));
     var row=document.querySelector('.hud-row');
-    b.style.display=''; // 全螢幕鈕改回原本右上浮動樣式，遊戲內也常駐（2026-12-18）
+    b.style.display=lsIOS?'none':''; // iOS 無全螢幕鈕（2026-12-22），安卓/桌機右上浮動鈕常駐
     if(!row){ paintBadge(); return; }
     if(!row.querySelector('#ls-social'))row.appendChild(makeSocial('hud-menu-btn'));
     if(!document.body.classList.contains('touch')&&!row.querySelector('#ls-settings')){
