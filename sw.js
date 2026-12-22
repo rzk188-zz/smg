@@ -1,5 +1,5 @@
 // 貓窩 service worker：負責跳通知、點通知打開 App
-const CACHE = "meow-pub-v1438";
+const CACHE = "meow-pub-v1441";
 const SHELL = ["./", "index.html"]; // 其他檔案用到時才存（帶版本號，存在 ASSET 裡，更新時沒改到的不用重新下載）
 const ASSET = "meow-pub-assets";
 // skipWaiting 立即接管但頁面不自動重整：開著的舊頁面繼續用舊碼，重開網站才套新版（避免 iOS 背景頁面卡住待命 SW 永遠吃舊檔）

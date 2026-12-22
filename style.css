@@ -8499,3 +8499,14 @@ html:has(body[data-theme="night"]){background:#1b1f35}
   #lsWrap{height:var(--vvh,calc(100dvh / var(--z,1)))!important}
   #kpWrap:fullscreen,#scWrap:fullscreen,#kpWrap:-webkit-full-screen,#scWrap:-webkit-full-screen{width:100%!important;height:100%!important}
 }
+
+/* 原生鍵盤開啟（聊天打字）：聊天框固定貼齊 visualViewport，輸入列在鍵盤正上方，
+   隱藏導覽列與上方標題，不留大空白、頁面不被往下拉 */
+body.kbOpen{overflow:hidden;overscroll-behavior:none}
+body.kbOpen #nav{display:none}
+body.kbOpen #view>.chat{position:fixed;top:var(--vvt,0px);left:50%;transform:translateX(-50%);
+  width:min(460px,calc(100vw / var(--z,1) - 28px));height:var(--vvh,calc(100dvh / var(--z,1)));
+  min-height:0;z-index:55;margin:0}
+body.kbOpen .sheet{align-items:flex-start}
+body.kbOpen .sheetIn{position:fixed;top:var(--vvt,0px);left:50%;transform:translateX(-50%);
+  width:min(480px,calc(100vw / var(--z,1)));height:var(--vvh,calc(100dvh / var(--z,1)));padding-bottom:0}
