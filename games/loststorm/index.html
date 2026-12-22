@@ -236,19 +236,36 @@
       if('caches' in window){['ls-splice-audio-v2','ls-splice-audio-v3'].forEach(function(cn){
         caches.open(cn).then(function(c){ return c.delete('/__splice_audio__/sword_swing_heavy.mp3'); }).catch(function(){});});}
       var spliceUrlsP=null;
+      // v1497 修 Splice 音效消失：audio-sign 實測要 3–8 秒（首打逾 15 秒），
+      // 原 8 秒 abort 幾乎必中，失敗退回 CC0 又被 ent 快取釘死整個 session，
+      // 使用者裝的音效就全變回舊版。改：逾時 60 秒＋失敗自動重試一次＋
+      // 進遊戲就背景預抓全部 19 支存 Cache API，觸發時直接命中快取。
       function spliceUrls(){
         if(!spliceUrlsP){
-          spliceUrlsP=lsCfg().then(function(c){
-            var ctl=('AbortController' in window)?new AbortController():null;
-            var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
-            return origFetch(c.url+'/functions/v1/audio-sign',{method:'POST',
-              signal:ctl?ctl.signal:undefined,
-              headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'application/json'},
-              body:JSON.stringify({ids:Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];})})})
-              .then(function(r){ if(timer)clearTimeout(timer);
-                if(!r.ok)throw new Error('audio-sign '+r.status); return r.json(); })
-              .then(function(j){ return (j&&j.urls)||{}; });
-          });
+          var attempt=function(n){
+            var t0=Date.now();
+            return lsCfg().then(function(c){
+              var ctl=('AbortController' in window)?new AbortController():null;
+              var timer=ctl?setTimeout(function(){ctl.abort();},60000):null;
+              return origFetch(c.url+'/functions/v1/audio-sign',{method:'POST',
+                signal:ctl?ctl.signal:undefined,
+                headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'application/json'},
+                body:JSON.stringify({ids:Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];})})})
+                .then(function(r){ if(timer)clearTimeout(timer);
+                  if(!r.ok)throw new Error('audio-sign '+r.status); return r.json(); })
+                .then(function(j){
+                  try{localStorage.setItem('meow-ls-splice-status',
+                    JSON.stringify({ok:1,at:Date.now(),ms:Date.now()-t0}));}catch(e){}
+                  return (j&&j.urls)||{}; });
+            }).catch(function(err){
+              if(n<1)return new Promise(function(res){setTimeout(res,1000);})
+                .then(function(){return attempt(n+1);});
+              try{localStorage.setItem('meow-ls-splice-status',
+                JSON.stringify({ok:0,at:Date.now(),err:String(err&&err.message||err)}));}catch(e){}
+              throw err;
+            });
+          };
+          spliceUrlsP=attempt(0);
           spliceUrlsP.catch(function(){ spliceUrlsP=null; });
         }
         return spliceUrlsP;
@@ -273,6 +290,18 @@
           });
         });
       }
+      // 背景預抓（逐支、延遲啟動，不搶標題畫面載入）：簽名慢也沒關係，
+      // 抓完存 Cache API，之後每次進遊戲直接命中、不用再等簽名。
+      setTimeout(function(){
+        var ids=Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];});
+        var i=0;
+        var next=function(){
+          if(i>=ids.length)return;
+          spliceBlob(ids[i++]).catch(function(){}).then(function(){
+            setTimeout(next,150); });
+        };
+        next();
+      },1200);
       var SILENT_MP3='SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAfAAeHh4eHh4eHh4eHh4eHh4eJSUlJSUlJSUlJSUlJSUlJSUrq6urq6urq6urq6urq6ursnJycnJycnJycnJycnJycnJ5OTk5OTk5OTk5OTk5OTk5OT/////////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQCowAAAAAAAAHwMjU0JgAAAAAAAAAAAAAAAAD/8yDEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MixCcAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yDETwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MgxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zIMSdAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yLExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
       // 名稱不可重複（2026-12-18）：取名/改名前查天梯名單（不分大小寫），
       // 已有人用就擋下；自己的現名放行；網路失敗放行不擋進遊戲。
@@ -478,8 +507,13 @@
             .then(function(r){if(!r.ok)throw new Error('cc0 '+name+' '+r.status);return r.text();})
             .then(decode); };
           var spliceId=SPLICE_FILE[name];
-          ent.p=(spliceId?spliceBlob(spliceId).then(function(blob){ return blob.arrayBuffer(); })
-              .catch(function(){ return spliceId==='ambience_hideout_fire'?decode(SILENT_MP3):cc0P(); })
+          var spliceFailed=false;
+          // 觸發當下最多等 3.5 秒：還沒抓到先播 CC0（背景預抓繼續、下次觸發換 Splice），不卡音效
+          ent.p=(spliceId?Promise.race([
+              spliceBlob(spliceId).then(function(blob){ return blob.arrayBuffer(); }),
+              new Promise(function(_,rej){ setTimeout(function(){rej(new Error('splice wait'));},3500); })])
+              .catch(function(){ spliceFailed=true;
+                return spliceId==='ambience_hideout_fire'?decode(SILENT_MP3):cc0P(); })
             :cc0P())
             .then(function(buf){ ent.bytes=buf.byteLength; cacheBytes+=ent.bytes;
               var keys=Object.keys(cache).sort(function(a,b){return cache[a].at-cache[b].at;});
@@ -488,6 +522,10 @@
                 cacheBytes-=cache[keys[i]].bytes; delete cache[keys[i]]; }
               return new Blob([buf],{type:'audio/mpeg'}); });
           ent.p.catch(function(){ if(cache[name]===ent){cacheBytes-=ent.bytes; delete cache[name];} });
+          // Splice 失敗退回的 CC0 不釘死：這次先播舊版，下次觸發重新試 Splice
+          if(spliceId)ent.p.then(function(){
+            if(spliceFailed&&cache[name]===ent){cacheBytes-=ent.bytes; delete cache[name];}
+          }).catch(function(){});
         }
         ent.at=Date.now();
         return ent.p.then(function(blob){
