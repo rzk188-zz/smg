@@ -459,6 +459,40 @@ function kanpaiView(state: any) {
   };
 }
 
+
+// 釣魚存檔（player_saves game="stormcast"，state={profile,dex,at}；
+// 錢在 profile.kit.money，等級由 dex._lv.exp 換算（need(lv)=80lv+20lv^2，最高 99））
+const SC_BOATS: Record<string, string> = { skiff: "小舢舨", fisher: "近海漁船", trawler: "遠洋大漁船", cruise: "郵輪" };
+const scNeed = (lv: number) => Math.round(80 * lv + 20 * lv * lv);
+function scLevel(exp: number) {
+  let lv = 1, left = Math.max(0, Math.floor(exp || 0));
+  while (lv < 99 && left >= scNeed(lv)) { left -= scNeed(lv); lv++; }
+  return { lv, into: left, need: scNeed(lv) };
+}
+function scExpFor(lv: number, into: number) {
+  lv = Math.max(1, Math.min(99, Math.floor(lv) || 1));
+  let exp = 0;
+  for (let i = 1; i < lv; i++) exp += scNeed(i);
+  return exp + Math.max(0, Math.min(Math.floor(into) || 0, scNeed(lv) - 1));
+}
+function stormView(state: any) {
+  const kit = state?.profile?.kit && typeof state.profile.kit === "object" ? state.profile.kit : null;
+  const dex = state?.dex && typeof state.dex === "object" ? state.dex : null;
+  if (!kit && !dex) return null;
+  const exp = dgNum(dex?._lv?.exp, 999999999);
+  const { lv, into, need } = scLevel(exp);
+  const boats = kit?.boats && typeof kit.boats === "object" ? Object.keys(kit.boats) : [];
+  return {
+    money: Math.max(0, Math.floor(+kit?.money || 0)),
+    lv, exp, into, need,
+    boat: SC_BOATS[kit?.active] || String(kit?.active || ""),
+    boats: boats.map((b) => SC_BOATS[b] || b),
+    fish: Array.isArray(state?.profile?.fish) ? state.profile.fish.length : 0,
+    dex: dex ? Object.keys(dex).filter((k) => !k.startsWith("_")).length : 0,
+    at: dgNum(state?.at, 9999999999999),
+  };
+}
+
 async function dungeonRow(uid: string) {
   const m = await memberOf(uid);
   if (!m) return { m: null, row: null };
@@ -1143,6 +1177,57 @@ Deno.serve(async (req) => {
         { onConflict: "user_id,game" });
       if (error) return json({ error: String(error.message || error) }, 400);
       return json({ ok: true, kanpai: kanpaiView(state) });
+    }
+
+
+    // ---- 釣魚（後台專區）：看玩家／改錢／改等級，改前備份 ----
+    if (a === "storm_list") {
+      const { data: rows, error } = await supabase.from("player_saves")
+        .select("user_id, state, version, updated_at").eq("game", "stormcast");
+      if (error) return json({ error: /player_saves|schema cache/i.test(error.message || "") ? "player_saves_missing" : error.message }, 400);
+      const { data: members } = await supabase.from("members").select("user_id, couple_id, name, cat, updated_at");
+      const { data: couples } = await supabase.from("couples").select("id, code, is_owner");
+      const cOf = new Map((couples || []).map((c) => [c.id, c]));
+      const mOf = new Map((members || []).map((m) => [m.user_id, m]));
+      const out = (rows || []).map((r) => {
+        const m: any = mOf.get(r.user_id);
+        return { uid: r.user_id, name: m?.name || null, cat: m?.cat || null,
+          code: m ? (cOf.get(m.couple_id)?.code || "") : "",
+          owner: m ? !!cOf.get(m.couple_id)?.is_owner : false,
+          seen: m?.updated_at || null, updated_at: r.updated_at,
+          storm: stormView(r.state) };
+      }).filter((x) => x.storm);
+      out.sort((x, y) => (y.storm!.lv - x.storm!.lv) || (y.storm!.money - x.storm!.money) || (+new Date(y.updated_at) - +new Date(x.updated_at)));
+      return json(out);
+    }
+    if (a === "storm_set") {
+      const uid = String(body.uid || "");
+      const { data: row, error: e0 } = await supabase.from("player_saves")
+        .select("state, version, source_couple_id").eq("user_id", uid).eq("game", "stormcast").maybeSingle();
+      if (e0) return json({ error: /player_saves|schema cache/i.test(e0.message || "") ? "player_saves_missing" : e0.message }, 400);
+      if (!row) return json({ error: "not_found" }, 404);
+      const state: any = row.state && typeof row.state === "object" ? JSON.parse(JSON.stringify(row.state)) : {};
+      if (!state.profile || typeof state.profile !== "object") return json({ error: "no_storm_save" }, 400);
+      state.profile.kit = state.profile.kit && typeof state.profile.kit === "object" ? state.profile.kit : {};
+      state.dex = state.dex && typeof state.dex === "object" ? state.dex : {};
+      // 改前備份：整份舊存檔另存一列 stormcast:bak（每人留最新一份）
+      await supabase.from("player_saves").upsert(
+        { user_id: uid, game: "stormcast:bak", version: 1, state: row.state,
+          source_couple_id: row.source_couple_id || null, updated_at: new Date().toISOString() },
+        { onConflict: "user_id,game" });
+      if (body.money !== undefined) state.profile.kit.money = Math.max(0, Math.min(999999999, Math.floor(+body.money || 0)));
+      if (body.lv !== undefined) {
+        // 改等級＝把經驗換算到該等級（保留目前等級內進度 into，不超過下一級門檻）
+        const cur = scLevel(dgNum(state.dex._lv?.exp, 999999999));
+        state.dex._lv = { ...(state.dex._lv || {}), exp: scExpFor(+body.lv, cur.into) };
+      }
+      state.at = Date.now(); // 比玩家本機新，下次進遊戲採用後台版
+      const { error } = await supabase.from("player_saves").upsert(
+        { user_id: uid, game: "stormcast", version: (row.version || 0) + 1, state,
+          source_couple_id: row.source_couple_id || null, updated_at: new Date().toISOString() },
+        { onConflict: "user_id,game" });
+      if (error) return json({ error: String(error.message || error) }, 400);
+      return json({ ok: true, storm: stormView(state) });
     }
 
     // ---- 喵喵暗黑錄後台專區 ----

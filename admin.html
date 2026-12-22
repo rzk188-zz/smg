@@ -74,6 +74,7 @@
       <button data-t="store">🏪 便利商店</button>
       <button data-t="dungeon">⚔️ 喵喵深淵</button>
       <button data-t="kanpai">🏮 小巷居酒屋</button>
+      <button data-t="storm">🎣 釣魚</button>
       <button data-t="loststorm">🗡️ 喵喵暗黑錄</button>
       <button data-t="sponsor">💖 贊助</button>
       <button data-t="play">🎮 遊玩</button>
@@ -85,6 +86,7 @@
     <div id="v-store" class="hidden"></div>
     <div id="v-dungeon" class="hidden"></div>
     <div id="v-kanpai" class="hidden"></div>
+    <div id="v-storm" class="hidden"></div>
     <div id="v-loststorm" class="hidden"></div>
     <div id="v-sponsor" class="hidden"></div>
     <div id="v-play" class="hidden">
@@ -139,7 +141,7 @@ async function enter() {
     await api("stats");
     sessionStorage.setItem("mw_admin_key", KEY);
     $("login").classList.add("hidden"); $("main").classList.remove("hidden");
-    showStats(); loadUsers(); loadFb(); loadStores(); loadDungeons(); loadKanpai(); loadSponsor(); loadLoststorm();
+    showStats(); loadUsers(); loadFb(); loadStores(); loadDungeons(); loadKanpai(); loadStorm(); loadSponsor(); loadLoststorm();
   } catch (e) {
     $("lerr").textContent = e.message === "bad_key" ? "密碼不對喔" : e.message === "no_admin_key" ? "還沒在 Supabase Secrets 設定 ADMIN_KEY" : "連不上後台：" + e.message;
     $("lerr").classList.remove("hidden");
@@ -150,7 +152,7 @@ $("key").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
 $("logout").addEventListener("click", () => { sessionStorage.removeItem("mw_admin_key"); location.reload(); });
 document.querySelectorAll(".tabs [data-t]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs [data-t]").forEach(x => x.classList.toggle("on", x === b));
-  ["stats","users","fb","store","dungeon","kanpai","loststorm","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  ["stats","users","fb","store","dungeon","kanpai","storm","loststorm","sponsor","play"].forEach(t => $("v-" + t).classList.toggle("hidden", t !== b.dataset.t));
   if (b.dataset.t === "play" && !$("playFrame").src) $("playFrame").src = "./index.html"; // 第一次切到遊玩分頁才載入遊戲
 }));
 $("playReload").addEventListener("click", () => { const f = $("playFrame"); if (f.src) f.src = f.src; else f.src = "./index.html"; });
@@ -845,6 +847,61 @@ function drawKanpai(q) {
       msg.innerHTML = '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒重新部署，請重新部署 admin 函式" : e.message) + "</span>";
     }
     b.disabled = false;
+  }));
+}
+
+
+let STORM = [];
+async function loadStorm() {
+  const el = $("v-storm"); el.innerHTML = '<div class="box">讀取中…</div>';
+  try { STORM = await api("storm_list"); drawStorm(""); }
+  catch (e) {
+    el.innerHTML = `<div class="box"><b>🎣 釣魚</b><p class="err">還不能用：${esc(e.message === "bad_action" ? "後台函式還沒重新部署到有釣魚專區的版本，請重新部署 admin 函式（檔案已傳給你）" : e.message === "player_saves_missing" ? "還沒跑 update_215_player_saves.sql（小窩專案 SQL Editor），跑完這裡就會顯示" : e.message)}</p></div>`;
+  }
+}
+function drawStorm(q) {
+  const el = $("v-storm");
+  const list = STORM.filter(x => !q || String(x.code || "").toLowerCase().includes(q) || String(x.name || "").toLowerCase().includes(q));
+  const top = STORM.slice().sort((a,b) => b.storm.lv - a.storm.lv || b.storm.money - a.storm.money)[0];
+  el.innerHTML = `<div class="box"><b>🎣 釣魚（每位玩家各自一份存檔，綁定帳號）</b>
+    <p class="small" style="margin:6px 0">只列有釣魚存檔的玩家。改錢／等級後存檔，改前會自動備份整份舊存檔；玩家下次進釣魚生效（正在玩的話請他離開遊戲再進，不然他的自動存檔會蓋回去）。改等級會保留目前等級內的經驗進度。</p>
+    <div class="grid" style="margin:8px 0">
+      <div class="stat"><b>${STORM.length}</b><span>有釣魚存檔的玩家</span></div>
+      <div class="stat"><b>${top ? "Lv." + top.storm.lv : "—"}</b><span>最高等級${top ? "（" + esc(top.name || "") + "）" : ""}</span></div>
+      <div class="stat"><b>$${STORM.reduce((a,x) => a + Math.max(0, x.storm.money), 0).toLocaleString()}</b><span>全玩家錢合計</span></div>
+    </div>
+    <div class="row"><input id="sq" placeholder="搜尋邀請碼或暱稱" value="${esc(q)}" style="flex:1;min-width:180px"><button class="btn sub" onclick="loadStorm()">🔄 更新</button></div>
+    <p class="small">共 ${list.length} 位玩家</p>
+    ${list.map(x => { const s = x.storm; return `<div class="nest ${x.owner ? "own" : ""}">
+      <div class="nh"><b>${esc(x.name || "（沒有暱稱）")}</b>
+        <span class="tag">${x.owner ? "👑 負責人小窩" : x.code ? "小窩 " + esc(x.code) : "不在小窩"}</span>
+        <span class="small">🐱 ${esc(CATS[x.cat] || x.cat || "—")}・存檔 ${ago(x.updated_at)}</span>
+      </div>
+      <div class="small" style="margin:4px 0">🎣 Lv.${s.lv}（經驗 ${s.into.toLocaleString()}／${s.need.toLocaleString()}）・💰 $${s.money.toLocaleString()}・⛵ ${esc(s.boat || "—")}${s.boats.length > 1 ? "（擁有 " + s.boats.map(esc).join("、") + "）" : ""}・🐟 身上 ${s.fish} 條・📖 圖鑑 ${s.dex} 種</div>
+      <div class="row">
+        <label class="small">等級 <input data-sc-lv="${x.uid}" type="number" min="1" max="99" value="${s.lv}" style="width:80px"></label>
+        <label class="small">錢 $ <input data-sc-money="${x.uid}" type="number" min="0" value="${s.money}" style="width:140px"></label>
+        <button class="btn mint" data-sc-save="${x.uid}" style="padding:6px 14px">💾 存檔</button>
+        <span class="small" data-sc-msg="${x.uid}"></span>
+      </div>
+    </div>`; }).join("") || '<p class="small">還沒有玩家有釣魚存檔（進過釣魚、帳號存檔有寫入才會出現）</p>'}
+  </div>`;
+  $("sq").addEventListener("input", e => drawStorm(e.target.value.trim().toLowerCase()));
+  el.querySelectorAll("[data-sc-save]").forEach(b => b.addEventListener("click", async () => {
+    const uid = b.dataset.scSave, msg = el.querySelector(`[data-sc-msg="${uid}"]`);
+    b.disabled = true; msg.textContent = "存檔中…";
+    try {
+      const r = await api("storm_set", { uid,
+        lv: +el.querySelector(`[data-sc-lv="${uid}"]`).value,
+        money: +el.querySelector(`[data-sc-money="${uid}"]`).value });
+      const row = STORM.find(x => x.uid === uid); if (row) row.storm = r.storm;
+      drawStorm($("sq").value.trim().toLowerCase());
+      const m2 = el.querySelector(`[data-sc-msg="${uid}"]`);
+      if (m2) m2.innerHTML = '<span class="ok">✅ 已存（舊存檔已備份），玩家下次進釣魚生效</span>';
+    } catch (e) {
+      msg.innerHTML = '<span class="err">' + esc(e.message === "bad_action" ? "後台函式還沒重新部署，請重新部署 admin 函式" : e.message) + "</span>";
+      b.disabled = false;
+    }
   }));
 }
 
