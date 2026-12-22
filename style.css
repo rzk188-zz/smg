@@ -8515,41 +8515,6 @@ body.deskFsLand.ingame #gArea.stFsHost{width:100%;height:100%;overflow-y:auto;ov
 body.deskFsLand.ingame #gArea.stFsHost>.box{max-width:1100px!important;width:100%;margin:0 auto}
 body.deskFsLand.ingame #gArea.stFsHost .stScene2{aspect-ratio:auto;height:min(620px,calc(100svh / var(--z,1) - 180px));min-height:320px}
 
-/* 家具更多顏色色調（同 sprite 套色調） */
-.pochiTintCream{filter:sepia(.30) saturate(.78) brightness(1.0)}
-.pochiTintRose{filter:sepia(.42) saturate(.92) hue-rotate(-58deg) brightness(.98)}
-.pochiTintPeach{filter:sepia(.40) saturate(.88) hue-rotate(-16deg) brightness(.99)}
-.pochiTintLemon{filter:sepia(.42) saturate(.90) hue-rotate(14deg) brightness(1.0)}
-.pochiTintMint{filter:sepia(.40) saturate(.82) hue-rotate(112deg) brightness(.98)}
-.pochiTintSky{filter:sepia(.40) saturate(.85) hue-rotate(172deg) brightness(.98)}
-.pochiTintLavender{filter:sepia(.40) saturate(.78) hue-rotate(232deg) brightness(.99)}
-.pochiTintGray{filter:saturate(.32) brightness(.98)}
-.pochiBedImg.bed-cream{filter:sepia(.36) saturate(.55) brightness(1.10)}
-.pochiBedImg.bed-orange{filter:hue-rotate(72deg) saturate(.72) brightness(1.02)}
-.pochiBedImg.bed-yellow{filter:hue-rotate(96deg) saturate(.80) brightness(1.06)}
-.pochiBedImg.bed-mint{filter:hue-rotate(178deg) saturate(.62) brightness(1.03)}
-.pochiBedImg.bed-sky{filter:hue-rotate(-122deg) saturate(.62) brightness(1.04)}
-.pochiBedImg.bed-lavender{filter:hue-rotate(-62deg) saturate(.52) brightness(1.08)}
-.pochiBedImg.bed-gray{filter:saturate(.14) brightness(1.04)}
-.pochiTintInk{filter:saturate(.25) brightness(.60) contrast(1.02)}
-.pochiTintDbrown{filter:sepia(.50) saturate(.78) hue-rotate(-12deg) brightness(.74)}
-.pochiTintWine{filter:sepia(.50) saturate(.88) hue-rotate(-52deg) brightness(.74)}
-.pochiTintDgreen{filter:sepia(.45) saturate(.78) hue-rotate(95deg) brightness(.72)}
-.pochiTintNavy{filter:sepia(.45) saturate(.82) hue-rotate(185deg) brightness(.72)}
-.pochiTintDpurple{filter:sepia(.45) saturate(.78) hue-rotate(235deg) brightness(.74)}
-.pochiTintCharcoal{filter:saturate(.20) brightness(.70)}
-.pochiTintDteal{filter:sepia(.45) saturate(.78) hue-rotate(135deg) brightness(.70)}
-.pochiBedImg.bed-black{filter:saturate(.22) brightness(.62)}
-.pochiBedImg.bed-ink{filter:saturate(.14) brightness(.50) contrast(1.04)}
-.pochiBedImg.bed-dbrown{filter:sepia(.80) hue-rotate(-18deg) saturate(1.0) brightness(.66)}
-.pochiBedImg.bed-wine{filter:hue-rotate(12deg) saturate(1.15) brightness(.66)}
-.pochiBedImg.bed-dgreen{filter:hue-rotate(190deg) saturate(.88) brightness(.62)}
-.pochiBedImg.bed-navy{filter:hue-rotate(-128deg) saturate(.95) brightness(.64)}
-.pochiBedImg.bed-dpurple{filter:hue-rotate(-38deg) saturate(.88) brightness(.66)}
-.pochiBedImg.bed-charcoal{filter:saturate(.10) brightness(.62)}
-.pochiBedImg.bed-dteal{filter:hue-rotate(208deg) saturate(.88) brightness(.62)}
 
-.pochiKeep{position:absolute;inset:0;z-index:1;background-repeat:no-repeat;background-size:contain;background-position:0 0;image-rendering:pixelated;pointer-events:none}
-/* 家具本體層：色調 filter 只套這層；保留層是兄弟元素不跟著變色。尺寸強制滿格蓋掉 sprite 類別自帶的 w/h/left/top */
+/* 家具本體層：sprite 滿格顯示 */
 .pochiBase{position:absolute;z-index:0;left:0!important;top:0!important;width:100%!important;height:100%!important;background-repeat:no-repeat;background-size:contain;background-position:0 0;image-rendering:pixelated;pointer-events:none}
-.pochiLayerVal{font-size:12px;opacity:.75;white-space:nowrap}
