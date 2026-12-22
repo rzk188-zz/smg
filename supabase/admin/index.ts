@@ -962,8 +962,8 @@ Deno.serve(async (req) => {
         if (c) { const { data } = await supabase.from("members").select("user_id,couple_id,name,cat").eq("couple_id", c.id).eq("name", String(body.name || "").trim()).single(); m = data; }
       }
       if (!m) return json({ error: "not_found" }, 404);
-      const tier = 1;   // 贊助只留 NT$99，舊級距不再發放（已發放的保留、可收回）
-      const amount = Math.max(0, Math.floor(+body.amount || 99));
+      const tier = +body.tier === 4 ? 4 : 1;   // NT$99 徽章（tier1）／NT$199 徽章＋名字顏色（tier4，需 update_219）；舊級距不再發放
+      const amount = Math.max(0, Math.floor(+body.amount || (tier === 4 ? 199 : 99)));
       // 分次發放的紀錄保留、不互相覆蓋
       // （update_132 起主鍵 (user_id, tier)；update_135 起多記 couple_id＋name，離開再重新加入自動接回）
       const { error } = await supabase.from("sponsor_rewards").upsert(
@@ -975,7 +975,7 @@ Deno.serve(async (req) => {
       // 沒開推播也沒關係，玩家下次打開小窩會跳站內通知。通知失敗不影響發放。
       let notified: number | null = null;
       try {
-        const tierName = "🐟 小魚乾支持者（支持者徽章）";
+        const tierName = tier === 4 ? "🎨 彩虹名字支持者（支持者徽章＋自選名字顏色）" : "🐟 小魚乾支持者（支持者徽章）";
         const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
         const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/push`, {
           method: "POST",
@@ -998,11 +998,11 @@ Deno.serve(async (req) => {
       const uid = String(body.uid || "");
       const tier = Math.floor(+body.tier || 0);
       let q = supabase.from("sponsor_rewards").delete().eq("user_id", uid);
-      if (tier >= 1 && tier <= 3) q = q.eq("tier", tier);
+      if (tier >= 1 && tier <= 4) q = q.eq("tier", tier);
       const { error } = await q;
       if (error) return json({ error: String(error.message || error) }, 400);
       const cats = tier === 2 ? ["spGalaxy"] : tier === 3 ? ["spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"]
-        : tier === 1 ? [] : ["spSakura", "spGalaxy", "spCrown", "spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"];
+        : tier === 1 || tier === 4 ? [] : ["spSakura", "spGalaxy", "spCrown", "spPh1", "spPh2", "spPh3", "spPh4", "spPh5", "spPh6"];
       if (cats.length) await supabase.from("gift_got").delete().eq("uid", uid).in("k", cats);
       return json({ ok: true, tier: tier || null });
     }
