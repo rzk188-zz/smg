@@ -144,99 +144,6 @@ const App = (function(){
     document.addEventListener("pointerdown", wake, {capture:true, passive:true});
     function tone(f,dur,o={}){ const c=ensure(); if(!c) return; const t=c.currentTime+(o.delay||0); const osc=c.createOscillator(), g=c.createGain(); osc.type=o.type||"square"; osc.frequency.setValueAtTime(f,t); if(o.to) osc.frequency.exponentialRampToValueAtTime(o.to,t+dur); const v=o.vol??.5; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+dur); let n=osc; if(o.lp){const lp=c.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=o.lp; osc.connect(lp); n=lp;} n.connect(g); g.connect(master); osc.start(t); osc.stop(t+dur+.02); }
     function meow(p=1,delay=0){ const c=ensure(); if(!c) return; const t=c.currentTime+delay, d=.42; const osc=c.createOscillator(), g=c.createGain(), bp=c.createBiquadFilter(), vib=c.createOscillator(), vg=c.createGain(); osc.type="sawtooth"; bp.type="bandpass"; bp.Q.value=2.2; osc.frequency.setValueAtTime(520*p,t); osc.frequency.linearRampToValueAtTime(820*p,t+.12); osc.frequency.linearRampToValueAtTime(600*p,t+d); bp.frequency.setValueAtTime(900,t); bp.frequency.linearRampToValueAtTime(2200,t+.12); bp.frequency.linearRampToValueAtTime(1000,t+d); vib.frequency.value=7; vg.gain.value=14*p; vib.connect(vg); vg.connect(osc.frequency); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.55,t+.05); g.gain.setValueAtTime(.5,t+.25); g.gain.exponentialRampToValueAtTime(.0001,t+d); osc.connect(bp); bp.connect(g); g.connect(master); osc.start(t); vib.start(t); osc.stop(t+d+.05); vib.stop(t+d+.05); }
-    // ---------- 鍵盤按鍵聲音：每種風格先「錄」成幾段聲音（OfflineAudioContext），打字時直接播，手機比較不會卡 ----------
-    function kOsc(c,out,t,o){ const g=c.createGain(), s=c.createOscillator(); s.type=o.type||"sine"; s.frequency.setValueAtTime(o.f,t); if(o.to) s.frequency.exponentialRampToValueAtTime(o.to,t+(o.tt||o.dur)); const v=o.vol??.5, a=o.att||.002; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+a); g.gain.exponentialRampToValueAtTime(.0001,t+o.dur); let n=s; if(o.lp){ const f=c.createBiquadFilter(); f.type="lowpass"; f.frequency.value=o.lp; n.connect(f); n=f; } n.connect(g); g.connect(out); s.start(t); s.stop(t+o.dur+.02); }
-    function kNoise(c,out,t,o){ const len=Math.max(1,Math.floor(c.sampleRate*o.dur)), buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,o.decay||3); const s=c.createBufferSource(); s.buffer=buf; let n=s; for(const [ty,fq] of [["lowpass",o.lp],["highpass",o.hp],["bandpass",o.bp]]) if(fq){ const f=c.createBiquadFilter(); f.type=ty; f.frequency.value=fq; if(ty==="bandpass") f.Q.value=o.q||1.2; n.connect(f); n=f; } const g=c.createGain(); g.gain.value=o.vol??.5; n.connect(g); g.connect(out); s.start(t); }
-    const PENTA=[1046,1175,1318,1568,1760];
-    // 真的鍵盤系列：每顆鍵音高差一點點，空白／選字是大鍵比較低
-    const KPM={k0:1,k1:1.05,k2:.96,k3:1.09,sp:.6,del:.9,ent:.78};
-    const kG=(c,o,v)=>{ const g=c.createGain(); g.gain.value=v; g.connect(o); return g; };
-    // k0~k3 一般按鍵（四種音高輪流，聽起來不會一直同一聲）、sp 空白、del 刪除、ent 選字／確定
-    const KB_SOUNDS={
-      pop:{ n:"泡泡", fn(c,o,t,k){ const f={k0:880,k1:990,k2:1100,k3:1240,sp:620,del:520,ent:1320}[k]; kOsc(c,o,t,{f:f*1.5,to:f*.8,dur:.07,vol:.55,tt:.05}); if(k==="ent") kOsc(c,o,t+.06,{f:f*1.9,to:f*1.2,dur:.08,vol:.4}); } },
-      type:{ n:"打字機", fn(c,o,t,k){ if(k==="ent"){ kOsc(c,o,t,{f:2093,dur:.5,vol:.32,type:"triangle"}); kOsc(c,o,t,{f:4186,dur:.25,vol:.1}); return; } const hv=k==="sp"; kNoise(c,o,t,{dur:.025,bp:hv?1800:3200+(+k.slice(1)||0)*200,q:1.5,vol:.9}); kOsc(c,o,t,{f:hv?130:180,dur:.05,vol:.45,type:"triangle"}); if(k==="del") kNoise(c,o,t+.03,{dur:.03,bp:1500,vol:.5}); } },
-      mech:{ n:"機械鍵盤", fn(c,o,t,k){ const lo=k==="sp"||k==="ent"; kNoise(c,o,t,{dur:.012,hp:4000,vol:.55}); kNoise(c,o,t+.004,{dur:lo?.06:.04,lp:lo?700:1100+(+k.slice(1)||0)*120,vol:1,decay:4}); kOsc(c,o,t+.004,{f:lo?95:150,dur:lo?.07:.045,vol:.5}); } },
-      wood:{ n:"木琴", fn(c,o,t,k){ const f={k0:523,k1:587,k2:659,k3:784,sp:392,del:330,ent:880}[k]; kOsc(c,o,t,{f,dur:.28,vol:.6}); kOsc(c,o,t,{f:f*4,dur:.06,vol:.22}); if(k==="ent") kOsc(c,o,t+.08,{f:f*1.5,dur:.3,vol:.45}); } },
-      piano:{ n:"鋼琴", fn(c,o,t,k){ const f={k0:523,k1:659,k2:784,k3:880,sp:392,del:349,ent:1047}[k]; for(const [m,v] of [[1,.45],[2,.16],[3,.08]]) kOsc(c,o,t,{f:f*m,dur:.5/m+.15,vol:v,type:m===1?"triangle":"sine",att:.004}); if(k==="ent"){ kOsc(c,o,t+.06,{f:f*1.26,dur:.45,vol:.3,type:"triangle"}); kOsc(c,o,t+.12,{f:f*1.5,dur:.45,vol:.3,type:"triangle"}); } } },
-      bell:{ n:"小鈴鐺", fn(c,o,t,k){ const f={k0:2349,k1:2637,k2:2793,k3:3136,sp:1760,del:1568,ent:3520}[k]; kOsc(c,o,t,{f,dur:.32,vol:.32}); kOsc(c,o,t,{f:f*2.76,dur:.12,vol:.12}); if(k==="ent") kOsc(c,o,t+.09,{f:f*1.25,dur:.35,vol:.28}); } },
-      drop:{ n:"水滴", fn(c,o,t,k){ const f={k0:500,k1:560,k2:630,k3:700,sp:380,del:300,ent:760}[k]; kOsc(c,o,t,{f,to:f*2.6,dur:.09,tt:.05,vol:.6}); if(k==="ent") kOsc(c,o,t+.08,{f:f*1.3,to:f*3,dur:.09,tt:.05,vol:.45}); } },
-      meow:{ n:"小貓喵", sample:"sounds/meow.mp3?v=1", sGain:.4, fn(c,o,t,k){ const p={k0:1,k1:1.08,k2:1.16,k3:1.24,sp:.85,del:.75,ent:1.3}[k], d=k==="ent"?.2:.11; const s=c.createOscillator(), g=c.createGain(), bp=c.createBiquadFilter(); s.type="sawtooth"; bp.type="bandpass"; bp.Q.value=2.5; s.frequency.setValueAtTime(700*p,t); s.frequency.linearRampToValueAtTime(1050*p,t+d*.35); s.frequency.linearRampToValueAtTime(820*p,t+d); bp.frequency.setValueAtTime(1500,t); bp.frequency.linearRampToValueAtTime(2600,t+d*.35); bp.frequency.linearRampToValueAtTime(1600,t+d); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.7,t+.015); g.gain.exponentialRampToValueAtTime(.0001,t+d); s.connect(bp); bp.connect(g); g.connect(o); s.start(t); s.stop(t+d+.02); } },
-      game:{ n:"電玩", fn(c,o,t,k){ const f={k0:PENTA[0],k1:PENTA[1],k2:PENTA[2],k3:PENTA[3],sp:784,del:520,ent:PENTA[4]}[k]; if(k==="del"){ kOsc(c,o,t,{f,to:300,dur:.05,vol:.5,type:"square",lp:2000}); return; } kOsc(c,o,t,{f,dur:.035,vol:.5,type:"square",lp:4000}); kOsc(c,o,t+.01,{f:f*2,dur:.02,vol:.2,type:"triangle"}); if(k==="ent") kOsc(c,o,t+.05,{f:f*1.5,dur:.06,vol:.4,type:"square",lp:4000}); } },
-      soft:{ n:"輕輕的", fn(c,o,t,k){ kNoise(c,o,t,{dur:k==="sp"?.03:.018,lp:k==="sp"?900:1600,vol:.7,decay:5}); if(k==="ent") kOsc(c,o,t+.02,{f:1320,dur:.08,vol:.15}); } },
-      // ↓ 11/22 加的「真的鍵盤」系列（按下＋放開兩聲都錄在一起；G 是讓大小跟上面那些差不多）
-      paw:{ n:"軟Q肉球", nw:"2026-11-29", fn(c,o,t,k){ const f={k0:300,k1:330,k2:360,k3:390,sp:220,del:190,ent:420}[k]; kOsc(c,o,t,{f,to:f*.55,dur:.07,tt:.06,vol:.55,att:.006}); kNoise(c,o,t,{dur:.035,lp:700,vol:.35,decay:4}); if(k==="ent") kOsc(c,o,t+.08,{f:f*1.3,to:f*.7,dur:.07,vol:.4,att:.006}); } },
-      jelly:{ n:"果凍", nw:"2026-11-29", fn(c,o,t,k){ const f={k0:330,k1:370,k2:415,k3:466,sp:262,del:220,ent:523}[k]; kOsc(c,o,t,{f,to:f*1.6,dur:.05,tt:.04,vol:.45}); kOsc(c,o,t+.045,{f:f*1.5,to:f*.95,dur:.06,tt:.05,vol:.35}); kOsc(c,o,t+.1,{f:f*1.05,to:f*1.25,dur:.06,tt:.05,vol:.18}); } },
-      bird:{ n:"啾啾小鳥", nw:"2026-11-29", fn(c,o,t,k){ const f={k0:2600,k1:2800,k2:3000,k3:3200,sp:2200,del:3400,ent:2900}[k]; if(k==="del"){ kOsc(c,o,t,{f,to:f*.6,dur:.06,vol:.28}); return; } kOsc(c,o,t,{f,to:f*1.5,dur:.045,tt:.035,vol:.28}); if(k==="ent"||k==="sp"){ kOsc(c,o,t+.07,{f:f*1.1,to:f*1.7,dur:.05,tt:.04,vol:.24}); } if(k==="ent") kOsc(c,o,t+.14,{f:f*1.2,to:f*1.8,dur:.06,tt:.05,vol:.22}); } },
-      fizz:{ n:"氣泡水", nw:"2026-11-29", fn(c,o,t,k){ kNoise(c,o,t,{dur:k==="sp"?.14:.08,hp:5200,vol:.22,decay:2}); const f={k0:1400,k1:1600,k2:1800,k3:2000,sp:1200,del:1000,ent:2200}[k]; kOsc(c,o,t+.01,{f,to:f*2.2,dur:.035,tt:.03,vol:.3}); kOsc(c,o,t+.045,{f:f*1.4,to:f*2.8,dur:.03,tt:.025,vol:.2}); if(k==="ent") kOsc(c,o,t+.08,{f:f*1.7,to:f*3,dur:.03,tt:.025,vol:.2}); } },
-      rain:{ n:"雨滴", nw:"2026-11-29", fn(c,o,t,k){ const f={k0:1900,k1:2150,k2:2400,k3:2650,sp:1500,del:1300,ent:2900}[k]; kNoise(c,o,t,{dur:.012,hp:3000,vol:.3,decay:4}); kOsc(c,o,t,{f,to:f*1.35,dur:.04,tt:.03,vol:.14}); kNoise(c,o,t+.004,{dur:.06,bp:900,q:1,vol:.06,decay:3}); if(k==="ent") kOsc(c,o,t+.07,{f:f*1.2,to:f*1.6,dur:.05,tt:.04,vol:.12}); } },
-      musicbox:{ n:"八音盒", nw:"2026-11-29", len:.75, fn(c,o,t,k){ const f={k0:1047,k1:1175,k2:1319,k3:1568,sp:784,del:698,ent:2093}[k]; kOsc(c,o,t,{f,dur:.6,vol:.28}); kOsc(c,o,t,{f:f*3,dur:.07,vol:.08}); kNoise(c,o,t,{dur:.006,hp:6000,vol:.15,decay:5}); if(k==="ent"){ kOsc(c,o,t+.09,{f:f*1.26,dur:.5,vol:.2}); kOsc(c,o,t+.18,{f:f*1.5,dur:.45,vol:.18}); } } },
-      harp:{ n:"豎琴", nw:"2026-11-29", len:.75, fn(c,o,t,k){ const f={k0:523,k1:587,k2:659,k3:784,sp:392,del:349,ent:880}[k]; kOsc(c,o,t,{f,dur:.65,vol:.38,type:"triangle",att:.003}); kOsc(c,o,t,{f:f*2,dur:.35,vol:.1,att:.003}); if(k==="ent") for(const [i,m] of [[1,1.26],[2,1.5],[3,2]]) kOsc(c,o,t+i*.06,{f:f*m,dur:.45,vol:.24,type:"triangle",att:.003}); } },
-      guitar:{ n:"吉他", nw:"2026-11-29", len:.75, fn(c,o,t,k){ const f={k0:196,k1:220,k2:247,k3:294,sp:165,del:147,ent:196}[k]; kNoise(c,o,t,{dur:.012,bp:f*8,q:2,vol:.25,decay:4}); kOsc(c,o,t,{f,dur:.5,vol:.36,type:"sawtooth",lp:1500,att:.003}); kOsc(c,o,t,{f:f*2,dur:.3,vol:.16,type:"triangle",att:.003}); if(k==="ent") for(const [i,m] of [[1,1.26],[2,1.5],[3,2]]) kOsc(c,o,t+i*.025,{f:f*m,dur:.5,vol:.24,type:"sawtooth",lp:1600,att:.003}); } },
-      kalimba:{ n:"拇指琴", nw:"2026-11-29", len:.75, fn(c,o,t,k){ const f={k0:784,k1:880,k2:1047,k3:1175,sp:587,del:523,ent:1319}[k]; kOsc(c,o,t,{f,dur:.5,vol:.36}); kOsc(c,o,t,{f:f*5.9,dur:.04,vol:.06}); kNoise(c,o,t,{dur:.015,bp:f,q:8,vol:.2,decay:4}); if(k==="ent") kOsc(c,o,t+.1,{f:f*1.5,dur:.45,vol:.28}); } },
-      coin:{ n:"金幣", nw:"2026-11-29", len:.5, fn(c,o,t,k){ const f={k0:988,k1:1047,k2:1109,k3:1175,sp:784,del:659,ent:988}[k]; if(k==="del"){ kOsc(c,o,t,{f,to:f*.5,dur:.07,vol:.30,type:"square",lp:3000}); return; } if(k==="ent"){ kOsc(c,o,t,{f,dur:.06,vol:.30,type:"square",lp:4000}); kOsc(c,o,t+.06,{f:f*1.335,dur:.3,vol:.30,type:"square",lp:4000}); return; } kOsc(c,o,t,{f:f*1.335,dur:.05,vol:.3,type:"square",lp:3500}); } },
-      laser:{ n:"雷射", nw:"2026-11-29", fn(c,o,t,k){ const f={k0:1800,k1:2000,k2:2200,k3:2400,sp:1400,del:900,ent:2600}[k]; if(k==="del"){ kOsc(c,o,t,{f:300,to:1200,dur:.08,vol:.3,type:"square",lp:2500}); return; } kOsc(c,o,t,{f,to:f*.15,dur:.09,vol:.3,type:"square",lp:3000}); if(k==="ent") kOsc(c,o,t+.07,{f:f*1.2,to:f*.2,dur:.12,vol:.18,type:"square",lp:3000}); } },
-      kBlue:{ n:"青軸", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.5);
-        kNoise(c,o,t,{dur:.008,bp:5600*m,q:4,vol:.55,decay:5}); kNoise(c,o,t+.012,{dur:.008,bp:4300*m,q:5,vol:.35,decay:5});
-        kNoise(c,o,t+.012,{dur:.015,bp:2100*m,q:2,vol:.12}); kNoise(c,o,t+.07,{dur:.006,bp:5000*m,q:4,vol:.16,decay:5}); } },
-      kRed:{ n:"紅軸", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,4.2);
-        kNoise(c,o,t,{dur:.03,bp:1150*m,q:5,vol:.55,decay:5}); kOsc(c,o,t,{f:620*m,to:420*m,dur:.03,vol:.1,att:.004});
-        kNoise(c,o,t+.09,{dur:.015,bp:1400*m,q:4,vol:.1,decay:5}); } },
-      kCream:{ n:"奶油軸", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3);
-        kOsc(c,o,t,{f:330*m,to:230*m,dur:.05,vol:.15,att:.006}); kNoise(c,o,t,{dur:.03,lp:650*m,vol:.18,decay:5}); } },
-      kLaptop:{ n:"筆電鍵盤", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,5.8);
-        kNoise(c,o,t,{dur:.007,bp:2900*m,q:2,vol:.35,decay:5}); kNoise(c,o,t+.04,{dur:.005,bp:3300*m,q:2,vol:.1,decay:5}); } },
-      kSpring:{ n:"彈簧鍵盤", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3);
-        kNoise(c,o,t,{dur:.02,bp:2600*m,q:3,vol:.45,decay:4}); kOsc(c,o,t,{f:2400*m,dur:.28,vol:.05}); kOsc(c,o,t,{f:3720*m,dur:.18,vol:.03});
-        kNoise(c,o,t+.09,{dur:.012,bp:2900*m,q:3,vol:.2,decay:4}); kOsc(c,o,t+.09,{f:2400*m,dur:.15,vol:.025}); } },
-      kSilent:{ n:"靜音鍵盤", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.7);
-        kNoise(c,o,t,{dur:.03,lp:420*m,vol:.35,decay:5}); } },
-      kCeramic:{ n:"陶瓷鍵帽", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,2.4);
-        kOsc(c,o,t,{f:3150*m,dur:.1,vol:.14}); kOsc(c,o,t,{f:3150*m*2.71,dur:.04,vol:.05}); kNoise(c,o,t,{dur:.02,bp:3150*m,q:10,vol:.25,decay:5}); kOsc(c,o,t+.08,{f:3600*m,dur:.06,vol:.05}); } },
-      kWood:{ n:"木頭鍵帽", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.1);
-        kNoise(c,o,t,{dur:.06,bp:760*m,q:9,vol:.6,decay:4}); kOsc(c,o,t,{f:760*m,to:700*m,dur:.05,vol:.12});
-        kNoise(c,o,t,{dur:.015,bp:1650*m,q:6,vol:.18,decay:5}); kNoise(c,o,t+.09,{dur:.03,bp:900*m,q:8,vol:.15,decay:5}); } },
-      kBrown:{ n:"茶軸", nw:"2026-11-29", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.8);
-        kNoise(c,o,t,{dur:.008,bp:2600*m,q:3,vol:.28,decay:5}); kNoise(c,o,t+.006,{dur:.03,bp:1250*m,q:4,vol:.45,decay:5}); kOsc(c,o,t+.006,{f:560*m,to:400*m,dur:.03,vol:.08,att:.004});
-        kNoise(c,o,t+.085,{dur:.014,bp:1500*m,q:4,vol:.1,decay:5}); } },
-      kThock:{ n:"低音軸", nw:"2026-11-29", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,2.1);
-        kNoise(c,o,t,{dur:.055,lp:420*m,vol:.6,decay:4}); kOsc(c,o,t,{f:150*m,to:105*m,dur:.07,vol:.28,att:.004}); kNoise(c,o,t,{dur:.012,bp:950*m,q:3,vol:.12,decay:5});
-        kNoise(c,o,t+.09,{dur:.03,lp:500*m,vol:.18,decay:5}); } },
-      kMetal:{ n:"金屬鍵帽", nw:"2026-11-29", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.6);
-        kNoise(c,o,t,{dur:.014,bp:4200*m,q:6,vol:.4,decay:5}); kOsc(c,o,t,{f:4200*m,dur:.16,vol:.05}); kOsc(c,o,t,{f:6750*m,dur:.08,vol:.03}); kNoise(c,o,t+.004,{dur:.025,lp:900*m,vol:.2,decay:5});
-        kNoise(c,o,t+.08,{dur:.008,bp:4800*m,q:6,vol:.12,decay:5}); } },
-      kGlass:{ n:"玻璃鍵帽", nw:"2026-11-29", real:1, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,2.4);
-        kOsc(c,o,t,{f:5200*m,dur:.07,vol:.1}); kOsc(c,o,t,{f:7900*m,dur:.035,vol:.04}); kNoise(c,o,t,{dur:.012,bp:5200*m,q:12,vol:.3,decay:5}); kNoise(c,o,t,{dur:.02,lp:1200*m,vol:.12,decay:5}); } },
-      kOld:{ n:"古董打字機", nw:"2026-11-29", real:1, len:.75, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.2);
-        if(k==="ent"){ kOsc(c,o,t,{f:2093,dur:.55,vol:.16}); kOsc(c,o,t,{f:5650,dur:.15,vol:.04}); for(let i=0;i<7;i++) kNoise(c,o,t+.12+i*.035,{dur:.01,bp:2600-i*120,q:3,vol:.22-i*.02,decay:5}); return; }
-        kNoise(c,o,t,{dur:.012,bp:2300*m,q:2,vol:.6,decay:5}); kNoise(c,o,t+.004,{dur:.05,lp:520*m,vol:.45,decay:4}); kOsc(c,o,t,{f:3900*m,dur:.12,vol:.03});
-        kNoise(c,o,t+.06,{dur:.008,bp:3100*m,q:3,vol:.18,decay:5}); } },
-      kMahjong:{ n:"麻將牌", nw:"2026-11-29", real:1, len:.5, fn(c,o,t,k){ const m=KPM[k]; o=kG(c,o,3.8);
-        const clack=(tt,v,mm)=>{ kNoise(c,o,tt,{dur:.006,bp:3400*mm,q:6,vol:.7*v,decay:5}); kNoise(c,o,tt+.002,{dur:.02,bp:2500*mm,q:5,vol:.35*v,decay:5}); kOsc(c,o,tt,{f:2900*mm,to:2650*mm,dur:.035,vol:.08*v}); };
-        clack(t,1,m); if(k==="ent"){ clack(t+.07,.7,m*1.06); clack(t+.11,.55,m*.95); clack(t+.17,.45,m*1.03); } else if(k==="sp") clack(t+.05,.5,m*1.04); } },
-    };
-    let kbGain=null; const kbBufs={}, kbBusy={};
-    const kbStyle=()=>{ const s=store.get("mw_kbsfx"); if(s) return s; return store.get("mw_kbsnd")==="0" ? "off" : "pop"; };
-    const kbVolOf=()=>({s:.45,m:1,l:1.8})[store.get("mw_kbvol")||"m"]||1;
-    function kbOut(c){ if(!kbGain || kbGain.context!==c){ kbGain=c.createGain(); kbGain.connect(master); } kbGain.gain.value=1.6*kbVolOf(); return kbGain; }
-    // 真的錄音做的聲音（sample）：先下載解碼，一般鍵用開頭那一小段、選字用整聲，音高用播放速度變化
-    const kbSamp={};
-    function kbSample(url){ if(!kbSamp[url]) kbSamp[url]=fetch(url).then(r=>r.arrayBuffer()).then(a=>new Promise((ok,no)=>{ try{ const p=ctx.decodeAudioData(a,ok,no); if(p&&p.then) p.then(ok,no); }catch(e){ no(e); } })); return kbSamp[url]; }
-    const SAMP_RATE={k0:1,k1:1.06,k2:.95,k3:1.12,sp:.86,del:.8,ent:1.1};
-    function kbRender(st){ if(kbBufs[st]||kbBusy[st]) return; const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OAC||!ctx) return; kbBusy[st]=1; const S=KB_SOUNDS[st], sr=ctx.sampleRate, res={};
-      const one=(k,len,draw)=>new Promise(ok=>{ try{ const oc=new OAC(1,len,sr); draw(oc); const p=oc.startRendering(); if(p&&p.then) p.then(b=>{res[k]=b;ok();},()=>ok()); else oc.oncomplete=e=>{res[k]=e.renderedBuffer;ok();}; }catch(e){ ok(); } });
-      const KS=["k0","k1","k2","k3","sp","del","ent"];
-      const job = S.sample
-        ? kbSample(S.sample).then(full=>Promise.all(KS.map(k=>{ const r=SAMP_RATE[k], whole=k==="ent", dur=whole?full.duration:Math.min(full.duration,.27);
-            return one(k, Math.ceil(sr*(dur/r+.02)), oc=>{ const src=oc.createBufferSource(); src.buffer=full; src.playbackRate.value=r; const g=oc.createGain(); const T=dur/r, v=S.sGain||1;
-              g.gain.setValueAtTime(v,0); g.gain.setValueAtTime(v,Math.max(0,T-(whole?.1:.06))); g.gain.linearRampToValueAtTime(0,T); src.connect(g); g.connect(oc.destination); src.start(0, 0, dur); }); })))
-        : Promise.all(KS.map(k=>one(k, Math.ceil(sr*(S.len||(st==="type"&&k==="ent"||st==="piano"?.75:.4))), oc=>S.fn(oc,oc.destination,0,k))));
-      job.catch(()=>{}).then(()=>{ kbBusy[st]=0; if(Object.keys(res).length===7) kbBufs[st]=res; else if(S.sample) kbBusy[st]=0; }); }
-    let kbLast=0;
-    function kb(kind, style){ const st=style||kbStyle(); if(st==="off") return; const S=KB_SOUNDS[st]||KB_SOUNDS.pop, c=ensure(); if(!c) return;
-      const k = kind==="del"?"del" : kind==="space"?"sp" : (kind==="pick"||kind==="enter")?"ent" : "k"+(kbLast=(kbLast+1+((Math.random()*2)|0))%4);
-      const out=kbOut(c), b=kbBufs[st] && kbBufs[st][k];
-      if(b){ const s=c.createBufferSource(); s.buffer=b; s.connect(out); s.start(); return; }
-      kbRender(st); try{ S.fn(c,out,c.currentTime,k); }catch(e){} }
     const N={C5:523,E5:659,G5:784,A5:880,C6:1047,E6:1319,G6:1568};
     // ---------- 小窩 UI 音效：Cute & Cozy UI Audio（Case Portman Audio，授權需標註，見 sounds/README.md）----------
     const UI_VOL={tap:.65,select:.9,match:.9,miss:.8,next:.9,level:.9,heart:.9,coin:.9,del:.8,place:.5,warn:.85,pause:.85,unpause:.85,sell:.9,close:.85,highlight:.35};
@@ -253,7 +160,7 @@ const App = (function(){
     let uiHoverEl=null, uiHoverT=0;
     document.addEventListener("pointerover", e=>{ if(e.pointerType!=="mouse"||!on||!uiWarmed) return; const el=e.target&&e.target.closest?e.target.closest("button"):null;
       if(!el||el===uiHoverEl||el.disabled) return; uiHoverEl=el; const now=Date.now(); if(now-uiHoverT<150) return; uiHoverT=now; uiPlay("highlight"); }, {capture:true, passive:true});
-    return { tone, kb, kbStyle, KB_SOUNDS, get kbReady(){ return Object.keys(kbBufs); }, kbWarm(){ if(ensure()) kbRender(kbStyle()); }, get on(){return on}, toggle(){ on=!on; store.set("mw_sfx",on?"1":"0"); if(on) this.select(); return on; },
+    return { tone, get on(){return on}, toggle(){ on=!on; store.set("mw_sfx",on?"1":"0"); if(on) this.select(); return on; },
       tap(){ const _el=uiLastDown&&uiLastDown.closest?uiLastDown.closest("button"):null; if(_el && (/關閉|關掉|收起來/.test(_el.getAttribute("aria-label")||"") || _el.textContent.trim()==="關閉" || /^[✕×]$/.test(_el.textContent.trim())) && uiPlay("close")) return; if(uiPlay("tap")) return; const f=900+Math.random()*300; tone(f,.06,{to:f*1.6,vol:.18,lp:3000}); },
       select(){ if(uiPlay("select")) return; tone(N.E5,.07,{vol:.3}); tone(N.A5,.1,{vol:.3,delay:.07}); },
       match(){ if(uiPlay("match")) return; [N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,.13,{vol:.32,delay:i*.09})); tone(N.E6,.25,{vol:.22,delay:.38,type:"triangle"}); tone(N.G6,.3,{vol:.18,delay:.46,type:"triangle"}); },
@@ -427,9 +334,6 @@ const App = (function(){
   }
   let hapLabel=null;
   function setupHaptic(){ try{ const inp=document.createElement("input"); inp.type="checkbox"; inp.setAttribute("switch",""); inp.id="hapSw"; const lab=document.createElement("label"); lab.htmlFor="hapSw"; const w=document.createElement("div"); w.setAttribute("aria-hidden","true"); w.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none"; w.append(inp,lab); document.body.appendChild(w); hapLabel=lab; }catch(e){} }
-  const kbPrefs = () => ({ preview: store.get("mw_kbpop")!=="0", altnum: store.get("mw_kbnum")!=="0", smart: store.get("mw_kbsmart")!=="0", hint: store.get("mw_kbhint")!=="0" });
-  const kbSound = () => SFX.kbStyle()!=="off", kbVib = () => store.get("mw_kbvib")!=="0";
-  function applyKbSize(){ document.body.dataset.kbsize = store.get("mw_kbsize") || "m"; }
   function haptic(){ try{ if(typeof navigator.vibrate==="function"){ navigator.vibrate(12); return; } if(hapLabel) hapLabel.click(); }catch(e){} }
   function burst(){ for(let i=0;i<10;i++) setTimeout(()=>{ const d=document.createElement("div"); d.className="float"; d.innerHTML=icon(i%3===0?"fish":i%3===1?"heart":"star"); d.style.left=(8+Math.random()*80)+"vw"; d.style.top=(60+Math.random()*20)+"vh"; document.body.appendChild(d); setTimeout(()=>d.remove(),2300); }, i*80); }
   function floatSvg(svg, left){ const d=document.createElement("div"); d.className="float"; d.innerHTML=svg; d.style.left=(left??(20+Math.random()*60))+"vw"; d.style.top="70vh"; document.body.appendChild(d); setTimeout(()=>d.remove(),2300); }
@@ -938,9 +842,6 @@ const App = (function(){
     d.querySelectorAll("[data-x]").forEach(b=>b.addEventListener("click", ()=>{ clearTimeout(tm); close(); }));
     const gb = d.querySelector("[data-go]"); if(gb) gb.addEventListener("click", ()=>{ clearTimeout(tm); close(); go("game-" + g.id); });
   });
-  ctx.keyboard = (host, o) => IME.mount(host, Object.assign({ dictUrl:"zhuyin.txt", prefs: kbPrefs, settings: kbQuickSettings, haptic: ()=>{ if(kbVib()) haptic(); }, anim: ()=>store.get("mw_anim")||"jelly", art: kbArt(), phrases: QK[MI().qk], kaomoji: window.KAOMOJI, mascot: sprite(me.cat||"orange","loaf"),
-    fx: (k)=>SFX.kb(k) }, o));
-
   // ---------- header ----------
   // 遊戲頁點最上方：回遊戲頁第一頁頂部（不回主頁）；聊天等其他頁不動
   document.getElementById("top").addEventListener("click", e => {
@@ -1340,7 +1241,7 @@ const App = (function(){
     const hearts = Math.max(0, Math.floor(Number(data && data.hearts) || 0)) || lvNeed(Math.max(1, Math.floor(Number(data && data.level) || 1)));
     stateCache.moqi = { state: { hearts } };
     const b = document.body;
-    b.classList.add("onHome"); b.classList.remove("compact", "ingame", "kbd");
+    b.classList.add("onHome"); b.classList.remove("compact", "ingame");
     b.classList.toggle("solo", roomMode === "solo");
     const theme = data && DC_THEMES.includes(data.theme) ? data.theme : "night";
     if(theme === "cream") delete b.dataset.theme; else b.dataset.theme = theme;
@@ -2922,12 +2823,6 @@ const App = (function(){
     return `<span class="stkArt ${st[4]||""}" title="${esc(st[2])}">${stkPochi(STK_ANIM[id]||STK_FACE_ANIM[st[1]]||"idle", cat||"orange", uid)}${spHtml(st[3])}</span>`;
   }
 
-  const QK = {
-    "兄弟": ["兄弟！","笑死 (≧▽≦)","出來打球","開黑嗎 (•̀ᴗ•́)و","吃宵夜？","讚啦 (ゝω・)v","衝啊！","等我一下","在幹嘛？","到家了","晚安 ( ˘ω˘ )zzZ","請你喝飲料","辛苦了","抱歉啦","好喔 (｀・ω・´)ゞ","哈哈哈哈"],
-    "閨蜜": ["愛你 (♡˙︶˙♡)","想你了","抱抱 (つ≧▽≦)つ","姊妹！","笑死 (≧▽≦)","出來玩！","八卦時間 (¬‿¬)","晚安 ( ˘ω˘ )zzZ","早安 ヾ(＾∇＾)","在幹嘛？","吃飯了嗎？","好想見你","你最棒了！","對不起嘛 (｡•́︿•̀｡)","快回我～","我到家了","好喔 (｀・ω・´)ゞ","哈哈哈哈"],
-    "家人": ["回家吃飯囉","吃飽了嗎？","我到家了","晚安 ( ˘ω˘ )zzZ","早安 ヾ(＾∇＾)","在幹嘛？","今天辛苦了","記得帶傘","愛你們 (♡˙︶˙♡)","想你們了","等我一下","好喔 (｀・ω・´)ゞ","謝謝！","週末一起出去玩？","注意安全","哈哈哈哈"],
-    "常用語": ["我愛你 (♡˙︶˙♡)","想你了","抱抱 (つ≧▽≦)つ","親親 (づ￣ ³￣)づ","晚安 ( ˘ω˘ )zzZ","早安 ヾ(＾∇＾)","在幹嘛？","吃飯了嗎？","好想見你","你最棒了！","對不起嘛 (｡•́︿•̀｡)","快回我～","我到家了","等等打給你","好喔 (｀・ω・´)ゞ","哈哈哈哈"],
-  };
   let lastSeen = +(store.get("mw_seen")||0);
   const imgCache = {};
   function unread(){ return messages.filter(m=>m.id>lastSeen && m.sender!==me.uid && m.kind!=="ping").length; }
@@ -2959,7 +2854,7 @@ const App = (function(){
   }
   function closeSheet(){
     if(!sheetOpen) return;
-    sheetOpen = false; kb = null; document.body.classList.remove("kbd");
+    sheetOpen = false; document.body.classList.remove("kbd");
     const sh=$("sheet"); if(sh){ sh.style.pointerEvents="none"; const a=sh.querySelector(".sheetIn").animate([{transform:"translateY(0)"},{transform:"translateY(100%)"}],{duration:200,easing:"ease-in"}); a.onfinish=()=>sh.remove(); setTimeout(()=>sh.remove(), 350); }   // 關閉動畫中就先放行點擊；動畫被取消時也有備援移除，不留透明遮罩
     const f=$("fab"); if(f) f.classList.remove("hidden");
     renderBadge();
@@ -3013,7 +2908,6 @@ const App = (function(){
     const who = isFam() && !mine && others().length > 1 ? `<span class="mWho">${esc(m.name || nameOf(m.sender))}</span>` : "";
     return `<div class="msg ${mine?"me":""} ${m.kind==="poke"?"poke":""} ${who?"named":""}">${mine?"":av}${who}${bub}<span class="tm">${read?`<span class="rd">${read}</span>`:""}${hhmm(m.created_at)}</span></div>`;
   }
-  let kb = null;
   function viewChat(v){
     { let tt = $("topTools"); if(!tt){ tt = document.createElement("div"); tt.id = "topTools"; $("top").appendChild(tt); }
       tt.innerHTML = v.id==="view" ? `<div class="tl"><button class="ctB find" id="bSearch" title="搜尋訊息">${icon("search")}<span>搜尋</span></button>${others().length ? `<button class="ctB sched" id="bSched" title="定時訊息">${icon("hourglass")}<span>定時</span></button><button class="ctB loc" id="bLoc" title="看 ta 在哪">📍<span>定位</span></button>` : ""}</div><div class="tr"><button class="ctB voice" id="bCallA" title="語音通話">${icon("phone")}<span>語音</span></button><button class="ctB video" id="bCallV" title="視訊通話">${icon("vcam")}<span>視訊</span></button></div>` : ""; }
@@ -3022,51 +2916,26 @@ const App = (function(){
       <div class="combo hidden" id="combo"></div>
       <div class="replyBar hidden" id="replyBar"></div>
       <div class="bar"><button id="bStk" title="貼圖"><span class="stkBtnCat pcat-${pochiMyColor()}"><span class="pochiPaidCat${pochiGlassesCls(me.uid)}" data-anim="excited"></span></span></button>
-      <textarea id="txt" placeholder="點這裡打字…" maxlength="1000" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><button class="send" id="bSend">傳送</button></div>
-      <div id="kbd" class="hidden"></div>
+      <textarea id="txt" placeholder="點這裡打字…" maxlength="1000" enterkeyhint="send"></textarea><button class="send" id="bSend">傳送</button></div>
+      
       </div>`;
     drawList(true);
-    const txt=$("txt"); let sysKb = false;
-    const autoSize = () => { txt.style.height="44px"; txt.style.height=Math.max(44, Math.min(110,txt.scrollHeight))+"px";   /* 不要比空的時候矮（以前打第一個字框框會縮 6px，畫面跳一下） */ if(chatUpdSend) chatUpdSend(); };
-    const showKb = (on) => {
-      $("kbd").classList.toggle("hidden", !on); document.body.classList.toggle("kbd", on);
-      if(on){ $("stk").classList.add("hidden"); if(!kb) kb = IME.mount($("kbd"), { dictUrl:"zhuyin.txt", prefs: kbPrefs, settings: kbQuickSettings, haptic: ()=>{ if(kbVib()) haptic(); }, field: ()=>$("txt"), textBefore: ()=>txt.value.slice(0, txt.selectionStart==null ? txt.value.length : txt.selectionStart), mascot: sprite(me.cat||"orange","loaf"), anim: ()=>store.get("mw_anim")||"jelly", art: kbArt(), phrases: QK[MI().qk], kaomoji: window.KAOMOJI,
-        commit: t => { insertAt(t); autoSize(); },
-        backspace: () => { delBefore(); autoSize(); },
-        send: () => sendText(), toSys: () => toSys(), hide: () => showKb(false),
-        fx: (k,n) => { typeFx(k, n||1); setTimeout(()=>chatUpdSend && chatUpdSend(), 0); } });
-        const L=$("list"); setTimeout(()=>{ L.scrollTop=L.scrollHeight; }, 50); }
-    };
-    function toSys(){ return toSys_(); }
-    // the meow keyboard types at the caret, so you can drag the cursor (or select text) and edit in the middle
-    const caret = () => { const n = txt.value.length; let a = txt.selectionStart, b = txt.selectionEnd; if(a==null || (document.activeElement!==txt && !txt._touched)) a = b = n; return [Math.min(a,n), Math.min(b,n)]; };
-    function insertAt(t){ const [a,b] = caret(); const room = 1000 - (txt.value.length - (b-a)); if(room<=0) return; t = [...t].slice(0, room).join(""); txt.setRangeText(t, a, b, "end"); keepCaret(); }
-    function delBefore(){ const [a,b] = caret(); if(a!==b){ txt.setRangeText("", a, b, "end"); keepCaret(); return; } if(a===0) return;
-      const before = txt.value.slice(0, a), last = [...before].pop() || ""; txt.setRangeText("", a - last.length, a, "end"); keepCaret(); }
-    function keepCaret(){ if(document.activeElement!==txt){ try{ txt.focus({ preventScroll:true }); }catch(e){} } if(txt._caretUpdate) txt._caretUpdate(); }
-    txt.addEventListener("pointerdown", ()=>{ txt._touched = true; });
-    setupCaret(txt);
-    const toSys_ = () => { sysKb=true; store.set("mw_sysKb", "1"); showKb(false); txt.removeAttribute("inputmode"); txt.placeholder="手機鍵盤模式"; txt.focus(); $("bKb").classList.remove("hidden"); };
-    const toMeow = () => { sysKb=false; store.set("mw_sysKb", "0"); txt.setAttribute("inputmode","none"); txt.placeholder="點這裡打字…"; txt.blur(); $("bKb").classList.add("hidden"); showKb(true); };
-    txt.insertAdjacentHTML("beforebegin", `<button id="bKb" class="hidden" title="喵喵鍵盤">${icon("keys")}</button>`);
-    $("bKb").addEventListener("click", toMeow);
-    if(store.get("mw_sysKb") === "1"){ sysKb = true; txt.removeAttribute("inputmode"); txt.placeholder = "手機鍵盤模式"; $("bKb").classList.remove("hidden"); }
-    txt.addEventListener("click", ()=>{ if(!sysKb){ showKb(true); keepCaret(); } });
-    txt.addEventListener("input", ()=>{ if(!sysKb){ autoSize(); if(chatUpdSend) chatUpdSend(); } });
-    $("bSend").addEventListener("click", ()=>{ if(!txt.value.trim() && !(kb && kb.composing())){ if(!NO_MEDIA) startVoice(); return; } if(kb && kb.composing()) kb.flush(); sendText(); });
-    const updSend = () => { const b=$("bSend"); if(!b) return; const voice = !NO_MEDIA && !txt.value.trim() && !(kb && kb.composing()); b.classList.toggle("mic", voice); b.innerHTML = voice ? icon("mic",{K:"#ffffff",W:"#ffd1dc"}) : "傳送"; };
+    const txt=$("txt");
+    const autoSize = () => { txt.style.height="44px"; txt.style.height=Math.max(44, Math.min(110,txt.scrollHeight))+"px"; };
+    txt.addEventListener("input", e=>{ autoSize(); if(chatUpdSend) chatUpdSend(); typeFx(e.inputType && e.inputType.startsWith("delete") ? "del" : "key"); });
+    txt.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); sendText(); } });
+    $("bSend").addEventListener("click", ()=>{ if(!txt.value.trim()){ if(!NO_MEDIA) startVoice(); return; } sendText(); });
+    const updSend = () => { const b=$("bSend"); if(!b) return; const voice = !NO_MEDIA && !txt.value.trim(); b.classList.toggle("mic", voice); b.innerHTML = voice ? icon("mic",{K:"#ffffff",W:"#ffd1dc"}) : "傳送"; };
     chatUpdSend = updSend; updSend();
-    txt.addEventListener("input", e=>{ if(!sysKb) return; autoSize(); if(e.inputType && e.inputType.startsWith("delete")) typeFx("del"); else typeFx("key"); });
-    txt.addEventListener("keydown", e=>{ if(sysKb && e.key==="Enter" && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); sendText(); } });
-    $("bStk").addEventListener("click", ()=>{ showKb(false); $("stk").classList.toggle("hidden"); });
-    if($("bSched")) $("bSched").addEventListener("click", ()=>{ SFX.tap(); showKb(false); schedWriter(); });
-    if($("bLoc")) $("bLoc").addEventListener("click", async ()=>{ SFX.tap(); showKb(false); await locLoad();
+    $("bStk").addEventListener("click", ()=>{ $("stk").classList.toggle("hidden"); });
+    if($("bSched")) $("bSched").addEventListener("click", ()=>{ SFX.tap(); schedWriter(); });
+    if($("bLoc")) $("bLoc").addEventListener("click", async ()=>{ SFX.tap(); await locLoad();
       const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
       if(mineOn || (pr && pr.sharing && pr.lat != null)) go("locmap");
       else { go("home"); setTimeout(()=>{ const c = $("locCard"); if(c) c.scrollIntoView({ behavior:"smooth", block:"center" }); }, 350); } });
-    if($("bSearch")){ $("bSearch").addEventListener("click", ()=>{ SFX.tap(); showKb(false); openSearch(); });
-      $("bCallA").addEventListener("click", ()=>{ showKb(false); startCall(false); });
-      $("bCallV").addEventListener("click", ()=>{ showKb(false); startCall(true); }); }
+    if($("bSearch")){ $("bSearch").addEventListener("click", ()=>{ SFX.tap(); openSearch(); });
+      $("bCallA").addEventListener("click", ()=>{ startCall(false); });
+      $("bCallV").addEventListener("click", ()=>{ startCall(true); }); }
 
     $("stk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.s==="poke"){ sendMsg("poke","poke"); SFX.meow(); } else sendMsg(b.dataset.s,"sticker"); $("stk").classList.add("hidden"); }));
     bindVoiceLongPress($("list")); bindSwipeReply($("list")); drawPinBar(); drawReplyBar(); $("list").addEventListener("click", e=>{ const im=e.target.closest(".pic img"); if(im && im.src){ viewPhoto(im.src); return; }
@@ -3081,22 +2950,19 @@ const App = (function(){
       const vb=e.target.closest("[data-voice]"); if(vb){ if(vb._lp){ vb._lp=false; return; } playVoice(+vb.dataset.voice); return; }
       const lt=e.target.closest("[data-letter]"); if(lt){ const m=messages.find(x=>x.id===+lt.dataset.letter); if(m) openLetter(m); return; }
       if(e.target.closest("[data-makeup]")){ askMakeup(); return; }
-      showKb(false); });
-    ctx._toSys = toSys;
+      });
     const unreadLove = messages.filter(m=>m.id>lastSeen && m.sender!==me.uid && isLove(m));
     if(unreadLove.length) setTimeout(()=>playLove(unreadLove.length, unreadLove[0].sender), 350);
     markSeen();
   }
-  function insertText(t){ const x=$("txt"); x.value = (x.value + t).slice(0,1000); typeFx("key", [...t].length); }
   function keyPop(btn){ btn.animate([{transform:"translate(2px,2px) scale(.92)"},{transform:"translate(0,0) scale(1.06)"},{transform:"none"}],{duration:180,easing:"steps(3,end)"}); }
-  // typing sound + effects
+  // 打字小特效（飄圖＋連擊；鍵盤已移除，聲音用手機原生鍵盤自己的）
   let combo = 0, comboT = null;
   const TYPE_ICONS = ["heart","star","spark","paw","fish","sq"];
-  // 打字的小特效：聲音馬上播，飄出來的小圖示等下一格畫面再畫（不要卡住打字）
+  // 打字的小特效：飄出來的小圖示等下一格畫面再畫（不要卡住打字）
   const typeIco = {}; const tIcon = (k, c) => typeIco[k + (c||"")] || (typeIco[k + (c||"")] = c ? icon(k, {O:c}) : icon(k));
   let typeQ = 0, typeRaf = 0, typeRect = null, typeRectAt = 0;
   function typeFx(kind, n=1){
-    SFX.kb(kind);
     if(kind==="del"){ combo=Math.max(0,combo-1); showCombo(); return; }
     if(kind==="space") n = 0;
     typeQ = Math.min(4, typeQ + n);
@@ -3268,7 +3134,7 @@ const App = (function(){
   function startReply(m){
     replyTo = { r:m.id, n:m.sender===me.uid ? (me.name||"我") : (m.name||nameOf(m.sender)), t:msgPreview(m).slice(0,60) };
     drawReplyBar(); SFX.tap(); haptic();
-    const t = $("txt"); if(t){ if(t.getAttribute("inputmode")!=="none") t.focus(); else if($("kbd") && $("kbd").classList.contains("hidden")) t.click(); }
+    const t = $("txt"); if(t) t.focus();
   }
   function drawReplyBar(){
     const r = $("replyBar"); if(!r) return;
@@ -3332,92 +3198,13 @@ const App = (function(){
   }
 
   // ---------- keyboard look ----------
-  const KB_THEMES = [["strawberry","草莓牛奶","#fff0f3","#f28ba3"],["milktea","奶茶","#f3e6d8","#b98560"],["mint","薄荷","#e6f5ee","#6cc49d"],["lavender","薰衣草","#f0ecfb","#a58be8"],["night","夜空","#2e3150","#ffc94d"],
-    ["peach","蜜桃","#ffeee4","#ff9f7a"],["sky","天空藍","#e8f3fd","#7fb5ee"],["cream","奶油","#fbf6ec","#5a3b2e"],["tuxedo","黑白賓士貓","#ececec","#222222"],["matcha","抹茶","#eef2df","#93ad55"]];
-  const KB_ANIMS = [["jelly","果凍彈跳"],["paw","貓掌蓋章"],["hearts","愛心爆炸"],["jump","跳跳落地"],["spin","旋轉星星"],["peek","貓咪探頭"],["ripple","波紋擴散"]];
-  // [id, name, bg, paper, line, accent, shadow]
   const SITE_THEMES = [["cream","奶茶喵","#f6eee3","#fffaf2","#5a3b2e","#f08aa0","#e3cfba"],["strawberry","草莓牛奶","#ffeef2","#fff8fa","#6b2f3f","#ff7fa3","#f5c3cf"],
     ["mint","薄荷汽水","#e4f5ee","#f6fffb","#2f5a4b","#4fb894","#bde2d2"],["sky","海鹽藍","#e7f0fb","#f8fbff","#34496a","#5e9de6","#c6d7ee"],
     ["lavender","薰衣草","#f0eafa","#fbf8ff","#4e3a6e","#a77fe6","#dacdef"],["honey","蜂蜜吐司","#fff1cf","#fffaee","#6b4a1f","#f0973a","#eed29a"],
     ["gameboy","經典掌機","#b9c78f","#cfdba6","#1f3a1f","#3f6b30","#879a5e"],["night","星空夜貓","#1b1f35","#272c48","#0b0d1a","#ff8fb1","#0b0d1a"],["mono","黑白漫畫","#efefef","#fafafa","#222222","#333333","#bdbdbd"]];
-  function applyTheme(){ const t = store.get("mw_theme") || "cream"; if(t==="cream") delete document.body.dataset.theme; else document.body.dataset.theme = t; applyKbStyle();
+  function applyTheme(){ const t = store.get("mw_theme") || "cream"; if(t==="cream") delete document.body.dataset.theme; else document.body.dataset.theme = t;
     const d = SITE_THEMES.find(x=>x[0]===t); const m = document.querySelector('meta[name="theme-color"]'); if(m && d) m.setAttribute("content", d[2]); }
   function applyFont(){ const f=store.get("mw_font"); if(f==="sys"||f==="huninn"||f==="jason"||f==="pop") document.body.dataset.font=f; else delete document.body.dataset.font; }
-  function applyKbTheme(){ document.body.dataset.kb = store.get("mw_kb") || "strawberry"; applyKbStyle(); applyKbImg(); }
-  // 鍵盤款式（12/8）：mw_kbstyle＝meow 喵喵／ios 像 iPhone／android 像 Android；mw_kbdark＝auto（跟網站的星空夜貓）／light／dark
-  const kbStyle = () => { const v = store.get("mw_kbstyle"); return v === "ios" || v === "android" ? v : "meow"; };
-  // 12/9：像 iPhone／像 Android 多了「喵喵風」（只借排版，外觀跟網站的喵喵鍵盤一樣，配色、照片、動畫都能用）＝ body[data-kbstyle="ios-meow"／"android-meow"]
-  const kbLook = () => { const v = store.get("mw_kbdark"); return v === "light" || v === "dark" ? v : "meow"; };
-  const kbMeowSkin = () => kbStyle() === "meow" || kbLook() === "meow";
-  function applyKbStyle(){ const st = kbStyle(), lk = kbLook();
-    document.body.dataset.kbstyle = st === "meow" ? "meow" : st + (lk === "meow" ? "-meow" : lk === "dark" ? "-dark" : ""); }
-  // 鍵盤背景用自己的照片（只存在這支手機）：mw_kbimg＝裁好的圖、mw_kbimg_src＝原圖（給重新調整）、mw_kbimg_pos＝{x,y,s,fog}、mw_kbphoto＝"1" 開
-  function kbImgPos(){ try{ return JSON.parse(store.get("mw_kbimg_pos")||"null"); }catch(e){ return null; } }
-  function applyKbImg(){
-    const img = store.get("mw_kbimg"), on = store.get("mw_kbphoto") === "1" && !!img && kbMeowSkin(), b = document.body;
-    if(store.get("mw_kbline") === "0" && kbMeowSkin()) b.dataset.kbline = "0"; else delete b.dataset.kbline;   // 按鍵框線關掉：只剩字（像手機內建鍵盤）
-    if(!on){ delete b.dataset.kbimg; b.style.removeProperty("--kb-img"); return; }
-    b.dataset.kbimg = "1"; b.style.setProperty("--kb-img", `url("${img}")`);
-    const p = kbImgPos(), fg = p && p.fog != null ? Math.max(-70, Math.min(70, +p.fog)) : 25;   // 正的＝蓋一層淡色（配色的底色）、負的＝調暗（字變白）
-    b.style.setProperty("--kb-fog", Math.max(0, fg) / 100); b.style.setProperty("--kb-dim", Math.max(0, -fg) / 100);
-    if(fg < 0) b.dataset.kbdark = "1"; else delete b.dataset.kbdark;
-    const ka = +store.get("mw_kbkeya"); b.style.setProperty("--kb-keya", (store.get("mw_kbkeya") != null && !isNaN(ka) ? Math.max(0, Math.min(100, ka)) : 62) + "%");
-  }
-  function kbImgShrink(src, max, lim){ return new Promise(res => { const im = new Image(); im.onload = () => { const sc = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
-      c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-      let q = .8, d = c.toDataURL("image/jpeg", q); while(d.length > lim && q > .35){ q -= .12; d = c.toDataURL("image/jpeg", q); } res(d); }; im.onerror = () => res(null); im.src = src; }); }
-  function pickKbPhoto(){
-    return new Promise(res => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
-      inp.onchange = async () => { const f = inp.files && inp.files[0]; if(!f) return res(false); const url = URL.createObjectURL(f);
-        const data = await kbImgShrink(url, 1000, 350000); URL.revokeObjectURL(url);
-        if(!data){ toast("這張照片讀不出來，換一張試試"); return res(false); }
-        kbImgEditor(data, null).then(res); };
-      inp.click(); });
-  }
-  function kbImgEditor(src, pos){
-    return new Promise(done => {
-      const p0 = Object.assign({ x:0, y:0, s:1, fog:25 }, pos || {}); if(p0.fog < 0) p0.fog = 0;
-      const ref = document.querySelector(".ime"), ar = ref && ref.offsetHeight > 80 ? ref.offsetWidth / ref.offsetHeight : 1.35;
-      const keys = ["ㄅㄉˇˋㄓ", "ㄆㄊㄍㄐㄔ", "ㄇㄋㄎㄑㄕ"].map(r => `<div class="kbpR">${[...r].map(c => `<b>${c}</b>`).join("")}</div>`).join("");
-      const o = modal(`<h3 class="wpH">${icon("camera")} 調整鍵盤照片</h3>
-        <div class="wpFrame kbpF" id="kpF"><img id="kpI" alt="" draggable="false"><div class="wpFog" id="kpFog"></div><div class="kbpKeys">${keys}</div>
-          <div class="wpHint" id="kpHint">拖曳移動・兩指放大縮小</div></div>
-        <label class="wpRow"><span>大小</span><input type="range" id="kpS" min="100" max="400" step="1" value="${Math.round(p0.s*100)}"></label>
-        <label class="wpRow"><span>白霧</span><input type="range" id="kpG" min="0" max="70" step="1" value="${p0.fog}"></label>
-        <div class="wpBtns"><button class="btn sub" id="kpC">置中</button><button class="btn sub" id="kpNew">換一張</button></div>
-        <div class="row" style="gap:8px;margin-top:8px"><button class="btn sub" id="kpX" style="flex:1">取消</button><button class="btn" id="kpOk" style="flex:1">完成</button></div>`, "wpModal kbpModal");
-      const F = o.querySelector("#kpF"), I = o.querySelector("#kpI"), S = o.querySelector("#kpS"), G = o.querySelector("#kpG"), fogEl = o.querySelector("#kpFog");
-      let st = { x:p0.x, y:p0.y, s:p0.s, fog:p0.fog }, iw = 1, ih = 1, fw = 1, fh = 1, fin = false;
-      { const bw = Math.min(340, (F.parentElement.clientWidth || 320)); F.style.width = Math.round(bw) + "px"; F.style.height = Math.round(bw / ar) + "px"; }
-      const finish = v => { if(fin) return; fin = true; o.remove(); done(v); };
-      const dims = () => { const r = F.getBoundingClientRect(); fw = r.width; fh = r.height; const base = Math.max(fw/iw, fh/ih); return { dw: iw*base*st.s, dh: ih*base*st.s }; };
-      const draw = () => { const { dw, dh } = dims(), mx = Math.max(0, (dw - fw) / 2) / fw, my = Math.max(0, (dh - fh) / 2) / fh;
-        st.x = Math.max(-mx, Math.min(mx, st.x)); st.y = Math.max(-my, Math.min(my, st.y));
-        I.style.width = dw + "px"; I.style.height = dh + "px"; I.style.left = (fw/2 - dw/2 + st.x*fw) + "px"; I.style.top = (fh/2 - dh/2 + st.y*fh) + "px";
-        fogEl.style.background = `rgba(255,255,255,${st.fog/100})`; };
-      I.onload = () => { iw = I.naturalWidth || 1; ih = I.naturalHeight || 1; draw(); }; I.src = src;
-      const pts = new Map(); let g0 = null; const hint = () => { const h = o.querySelector("#kpHint"); if(h) h.remove(); };
-      F.addEventListener("pointerdown", e => { e.preventDefault(); F.setPointerCapture && F.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); g0 = null; hint(); });
-      F.addEventListener("pointermove", e => { if(!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
-        if(pts.size === 1){ st.x += (e.clientX - prev.x) / fw; st.y += (e.clientY - prev.y) / fh; draw(); }
-        else { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if(!g0) g0 = { d, s: st.s }; else { st.s = Math.max(1, Math.min(4, g0.s * d / Math.max(10, g0.d))); S.value = Math.round(st.s*100); draw(); } } });
-      const up = e => { pts.delete(e.pointerId); g0 = null; }; F.addEventListener("pointerup", up); F.addEventListener("pointercancel", up);
-      F.addEventListener("wheel", e => { e.preventDefault(); st.s = Math.max(1, Math.min(4, st.s * (e.deltaY < 0 ? 1.08 : 1/1.08))); S.value = Math.round(st.s*100); draw(); hint(); }, { passive:false });
-      S.addEventListener("input", () => { st.s = +S.value / 100; draw(); }); G.addEventListener("input", () => { st.fog = +G.value; draw(); });
-      o.querySelector("#kpC").addEventListener("click", () => { SFX.tap(); st.x = 0; st.y = 0; draw(); });
-      o.querySelector("#kpNew").addEventListener("click", () => { SFX.tap(); finish(false); pickKbPhoto().then(done); });
-      o.querySelector("#kpX").addEventListener("click", () => { SFX.tap(); finish(false); });
-      o.addEventListener("click", e => { if(e.target === o) finish(false); });
-      o.querySelector("#kpOk").addEventListener("click", () => {
-        const { dw, dh } = dims(), CW = 720, CH = Math.round(CW * fh / fw), k = CW / fw, c = document.createElement("canvas"); c.width = CW; c.height = CH; const x = c.getContext("2d");
-        x.fillStyle = "#fff8f2"; x.fillRect(0, 0, CW, CH); x.drawImage(I, (fw/2 - dw/2 + st.x*fw) * k, (fh/2 - dh/2 + st.y*fh) * k, dw * k, dh * k);
-        let q = .8, data = c.toDataURL("image/jpeg", q); while(data.length > 300000 && q > .35){ q -= .12; data = c.toDataURL("image/jpeg", q); }
-        try{ localStorage.removeItem("mw_kbimg"); }catch(e){}
-        store.set("mw_kbimg", data); if(store.get("mw_kbimg") !== data){ toast("手機空間不夠，存不下這張照片 🥺"); return; }
-        store.set("mw_kbimg_src", src); if(store.get("mw_kbimg_src") !== src){ try{ localStorage.removeItem("mw_kbimg_src"); }catch(e){} }
-        store.set("mw_kbimg_pos", JSON.stringify(st)); store.set("mw_kbphoto", "1"); applyKbImg(); SFX.select(); finish(true); });
-    });
-  }
   const WALLS = [["paws","貓掌"],["night","星空"],["aqua","魚缸"],["sky","雲朵"],["sakura","櫻花"],["picnic","野餐布"],["meadow","小花園"],["dots","點點"],["photo","我的照片"]];
   function applyWall(){
     const w = store.get("mw_wall") || "paws", img = store.get("mw_wall_img");
@@ -3509,64 +3296,6 @@ const App = (function(){
       });
     });
   }
-
-
-  // ---------- 鍵盤設定（設定頁和鍵盤上的齒輪共用） ----------
-  const kbSndHtml = () => { const cur = SFX.kbStyle(), E = Object.entries(SFX.KB_SOUNDS), nw = k => { const d = SFX.KB_SOUNDS[k] && SFX.KB_SOUNDS[k].nw; return d && Date.now() - new Date(d.replace(/-/g,"/")).getTime() < 14*864e5; }, btn = ([k,n]) => `<button data-snd="${k}" class="${cur===k?"on":""}">${nw(k)?`<em class="kbNew">NEW</em>`:""}${k==="off"?"":`<i class="kbWave"><b></b><b></b><b></b></i>`}${n}</button>`;
-    return `<div class="kbSnd">${[["off","關"]].concat(E.filter(([,v])=>!v.real).map(([k,v])=>[k,v.n])).map(btn).join("")}</div>
-    <div class="kbSndSub">真的鍵盤</div><div class="kbSnd">${E.filter(([,v])=>v.real).map(([k,v])=>[k,v.n]).map(btn).join("")}</div>
-    <div class="kbOpt"><span>音量</span><div class="seg" data-kbvol>${[["s","小"],["m","中"],["l","大"]].map(([v,n])=>`<button data-v="${v}" class="${(store.get("mw_kbvol")||"m")===v?"on":""}">${n}</button>`).join("")}</div></div>`; };
-  function kbSndBind(root){
-    root.querySelectorAll("[data-snd]").forEach(b=>b.addEventListener("click", ()=>{ const k = b.dataset.snd; store.set("mw_kbsfx", k); store.set("mw_kbsnd", k==="off"?"0":"1"); root.querySelectorAll("[data-snd]").forEach(x=>x.classList.toggle("on", x===b));
-      if(k!=="off"){ SFX.kbWarm(); SFX.kb("key", k); setTimeout(()=>SFX.kb("key", k), 130); setTimeout(()=>SFX.kb("pick", k), 300); b.classList.remove("play"); void b.offsetWidth; b.classList.add("play"); } }));
-    const vs = root.querySelector("[data-kbvol]"); if(vs) vs.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kbvol", b.dataset.v); vs.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); SFX.kb("key"); setTimeout(()=>SFX.kb("key"), 120); }));
-  }
-  const KB_TOGS = [["mw_kbvib","按鍵震動"],["mw_kbpop","按鍵放大預覽"],["mw_kbsmart","智慧觸控（猜下一個注音）"],["mw_kbhint","微微提示下一個注音"],["mw_kbnum","長按第一排打數字"]];
-  /* 鍵盤的輸入法（12/10）：注音、拼音、英文，可以開好幾個（ime.js 讀 mw_kbLangs、mw_kbHans） */
-  const KB_LANGS = [["zh","注","注音"],["py","拼","拼音"],["en","A","英文"]];
-  const kbLangs = () => { const v = String(store.get("mw_kbLangs") || "zh,en").split(",").filter(x => KB_LANGS.some(l => l[0] === x)); return v.length ? v : ["zh","en"]; };
-  function kbQuickSettings(host, close, redraw){
-    const KST = [["meow","喵喵",["#fff0f3","#fff","#f28ba3"]],["ios","像 iPhone",["#d1d4da","#fff","#0a7aff"]],["android","像 Android",["#eef0f6","#fff","#0b57d0"]]];
-    const ksPv = c => `<span class="ksPv" style="background:${c[0]}">${Array.from({length:10},()=>`<i style="background:${c[1]}"></i>`).join("")}<i style="background:${c[1]}"></i><i class="sp" style="background:${c[1]}"></i><i style="background:${c[2]}"></i></span>`;
-    host.innerHTML = `<h4>鍵盤款式</h4><div class="isStyle" data-kbst>${KST.map(([v,n,c])=>`<button data-v="${v}" class="${kbStyle()===v?"on":""}">${ksPv(c)}${n}</button>`).join("")}</div>
-      ${kbStyle() !== "meow" ? `<div class="kbOpt"><span>外觀</span><div class="seg" data-kbdk>${[["meow","喵喵風"],["light","手機淺色"],["dark","手機深色"]].map(([v,n])=>`<button data-v="${v}" class="${kbLook()===v?"on":""}">${n}</button>`).join("")}</div></div>
-      <div class="isTip" style="margin-top:4px">${kbLook()==="meow" ? "喵喵風：用這個排版，外觀跟網站一樣（下面的配色、背景照片都能用）" : "手機淺色／深色：看起來像手機內建的鍵盤"}</div>` : ""}
-      <h4>輸入法</h4><div class="isAnm isLang" data-kblang>${KB_LANGS.map(([v,s,n])=>`<button data-v="${v}" class="${kbLangs().includes(v)?"on":""}"><b>${s}</b>${n}</button>`).join("")}</div>
-      <div class="isTip" style="margin-top:4px">可以選好幾個，鍵盤下面換語言的那顆鍵會照這個順序輪流換</div>
-      ${kbLangs().some(v=>v==="py") ? `<div class="kbOpt"><span>拼音打出來的字</span><div class="seg" data-kbhans>${[["0","繁體"],["1","簡體"]].map(([v,n])=>`<button data-v="${v}" class="${(store.get("mw_kbHans")==="1"?"1":"0")===v?"on":""}">${n}</button>`).join("")}</div></div>` : ""}
-      <h4>按鍵聲音</h4>${kbSndHtml()}
-      <h4>游標樣式</h4><div class="isAnm isCar" data-kbcar>${CARETS.map(([v,n])=>`<button data-v="${v}" class="${(store.get("mw_caret")||"ear")===v?"on":""}">${n}</button>`).join("")}</div>
-      <h4>手感</h4>
-      <div class="kbOpt"><span>按鍵大小</span><div class="seg" data-kbsz>${[["s","小"],["m","中"],["l","大"]].map(([v,n])=>`<button data-v="${v}" class="${(store.get("mw_kbsize")||"m")===v?"on":""}">${n}</button>`).join("")}</div></div>
-      ${KB_TOGS.map(([k,n])=>`<div class="kbOpt"><span>${n}</span><button class="tog ${store.get(k)!=="0"?"on":""}" data-tog="${k}"><i></i></button></div>`).join("")}
-      <div class="kbMeowOnly"><h4>配色</h4><div class="isThm">${KB_THEMES.map(([id,n,bg,ac])=>`<button data-t="${id}" class="${(store.get("mw_kb")||"strawberry")===id?"on":""}"><span class="sw" style="background:${bg}"><i style="background:${ac}"></i></span>${n}</button>`).join("")}</div>
-      <div class="kbOpt kbPhoto"><span>背景照片<small>只存在這支手機</small></span><div class="seg" data-kbph>${store.get("mw_kbimg") ? `<button data-v="on" class="${store.get("mw_kbphoto")==="1"?"on":""}">開</button><button data-v="off" class="${store.get("mw_kbphoto")==="1"?"":"on"}">關</button><button data-v="adj">調整</button>` : `<button data-v="pick">選照片</button>`}</div></div>
-      ${store.get("mw_kbimg") && store.get("mw_kbphoto")==="1" ? `<div class="kbOpt kbSl"><span>照片深淺</span><i>暗</i><input type="range" min="-70" max="70" step="1" data-kbsh value="${(kbImgPos()||{}).fog ?? 25}"><i>淡</i></div>
-      <div class="kbOpt kbSl"><span>按鍵底色</span><i>透明</i><input type="range" min="0" max="100" step="1" data-kbka value="${store.get("mw_kbkeya") ?? 62}"><i>實心</i></div>` : ""}
-      <div class="kbOpt"><span>按鍵框線</span><button class="tog ${store.get("mw_kbline")!=="0"?"on":""}" data-tog="mw_kbline"><i></i></button></div>
-      <h4>打字動畫</h4><div class="isAnm">${KB_ANIMS.map(([id,n])=>`<button data-a="${id}" class="${(store.get("mw_anim")||"jelly")===id?"on":""}">${n}</button>`).join("")}</div></div>
-      <div class="isTip">長按「，」有更多標點・點兩下 ⇧ 鎖定大寫・按住 ⌫ 越刪越快・在空白鍵上左右滑可以移動游標</div>`;
-    kbSndBind(host);
-    { const again = () => { const sc = host.scrollTop; kbQuickSettings(host, close, redraw); host.scrollTop = sc; };
-      host.querySelectorAll("[data-kbst] [data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kbstyle", b.dataset.v); applyKbStyle(); applyKbImg(); SFX.kb("pick"); redraw(); again(); }));
-      host.querySelectorAll("[data-kblang] [data-v]").forEach(b=>b.addEventListener("click", ()=>{ const v = b.dataset.v; let L = kbLangs(); L = L.includes(v) ? L.filter(x=>x!==v) : KB_LANGS.map(x=>x[0]).filter(x=>x===v||L.includes(x));
-        if(!L.length){ toast("至少要留一種輸入法喔"); return; } store.set("mw_kbLangs", L.join(",")); SFX.kb("key"); redraw(); again(); }));
-      host.querySelectorAll("[data-kbhans] [data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kbHans", b.dataset.v); SFX.kb("key"); redraw(); again(); }));
-      host.querySelectorAll("[data-kbdk] [data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kbdark", b.dataset.v); applyKbStyle(); applyKbImg(); SFX.kb("key"); redraw(); again(); })); }
-    host.querySelectorAll("[data-kbcar] [data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_caret", b.dataset.v); caretRefresh(); SFX.kb("key"); host.querySelectorAll("[data-kbcar] button").forEach(x=>x.classList.toggle("on", x===b)); }));
-    host.querySelectorAll("[data-kbsz] [data-v]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kbsize", b.dataset.v); applyKbSize(); SFX.kb("key"); host.querySelectorAll("[data-kbsz] button").forEach(x=>x.classList.toggle("on", x===b)); redraw(); }));
-    host.querySelectorAll("[data-tog]").forEach(b=>b.addEventListener("click", ()=>{ const k = b.dataset.tog, on = store.get(k)==="0"; store.set(k, on?"1":"0"); b.classList.toggle("on", on); SFX.kb("key"); if(k==="mw_kbvib" && on) haptic(); if(k==="mw_kbnum"||k==="mw_kbhint") redraw(); if(k==="mw_kbline") applyKbImg(); }));
-    host.querySelectorAll(".isThm [data-t]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_kb", b.dataset.t); applyKbTheme(); host.querySelectorAll(".isThm button").forEach(x=>x.classList.toggle("on", x===b)); SFX.kb("pick"); }));
-    { const sh = host.querySelector("[data-kbsh]"); if(sh) sh.addEventListener("input", () => { const p = Object.assign({ x:0, y:0, s:1 }, kbImgPos() || {}); p.fog = +sh.value; store.set("mw_kbimg_pos", JSON.stringify(p)); applyKbImg(); }); }
-    { const ka = host.querySelector("[data-kbka]"); if(ka) ka.addEventListener("input", () => { store.set("mw_kbkeya", String(+ka.value)); applyKbImg(); }); }
-    host.querySelectorAll("[data-kbph] [data-v]").forEach(b=>b.addEventListener("click", async ()=>{ const v = b.dataset.v; SFX.kb("key");
-      const again = () => { const sc = host.scrollTop; kbQuickSettings(host, close, redraw); host.scrollTop = sc; };
-      if(v === "on" || v === "off"){ store.set("mw_kbphoto", v === "on" ? "1" : "0"); applyKbImg(); again(); return; }
-      const ok = v === "pick" ? await pickKbPhoto() : await kbImgEditor(store.get("mw_kbimg_src") || store.get("mw_kbimg"), store.get("mw_kbimg_src") ? kbImgPos() : null);
-      if(ok) again(); }));
-    host.querySelectorAll(".isAnm [data-a]").forEach(b=>b.addEventListener("click", ()=>{ store.set("mw_anim", b.dataset.a); host.querySelectorAll(".isAnm button").forEach(x=>x.classList.toggle("on", x===b)); SFX.kb("key"); }));
-  }
-  function kbArt(){ const p=palOf(me.cat||"orange"); return { paw: icon("bigpaw",{F:p.Y,O:p.O,P:'#f7a7b8'}), heart: icon("heart"), star: icon("star"), cat: sprite(me.cat||"orange","happy"), mic: icon("mic"), gear: icon("gear") }; }
 
 
   // ================= 吵架救援：心情、休戰旗、和好信箱、和好儀式 =================
@@ -3911,9 +3640,8 @@ const App = (function(){
   }
   // ---- 連結裝置：手機＋電腦一起用同一個帳號（需求 docs/link_device.md，後端 link_*）----
   // 舊裝置：設定 → 換手機 →「連結另一台裝置」產生 6 位數；新裝置輸入 → 舊裝置按允許 → 新裝置拿到同一個帳號的登入憑證
-  const LINK_KEYS = ["mw_theme","mw_font","mw_anim","mw_wall","mw_sfx","mw_chStyle","mw_tapfx","mw_snow","mw_lobOff","mw_pins","mw_pick_mode",
-    "mw_sysKb","mw_kbLangs","mw_kbHans","mw_kb","mw_kbsize","mw_kbline","mw_kbkeya","mw_kbdark","mw_kbvol","mw_kbvib","mw_kbstyle","mw_kbnum","mw_kbhint","mw_caret","mw_kbsnd","mw_kbsmart","mw_kbsfx","mw_kbpop","mw_imeLearn",
-    "mw_newsSeen","mw_offSeen","mw_pcSeen","mw_gSeen","mw_kbSetSeen","mw_instHide"];
+  const LINK_KEYS = ["mw_theme","mw_font","mw_wall","mw_sfx","mw_chStyle","mw_tapfx","mw_snow","mw_lobOff","mw_pins","mw_pick_mode",
+    "mw_newsSeen","mw_offSeen","mw_pcSeen","mw_gSeen","mw_instHide"];
   function linkPrefs(){ const o = {}; let n = 0;
     LINK_KEYS.forEach(k => { const v = store.get(k); if(v == null || v.length > 6000 || n + v.length > 14000) return; o[k] = v; n += v.length; });
     if(o.mw_wall === "photo") o.mw_wall = "paws";   // 照片背景太大不帶過去
@@ -4137,10 +3865,10 @@ const App = (function(){
     try{ [st, fb, us, on] = await Promise.all([B.adminStats(), B.adminFeedback(admTab==="all"), B.adminUsers ? B.adminUsers().catch(e=>{ console.error(e); return null; }) : null, B.adminOnline ? B.adminOnline().catch(()=>null) : null]); }
     catch(e){ console.error(e); if(!quiet) body.innerHTML = `<div class="box k" style="text-align:center">讀不到資料 🥺<br>${/admin_|function/i.test(String(e.message||e)) ? "資料庫還沒加上負責人後台的設定（更新 11）" : "請檢查網路再按更新"}</div>`; return; }
     if(!$("admBody")) return;
-    // 每分鐘的自動更新：資料沒變就不重畫；正在打字／點開回覆框／鍵盤開著也先不重畫（不然打到一半會被洗掉）
+    // 每分鐘的自動更新：資料沒變就不重畫；正在打字／點開回覆框／正在輸入也先不重畫（不然打到一半會被洗掉）
     if(quiet){
       const k = JSON.stringify([st, fb, us, on]);
-      const busy = body.querySelector("input:focus, textarea:focus") || [...body.querySelectorAll("input[type=text], input:not([type]), textarea")].some(x => x.value && x.value.trim()) || body.querySelector(".admActs.hidden") || document.querySelector(".dockKbHost") || document.querySelector(".careModal");
+      const busy = body.querySelector("input:focus, textarea:focus") || [...body.querySelectorAll("input[type=text], input:not([type]), textarea")].some(x => x.value && x.value.trim()) || body.querySelector(".admActs.hidden") || document.querySelector(".careModal");
       const at0 = $("admAt");
       if(k === admLastKey){ if(at0) at0.textContent = "更新於 " + new Date().toLocaleTimeString("zh-TW", { hour:"2-digit", minute:"2-digit" }); return; }
       if(busy){ if(at0) at0.innerHTML = `<b style="color:var(--pinkT)">有新資料，按「更新」看</b>`; return; }
@@ -4244,7 +3972,7 @@ const App = (function(){
   }
   // ---- 刪除小窩 ----
   function wipeLocal(){   // keep only look-and-feel preferences on this phone
-    const keep = /^mw_(theme|font|kb|kbsize|sysKb|tsFeel|sfx|anim|caret|wall)$/;
+    const keep = /^mw_(theme|font|tsFeel|sfx|wall)$/;
     try{ Object.keys(localStorage).filter(k=>k.startsWith("mw_") && !keep.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
     forgetNest();   // 自動找回的備份也清掉，離開／刪除後不會自己跑回來
   }
@@ -4388,12 +4116,9 @@ const App = (function(){
           ${sel("other") ? `<input class="svOther" data-o="${k}" maxlength="60" placeholder="寫下你的想法（最多 60 字）" value="${esc(O[k]||"")}">` : ""}`; }
       return `<div class="svQ" data-q="${k}"><div class="svQH"><b>${esc(label).replace(/\n/g,"<br>")}</b>${type==="text" ? "" : skipBtn(k)}</div>${body}${max && type==="many" ? `<div class="svCnt">${Array.isArray(A[k]) ? A[k].length : 0} / ${max}</div>` : ""}</div>`;
     }
-    const kbOff = () => { if(dock && dock.host && dock.fld && o.contains(dock.fld.el)) dock.close(); };
-    // 跟聊天一樣用喵喵鍵盤（設定成手機鍵盤的人就用手機鍵盤）
-    const meowKb = (el, max, onIn) => { const f = caretField(el, max); el.addEventListener("input", ()=>onIn(el.value)); const d = dockKeyboard(f, { enterLabel:"完成" });
-      el.addEventListener("click", ()=>setTimeout(()=>{ try{ el.scrollIntoView({ block:"center", behavior:"smooth" }); }catch(e){} }, 120)); return d; };
+    const meowKb = (el, max, onIn) => { el.addEventListener("input", ()=>onIn(el.value));
+      el.addEventListener("click", ()=>setTimeout(()=>{ try{ el.scrollIntoView({ block:"center", behavior:"smooth" }); }catch(e){} }, 120)); };
     function draw(){
-      kbOff();
       const P = SV_PAGES[pg], last = pg === SV_PAGES.length - 1, n = cnt();
       box.innerHTML = `<div class="svHd"><span>${preview ? "預覽模式・" : ""}${pg+1} / ${SV_PAGES.length}</span><b>${P.t}</b><button class="svX" id="svClose" aria-label="關閉">✕</button></div>
         <div class="svBar"><i style="width:${Math.round((pg+1)/SV_PAGES.length*100)}%"></i></div>
@@ -4422,7 +4147,6 @@ const App = (function(){
       const ans = {};
       SV_PAGES.flatMap(p=>p.q).forEach(([k,type])=>{ if(type==="text"){ const t = (A.txt||"").trim(); if(t) ans.txt = t.slice(0,300); return; }
         ans[k] = ansd(k) ? A[k] : "skip"; const oth = (O[k]||"").trim(); if(oth && (A[k]==="other" || (Array.isArray(A[k]) && A[k].includes("other")))) ans[k+"o"] = oth.slice(0,60); });
-      kbOff();
       if(preview){ o.remove(); svThanks(true); return; }
       try{ const r = await B.rpc("survey_submit", { p_ans: ans });
         if(r && r.ok){ SV.done = true; o.remove(); svThanks(false); return; }
@@ -5582,16 +5306,13 @@ const App = (function(){
     let text = "";
     const o = modal(`<div class="careModalCat">${carePochi(me.uid, me.cat, "love")}${carePochi(p.user_id, p.cat, "love")}</div><div class="ltPaper"><div class="ltTo">給 ${esc(p.name)}：</div><div class="ltWrap"><textarea class="ltBody" id="ltBody" placeholder="想說的話，寫在這裡…"></textarea></div><div class="ltFrom">—— ${esc(me.name)}</div></div>
       <div class="ltBtns"><button class="btn sub" id="ltCancel">取消</button><button class="btn" id="ltSend">💌 寄出</button></div>`, "letter");
-    const fld = caretField(o.querySelector("#ltBody"), 800);
-    fld.el.addEventListener("input", ()=>{ text = fld.value; });
-    // 鍵盤跟聊天室一樣貼在螢幕最下面；設定成手機鍵盤的人就用手機鍵盤
-    const kbx = dockKeyboard(fld, { enterLabel:"換行", onEnter: () => fld.insert("\n") });
-    setTimeout(() => kbx.open(), 60);
-    o.querySelector("#ltCancel").addEventListener("click", ()=>{ kbx.close(); o.remove(); });
+    const fld = o.querySelector("#ltBody");
+    fld.addEventListener("input", ()=>{ text = fld.value; });
+    setTimeout(() => { try{ fld.focus(); }catch(e){} }, 60);
+    o.querySelector("#ltCancel").addEventListener("click", ()=>{ o.remove(); });
     o.querySelector("#ltSend").addEventListener("click", async ()=>{
-      if(kbx.composing()) kbx.flush();
       const t = text.trim(); if(!t){ toast("先寫點什麼吧"); return; }
-      kbx.close(); o.remove();
+      o.remove();
       try{ const row = await B.send("💌 寫了一封信給你", "letter", me.name, me.cat, t); addMessage(row); SFX.send(); toast(`${carePochi(me.uid, me.cat, "love", "careToastCat")} 信寄出去了！`); }catch(e){ toast("寄信失敗，請再試一次"); }
     });
   }
@@ -5614,7 +5335,7 @@ const App = (function(){
       <div class="scList" id="scList"><div class="scEmpty">讀取中…</div></div>
       <div class="scNew">
         <div class="scLbl">要說的話</div>
-        <div class="scTxtW"><textarea id="scBody" class="scTxt" placeholder="點這裡打字…" maxlength="500" inputmode="none"></textarea><span class="scCnt" id="scCnt">0/500</span></div>
+        <div class="scTxtW"><textarea id="scBody" class="scTxt" placeholder="點這裡打字…" maxlength="500"></textarea><span class="scCnt" id="scCnt">0/500</span></div>
         <div class="scLbl">什麼時候傳</div>
         <div class="scQ"><button data-q="1h">1 小時後</button><button data-q="tn">今晚 22:00</button><button data-q="m8">明天早上 8:00</button><button data-q="m0">明天 0:00</button></div>
         <div class="scWhen"><input type="date" id="scD" min="${ymd(new Date())}" max="${ymd(maxD)}"><input type="time" id="scT"></div>
@@ -5622,14 +5343,9 @@ const App = (function(){
         <button class="btn scGo" id="scGo">排好了</button>
       </div>`, "schedM");
     const $o = id => o.querySelector("#"+id), dI = $o("scD"), tI = $o("scT");
-    const fld = caretField($o("scBody"), 500);
+    const fld = $o("scBody");
     const cnt = () => { $o("scCnt").textContent = `${fld.value.length}/500`; };
-    fld.el.addEventListener("input", cnt);
-    // 鍵盤貼在螢幕最下面（設定成手機鍵盤的人就用手機鍵盤）；點時間的地方會先收起鍵盤
-    const kbx = dockKeyboard(fld, { enterLabel:"換行", onEnter: () => { fld.insert("\n"); cnt(); } });
-    const showKb = on => { if(on) kbx.open(); else { if(kbx.composing()) kbx.flush(); kbx.close(); } };
-    o.querySelector(".scQ").addEventListener("click", () => showKb(false));
-    [dI, tI].forEach(x => x.addEventListener("focus", () => showKb(false)));
+    fld.addEventListener("input", cnt);
     const setWhen = d => { when = d; dI.value = ymd(d); tI.value = hm(d); paintPrev(); };
     const paintPrev = () => { const ok = when && when - Date.now() > 55e3 && when <= maxD;
       $o("scPrev").innerHTML = !when ? "請選日期和時間" : ok ? `會在 <b>${schWhen(when)}</b> 傳出` : when <= Date.now() + 55e3 ? `<span class="bad">這個時間已經過了，選晚一點</span>` : `<span class="bad">最多只能排一年內</span>`;
@@ -5653,16 +5369,16 @@ const App = (function(){
         try{ await B.rpc("sched_cancel", { p_id: +b.dataset.cx }); toast("取消了"); }catch(e){ toast("取消失敗，請再試一次"); } paintList(); }));
     }
     paintList();
-    $o("scX").addEventListener("click", () => { kbx.close(); o.remove(); });
+    $o("scX").addEventListener("click", () => { o.remove(); });
     let busy = false;
     $o("scGo").addEventListener("click", async () => {
-      if(busy) return; if(kbx.composing()) kbx.flush();
+      if(busy) return;
       const t = fld.value.trim(); if(!t){ toast("先寫點什麼吧"); return; }
       readWhen(); if(!when){ toast("請選日期和時間"); return; }
       if(when - Date.now() < 55e3){ toast(SCH_ERR.too_soon); return; } if(when > maxD){ toast(SCH_ERR.too_late); return; }
       busy = true;
       try{ await B.rpc("sched_add", { p_body: t, p_at: when.toISOString() }); SFX.send(); toast(`${sprite(me.cat||"orange","love")} 排好了！${schWhen(when)} 會傳出去`);
-        fld.value = ""; cnt(); showKb(false); paintList(); }
+        fld.value = ""; cnt(); paintList(); }
       catch(e){ const k = Object.keys(SCH_ERR).find(k => String(e && e.message || e).includes(k)); toast(k ? SCH_ERR[k] : "排程失敗，請再試一次"); }
       busy = false;
     });
@@ -6185,153 +5901,6 @@ const App = (function(){
 
 
 
-  // ---------- custom pixel caret for the chat box ----------
-  const CARETS = [["ear","貓耳"],["paw","貓掌"],["heart","愛心"],["fish","小魚"],["bar","經典"]];
-  // 游標樣式：換的時候畫面上已經有的游標也馬上換（經典＝用手機原本的直線游標）
-  function caretLook(c){ const style = store.get("mw_caret") || "ear", txt = c._txt;
-    c.className = "pxCaret " + style; c.hidden = style === "bar"; if(txt) txt.classList.toggle("pxCaretOn", style !== "bar");
-    c.innerHTML = style==="paw" ? `<i class="pcHead">${icon("paw")}</i>` : style==="heart" ? `<i class="pcHead">${icon("heart")}</i>` : style==="fish" ? `<i class="pcHead">${icon("fish")}</i>` : `<i class="pcEar l"></i><i class="pcEar r"></i>`; }
-  const caretRefresh = () => document.querySelectorAll(".pxCaret").forEach(caretLook);
-  function setupCaret(txt){
-    const bar = txt.parentElement; if(!bar || bar._caret) return; bar._caret = true;
-    const c = document.createElement("span"); c._txt = txt;
-    bar.appendChild(c); caretLook(c);
-    const mirror = document.createElement("div"); mirror.className = "pxMirror"; document.body.appendChild(mirror);
-    const PROPS = ["boxSizing","width","fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","wordSpacing","textIndent","whiteSpace","wordBreak","overflowWrap"];
-    let raf = 0, mW = -1, csC = null;
-    const place = () => { raf = 0;
-      if(!txt.isConnected){ c.remove(); mirror.remove(); return; }
-      const a = txt.selectionStart, b = txt.selectionEnd, focused = document.activeElement===txt;
-      const kbOpen = $("kbd") && !$("kbd").classList.contains("hidden");
-      if(!(focused || kbOpen) || a==null || a!==b){ c.style.display = "none"; return; }
-      /* 樣式只在框框寬度變了才重新複製（以前每打一個字都整份複製 → 每個字都要重算樣式，打字會卡） */
-      const cw = txt.clientWidth;
-      if(cw !== mW || !csC){ const cs0 = getComputedStyle(txt); PROPS.forEach(k=>mirror.style[k] = cs0[k]); mW = cw;
-        csC = { bl: parseFloat(cs0.borderLeftWidth)||0, br: parseFloat(cs0.borderRightWidth)||0, bt: parseFloat(cs0.borderTopWidth)||0, lh: parseFloat(cs0.lineHeight) || parseFloat(cs0.fontSize)*1.3 };
-        mirror.style.borderStyle = "solid"; mirror.style.borderColor = "transparent";   // 沒有這行時框線寬度不算，鏡像比框框寬 4px，換行位置不一樣 → 游標跑到前一個字
-        mirror.style.whiteSpace = "pre-wrap"; mirror.style.overflowWrap = "break-word"; mirror.style.width = cw + csC.bl + csC.br + "px"; }
-      const cs = { borderLeftWidth: csC.bl, borderTopWidth: csC.bt, lineHeight: csC.lh, fontSize: csC.lh };
-      mirror.textContent = txt.value.slice(0, a); const mk = document.createElement("span"); mk.textContent = "​"; mirror.appendChild(mk);
-      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize)*1.3;
-      const x = txt.offsetLeft + parseFloat(cs.borderLeftWidth) + mk.offsetLeft - txt.scrollLeft, y = txt.offsetTop + parseFloat(cs.borderTopWidth) + mk.offsetTop - txt.scrollTop;
-      if(y < txt.offsetTop - 2 || y > txt.offsetTop + txt.offsetHeight - lh + 2){ c.style.display = "none"; return; }
-      c.style.display = "block"; c.style.left = x + "px"; c.style.top = y + "px"; c.style.height = lh + "px";
-    };
-    const sched = () => { if(!raf) raf = requestAnimationFrame(place); };
-    const bump = () => { sched(); c.classList.remove("typing"); requestAnimationFrame(() => c.classList.add("typing")); };   /* 不用 offsetWidth 強迫重排（每打一字都卡一下） */
-    const onSel = ()=>{ if(document.activeElement===txt) sched(); };
-    document.addEventListener("selectionchange", onSel);
-    ["input","focus","blur","click","keyup","scroll","pointerup"].forEach(ev=>txt.addEventListener(ev, ev==="input"?bump:sched));
-    window.addEventListener("resize", sched);
-    txt._caretUpdate = bump;
-    const iv = setInterval(()=>{ if(!txt.isConnected){ clearInterval(iv); document.removeEventListener("selectionchange", onSel); window.removeEventListener("resize", sched); c.remove(); mirror.remove(); return; } sched(); }, 400);   // 框框被換掉時把全域監聽一起清掉，不然每開一次聊天/寫信就累積一組
-    sched();
-  }
-  // A real text box that the meow keyboard types into AT THE CARET, like the chat box:
-  // tap or drag inside it to move the cursor, select text to replace it, delete in the middle.
-  function caretField(input, max){
-    if(input._cf) return input._cf;
-    input.setAttribute("inputmode", "none"); input.setAttribute("autocomplete", "off"); input.setAttribute("autocorrect", "off"); input.setAttribute("spellcheck", "false");
-    if(max) input.maxLength = max;
-    const caret = () => { const n = input.value.length; let a = input.selectionStart, b = input.selectionEnd; if(a==null || (document.activeElement!==input && !input._touched)) a = b = n; return [Math.min(a,n), Math.min(b,n)]; };
-    const keep = () => { if(document.activeElement!==input){ try{ input.focus({ preventScroll:true }); }catch(e){} } if(input._caretUpdate) input._caretUpdate(); };
-    const fire = () => input.dispatchEvent(new Event("input", { bubbles:true }));
-    input.addEventListener("pointerdown", ()=>{ input._touched = true; });
-    // one-line boxes use the phone's own cursor (always exactly between the letters); multi-line boxes get the cat-ear cursor
-    if(input.tagName === "TEXTAREA") setupCaret(input); else input.classList.add("nativeCaret");
-    const fld = {
-      el: input,
-      get value(){ return input.value; },
-      set value(v){ input.value = v; input._touched = false; if(input._caretUpdate) input._caretUpdate(); },
-      before(){ return input.value.slice(0, caret()[0]); },
-      insert(t){ const [a,b] = caret(); if(max){ const room = max - (input.value.length - (b-a)); if(room <= 0) return; t = [...t].slice(0, room).join(""); } input.setRangeText(t, a, b, "end"); keep(); fire(); },
-      del(){ const [a,b] = caret(); if(a!==b){ input.setRangeText("", a, b, "end"); keep(); fire(); return; } if(a===0) return;
-        const last = [...input.value.slice(0, a)].pop() || ""; input.setRangeText("", a - last.length, a, "end"); keep(); fire(); },
-      focus: keep,
-    };
-    input._cf = fld; return fld;
-  }
-  ctx.caretField = caretField;
-  // The same meow keyboard as the chat, docked at the bottom of the screen, for any caretField:
-  // types at the cursor, 常用語, 顏文字, 📱 手機鍵盤 (remembered for every box), 收起.
-  let dock = null;
-  function dockKeyboard(fld, o){
-    o = o || {};
-    const wrap = fld.el.parentElement; if(wrap && getComputedStyle(wrap).position === "static") wrap.style.position = "relative";
-    let swap = null;
-    const sysMode = () => store.get("mw_sysKb") === "1";
-    const showSwap = on => { if(on && !swap){ swap = document.createElement("button"); swap.type = "button"; swap.className = "kbSwap"; swap.title = "換回喵喵鍵盤"; swap.innerHTML = icon("keys");
-        swap.addEventListener("click", e => { e.preventDefault(); store.set("mw_sysKb", "0"); fld.el.setAttribute("inputmode", "none"); fld.el.blur(); showSwap(false); open(); }); wrap.appendChild(swap); }
-      if(!on && swap){ swap.remove(); swap = null; } };
-    const applyMode = () => { if(sysMode()){ fld.el.removeAttribute("inputmode"); showSwap(true); } else { fld.el.setAttribute("inputmode", "none"); showSwap(false); } };
-    function close(){ if(dock && dock.fld === fld){ dock.host.remove(); dock = null; document.body.classList.remove("dockKb"); document.body.style.removeProperty("--dockH"); if(o.onClose) o.onClose(); } }
-    function open(){
-      if(sysMode()){ applyMode(); return; }
-      if(dock && dock.fld === fld) { fld.focus(); return; }
-      if(dock) dock.close();
-      const host = document.createElement("div"); host.className = "dockKbHost"; document.body.appendChild(host);
-      const kb = IME.mount(host, { dictUrl:"zhuyin.txt", prefs: kbPrefs, settings: kbQuickSettings, haptic: ()=>{ if(kbVib()) haptic(); }, textBefore: ()=>fld.before(), field: ()=>fld.el, mascot: sprite(me.cat||"orange","loaf"),
-        anim: ()=>store.get("mw_anim")||"jelly", art: kbArt(), phrases: o.phrases || QK[MI().qk], kaomoji: window.KAOMOJI, enterLabel: o.enterLabel || "完成", startMode: o.startMode, startCaps: o.startCaps,
-        commit: t => fld.insert(t), backspace: () => fld.del(), send: () => { if(o.onEnter) o.onEnter(); else close(); },
-        hide: () => close(), toSys: () => { store.set("mw_sysKb", "1"); close(); applyMode(); try{ fld.el.focus(); }catch(e){} toast("換成手機鍵盤了，想換回來按框框旁邊的 ⌨"); },
-        fx: (k) => SFX.kb(k) });
-      dock = { host, kb, fld, close };
-      // 打字的框被關掉了（例如對話框關了），鍵盤也跟著收起來
-      const watch = setInterval(() => { if(!dock || dock.fld !== fld){ clearInterval(watch); return; } if(!fld.el.isConnected){ clearInterval(watch); close(); } }, 400);
-      document.body.classList.add("dockKb");
-      requestAnimationFrame(() => { document.body.style.setProperty("--dockH", host.offsetHeight + "px"); fld.focus();
-        // 框框下面緊接著的按鈕（例如「送出回覆」）也要露出來：外層小區塊放得下就整塊捲上來
-        const room = window.innerHeight - host.offsetHeight - 16, par = fld.el.parentElement;
-        const tgt = par && par !== document.body && par.querySelector("button") && par.getBoundingClientRect().height <= room ? par : fld.el;
-        const r = tgt.getBoundingClientRect(), top = window.innerHeight - host.offsetHeight; if(r.bottom > top - 8) window.scrollBy({ top: Math.min(r.bottom - top + 16, Math.max(0, r.top - 8)), behavior: "smooth" });
-        // 框框在會自己捲的視窗裡（例如記事本、對話框）：等一下再看一次，還被鍵盤蓋住就捲到中間
-        const hid = e => { const q = e.getBoundingClientRect(); return q.bottom > window.innerHeight - host.offsetHeight - 4 || q.top < 0; };
-        setTimeout(() => { if(!fld.el.isConnected || !dock || dock.host !== host) return; if(!hid(tgt)) return;
-          const q = tgt.getBoundingClientRect(), d = q.bottom - (window.innerHeight - host.offsetHeight) + 12; window.scrollBy({ top: q.top < 0 ? q.top - 8 : Math.min(d, Math.max(0, q.top - 8)) });
-          setTimeout(() => { if(fld.el.isConnected && hid(fld.el)) try{ fld.el.scrollIntoView({ block: "center", behavior: "smooth" }); }catch(e){} }, 120); }, 350); });
-    }
-    applyMode();
-    fld.el.addEventListener("click", () => { if(!sysMode()) open(); });
-    fld.el.addEventListener("keydown", e => { if(sysMode() && e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && o.onEnter){ e.preventDefault(); o.onEnter(); } });
-    return { open, close, composing: () => !!(dock && dock.fld === fld && dock.kb.composing()), flush: () => { if(dock && dock.fld === fld) dock.kb.flush(); }, isOpen: () => !!(dock && dock.fld === fld) };
-  }
-  ctx.dockKeyboard = dockKeyboard;
-  // 電腦用實體鍵盤打字時，也播喵喵鍵盤的按鍵聲音（跟鍵盤設定裡選的聲音一樣，「關」就不播）
-  { let hwAt = 0; document.addEventListener("keydown", e => {
-      if(!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target; if(!t) return;
-      const typing = t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && !/^(range|checkbox|radio|file|color|button|submit|reset|image|hidden)$/.test(t.type || "text"));
-      if(!typing || t.readOnly || t.disabled) return;
-      const k = e.key; let kind;
-      if(k === "Backspace" || k === "Delete") kind = "del"; else if(k === " " || k === "Spacebar") kind = "space"; else if(k === "Enter") kind = "enter";
-      else if(k === "Process" || e.keyCode === 229 || (k && k.length === 1)) kind = "key"; else return;
-      const now = Date.now(); if(e.repeat && now - hwAt < 45) return; hwAt = now;
-      try{ SFX.kb(kind); }catch(_){}
-    }, true); }
-  // 全站所有要打字的框框都自動換成喵喵鍵盤（數字框、檔案、滑桿這些不算；data-nokb 可以排除）
-  const KB_SKIP_TYPES = /^(range|file|checkbox|radio|color|number|date|time|datetime-local|month|week|hidden|button|submit|reset|image|password|email|tel)$/;
-  function kbEligible(el){
-    if(!el || el._cf || el._noAuto) return false;
-    if(el.tagName === "TEXTAREA"){ if(el.id === "txt") return false; }
-    else if(el.tagName === "INPUT"){ if(KB_SKIP_TYPES.test(el.type || "text")) return false; const im = el.getAttribute("inputmode"); if(im && im !== "text" && im !== "search" && im !== "none") return false; }
-    else return false;
-    return !el.readOnly && !el.disabled && !el.closest("[data-nokb]");
-  }
-  function kbAuto(el){
-    const one = el.tagName === "INPUT";
-    const code = one && (el.getAttribute("autocapitalize") === "characters" || /text-transform:\s*uppercase/.test(el.getAttribute("style") || ""));
-    const fld = caretField(el, el.maxLength > 0 ? el.maxLength : 0);
-    const hint = el.getAttribute("enterkeyhint");
-    const kb = dockKeyboard(fld, { startMode: code ? "en" : undefined, startCaps: code,
-      enterLabel: !one ? "換行" : hint === "send" ? "送出" : hint === "search" ? "搜尋" : "完成",
-      onEnter: () => { if(!one){ fld.insert("\n"); return; }
-        const ev = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true });
-        const go = el.dispatchEvent(ev); el.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
-        if(go && hint !== "send" && hint !== "search"){ const k = dock && dock.fld === fld ? dock.close : null; if(k) k(); el.blur(); } } });
-    el._autoKb = kb; return kb;
-  }
-  document.addEventListener("pointerdown", e => { const el = e.target; if(kbEligible(el)) kbAuto(el); }, true);   // 按下去之前先換好，手機鍵盤才不會跳出來；放開後 click 會打開喵喵鍵盤
-  document.addEventListener("focusin", e => { const el = e.target; if(!kbEligible(el)) return; const kb = kbAuto(el); setTimeout(() => { if(document.activeElement === el) kb.open(); }, 0); }, true);
   // ---------- voice messages ----------
   let chatUpdSend = null, voiceRec = null, voiceAudio = null, voicePlaying = 0;
   const voiceCache = {};
@@ -6685,15 +6254,15 @@ const App = (function(){
     getState("rq_" + id).then(c => rqPaint(id, c ? c.state : null)).catch(()=>{});
     return () => { if(RS[id] === r){ r.un && r.un(); delete RS[id]; rqBar(null); } };
   };
-  // 取代手機的 prompt()：用小窩的對話框＋喵喵鍵盤問一行字，回傳字串（按取消回傳 null）
+  // 取代手機的 prompt()：用小窩的對話框問一行字，回傳字串（按取消回傳 null）
   ctx.askText = (title, value, max) => new Promise(done => {
     const o = modal(`<h3>${esc(title)}</h3><input class="askTxt" maxlength="${max||20}" value="${esc(value||"")}" enterkeyhint="done" style="width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:8px;border:3px solid var(--line);margin:6px 0 10px;text-align:center"><div class="askBtns"><button class="btn sub" data-x>取消</button><button class="btn" data-ok>好</button></div>`);
     const inp = o.querySelector(".askTxt"); let fin = false;
-    const end = v => { if(fin) return; fin = true; const d = document.querySelector(".dockKbHost"); if(inp._autoKb) inp._autoKb.close(); o.remove(); done(v); };
+    const end = v => { if(fin) return; fin = true; o.remove(); done(v); };
     o.querySelector("[data-x]").addEventListener("click", () => end(null));
-    o.querySelector("[data-ok]").addEventListener("click", () => { if(inp._autoKb) inp._autoKb.flush(); end(inp.value); });
+    o.querySelector("[data-ok]").addEventListener("click", () => end(inp.value));
     inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); end(inp.value); } });
-    new MutationObserver((m, ob) => { if(!o.isConnected){ ob.disconnect(); if(!fin){ fin = true; if(inp._autoKb) inp._autoKb.close(); done(null); } } }).observe(document.body, { childList: true });
+    new MutationObserver((m, ob) => { if(!o.isConnected){ ob.disconnect(); if(!fin){ fin = true; done(null); } } }).observe(document.body, { childList: true });
     setTimeout(() => { try{ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }, 250);
   });
   ctx.askRestart = async id => {
@@ -7386,13 +6955,6 @@ const App = (function(){
       h.addEventListener("click", () => { n++; clearTimeout(tm); tm = setTimeout(() => n = 0, 2500);
         if(n >= 5){ n = 0; store.set("mw_diag", store.get("mw_diag")==="1" ? "0" : "1"); render(); } }); }
   }
-  function previewAnim(btn){
-    // play the chosen animation on a little demo keyboard key
-    let host = document.getElementById("animDemo");
-    if(!host){ host=document.createElement("div"); host.id="animDemo"; btn.closest(".set").appendChild(host); }
-    host.innerHTML=""; const k = IME.mount(host, { dictUrl:"zhuyin.txt", anim: ()=>store.get("mw_anim")||"jelly", art: kbArt(), phrases:[], emojis:[], commit(){}, backspace(){}, send(){}, fx(k){ SFX.kb(k); } });
-    const key = host.querySelector('.k[data-k="ㄇ"]'); if(key){ setTimeout(()=>key.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true})), 60); }
-  }
   async function shareInvite(){
     const url = location.origin + location.pathname + "?join=" + encodeURIComponent(B.code||"");
     const text = isFam() ? `來我們家的貓窩 🐾 邀請碼：${B.code}\n${url}` : `來我們的貓窩玩 🐾 邀請碼：${B.code}\n${url}`;
@@ -7666,7 +7228,7 @@ const App = (function(){
     document.querySelectorAll(".careModal").forEach(x=>x.remove());   // 換頁時把彈窗收掉，不然遮罩會留在新頁面上擋住所有點擊（像卡住）
     { const ab=$("alBar"); if(ab) ab.remove(); const vr=$("vrec"); if(vr){ const c=vr.querySelector("#vrX"); if(c) c.click(); else vr.remove(); } }
     ptLeaveView();
-    if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; document.body.classList.remove("kbd"); const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
+    if(curGame && curGame.unmount){ try{ curGame.unmount(); }catch(e){} } curGame=null; famAllLeave(); closeSheet(); kb=null; const ofab=$("fab"); if(ofab) ofab.remove(); stkClose(true); Object.keys(RS).forEach(k=>{ RS[k].un && RS[k].un(); delete RS[k]; }); rqBar(null);
     route = r.startsWith("game-") ? "game" : r;
     if(route === "home") route = "pochi"; // 主頁就是 #home；後台 #admin
     if(route !== "watch") setTimeout(() => famBanPaint(famBanLast), 0);
@@ -7713,7 +7275,7 @@ const App = (function(){
   const miniCard = () => ""; // 原作者的單人小遊戲站連結已移除（2026-12-12 開張清理）
   function siteFullShow(){
     const old = document.getElementById("siteFull"); if(old) old.remove();
-    try{ const hk = document.querySelector(".ime .hidek"); if(hk) hk.click(); if(document.activeElement) document.activeElement.blur(); }catch(e){}   // 先把鍵盤收起來
+    try{ if(document.activeElement) document.activeElement.blur(); }catch(e){}
     const o = document.createElement("div"); o.id = "siteFull"; o.className = "careModal";
     o.innerHTML = `<div class="cmBox sfBox">
       <div class="sfCats">${sprite("orange","sleep")}${sprite("off","surprised")}${sprite("calico","sleep")}</div>
@@ -8017,14 +7579,12 @@ const App = (function(){
   }
   ctx.onPresence = h => { (ctx._presence = ctx._presence||[]).push(h); return ()=>{ ctx._presence = ctx._presence.filter(x=>x!==h); }; };
 
-  IME.hooks.listen = () => SFX.meow(1.18);
   // ---------- start ----------
   async function start(){
     dcCapturePending();   // Discord 授權回來先存 code，進小窩後再綁
-    setupHaptic(); applyTheme(); applyFont(); applyKbTheme(); applyKbSize(); applyWall(); xmasApply();
+    setupHaptic(); try{ Object.keys(localStorage).filter(k=>/^mw_(kb|sysKb|imeLearn|anim|caret)/.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){} applyTheme(); applyFont(); applyWall(); xmasApply();
     noticeLoad(); setInterval(noticeLoad, 120000); document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") noticeLoad(); });
     document.addEventListener("pointerdown", e=>{ if(e.button>0) return;
-      if(e.target.closest && e.target.closest(".ime")){ if(kbVib()) haptic(); return; }   // keyboard: own sound + animation
       if(e.target.closest && e.target.closest("[data-notap]")) return;   // 遊戲自己要安靜（例如脆皮捏捏：要聽捏的聲音）
       if(store.get("mw_tapfx")!=="0") tapFx(e.clientX,e.clientY); haptic(); SFX.tap(); }, {passive:true});
     if(Lock.on()) showLock();
@@ -8047,7 +7607,7 @@ const App = (function(){
     if("serviceWorker" in navigator && !window.__mock){
       // 不自動更新：開著的頁面不重整、不定時檢查新版；完全關閉重開網站才套用新版
       //（register 本身會在開啟時檢查 sw.js，新版 SW 等舊頁面全關才接管，見 sw.js 不 skipWaiting）。
-      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(()=>{});
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r=>r.update()).catch(()=>{});
       navigator.serviceWorker.addEventListener("message", e=>{ if(e.data && e.data.go) go(e.data.go); });
     }
     if(!cfg.SUPABASE_URL && !window.__mock){ $("view").innerHTML = `<div class="box form"><h2>還沒設定好</h2><div class="help">config.js 裡還沒有填 Supabase 的網址和金鑰。</div></div>`; $("top").classList.add("hidden"); return; }

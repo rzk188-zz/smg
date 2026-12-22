@@ -1,9 +1,9 @@
 // 貓窩 service worker：負責跳通知、點通知打開 App
-const CACHE = "meow-pub-v1434";
+const CACHE = "meow-pub-v1436";
 const SHELL = ["./", "index.html"]; // 其他檔案用到時才存（帶版本號，存在 ASSET 裡，更新時沒改到的不用重新下載）
 const ASSET = "meow-pub-assets";
-// 不 skipWaiting：新版 SW 先待命，完全關閉重開網站（舊頁面全關）才接管，開著玩不被打斷
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
+// skipWaiting 立即接管但頁面不自動重整：開著的舊頁面繼續用舊碼，重開網站才套新版（避免 iOS 背景頁面卡住待命 SW 永遠吃舊檔）
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", e => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== CACHE && k !== ASSET) await caches.delete(k);
  await self.clients.claim(); })()); });
 // 首頁永遠先問網路（更新才會馬上出現）；帶版本號的檔案、字型、圖示內容不會變，直接用手機裡存好的，開啟才快
@@ -12,7 +12,7 @@ self.addEventListener("fetch", e => {
  if (e.request.method !== "GET" || u.origin !== location.origin || u.searchParams.has("__speed") || /\/notice\.json$/.test(u.pathname)) return; // 測速用的不經過快取
  const net = () => fetch(e.request, { cache: "no-cache" }).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request,
  c)).catch(() => {}); } return r; });
- const fixed = e.request.mode !== "navigate" && (u.searchParams.has("v") || /\/(fonts|icons)\//.test(u.pathname) || /zhuyin\.txt$/.test(u.pathname));
+ const fixed = e.request.mode !== "navigate" && (u.searchParams.has("v") || /\/(fonts|icons)\//.test(u.pathname));
 if (fixed) {
  // 帶版本號的檔案：同一個版本內容永遠一樣，存一次就好；換新版本時把同一個檔案的舊版本刪掉，手機空間不會越來越多
  const getA = () => fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(ASSET).then(async x => {

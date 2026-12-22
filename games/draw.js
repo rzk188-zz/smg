@@ -1,4 +1,4 @@
-// 遊戲：你畫我猜（合作）。一個人選題目畫畫，另一個人用注音鍵盤猜；答對兩個人一起得分，還會幫我們的貓賺小魚乾。
+// 遊戲：你畫我猜（合作）。一個人選題目畫畫，另一個人用手機鍵盤猜；答對兩個人一起得分，還會幫我們的貓賺小魚乾。
 // 同步方式：畫完一筆（手指離開）就把這一筆寫進 game_state，對方那邊會把這一筆「畫出來」的動畫重播。
 (function(){
 let WORDS_B;
@@ -91,7 +91,7 @@ App.registerGame({
   icon: () => Pix.sprite("calico","surprised"),
   mount(el, ctx){
     const { sprite, esc, SFX } = ctx;
-    let s = null, drawn = 0, drawnKey = "", cur = null, kb = null, guessText = "", tick = null, lastGuessN = 0, lastPhase = null, myPend = [];
+    let s = null, drawn = 0, drawnKey = "", cur = null, guessText = "", tick = null, lastGuessN = 0, lastPhase = null, myPend = [];
     const me = () => ctx.me.uid, other = () => ctx.players().find(i=>i!==me());
     const $ = q => el.querySelector(q);
     el.innerHTML = `<div class="box dr" id="dr"></div>`;
@@ -167,7 +167,7 @@ App.registerGame({
         return;
       }
       if(s.phase==="done"){
-        closeKb(); box.classList.remove("drFull", "rot"); box.style.width = box.style.height = ""; document.body.classList.remove("drFullOn"); box.dataset.mode = "";
+        box.classList.remove("drFull", "rot"); box.style.width = box.style.height = ""; document.body.classList.remove("drFullOn"); box.dataset.mode = "";
         const r = s.result || {}, last = mpDoneN(s) >= mpTotal(s);
         const head = r.n ? `🎉 ${r.n} 個人猜對了！` : r.why==="give" ? "😵 這題放棄了" : r.why==="left" ? `${esc(ctx.nameOf(s.drawer))} 離開了，這題跳過` : "⏰ 時間到，沒有人猜到～";
         box.innerHTML = `<div class="drRes ${r.n?"ok":""}"><div class="drResHd">${head}</div><div class="drAns">答案是「<b>${esc(s.word||"")}</b>」</div>
@@ -181,7 +181,7 @@ App.registerGame({
         return;
       }
       if(s.phase==="over"){
-        closeKb(); box.dataset.mode = "";
+        box.dataset.mode = "";
         const sc = s.scores || {}, top = Math.max(0, ...here().map(u=>sc[u]||0)), win = here().filter(u=>(sc[u]||0)===top);
         box.innerHTML = `<div class="drOver"><div class="drResHd">🏆 遊戲結束！</div>
           <div class="drWin">${win.map(u=>sprite(ctx.catOf(u),"love")).join("")}<p>${win.length > 1 ? `${win.map(u=>esc(u===me()?"你":ctx.nameOf(u))).join("、")} 同分，一起贏了！` : win[0]===me() ? "你贏了！畫得好又猜得快 🎉" : `${esc(ctx.nameOf(win[0]))} 贏了！`}</p></div>
@@ -414,7 +414,7 @@ App.registerGame({
       if(s.phase==="draw"){
         const drawer = isDrawer(), solvedMe = MP && !drawer && iSolved(), mkey = (drawer?"d":solvedMe?"s":"g")+s.round;
         if(!$("#drCv") || box.dataset.mode !== mkey){
-          if(solvedMe) closeKb();
+          if(solvedMe) { const di=$("#drIn"); if(di) di.blur(); }
           box.dataset.mode = mkey;
           box.innerHTML = `<div class="drTop"><span class="drWord" id="drWord"></span><span class="drTime" id="drTime"></span></div>
             <div class="drStage" id="drStage"><canvas class="drCv" id="drCv"></canvas>${drawer ? `<button class="drZoomR hidden" id="drZR">🔍 回到 1 倍</button>` : ""}</div>
@@ -444,8 +444,9 @@ App.registerGame({
             $("#drGive").addEventListener("click", ()=>finish(false, "give"));
             toolsUi();
           } else if(!solvedMe) {
-            gf = ctx.caretField($("#drIn"), 20); gf.el.addEventListener("input", ()=>{ guessText = gf.value; });
-            kb = ctx.dockKeyboard(gf, { enterLabel:"猜！", onEnter: () => sendGuess(), phrases: ["是不是","好像是","應該是","我猜","動物","食物","哈哈","不知道"] });
+            gf = $("#drIn"); gf.maxLength = 20; gf.setAttribute("enterkeyhint","send");
+            gf.addEventListener("input", ()=>{ guessText = gf.value; });
+            gf.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){ e.preventDefault(); sendGuess(); } });
             guessText = ""; paintGuess();
             $("#drSend").addEventListener("click", sendGuess);
           }
@@ -456,7 +457,7 @@ App.registerGame({
         return;
       }
       // done
-      closeKb(); box.classList.remove("drFull", "rot"); box.style.width = box.style.height = ""; document.body.classList.remove("drFullOn");
+      box.classList.remove("drFull", "rot"); box.style.width = box.style.height = ""; document.body.classList.remove("drFullOn");
       const r = s.result || {}, secs = r.secs||0, pName = ctx.nameOf(s.drawer===me()?other():s.drawer);
       const head = r.ok ? `🎉 答對了！${r.secs?`只用了 ${secs} 秒`:""}` : r.why==="give" ? "😵 這題放棄了" : "⏰ 時間到了～";
       box.dataset.mode = "";
@@ -515,10 +516,8 @@ App.registerGame({
       lastGuessN = n;
     }
     let gf = null;
-    function paintGuess(){ if(gf && gf.el.isConnected && gf.value !== guessText) gf.value = guessText; }
-    function closeKb(){ if(kb && kb.close) kb.close(); }
+    function paintGuess(){ if(gf && gf.isConnected && gf.value !== guessText) gf.value = guessText; }
     async function sendGuess(){
-      if(kb && kb.composing()) kb.flush();
       if(gf) guessText = gf.value;
       const t = guessText.trim(); if(!t || !s || s.phase!=="draw") return;
       guessText = ""; paintGuess(); SFX.send();
@@ -612,7 +611,7 @@ App.registerGame({
     if(MP && ctx.onMembers) this._m = ctx.onMembers(()=>{ if(s && (s.phase==="lobby" || s.phase==="pick" || s.phase==="over")) render(); else if(s && s.phase==="draw"){ const bd = $("#drBd"); if(bd) bd.innerHTML = board(s); } mpHostCheck(); });
     const onResize = () => { if(cv) setupCanvas(); };
     window.addEventListener("resize", onResize);
-    this._cleanup = () => { if(saveQ.length && !saving) flushSave(); closeKb(); document.body.classList.remove("drkb"); document.body.classList.remove("drFullOn"); clearInterval(tick); window.removeEventListener("resize", onResize); };
+    this._cleanup = () => { if(saveQ.length && !saving) flushSave(); document.body.classList.remove("drFullOn"); clearInterval(tick); window.removeEventListener("resize", onResize); };
     (async()=>{
       const I = ctx.players();
       let c = await ctx.getState("draw");

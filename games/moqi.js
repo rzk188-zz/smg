@@ -862,28 +862,22 @@ App.registerGame({
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
           ${[0,1,2,3].map(i=>`<div class="mkWrap"><input class="mkField" data-f="o${i}"></div>`).join("")}</div>
         <div class="err" id="mkErr" style="margin-top:6px"></div>
-        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sub" id="mkCancel" style="flex:1">取消</button><button class="btn" id="mkSave" style="flex:2">出題！</button></div>
-        <div id="mkKb" style="margin:12px -14px -16px;border-top:3px solid var(--kb-line);background:var(--kb-bg);padding-top:14px"></div>`;
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sub" id="mkCancel" style="flex:1">取消</button><button class="btn" id="mkSave" style="flex:2">出題！</button></div>`;
       const ph = { q:"題目，例如：最想去的國家是？", o0:"選項 1", o1:"選項 2", o2:"選項 3（可不填）", o3:"選項 4（可不填）" };
       const paint = () => {
         box.querySelectorAll(".mkField").forEach(el=>{ const f=el.dataset.f; if(el.value !== F[f]) el.value = F[f]; el.placeholder = ph[f]; el.classList.toggle("empty", !F[f]); el.classList.toggle("on", f===active); });
         box.querySelectorAll(".mkKind button").forEach(b=>b.style.background = b.dataset.k===kind ? "var(--pinkL)" : "#fff");
       };
-      const FLD = {};
-      box.querySelectorAll(".mkField").forEach(el=>{ const f = el.dataset.f; FLD[f] = ctx.caretField(el, f==="q" ? 60 : 20); el.addEventListener("input", ()=>{ F[f] = el.value; el.classList.toggle("empty", !F[f]); });
-        el.addEventListener("focus", ()=>{ if(active !== f){ if(mkKb && mkKb.composing()) mkKb.flush(); active = f; paint(); } });
-        el.addEventListener("click",()=>{ if(mkKb && mkKb.composing()) mkKb.flush(); active = f; paint(); }); });
-      box.querySelectorAll(".mkKind button").forEach(b=>b.addEventListener("click",()=>{ kind=b.dataset.k; paint(); }));
       const order = ["q","o0","o1","o2","o3"];
-      // 跟聊天室同一個喵喵鍵盤（設定、聲音、配色都一樣）
-      const mkKb = ctx.keyboard(box.querySelector("#mkKb"), { enterLabel: "下一格",
-        textBefore: () => FLD[active] ? FLD[active].before() : "",
-        commit: t => { FLD[active].insert(t); },
-        backspace: () => { FLD[active].del(); },
-        send: () => { const i = order.indexOf(active); active = order[Math.min(i+1, order.length-1)]; paint(); FLD[active].focus(); } });
+      box.querySelectorAll(".mkField").forEach(el=>{ const f = el.dataset.f; el.maxLength = f==="q" ? 60 : 20; el.setAttribute("enterkeyhint", f==="o3" ? "done" : "next");
+        el.addEventListener("input", ()=>{ F[f] = el.value; el.classList.toggle("empty", !F[f]); });
+        el.addEventListener("focus", ()=>{ if(active !== f){ active = f; paint(); } });
+        el.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){ e.preventDefault();
+          const i = order.indexOf(f), nx = box.querySelector(`.mkField[data-f="${order[Math.min(i+1, order.length-1)]}"]`);
+          if(nx && nx !== el) nx.focus(); else el.blur(); } }); });
+      box.querySelectorAll(".mkKind button").forEach(b=>b.addEventListener("click",()=>{ kind=b.dataset.k; paint(); }));
       box.querySelector("#mkCancel").addEventListener("click", ()=>{ editing=false; draw(); });
       box.querySelector("#mkSave").addEventListener("click", async ()=>{
-        if(mkKb.composing()) mkKb.flush();
         const opts = [F.o0,F.o1,F.o2,F.o3].map(x=>x.trim()).filter(Boolean);
         const err = box.querySelector("#mkErr");
         if(!F.q.trim()){ err.textContent="先寫題目喔"; active="q"; paint(); return; }
