@@ -50,7 +50,7 @@ App.registerGame({
     addEventListener("message", onMsg);
     this._bridgeStop = () => { removeEventListener("message", onMsg);
       if(ctx.accountFlush) ctx.accountFlush("brushwild").catch(() => {}); };
-    frame.src = "games/brushwild/index.html?touch&v=1434";
+    frame.src = "games/brushwild/index.html?touch&v=1437";
     const fsLand = window.__meowFsLand(wrap, fsBtn);
     this._stop = () => fsLand.stop();
   },

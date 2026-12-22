@@ -51,16 +51,128 @@ const Q=[
 [/^(.+) The stones lend it for a few minutes\.$/,m=>tr(m[1])+" 石頭借它幾分鐘。"],
 [/^(.+) is (.+)\. It fetches (\d+) glint and cannot be bought back\.$/,m=>tr(m[1])+" 是"+tr(m[2])+"。可賣 "+m[3]+" 閃金，且無法買回。"],
 ];
+// 補譯：組句片段、引導、公告、對話、幫助、地名音譯
+Object.assign(D,{
+"Picked up":"拾取了","Attuned to":"已連結",". You will return here, and its waystone refills your tonics.":"。你會回到這裡，其傳送石會補滿你的藥水。",
+"You have your":"你拿回了","back.":"。","Sold for":"賣得","You felled":"你擊倒了","Travelled to":"已前往","New country:":"新國度：",
+"places so far.":"個地點。","place so far.":"個地點。","walked.":"已走過。","of":"/","A safe hearth":"安全的爐邊",
+"A safe hearth, with a smith, an alchemist and your stash":"安全的爐邊，有鐵匠、煉金師與你的倉庫","A waystone rests here":"這裡有一座傳送石",
+"A tinker trades by the fire":"一位修補匠在火邊做買賣","Something old lives here":"某種古老之物住在這裡","Fields and quiet":"田野與寧靜",
+"A way down into the dark":"一條通往黑暗的路","Bounty complete":"懸賞完成","Return to any warden for your pay.":"回任何守望者處領取報酬。",
+"A skill point to spend in the skill tree.":"有技能點可在技能樹花費。","You were overcome":"你被擊倒了","Night falls":"夜幕降臨",
+"The wilds grow bolder after dark, and richer.":"入夜後荒野更兇猛，也更富饒。","Day breaks. The wilds settle.":"天亮了。荒野平靜下來。",
+"Bounty paid":"懸賞已付","An Inkbound waits in the deepest hall.":"一名墨縛者在最深的大廳等候。","Dungeon cleared":"地牢已通關",
+"The hoard is yours, and you may leave from anywhere here.":"寶藏歸你了，你可從這裡任何地方離開。","Cleared again. Leave from anywhere here.":"再次通關。從這裡任何地方離開。",
+"Left under a cairn by someone who never came back for it.":"被某個再也沒回來的人留在石堆下。","Nothing new can be seen from here.":"從這裡看不到新東西。",
+"The Long Walk is done":"長路行完成了","You have set foot in every country. The road teaches one last skill point.":"你已踏遍每個國度。道路教你最後一個技能點。",
+"The road teaches a skill point.":"道路教你一個技能點。","calls for help!":"呼救！",
+"Push the stick to walk to the ring, or tap the ground there.":"推搖桿走到圓環處，或點那裡的地面。","Push the left stick to walk to the ring.":"推左搖桿走到圓環處。",
+"Click the ground to walk to the ring. W A S D walk too.":"點擊地面走到圓環處。W A S D 也能走。","Drag the picture to turn the view. Pinch to zoom.":"拖曳畫面轉動視角。雙指縮放。",
+"Push the right stick to turn the view.":"推右搖桿轉動視角。","Hold the right mouse button and drag to turn the view. The wheel zooms.":"按住滑鼠右鍵拖曳轉動視角。滾輪縮放。",
+"Tap the warden and take a bounty from their board.":"點守望者，從其懸賞板接懸賞。","Click the warden and take a bounty from their board.":"點守望者，從其懸賞板接懸賞。",
+"Low on health: tap the red flask.":"生命低：點紅色藥瓶。","A skill point to spend: open the skill tree.":"有技能點可用：開啟技能樹。",
+"You found gear: open your inventory to wear it.":"你找到裝備：開啟背包穿上。","your first skill":"你的第一個技能","your second skill":"你的第二個技能",
+"the Evade button":"閃避按鈕","You know the way now":"你現在知道路了","Esc opens the menu, and How to Play.":"Esc 開啟選單與玩法說明。",
+"What to try next":"下一步試什麼","First steps":"新手引導","Skip the first steps":"跳過新手引導",
+"Bring me what you do not want. I can make something of it.":"把你不要的帶來。我能把它做成有用的東西。","Fresh tonics, fair prices.":"新鮮藥水，價格公道。",
+"Bits and bottles, all honest.":"小東西和瓶子，全都誠實。","Good work out there. Here is your pay.":"外面幹得好。這是你的報酬。",
+"Still at it? Come back when it is done.":"還在忙嗎？完成後再回來。","Your tonics are full.":"你的藥水已補滿。","No.":"不行。",
+"Tap to choose; double-tap to wear.":"點選；雙擊穿上。","Click to choose, right-click to wear or take off. Arrow keys move, J marks junk, Delete drops.":"點擊選擇，右鍵穿上或脫下。方向鍵移動，J 標雜物，Delete 丟棄。",
+"Change it in a town or another safe place.":"在城鎮或其他安全處更改。","Choose a difficulty in a town or another safe place.":"在城鎮或其他安全處選擇難度。",
+"Give up this bounty?":"放棄這個懸賞？","Anything gathered for it stays with you.":"為它收集的東西會留在你身上。",
+"You have walked them all.":"你已全部走過。","Walk up to a waystone to attune to it. Every town and shrine has one.":"走近傳送石與它連結。每座城鎮與神龕都有一座。",
+"Travel takes a moment, and cannot be done in the middle of a fight.":"傳送需要一點時間，戰鬥中無法進行。","None taken. Every town’s warden has a board.":"尚未接取。每座城鎮的守望者都有懸賞板。",
+"Behind the hero":"英雄後方","From above":"從上方","Turn left":"左轉","Turn right":"右轉","Look from higher":"從更高處看","Look from lower":"從更低處看",
+"Closer":"更近","Farther":"更遠","Full screen on or off":"全螢幕開關","You can also drag the picture to turn it and pinch to zoom.":"你也可以拖曳畫面轉動、雙指縮放。",
+"You can also drag with the right mouse button, turn with Q and E, and zoom with the wheel.":"你也可以用滑鼠右鍵拖曳、Q 與 E 轉動、滾輪縮放。",
+"Shared by every hero of yours. Click an item to take it; choose one in your bag to put it here.":"你的所有英雄共用。點物品拿取；選背包中的物品放進這裡。",
+"and wear what you find.":"並穿上你找到的。","You put on the":"你穿上了","Sell this?":"賣掉這個？","Break it down?":"分解它？","Drop this?":"丟棄這個？",
+"It can be changed later, in a town.":"之後可在城鎮更改。","Begins at":"起始於","Begins with":"起始裝備","Fights with":"戰鬥方式","Leans on":"依賴","Wields":"使用武器",
+"Hearing":"聽覺","Seeing":"視覺","Motion and flashing":"動態與閃爍","Timing":"時機","Put every control back":"重置所有操作",
+"Choose a box, then press the key, mouse button or pad button for it. Esc leaves it as it was.":"選一個框，再按要綁定的按鍵、滑鼠鍵或手把鍵。Esc 保持原樣。",
+"Saves can be managed from the title screen.":"存檔可在標題畫面管理。","Show me the first steps again":"再看一次新手引導",
+"This browser is refusing to save (a private window, or storage is full). Keep a copy in a file.":"此瀏覽器拒絕存檔（無痕視窗或儲存已滿）。請保留一份檔案副本。",
+"Your heroes and stash are kept in this browser. Keep a copy, or move them to another browser or device.":"你的英雄與倉庫保存在此瀏覽器。保留副本，或移至其他瀏覽器或裝置。",
+"Every level gives a skill point for the skill tree. Basic skills build your resource; Core skills spend it. Each skill can be enhanced, then upgraded one of two ways.":"每升一級給一個技能樹技能點。基礎技能累積資源；核心技能消耗資源。每個技能可強化，再二選一升級。",
+"Gear comes in five rarities: Common, Magic, Rare, Legendary (with a power of its own) and Unique. Compare in the tooltip; smiths salvage what you do not want and enchant what you keep.":"裝備有五種稀有度：普通、魔法、稀有、傳奇（自帶力量）與獨特。在提示中比較；鐵匠分解你不要的、附魔你留下的。",
+"Mustard hatching on the ground means a blow is coming there: step out of it, or Evade through it. The farther from Hearthmere, the stronger the wilds; crypts and hollows hold an Inkbound and a hoard.":"地面芥末色斜線表示攻擊將至：走出範圍，或閃避穿越。離爐心鎮越遠，荒野越強；墓穴與洞窟藏有墨縛者與寶藏。",
+"A bell rings: something rare has fallen":"鈴聲響起：稀有之物掉落了","As my device":"跟隨裝置","Attack the nearest creature":"攻擊最近的生物",
+"Attack the nearest creature, talk, or use a door.":"攻擊最近的生物、交談或使用門。","Attack where you point without moving.":"不移動，攻擊所指之處。",
+"Big button":"大按鈕","Click to move and fight · WASD to walk · Space to evade · 1–4 and right click for skills":"點擊移動與戰鬥 · WASD 行走 · 空白鍵閃避 · 1–4 與右鍵施放技能",
+"Critical hits only":"僅暴擊","Deuteranopia":"綠色盲","Drag / pinch":"拖曳 / 雙指","Drink a tonic. Waystones refill them.":"喝藥水。傳送石會補滿。",
+"Elites only":"僅精英","Evade: a quick roll, untouchable while it lasts. Every hero has it.":"閃避：快速翻滾，期間不可被觸碰。每位英雄都有。",
+"Every hero and the stash here will be replaced by the ones in the file.":"這裡的每位英雄與倉庫將被檔案中的取代。","Find and slay the Inkbound":"找到並擊殺墨縛者",
+"Hand-lettered":"手寫字","Hold to label every item on the ground, and see each line’s possible range in tooltips.":"按住標示地面每件物品，並在提示中看每條屬性的可能範圍。",
+"In a fight":"戰鬥中","Inventory, character sheet, skill tree.":"背包、角色表、技能樹。","Left click":"左鍵","Legendary only":"僅傳奇","Let them go":"放走他們",
+"Magic and finer":"魔法及以上","Map and waystones, journal, menu.":"地圖與傳送石、日誌、選單。","Night sounds rise":"夜聲漸起",
+"Press a button on the gamepad.":"按手把上的一個按鈕。","Press a key or a mouse button.":"按一個按鍵或滑鼠鍵。","Protanopia":"紅色盲","Rare and finer":"稀有及以上",
+"Reloading…":"重新載入中…","Replace your saves?":"取代你的存檔？","Right drag, Q / E, wheel":"右鍵拖曳、Q / E、滾輪","Round buttons":"圓形按鈕",
+"Tap the picture to walk to a spot, attack a creature or talk to townsfolk.":"點畫面走到某處、攻擊生物或與鎮民交談。",
+"Tap to move and fight · the stick walks · drag the picture to turn the view":"點按移動與戰鬥 · 搖桿行走 · 拖曳畫面轉動視角",
+"That action needs a key.":"該動作需要按鍵。","That file is not a Brushwild save.":"該檔案不是筆野存檔。","The boss is slain. Leave when ready.":"首領已擊殺。準備好就離開。",
+"Tritanopia":"藍色盲","Turn and tilt the view, and zoom.":"轉動與傾斜視角，並縮放。","Turn, tilt and zoom the view.":"轉動、傾斜與縮放視角。",
+"Uses your first skill on the nearest creature, talks, or opens a door. Hold it to keep fighting.":"對最近的生物使用第一個技能、交談或開門。按住持續戰鬥。",
+"Walk by hand.":"手動行走。","Your heart pounds: health is low":"你的心跳加速：生命低。","Your left thumb walks. Push it part-way to stroll.":"左拇指行走。推一半慢慢走。",
+"Your other skills, a tonic and Evade.":"你的其他技能、藥水與閃避。","Your other skills. They aim at your target, or at the cursor.":"你的其他技能。它們瞄準你的目標或游標。",
+"Enhancement":"強化","Upgrade (choose one of two)":"升級（二選一）","Key passive (choose one)":"關鍵被動（二選一）","Passive":"被動",
+"Add a point":"加一點","Learn":"學習","Costs":"消耗","Gives":"給予","Rank":"階級","Each rank: 10% more damage.":"每階：傷害 +10%。",
+"from gear":"來自裝備","learned":"已學習","Split the ground where you aim; after a moment it bursts for {coef} weapon damage.":"裂開你瞄準的地面；片刻後爆發造成 {coef} 武器傷害。",
+"a near-perfect roll":"近乎完美的數值","Atkinson Hyperlegible":"易讀字體",
+"Odette":"歐黛特","Bram":"布拉姆","Tamsin":"坦辛","Pell":"佩爾","Agnes":"艾格尼絲","Wat":"瓦特","Hild":"希爾德","Osric":"奧斯里克","Maud":"莫德",
+"Edda":"艾達","Rolf":"羅爾夫","Ysolde":"伊索德","Gil":"吉爾","Bertha":"伯莎","Cuthbert":"卡斯伯特","Lise":"莉絲","Aldo":"阿爾多","Nell":"奈爾","Piers":"皮爾斯","Ines":"伊內絲",
+"Hearthmere":"爐心鎮","Sproutling":"小芽怪","Puffcap":"噴孢菇","Bristlehog":"鬃毛豬","Glimmerwisp":"微光精靈","Cragling":"岩怪","Shellsnap":"咬殼獸",
+"Swift":"迅捷","Stonehide":"石皮","Blazing":"燃燒","Frostbound":"霜縛","Vampiric":"吸血","Warded":"受護",
+"Bramble":"荊棘","Gloom":"幽暗","Hearth":"爐火","Ash":"灰燼","Thorn":"棘刺","Dusk":"黃昏","Ember":"燼火","Rime":"霜","Storm":"風暴","Moss":"苔蘚",
+"Iron":"鐵","Hollow":"空洞","Wren":"鷦鷯","Briar":"野薔薇","Ink":"墨","Lantern":"燈籠","Cinder":"餘燼","Tallow":"油脂","Raven":"渡鴉","Fern":"蕨",
+"Quill":"羽筆","Saltmarsh":"鹽沼","Larch":"落葉松","Kestrel":"紅隼","Bite":"咬擊","Edge":"刃","Fang":"獠牙","Song":"歌","Reaver":"掠奪者",
+"Whisper":"低語","Brand":"烙印","Spite":"怨恨","Ward":"守護","Bulwark":"壁壘","Wall":"牆","Eye":"眼","Lamp":"燈","Keeper":"守護者",
+"Crown":"冠冕","Cowl":"兜帽","Brow":"眉","Visage":"面容","Coat":"外衣","Mantle":"披風","Shell":"殼","Hide":"獸皮","Carapace":"甲殼",
+"Grip":"握柄","Grasp":"抓握","Touch":"觸碰","Knuckles":"指節","Fist":"拳","Stride":"步伐","Legguards":"腿甲","Wraps":"裹布","Greaves":"脛甲",
+"Tread":"踏步","Step":"步","Road":"道路","Trail":"小徑","Heels":"鞋跟","Charm":"護符","Locket":"墜飾","Heart":"心","Token":"信物","Talisman":"護身符",
+"Loop":"環","Band":"帶","Coil":"盤繞","Circle":"圓","Seal":"印記","Petal":"花瓣","Fir":"冷杉","Amber":"琥珀","Tide":"潮汐","Crag":"岩崖",
+"Straw":"稻草","Marsh":"沼澤","Frost":"霜凍","Heath":"石楠","place":"地點","places":"地點","glint":"閃金","xp":"經驗","level":"等級"
+});
+Q.push(
+[/^Tap the big button to attack the Sproutling with (.+)\.$/,m=>"點大按鈕，用"+tr(m[1])+"攻擊小芽怪。"],
+[/^Press (.+) to attack the Sproutling with (.+)\.$/,m=>"按 "+m[1]+" 用"+tr(m[2])+"攻擊小芽怪。"],
+[/^Click the Sproutling to attack it with (.+)\.$/,m=>"點小芽怪，用"+tr(m[1])+"攻擊它。"],
+[/^Tap the ringed button: (.+)\.$/,m=>"點有圈的按鈕："+tr(m[1])+"。"],
+[/^Press (.+) for (.+)\.$/,m=>"按 "+m[1]+" 使用"+tr(m[2])+"。"],
+[/^Hatching on the ground means a blow is coming there\. Step out of it, or press (.+) to roll through\.$/,m=>"地面斜線表示攻擊將至。走出範圍，或按 "+tr(m[1])+" 翻滾穿越。"],
+[/^Low on health: press (.+) to drink a tonic\.$/,m=>"生命低：按 "+m[1]+" 喝藥水。"],
+[/^A skill point to spend: press (.+) for the skill tree\.$/,m=>"有技能點可用：按 "+m[1]+" 開啟技能樹。"],
+[/^You found gear: press (.+) to compare it and wear it\.$/,m=>"你找到裝備：按 "+m[1]+" 比較並穿上。"],
+[/^First steps · (\d+) of (\d+)$/,"新手引導 · $1 / $2"],
+[/^Level (\d+)$/,"等級 $1"],[/^(\d+) countries walked$/,"已走過 $1 個國度"],
+[/^The road teaches a skill point at (.+)\.$/,m=>"道路在 "+tr(m[1])+" 教你一個技能點。"],
+[/^Cleared (\d+) times? · (\d+) paces$/,"已通關 $1 次 · $2 步"],
+[/^(.+) will become (.+) and (.+)\. This cannot be undone\.$/,m=>tr(m[1])+" 將變成 "+tr(m[2])+" 與 "+tr(m[3])+"。此操作無法復原。"],
+[/^Your tonics are now (.+)\.$/,m=>"你的藥水現在是 "+tr(m[1])+"。"],
+[/^Map: waystones and places found, key (.+)$/,m=>"地圖：傳送石與已發現地點，按鍵 "+m[1]],
+[/^(.+), key (.+)$/,m=>tr(m[1])+"，按鍵 "+m[2]],
+[/^Stash tab (\d+)$/,"倉庫分頁 $1"],
+[/^(\d+) points? to spend$/,"有 $1 點可用"],
+[/^Every point goes back to you(, except your starting skills\. Your bar keeps only those\.)?$/,m=>"所有點數都會退還給你"+(m[1]?"，但起始技能除外。你的技能欄只保留那些。":"。")],
+[/^(.+) no longer does “(.+)”\.$/,m=>tr(m[1])+" 不再執行「"+tr(m[2])+"」。"],
+[/^Walk; click a creature to fight it with your first skill \((.+)\)\.$/,m=>"行走；點生物用第一個技能（"+tr(m[1])+"）戰鬥。"]
+);
+Object.assign(D,{"Sold your junk for":"賣掉雜物得","Sold materials for":"賣掉材料得","You put on the":"你穿上了","Cleared":"已通關","times":"次","time":"次","glint.":"閃金。","a near-perfect roll":"近乎完美的數值","gamepad":"手把","wait":"等待"});
+Q.push([/^(.+) Lv (\d+)$/,m=>tr(m[1])+" Lv "+m[2]]);
+const PN_R={Ald:"阿爾德",Bram:"布拉姆",Cor:"科爾",Dun:"鄧",Eld:"艾爾德",Fen:"芬",Gar:"加爾",Hal:"哈爾",Ith:"伊斯",Kel:"凱爾",Lor:"洛爾",Mar:"馬爾",Nor:"諾爾",Oak:"橡",Pen:"彭",Quil:"奎爾",Ros:"羅斯",Sel:"塞爾",Tor:"托爾",Ul:"烏爾",Ver:"維爾",Wyn:"溫",Ash:"灰",Brin:"布林",Cal:"卡爾",Thorn:"棘"};
+const PN_E={wick:"威克",stead:"斯特德",mere:"米爾",holt:"霍爾特",ford:"福德",combe:"科姆",garth:"加斯",low:"洛",den:"登",by:"比",rest:"雷斯特",hollow:"霍洛",well:"韋爾",moor:"穆爾",reach:"里奇"};
+function pn(s){return s.replace(/\b([A-Z][a-z]+)(wick|stead|mere|holt|ford|combe|garth|low|den|by|rest|hollow|well|moor|reach)\b/g,(m,r,e)=>PN_R[r]?PN_R[r]+PN_E[e]:m)}
 function words(t){const ws=t.split(" ");if(ws.length<2)return null;const out=[];
- for(const w of ws){const m=w.match(/^(.+?)([.,:;!?]?)$/);const k=m[1].replace(/’s$/,"");
+ for(const w of ws){const m=w.match(/^(.+?)([.,:;!?]?)$/);if(!m)return null;const k=m[1].replace(/’s$/,"");
   if(D[k])out.push(D[k]+(w.includes("’s")?"的":"")+m[2]);else if(/^\d+$/.test(k))out.push(w);else return null}
  return out.join("")}
 function tr(s){const t=s.trim();if(!t)return s;
  if(D[t])return s.replace(t,D[t]);
+ const q=t.replace(/^[“"]|[”"]$/g,"");if(q!==t&&D[q])return s.replace(t,"「"+D[q]+"」");
  for(const[a,b]of P){const m=t.match(a);if(m)return s.replace(t,typeof b==="function"?b(m):t.replace(a,b))}
  for(const[a,b]of Q){const m=t.match(a);if(m)return s.replace(t,typeof b==="function"?b(m):t.replace(a,b))}
+ if(t.includes(" · "))return s.replace(t,t.split(" · ").map(x=>tr(x)).join(" · "));
  const w=words(t);if(w)return s.replace(t,w);
- return s}
+ return pn(s)}
 function walk(n){if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;return}if(n.nodeType!==1)return;
  if(n.tagName==="INPUT"||n.tagName==="TEXTAREA")return;
  for(const a of["title","aria-label","placeholder"]){const v=n.getAttribute&&n.getAttribute(a);if(v){const nv=tr(v);if(nv!==v)n.setAttribute(a,nv)}}
