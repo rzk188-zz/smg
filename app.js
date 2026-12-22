@@ -2878,7 +2878,7 @@ const App = (function(){
     if(m.kind==="memo" && String(m.body||"").startsWith("📮") && messages.some(x => x.kind==="memo" && x.id < m.id && x.sender !== me.uid && x.body===m.body && Math.abs(new Date(x.created_at) - new Date(m.created_at)) < 120000)) return "";
     if(m.kind==="memo" && isAdmin && String(m.body||"").startsWith("📮") && !String(m.body||"").startsWith("📮 負責人回覆")) return `<div class="msg sys memoMsg"><button class="bub" data-goadm="1">${esc(m.body)}</button></div>`;
     if(m.kind==="memo") return String(m.body||"").startsWith("📮 負責人回覆") ? `<div class="msg sys memoMsg"><button class="bub" data-gofb="1">${esc(m.body)}</button></div>` : `<div class="msg sys memoMsg"><button class="bub" data-gonotes="1">${esc(m.body)}</button></div>`;
-    if(m.kind==="call") return `<div class="msg sys callMsg"><span class="bub">${esc(m.body)}</span><button class="cbk" data-callback="${m.body.includes("視訊")?1:0}">${m.sender===me.uid ? "再打一次" : "回撥"}</button></div>`;
+    if(m.kind==="call") return `<div class="msg sys callMsg"><span class="bub">${esc(m.body)}</span></div>`;
     if(m.kind==="album") return `<div class="msg sys albumMsg"><button class="bub" data-goalbum>${esc(m.body)}<br><small>點我去整理相簿 ▶</small></button></div>`;
     if(m.kind==="photo_gone") return `<div class="msg ${mine?"me":""}">${mine?"":`<span class="av">${hatSprite(m.cat||catOf(m.sender),"normal",m.sender)}</span>`}<div class="bub gone">📷 照片已刪除</div><span class="tm">${hhmm(m.created_at)}</span></div>`;
     if(m.kind==="pin") return `<div class="msg sys pinMsg"><div class="bub">${esc(m.body)}</div></div>`;
@@ -2909,7 +2909,7 @@ const App = (function(){
   }
   function viewChat(v){
     { let tt = $("topTools"); if(!tt){ tt = document.createElement("div"); tt.id = "topTools"; $("top").appendChild(tt); }
-      tt.innerHTML = v.id==="view" ? `<div class="tl"><button class="ctB find" id="bSearch" title="搜尋訊息">${icon("search")}<span>搜尋</span></button>${others().length ? `<button class="ctB sched" id="bSched" title="定時訊息">${icon("hourglass")}<span>定時</span></button><button class="ctB loc" id="bLoc" title="看 ta 在哪">📍<span>定位</span></button>` : ""}</div><div class="tr"><button class="ctB voice" id="bCallA" title="語音通話">${icon("phone")}<span>語音</span></button><button class="ctB video" id="bCallV" title="視訊通話">${icon("vcam")}<span>視訊</span></button></div>` : ""; }
+      tt.innerHTML = v.id==="view" ? `<div class="tl"><button class="ctB find" id="bSearch" title="搜尋訊息">${icon("search")}<span>搜尋</span></button>${others().length ? `<button class="ctB sched" id="bSched" title="定時訊息">${icon("hourglass")}<span>定時</span></button><button class="ctB loc" id="bLoc" title="看 ta 在哪">📍<span>定位</span></button>` : ""}</div>` : ""; }
     v.innerHTML = `<div class="box chat"><div class="chatTruce">${truceBar()}${busyBar()}</div><div class="pinBar hidden"></div><div class="lw"><div class="list" id="list"></div></div>
       <div class="stickers hidden" id="stk"><button data-s="poke" class="pokeBtn" title="戳一下">${icon("paw")}<b>戳一下</b></button>${myStk().map(x=>`<button data-s="${x[0]}" class="${x[2]?"bdS":""}">${stickerHtml(x[0], me.cat||"orange", me.uid)}</button>`).join("")}</div>
       <div class="combo hidden" id="combo"></div>
@@ -2938,16 +2938,13 @@ const App = (function(){
       const pr = locPartnerRow(), mineOn = !!(LOC.mine && LOC.mine.sharing);
       if(mineOn || (pr && pr.sharing && pr.lat != null)) go("locmap");
       else { go("home"); setTimeout(()=>{ const c = $("locCard"); if(c) c.scrollIntoView({ behavior:"smooth", block:"center" }); }, 350); } });
-    if($("bSearch")){ $("bSearch").addEventListener("click", ()=>{ SFX.tap(); openSearch(); });
-      $("bCallA").addEventListener("click", ()=>{ startCall(false); });
-      $("bCallV").addEventListener("click", ()=>{ startCall(true); }); }
+    if($("bSearch")) $("bSearch").addEventListener("click", ()=>{ SFX.tap(); openSearch(); });
 
     $("stk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.s==="poke"){ sendMsg("poke","poke"); SFX.meow(); } else sendMsg(b.dataset.s,"sticker"); $("stk").classList.add("hidden"); }));
     bindVoiceLongPress($("list")); bindSwipeReply($("list")); drawPinBar(); drawReplyBar(); $("list").addEventListener("click", e=>{ const im=e.target.closest(".pic img"); if(im && im.src){ viewPhoto(im.src); return; }
       if(e.target.closest("[data-goalbum]")){ go("album"); return; }
       { const w = e.target.closest("[data-watch]"); if(w){ famWatchOpen(w.dataset.watch); return; } }
       { const w = e.target.closest("[data-finv]"); if(w){ let o = null; try{ o = JSON.parse(w.dataset.finv); }catch(e){} if(o) finvJoin(o); return; } }
-      const cb = e.target.closest("[data-callback]"); if(cb){ startCall(cb.dataset.callback==="1"); return; }
       if(e.target.closest("[data-gonotes]")){ SFX.tap(); go("game-notes"); return; }
       if(e.target.closest("[data-gofb]")){ askFeedback(); return; }
       if(e.target.closest("[data-goadm]")){ SFX.tap(); go("admin"); return; }
@@ -6140,6 +6137,7 @@ const App = (function(){
       CALL.local.getVideoTracks().forEach(t=>{ t.stop(); CALL.local.removeTrack(t); }); CALL.local.addTrack(nt); CALL.facing = facing; callUI(); }catch(e){ toast("沒辦法切換鏡頭"); } }
   }
   ctx.onBroadcast(async p=>{
+    return; // 語音／視訊通話已移除：舊版裝置打來也不響鈴
     if(!p || p.g!=="call") return;
     if(p.k==="ring"){
       if(CALL && CALL.id === p.id && CALL.role === "callee"){ if(p.sdp && !CALL.offer) CALL.offer = p.sdp; return; }
