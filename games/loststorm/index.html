@@ -290,18 +290,21 @@
           });
         });
       }
-      // 背景預抓（逐支、延遲啟動，不搶標題畫面載入）：簽名慢也沒關係，
-      // 抓完存 Cache API，之後每次進遊戲直接命中、不用再等簽名。
-      setTimeout(function(){
+      // 背景預抓：2026-12-23 音效又遺失——audio-sign 實測約 10 秒，
+      // 快取被 iOS 清掉後，首觸發等不到簽名就退回 CC0，又被遊戲
+      // 自己的音訊快取釘死整個 session。改：進頁面立刻預抓（不等
+      // 1.2 秒）、6 支平行下載、並要求持久儲存降低快取被清機率。
+      try{ if(navigator.storage&&navigator.storage.persist)
+        navigator.storage.persist().catch(function(){}); }catch(e){}
+      (function(){
         var ids=Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];});
         var i=0;
         var next=function(){
           if(i>=ids.length)return;
-          spliceBlob(ids[i++]).catch(function(){}).then(function(){
-            setTimeout(next,150); });
+          spliceBlob(ids[i++]).catch(function(){}).then(next);
         };
-        next();
-      },1200);
+        for(var w=0;w<6;w++)next();
+      })();
       var SILENT_MP3='SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAfAAeHh4eHh4eHh4eHh4eHh4eJSUlJSUlJSUlJSUlJSUlJSUrq6urq6urq6urq6urq6ursnJycnJycnJycnJycnJycnJ5OTk5OTk5OTk5OTk5OTk5OT/////////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQCowAAAAAAAAHwMjU0JgAAAAAAAAAAAAAAAAD/8yDEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MixCcAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yDETwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MgxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zIMSdAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yLExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
       // 名稱不可重複（2026-12-18）：取名/改名前查天梯名單（不分大小寫），
       // 已有人用就擋下；自己的現名放行；網路失敗放行不擋進遊戲。
@@ -508,10 +511,14 @@
             .then(decode); };
           var spliceId=SPLICE_FILE[name];
           var spliceFailed=false;
-          // 觸發當下最多等 3.5 秒：還沒抓到先播 CC0（背景預抓繼續、下次觸發換 Splice），不卡音效
+          // 觸發當下等 Splice 到手才交給遊戲（最多 25 秒）：簽名約 10 秒，
+          // 原等 3.5 秒必退回 CC0，且遊戲會把退回版快取整個 session、
+          // 之後預抓完成也不換——這就是音效「遺失」主因。快取命中時
+          // spliceBlob 立即回來，不受影響；只有快取被清後第一次進遊戲
+          // 這幾支音效會晚一點載入，換正確版本不被釘死。
           ent.p=(spliceId?Promise.race([
               spliceBlob(spliceId).then(function(blob){ return blob.arrayBuffer(); }),
-              new Promise(function(_,rej){ setTimeout(function(){rej(new Error('splice wait'));},3500); })])
+              new Promise(function(_,rej){ setTimeout(function(){rej(new Error('splice wait'));},25000); })])
               .catch(function(){ spliceFailed=true;
                 return spliceId==='ambience_hideout_fire'?decode(SILENT_MP3):cc0P(); })
             :cc0P())
