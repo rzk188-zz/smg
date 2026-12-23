@@ -19,15 +19,16 @@
     <div class="bootBar" aria-hidden="true"><i></i></div>
     <div class="bootTip">正在準備海面…</div>
   </div>
-  <script src="boot-pics.js?v=1"></script>
   <script>
-    // 載入畫面 A／B／C 三款隨機一張（在主程式載入前就選好，避免先閃舊畫面）
+    // 載入畫面 A 清晨出海／B 黃昏碼頭／C 夜航提燈三款隨機一張（1920x1080 高解析版）；
+    // 只下載選中的那一張（boot-a/b/c.js，SW 以 ?v= 快取），在主程式載入前同步選好，避免先閃舊畫面
+    document.write('<script src="boot-' + 'abc'[Math.floor(Math.random() * 3)] + '.js?v=2"><\/script>');
+  </script>
+  <script>
     (function () {
-      var pics = window.__bootPics || [];
-      if (!pics.length) return;
-      var pick = pics[Math.floor(Math.random() * pics.length)];
+      if (!window.__bootPic) return;
       document.getElementById('boot').style.backgroundImage =
-        'url("' + pick + '"), radial-gradient(ellipse at 50% 42%, #1d6f9f 0%, #124a6d 45%, #0e3550 80%)';
+        'url("' + window.__bootPic + '"), radial-gradient(ellipse at 50% 42%, #1d6f9f 0%, #124a6d 45%, #0e3550 80%)';
     })();
   </script>
   <div id="fade"></div>
