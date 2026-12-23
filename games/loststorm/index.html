@@ -258,7 +258,7 @@
                     JSON.stringify({ok:1,at:Date.now(),ms:Date.now()-t0}));}catch(e){}
                   return (j&&j.urls)||{}; });
             }).catch(function(err){
-              if(n<1)return new Promise(function(res){setTimeout(res,1000);})
+              if(n<2)return new Promise(function(res){setTimeout(res,1000);})
                 .then(function(){return attempt(n+1);});
               try{localStorage.setItem('meow-ls-splice-status',
                 JSON.stringify({ok:0,at:Date.now(),err:String(err&&err.message||err)}));}catch(e){}
@@ -270,40 +270,61 @@
         }
         return spliceUrlsP;
       }
+      // v1533 再修：去重複下載（預抓＋遊戲觸發同支會各抓一次）、
+      // 快取寫入要等完成並驗證、載入狀態回報父層顯示（使用者看得到
+      // 19/19 還是卡在哪一支，不再瞎猜）、大檔 ambience 排最後。
+      var spliceInflight={},spliceDone={},spliceErr='';
+      function spliceReport(){
+        var total=Object.keys(SPLICE_FILE).length;
+        var done=Object.keys(spliceDone).length;
+        try{localStorage.setItem('meow-ls-splice-status',
+          JSON.stringify({ok:done>=total?1:0,done:done,total:total,at:Date.now(),err:spliceErr}));}catch(e){}
+        try{parent.postMessage({ls:1,k:'spliceStatus',done:done,total:total,err:spliceErr},'*');}catch(e){}
+      }
       function spliceBlob(id){
+        if(spliceInflight[id])return spliceInflight[id];
         var key='/__splice_audio__/'+id+'.mp3';
         var fromCache=('caches' in window)?caches.open('ls-splice-audio-v3')
           .then(function(c){ return c.match(key); })
           .then(function(r){ return r?r.blob():null; })
           .catch(function(){ return null; }):Promise.resolve(null);
-        return fromCache.then(function(hit){
-          if(hit)return hit;
+        var p=fromCache.then(function(hit){
+          if(hit&&hit.size>0)return hit;
           return spliceUrls().then(function(urls){
             var u=urls[id]; if(!u)throw new Error('no signed url '+id);
             return origFetch(u).then(function(r){
               if(!r.ok)throw new Error('splice dl '+r.status); return r.blob(); });
           }).then(function(blob){
-            if('caches' in window)caches.open('ls-splice-audio-v3')
+            if(!blob||blob.size===0)throw new Error('splice empty '+id);
+            if('caches' in window)return caches.open('ls-splice-audio-v3')
               .then(function(c){ return c.put(key,new Response(blob.slice(),{headers:{'Content-Type':'audio/mpeg'}})); })
-              .catch(function(){});
+              .then(function(){ return blob; })
+              .catch(function(){ return blob; });
             return blob;
           });
+        }).then(function(blob){
+          spliceDone[id]=1; spliceReport(); return blob;
+        }).catch(function(err){
+          spliceErr=id+': '+String(err&&err.message||err); spliceReport(); throw err;
         });
+        spliceInflight[id]=p;
+        p.catch(function(){ if(spliceInflight[id]===p)delete spliceInflight[id]; });
+        return p;
       }
-      // 背景預抓：2026-12-23 音效又遺失——audio-sign 實測約 10 秒，
-      // 快取被 iOS 清掉後，首觸發等不到簽名就退回 CC0，又被遊戲
-      // 自己的音訊快取釘死整個 session。改：進頁面立刻預抓（不等
-      // 1.2 秒）、6 支平行下載、並要求持久儲存降低快取被清機率。
+      // 背景預抓：進頁面立刻抓，常用小檔先、大檔 ambience 最後，
+      // 8 支平行；父層也會在進遊戲頁時先預抓同一份快取，雙保險。
       try{ if(navigator.storage&&navigator.storage.persist)
         navigator.storage.persist().catch(function(){}); }catch(e){}
       (function(){
-        var ids=Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];});
+        var ids=Object.keys(SPLICE_FILE).map(function(k){return SPLICE_FILE[k];})
+          .sort(function(a,b){ return (a.indexOf('ambience')===0?1:0)-(b.indexOf('ambience')===0?1:0); });
         var i=0;
         var next=function(){
           if(i>=ids.length)return;
           spliceBlob(ids[i++]).catch(function(){}).then(next);
         };
-        for(var w=0;w<6;w++)next();
+        for(var w=0;w<8;w++)next();
+        spliceReport();
       })();
       var SILENT_MP3='SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAfAAeHh4eHh4eHh4eHh4eHh4eJSUlJSUlJSUlJSUlJSUlJSUrq6urq6urq6urq6urq6ursnJycnJycnJycnJycnJycnJ5OTk5OTk5OTk5OTk5OTk5OT/////////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQCowAAAAAAAAHwMjU0JgAAAAAAAAAAAAAAAAD/8yDEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MixCcAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yDETwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MgxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zIMSdAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yLExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
       // 名稱不可重複（2026-12-18）：取名/改名前查天梯名單（不分大小寫），
@@ -511,14 +532,14 @@
             .then(decode); };
           var spliceId=SPLICE_FILE[name];
           var spliceFailed=false;
-          // 觸發當下等 Splice 到手才交給遊戲（最多 25 秒）：簽名約 10 秒，
+          // 觸發當下等 Splice 到手才交給遊戲（最多 18 秒，遊戲本身逾時 20 秒）：簽名約 10 秒，
           // 原等 3.5 秒必退回 CC0，且遊戲會把退回版快取整個 session、
           // 之後預抓完成也不換——這就是音效「遺失」主因。快取命中時
           // spliceBlob 立即回來，不受影響；只有快取被清後第一次進遊戲
           // 這幾支音效會晚一點載入，換正確版本不被釘死。
           ent.p=(spliceId?Promise.race([
               spliceBlob(spliceId).then(function(blob){ return blob.arrayBuffer(); }),
-              new Promise(function(_,rej){ setTimeout(function(){rej(new Error('splice wait'));},25000); })])
+              new Promise(function(_,rej){ setTimeout(function(){rej(new Error('splice wait'));},18000); })])
               .catch(function(){ spliceFailed=true;
                 return spliceId==='ambience_hideout_fire'?decode(SILENT_MP3):cc0P(); })
             :cc0P())
