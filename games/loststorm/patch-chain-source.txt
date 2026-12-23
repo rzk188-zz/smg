@@ -3473,3 +3473,5 @@ __lsBundle=__lsBundle
   // 原 patch 寫在 ; 後同行，shader 編譯失敗（軌跡材質壞掉＋console 噴錯）。
   .split("1.);#include <colorspace_fragment>}\"")
   .join("1.);\\n#include <colorspace_fragment>\\n}\"");
+
+// 2026-12-23 sync8: 677d8ca -> dead6b1, 8 commits (2139328/e0f187c/5c97efc/c97227b perf, 209c404 CI not carried, e6dee96 shore rocks/glare, 388a96b beta1.6 pictures, dead6b1 mage face), 53 segments applied offline to play-p0..p4 (A6+B11 merged e0f into B5/B11 +C24+D11+pin), asset pin dead6b1. SW v1531. Changelog image src has no renderer consumer yet (data only). HeroLight between added.
