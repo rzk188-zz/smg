@@ -880,6 +880,15 @@
         var m=e.data; if(!m||m.ls!==1)return;
         if(!m.from){ // 父層指令（無 from）；其他無 from 訊息（auth/天梯等）不處理
           if(m.k==='toast')lsToast(m.text);
+          if(m.k==='adminStats'&&m.fields){ // 後台即時給錢：直接改 live player，不用重進
+            var w2=window.__lsWorld,pl2=w2&&w2.player,labels=[];
+            var zh2={gold:'金幣',level:'等級',xp:'經驗',skillPoints:'技能點'};
+            for(var f2 in m.fields){ var v2=Math.floor(+m.fields[f2]||0);
+              if(pl2&&(f2==='gold'||f2==='level'||f2==='xp'||f2==='skillPoints'))pl2[f2]=v2;
+              labels.push((zh2[f2]||f2)+' '+v2.toLocaleString()); }
+            if(pl2&&Array.isArray(w2.events))w2.events.push({type:'character_changed'});
+            if(labels.length)lsToast('🎁 負責人調整：'+labels.join('・'));
+          }
           return;
         }
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示

@@ -1446,6 +1446,10 @@ Deno.serve(async (req) => {
         if (xp !== null) act.save.xp = xp;
         if (gold !== null) act.save.gold = gold;
         if (sp !== null) act.save.skillPoints = sp;
+        // 後台即時給錢標記：在線玩家端偵測到就只套這些欄位，不用重進
+        sv.data.adminEdit = { at: Date.now(), fields: Object.fromEntries(
+          [["level", level], ["xp", xp], ["gold", gold], ["skillPoints", sp]]
+            .filter(([, v]) => v !== null)) };
         sv.data.keys[act.key] = JSON.stringify(act.save);
         if (act.ch && act.slot) { act.slot.level = act.save.level;
           sv.data.keys["the-lost-storm.characters.v1"] = JSON.stringify(act.ch); }
