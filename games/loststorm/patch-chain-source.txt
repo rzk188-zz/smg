@@ -3499,3 +3499,10 @@ __lsBundle=__lsBundle
 // warmLanes 4、latePlaySeconds 2.5、warm 主佇列改 sfx 先於 voices
 // (u=[...I3e(t,c),...l])、__lsSfxCap 40MB、splice wait 18000→1200ms
 // (逾時先播 CC0 且 ent 刪除下次重試 Splice，預抓仍背景補齊 19 支)。
+
+// 2026-12-24 音效三修真因：cue 播放 k() 內 let v=t.volume 與外層 held 旗標 v 撞名 TDZ，
+// k() 開頭讀 v 直接 ReferenceError，被 A() catch 靜默吞掉，武器/技能/UI/stinger 全沒聲，
+// 環境音 loops 走 ee() 不經 k() 所以只有環境音。修：let lsVol=t.volume、y=O(_,lsVol,...)。
+// headless trace 修前 start 0 次、修後 sword start 且 destination analyser peak>0。
+// 2026-12-24 天梯不見：creator 天梯被 play.css glide 給 opacity:0/visibility:hidden，
+// index.html 本地覆寫只救 display；已補 opacity/visibility/transform/pointer-events 救回。
