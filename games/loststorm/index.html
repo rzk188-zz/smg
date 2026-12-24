@@ -2262,10 +2262,17 @@ body.touch .tc .tc-menu-btn {
       /* 暫停選單內移除 Discord／GitHub 連結列，卡片高度扣回連結列的預留 */
       /* 帳號放標題畫面內（iframe 內，全螢幕可見）：繼續下方 Google/信箱登入、已登入帳號+登出 */
       #ls-title-auth { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      /* 登入按鈕照原作者 threshold 黃銅星光樣式，跟繼續鈕同一套 */
       #ls-title-auth .ls-ta-btn { display: flex; align-items: center; justify-content: center; gap: 8px;
-        width: min(280px, 78vw); padding: 10px 14px; border-radius: 6px; cursor: pointer;
-        border: 1px solid rgba(255,255,255,.22); background: rgba(10,14,22,.72); color: #f2ecdf; font-size: 15px; }
-      #ls-title-auth .ls-ta-btn:hover { background: rgba(30,40,58,.85); }
+        width: min(280px, 78vw); padding: 11px 14px; border-radius: 4px; cursor: pointer;
+        border: 1px solid rgba(223,189,130,.45);
+        background: linear-gradient(180deg, rgba(28,55,73,.9), rgba(4,8,15,.92));
+        color: #f5dbab; font-size: 15px; letter-spacing: .08em;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,245,218,.14), 0 10px 26px rgba(0,0,0,.5);
+        text-shadow: 0 0 12px rgba(111,199,255,.35); transition: border-color .18s, box-shadow .18s, color .18s; }
+      #ls-title-auth .ls-ta-btn:hover { border-color: rgba(247,213,154,.85); color: #fff3d6;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,245,218,.2), 0 0 18px rgba(160,224,255,.35), 0 10px 26px rgba(0,0,0,.5); }
+      #ls-title-auth .ls-ta-btn:active { transform: translateY(1px) scale(.99); }
       #ls-title-auth .ls-ta-line { display: flex; align-items: center; gap: 10px; color: #d8e2f2; font-size: 14px;
         max-width: 88vw; }
       #ls-title-auth .ls-ta-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
