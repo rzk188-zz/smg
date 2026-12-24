@@ -3512,3 +3512,14 @@ __lsBundle=__lsBundle
 // 現 click 後 6 秒未 gone 自動 resetGate 移除 clear/crossing、opening=false 恢復可點；
 // pointerdown 未成 click 1.5 秒自動恢復；title.stuck 立即恢復；gone 清計時器。
 // ajar 微開縫 2.2%→1.1% 避免白光洗掉「繼續」，#title-enter 加深色 text-shadow。
+
+// 2026-12-24 教學卡+翻譯+黑屏 v1628：
+// 教學卡真因：玩家 movement=keys（瀏覽器舊設定繼承）時點地=原地攻擊不走路，
+// 新手未拿劍點地走不到劍旁。修：resolveClick 的 e.keys skill 判定加
+// !(globalThis.__lsWorld?.player && !player.equipped?.weapon)，未裝備武器時
+// keys 模式點地也走路，撿劍後恢復。提示文案改「用 WASD 移動 · 點地也能走 · 點劍撿起」。
+// 翻譯：zh-BiVFy0UI.js 補齊原作者 zh.json 缺的 ui 374 條+content 230 條
+// （opencc cn->tw，保留現有繁中覆寫不動），ui 1905/content 4049，zh ?v=1020->1628。
+// 黑屏防護：原作者門 overlay #ls-orig-gate 在 title.gone 後直接 root.remove()，
+// 不再留 fixed 黑底覆蓋層+第二個 WebGL context 跟遊戲搶資源。
+// index play-p*.txt/play.css/ls-images ?v=1626->1628，SW v1628。

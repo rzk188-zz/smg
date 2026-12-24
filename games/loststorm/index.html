@@ -1856,21 +1856,21 @@
       document.addEventListener('DOMContentLoaded',addEntry);
     })();
     </script>
-    <script src="./assets/ls-images.js?v=1626"></script>
+    <script src="./assets/ls-images.js?v=1628"></script>
     <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
 // Act IV「未計之岸」資料（原作者 10dc2e7）：先載入 act4-data.js，content
 // 解析前注入 raw 資料（見下方 EJe patch），原作 parser+validator 把關。
 await import('./act4-data.js?v=1146');
 await import('./sync13-data.js?v=1146');
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1626').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1628').then(r=>r.text())));
 let __lsBundle=parts.join('');
 // v1324：1014 段 patch 已離線預套進 play-p*.txt（原始鏈見 patch-chain-source.txt）。
 // 手機只剩 origin 佔位符替換，避免 iPhone Safari 逐段複製 7MB 字串爆記憶體跳 Reload。
 __lsBundle=__lsBundle.split('__LS_ORIGIN__').join(location.origin);
 await import(URL.createObjectURL(new Blob([__lsBundle],{type:'text/javascript'})));
 </script>
-    <link rel="stylesheet" href="./assets/play.css?v=1626">
+    <link rel="stylesheet" href="./assets/play.css?v=1628">
     <style>
       /* 喵喵暗黑錄：副標只留左右橫線、不顯示地名字；下排整排移除（credit 見 CREDITS.md） */
       .title-sub .title-line { font-size: 0; letter-spacing: 0; }
@@ -3423,8 +3423,15 @@ html.lobby-resume .title-gate {
   mountGate();
   var fillTimer=setInterval(function(){if(!enter.disabled&&gate){gate.fill(1);clearInterval(fillTimer);}},400);
   setTimeout(function(){clearInterval(fillTimer);if(gate)gate.fill(1);},30000);
+  var goneSince=0;
   setInterval(function(){
-   if(document.hidden||title.classList.contains('gone')||retries>=3)return;
+   if(title.classList.contains('gone')){
+    if(!goneSince)goneSince=Date.now();
+    // 開門動畫播完（away 或 6 秒）才移除覆蓋層，避免切斷穿門動畫變黑屏
+    if(root.isConnected&&(root.classList.contains('away')||Date.now()-goneSince>6000))root.remove();
+    return;}
+   goneSince=0;
+   if(document.hidden||retries>=3)return;
    if(root.classList.contains('live')){deadSince=0;return;}
    if(!deadSince){deadSince=Date.now();return;}
    if(Date.now()-deadSince<6000)return;
