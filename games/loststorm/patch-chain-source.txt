@@ -3506,3 +3506,9 @@ __lsBundle=__lsBundle
 // headless trace 修前 start 0 次、修後 sword start 且 destination analyser peak>0。
 // 2026-12-24 天梯不見：creator 天梯被 play.css glide 給 opacity:0/visibility:hidden，
 // index.html 本地覆寫只救 display；已補 opacity/visibility/transform/pointer-events 救回。
+
+// 2026-12-24 門卡修 v1625：lsTitleGate 加看門狗。點繼續後 600ms 加 crossing
+// （#title pointer-events:none、卡片淡出），若進門失敗/太慢 title 未 gone 會永久卡死；
+// 現 click 後 6 秒未 gone 自動 resetGate 移除 clear/crossing、opening=false 恢復可點；
+// pointerdown 未成 click 1.5 秒自動恢復；title.stuck 立即恢復；gone 清計時器。
+// ajar 微開縫 2.2%→1.1% 避免白光洗掉「繼續」，#title-enter 加深色 text-shadow。
