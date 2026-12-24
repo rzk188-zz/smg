@@ -89,8 +89,8 @@
         }, true);
       })();
     </script>
-    <link rel="expect" href="#title-gate" blocking="render">            <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="(max-aspect-ratio: 7/10)" href="https://raw.githubusercontent.com/marginsystems/the-lost-storm/80781ecf/src/title-gate/scene/tall.webp" />
-    <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="not all and (max-aspect-ratio: 7/10)" href="https://raw.githubusercontent.com/marginsystems/the-lost-storm/80781ecf/src/title-gate/scene/wide.webp" />
+    <link rel="expect" href="#title-gate" blocking="render">            <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="(max-aspect-ratio: 7/10)" href="https://raw.githubusercontent.com/marginsystems/the-lost-storm/0e9d82d8/src/title-gate/scene/tall.webp" />
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="not all and (max-aspect-ratio: 7/10)" href="https://raw.githubusercontent.com/marginsystems/the-lost-storm/0e9d82d8/src/title-gate/scene/wide.webp" />
     
     
     <link rel="icon" href="../../icons/icon-192.png" type="image/png" sizes="192x192" />
@@ -1346,7 +1346,7 @@
     </script>
 <script type="module">
 try{localStorage.setItem('the-lost-storm.language.v1','zh')}catch(e){}
-const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1676').then(r=>r.text())));
+const parts=await Promise.all([0,1,2,3,4].map(i=>fetch('./assets/play-p'+i+'.txt?v=1678').then(r=>r.text())));
 let __lsBundle=parts.join('');
 __lsBundle=__lsBundle.split('__LS_ORIGIN__').join(location.origin);
 await import(URL.createObjectURL(new Blob([__lsBundle],{type:'text/javascript'})));
@@ -1569,8 +1569,8 @@ await import(URL.createObjectURL(new Blob([__lsBundle],{type:'text/javascript'})
       <div id="title" data-lobby="%VITE_SERVER_URL%">
         <div class="title-gate" id="title-gate" aria-hidden="true">
           <picture class="gate-poster">
-            <source media="(max-aspect-ratio: 7/10)" srcset="https://raw.githubusercontent.com/marginsystems/the-lost-storm/80781ecf/src/title-gate/scene/tall.webp" />
-            <img id="gate-poster" src="https://raw.githubusercontent.com/marginsystems/the-lost-storm/80781ecf/src/title-gate/scene/wide.webp" alt="" fetchpriority="high" decoding="async" />
+            <source media="(max-aspect-ratio: 7/10)" srcset="https://raw.githubusercontent.com/marginsystems/the-lost-storm/0e9d82d8/src/title-gate/scene/tall.webp" />
+            <img id="gate-poster" src="https://raw.githubusercontent.com/marginsystems/the-lost-storm/0e9d82d8/src/title-gate/scene/wide.webp" alt="" fetchpriority="high" decoding="async" />
           </picture>
           <i class="gate-shade"></i>
         </div>
