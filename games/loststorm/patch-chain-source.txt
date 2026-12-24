@@ -3483,3 +3483,10 @@ __lsBundle=__lsBundle
 // 2026-12-24 v1608 lit 防護：uTt/hTt/mTt/pTt/CWt/TWt/kWt/ls21LavaPatchFragment/ls21LavaLayer 對 glow undefined 改 ==null 容忍（原只擋 null，undefined 讀 .lit 掛）；tCt/lsCompileOnce/iCt 的 t?.lit；choices e?.lit；ikt n.lit??0；cGt t??oGt。index.html unhandled diag 附 stack 前兩行。已直接套 play-p4，未來重跑預套需保留。
 
 // 2026-12-24 v1611 dispose 防護：_Wt 草叢 verge 幾何宣告 a=hWt() 在 sync130 segment 移植時遺失，a 落到外層變數（無 dispose），切區 teardown D.dispose() 讀 a.dispose 掛掉並被報成無法構建藏身處；補回 a=hWt()（hWt 原本定義後無呼叫者），dispose 改 a?.dispose?.()/r?.dispose?.()/mesh?.dispose?.() 防護。
+
+// 2026-12-24 音效修 v1614：warm-queue start 補回 ready guard 與 queue.resume（原作 128a650f defer decoding until playback resumes，同步移植漏帶）。
+// 漏帶時 unlock 當下 ctx 尚 suspended 就把 started 釘死，預載永遠不跑，武器/技能第一次觸發載入超過 latePlay 0.75s 被丟棄而沒聲。
+// bundle z3e c 開頭加 if(e.ready&&!e.ready())return; 並在 if(o)return 前加 s.resume();
+
+// 2026-12-24 音效真因 v1617：warm-queue take() 移植改名撞名 TDZ。bundle R3e o=()=>{if(e.ready...)let e=t.shift()...} 內層 let e 遮蔽參數 e，e.ready 直接 ReferenceError，預載佇列一跑就死，武器/技能音效永遠沒預載、首次觸發又被 latePlay 丟棄。
+// 修法內層改名 let u=t.shift();if(u!==void 0)return u; 另保留 v1614 的 ready guard 與 s.resume()。headless trace 驗證 warm 大量 cc0 fetch/decode 恢復。
