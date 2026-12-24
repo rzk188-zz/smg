@@ -1127,6 +1127,10 @@ await import(URL.createObjectURL(new Blob([__lsBundle],{type:'text/javascript'})
         display: block !important; opacity: 1 !important;
         visibility: visible !important; transform: none !important;
         pointer-events: auto !important; }
+      /* 返回大廳按鍵不見修（2026-12-24）：原作在大廳滾輪拉近角色時會把
+         進入按鈕與下方連結淡掉（--lobby-zoom），zoom 狀態同頁保留，
+         進遊戲再返回大廳按鍵還是透明的。比照 creator 模式永遠不淡。 */
+      .lobby-screen { --lobby-zoom-fade: 0 !important; }
       @media (min-width: 861px) {
         body:not(.ls-land) .lobby-screen[data-hero=creator] {
           grid-template-columns: minmax(235px, 300px) minmax(0, 1fr) minmax(190px, 230px) !important;
