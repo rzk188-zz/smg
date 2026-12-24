@@ -823,7 +823,7 @@
       // 價格越買越貴：50 起每次翻倍（2026-12-24 使用者說便宜點，改為原價四分之一），最多擴 8 次到 72 格。
       // 其他自加功能（好友/外觀/翅膀/稱號）維持刪除，只加回這一項。
       var BAG_BASE=24,BAG_STEP=6,BAG_MAX=72,
-          BAG_PRICES=[50,100,200,400,800,1600,3200,6400];
+          BAG_PRICES=[150,300,600,1200,2400,4800,9600,19200];
       function bagSize(pl){ var n=pl&&Array.isArray(pl.inventory)?pl.inventory.length:BAG_BASE;
         return Math.max(BAG_BASE,Math.min(BAG_MAX,Math.ceil(n/BAG_STEP)*BAG_STEP)); }
       function bagPrice(size){ var i=Math.round((size-BAG_BASE)/BAG_STEP);
@@ -953,6 +953,144 @@
           app:p&&p.appearance?{hairStyle:p.appearance.hairStyle,beardStyle:p.appearance.beardStyle}:null});
       };
       window.__lsFx=function(str){ try{ var o=JSON.parse(str); if(o&&o.fx)post({k:'fx',fx:o.fx}); }catch(e){} };
+      // __LS_DROP_SYNC_START__
+      // 丟裝備同步（2026-12-24 使用者回報其他玩家看不到）：原作藏身處丟裝備靠
+      // 官方伺服器廣播，本站沒有那台伺服器，丟出來的裝備只有自己看得到。
+      // 改走既有多人廣播：玩家丟的裝備有 discarded 標記（怪掉的沒有，不同步），
+      // 掃到就廣播物品資料＋區域＋座標，同區玩家把同一件裝備放進自己地面，
+      // 用原作地面裝備的標籤/模型/撿取。別人撿走就廣播 dropPicked，丟的人
+      // 地面那件移除、其他人的副本也移除；走過去撿的途中先 dropClaim，
+      // 其他人的副本先收起，避免兩個人同時撿到同一件。hello 時重送還在地上的，
+      // 晚進來的人也看得到；90 秒沒再收到重送就當丟的人離開、副本收掉。
+      var dropSeq=0,dropTab='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      var ownDrops={},remoteDrops={},dropTomb={},nextRemoteGround=-900000;
+      function dropItemCopy(it){ try{ var s=JSON.stringify(it);
+        if(!s||s.length>6000)return null; var o=JSON.parse(s);
+        if(!o||typeof o.base!=='string'||!o.base||o.base.length>80)return null;
+        o.rarity=String(o.rarity||'common').slice(0,32);
+        o.level=Math.max(1,Math.min(999,Math.floor(+o.level||1)));
+        if(!Array.isArray(o.affixes))o.affixes=[]; o.affixes=o.affixes.slice(0,16);
+        return o; }catch(e){ return null; } }
+      function dropCount(it){ return it&&isFinite(+it.count)?+it.count:1; }
+      function groundById(gid){ var w=window.__lsWorld;
+        if(!w||!Array.isArray(w.ground))return null;
+        for(var i=0;i<w.ground.length;i++)if(w.ground[i].id===gid)return w.ground[i];
+        return null; }
+      function removeGroundById(gid){ var w=window.__lsWorld;
+        if(w&&Array.isArray(w.ground))
+          w.ground=w.ground.filter(function(g){ return g.id!==gid; }); }
+      function reannounceDrops(){ for(var id in ownDrops)post({k:'dropItem',drop:ownDrops[id].data});
+        var now=Date.now();
+        for(var tid in dropTomb){ if(now-dropTomb[tid]>600000)delete dropTomb[tid];
+          else post({k:'dropPicked',id:tid}); } }
+      function dropGoneRemote(id){ var r=remoteDrops[id]; if(!r)return;
+        if(r.groundId!==null)removeGroundById(r.groundId); delete remoteDrops[id]; }
+      function handleDropMsg(m,rid){
+        if(m.k==='dropItem'){ var data=m.drop;
+          if(!data||typeof data.id!=='string'||dropTomb[data.id])return;
+          if(typeof data.zone!=='string'||!isFinite(+data.x)||!isFinite(+data.z))return;
+          if(!dropItemCopy(data.item))return;
+          var ex=remoteDrops[data.id];
+          if(ex){ ex.seen=Date.now(); ex.owner=rid;
+            if(JSON.stringify(ex.data.item)!==JSON.stringify(data.item)){ ex.data=data;
+              var g=ex.groundId!==null?groundById(ex.groundId):null;
+              if(g&&g.content&&g.content.kind==='item'){
+                var it=dropItemCopy(data.item); it.uid=g.id; it.ledger=null;
+                delete it.pendingTicket; g.content={kind:'item',item:it}; } }
+            else ex.data=data;
+            return; }
+          remoteDrops[data.id]={data:data,owner:rid,seen:Date.now(),
+            groundId:null,claimedBy:null,claimAt:0};
+        }
+        else if(m.k==='dropGone')dropGoneRemote(m.id);
+        else if(m.k==='dropPicked'){ dropTomb[m.id]=Date.now(); dropGoneRemote(m.id);
+          var own=ownDrops[m.id];
+          if(own){ removeGroundById(own.groundId); delete ownDrops[m.id];
+            post({k:'dropGone',id:m.id}); } }
+        else if(m.k==='dropClaim'){ var r=remoteDrops[m.id];
+          if(r&&r.claimedBy!=='me'){ r.claimedBy=rid; r.claimAt=Date.now();
+            if(r.groundId!==null){ removeGroundById(r.groundId); r.groundId=null; } }
+          var o=ownDrops[m.id];
+          if(o&&o.claimedBy!=='me'){ o.claimedBy=rid; o.claimAt=Date.now(); } }
+        else if(m.k==='dropRelease'){ var r2=remoteDrops[m.id];
+          if(r2&&r2.claimedBy===rid)r2.claimedBy=null;
+          var o2=ownDrops[m.id]; if(o2&&o2.claimedBy===rid)o2.claimedBy=null; }
+      }
+      function dropBye(rid){ for(var id in remoteDrops)
+        if(remoteDrops[id].owner===rid)dropGoneRemote(id); }
+      setInterval(function(){ try{
+        var w=window.__lsWorld; if(!w||!Array.isArray(w.ground)||!curZone)return;
+        var now=Date.now();
+        w.ground.forEach(function(g){
+          if(!g||g.discarded!==true||g.__lsRemoteDrop||g.__lsOwnDrop)return;
+          if(!g.content||g.content.kind!=='item'||!g.pos)return;
+          var item=dropItemCopy(g.content.item); if(!item)return;
+          var id=dropTab+'-'+(++dropSeq); g.__lsOwnDrop=id;
+          var data={id:id,zone:curZone,x:+g.pos.x.toFixed(2),z:+g.pos.z.toFixed(2),
+            fx:+(g.from?g.from.x:g.pos.x).toFixed(2),
+            fz:+(g.from?g.from.z:g.pos.z).toFixed(2),item:item,at:now};
+          ownDrops[id]={data:data,groundId:g.id,claimedBy:null,claimAt:0};
+          post({k:'dropItem',drop:data});
+        });
+        for(var oid in ownDrops){ var o=ownDrops[oid],og=groundById(o.groundId);
+          if(og){ if(og.content&&og.content.kind==='item'&&
+              dropCount(og.content.item)!==dropCount(o.data.item)){
+              var oi=dropItemCopy(og.content.item);
+              if(oi){ o.data.item=oi; post({k:'dropItem',drop:o.data}); } }
+            continue; }
+          if(curZone!==o.data.zone)continue;
+          delete ownDrops[oid]; post({k:'dropGone',id:oid});
+        }
+        for(var rid2 in remoteDrops){ var r=remoteDrops[rid2];
+          if(now-r.seen>90000){ dropGoneRemote(rid2); continue; }
+          if(r.claimedBy&&r.claimedBy!=='me'&&now-r.claimAt>20000)r.claimedBy=null;
+          if(r.data.zone!==curZone){
+            if(r.groundId!==null){ removeGroundById(r.groundId); r.groundId=null; }
+            continue; }
+          if(r.claimedBy&&r.claimedBy!=='me')continue;
+          if(r.groundId!==null){ var rg=groundById(r.groundId);
+            if(rg){ if(rg.content&&rg.content.kind==='item'&&
+                dropCount(rg.content.item)<dropCount(r.data.item)){
+                dropTomb[rid2]=now; delete remoteDrops[rid2];
+                post({k:'dropPicked',id:rid2}); }
+              continue; }
+            dropTomb[rid2]=now; delete remoteDrops[rid2];
+            post({k:'dropPicked',id:rid2}); continue; }
+          var gid=nextRemoteGround--,it=dropItemCopy(r.data.item);
+          if(!it){ delete remoteDrops[rid2]; continue; }
+          it.uid=gid; it.ledger=null; delete it.pendingTicket;
+          var age=Math.min(2,Math.max(0,(now-(+r.data.at||now))/1000));
+          var ng={id:gid,pos:{x:+r.data.x,z:+r.data.z},
+            from:{x:isFinite(+r.data.fx)?+r.data.fx:+r.data.x,
+              z:isFinite(+r.data.fz)?+r.data.fz:+r.data.z},
+            content:{kind:'item',item:it},find:null,age:age,kept:false,
+            discarded:true,__lsRemoteDrop:rid2};
+          w.ground.push(ng); r.groundId=gid;
+          if(age<1.5&&Array.isArray(w.events))w.events.push({type:'drop',ground:ng});
+        }
+        var pl=w.player,intent=pl&&pl.intent,targetId=null,targetDrop=null;
+        if(intent&&intent.type==='pickup'){
+          for(var cid in remoteDrops)
+            if(remoteDrops[cid].groundId===intent.groundId){
+              targetId=cid; targetDrop=remoteDrops[cid]; break; }
+          if(!targetId)for(var cid2 in ownDrops)
+            if(ownDrops[cid2].groundId===intent.groundId){
+              targetId=cid2; targetDrop=ownDrops[cid2]; break; }
+        }
+        for(var aid in remoteDrops){ var ar=remoteDrops[aid];
+          if(ar.claimedBy==='me'&&aid!==targetId){
+            ar.claimedBy=null; post({k:'dropRelease',id:aid}); } }
+        for(var aid2 in ownDrops){ var ao=ownDrops[aid2];
+          if(ao.claimedBy==='me'&&aid2!==targetId){
+            ao.claimedBy=null; post({k:'dropRelease',id:aid2}); } }
+        if(targetId&&targetDrop&&!targetDrop.claimedBy){
+          targetDrop.claimedBy='me'; targetDrop.claimAt=now;
+          post({k:'dropClaim',id:targetId}); }
+        else if(targetId&&targetDrop&&targetDrop.claimedBy==='me'&&
+            now-targetDrop.claimAt>10000){
+          targetDrop.claimAt=now; post({k:'dropClaim',id:targetId}); }
+      }catch(e){} },200);
+      // __LS_DROP_SYNC_END__
       addEventListener('message',function(e){
         var m=e.data; if(!m||m.ls!==1)return;
         if(!m.from){ // 父層指令（無 from）；其他無 from 訊息（auth/天梯等）不處理
@@ -998,9 +1136,10 @@
         else if(m.k==='fx'){ if(window.__lsB&&remote[rid]&&remote[rid].zone===curZone&&remote[rid].applied===curZone)
           window.__lsB.handle({type:'fx',at:performance.now(),
             frame:{from:rid,at:performance.now(),fx:m.fx}}); }
-        else if(m.k==='bye'){ delete remote[rid];
+        else if(m.k==='dropItem'||m.k==='dropGone'||m.k==='dropPicked'||m.k==='dropClaim'||m.k==='dropRelease')handleDropMsg(m,rid);
+        else if(m.k==='bye'){ delete remote[rid]; dropBye(rid);
           if(window.__lsB)window.__lsB.handle({type:'left',id:rid}); }
-        else if(m.k==='hello'){ lastSent=0; lastKey=''; }
+        else if(m.k==='hello'){ lastSent=0; lastKey=''; reannounceDrops(); }
       });
       setInterval(function(){
         var now=Date.now();
