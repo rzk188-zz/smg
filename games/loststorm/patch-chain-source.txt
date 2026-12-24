@@ -3490,3 +3490,12 @@ __lsBundle=__lsBundle
 
 // 2026-12-24 音效真因 v1617：warm-queue take() 移植改名撞名 TDZ。bundle R3e o=()=>{if(e.ready...)let e=t.shift()...} 內層 let e 遮蔽參數 e，e.ready 直接 ReferenceError，預載佇列一跑就死，武器/技能音效永遠沒預載、首次觸發又被 latePlay 丟棄。
 // 修法內層改名 let u=t.shift();if(u!==void 0)return u; 另保留 v1614 的 ready guard 與 s.resume()。headless trace 驗證 warm 大量 cc0 fetch/decode 恢復。
+
+// 2026-12-24 音效再修：使用者 v1617 後仍只有環境音、武器/技能沒聲。
+// 根因鏈：PCM 快取被效能包砍到 24MB（原作 64MB）、warm 主佇列 voices 先填滿
+// warmFill 18MB 後 sfx 永遠排不到、warmLanes 2、首次觸發 fetch b64+atob+decode
+// 超過 latePlay 0.75s 被丟棄、橋接 Blob LRU 只有 12MB 反覆淘汰、Splice 快取
+// 未命中時等 18 秒保證被 latePlay 丟棄。修：cacheBytes 回 67108864、
+// warmLanes 4、latePlaySeconds 2.5、warm 主佇列改 sfx 先於 voices
+// (u=[...I3e(t,c),...l])、__lsSfxCap 40MB、splice wait 18000→1200ms
+// (逾時先播 CC0 且 ent 刪除下次重試 Splice，預抓仍背景補齊 19 支)。
