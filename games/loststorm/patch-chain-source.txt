@@ -3475,3 +3475,7 @@ __lsBundle=__lsBundle
   .join("1.);\\n#include <colorspace_fragment>\\n}\"");
 
 // 2026-12-23 sync8: 677d8ca -> dead6b1, 8 commits (2139328/e0f187c/5c97efc/c97227b perf, 209c404 CI not carried, e6dee96 shore rocks/glare, 388a96b beta1.6 pictures, dead6b1 mage face), 53 segments applied offline to play-p0..p4 (A6+B11 merged e0f into B5/B11 +C24+D11+pin), asset pin dead6b1. SW v1531. Changelog image src has no renderer consumer yet (data only). HeroLight between added.
+
+// 2026-12-24 sync123: dead6b1 -> d4ed67ff, 123 commits, segment port in 7 groups (1094 JS + 68 CSS segments) + repair1 17 + repair2 35 JS/1 CSS + integration fixes (uH/fHt var, lightning glow nonNegative, innerLight numeric, pitted_iron dedupe, prop light beam, unfinished_heavy leap clip, shore_rock/shore_road/rose_crystal surfaces, hero picture want shadowing). Pin d4ed67ff. Supporter pack / Beta 1.7 whats-new not carried. Known gaps in loststorm-sync123-report.md. SW v1605.
+
+// 2026-12-24 sync7: d4ed67ff -> e01c4483, 7 commits (7a6aca4c cleanup subset, 44a740da cave lake still water, 096afe28 cave levels 2/3 air+walls data, 26622c0e hall lean drops, 71cadafe lake glint share, 344d1d54 stalagmite dripstone, e01c4483 mage shoes/uniforms/face/stance), segment port h1 34 + h2 13 + h3 67 JS, 0 CSS. Pin e01c4483. Known gaps in loststorm-sync130-report.md. SW v1605.
