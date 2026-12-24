@@ -92,8 +92,8 @@ function lsTitleGate(title,enter){
    '.gate-leaf{position:absolute;top:0;bottom:0;width:50%;background:url('+((window.__lsImages&&window.__lsImages.leaves)||base+'leaves.webp')+') center/cover no-repeat;transition:transform 1.1s cubic-bezier(.22,.8,.24,1);will-change:transform}',
    '.gate-leaf.left{left:0;background-position:left center;transform-origin:left center}',
    '.gate-leaf.right{right:0;background-position:right center;transform-origin:right center}',
-   '.title-gate[data-pose=ajar] .gate-leaf.left{transform:translateX(-2.2%) rotateY(7deg)}',
-   '.title-gate[data-pose=ajar] .gate-leaf.right{transform:translateX(2.2%) rotateY(-7deg)}',
+   '.title-gate[data-pose=ajar] .gate-leaf.left{transform:translateX(-1.1%) rotateY(4deg)}',
+   '.title-gate[data-pose=ajar] .gate-leaf.right{transform:translateX(1.1%) rotateY(-4deg)}',
    '.title-gate[data-pose=open] .gate-leaf.left{transform:translateX(-46%) rotateY(38deg)}',
    '.title-gate[data-pose=open] .gate-leaf.right{transform:translateX(46%) rotateY(-38deg)}',
    '.title-gate[data-pose=open] .gate-scene{transform:scale(1.06)}',
@@ -114,7 +114,7 @@ function lsTitleGate(title,enter){
    '.title-card .name-step .name-step-field{background:rgba(8,13,22,.88)}',
    '#title .title-head{min-height:min(42dvh,430px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:16px;box-sizing:border-box}',
    '@media (max-height:560px){#title .title-head{min-height:34dvh}}',
-   '#title-enter{background:transparent!important;border:0!important;box-shadow:none!important;position:relative}',
+   '#title-enter{background:transparent!important;border:0!important;box-shadow:none!important;position:relative;text-shadow:0 1px 8px rgba(0,0,0,.95),0 0 20px rgba(0,0,0,.8)}',
    '#title-enter::before{content:"";position:absolute;left:50%;bottom:2px;height:1px;width:0;background:#c9a45c;transition:width .35s;transform:translateX(-50%)}',
    '#title-enter:is(:hover,:focus-visible)::before{width:72%}',
    '#title-enter:after{background:radial-gradient(ellipse 46% 38% at 50% 50%,var(--threshold-light-lit),transparent 100%)}',
@@ -131,18 +131,19 @@ function lsTitleGate(title,enter){
  var gate=document.createElement('div');gate.className='title-gate';gate.id='title-gate';gate.dataset.pose='shut';gate.setAttribute('aria-hidden','true');
  gate.innerHTML='<div class="gate-stage"><div class="gate-beyond"></div><div class="gate-scene"></div><div class="gate-dawn"></div><div class="gate-leaf left"></div><div class="gate-leaf right"></div></div><div class="gate-mist"></div><div class="gate-shade"></div>';
  title.insertBefore(gate,card||title.firstChild);
- var opening=false,awayTimer=0,wasGone=false;
+ var opening=false,awayTimer=0,wasGone=false,crossTimer=0,watchTimer=0;
+ function resetGate(){clearTimeout(crossTimer);clearTimeout(watchTimer);opening=false;title.classList.remove('clear','crossing');gate.dataset.pose=(document.activeElement===enter?'ajar':'shut')}
  function pose(p){if(!opening||p==='open')gate.dataset.pose=p}
  function raise(){if(gate.classList.contains('away'))return;var imgs=['scene.webp','leaves.webp','mist.webp'].map(function(n){var im=new Image();im.src=base+n;return im.decode?im.decode().catch(function(){}):Promise.resolve()});Promise.all(imgs).then(function(){if(!gate.classList.contains('away'))gate.classList.add('raised')})}
  enter.addEventListener('pointerenter',function(){pose('ajar')});
  enter.addEventListener('focus',function(){pose('ajar')});
  enter.addEventListener('pointerleave',function(){pose('shut')});
  enter.addEventListener('blur',function(){pose('shut')});
- enter.addEventListener('pointerdown',function(){opening=true;pose('open')});
- enter.addEventListener('click',function(){opening=true;pose('open');setTimeout(function(){if(opening)title.classList.add('clear','crossing')},600)});
+ enter.addEventListener('pointerdown',function(){opening=true;pose('open');clearTimeout(watchTimer);watchTimer=setTimeout(function(){if(opening&&!title.classList.contains('crossing'))resetGate()},1500)});
+ enter.addEventListener('click',function(){opening=true;pose('open');clearTimeout(crossTimer);crossTimer=setTimeout(function(){if(opening)title.classList.add('clear','crossing')},600);clearTimeout(watchTimer);watchTimer=setTimeout(function(){if(!title.classList.contains('gone'))resetGate()},6000)});
  new MutationObserver(function(){
-  if(title.classList.contains('gone')){wasGone=true;clearTimeout(awayTimer);awayTimer=setTimeout(function(){gate.classList.add('away');gate.classList.remove('raised')},2000)}
-  else{clearTimeout(awayTimer);gate.classList.remove('away');if(wasGone){wasGone=false;title.classList.remove('clear','crossing');opening=false;gate.dataset.pose=(document.activeElement===enter?'ajar':'shut')}raise()}
+  if(title.classList.contains('gone')){wasGone=true;clearTimeout(crossTimer);clearTimeout(watchTimer);clearTimeout(awayTimer);awayTimer=setTimeout(function(){gate.classList.add('away');gate.classList.remove('raised')},2000)}
+  else{clearTimeout(awayTimer);gate.classList.remove('away');if(title.classList.contains('stuck'))resetGate();if(wasGone){wasGone=false;resetGate()}raise()}
  }).observe(title,{attributes:true,attributeFilter:['class']});
  raise();
 }
