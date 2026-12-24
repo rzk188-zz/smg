@@ -779,8 +779,45 @@
       // 拾取更好裝備提示全拿掉。已擴充過的背包格數保留（存檔 inventory 長度），
       // 只隱藏超過目前格數的空格，不吞已買的格子與物品。
       window.__lsTeleport=function(){ return false; };
-      window.__lsGrantReward=function(){ return false; };
-      window.__lsGrantGold=function(){ return false; };
+      // 後台 give 獎勵信箱（之前的方式，2026-12-24 加回）：父層領到獎勵送進來，
+      // 直接套進正在玩的角色；還沒進世界先排隊，進世界 pose 時入帳。
+      var pendingRewards=[];
+      function lsApplyReward(pl,kind,payload){
+        payload=payload||{};
+        if(kind==='gold'||kind==='xp'||kind==='skillPoints'){
+          var n=Math.round(Number(payload.amount));
+          if(!isFinite(n)||n===0)return null;
+          pl[kind]=Math.max(0,(+pl[kind]||0)+n);
+          var zh=kind==='gold'?'金幣':kind==='xp'?'經驗':'技能點';
+          return zh+' '+(n>0?'+':'')+n.toLocaleString();
+        }
+        if(kind==='item'&&payload.base){
+          if(!Array.isArray(pl.inventory))pl.inventory=[];
+          var it={uid:pl.nextItemUid||1,base:String(payload.base),
+            rarity:String(payload.rarity||'rare'),
+            level:Math.max(1,Math.floor(+payload.level||1)),affixes:[],ledger:null};
+          pl.nextItemUid=(pl.nextItemUid||1)+1;
+          var empty=pl.inventory.indexOf(null);
+          if(empty>=0)pl.inventory[empty]=it; else pl.inventory.push(it);
+          return '裝備 Lv.'+it.level;
+        }
+        return null;
+      }
+      function lsGrantReward(kind,payload){
+        var w=window.__lsWorld,pl=w&&w.player;
+        if(pl&&typeof pl.gold==='number'){
+          var label=lsApplyReward(pl,kind,payload);
+          if(!label)return false;
+          if(Array.isArray(w.events))w.events.push({type:'character_changed'});
+          lsToast('🎁 '+label);
+        }else{
+          pendingRewards.push({kind:kind,payload:payload||{}});
+          lsToast('🎁 獎勵已收到，進入世界後入帳');
+        }
+        return true;
+      }
+      window.__lsGrantReward=lsGrantReward;
+      window.__lsGrantGold=function(amount){ return lsGrantReward('gold',{amount:amount}); };
       window.__lsBagExpand=function(){};
       window.__lsBagLabel=function(){ return ''; };
       var bagCells=null,bagPaintSize=-1;
@@ -842,6 +879,15 @@
         }
         if(!v.zone){ return; }
         var pp=world&&world.player;
+        if(pendingRewards.length&&pp&&typeof pp.gold==='number'){
+          var _labels=[];
+          pendingRewards.forEach(function(r){ var l=lsApplyReward(pp,r.kind,r.payload);
+            if(l)_labels.push(l); });
+          pendingRewards=[];
+          if(_labels.length){ if(world&&Array.isArray(world.events))
+              world.events.push({type:'character_changed'});
+            lsToast('🎁 '+_labels.join('、')); }
+        }
         var hp=pp&&isFinite(Number(pp.life))?Math.round(pp.life):null;
         var maxhp=pp&&pp.stats&&isFinite(Number(pp.stats.maxLife))?Math.round(pp.stats.maxLife):
           (pp&&isFinite(Number(pp.maxLife))?Math.round(pp.maxLife):null);
@@ -880,6 +926,8 @@
         var m=e.data; if(!m||m.ls!==1)return;
         if(!m.from){ // 父層指令（無 from）；其他無 from 訊息（auth/天梯等）不處理
           if(m.k==='toast')lsToast(m.text);
+          if(m.k==='grantReward')lsGrantReward(m.kind,m.payload);
+          if(m.k==='grantGold')lsGrantReward('gold',{amount:m.amount});
           if(m.k==='adminStats'&&m.fields){ // 後台即時給錢：直接改 live player，不用重進
             var w2=window.__lsWorld,pl2=w2&&w2.player,labels=[];
             var zh2={gold:'金幣',level:'等級',xp:'經驗',skillPoints:'技能點'};
