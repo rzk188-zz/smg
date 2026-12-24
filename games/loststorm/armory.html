@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>軍械庫 · 喵喵暗黑錄</title>
+    <meta name="description" content="瀏覽喵喵暗黑錄的裝備，依物品等級與稀有度比較可能的詞綴範圍。" />
+    <meta name="theme-color" content="#171411" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="stylesheet" href="./assets/armory.css?v=1652" />
+    <style>
+      body { margin: 0; background: #111110; }
+      .ls-armory-back { position: fixed; top: 14px; right: clamp(16px, 4vw, 72px); z-index: 5; color: #efc181; font: 500 14px/1.4 system-ui, sans-serif; text-decoration: none; }
+      .ls-armory-back:hover { color: #ffd9a0; }
+    </style>
+  </head>
+  <body class="site-interior">
+    <a class="ls-armory-back" href="./index.html">← 回喵喵暗黑錄</a>
+    <main class="gear" id="gear-root" data-page="armory">
+      <header class="bar"><h1>軍械庫</h1></header>
+    </main>
+    <script type="module">
+      const parts = await Promise.all([0, 1, 2].map((i) => fetch('./assets/armory-p' + i + '.txt?v=1652').then((r) => r.text())));
+      await import(URL.createObjectURL(new Blob([parts.join('')], { type: 'text/javascript' })));
+    </script>
+  </body>
+</html>
