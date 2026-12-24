@@ -775,9 +775,8 @@
       window.__lsProfileApply=function(){};
       window.__lsFarShadow=function(){};
       window.__lsMountSync=function(){};
-      // 自加功能移除（2026-12-24）：玩家互傳、後台發放、背包擴充購買、
-      // 拾取更好裝備提示全拿掉。已擴充過的背包格數保留（存檔 inventory 長度），
-      // 只隱藏超過目前格數的空格，不吞已買的格子與物品。
+      // 自加功能移除（2026-12-24）：玩家互傳、拾取更好裝備提示拿掉；
+      // 背包擴充購買同日晚間使用者說需要，已加回（見下方）。
       window.__lsTeleport=function(){ return false; };
       // 後台 give 獎勵信箱（之前的方式，2026-12-24 加回）：父層領到獎勵送進來，
       // 直接套進正在玩的角色；還沒進世界先排隊，進世界 pose 時入帳。
@@ -818,20 +817,52 @@
       }
       window.__lsGrantReward=lsGrantReward;
       window.__lsGrantGold=function(amount){ return lsGrantReward('gold',{amount:amount}); };
-      window.__lsBagExpand=function(){};
-      window.__lsBagLabel=function(){ return ''; };
+      // 背包擴充用回來（2026-12-24 使用者說這個需要）：金幣買格子，
+      // 原作背包固定 24 格，擴充直接把 player.inventory 拉長（+6 一列），
+      // 存檔本來就存整個陣列；超過目前容量的格子先隱藏，買了才顯示。
+      // 價格越買越貴：200 起每次翻倍，最多擴 8 次到 72 格。
+      // 其他自加功能（好友/外觀/翅膀/稱號）維持刪除，只加回這一項。
+      var BAG_BASE=24,BAG_STEP=6,BAG_MAX=72,
+          BAG_PRICES=[200,400,800,1600,3200,6400,12800,25600];
+      function bagSize(pl){ var n=pl&&Array.isArray(pl.inventory)?pl.inventory.length:BAG_BASE;
+        return Math.max(BAG_BASE,Math.min(BAG_MAX,Math.ceil(n/BAG_STEP)*BAG_STEP)); }
+      function bagPrice(size){ var i=Math.round((size-BAG_BASE)/BAG_STEP);
+        return i>=0&&i<BAG_PRICES.length?BAG_PRICES[i]:null; }
+      window.__lsBagLabel=function(){ var w=window.__lsWorld,pl=w&&w.player;
+        if(!pl)return '🎒 擴充';
+        var size=bagSize(pl),price=bagPrice(size);
+        return price===null?'🎒 '+size+'格（已滿）'
+          :'🎒 +6格 '+price.toLocaleString()+'金'; };
       var bagCells=null,bagPaintSize=-1;
       function bagPaint(){ try{
         var w=window.__lsWorld,pl=w&&w.player; if(!pl)return;
-        var n=Array.isArray(pl.inventory)?pl.inventory.length:24;
-        var size=Math.max(24,Math.min(72,Math.ceil(n/6)*6));
+        var size=bagSize(pl);
         if(!bagCells||!bagCells.length||!bagCells[0].isConnected){
           bagCells=document.querySelectorAll('.inventory-panel .inv-grid .cell[data-pack-slot]');
           bagPaintSize=-1; }
         if(size!==bagPaintSize){ bagPaintSize=size;
           bagCells.forEach(function(c){ var disp=Number(c.dataset.packSlot)<size?'':'none';
             if(c.style.display!==disp)c.style.display=disp; }); }
+        var btn=document.getElementById('ls-bag-btn');
+        if(btn){ var label=window.__lsBagLabel();
+          if(btn.textContent!==label)btn.textContent=label; }
       }catch(e){} }
+      window.__lsBagExpand=function(){ try{
+        var w=window.__lsWorld,pl=w&&w.player;
+        if(!w||!pl||!Array.isArray(pl.inventory)){ lsToast('進世界後才能擴充背包喔'); return; }
+        var size=bagSize(pl),price=bagPrice(size);
+        if(price===null){ lsToast('背包已經擴到最大 '+BAG_MAX+' 格了'); return; }
+        if(typeof pl.gold!=='number'||pl.gold<price){
+          lsToast('金幣不夠：擴充 +6 格要 '+price.toLocaleString()+' 金幣（目前 '
+            +Math.floor(pl.gold||0).toLocaleString()+'）'); return; }
+        if(!confirm('花 '+price.toLocaleString()+' 金幣擴充背包 +6 格？（'
+          +size+' → '+(size+BAG_STEP)+' 格）'))return;
+        pl.gold-=price;
+        while(pl.inventory.length<size+BAG_STEP)pl.inventory.push(null);
+        if(Array.isArray(w.events))w.events.push({type:'character_changed'});
+        lsToast('🎒 背包擴充到 '+(size+BAG_STEP)+' 格！');
+        bagPaint();
+      }catch(e){} };
       setInterval(bagPaint,700);
       // 喵影深淵已移除（2026-12-24）：不再注入自加地圖。
       // 存檔停在深淵的玩家，bundle 找不到該區會自動回預設區，不會進不去。
@@ -1825,6 +1856,22 @@ b.addEventListener('click',function(e){e.preventDefault();toggleFs();});
 // 點開天梯 overlay 面板、✕ 或再點按鈕關閉；creator 模式原作藏天梯，overlay 強制顯示。
 (function(){
   function ensure(){
+    // 背包擴充按鈕（2026-12-24 加回）：背包面板標題列加金幣買格子按鈕，
+    // 標籤即時顯示下一階價格（橋接 __lsBagLabel 每 0.7 秒更新）。
+    var invHead=document.querySelector('.inventory-panel .inv-head');
+    if(invHead&&!invHead.querySelector('#ls-bag-btn')){
+      var bg=document.createElement('button');
+      bg.type='button'; bg.id='ls-bag-btn'; bg.className='trade-sort';
+      bg.textContent=(window.__lsBagLabel?window.__lsBagLabel():'🎒 擴充');
+      bg.title='花金幣擴充背包 +6 格';
+      bg.style.cssText='color:#ffe9a8;border-color:rgba(232,184,102,.7);'+
+        'background:linear-gradient(180deg,rgba(120,84,20,.45),rgba(74,50,10,.45));'+
+        'text-shadow:0 0 8px rgba(232,184,102,.8)';
+      bg.addEventListener('mousedown',function(e){e.preventDefault();e.stopPropagation();});
+      bg.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();bg.blur();
+        if(window.__lsBagExpand)window.__lsBagExpand();});
+      invHead.appendChild(bg);
+    }
     // 天梯面板關閉鈕（手機 overlay 用）
     var lad=document.querySelector('.lobby-ladder');
     if(lad&&!lad.querySelector('.ls-ladder-close')){
