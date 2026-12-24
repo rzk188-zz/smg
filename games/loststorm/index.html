@@ -501,6 +501,157 @@
                 catch(e){ finish(null); } });
           });
         }
+        // 原作社交 REST 假後端（2026-12-25 功能開）：token 是假的 'meow-ls'，
+        // 好友/遮蔽/在線/隱私/舉報請求真的會發出來，在這裡攔截回原作格式；
+        // 好友與隱私狀態存本機，通知走 __lsSocialSend 廣播，舉報轉父層。
+        var sm=url.match(/\/v1\/(friends|blocks|reports|online|privacy)(\/[a-z]+)?\/?(?:\?|$)/);
+        if(sm){
+          var socResp=function(obj,status){ return Promise.resolve(new Response(
+            JSON.stringify(obj),{status:status||200,
+            headers:{'Content-Type':'application/json'}})); };
+          var SOC_KEY='the-lost-storm.social.v1';
+          var socLoad=function(){
+            var d={friends:[],incoming:[],outgoing:[],blocked:[],appearOffline:false};
+            try{ var o=JSON.parse(localStorage.getItem(SOC_KEY)||'null');
+              if(o&&typeof o==='object'){
+                ['friends','incoming','outgoing','blocked'].forEach(function(k){
+                  if(Array.isArray(o[k]))d[k]=o[k].filter(function(n){
+                    return typeof n==='string'&&!!n; }); });
+                d.appearOffline=!!o.appearOffline; } }catch(e){}
+            return d; };
+          var socSave=function(d){ try{
+            localStorage.setItem(SOC_KEY,JSON.stringify(d)); }catch(e){} };
+          var socKey=function(n){ return String(n||'').trim().toLowerCase(); };
+          var socHas=function(list,n){ var k=socKey(n);
+            return list.some(function(x){ return socKey(x)===k; }); };
+          var socAdd=function(list,n){ if(n&&!socHas(list,n))list.push(n); };
+          var socDel=function(list,n){ var k=socKey(n);
+            for(var i=list.length-1;i>=0;i--)
+              if(socKey(list[i])===k)list.splice(i,1); };
+          var socSend=function(payload){ try{
+            if(window.__lsSocialSend)window.__lsSocialSend(payload); }catch(e){} };
+          var socRemotes=function(){ try{
+            return (window.__lsSocialRemotes&&window.__lsSocialRemotes())||[];
+          }catch(e){ return []; } };
+          var socRemoteOf=function(name){ var k=socKey(name),best=null;
+            socRemotes().forEach(function(r){
+              if(r&&socKey(r.name)===k&&(!best||(r.at||0)>(best.at||0)))best=r; });
+            return best; };
+          var socHidden=function(name){ var h=window.__lsHiddenNames||{};
+            if(h[name])return true; var k=socKey(name);
+            for(var n in h)if(socKey(n)===k)return true; return false; };
+          var socMethod=String((init&&init.method)||
+            (input&&input.method)||'GET').toUpperCase();
+          var socBody={};
+          try{ socBody=JSON.parse((init&&init.body)||'{}')||{}; }catch(e){}
+          var socName=typeof socBody.name==='string'?socBody.name.trim():'';
+          var socMe=lsMyName()||window.__lsMyName||null;
+          var socOwn=!!(socName&&socMe&&socKey(socName)===socKey(socMe));
+          var socRoute=sm[1]+(sm[2]||'');
+          if(socRoute==='friends'&&socMethod==='GET'){
+            var fd=socLoad(),myZone=window.__lsCurZone||null,nowMs=Date.now();
+            return socResp({
+              friends:fd.friends.map(function(n){ var r=socRemoteOf(n);
+                return {name:n,
+                  here:!!(r&&myZone&&r.zone===myZone),
+                  online:!!(r&&(nowMs-(r.at||0))<90000)&&!socHidden(n),
+                  zone:r?(r.zone||null):null}; }),
+              incoming:fd.incoming.map(function(n){ return {name:n}; }),
+              outgoing:fd.outgoing.map(function(n){ return {name:n}; })}); }
+          if(socRoute==='friends/request'&&socMethod==='POST'){
+            if(!socName)return socResp({error:{code:'no_name'}},400);
+            if(socOwn)return socResp({error:{code:'own_name'}},400);
+            var rd=socLoad();
+            if(socHas(rd.friends,socName))return socResp({state:'friends'});
+            if(socHas(rd.incoming,socName)){
+              socDel(rd.incoming,socName); socAdd(rd.friends,socName);
+              socSave(rd);
+              socSend({type:'friend',action:'accept',toName:socName});
+              return socResp({state:'friends'}); }
+            socAdd(rd.outgoing,socName); socSave(rd);
+            socSend({type:'friend',action:'request',toName:socName});
+            return socResp({state:'requested'}); }
+          if(socRoute==='friends/accept'&&socMethod==='POST'){
+            if(!socName)return socResp({error:{code:'no_name'}},400);
+            var ad=socLoad();
+            if(socHas(ad.friends,socName))return socResp({state:'friends'});
+            if(!socHas(ad.incoming,socName))
+              return socResp({error:{code:'no_such_request'}},400);
+            socDel(ad.incoming,socName); socAdd(ad.friends,socName);
+            socSave(ad);
+            socSend({type:'friend',action:'accept',toName:socName});
+            return socResp({state:'friends'}); }
+          if(socRoute==='friends/remove'&&socMethod==='POST'){
+            if(!socName)return socResp({error:{code:'no_name'}},400);
+            var xd=socLoad();
+            socDel(xd.friends,socName); socDel(xd.incoming,socName);
+            socDel(xd.outgoing,socName); socSave(xd);
+            socSend({type:'friend',action:'remove',toName:socName});
+            return socResp({state:'none'}); }
+          if(socRoute==='blocks'&&socMethod==='GET'){
+            return socResp({blocked:socLoad().blocked.map(function(n){
+              return {name:n}; })}); }
+          if(socRoute==='blocks'&&socMethod==='POST'){
+            if(!socName)return socResp({error:{code:'no_name'}},400);
+            if(socOwn)return socResp({error:{code:'own_name'}},400);
+            var bd=socLoad();
+            socAdd(bd.blocked,socName);
+            socDel(bd.friends,socName); socDel(bd.incoming,socName);
+            socDel(bd.outgoing,socName); socSave(bd);
+            return socResp({state:'blocked'}); }
+          if(socRoute==='blocks/remove'&&socMethod==='POST'){
+            if(!socName)return socResp({error:{code:'no_name'}},400);
+            var brd=socLoad();
+            socDel(brd.blocked,socName); socSave(brd);
+            return socResp({state:'none'}); }
+          if(socRoute==='reports'&&socMethod==='POST'){
+            if(socOwn)return socResp({error:{code:'own_name'}},400);
+            var repId='r'+Date.now().toString(36)+
+              Math.random().toString(36).slice(2,10);
+            return new Promise(function(resolve){ var done=false;
+              var finish=function(ok){ if(done)return; done=true;
+                removeEventListener('message',onRep);
+                resolve(ok
+                  ? new Response(JSON.stringify({}),{status:201,
+                      headers:{'Content-Type':'application/json'}})
+                  : new Response(JSON.stringify({error:{code:'failed'}}),
+                      {status:500,headers:{'Content-Type':'application/json'}})); };
+              var onRep=function(e){ var m=e.data;
+                if(m&&m.ls===1&&m.k==='reportDone'&&m.id===repId)
+                  finish(!!m.ok); };
+              addEventListener('message',onRep);
+              setTimeout(function(){ finish(false); },6000);
+              try{ parent.postMessage({ls:1,k:'report',id:repId,
+                name:socName||null,
+                line:(socBody.line!=null?socBody.line:null),
+                reason:socBody.reason||null,fromName:socMe},'*'); }
+              catch(e){ finish(false); } }); }
+          if(socRoute==='online'&&socMethod==='GET'){
+            var od=socLoad(),players=[],myZone2=window.__lsCurZone||null,myLv=1;
+            try{ var cc=JSON.parse(localStorage.getItem(
+                'the-lost-storm.characters.v1')||'null');
+              var sl=((cc&&cc.slots)||[]).filter(function(x){
+                return x&&x.name; });
+              var ac=sl.filter(function(x){
+                return x.key===(cc&&cc.active); })[0]||sl[0];
+              if(ac&&ac.level)myLv=ac.level; }catch(e){}
+            if(socMe)players.push({name:socMe,level:myLv,zone:myZone2,
+              friend:false,you:true});
+            socRemotes().forEach(function(r){ if(!r||!r.name)return;
+              if(socHidden(r.name))return;
+              players.push({name:r.name,level:r.level||1,
+                zone:r.zone||null,friend:socHas(od.friends,r.name),
+                you:false}); });
+            return socResp({players:players,more:0,visitors:0}); }
+          if(socRoute==='privacy'&&socMethod==='GET'){
+            return socResp({appearOffline:socLoad().appearOffline}); }
+          if(socRoute==='privacy'&&socMethod==='PUT'){
+            var pd=socLoad(),pv=!!socBody.appearOffline;
+            pd.appearOffline=pv; socSave(pd);
+            socSend({type:'privacy',hidden:pv});
+            return socResp({appearOffline:pv}); }
+          return socResp({error:{code:'not_found'}},404);
+        }
         var lm=url.match(/\/v1\/leaderboard(?:\?by=([a-z]+))?/);
         if(lm){
           var by=lm[1]||'level', lid=Math.random().toString(36).slice(2);
@@ -613,6 +764,26 @@
       // 以前的「同區最近 20 人」篩選已移除，不要加回。
       function post(m){ try{ parent.postMessage(Object.assign({ls:1},m),'*'); }catch(e){} }
       window.__lsApp={};
+      // 原作玩家選單傳輸（2026-12-25 功能開）：bundle 假 Live 中繼經這裡
+      // 與父層廣播互通（資料/私聊/交易/邀請入隊/傳送/好友/靜音/遮蔽/舉報
+      // 全走原作 UI）；好友/遮蔽/隱私的 REST 假後端在上方 fetch 攔截。
+      window.__lsHiddenNames=window.__lsHiddenNames||{};
+      window.__lsSocialSend=function(payload){ post({k:'social',payload:payload}); };
+      window.__lsSocialSelf=function(){
+        var nm=window.__lsMyName||null;
+        if(!nm){ try{
+          var c=JSON.parse(localStorage.getItem('the-lost-storm.characters.v1')||'null');
+          var slots=((c&&c.slots)||[]).filter(function(x){return x&&x.name;});
+          var act=slots.filter(function(x){return x.key===(c&&c.active);})[0]||slots[0];
+          nm=act?act.name:(String(localStorage.getItem('lost-storm.hero-name')||'').trim()||null);
+        }catch(e){} }
+        return {sid:window.__lsSid||null,name:nm||null}; };
+      window.__lsSocialRemotes=function(){ var out=[];
+        for(var id in remote){ var r=remote[id]; if(!r)continue;
+          out.push({sid:id,name:r.name||null,zone:r.zone||null,
+            x:(typeof r.x==='number'?r.x:null),z:(typeof r.z==='number'?r.z:null),
+            level:(r.level!=null?r.level:null),at:r.at||0}); }
+        return out; };
       function actOf(r){ return r.act?{id:r.act,at:r.actAt||0}:undefined; }
       // 表情動作本地播放（2026-12-17 修）：原作點表情只把 act 送官方伺服器，
       // 靠伺服器把自己當 resident 回播才看得到動畫；本站沒有官方伺服器，
@@ -904,7 +1075,7 @@
         if(!_posture){ seatAnchor=null; if(!v.act)seatSuppressedKey=''; }
         var _effAct=(_posture&&seatSuppressedKey===_akey)?null:v.act;
         applyLocalEmote(_dead?null:(_effAct?{id:_effAct,at:v.actAt||0}:null));
-        if(v.zone!==curZone){ curZone=v.zone;
+        if(v.zone!==curZone){ curZone=v.zone; window.__lsCurZone=curZone;
           // 切區時 residents 會被 clear，稍等再把所有玩家重新 joined 回來
           setTimeout(function(){ for(var id in remote)applyRemote(id); },400);
         }
@@ -963,7 +1134,7 @@
       // 其他人的副本先收起，避免兩個人同時撿到同一件。hello 時重送還在地上的，
       // 晚進來的人也看得到；90 秒沒再收到重送就當丟的人離開、副本收掉。
       var dropSeq=0,dropTab='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-      var ownDrops={},remoteDrops={},dropTomb={},nextRemoteGround=-900000;
+      var ownDrops={},remoteDrops={},dropTomb={},nextRemoteGround=1500000000;
       function dropItemCopy(it){ try{ var s=JSON.stringify(it);
         if(!s||s.length>6000)return null; var o=JSON.parse(s);
         if(!o||typeof o.base!=='string'||!o.base||o.base.length>80)return null;
@@ -1056,7 +1227,7 @@
               continue; }
             dropTomb[rid2]=now; delete remoteDrops[rid2];
             post({k:'dropPicked',id:rid2}); continue; }
-          var gid=nextRemoteGround--,it=dropItemCopy(r.data.item);
+          var gid=nextRemoteGround++,it=dropItemCopy(r.data.item);
           if(!it){ delete remoteDrops[rid2]; continue; }
           it.uid=gid; it.ledger=null; delete it.pendingTicket;
           var age=Math.min(2,Math.max(0,(now-(+r.data.at||now))/1000));
@@ -1094,6 +1265,8 @@
       addEventListener('message',function(e){
         var m=e.data; if(!m||m.ls!==1)return;
         if(!m.from){ // 父層指令（無 from）；其他無 from 訊息（auth/天梯等）不處理
+          if(m.k==='socialSelf'){ window.__lsSid=m.sid||null;
+            if(m.name)window.__lsMyName=m.name; return; }
           if(m.k==='toast')lsToast(m.text);
           if(m.k==='grantReward')lsGrantReward(m.kind,m.payload);
           if(m.k==='grantGold')lsGrantReward('gold',{amount:m.amount});
@@ -1109,6 +1282,13 @@
           return;
         }
         var rid=m.sid||m.from; // 同帳號兩台裝置 sid 不同，各自顯示
+        if(m.k==='social'){ var _pl=m.payload;
+          if(_pl&&_pl.type==='privacy'&&m.name){
+            window.__lsHiddenNames=window.__lsHiddenNames||{};
+            if(_pl.hidden)window.__lsHiddenNames[m.name]=1;
+            else delete window.__lsHiddenNames[m.name]; }
+          if(window.__lsSocialRecv)window.__lsSocialRecv(m);
+          return; }
         if(m.k==='pose'){
           var prev=remote[rid];
           delete m.skin; delete m.wing; delete m.title; delete m.mount; // 自加外觀/稱號已移除，舊版封包忽略
