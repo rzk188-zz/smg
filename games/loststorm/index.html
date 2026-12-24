@@ -820,10 +820,10 @@
       // 背包擴充用回來（2026-12-24 使用者說這個需要）：金幣買格子，
       // 原作背包固定 24 格，擴充直接把 player.inventory 拉長（+6 一列），
       // 存檔本來就存整個陣列；超過目前容量的格子先隱藏，買了才顯示。
-      // 價格越買越貴：200 起每次翻倍，最多擴 8 次到 72 格。
+      // 價格越買越貴：50 起每次翻倍（2026-12-24 使用者說便宜點，改為原價四分之一），最多擴 8 次到 72 格。
       // 其他自加功能（好友/外觀/翅膀/稱號）維持刪除，只加回這一項。
       var BAG_BASE=24,BAG_STEP=6,BAG_MAX=72,
-          BAG_PRICES=[200,400,800,1600,3200,6400,12800,25600];
+          BAG_PRICES=[50,100,200,400,800,1600,3200,6400];
       function bagSize(pl){ var n=pl&&Array.isArray(pl.inventory)?pl.inventory.length:BAG_BASE;
         return Math.max(BAG_BASE,Math.min(BAG_MAX,Math.ceil(n/BAG_STEP)*BAG_STEP)); }
       function bagPrice(size){ var i=Math.round((size-BAG_BASE)/BAG_STEP);
