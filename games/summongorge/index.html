@@ -348,7 +348,6 @@ func _player():
 func _process(delta: float) -> void:
 	if _win == null:
 		return
-	_points()
 	_auth(delta)
 	_smooth(delta)
 	_t += delta
@@ -367,9 +366,10 @@ func _process(delta: float) -> void:
 	_win.eval("window.__sgMe=" + JSON.stringify(me) + ";")
 	_sync(p)
 func _auth(delta: float) -> void:
-	# 後台給點靠殼層查帳本，殼層要先認到登入身分。舊版靠殼層掃
-	# IndexedDB 存檔猜 token 路徑，掃不到就永遠認不到、點數進不來。
-	# 改由遊戲自己讀 online.cfg 把 access_token 交給殼層（不新增介面）。
+	# 存檔橋接靠殼層認登入身分。舊版靠殼層掃 IndexedDB 存檔猜 token
+	# 路徑，掃不到就永遠認不到。改由遊戲自己讀 online.cfg 把
+	# access_token 交給殼層（不新增介面）。點數改回玩家自己點，
+	# 同步腳本不再覆寫 GameState.points。
 	_auth_t += delta
 	if _auth_t < 2.0:
 		return
@@ -383,24 +383,6 @@ func _auth(delta: float) -> void:
 			if v.begins_with("eyJ") and v.count(".") == 2:
 				_win.eval("window.__sgAuth=" + JSON.stringify(v) + ";")
 				return
-func _points() -> void:
-	# 帳本絕對權威：殼層給絕對值就直接設成該數字（帳本 1000 遊戲就 1000），
-	# 不管遊戲內原本被灌到多少都拉回來；增減量是後台給點的即時路徑，保留。
-	var s = _win.eval("window.__sgPointsSet")
-	if s != null:
-		_win.eval("window.__sgPointsSet=null;window.__sgPointsDelta=0;")
-		if int(GameState.points) != int(s):
-			GameState.points = maxi(0, int(s))
-			if GameState.has_signal("changed"):
-				GameState.changed.emit()
-		return
-	var d = _win.eval("window.__sgPointsDelta||0")
-	if d == null or int(d) == 0:
-		return
-	_win.eval("window.__sgPointsDelta=0;")
-	GameState.points = maxi(0, int(GameState.points) + int(d))
-	if GameState.has_signal("changed"):
-		GameState.changed.emit()
 func _smooth(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	for node in _others.values():
