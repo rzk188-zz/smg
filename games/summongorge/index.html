@@ -138,7 +138,9 @@ canvas{display:block;outline:none;touch-action:none}
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 25000);
       try {
-        return await real('https://' + TO + '/auth/v1/token?grant_type=refresh_token', {
+        // 殼層是唯一 refresher：走 window.fetch 讓父頁守衛攔截回已驗證 token，
+        // 不能用 real 直打，否則跟殼層 preflight 雙重輪替同一支 refresh 會被撤銷。
+        return await window.fetch('https://' + TO + '/auth/v1/token?grant_type=refresh_token', {
           method: 'POST', signal: ctl.signal,
           headers: { apikey: TO_KEY, 'Content-Type': 'application/json' },
           body: JSON.stringify({ refresh_token: rt })
@@ -166,7 +168,7 @@ canvas{display:block;outline:none;touch-action:none}
       }
       if (!getH(opts.headers, 'apikey')) setH(opts, 'apikey', TO_KEY);
       const tok = cur && String(cur).replace(/^Bearer\s+/i, '');
-      if (tok && tok.startsWith('eyJ') && jwtExp(tok) * 1000 < Date.now() + 60000) {
+      if ((!tok || !tok.startsWith('eyJ') || jwtExp(tok) * 1000 < Date.now() + 60000) && window.__sgRefresh) {
         const nt = await refreshSession();
         if (nt) setH(opts, 'Authorization', 'Bearer ' + nt);
       }
@@ -189,6 +191,15 @@ canvas{display:block;outline:none;touch-action:none}
       try {
         const r = await real(u, Object.assign({}, opts, { signal: ctl.signal }));
         clearTimeout(timer);
+        if (r.status === 200 && i < tries - 1 && window.__sgRefresh && /\/rpc\/(social_|chat_|market_)/.test(u)) {
+          try {
+            const d = await r.clone().json();
+            if (d && d.ok === false && (d.error === 'login' || d.reason === 'login')) {
+              const nt = await refreshSession();
+              if (nt) { setH(opts, 'Authorization', 'Bearer ' + nt); continue; }
+            }
+          } catch (e) {}
+        }
         if (r.status === 401 && i < tries - 1 && window.__sgRefresh) {
           const nt = await refreshSession();
           if (nt) { setH(opts, 'Authorization', 'Bearer ' + nt); continue; }
@@ -457,8 +468,8 @@ window.askText = (title, value, kind, most, yes, no, back) => {
   line.focus(); line.setSelectionRange && kind !== 'email' && line.setSelectionRange(line.value.length, line.value.length);
 };
 </script>
-<script src="online.js?v=1725"></script>
-<script src="game.js?v=1725"></script>
+<script src="online.js?v=1744"></script>
+<script src="game.js?v=1744"></script>
 <script>window.__sgSyncCode = `extends Node2D
 static var _live = null
 var _t := 0.0
