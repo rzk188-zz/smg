@@ -63,15 +63,31 @@ canvas{display:block;outline:none;touch-action:none}
   // 不然面板直接跳「連不上網路，等一下再試」、加不了好友（2026-12-26 實機回報，
   // 當下後端探測也逾時 18–30 秒、之後恢復約 1 秒）。只重試網路錯誤與 429/502/503/504。
   const retryable = u => /\/rest\/v1\/rpc\/(social_|chat_|market_)/.test(u);
+  // 2026-12-26 23:16 又跳「連不上，等一下再試」好友也加不了：實測後端整段
+  // 逾時 30 秒以上才恢復，舊重試沒有單次逾時上限、請求掛住等到遊戲自己
+  // 放棄就跳連不上。改單次逾時就 abort 重打，好友/聊天最多 4 次。
   const withRetry = async (u, opts) => {
+    const market = /\/rpc\/market_/.test(u);
+    const tries = market ? 3 : 4, limit = market ? 10000 : 6000;
     let lastErr;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < tries; i++) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), limit);
+      if (opts.signal) {
+        if (opts.signal.aborted) ctl.abort();
+        else opts.signal.addEventListener('abort', () => ctl.abort(), { once: true });
+      }
       try {
-        const r = await real(u, opts);
-        if (![429, 502, 503, 504].includes(r.status) || i === 2) return r;
+        const r = await real(u, Object.assign({}, opts, { signal: ctl.signal }));
+        clearTimeout(timer);
+        if (![429, 502, 503, 504].includes(r.status) || i === tries - 1) return r;
         lastErr = new Error('http ' + r.status);
-      } catch (e) { lastErr = e; if (i === 2) throw e; }
-      await new Promise(s => setTimeout(s, 700 * (i + 1)));
+      } catch (e) {
+        clearTimeout(timer);
+        if (opts.signal && opts.signal.aborted) throw e;
+        lastErr = e; if (i === tries - 1) throw e;
+      }
+      await new Promise(s => setTimeout(s, 500 * (i + 1)));
     }
     throw lastErr;
   };
