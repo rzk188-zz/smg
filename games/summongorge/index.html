@@ -305,6 +305,7 @@ var _others := {}
 var _me = null
 var _look := {}
 var _look_t := 9.0
+var _auth_t := 9.0
 var _W = null
 var region := ""
 var more := 0
@@ -348,6 +349,7 @@ func _process(delta: float) -> void:
 	if _win == null:
 		return
 	_points()
+	_auth(delta)
 	_smooth(delta)
 	_t += delta
 	if _t < 0.12:
@@ -364,6 +366,23 @@ func _process(delta: float) -> void:
 	var me := {"name": str(GameState.player_name), "map": str(GameState.map_id), "job": str(GameState.player_class), "level": int(GameState.level), "x": p.global_position.x, "y": p.global_position.y, "f": -1 if f != null and float(f) < 0.0 else 1, "points": int(GameState.points), "look": _look}
 	_win.eval("window.__sgMe=" + JSON.stringify(me) + ";")
 	_sync(p)
+func _auth(delta: float) -> void:
+	# 後台給點靠殼層查帳本，殼層要先認到登入身分。舊版靠殼層掃
+	# IndexedDB 存檔猜 token 路徑，掃不到就永遠認不到、點數進不來。
+	# 改由遊戲自己讀 online.cfg 把 access_token 交給殼層（不新增介面）。
+	_auth_t += delta
+	if _auth_t < 2.0:
+		return
+	_auth_t = 0.0
+	var cf := ConfigFile.new()
+	if cf.load("user://online.cfg") != OK:
+		return
+	for sec in cf.get_sections():
+		for k in cf.get_section_keys(sec):
+			var v := str(cf.get_value(sec, k, ""))
+			if v.begins_with("eyJ") and v.count(".") == 2:
+				_win.eval("window.__sgAuth=" + JSON.stringify(v) + ";")
+				return
 func _points() -> void:
 	var d = _win.eval("window.__sgPointsDelta||0")
 	if d == null or int(d) == 0:
