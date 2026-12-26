@@ -50,9 +50,9 @@ canvas{display:block;outline:none;touch-action:none}
 <div id="turn">把手機轉成橫的，畫面會更大</div>
 </div>
 </div>
-<script>window.GAME_PUBLIC = true; try { navigator.storage.persist(); } catch (e) {}
+<script>window.GAME_PUBLIC = false; // 私人版：關公開測試（儲值測試給點拿掉，點數改後台給） try { navigator.storage.persist(); } catch (e) {}
 // 貓窩版帳號跟原作者分開：擋掉所有連往原作者後端的請求，遊戲只用本機存檔，
-// 存檔由貓窩殼層橋接存進貓窩綁定帳號（Google／信箱）。
+// 存檔由殼層橋接存進召喚峽谷獨立帳號（Google／信箱）。
 (() => { const real = window.fetch.bind(window);
   window.fetch = (url, options) => {
     if (String(url && url.url || url).includes('kuhhfnxhquyfflvewprn')) return Promise.reject(new TypeError('offline'));
