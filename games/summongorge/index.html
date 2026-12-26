@@ -51,13 +51,50 @@ canvas{display:block;outline:none;touch-action:none}
 </div>
 </div>
 <script>window.GAME_PUBLIC = true; // 原作者方式：遊戲內原面板信箱＋密碼註冊／登入（2026-12-26 使用者定案） try { navigator.storage.persist(); } catch (e) {}
-// 貓窩版帳號跟原作者分開：擋掉所有連往原作者後端的請求，
-// 原面板註冊登入連的是我們自己的後端（online.js），存檔由殼層橋接存進同一帳號。
-(() => { const real = window.fetch.bind(window);
-  window.fetch = (url, options) => {
-    if (String(url && url.url || url).includes('kuhhfnxhquyfflvewprn')) return Promise.reject(new TypeError('offline'));
-    return real(url, options);
+// 貓窩版帳號跟原作者分開：遊戲包內若有寫死原作者後端的雲端呼叫，
+// 一律轉址到我們自己的後端（online.js 同一個）並換上我們的 publishable key，
+// 不再直接擋掉（擋掉會讓遊戲顯示離線中、連不上雲端，2026-12-26 實機回報）。
+(() => {
+  const FROM = 'kuhhfnxhquyfflvewprn.supabase.co', TO = 'lyltlgausydhrrotuuph.supabase.co';
+  const FROM_KEY = 'sb_publishable_4LiEYobTMdHok-YeRrHxCg_-SRnIsb9';
+  const TO_KEY = 'sb_publishable_bb0QLVG0WZrhqraxFpewWA_n_cyIm9z';
+  const fixUrl = u => String(u).split(FROM).join(TO);
+  const fixVal = v => typeof v === 'string' ? v.split(FROM_KEY).join(TO_KEY) : v;
+  const fixHeaders = h => {
+    if (!h) return h;
+    try {
+      if (typeof Headers !== 'undefined' && h instanceof Headers) {
+        const n = new Headers();
+        h.forEach((v, k) => n.set(k, fixVal(v)));
+        return n;
+      }
+      if (Array.isArray(h)) return h.map(p => [p[0], fixVal(p[1])]);
+      const n = {}; for (const k in h) n[k] = fixVal(h[k]); return n;
+    } catch (e) { return h; }
   };
+  const real = window.fetch.bind(window);
+  window.fetch = (url, options) => {
+    const raw = String(url && url.url || url);
+    if (!raw.includes(FROM)) return real(url, options);
+    const opts = Object.assign({}, options || {});
+    if (!opts.method && url && url.method) opts.method = url.method;
+    opts.headers = fixHeaders(opts.headers || (url && url.headers));
+    if (opts.body === undefined && url && url.body) opts.body = url.body;
+    return real(fixUrl(raw), opts);
+  };
+  const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.setRequestHeader;
+  XMLHttpRequest.prototype.open = function (m, u) {
+    arguments[1] = fixUrl(u);
+    return XO.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
+    return XS.call(this, k, fixVal(v));
+  };
+  const WS = window.WebSocket;
+  window.WebSocket = function (u, p) { return p === undefined ? new WS(fixUrl(u)) : new WS(fixUrl(u), p); };
+  window.WebSocket.prototype = WS.prototype;
+  window.WebSocket.CONNECTING = WS.CONNECTING; window.WebSocket.OPEN = WS.OPEN;
+  window.WebSocket.CLOSING = WS.CLOSING; window.WebSocket.CLOSED = WS.CLOSED;
 })();</script>
 <script>
 /* 切到別的分頁、別的視窗時遊戲繼續跑（使用者 2026-12-26）：瀏覽器在背景會停掉 requestAnimationFrame，改由 Worker 計時來推 */
@@ -131,7 +168,7 @@ setRate(0);
 // iPhone 畫面是 3 倍密度，打王時記憶體不夠會整個閃退；最多用 2 倍（看起來一樣清楚）
 if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) { const real = window.devicePixelRatio || 1; try { Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, 2), configurable: true }); } catch (e) {} }
 </script>
-<script src="online.js?v=1711"></script>
+<script src="online.js?v=1714"></script>
 <script src="game.js"></script>
 <script>
 // 遊戲檔超過單一檔案上限，所以切成幾塊；載入時再接回一個
