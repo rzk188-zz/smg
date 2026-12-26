@@ -9,7 +9,7 @@
 <title>召喚峽谷 Summon Gorge</title>
 <meta name="claude:search" content="A playable browser test build of a 2D side-scrolling summoner RPG prototype, in Traditional Chinese. The player gains levels and spends stat and skill points. The player picks a class (warrior, archer, thief or mage) and one of seven element souls (water, fire, ice, thunder, poison, psychic, fighting), then walks and jumps across mossy platforms in a glowing teal crystal cave with the keyboard, while the chosen glowing elemental soul follows and helps by automatically shooting at round sprout monsters. Pixel-art chibi characters over a soft painted background with vines, flowers and waterfalls. Also called a Godot web demo or platformer prototype.">
 <style>
-@font-face{font-family:Cubic;src:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/cover.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cubic;src:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@a50f22f31a41dfc0f203ea8bb4cf725a786fd150/cover.woff2) format("woff2");font-display:swap}
 html{--vw:1vw;--vh:1vh}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0f24;color:#fff;font:17px/1.6 Cubic,"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif}
 canvas{display:block;outline:none;touch-action:none}
@@ -28,7 +28,7 @@ canvas{display:block;outline:none;touch-action:none}
 #track{position:relative;height:clamp(14px,calc(var(--vh)*3.4),22px);padding:3px;background:#2a1a12;border:3px solid #e2b25c;border-radius:14px;box-shadow:0 3px 0 #1409,inset 0 2px 5px #0009}
 #fill{height:100%;width:0;min-width:16px;border-radius:9px;background:linear-gradient(#ffe39a,#ffb63c 45%,#f0932a);box-shadow:inset 0 0 0 1px #fff0b4;transition:width .25s}
 #fox{position:absolute;bottom:100%;left:0;height:0;width:0;margin-bottom:2px;--s:.52}
-.mon{position:absolute;bottom:0;width:calc(256px*var(--s));height:calc(212px*var(--s));background:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/run_mon.webp) 0 0/calc(768px*var(--s)) calc(636px*var(--s)) no-repeat;transform-origin:50% 96%;will-change:transform}
+.mon{position:absolute;bottom:0;width:calc(256px*var(--s));height:calc(212px*var(--s));background:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@a50f22f31a41dfc0f203ea8bb4cf725a786fd150/run_mon.webp) 0 0/calc(768px*var(--s)) calc(636px*var(--s)) no-repeat;transform-origin:50% 96%;will-change:transform}
 .shade{position:absolute;bottom:calc(-3px*var(--s));width:calc(150px*var(--s));height:calc(20px*var(--s));border-radius:50%;background:radial-gradient(#1a0d05a6,#1a0d0500 70%)}
 .low #fox{--s:.40}
 .bad #fox{display:none}.bad #note{color:#ffb0a0}
@@ -123,10 +123,10 @@ __room(); addEventListener('resize', __room); document.addEventListener('DOMCont
 <canvas id="canvas" tabindex="0">你的瀏覽器不支援這個遊戲。</canvas>
 <div id="cover">
 <script>__room()</script>
-<div class="art on" style="background-image:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/cover_day.webp)"></div>
+<div class="art on" style="background-image:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@a50f22f31a41dfc0f203ea8bb4cf725a786fd150/cover_day.webp)"></div>
 <div id="shade"></div>
 <canvas id="sparks"></canvas>
-<img id="logo" src="https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/logo2_a.webp" alt="召喚峽谷">
+<img id="logo" src="https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@a50f22f31a41dfc0f203ea8bb4cf725a786fd150/logo2_a.webp" alt="召喚峽谷">
 <div id="foot">
 <div id="track"><div id="fill"></div><div id="fox"></div></div>
 <div id="start"><span id="note" role="status">正在打開峽谷的大門…</span><span id="rate">0%</span></div>
@@ -222,7 +222,7 @@ __room(); addEventListener('resize', __room); document.addEventListener('DOMCont
 const EN = !/^zh/i.test(navigator.language || 'zh');
 const TIPS = EN ? ["Your soul hunts on its own, so you can focus on dodging.", "Water beats Fire, Fire beats Ice, Ice beats Poison, Poison beats Fighting, Fighting beats Psychic, Psychic beats Thunder, Thunder beats Water.", "Your first Rebirth comes at Lv. 110.", "Drag a scroll onto gear to power it up.", "Shiny pets boost your EXP and damage.", "Manual hunting gives 1.5x the EXP of auto.", "Turn on your buffs before fighting a king.", "The Forgotten Clocktower raid opens at Lv. 30."] : ["靈魂會自己找怪物打，你可以專心閃招。", "屬性相剋：水剋火、火剋冰、冰剋毒、毒剋格鬥、格鬥剋念力、念力剋雷、雷剋水。", "110 等可以第一次轉生，學會最華麗的專屬技能。", "把卷軸拖到裝備上，就能提升能力。", "閃星寵物帶在身邊，經驗和傷害都會變多。", "手動練功的經驗是自動的 1.5 倍。", "打王之前，記得先開狀態技。", "30 等可以挑戰組隊副本「遺忘鐘塔」。", "打開目錄，可以找到所有功能。"];
 const $ = id => document.getElementById(id);
-if (EN) { document.documentElement.lang = 'en'; $('logo').src = 'https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/logo2_a_en.webp'; $('logo').alt = 'Summon Gorge'; $('turn').textContent = 'Hold your phone sideways - rotation lock is fine'; $('note').textContent = 'Opening the gates of the gorge...'; }
+if (EN) { document.documentElement.lang = 'en'; $('logo').src = 'https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@a50f22f31a41dfc0f203ea8bb4cf725a786fd150/logo2_a_en.webp'; $('logo').alt = 'Summon Gorge'; $('turn').textContent = 'Hold your phone sideways - rotation lock is fine'; $('note').textContent = 'Opening the gates of the gorge...'; }
 let tipAt = Math.floor(Math.random() * TIPS.length);
 const showTip = () => { $('tip').style.opacity = 0; setTimeout(() => { $('tip').innerHTML = EN ? '<b>TIP</b>' : '<b>小提示</b>'; $('tip').append(TIPS[tipAt++ % TIPS.length]); $('tip').style.opacity = 1; }, 350); };
 showTip();
@@ -306,6 +306,8 @@ var _me = null
 var _look := {}
 var _look_t := 9.0
 var _auth_t := 9.0
+var _top_t := 9.0
+var _top_done := {}
 var _W = null
 var region := ""
 var more := 0
@@ -346,10 +348,10 @@ func _player():
 	_me = scene.find_child("Player", true, false)
 	return _me
 func _process(delta: float) -> void:
+	_topup(delta)
 	if _win == null:
 		return
 	_auth(delta)
-	_smooth(delta)
 	_t += delta
 	if _t < 0.12:
 		return
@@ -364,7 +366,60 @@ func _process(delta: float) -> void:
 	var f = p.get("facing")
 	var me := {"name": str(GameState.player_name), "map": str(GameState.map_id), "job": str(GameState.player_class), "level": int(GameState.level), "x": p.global_position.x, "y": p.global_position.y, "f": -1 if f != null and float(f) < 0.0 else 1, "points": int(GameState.points), "look": _look}
 	_win.eval("window.__sgMe=" + JSON.stringify(me) + ";")
-	_sync(p)
+func _topup(delta: float) -> void:
+	# 儲值改回玩家自己點（2026-12-26 使用者定案）：原作公開版把儲值
+	# 按鈕灰掉、按了只跳「儲值還沒開放」。這裡把原有按鈕啟用，
+	# 點了直接加點（台幣 1 元 = 5 點，照原作牌面），不新增介面。
+	_top_t += delta
+	if _top_t < 0.5:
+		return
+	_top_t = 0.0
+	var root = get_tree().root
+	if root == null:
+		return
+	for b in root.find_children("*", "Button", true, false):
+		var btn := b as Button
+		if btn == null:
+			continue
+		var t := btn.text.strip_edges()
+		if not t.begins_with("NT$"):
+			continue
+		if btn.disabled:
+			btn.disabled = false
+		var id := btn.get_instance_id()
+		if _top_done.has(id):
+			continue
+		_top_done[id] = true
+		var amt := int(t.replace("NT$", "").replace(",", "").strip_edges()) * 5
+		if amt <= 0:
+			continue
+		for c in btn.pressed.get_connections():
+			btn.pressed.disconnect(c.callable)
+		btn.pressed.connect(_topup_pressed.bind(amt))
+	for l in root.find_children("*", "Label", true, false):
+		var lab := l as Label
+		if lab != null and lab.text.contains("儲值還沒開放"):
+			lab.text = "測試版：按了直接給點數，不會真的收錢。"
+func _fmt(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+func _topup_pressed(amt: int) -> void:
+	GameState.points = int(GameState.points) + amt
+	var root = get_tree().root
+	if root == null:
+		return
+	for l in root.find_children("*", "Label", true, false):
+		var lab := l as Label
+		if lab == null:
+			continue
+		if lab.text.begins_with("目前有") and lab.text.contains("點"):
+			lab.text = "目前有 " + _fmt(int(GameState.points)) + " 點"
+		elif lab.text.begins_with("點數 "):
+			lab.text = "點數 " + _fmt(int(GameState.points))
 func _auth(delta: float) -> void:
 	# 存檔橋接靠殼層認登入身分。舊版靠殼層掃 IndexedDB 存檔猜 token
 	# 路徑，掃不到就永遠認不到。改由遊戲自己讀 online.cfg 把
@@ -529,7 +584,7 @@ func _dress(root: Node2D, look, p) -> void:
   const PARTS = {"game.pck": 18, "game.wasm": 4}, real = window.fetch.bind(window);
   // 封測送點說明移除（2026-12-26 使用者同意處理遊戲包）：title 腳本裡那行字
   // 直接在包內改成空白（同長度重壓），載入 pck 時把該段換掉，不加遮罩或介面。
-  const TITLE_AT = 158060352, TITLE_LEN = 5682;
+  const TITLE_AT = 157738592, TITLE_LEN = 5682;
   const TITLE_PATCH = Uint8Array.from(atob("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"), c => c.charCodeAt(0));
   // 偏移以 pck 目錄實測為準（file_base 112）：title.gdc 152080384/3764、
   // weather.gdc 152168688/5331（修補同長 5331，尾端用 zstd skippable frame 補齊；補零會讓 Godot 解壓失敗、game.gd 載不起來掉地圖外，2026-12-26 修復）。
@@ -538,7 +593,7 @@ func _dress(root: Node2D, look, p) -> void:
   // 這次修補真正的腳本位置：Weather 腳本（152168688）換成同步版（場景內看得到
   // 其他玩家＋後台給點即時入帳，天氣粒子暫時拿掉），不碰玩家/HUD 腳本，
   // 不新增任何介面或按鈕。封測說明修補位置也一併更正到真正的 title 腳本。
-  const WEATHER_AT = 158152272;
+  const WEATHER_AT = 157830560;
   const WEATHER_PATCH = Uint8Array.from(atob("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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), c => c.charCodeAt(0));
   const PATCHES = [{ at: TITLE_AT, bytes: TITLE_PATCH }, { at: WEATHER_AT, bytes: WEATHER_PATCH }];
   window.fetch = (url, options) => {
@@ -548,7 +603,7 @@ func _dress(root: Node2D, look, p) -> void:
     const body = new ReadableStream({
       async start(out) { let pos = 0;
         try {
-          const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/' + name));
+          const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@a50f22f31a41dfc0f203ea8bb4cf725a786fd150/' + name));
           for (const one of waiting) {
             const answer = await one;
             if (!answer.ok) throw new Error('下載失敗 ' + answer.status);
@@ -587,7 +642,7 @@ const args = await canSound() ? [] : ['--audio-driver', 'Dummy'];
 const engine = new Engine({
   executable: 'game', mainPack: 'game.pck', canvas,
   canvasResizePolicy: 2, focusCanvas: true, args,
-  fileSizes: { 'game.pck': 160506128, 'game.wasm': 32012415 },
+  fileSizes: { 'game.pck': 160184664, 'game.wasm': 32012415 },
   onProgress: (now, total) => { if (total) setRate(Math.min(99, now / total * 99)); },
 });
 await engine.startGame(); setRate(100); await new Promise(r => setTimeout(r, 350)); cover.classList.add('out'); canvas.focus(); setTimeout(() => { cover.hidden = true; sparking = false; clearInterval(clock); }, 700);
