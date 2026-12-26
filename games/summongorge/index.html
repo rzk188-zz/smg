@@ -2,15 +2,18 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
+<meta name="sprocade-verify" content="sprocade-P2TWT3Q7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net https://lyltlgausydhrrotuuph.supabase.co wss://lyltlgausydhrrotuuph.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="召喚峽谷 Summon Gorge — 貓窩私人試玩版，原作 Summon Gorge，作者同意鎖私人使用，credit 見 CREDITS.md">
 <title>召喚峽谷 Summon Gorge</title>
+<meta name="claude:search" content="A playable browser test build of a 2D side-scrolling summoner RPG prototype, in Traditional Chinese. The player gains levels and spends stat and skill points. The player picks a class (warrior, archer, thief or mage) and one of seven element souls (water, fire, ice, thunder, poison, psychic, fighting), then walks and jumps across mossy platforms in a glowing teal crystal cave with the keyboard, while the chosen glowing elemental soul follows and helps by automatically shooting at round sprout monsters. Pixel-art chibi characters over a soft painted background with vines, flowers and waterfalls. Also called a Godot web demo or platformer prototype.">
 <style>
-@font-face{font-family:Cubic;src:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/cover.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cubic;src:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/cover.woff2) format("woff2");font-display:swap}
+html{--vw:1vw;--vh:1vh}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0f24;color:#fff;font:17px/1.6 Cubic,"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif}
 canvas{display:block;outline:none;touch-action:none}
-#cover{position:fixed;inset:0;overflow:hidden;background:#3b78c4;transition:opacity .7s;user-select:none}
+#cover{position:fixed;left:0;top:0;width:calc(var(--vw)*100);height:calc(var(--vh)*100);transform-origin:0 0;overflow:hidden;background:#3b78c4;transition:opacity .7s;user-select:none}
 #cover[hidden]{display:none}
 #cover.out{opacity:0}
 .art{position:absolute;inset:0;background-size:cover;background-position:50% 60%;opacity:0;transition:opacity 1.4s;animation:drift 22s ease-in-out infinite alternate;will-change:transform,opacity}
@@ -18,37 +21,21 @@ canvas{display:block;outline:none;touch-action:none}
 @keyframes drift{from{transform:scale(1.02) translate(-.6%,-.4%)}to{transform:scale(1.10) translate(.8%,.6%)}}
 #shade{position:absolute;inset:0;background:linear-gradient(#0000 0,#0000 62%,#1d120ab8 90%,#1d120ae6 100%)}
 #sparks{position:absolute;inset:0;width:100%;height:100%}
-#logo{position:absolute;left:50%;top:max(4vh,12px);width:min(46vw,84vh,640px);transform:translateX(-50%);image-rendering:auto}
-#foot{position:absolute;left:50%;bottom:max(4.5vh,14px);width:min(76vw,860px);transform:translateX(-50%);text-align:center}
-#tip{min-height:1.6em;margin:7px 0 0;font-size:clamp(14px,2.7vh,20px);text-shadow:0 2px 0 #000a,0 0 6px #000;transition:opacity .35s}
+#logo{position:absolute;left:50%;top:max(calc(var(--vh)*4),12px);width:min(calc(var(--vw)*46),calc(var(--vh)*84),640px);transform:translateX(-50%);image-rendering:auto}
+#foot{position:absolute;left:50%;bottom:max(calc(var(--vh)*4.5),14px);width:min(calc(var(--vw)*76),860px);transform:translateX(-50%);text-align:center}
+#tip{min-height:1.6em;margin:7px 0 0;font-size:clamp(14px,calc(var(--vh)*2.7),20px);text-shadow:0 2px 0 #000a,0 0 6px #000;transition:opacity .35s}
 #tip b{color:#ffe37a;font-weight:400;margin-right:.6em}
-#track{position:relative;height:clamp(14px,3.4vh,22px);padding:3px;background:#2a1a12;border:3px solid #e2b25c;border-radius:14px;box-shadow:0 3px 0 #1409,inset 0 2px 5px #0009}
+#track{position:relative;height:clamp(14px,calc(var(--vh)*3.4),22px);padding:3px;background:#2a1a12;border:3px solid #e2b25c;border-radius:14px;box-shadow:0 3px 0 #1409,inset 0 2px 5px #0009}
 #fill{height:100%;width:0;min-width:16px;border-radius:9px;background:linear-gradient(#ffe39a,#ffb63c 45%,#f0932a);box-shadow:inset 0 0 0 1px #fff0b4;transition:width .25s}
-#fox{position:absolute;bottom:100%;left:0;width:516px;height:182px;margin:0 0 -1px -490px;background:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/run_party.webp) 0 0/2064px 182px no-repeat;animation:run .5s steps(4) infinite;transform-origin:95% 100%;--s:.62;scale:var(--s);filter:drop-shadow(0 3px 2px #0006)}
-@media (max-height:480px){#fox{--s:.44}}
-@keyframes run{from{background-position-x:0}to{background-position-x:-2064px}}
-#start{display:flex;justify-content:space-between;margin:7px 2px 0;font-size:clamp(14px,2.6vh,20px);color:#ffe7b8;text-shadow:0 2px 0 #000a,0 0 6px #000}
-#note{color:#fff}
+#fox{position:absolute;bottom:100%;left:0;height:0;width:0;margin-bottom:2px;--s:.52}
+.mon{position:absolute;bottom:0;width:calc(256px*var(--s));height:calc(212px*var(--s));background:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/run_mon.webp) 0 0/calc(768px*var(--s)) calc(636px*var(--s)) no-repeat;transform-origin:50% 96%;will-change:transform}
+.shade{position:absolute;bottom:calc(-3px*var(--s));width:calc(150px*var(--s));height:calc(20px*var(--s));border-radius:50%;background:radial-gradient(#1a0d05a6,#1a0d0500 70%)}
+.low #fox{--s:.40}
 .bad #fox{display:none}.bad #note{color:#ffb0a0}
-@media (orientation:portrait){#logo{width:88vw;top:9vh}#fox{--s:.4}#foot{width:88vw;bottom:9vh}.art{background-position:30% 50%}#turn{display:block!important}}
+.tall #logo{width:calc(var(--vw)*88);top:calc(var(--vh)*9)}.tall #fox{--s:.36}.tall #foot{width:calc(var(--vw)*88);bottom:calc(var(--vh)*9)}.tall .art{background-position:30% 50%}.tall #turn{display:block}
 #turn{display:none;margin:6px 0 0;color:#bfeaff;text-shadow:0 2px 0 #000a}
 @media (prefers-reduced-motion:reduce){.art,#logo{animation:none}}
 </style>
-</head>
-<body>
-<canvas id="canvas" tabindex="0">你的瀏覽器不支援這個遊戲。</canvas>
-<div id="cover">
-<div class="art on" style="background-image:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/cover_day.webp)"></div>
-<div id="shade"></div>
-<canvas id="sparks"></canvas>
-<img id="logo" src="https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/logo2_a.webp" alt="召喚峽谷">
-<div id="foot">
-<div id="track"><div id="fill"></div><div id="fox"></div></div>
-<div id="start"><span id="note" role="status">正在打開峽谷的大門…</span><span id="rate">0%</span></div>
-<div id="tip"></div>
-<div id="turn">把手機轉成橫的，畫面會更大</div>
-</div>
-</div>
 <script>window.GAME_PUBLIC = true; // 原作者方式：遊戲內原面板信箱＋密碼註冊／登入（2026-12-26 使用者定案） try { navigator.storage.persist(); } catch (e) {}
 // 貓窩版帳號跟原作者分開：遊戲包內若有寫死原作者後端的雲端呼叫，
 // 一律轉址到我們自己的後端（online.js 同一個）並換上我們的 publishable key，
@@ -96,6 +83,79 @@ canvas{display:block;outline:none;touch-action:none}
   window.WebSocket.CLOSING = WS.CLOSING; window.WebSocket.CLOSED = WS.CLOSED;
 })();</script>
 <script>
+/* 手機直著拿：從讀取畫面開始就是橫的（使用者 2026-12-26 19:16）。遊戲畫面用同一個 __sideways（webturn.py 改 game.js） */
+window.__sideways = () => {
+  const touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches, way = screen.orientation && screen.orientation.type;
+  const tall = way ? way.startsWith('portrait') && (window.__turned || innerHeight > innerWidth) : innerHeight > innerWidth;
+  return window.__turned = touch && tall;
+};
+window.__room = () => {
+  const side = __sideways(), w = side ? innerHeight : innerWidth, h = side ? innerWidth : innerHeight, root = document.documentElement, cover = document.getElementById('cover');
+  root.style.setProperty('--vw', w / 100 + 'px'); root.style.setProperty('--vh', h / 100 + 'px');
+  root.classList.toggle('tall', h > w); root.classList.toggle('low', h <= 480);
+  if (cover) cover.style.transform = side ? `translate(${innerWidth}px,0) rotate(90deg)` : '';
+  window.__size = [Math.round(w), Math.round(h)];
+};
+__room(); addEventListener('resize', __room); document.addEventListener('DOMContentLoaded', __room);
+</script>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">你的瀏覽器不支援這個遊戲。</canvas>
+<div id="cover">
+<script>__room()</script>
+<div class="art on" style="background-image:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/cover_day.webp)"></div>
+<div id="shade"></div>
+<canvas id="sparks"></canvas>
+<img id="logo" src="https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/logo2_a.webp" alt="召喚峽谷">
+<div id="foot">
+<div id="track"><div id="fill"></div><div id="fox"></div></div>
+<div id="start"><span id="note" role="status">正在打開峽谷的大門…</span><span id="rate">0%</span></div>
+<div id="tip"></div>
+<div id="turn">把手機打橫就能玩，鎖定方向也沒關係</div>
+</div>
+</div>
+<script>
+/* 切到別的分頁、別的視窗時遊戲繼續跑（使用者 2026-12-26）：瀏覽器在背景會停掉 requestAnimationFrame，改由 Worker 計時來推 */
+(() => {
+  const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+  const live = new Map(), wait = new Map();
+  let next = 1e9, worker = null, timer = 0;
+  const run = () => {
+    if (!document.hidden) return;
+    const list = [...wait.values()]; wait.clear();
+    const now = performance.now();
+    for (const one of list) { try { one(now); } catch (error) { console.error(error); } }
+  };
+  const start = () => {
+    stop();
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
+      worker.onmessage = run;
+      worker.onerror = () => { if (!timer) timer = setInterval(run, 50); };
+    } catch (error) { timer = setInterval(run, 50); }
+  };
+  const stop = () => { if (worker) worker.terminate(); worker = null; clearInterval(timer); timer = 0; };
+  window.requestAnimationFrame = (call) => {
+    if (document.hidden) { wait.set(++next, call); return next; }
+    const id = raf((time) => { live.delete(id); call(time); });
+    live.set(id, call);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => { wait.delete(id); live.delete(id); caf(id); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      for (const [id, call] of live) { caf(id); wait.set(id, call); }
+      live.clear();
+      start();
+    } else {
+      stop();
+      const list = [...wait.values()]; wait.clear();
+      for (const call of list) window.requestAnimationFrame(call);
+    }
+  });
+})();
+</script>
+<script>
 /* 切到別的分頁、別的視窗時遊戲繼續跑（使用者 2026-12-26）：瀏覽器在背景會停掉 requestAnimationFrame，改由 Worker 計時來推 */
 (() => {
   const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
@@ -142,41 +202,304 @@ canvas{display:block;outline:none;touch-action:none}
 const EN = !/^zh/i.test(navigator.language || 'zh');
 const TIPS = EN ? ["Your soul hunts on its own, so you can focus on dodging.", "Water beats Fire, Fire beats Ice, Ice beats Poison, Poison beats Fighting, Fighting beats Psychic, Psychic beats Thunder, Thunder beats Water.", "Your first Rebirth comes at Lv. 110.", "Drag a scroll onto gear to power it up.", "Shiny pets boost your EXP and damage.", "Manual hunting gives 1.5x the EXP of auto.", "Turn on your buffs before fighting a king.", "The Forgotten Clocktower raid opens at Lv. 30."] : ["靈魂會自己找怪物打，你可以專心閃招。", "屬性相剋：水剋火、火剋冰、冰剋毒、毒剋格鬥、格鬥剋念力、念力剋雷、雷剋水。", "110 等可以第一次轉生，學會最華麗的專屬技能。", "把卷軸拖到裝備上，就能提升能力。", "閃星寵物帶在身邊，經驗和傷害都會變多。", "手動練功的經驗是自動的 1.5 倍。", "打王之前，記得先開狀態技。", "30 等可以挑戰組隊副本「遺忘鐘塔」。", "打開目錄，可以找到所有功能。"];
 const $ = id => document.getElementById(id);
-if (EN) { document.documentElement.lang = 'en'; $('logo').src = 'https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/logo2_a_en.webp'; $('logo').alt = 'Summon Gorge'; $('turn').textContent = 'Turn your phone sideways for a bigger view'; $('note').textContent = 'Opening the gates of the gorge...'; }
+if (EN) { document.documentElement.lang = 'en'; $('logo').src = 'https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/logo2_a_en.webp'; $('logo').alt = 'Summon Gorge'; $('turn').textContent = 'Hold your phone sideways - rotation lock is fine'; $('note').textContent = 'Opening the gates of the gorge...'; }
 let tipAt = Math.floor(Math.random() * TIPS.length);
 const showTip = () => { $('tip').style.opacity = 0; setTimeout(() => { $('tip').innerHTML = EN ? '<b>TIP</b>' : '<b>小提示</b>'; $('tip').append(TIPS[tipAt++ % TIPS.length]); $('tip').style.opacity = 1; }, 350); };
 showTip();
 const clock = setInterval(showTip, 6000);
+let slow = 0, tick = 0, from = 0;
+const pace = now => { // 遊戲開始後量速度：連續三次、每次 3 秒都不到 40 格，就把畫面細度降一級
+  if (!$('cover').hidden && !$('cover').classList.contains('out') || document.hidden) { from = 0; tick = 0; }
+  else if (!from) { from = now; tick = 0; }
+  else if (++tick && now - from > 3000) { slow = tick * 1000 / (now - from) < 40 ? slow + 1 : 0; from = now; tick = 0; if (slow >= 3) { slow = 0; const was = window.__fine || Math.min(devicePixelRatio, 3); if (was > 1.6) window.__fine = was > 2 ? 2 : 1.5; } }
+  requestAnimationFrame(pace);
+};
+if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) requestAnimationFrame(pace);
+// 讀取畫面：三隻小怪物一蹦一跳往前跑（使用者 2026-12-26 20:15：不用人，用可愛的怪物）。圖只有蹲、跳、飄三個姿勢，壓扁和拉長每一格重算，所以是順的
+const HOPS = [0, 1, 2].map(i => { const shade = document.createElement('div'), mon = document.createElement('div'); shade.className = 'shade'; mon.className = 'mon'; $('fox').append(shade, mon); return { mon, shade, i }; });
+const hop = now => {
+  if ($('cover').hidden || !HOPS[0].mon.isConnected) return;
+  const s = parseFloat(getComputedStyle($('fox')).getPropertyValue('--s')) || .5;
+  for (const { mon, shade, i } of HOPS) {
+    const long = [760, 820, 700][i], t = (now / long + i * .34) % 1, land = .30;
+    let up = 0, sx = 1, sy = 1, row = 0, lean = 0;
+    if (t < land) { const k = t / land, dip = Math.sin(k * Math.PI); sy = 1 - .17 * dip; sx = 1 + .13 * dip; }
+    else { const k = (t - land) / (1 - land); up = 4 * k * (1 - k); row = k < .5 ? 1 : 2; const v = 1 - 2 * k; sy = 1 + .10 * Math.abs(v) * Math.min(1, k * 8) * Math.min(1, (1 - k) * 8); sx = 2 - sy; lean = -7 * v * Math.min(1, k * 6); }
+    const x = -i * 196 * s - 205 * s, y = -up * [66, 52, 60][i] * s;
+    mon.style.backgroundPosition = `${-[2, 1, 0][i] * 256 * s}px ${-row * 212 * s}px`;
+    mon.style.transform = `translate(${x}px,${y}px) rotate(${lean}deg) scale(${sx},${sy})`;
+    shade.style.transform = `translate(${x + 53 * s}px,0) scale(${1 - up * .38})`; shade.style.opacity = 1 - up * .55;
+  }
+  requestAnimationFrame(hop);
+};
+requestAnimationFrame(hop);
+
 const sky = $('sparks'), pen = sky.getContext('2d');
 const bits = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), s: 2 + Math.floor(Math.random() * 3), v: .03 + Math.random() * .07, p: Math.random() * 9, c: ['#fff8d8', '#ffd9e6', '#ffffff', '#fff3c4'][Math.floor(Math.random() * 4)] }));
 let lastBit = 0, sparking = true;
 const spark = now => {
   if (!sparking) return;
   const d = Math.min((now - lastBit) / 1000, .05); lastBit = now;
-  if (sky.width !== innerWidth || sky.height !== innerHeight) { sky.width = innerWidth; sky.height = innerHeight; }
+  if (sky.width !== __size[0] || sky.height !== __size[1]) [sky.width, sky.height] = __size;
   pen.clearRect(0, 0, sky.width, sky.height);
   for (const b of bits) { b.y -= b.v * d; b.p += d; if (b.y < -.02) { b.y = 1.02; b.x = Math.random(); } pen.globalAlpha = .45 + .45 * Math.sin(b.p * 3); pen.fillStyle = b.c; pen.fillRect(Math.round(b.x * sky.width + Math.sin(b.p) * 14), Math.round(b.y * sky.height), b.s, b.s); }
   requestAnimationFrame(spark);
 };
 requestAnimationFrame(spark);
 const NOTES = EN ? [[0, 'Opening the gates of the gorge...'], [20, 'Waking the seven souls...'], [45, 'Lighting the village lamps...'], [70, 'Gathering the monsters...'], [92, 'Almost ready!']] : [[0, '正在打開峽谷的大門…'], [20, '叫醒七種靈魂…'], [45, '點亮村莊的路燈…'], [70, '怪物們正在集合…'], [92, '馬上就好！']];
-const setRate = r => { $('fill').style.width = r + '%'; $('fox').style.left = `max(${r}%, calc(480px * var(--s)))`; $('rate').textContent = Math.round(r) + '%'; for (const n of NOTES) if (r >= n[0]) $('note').textContent = n[1]; };
+const setRate = r => { $('fill').style.width = r + '%'; $('fox').style.left = `max(${r}%, calc(600px * var(--s)))`; $('rate').textContent = Math.round(r) + '%'; for (const n of NOTES) if (r >= n[0]) $('note').textContent = n[1]; };
 setRate(0);
 </script>
 <script>
 // iPhone 畫面是 3 倍密度，打王時記憶體不夠會整個閃退；最多用 2 倍（看起來一樣清楚）
-if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) { const real = window.devicePixelRatio || 1; try { Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, 2), configurable: true }); } catch (e) {} }
+if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) { const real = window.devicePixelRatio || 1; try { Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, window.__fine || 3), configurable: true }); } catch (e) {} }
 </script>
-<script src="online.js?v=1724"></script>
-<script src="game.js"></script>
+<script>
+// 手機打字：遊戲點到輸入框時會叫這個。用網頁真正的輸入框，手機鍵盤一定叫得出來
+window.askText = (title, value, kind, most, yes, no, back) => {
+  document.getElementById('typing')?.remove();
+  const sheet = document.createElement('div'); sheet.id = 'typing';
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:50;background:#0b0f24e8;display:flex;flex-direction:column;align-items:center;padding:max(22px,7vh) 18px 0;box-sizing:border-box';
+  const box = document.createElement('form'); box.style.cssText = 'width:min(100%,460px);display:flex;flex-direction:column;gap:14px';
+  const words = document.createElement('label'); words.textContent = title; words.style.cssText = 'font-size:19px;color:#ffe39a;text-align:center';
+  const line = document.createElement('input'); line.type = kind === 'number' ? 'text' : kind; if (kind === 'number') line.inputMode = 'numeric'; line.value = value; if (most > 0) line.maxLength = most;
+  line.autocapitalize = 'none'; line.autocomplete = kind === 'email' ? 'username' : kind === 'password' ? 'current-password' : 'off'; line.spellcheck = false; line.enterKeyHint = 'done';
+  line.style.cssText = 'font:20px sans-serif;padding:14px;border-radius:12px;border:3px solid #e2b25c;background:#fffaf0;color:#2a1a12;width:100%;box-sizing:border-box;user-select:text;-webkit-user-select:text';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px';
+  const button = (text, color, go) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.style.cssText = `flex:1;font:20px Cubic,sans-serif;padding:13px;border-radius:12px;border:2px solid #ffe39a;color:#fff;background:${color}`; b.onclick = go; row.append(b); };
+  const end = text => { line.blur(); sheet.remove(); back(text); scrollTo(0, 0); };
+  button(no, '#3a4568', () => end(null)); button(yes, '#c8791f', () => end(line.value));
+  box.onsubmit = e => { e.preventDefault(); end(line.value); };
+  box.append(words, line, row); sheet.append(box); document.body.append(sheet);
+  for (const name of ['keydown', 'keyup', 'keypress']) sheet.addEventListener(name, e => e.stopPropagation());
+  line.focus(); line.setSelectionRange && kind !== 'email' && line.setSelectionRange(line.value.length, line.value.length);
+};
+</script>
+<script src="online.js?v=1725"></script>
+<script src="game.js?v=1725"></script>
+<script>window.__sgSyncCode = `extends Node2D
+static var _live = null
+var _t := 0.0
+var _win = null
+var _others := {}
+var _me = null
+var _look := {}
+var _look_t := 9.0
+var _W = null
+var region := ""
+var more := 0
+var gust := 0.0
+var placed := false
+var layers: Array = []
+var bolt_wait := 0.0
+var sky = null
+var kind := ""
+var area := 0
+var emitting := true
+static func create(r = "", a = 0, w = "") -> Weather:
+	var x := Weather.new()
+	x.name = "Weather"
+	x.region = str(r)
+	x.area = int(a)
+	x.kind = str(w)
+	return x
+func _ready() -> void:
+	z_as_relative = false
+	z_index = 8
+	if _live != null and is_instance_valid(_live) and _live != self:
+		set_process(false)
+		return
+	_live = self
+	if OS.has_feature("web"):
+		_win = JavaScriptBridge.get_interface("window")
+	_W = load("res://scripts/wardrobe.gd")
+func _exit_tree() -> void:
+	if _live == self:
+		_live = null
+func _player():
+	if _me != null and is_instance_valid(_me):
+		return _me
+	var scene = get_tree().current_scene
+	if scene == null:
+		return null
+	_me = scene.find_child("Player", true, false)
+	return _me
+func _process(delta: float) -> void:
+	if _win == null:
+		return
+	_points()
+	_smooth(delta)
+	_t += delta
+	if _t < 0.12:
+		return
+	_t = 0.0
+	var p = _player()
+	if p == null:
+		return
+	_look_t += 0.12
+	if _look_t > 0.6 or _look.is_empty():
+		_look_t = 0.0
+		_look = Social.my_look()
+	var f = p.get("facing")
+	var me := {"name": str(GameState.player_name), "map": str(GameState.map_id), "job": str(GameState.player_class), "level": int(GameState.level), "x": p.global_position.x, "y": p.global_position.y, "f": -1 if f != null and float(f) < 0.0 else 1, "points": int(GameState.points), "look": _look}
+	_win.eval("window.__sgMe=" + JSON.stringify(me) + ";")
+	_sync(p)
+func _points() -> void:
+	var d = _win.eval("window.__sgPointsDelta||0")
+	if d == null or int(d) == 0:
+		return
+	_win.eval("window.__sgPointsDelta=0;")
+	GameState.points = maxi(0, int(GameState.points) + int(d))
+	if GameState.has_signal("changed"):
+		GameState.changed.emit()
+func _smooth(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for node in _others.values():
+		if node == null or not is_instance_valid(node) or not node.has_meta("goal"):
+			continue
+		var goal: Vector2 = node.get_meta("goal")
+		var vel: Vector2 = node.get_meta("vel")
+		var age := minf(float(now - int(node.get_meta("at"))) / 1000.0, 0.18)
+		var dest := goal + vel * age
+		if node.position.distance_to(dest) > 300.0:
+			node.position = dest
+		else:
+			node.position = node.position.lerp(dest, 1.0 - exp(-delta * 14.0))
+		var flip := float(node.get_meta("f", 1)) < 0.0
+		var frame := int(_W.IDLE)
+		if vel.length() > 25.0:
+			frame = int([_W.WALK1, _W.WALK2, _W.WALK3, _W.WALK4][int(now / 140) % 4])
+		for s in node.get_meta("spr", []):
+			if is_instance_valid(s):
+				s.flip_h = flip
+				s.frame = frame
+func _sync(p) -> void:
+	var raw = _win.eval("window.__sgOthers||'[]'")
+	if raw == null:
+		return
+	var parsed = JSON.parse_string(str(raw))
+	if not (parsed is Array):
+		return
+	var seen := {}
+	var now := Time.get_ticks_msec()
+	for o in parsed:
+		if not (o is Dictionary) or str(o.get("map", "")) != str(GameState.map_id):
+			continue
+		var uid := str(o.get("uid", ""))
+		if uid == "":
+			continue
+		seen[uid] = true
+		var target := Vector2(float(o.get("x", 0.0)), float(o.get("y", 0.0)))
+		var node = _others.get(uid)
+		if node == null or not is_instance_valid(node):
+			node = _make(p, str(o.get("name", "玩家")), o.get("look", {}))
+			node.position = target
+			add_child(node)
+			_others[uid] = node
+			node.set_meta("goal", target)
+			node.set_meta("vel", Vector2.ZERO)
+			node.set_meta("at", now)
+		else:
+			var dt := float(now - int(node.get_meta("at"))) / 1000.0
+			if dt > 0.03 and target != node.get_meta("goal"):
+				var vel: Vector2 = (target - node.get_meta("goal")) / dt
+				if vel.length() > 900.0:
+					vel = vel.normalized() * 900.0
+				node.set_meta("vel", vel)
+				node.set_meta("goal", target)
+				node.set_meta("at", now)
+			var lk := JSON.stringify(o.get("look", {}))
+			if lk != str(node.get_meta("look", "")):
+				node.set_meta("look", lk)
+				_dress(node, o.get("look", {}), p)
+		node.set_meta("f", float(o.get("f", 1)))
+	for uid in _others.keys():
+		if not seen.has(uid):
+			var node = _others[uid]
+			if node != null and is_instance_valid(node):
+				node.queue_free()
+			_others.erase(uid)
+func _make(p, display_name: String, look) -> Node2D:
+	var root := Node2D.new()
+	root.z_as_relative = false
+	root.z_index = 8
+	root.set_meta("look", JSON.stringify(look))
+	root.set_meta("spr", [])
+	_dress(root, look, p)
+	var label := Label.new()
+	label.text = display_name
+	label.position = Vector2(-60, -96)
+	label.size = Vector2(120, 24)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", Color(1, 0.95, 0.75))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	label.add_theme_constant_override("outline_size", 5)
+	label.z_as_relative = false
+	label.z_index = 9
+	root.add_child(label)
+	return root
+func _dress(root: Node2D, look, p) -> void:
+	for s in root.get_meta("spr", []):
+		if is_instance_valid(s):
+			s.queue_free()
+	var spr: Array = []
+	var lay = {}
+	if look is Dictionary and not look.is_empty():
+		lay = Social.layers_of(Social.clean_look(look))
+	if lay is Dictionary and not lay.is_empty():
+		for part in _W.BEHIND + _W.FRONT:
+			var v = lay.get(part)
+			var tex = null
+			var mat = null
+			var vis := true
+			if v is Array and not v.is_empty():
+				tex = v[0]
+				mat = v[1] if v.size() > 1 else null
+			elif v is Dictionary:
+				tex = v.get("texture")
+				mat = v.get("material")
+				vis = bool(v.get("visible", true))
+			elif v is Texture2D:
+				tex = v
+			if tex == null or not vis:
+				continue
+			var s := Sprite2D.new()
+			s.texture = tex
+			s.material = mat
+			s.hframes = int(_W.COLUMNS)
+			s.vframes = int(_W.ROWS)
+			s.scale = Vector2.ONE * float(_W.SCALE)
+			s.position = Vector2(0, -float(_W.FEET.y) * float(_W.SCALE))
+			s.frame = int(_W.IDLE)
+			s.z_as_relative = false
+			s.z_index = 8
+			root.add_child(s)
+			spr.append(s)
+	if spr.is_empty():
+		for s0 in p.find_children("*", "Sprite2D", true, false):
+			var sp := s0 as Sprite2D
+			if sp == null or not sp.visible or sp.texture == null or str(sp.name).to_lower().contains("shadow"):
+				continue
+			var dup := sp.duplicate() as Sprite2D
+			dup.position = sp.global_position - p.global_position
+			dup.scale = sp.global_scale
+			dup.z_as_relative = false
+			dup.z_index = 8
+			root.add_child(dup)
+			spr.append(dup)
+			if spr.size() >= 24:
+				break
+	root.set_meta("spr", spr)
+`;</script>
 <script>
 // 遊戲檔超過單一檔案上限，所以切成幾塊；載入時再接回一個
 (() => {
   const PARTS = {"game.pck": 18, "game.wasm": 4}, real = window.fetch.bind(window);
   // 封測送點說明移除（2026-12-26 使用者同意處理遊戲包）：title 腳本裡那行字
   // 直接在包內改成空白（同長度重壓），載入 pck 時把該段換掉，不加遮罩或介面。
-  const TITLE_AT = 152080384, TITLE_LEN = 3764;
-  const TITLE_PATCH = Uint8Array.from(atob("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"), c => c.charCodeAt(0));
+  const TITLE_AT = 158060352, TITLE_LEN = 5682;
+  const TITLE_PATCH = Uint8Array.from(atob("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"), c => c.charCodeAt(0));
   // 偏移以 pck 目錄實測為準（file_base 112）：title.gdc 152080384/3764、
   // weather.gdc 152168688/5331（修補同長 5331，尾端用 zstd skippable frame 補齊；補零會讓 Godot 解壓失敗、game.gd 載不起來掉地圖外，2026-12-26 修復）。
   // 先前誤用少 72000000 的位置，修補落在技能圖上、同步腳本根本沒進遊戲（2026-12-26 查證）。
@@ -184,8 +507,8 @@ if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoin
   // 這次修補真正的腳本位置：Weather 腳本（152168688）換成同步版（場景內看得到
   // 其他玩家＋後台給點即時入帳，天氣粒子暫時拿掉），不碰玩家/HUD 腳本，
   // 不新增任何介面或按鈕。封測說明修補位置也一併更正到真正的 title 腳本。
-  const WEATHER_AT = 152168688;
-  const WEATHER_PATCH = Uint8Array.from(atob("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"), c => c.charCodeAt(0));
+  const WEATHER_AT = 158152272;
+  const WEATHER_PATCH = Uint8Array.from(atob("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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), c => c.charCodeAt(0));
   const PATCHES = [{ at: TITLE_AT, bytes: TITLE_PATCH }, { at: WEATHER_AT, bytes: WEATHER_PATCH }];
   window.fetch = (url, options) => {
     const file = String(url.url || url).split('/').pop().split('?')[0];
@@ -194,7 +517,7 @@ if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoin
     const body = new ReadableStream({
       async start(out) { let pos = 0;
         try {
-          const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/' + name));
+          const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@cd033d18082b4e2fe07f5cf3662bc354b05f1fe1/' + name));
           for (const one of waiting) {
             const answer = await one;
             if (!answer.ok) throw new Error('下載失敗 ' + answer.status);
@@ -233,7 +556,7 @@ const args = await canSound() ? [] : ['--audio-driver', 'Dummy'];
 const engine = new Engine({
   executable: 'game', mainPack: 'game.pck', canvas,
   canvasResizePolicy: 2, focusCanvas: true, args,
-  fileSizes: { 'game.pck': 154497752, 'game.wasm': 32012415 },
+  fileSizes: { 'game.pck': 160506128, 'game.wasm': 32012415 },
   onProgress: (now, total) => { if (total) setRate(Math.min(99, now / total * 99)); },
 });
 await engine.startGame(); setRate(100); await new Promise(r => setTimeout(r, 350)); cover.classList.add('out'); canvas.focus(); setTimeout(() => { cover.hidden = true; sparking = false; clearInterval(clock); }, 700);
