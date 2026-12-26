@@ -384,6 +384,16 @@ func _auth(delta: float) -> void:
 				_win.eval("window.__sgAuth=" + JSON.stringify(v) + ";")
 				return
 func _points() -> void:
+	# 帳本絕對權威：殼層給絕對值就直接設成該數字（帳本 1000 遊戲就 1000），
+	# 不管遊戲內原本被灌到多少都拉回來；增減量是後台給點的即時路徑，保留。
+	var s = _win.eval("window.__sgPointsSet")
+	if s != null:
+		_win.eval("window.__sgPointsSet=null;window.__sgPointsDelta=0;")
+		if int(GameState.points) != int(s):
+			GameState.points = maxi(0, int(s))
+			if GameState.has_signal("changed"):
+				GameState.changed.emit()
+		return
 	var d = _win.eval("window.__sgPointsDelta||0")
 	if d == null or int(d) == 0:
 		return
