@@ -68,7 +68,7 @@ canvas{display:block;outline:none;touch-action:none}
   // 放棄就跳連不上。改單次逾時就 abort 重打，好友/聊天最多 4 次。
   const withRetry = async (u, opts) => {
     const market = /\/rpc\/market_/.test(u);
-    const tries = market ? 3 : 4, limit = market ? 10000 : 6000;
+    const tries = market ? 3 : 5, limit = market ? 12000 : 8000;
     let lastErr;
     for (let i = 0; i < tries; i++) {
       const ctl = new AbortController();
@@ -100,8 +100,38 @@ canvas{display:block;outline:none;touch-action:none}
     opts.headers = fixHeaders(opts.headers || (url && url.headers));
     if (opts.body === undefined && url && url.body) opts.body = url.body;
     const target = fixUrl(raw);
-    if (retryable(target) && (typeof opts.body === 'string' || opts.body === undefined))
+    // Godot HTTPRequest 的 body 是 Uint8Array 不是字串，舊版只重試字串 body，
+    // 等於好友/聊天請求根本沒進重試，後端一卡就跳連不上、代碼永遠 ......。
+    // 可重用的 body 型別都進重試；沒帶登入 token 時用遊戲交給殼層的 token 補上，
+    // 不然 RPC 以匿名身分執行只會回 login、代碼出不來。
+    const reusable = opts.body === undefined || typeof opts.body === 'string' ||
+      opts.body instanceof ArrayBuffer || ArrayBuffer.isView(opts.body) ||
+      (typeof Blob !== 'undefined' && opts.body instanceof Blob) ||
+      (typeof URLSearchParams !== 'undefined' && opts.body instanceof URLSearchParams) ||
+      (typeof FormData !== 'undefined' && opts.body instanceof FormData);
+    if (retryable(target) && reusable) {
+      try {
+        const tok = window.__sgAuth;
+        if (tok) {
+          const h = opts.headers;
+          const getH = k => h instanceof Headers ? h.get(k) :
+            Array.isArray(h) ? (h.find(p => String(p[0]).toLowerCase() === k) || [])[1] :
+            h && (h[k] || h[k.replace(/\b\w/g, c => c.toUpperCase())]);
+          const cur = getH('authorization');
+          if (!cur || String(cur).includes(TO_KEY) || String(cur).includes(FROM_KEY)) {
+            if (h instanceof Headers) h.set('Authorization', 'Bearer ' + tok);
+            else if (Array.isArray(h)) opts.headers = h.filter(p => String(p[0]).toLowerCase() !== 'authorization').concat([['Authorization', 'Bearer ' + tok]]);
+            else opts.headers = Object.assign({}, h, { Authorization: 'Bearer ' + tok });
+          }
+          if (!getH('apikey')) {
+            if (opts.headers instanceof Headers) opts.headers.set('apikey', TO_KEY);
+            else if (Array.isArray(opts.headers)) opts.headers = opts.headers.concat([['apikey', TO_KEY]]);
+            else opts.headers = Object.assign({}, opts.headers, { apikey: TO_KEY });
+          }
+        }
+      } catch (e) {}
       return withRetry(target, opts);
+    }
     return real(target, opts);
   };
   const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.setRequestHeader;
