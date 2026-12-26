@@ -1,6 +1,4 @@
-nded_dead_tree_near_small",
-			x: 157.36,
-			z: 315.51,
+15.51,
 			y: -.13,
 			rotationDegrees: 290
 		},
@@ -61185,6 +61183,7 @@ function Ld(e, t) {
 			farther: g(i, "farther", `${t}.wander`)
 		},
 		sets: j(n.sets, `${t}.sets`),
+		wayBack: A(n, "wayBack", t),
 		encounters: [...h(f(n.encounters ?? [], `${t}.encounters`, ga), `${t}.encounters`).values()],
 		shore: Id(n.shore, `${t}.shore`),
 		glimpses: f(n.glimpses ?? [], `${t}.glimpses`, Md),
@@ -62422,7 +62421,7 @@ function lp(e) {
 		let l = e.world.acts.filter((e) => e.atlas.places.some((e) => e.zone === r.id)).length;
 		r.kind === "void" ? n(l <= 1, `${i} is a void: it has at most one place on the world map`) : r.duel === null ? r.flash === null ? n(l === 1, `${i} needs one place on the world map`) : n(l === 0, `${i} is a flash: it has no place on the world map`) : n(l === 0, `${i} holds a duel: it has no place on the world map`);
 		for (let e of r.void?.encounters ?? []) c(`${i} encounter ${e.id}`, e.when);
-		c(`${i} flash`, r.flash?.when ?? []);
+		c(`${i} way back`, r.void?.wayBack ?? []), c(`${i} flash`, r.flash?.when ?? []);
 		for (let t of gl(i, r, e.zones)) n(!1, t);
 		t.push(...xd(e, s, r));
 		for (let t of r.exits) {
@@ -63387,24 +63386,28 @@ function Q(e, t, n) {
 function th(e, t) {
 	e.classList.contains(t) && (e.classList.remove(t), e.getBoundingClientRect()), e.classList.add(t);
 }
-var nh = "tick", rh = /* @__PURE__ */ new WeakMap();
-function ih(e, t) {
-	let n = rh.get(e);
-	n?.has(t) !== !0 && (n === void 0 ? rh.set(e, /* @__PURE__ */ new Set([t])) : n.add(t), e.addEventListener("animationend", (n) => {
+var nh = "tick", rh = 3, ih = /* @__PURE__ */ new WeakMap();
+function ah(e, t) {
+	let n = ih.get(e);
+	n?.has(t) !== !0 && (n === void 0 ? ih.set(e, /* @__PURE__ */ new Set([t])) : n.add(t), e.addEventListener("animationend", (n) => {
 		n.target === e && e.classList.remove(t);
 	}));
 }
-function ah(e, t) {
-	ih(e, t), th(e, t);
+function oh(e, t) {
+	ah(e, t), th(e, t);
 }
-function oh(e) {
-	ah(e, nh);
+function sh(e) {
+	oh(e, nh);
 }
-function sh(e, t, n) {
-	return e.textContent !== t && (e.textContent = t, n && oh(e), !0);
+function ch(e, t) {
+	let n = e.firstChild;
+	t !== "" && n?.nodeType === rh && n.nextSibling === null ? n.nodeValue = t : e.textContent = t;
+}
+function lh(e, t, n) {
+	return e.textContent !== t && (ch(e, t), n && sh(e), !0);
 }
 // src/hud/svg.ts
-function ch(e, t, n, r) {
+function uh(e, t, n, r) {
 	let i = document.createElementNS("http://www.w3.org/2000/svg", e);
 	t !== "" && i.setAttribute("class", t);
 	for (let [e, t] of Object.entries(r)) i.setAttribute(e, String(t));
@@ -63420,20 +63423,20 @@ var $ = {
 	checkPath: "M0.8 4.2 L3.8 7 L9.2 1",
 	strokeWidth: "1.4"
 };
-function lh(e, t) {
+function dh(e, t) {
 	return Math.round(e * t) / t;
 }
-function uh(e, t, n, r, i) {
+function fh(e, t, n, r, i) {
 	let a = r.right - r.left - $.margin * 2, o = Math.min(t, a), s = r.bottom - $.margin - (e.bottom + $.gap), c = e.top - $.gap - (r.top + $.margin), l = n > s && c > s, u = Math.max(0, l ? c : s), d = Math.min(n, u), f = Math.min(Math.max(e.left, r.left + $.margin), r.right - $.margin - o), p = l ? e.top - $.gap - d : e.bottom + $.gap;
 	return {
-		left: lh(f, i),
-		top: lh(p, i),
+		left: dh(f, i),
+		top: dh(p, i),
 		width: o,
 		maxHeight: u,
 		above: l
 	};
 }
-function dh(e, t, n) {
+function ph(e, t, n) {
 	let r = n.toLowerCase();
 	for (let n = 1; n <= e.length; n += 1) {
 		let i = (t + n) % e.length;
@@ -63441,10 +63444,10 @@ function dh(e, t, n) {
 	}
 	return null;
 }
-function fh(e) {
+function mh(e) {
 	return e.length === 1 && e !== " ";
 }
-function ph(e, t, n, r) {
+function hh(e, t, n, r) {
 	let i = r.length - 1;
 	if (i < 0) return { kind: "ignore" };
 	if (!t) {
@@ -63460,8 +63463,8 @@ function ph(e, t, n, r) {
 			kind: "open",
 			active: i
 		};
-		if (fh(e)) {
-			let t = dh(r, n, e);
+		if (mh(e)) {
+			let t = ph(r, n, e);
 			return t === null ? { kind: "hold" } : {
 				kind: "open",
 				active: t
@@ -63490,8 +63493,8 @@ function ph(e, t, n, r) {
 		active: n
 	};
 	if (e === "Escape") return { kind: "close" };
-	if (fh(e)) {
-		let t = dh(r, n, e);
+	if (mh(e)) {
+		let t = ph(r, n, e);
 		return t === null ? { kind: "hold" } : {
 			kind: "move",
 			active: t
@@ -63499,9 +63502,9 @@ function ph(e, t, n, r) {
 	}
 	return { kind: "ignore" };
 }
-var mh = 0;
-function hh(e, t, n, r) {
-	ch("path", "", ch("svg", t, e, {
+var gh = 0;
+function _h(e, t, n, r) {
+	uh("path", "", uh("svg", t, e, {
 		viewBox: n,
 		"aria-hidden": "true",
 		fill: "none",
@@ -63511,9 +63514,9 @@ function hh(e, t, n, r) {
 		"stroke-linejoin": "round"
 	}), { d: r });
 }
-function gh(e, t) {
-	mh += 1;
-	let n = `dropdown-${mh}`, r = t.choices.map((e) => e.label), i = (e) => Math.max(0, t.choices.findIndex((t) => t.value === e)), a = i(t.value), o = a, s = !1, c = Q("button", "dropdown-button", e);
+function vh(e, t) {
+	gh += 1;
+	let n = `dropdown-${gh}`, r = t.choices.map((e) => e.label), i = (e) => Math.max(0, t.choices.findIndex((t) => t.value === e)), a = i(t.value), o = a, s = !1, c = Q("button", "dropdown-button", e);
 	c.type = "button", c.setAttribute("role", "combobox"), c.setAttribute("aria-haspopup", "listbox"), c.setAttribute("aria-expanded", "false"), c.setAttribute("aria-controls", n), c.setAttribute("aria-label", t.name);
 	let l = Q("span", "dropdown-face", c), u = Q("span", "dropdown-current", l);
 	u.textContent = r[a] ?? "";
@@ -63521,12 +63524,12 @@ function gh(e, t) {
 		let t = Q("span", "dropdown-ghost", l);
 		t.textContent = e, t.setAttribute("aria-hidden", "true");
 	}
-	hh(Q("span", "dropdown-caret", c), "dropdown-caret-glyph", $.caretBox, $.caretPath);
+	_h(Q("span", "dropdown-caret", c), "dropdown-caret-glyph", $.caretBox, $.caretPath);
 	let d = Q("div", "dropdown-list", t.layer);
 	d.id = n, d.setAttribute("role", "listbox"), d.setAttribute("aria-label", t.name), d.setAttribute("aria-hidden", "true");
 	let f = t.choices.map((e, t) => {
 		let r = Q("div", "dropdown-option", d);
-		return r.id = `${n}-${t}`, r.setAttribute("role", "option"), r.setAttribute("aria-selected", String(t === a)), Q("span", "dropdown-option-label", r).textContent = e.label, hh(Q("span", "dropdown-check", r), "dropdown-check-glyph", $.checkBox, $.checkPath), r;
+		return r.id = `${n}-${t}`, r.setAttribute("role", "option"), r.setAttribute("aria-selected", String(t === a)), Q("span", "dropdown-option-label", r).textContent = e.label, _h(Q("span", "dropdown-check", r), "dropdown-check-glyph", $.checkBox, $.checkPath), r;
 	}), p = (e) => {
 		o = e, f.forEach((t, n) => {
 			t.classList.toggle("active", n === e);
@@ -63548,7 +63551,7 @@ function gh(e, t) {
 			bottom: n.bottom - e.top
 		};
 		d.style.maxHeight = "", d.style.maxWidth = "", d.style.width = "", d.style.minWidth = `${Math.ceil(n.width)}px`;
-		let i = uh(r, Math.ceil(Number.parseFloat(getComputedStyle(d).width)), d.offsetHeight, {
+		let i = fh(r, Math.ceil(Number.parseFloat(getComputedStyle(d).width)), d.offsetHeight, {
 			left: 0,
 			top: 0,
 			right: e.width,
@@ -63567,7 +63570,7 @@ function gh(e, t) {
 	let y = (e) => {
 		s ? p(e) : (s = !0, h(), d.classList.add("open"), d.setAttribute("aria-hidden", "false"), c.classList.add("open"), c.setAttribute("aria-expanded", "true"), p(e), window.addEventListener("pointerdown", g, !0), window.addEventListener("resize", v), window.addEventListener("scroll", _, !0));
 	}, b = (e) => {
-		a = i(e), sh(u, r[a] ?? "", !0), f.forEach((e, t) => {
+		a = i(e), lh(u, r[a] ?? "", !0), f.forEach((e, t) => {
 			e.setAttribute("aria-selected", String(t === a));
 		});
 	}, x = (e) => {
@@ -63578,7 +63581,7 @@ function gh(e, t) {
 		s ? v() : y(a);
 	}), c.addEventListener("keydown", (e) => {
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
-		let t = ph(e.key, s, o, r);
+		let t = hh(e.key, s, o, r);
 		t.kind !== "ignore" && (e.preventDefault(), e.stopPropagation(), t.kind === "open" || t.kind === "move" ? y(t.active) : t.kind === "choose" ? x(t.active) : t.kind === "close" && (v(), c.focus({ preventScroll: !0 })));
 	}), c.addEventListener("blur", v), d.addEventListener("pointerdown", (e) => e.preventDefault()), d.addEventListener("mousedown", (e) => e.preventDefault()), f.forEach((e, t) => {
 		e.addEventListener("pointermove", () => {
@@ -63598,7 +63601,7 @@ function gh(e, t) {
 	};
 }
 // src/armory/controls.ts
-function _h(e, t, n, r) {
+function yh(e, t, n, r) {
 	let i = Z("div", "", "segments");
 	i.setAttribute("role", "group"), i.setAttribute("aria-label", e), i.style.setProperty("--count", String(t.length));
 	let a = t.map((e) => qm(e.label, () => {
@@ -63614,8 +63617,8 @@ function _h(e, t, n, r) {
 		select: s
 	};
 }
-function vh(e, t, n, r, i, a) {
-	return gh(e, {
+function bh(e, t, n, r, i, a) {
+	return vh(e, {
 		layer: t,
 		host: t,
 		name: n,
@@ -63624,23 +63627,23 @@ function vh(e, t, n, r, i, a) {
 		onChange: a
 	});
 }
-function yh(e) {
+function xh(e) {
 	let t = Z("input", "", "field");
 	return t.type = "text", t.placeholder = e, t.autocomplete = "off", t.setAttribute("aria-label", e), t;
 }
 // src/armory/motion.ts
-var bh = {
+var Sh = {
 	rise: "translateY(6px)",
 	leaving: "leaving"
-}, xh = window.matchMedia("(prefers-reduced-motion: reduce)");
-function Sh(e) {
+}, Ch = window.matchMedia("(prefers-reduced-motion: reduce)");
+function wh(e) {
 	let t = getComputedStyle(document.documentElement), n = t.getPropertyValue(`--spring-ios-${e}`).trim(), r = t.getPropertyValue(`--spring-ios-${e}-ms`).trim(), i = Number.parseFloat(r) * (r.endsWith("ms") ? 1 : 1e3);
 	return {
-		duration: xh.matches || !Number.isFinite(i) ? 0 : i,
+		duration: Ch.matches || !Number.isFinite(i) ? 0 : i,
 		easing: CSS.supports("animation-timing-function", n) ? n : "ease-out"
 	};
 }
-function Ch(e, t) {
+function Th(e, t) {
 	let n = e.offsetHeight;
 	t !== n && e.animate([{
 		height: `${t}px`,
@@ -63648,33 +63651,33 @@ function Ch(e, t) {
 	}, {
 		height: `${n}px`,
 		overflow: "hidden"
-	}], Sh("smooth"));
+	}], wh("smooth"));
 }
-function wh(e) {
+function Eh(e) {
 	e.animate([{
 		opacity: 0,
-		transform: bh.rise
+		transform: Sh.rise
 	}, {
 		opacity: 1,
 		transform: "none"
-	}], Sh("interactive"));
+	}], wh("interactive"));
 }
-function Th(e, t) {
-	let n = e.offsetHeight, r = [...e.children].findLast((e) => e instanceof HTMLElement && !e.classList.contains(bh.leaving)), i = r?.getBoundingClientRect().top ?? 0;
-	e.append(t), e.scrollTop = 0, r !== void 0 && (r.classList.add(bh.leaving), r.inert = !0, r.style.top = `${i - e.getBoundingClientRect().top - e.clientTop}px`, r.animate([{ opacity: 1 }, { opacity: 0 }], {
-		...Sh("interactive"),
+function Dh(e, t) {
+	let n = e.offsetHeight, r = [...e.children].findLast((e) => e instanceof HTMLElement && !e.classList.contains(Sh.leaving)), i = r?.getBoundingClientRect().top ?? 0;
+	e.append(t), e.scrollTop = 0, r !== void 0 && (r.classList.add(Sh.leaving), r.inert = !0, r.style.top = `${i - e.getBoundingClientRect().top - e.clientTop}px`, r.animate([{ opacity: 1 }, { opacity: 0 }], {
+		...wh("interactive"),
 		fill: "forwards"
-	}).addEventListener("finish", () => r.remove())), n > 0 && Ch(e, n), wh(t);
+	}).addEventListener("finish", () => r.remove())), n > 0 && Th(e, n), Eh(t);
 }
 // src/locale/locale-pack.ts
-function Eh() {
+function Oh() {
 	return {
 		id: "en",
 		content: /* @__PURE__ */ new Map(),
 		ui: /* @__PURE__ */ new Map()
 	};
 }
-function Dh(e) {
+function kh(e) {
 	if (!n(e)) return null;
 	let t = e.other;
 	if (typeof t != "string" || t.length === 0) return null;
@@ -63688,28 +63691,28 @@ function Dh(e) {
 		other: t
 	};
 }
-function Oh(e) {
-	return typeof e == "string" ? e.length > 0 ? e : null : Dh(e);
+function Ah(e) {
+	return typeof e == "string" ? e.length > 0 ? e : null : kh(e);
 }
-function kh(e) {
+function jh(e) {
 	let t = /* @__PURE__ */ new Map();
 	if (!n(e)) return t;
 	for (let [n, r] of Object.entries(e)) {
-		let e = Oh(r);
+		let e = Ah(r);
 		e !== null && t.set(n, e);
 	}
 	return t;
 }
-function Ah(e, t) {
+function Mh(e, t) {
 	return n(t) ? {
 		id: e,
 		content: Gp(t.content),
-		ui: kh(t.ui)
-	} : Eh();
+		ui: jh(t.ui)
+	} : Oh();
 }
 // src/armory/main.ts
-var jh = "";
-function Mh(e, t) {
+var Nh = "";
+function Ph(e, t) {
 	let n = new URLSearchParams(location.search), r = [...t.itemBases.values()].filter((e) => e.slot !== null), i = eh(e), { list: a, panel: o, filters: s } = i, c = Z("div", "", "stage");
 	a.append(c);
 	let l = null, u = !1, d = r.find((e) => e.id === n.get("base")), f, p = Number(n.get("level")), m = Number.isInteger(p) ? Math.min(t.player.xp.maxLevel, Math.max(1, p)) : 1, h = n.get("rarity") ?? "rare";
@@ -63722,11 +63725,11 @@ function Mh(e, t) {
 		let s = Z("label"), c = Z("span");
 		s.append(c, a);
 		let l = Z("div", "", "tune");
-		n.length > 1 && l.append(_h("稀有度", n.map((e) => ({
+		n.length > 1 && l.append(yh("稀有度", n.map((e) => ({
 			value: e.id,
 			label: e.name
 		})), r.id, (e) => {
-			h = e, r = n.find((t) => t.id === e) ?? r, Th(u, p()), g();
+			h = e, r = n.find((t) => t.id === e) ?? r, Dh(u, p()), g();
 		}).element), l.append(s);
 		let u = Z("div", "", "live"), d = () => ({
 			uid: 0,
@@ -63748,21 +63751,21 @@ function Mh(e, t) {
 			m = a.valueAsNumber, u.replaceChildren(p());
 		}), a.addEventListener("change", g), u.append(p()), g();
 		let _ = Z("div", "", "card");
-		_.append(l, u), Th(o, _);
+		_.append(l, u), Dh(o, _);
 	}
-	let _ = yh("搜尋裝備或屬性");
+	let _ = xh("搜尋裝備或屬性");
 	_.addEventListener("input", S);
 	let v = [{
-		value: jh,
+		value: Nh,
 		label: "全部部位"
 	}, ...E.map((e) => ({
 		value: e,
 		label: Tm(e)
 	}))];
 	s.append(_);
-	let y = vh(s, e, "部位", v, jh, (e) => {
+	let y = bh(s, e, "部位", v, Nh, (e) => {
 		l = E.find((t) => t === e) ?? null, S();
-	}), b = _h("顯示", [{
+	}), b = yh("顯示", [{
 		value: "all",
 		label: "全部"
 	}, {
@@ -63773,7 +63776,7 @@ function Mh(e, t) {
 	});
 	s.append(b.element);
 	function x() {
-		_.value = "", l = null, u = !1, y.select(jh), b.select("all"), S();
+		_.value = "", l = null, u = !1, y.select(Nh), b.select("all"), S();
 	}
 	function S() {
 		let n = _.value.trim().toLowerCase(), o = r.filter((e) => {
@@ -63789,7 +63792,7 @@ function Mh(e, t) {
 		});
 		if (i.say(`${r.length} 件裝備中的 ${o.length} 件`), i.top(), e.toggleAttribute("data-bare", o.length === 0), o.length === 0) {
 			let e = Z("div", "", "note");
-			e.append(Z("p", "沒有符合的裝備。"), qm("清除篩選", x)), Th(c, e);
+			e.append(Z("p", "沒有符合的裝備。"), qm("清除篩選", x)), Dh(c, e);
 			return;
 		}
 		d !== void 0 && o.includes(d) || (d = o[0]);
@@ -63801,19 +63804,19 @@ function Mh(e, t) {
 			}, d === e), a = Z("span"), o = n === void 0 ? Z("span", e.name, "name") : Ym(e.name, n, "span");
 			n !== void 0 && o.append(Z("span", ` ${n.name}`, "unseen")), a.append(o, Z("small", `${Tm(e.slot)} · Lv ${e.minLevel}`)), r.append(Jm(e), a), s.append(r);
 		}
-		Th(c, s), d !== void 0 && d !== f && g(d);
+		Dh(c, s), d !== void 0 && d !== f && g(d);
 		let p = s.querySelector("[aria-pressed=true]");
 		p instanceof HTMLElement && p.offsetTop + p.offsetHeight > a.clientHeight && (a.scrollTop = p.offsetTop);
 	}
 	d !== void 0 && i.open(), S();
 }
-var Nh = document.getElementById("gear-root");
-if (Nh !== null) {
-	let e = Nh;
+var Fh = document.getElementById("gear-root");
+if (Fh !== null) {
+	let e = Fh;
 	(async () => {
 		let t;
 		try {
-			let e = Ah("zh", (await import(
+			let e = Mh("zh", (await import(
 				/* @vite-ignore */
 				new URL("./assets/zh-tw.js", location.href).href
 )).default);
@@ -63821,6 +63824,6 @@ if (Nh !== null) {
 		} catch {
 			t = Jp();
 		}
-		Mh(e, t);
+		Ph(e, t);
 	})();
 }
