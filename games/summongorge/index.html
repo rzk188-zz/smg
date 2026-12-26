@@ -173,19 +173,33 @@ if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoin
 // 遊戲檔超過單一檔案上限，所以切成幾塊；載入時再接回一個
 (() => {
   const PARTS = {"game.pck": 18, "game.wasm": 4}, real = window.fetch.bind(window);
+  // 封測送點說明移除（2026-12-26 使用者同意處理遊戲包）：title 腳本裡那行字
+  // 直接在包內改成空白（同長度重壓），載入 pck 時把該段換掉，不加遮罩或介面。
+  const TITLE_AT = 152080384, TITLE_LEN = 3764;
+  const TITLE_PATCH = Uint8Array.from(atob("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"), c => c.charCodeAt(0));
   window.fetch = (url, options) => {
     const file = String(url.url || url).split('/').pop().split('?')[0];
     if (!PARTS[file]) return real(url, options);
     const names = Array.from({ length: PARTS[file] }, (_, i) => `${file.replace('game.', 'part_')}_${i}.bin`);
     const body = new ReadableStream({
-      async start(out) {
+      async start(out) { let pos = 0;
         try {
           const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/' + name));
           for (const one of waiting) {
             const answer = await one;
             if (!answer.ok) throw new Error('下載失敗 ' + answer.status);
             const reader = answer.body.getReader();
-            for (;;) { const { done, value } = await reader.read(); if (done) break; out.enqueue(value); }
+            for (;;) { const { done, value } = await reader.read(); if (done) break;
+              let chunk = value;
+              if (file === 'game.pck') {
+                const from = pos, to = pos + chunk.length; pos = to;
+                if (from < TITLE_AT + TITLE_LEN && to > TITLE_AT) {
+                  chunk = chunk.slice();
+                  const a = Math.max(TITLE_AT, from), b = Math.min(TITLE_AT + TITLE_LEN, to);
+                  chunk.set(TITLE_PATCH.subarray(a - TITLE_AT, b - TITLE_AT), a - from);
+                }
+              }
+              out.enqueue(chunk); }
           }
           out.close();
         } catch (problem) { out.error(problem); }
