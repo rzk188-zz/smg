@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net https://lyltlgausydhrrotuuph.supabase.co wss://lyltlgausydhrrotuuph.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net https://lyltlgausydhrrotuuph.supabase.co wss://lyltlgausydhrrotuuph.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="召喚峽谷 Summon Gorge — 貓窩私人試玩版，原作 Summon Gorge，作者同意鎖私人使用，credit 見 CREDITS.md">
 <title>召喚峽谷 Summon Gorge</title>
 <style>
@@ -131,7 +131,7 @@ setRate(0);
 // iPhone 畫面是 3 倍密度，打王時記憶體不夠會整個閃退；最多用 2 倍（看起來一樣清楚）
 if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) { const real = window.devicePixelRatio || 1; try { Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, 2), configurable: true }); } catch (e) {} }
 </script>
-<script src="online.js?v=1710"></script>
+<script src="online.js?v=1711"></script>
 <script src="game.js"></script>
 <script>
 // 遊戲檔超過單一檔案上限，所以切成幾塊；載入時再接回一個
