@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<meta name="description" content="艾琳卓 Elyndra Online — 貓窩版 3D 奇幻 MMORPG，繁體中文。原作 kaan2635，MIT 授權，credit 見 CREDITS.md">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net wss://relay.damus.io wss://nos.lol wss://relay.primal.net wss://nostr.mom; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>艾琳卓 Elyndra Online</title>
+<link rel="icon" href="https://cdn.jsdelivr.net/gh/kaan2635/elyndra-online@33153418622b6298fa46f2ad9c067ae4889da101/assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Nunito+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+<script src="../../guard.js"></script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+<div id="ui"></div>
+<div id="boot">
+  <div class="logo">ELYNDRA<small>艾琳卓 · 古老國度 · ONLINE</small></div>
+  <div class="loadbar"><i></i></div>
+  <div class="loadtext">載入中…</div>
+  <noscript style="color:#fff">這個遊戲需要 JavaScript。</noscript>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
