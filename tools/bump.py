@@ -23,4 +23,22 @@ sw = root / "sw.js"
 s = sw.read_text(encoding="utf-8")
 s = re.sub(r'meow-pub-v(\d+)', lambda m: f"meow-pub-v{int(m.group(1)) + 1}", s, count=1)
 sw.write_text(s, encoding="utf-8")
-print("ok", re.search(r'meow-pub-v\d+', s).group(0))
+version = re.search(r'meow-pub-v\d+', s).group(0)
+# 版號單一來源：bump 後寫回 private，下一版 protect 才不會把 public 蓋回舊版號、
+# 再 bump 出同一個版號（2026-12-26 查證 private v1740/public v1741 漂移，
+# 下一版會重用 v1741，瀏覽器判定 SW 無更新、舊快取不清）。
+private = root.parent / "meow-nest-private-src"
+private_sw = private / "sw.js"
+if private_sw.exists():
+    ps = private_sw.read_text(encoding="utf-8")
+    ps = re.sub(r'meow-pub-v\d+', version, ps, count=1)
+    private_sw.write_text(ps, encoding="utf-8")
+# 召喚峽谷殼層 LOCAL 是手動版號，必須等於本次 SW 版號（protect 前先改好）；
+# 不一致就大聲警告，避免遊戲本體吃舊快取還以為已推新版。
+shell = private / "games" / "summongorge.js"
+if shell.exists():
+    m = re.search(r'games/summongorge/index\.html\?v=(\d+)', shell.read_text(encoding="utf-8"))
+    want = version.removeprefix("meow-pub-v")
+    if m and m.group(1) != want:
+        print(f"WARNING summongorge LOCAL ?v={m.group(1)} != SW {version}，protect 前請先改 LOCAL")
+print("ok", version)
