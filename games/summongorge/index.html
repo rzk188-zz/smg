@@ -62,7 +62,54 @@ canvas{display:block;outline:none;touch-action:none}
   // 好友／組隊／聊天／市場 RPC：後端偶發逾時或 5xx 時自動重試，
   // 不然面板直接跳「連不上網路，等一下再試」、加不了好友（2026-12-26 實機回報，
   // 當下後端探測也逾時 18–30 秒、之後恢復約 1 秒）。只重試網路錯誤與 429/502/503/504。
-  const retryable = u => /\/rest\/v1\/rpc\/(social_|chat_|market_)/.test(u);
+  const retryable = u => /\/rest\/v1\/(rpc\/(social_|chat_|market_)|saves(\?|$)|ranking(\?|$))/.test(u);
+  // 標題畫面「連不上雲端」真因（2026-12-26 23:35 實機）：雲端存檔檢查走
+  // /rest/v1/saves，舊版 retryable 只認好友/聊天/市場 RPC，saves 直接繞過
+  // 攔截，token 過期或後端慢就一次失敗顯示離線中。而且 __sgRefresh 只由
+  // 進場景後的 Weather 同步腳本交出，標題畫面根本還沒有，過期也換不了。
+  // 修法：頁面一載入就自己讀 IndexedDB 的 online.cfg 把 access/refresh
+  // 先備好，saves/ranking 一併進 ensureFresh＋重試（寫入只重打 401 換新，
+  // 避免 rev 衝突重複寫）。不新增任何介面或按鈕。
+  let seedAuth = null;
+  const seedFromIdb = () => {
+    if (seedAuth) return seedAuth;
+    seedAuth = new Promise(done => {
+      try {
+        const open = indexedDB.open('/userfs', 21);
+        open.onerror = () => done();
+        open.onsuccess = () => {
+          try {
+            const db = open.result;
+            const store = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA');
+            const keysReq = store.getAllKeys();
+            keysReq.onerror = () => { db.close(); done(); };
+            keysReq.onsuccess = () => {
+              const key = (keysReq.result || []).find(k => typeof k === 'string' && k.endsWith('/online.cfg'));
+              if (!key) { db.close(); done(); return; }
+              const getReq = store.get(key);
+              getReq.onerror = () => { db.close(); done(); };
+              getReq.onsuccess = () => {
+                try {
+                  const v = getReq.result;
+                  const text = v && v.contents ? new TextDecoder().decode(v.contents) : '';
+                  const jwt = (text.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/) || [])[0];
+                  if (jwt && !window.__sgAuth) window.__sgAuth = jwt;
+                  for (const line of text.split(/\r?\n/)) {
+                    const m = line.match(/^\s*([^=]*refresh[^=]*)\s*=\s*"?([^"\s]+)"?\s*$/i);
+                    if (m && m[2].length > 8 && !window.__sgRefresh) window.__sgRefresh = m[2];
+                  }
+                } catch (e) {}
+                db.close(); done();
+              };
+            };
+          } catch (e) { done(); }
+        };
+      } catch (e) { done(); }
+      setTimeout(done, 3000);
+    });
+    return seedAuth;
+  };
+  seedFromIdb();
   // 2026-12-26 23:16 又跳「連不上，等一下再試」好友也加不了：實測後端整段
   // 逾時 30 秒以上才恢復，舊重試沒有單次逾時上限、請求掛住等到遊戲自己
   // 放棄就跳連不上。改單次逾時就 abort 重打，好友/聊天最多 4 次。
@@ -84,17 +131,24 @@ canvas{display:block;outline:none;touch-action:none}
   let refreshing = null;
   const refreshSession = () => {
     if (refreshing) return refreshing;
-    const rt = window.__sgRefresh;
-    if (!rt) return Promise.resolve(null);
-    refreshing = real('https://' + TO + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      headers: { apikey: TO_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: rt })
-    }).then(async r => {
+    refreshing = (async () => {
+      await seedFromIdb();
+      const rt = window.__sgRefresh;
+      if (!rt) return null;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 25000);
+      try {
+        return await real('https://' + TO + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST', signal: ctl.signal,
+          headers: { apikey: TO_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: rt })
+        });
+      } finally { clearTimeout(timer); }
+    })().then(async r => {
       if (!r.ok) return null;
       const d = await r.json().catch(() => null);
       if (!d || !d.access_token) return null;
-      window.__sgNewAuth = { access: d.access_token, refresh: d.refresh_token || rt, oldAccess: window.__sgAuth || '', oldRefresh: rt };
+      window.__sgNewAuth = { access: d.access_token, refresh: d.refresh_token || window.__sgRefresh || '', oldAccess: window.__sgAuth || '', oldRefresh: window.__sgRefresh || '' };
       window.__sgAuth = d.access_token;
       if (d.refresh_token) window.__sgRefresh = d.refresh_token;
       return d.access_token;
@@ -104,7 +158,13 @@ canvas{display:block;outline:none;touch-action:none}
   // 送出前若 Authorization 是已過期（或快過期）的登入 token，先換新
   const ensureFresh = async opts => {
     try {
-      const cur = getH(opts.headers, 'authorization');
+      await seedFromIdb();
+      let cur = getH(opts.headers, 'authorization');
+      if ((!cur || String(cur).includes(TO_KEY) || String(cur).includes(FROM_KEY)) && window.__sgAuth) {
+        setH(opts, 'Authorization', 'Bearer ' + window.__sgAuth);
+        cur = 'Bearer ' + window.__sgAuth;
+      }
+      if (!getH(opts.headers, 'apikey')) setH(opts, 'apikey', TO_KEY);
       const tok = cur && String(cur).replace(/^Bearer\s+/i, '');
       if (tok && tok.startsWith('eyJ') && jwtExp(tok) * 1000 < Date.now() + 60000) {
         const nt = await refreshSession();
@@ -115,7 +175,9 @@ canvas{display:block;outline:none;touch-action:none}
   };
   const withRetry = async (u, opts) => {
     const market = /\/rpc\/market_/.test(u);
-    const tries = market ? 3 : 4, limit = 15000;
+    const method = String(opts.method || 'GET').toUpperCase();
+    const write = method !== 'GET' && method !== 'HEAD' && /\/rest\/v1\/(saves|ranking)/.test(u);
+    const tries = write ? 2 : market ? 3 : 5, limit = 15000;
     let lastErr;
     for (let i = 0; i < tries; i++) {
       const ctl = new AbortController();
@@ -132,12 +194,12 @@ canvas{display:block;outline:none;touch-action:none}
           if (nt) { setH(opts, 'Authorization', 'Bearer ' + nt); continue; }
           return r;
         }
-        if (![429, 502, 503, 504].includes(r.status) || i === tries - 1) return r;
+        if (write || ![429, 502, 503, 504].includes(r.status) || i === tries - 1) return r;
         lastErr = new Error('http ' + r.status);
       } catch (e) {
         clearTimeout(timer);
         if (opts.signal && opts.signal.aborted) throw e;
-        lastErr = e; if (i === tries - 1) throw e;
+        lastErr = e; if (write || i === tries - 1) throw e;
       }
       await new Promise(s => setTimeout(s, 500 * (i + 1)));
     }
@@ -145,7 +207,7 @@ canvas{display:block;outline:none;touch-action:none}
   };
   window.fetch = (url, options) => {
     const raw = String(url && url.url || url);
-    const toOurs = raw.includes(FROM) || (raw.includes(TO) && retryable(raw));
+    const toOurs = raw.includes(FROM) || (raw.includes(TO) && (retryable(raw) || raw.includes('/rest/v1/') || raw.includes('/auth/v1/user')));
     if (!toOurs) return real(url, options);
     const opts = Object.assign({}, options || {});
     if (!opts.method && url && url.method) opts.method = url.method;
@@ -185,7 +247,7 @@ canvas{display:block;outline:none;touch-action:none}
       } catch (e) {}
       return ensureFresh(opts).then(o => withRetry(target, o));
     }
-    if (isRest) return ensureFresh(opts).then(o => real(target, o));
+    if (isRest || target.includes('/auth/v1/user')) return ensureFresh(opts).then(o => withRetry(target, o));
     return real(target, opts);
   };
   const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.setRequestHeader;
