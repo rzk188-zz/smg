@@ -66,9 +66,56 @@ canvas{display:block;outline:none;touch-action:none}
   // 2026-12-26 23:16 又跳「連不上，等一下再試」好友也加不了：實測後端整段
   // 逾時 30 秒以上才恢復，舊重試沒有單次逾時上限、請求掛住等到遊戲自己
   // 放棄就跳連不上。改單次逾時就 abort 重打，好友/聊天最多 4 次。
+  // 登入 token 約一小時過期，玩家玩久了 token 過期，RPC 回 401，
+  // 面板就跳「連不上網路」、好友代碼永遠 ......（2026-12-26 23:29 實機，
+  // 最後登入已 2 小時前；新測試帳號都正常）。殼層自動用 refresh token
+  // 換新 access token 再送，並把新 token 交回遊戲寫回 online.cfg，
+  // 避免遊戲之後拿舊 refresh token 去換而被登出。
+  const jwtExp = t => { try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { return 0; } };
+  const getH = (h, k) => !h ? undefined : h instanceof Headers ? h.get(k) :
+    Array.isArray(h) ? (h.find(p => String(p[0]).toLowerCase() === k) || [])[1] :
+    h[k] || h[k.replace(/\b\w/g, c => c.toUpperCase())];
+  const setH = (opts, k, v) => {
+    const h = opts.headers;
+    if (h instanceof Headers) h.set(k, v);
+    else if (Array.isArray(h)) opts.headers = h.filter(p => String(p[0]).toLowerCase() !== k.toLowerCase()).concat([[k, v]]);
+    else opts.headers = Object.assign({}, h, { [k]: v });
+  };
+  let refreshing = null;
+  const refreshSession = () => {
+    if (refreshing) return refreshing;
+    const rt = window.__sgRefresh;
+    if (!rt) return Promise.resolve(null);
+    refreshing = real('https://' + TO + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: { apikey: TO_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: rt })
+    }).then(async r => {
+      if (!r.ok) return null;
+      const d = await r.json().catch(() => null);
+      if (!d || !d.access_token) return null;
+      window.__sgNewAuth = { access: d.access_token, refresh: d.refresh_token || rt, oldAccess: window.__sgAuth || '', oldRefresh: rt };
+      window.__sgAuth = d.access_token;
+      if (d.refresh_token) window.__sgRefresh = d.refresh_token;
+      return d.access_token;
+    }).catch(() => null).finally(() => { refreshing = null; });
+    return refreshing;
+  };
+  // 送出前若 Authorization 是已過期（或快過期）的登入 token，先換新
+  const ensureFresh = async opts => {
+    try {
+      const cur = getH(opts.headers, 'authorization');
+      const tok = cur && String(cur).replace(/^Bearer\s+/i, '');
+      if (tok && tok.startsWith('eyJ') && jwtExp(tok) * 1000 < Date.now() + 60000) {
+        const nt = await refreshSession();
+        if (nt) setH(opts, 'Authorization', 'Bearer ' + nt);
+      }
+    } catch (e) {}
+    return opts;
+  };
   const withRetry = async (u, opts) => {
     const market = /\/rpc\/market_/.test(u);
-    const tries = market ? 3 : 5, limit = market ? 12000 : 8000;
+    const tries = market ? 3 : 4, limit = 15000;
     let lastErr;
     for (let i = 0; i < tries; i++) {
       const ctl = new AbortController();
@@ -80,6 +127,11 @@ canvas{display:block;outline:none;touch-action:none}
       try {
         const r = await real(u, Object.assign({}, opts, { signal: ctl.signal }));
         clearTimeout(timer);
+        if (r.status === 401 && i < tries - 1 && window.__sgRefresh) {
+          const nt = await refreshSession();
+          if (nt) { setH(opts, 'Authorization', 'Bearer ' + nt); continue; }
+          return r;
+        }
         if (![429, 502, 503, 504].includes(r.status) || i === tries - 1) return r;
         lastErr = new Error('http ' + r.status);
       } catch (e) {
@@ -100,6 +152,7 @@ canvas{display:block;outline:none;touch-action:none}
     opts.headers = fixHeaders(opts.headers || (url && url.headers));
     if (opts.body === undefined && url && url.body) opts.body = url.body;
     const target = fixUrl(raw);
+    const isRest = target.includes(TO) && target.includes('/rest/v1/');
     // Godot HTTPRequest 的 body 是 Uint8Array 不是字串，舊版只重試字串 body，
     // 等於好友/聊天請求根本沒進重試，後端一卡就跳連不上、代碼永遠 ......。
     // 可重用的 body 型別都進重試；沒帶登入 token 時用遊戲交給殼層的 token 補上，
@@ -130,8 +183,9 @@ canvas{display:block;outline:none;touch-action:none}
           }
         }
       } catch (e) {}
-      return withRetry(target, opts);
+      return ensureFresh(opts).then(o => withRetry(target, o));
     }
+    if (isRest) return ensureFresh(opts).then(o => real(target, o));
     return real(target, opts);
   };
   const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.setRequestHeader;
@@ -478,12 +532,31 @@ func _auth(delta: float) -> void:
 	var cf := ConfigFile.new()
 	if cf.load("user://online.cfg") != OK:
 		return
+	# 殼層刷新了 token 就寫回 online.cfg，遊戲之後才不會拿舊的去換
+	var na = _win.eval("window.__sgNewAuth ? JSON.stringify(window.__sgNewAuth) : ''")
+	if na != null and str(na) != "":
+		var d = JSON.parse_string(str(na))
+		if d is Dictionary:
+			var changed := false
+			for sec2 in cf.get_sections():
+				for k2 in cf.get_section_keys(sec2):
+					var v2 := str(cf.get_value(sec2, k2, ""))
+					if v2 != "" and v2 == str(d.get("oldAccess", "")):
+						cf.set_value(sec2, k2, str(d.get("access", "")))
+						changed = true
+					elif v2 != "" and v2 == str(d.get("oldRefresh", "")):
+						cf.set_value(sec2, k2, str(d.get("refresh", "")))
+						changed = true
+			if changed:
+				cf.save("user://online.cfg")
+			_win.eval("window.__sgNewAuth=null;")
 	for sec in cf.get_sections():
 		for k in cf.get_section_keys(sec):
 			var v := str(cf.get_value(sec, k, ""))
 			if v.begins_with("eyJ") and v.count(".") == 2:
 				_win.eval("window.__sgAuth=" + JSON.stringify(v) + ";")
-				return
+			elif k.to_lower().contains("refresh") and v.length() > 8:
+				_win.eval("window.__sgRefresh=" + JSON.stringify(v) + ";")
 func _smooth(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	for node in _others.values():
