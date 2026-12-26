@@ -44,7 +44,7 @@ canvas{display:block;outline:none;touch-action:none}
   const FROM = 'kuhhfnxhquyfflvewprn.supabase.co', TO = 'lyltlgausydhrrotuuph.supabase.co';
   const FROM_KEY = 'sb_publishable_4LiEYobTMdHok-YeRrHxCg_-SRnIsb9';
   const TO_KEY = 'sb_publishable_bb0QLVG0WZrhqraxFpewWA_n_cyIm9z';
-  const fixUrl = u => String(u).split(FROM).join(TO);
+  const fixUrl = u => String(u).split(FROM).join(TO).split(FROM_KEY).join(TO_KEY);
   const fixVal = v => typeof v === 'string' ? v.split(FROM_KEY).join(TO_KEY) : v;
   const fixHeaders = h => {
     if (!h) return h;
@@ -59,14 +59,34 @@ canvas{display:block;outline:none;touch-action:none}
     } catch (e) { return h; }
   };
   const real = window.fetch.bind(window);
+  // 好友／組隊／聊天／市場 RPC：後端偶發逾時或 5xx 時自動重試，
+  // 不然面板直接跳「連不上網路，等一下再試」、加不了好友（2026-12-26 實機回報，
+  // 當下後端探測也逾時 18–30 秒、之後恢復約 1 秒）。只重試網路錯誤與 429/502/503/504。
+  const retryable = u => /\/rest\/v1\/rpc\/(social_|chat_|market_)/.test(u);
+  const withRetry = async (u, opts) => {
+    let lastErr;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await real(u, opts);
+        if (![429, 502, 503, 504].includes(r.status) || i === 2) return r;
+        lastErr = new Error('http ' + r.status);
+      } catch (e) { lastErr = e; if (i === 2) throw e; }
+      await new Promise(s => setTimeout(s, 700 * (i + 1)));
+    }
+    throw lastErr;
+  };
   window.fetch = (url, options) => {
     const raw = String(url && url.url || url);
-    if (!raw.includes(FROM)) return real(url, options);
+    const toOurs = raw.includes(FROM) || (raw.includes(TO) && retryable(raw));
+    if (!toOurs) return real(url, options);
     const opts = Object.assign({}, options || {});
     if (!opts.method && url && url.method) opts.method = url.method;
     opts.headers = fixHeaders(opts.headers || (url && url.headers));
     if (opts.body === undefined && url && url.body) opts.body = url.body;
-    return real(fixUrl(raw), opts);
+    const target = fixUrl(raw);
+    if (retryable(target) && (typeof opts.body === 'string' || opts.body === undefined))
+      return withRetry(target, opts);
+    return real(target, opts);
   };
   const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.setRequestHeader;
   XMLHttpRequest.prototype.open = function (m, u) {
