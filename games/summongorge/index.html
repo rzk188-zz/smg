@@ -7,7 +7,7 @@
 <meta name="description" content="召喚峽谷 Summon Gorge — 貓窩私人試玩版，原作 Summon Gorge，作者同意鎖私人使用，credit 見 CREDITS.md">
 <title>召喚峽谷 Summon Gorge</title>
 <style>
-@font-face{font-family:Cubic;src:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@2eaf9fd880332240e80cfec0e7091e831db0a336/cover.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cubic;src:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/cover.woff2) format("woff2");font-display:swap}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0f24;color:#fff;font:17px/1.6 Cubic,"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif}
 canvas{display:block;outline:none;touch-action:none}
 #cover{position:fixed;inset:0;overflow:hidden;background:#3b78c4;transition:opacity .7s;user-select:none}
@@ -24,7 +24,7 @@ canvas{display:block;outline:none;touch-action:none}
 #tip b{color:#ffe37a;font-weight:400;margin-right:.6em}
 #track{position:relative;height:clamp(14px,3.4vh,22px);padding:3px;background:#2a1a12;border:3px solid #e2b25c;border-radius:14px;box-shadow:0 3px 0 #1409,inset 0 2px 5px #0009}
 #fill{height:100%;width:0;min-width:16px;border-radius:9px;background:linear-gradient(#ffe39a,#ffb63c 45%,#f0932a);box-shadow:inset 0 0 0 1px #fff0b4;transition:width .25s}
-#fox{position:absolute;bottom:100%;left:0;width:516px;height:182px;margin:0 0 -1px -490px;background:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@2eaf9fd880332240e80cfec0e7091e831db0a336/run_party.webp) 0 0/2064px 182px no-repeat;animation:run .5s steps(4) infinite;transform-origin:95% 100%;--s:.62;scale:var(--s);filter:drop-shadow(0 3px 2px #0006)}
+#fox{position:absolute;bottom:100%;left:0;width:516px;height:182px;margin:0 0 -1px -490px;background:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/run_party.webp) 0 0/2064px 182px no-repeat;animation:run .5s steps(4) infinite;transform-origin:95% 100%;--s:.62;scale:var(--s);filter:drop-shadow(0 3px 2px #0006)}
 @media (max-height:480px){#fox{--s:.44}}
 @keyframes run{from{background-position-x:0}to{background-position-x:-2064px}}
 #start{display:flex;justify-content:space-between;margin:7px 2px 0;font-size:clamp(14px,2.6vh,20px);color:#ffe7b8;text-shadow:0 2px 0 #000a,0 0 6px #000}
@@ -38,10 +38,10 @@ canvas{display:block;outline:none;touch-action:none}
 <body>
 <canvas id="canvas" tabindex="0">你的瀏覽器不支援這個遊戲。</canvas>
 <div id="cover">
-<div class="art on" style="background-image:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@2eaf9fd880332240e80cfec0e7091e831db0a336/cover_day.webp)"></div>
+<div class="art on" style="background-image:url(https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/cover_day.webp)"></div>
 <div id="shade"></div>
 <canvas id="sparks"></canvas>
-<img id="logo" src="https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@2eaf9fd880332240e80cfec0e7091e831db0a336/logo2_a.webp" alt="召喚峽谷">
+<img id="logo" src="https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/logo2_a.webp" alt="召喚峽谷">
 <div id="foot">
 <div id="track"><div id="fill"></div><div id="fox"></div></div>
 <div id="start"><span id="note" role="status">正在打開峽谷的大門…</span><span id="rate">0%</span></div>
@@ -60,12 +60,53 @@ canvas{display:block;outline:none;touch-action:none}
   };
 })();</script>
 <script>
+/* 切到別的分頁、別的視窗時遊戲繼續跑（使用者 2026-12-26）：瀏覽器在背景會停掉 requestAnimationFrame，改由 Worker 計時來推 */
+(() => {
+  const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+  const live = new Map(), wait = new Map();
+  let next = 1e9, worker = null, timer = 0;
+  const run = () => {
+    if (!document.hidden) return;
+    const list = [...wait.values()]; wait.clear();
+    const now = performance.now();
+    for (const one of list) { try { one(now); } catch (error) { console.error(error); } }
+  };
+  const start = () => {
+    stop();
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
+      worker.onmessage = run;
+      worker.onerror = () => { if (!timer) timer = setInterval(run, 50); };
+    } catch (error) { timer = setInterval(run, 50); }
+  };
+  const stop = () => { if (worker) worker.terminate(); worker = null; clearInterval(timer); timer = 0; };
+  window.requestAnimationFrame = (call) => {
+    if (document.hidden) { wait.set(++next, call); return next; }
+    const id = raf((time) => { live.delete(id); call(time); });
+    live.set(id, call);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => { wait.delete(id); live.delete(id); caf(id); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      for (const [id, call] of live) { caf(id); wait.set(id, call); }
+      live.clear();
+      start();
+    } else {
+      stop();
+      const list = [...wait.values()]; wait.clear();
+      for (const call of list) window.requestAnimationFrame(call);
+    }
+  });
+})();
+</script>
+<script>
 // 等待畫面：白天的峽谷、四個職業一起跑、小提示
 // 等待畫面的語言：照瀏覽器的語言（遊戲裡的語言另外選）
 const EN = !/^zh/i.test(navigator.language || 'zh');
 const TIPS = EN ? ["Your soul hunts on its own, so you can focus on dodging.", "Water beats Fire, Fire beats Ice, Ice beats Poison, Poison beats Fighting, Fighting beats Psychic, Psychic beats Thunder, Thunder beats Water.", "Your first Rebirth comes at Lv. 110.", "Drag a scroll onto gear to power it up.", "Shiny pets boost your EXP and damage.", "Manual hunting gives 1.5x the EXP of auto.", "Turn on your buffs before fighting a king.", "The Forgotten Clocktower raid opens at Lv. 30."] : ["靈魂會自己找怪物打，你可以專心閃招。", "屬性相剋：水剋火、火剋冰、冰剋毒、毒剋格鬥、格鬥剋念力、念力剋雷、雷剋水。", "110 等可以第一次轉生，學會最華麗的專屬技能。", "把卷軸拖到裝備上，就能提升能力。", "閃星寵物帶在身邊，經驗和傷害都會變多。", "手動練功的經驗是自動的 1.5 倍。", "打王之前，記得先開狀態技。", "30 等可以挑戰組隊副本「遺忘鐘塔」。", "打開目錄，可以找到所有功能。"];
 const $ = id => document.getElementById(id);
-if (EN) { document.documentElement.lang = 'en'; $('logo').src = 'https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@2eaf9fd880332240e80cfec0e7091e831db0a336/logo2_a_en.webp'; $('logo').alt = 'Summon Gorge'; $('turn').textContent = 'Turn your phone sideways for a bigger view'; $('note').textContent = 'Opening the gates of the gorge...'; }
+if (EN) { document.documentElement.lang = 'en'; $('logo').src = 'https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/logo2_a_en.webp'; $('logo').alt = 'Summon Gorge'; $('turn').textContent = 'Turn your phone sideways for a bigger view'; $('note').textContent = 'Opening the gates of the gorge...'; }
 let tipAt = Math.floor(Math.random() * TIPS.length);
 const showTip = () => { $('tip').style.opacity = 0; setTimeout(() => { $('tip').innerHTML = EN ? '<b>TIP</b>' : '<b>小提示</b>'; $('tip').append(TIPS[tipAt++ % TIPS.length]); $('tip').style.opacity = 1; }, 350); };
 showTip();
@@ -95,7 +136,7 @@ if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoin
 <script>
 // 遊戲檔超過單一檔案上限，所以切成幾塊；載入時再接回一個
 (() => {
-  const PARTS = {"game.pck": 16, "game.wasm": 4}, real = window.fetch.bind(window);
+  const PARTS = {"game.pck": 18, "game.wasm": 4}, real = window.fetch.bind(window);
   window.fetch = (url, options) => {
     const file = String(url.url || url).split('/').pop().split('?')[0];
     if (!PARTS[file]) return real(url, options);
@@ -103,7 +144,7 @@ if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || navigator.maxTouchPoin
     const body = new ReadableStream({
       async start(out) {
         try {
-          const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@2eaf9fd880332240e80cfec0e7091e831db0a336/' + name));
+          const waiting = names.map((name) => real('https://cdn.jsdelivr.net/gh/summon-gorge/summon-gorge.github.io@8e4d2b154a92cb9a86d35f0818ad6d58e899bab8/' + name));
           for (const one of waiting) {
             const answer = await one;
             if (!answer.ok) throw new Error('下載失敗 ' + answer.status);
@@ -130,7 +171,7 @@ const args = await canSound() ? [] : ['--audio-driver', 'Dummy'];
 const engine = new Engine({
   executable: 'game', mainPack: 'game.pck', canvas,
   canvasResizePolicy: 2, focusCanvas: true, args,
-  fileSizes: { 'game.pck': 137808332, 'game.wasm': 32012415 },
+  fileSizes: { 'game.pck': 154497752, 'game.wasm': 32012415 },
   onProgress: (now, total) => { if (total) setRate(Math.min(99, now / total * 99)); },
 });
 await engine.startGame(); setRate(100); await new Promise(r => setTimeout(r, 350)); cover.classList.add('out'); canvas.focus(); setTimeout(() => { cover.hidden = true; sparking = false; clearInterval(clock); }, 700);
