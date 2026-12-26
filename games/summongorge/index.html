@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net https://kuhhfnxhquyfflvewprn.supabase.co wss://kuhhfnxhquyfflvewprn.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="召喚峽谷 Summon Gorge — 貓窩私人試玩版，原作 Summon Gorge，作者同意鎖私人使用，credit 見 CREDITS.md">
 <title>召喚峽谷 Summon Gorge</title>
 <style>
@@ -50,7 +50,15 @@ canvas{display:block;outline:none;touch-action:none}
 <div id="turn">把手機轉成橫的，畫面會更大</div>
 </div>
 </div>
-<script>window.GAME_PUBLIC = true; try { navigator.storage.persist(); } catch (e) {}</script>
+<script>window.GAME_PUBLIC = true; try { navigator.storage.persist(); } catch (e) {}
+// 貓窩版帳號跟原作者分開：擋掉所有連往原作者後端的請求，遊戲只用本機存檔，
+// 存檔由貓窩殼層橋接存進貓窩綁定帳號（Google／信箱）。
+(() => { const real = window.fetch.bind(window);
+  window.fetch = (url, options) => {
+    if (String(url && url.url || url).includes('kuhhfnxhquyfflvewprn')) return Promise.reject(new TypeError('offline'));
+    return real(url, options);
+  };
+})();</script>
 <script>
 // 等待畫面：白天的峽谷、四個職業一起跑、小提示
 // 等待畫面的語言：照瀏覽器的語言（遊戲裡的語言另外選）

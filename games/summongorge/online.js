@@ -1,4 +1,4 @@
-// 帳號和雲端存檔的設定。
-// key：Supabase 的 Publishable key（sb_publishable_ 開頭），貼在最後面那對引號中間
-// 千萬不要貼 secret key 或 service_role，那是管理員用的，貼了別人就能改你的資料庫。
-window.GAME_ONLINE = {"url": "https://kuhhfnxhquyfflvewprn.supabase.co", "key": "sb_publishable_4LiEYobTMdHok-YeRrHxCg_-SRnIsb9"};
+// 貓窩版不用原作者的線上帳號（2026-12-26 使用者定案：不要跟原作者同一個）。
+// 不給 GAME_ONLINE，遊戲走本機存檔（save.cfg 等），再由貓窩殼層橋接存進
+// 貓窩綁定帳號（Google／信箱，ctx.accountSave("summongorge")），刪小窩保留。
+window.GAME_ONLINE = null;
