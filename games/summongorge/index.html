@@ -501,8 +501,6 @@ var _me = null
 var _look := {}
 var _look_t := 9.0
 var _auth_t := 9.0
-var _top_t := 9.0
-var _top_done := {}
 var _W = null
 var region := ""
 var more := 0
@@ -543,7 +541,6 @@ func _player():
 	_me = scene.find_child("Player", true, false)
 	return _me
 func _process(delta: float) -> void:
-	_topup(delta)
 	if _win == null:
 		return
 	_auth(delta)
@@ -561,65 +558,12 @@ func _process(delta: float) -> void:
 	var f = p.get("facing")
 	var me := {"name": str(GameState.player_name), "map": str(GameState.map_id), "job": str(GameState.player_class), "level": int(GameState.level), "x": p.global_position.x, "y": p.global_position.y, "f": -1 if f != null and float(f) < 0.0 else 1, "points": int(GameState.points), "look": _look}
 	_win.eval("window.__sgMe=" + JSON.stringify(me) + ";")
-func _topup(delta: float) -> void:
-	# 儲值改回玩家自己點（2026-12-26 使用者定案）：原作公開版把儲值
-	# 按鈕灰掉、按了只跳「儲值還沒開放」。這裡把原有按鈕啟用，
-	# 點了直接加點（台幣 1 元 = 5 點，照原作牌面），不新增介面。
-	_top_t += delta
-	if _top_t < 0.5:
-		return
-	_top_t = 0.0
-	var root = get_tree().root
-	if root == null:
-		return
-	for b in root.find_children("*", "Button", true, false):
-		var btn := b as Button
-		if btn == null:
-			continue
-		var t := btn.text.strip_edges()
-		if not t.begins_with("NT$"):
-			continue
-		if btn.disabled:
-			btn.disabled = false
-		var id := btn.get_instance_id()
-		if _top_done.has(id):
-			continue
-		_top_done[id] = true
-		var amt := int(t.replace("NT$", "").replace(",", "").strip_edges()) * 5
-		if amt <= 0:
-			continue
-		for c in btn.pressed.get_connections():
-			btn.pressed.disconnect(c.callable)
-		btn.pressed.connect(_topup_pressed.bind(amt))
-	for l in root.find_children("*", "Label", true, false):
-		var lab := l as Label
-		if lab != null and lab.text.contains("儲值還沒開放"):
-			lab.text = "測試版：按了直接給點數，不會真的收錢。"
-func _fmt(n: int) -> String:
-	var s := str(absi(n))
-	var out := ""
-	while s.length() > 3:
-		out = "," + s.right(3) + out
-		s = s.left(s.length() - 3)
-	return ("-" if n < 0 else "") + s + out
-func _topup_pressed(amt: int) -> void:
-	GameState.points = int(GameState.points) + amt
-	var root = get_tree().root
-	if root == null:
-		return
-	for l in root.find_children("*", "Label", true, false):
-		var lab := l as Label
-		if lab == null:
-			continue
-		if lab.text.begins_with("目前有") and lab.text.contains("點"):
-			lab.text = "目前有 " + _fmt(int(GameState.points)) + " 點"
-		elif lab.text.begins_with("點數 "):
-			lab.text = "點數 " + _fmt(int(GameState.points))
 func _auth(delta: float) -> void:
 	# 存檔橋接靠殼層認登入身分。舊版靠殼層掃 IndexedDB 存檔猜 token
 	# 路徑，掃不到就永遠認不到。改由遊戲自己讀 online.cfg 把
-	# access_token 交給殼層（不新增介面）。點數改回玩家自己點，
-	# 同步腳本不再覆寫 GameState.points。
+	# access_token 交給殼層（不新增介面）。點數只由後台 gift 給予
+	# （2026-12-27 使用者定案移除玩家自加點，儲值按鈕維持原作灰掉），
+	# 同步腳本不覆寫 GameState.points。
 	_auth_t += delta
 	if _auth_t < 2.0:
 		return
