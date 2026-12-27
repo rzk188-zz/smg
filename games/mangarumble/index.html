@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<!-- 漫畫大亂鬥 MANGA RUMBLE 鎖私人殼層（2026-12-27 A 方案）
+     原作 psgo555，非官方同人、免費非營利；程式 PolyForm Noncommercial 1.0.0，
+     角色／音效／影像版權屬原版權方。原站 X-Frame-Options: DENY 不能 iframe，
+     本頁執行期 fetch 原站 index.html 注入（原站靜態檔 CORS *），
+     貓窩倉庫不放任何原作程式與素材，自動跟原站最新版。
+     原站：https://manga-rumble.pages.dev/ -->
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; script-src * data: blob: 'unsafe-inline' 'unsafe-eval'; style-src * data: blob: 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; font-src * data: blob:; connect-src * data: blob:; worker-src * blob:">
+<title>漫畫大亂鬥 MANGA RUMBLE</title>
+<base href="https://manga-rumble.pages.dev/">
+<style>html,body{margin:0;padding:0;background:#111;color:#fff;font-family:sans-serif}
+#mrLoading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}</style>
+</head>
+<body>
+<div id="mrLoading"><div style="font-size:44px">💥</div><div>漫畫大亂鬥載入中…</div>
+<div style="font-size:13px;opacity:.7">非官方同人・免費非營利｜原作 manga-rumble.pages.dev</div></div>
+<script>
+(function(){
+"use strict";
+var ORIGIN = "https://manga-rumble.pages.dev/";
+// 原站 /api/* 是絕對路徑，注入後會打到貓窩網域：攔截回 404 讓遊戲走預設規則降級
+// （config 抓不到用預設、雲端存檔/回報/診斷失效不影響本機玩；online 本來就只在原站送）
+var rawFetch = window.fetch.bind(window);
+window.fetch = function(input, init){
+  try{
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    var u = new URL(url, location.href);
+    if(u.origin === location.origin && u.pathname.indexOf("/api/") === 0)
+      return Promise.resolve(new Response(JSON.stringify({ok:false}), {status:404, headers:{"Content-Type":"application/json"}}));
+  }catch(e){}
+  return rawFetch(input, init);
+};
+function abs(u){ try{ return new URL(u, ORIGIN).href; }catch(e){ return u; } }
+async function boot(){
+  var res = await rawFetch(ORIGIN, {cache:"no-cache"});
+  if(!res.ok) throw new Error("原站回應 " + res.status);
+  var html = await res.text();
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  // head：樣式與字型（相對路徑改原站絕對路徑）
+  doc.querySelectorAll('link[rel="stylesheet"],link[rel="preconnect"],link[rel="icon"]').forEach(function(l){
+    var n = document.createElement("link");
+    n.rel = l.rel; n.href = abs(l.getAttribute("href") || "");
+    if(l.crossOrigin) n.crossOrigin = l.crossOrigin;
+    document.head.appendChild(n);
+  });
+  // importmap 必須在任何 module 之前
+  var im = doc.querySelector('script[type="importmap"]');
+  if(im){ var s = document.createElement("script"); s.type = "importmap"; s.textContent = im.textContent; document.head.appendChild(s); }
+  // body 內容（innerHTML 的 script 不會執行，下面逐支處理）
+  var loading = document.getElementById("mrLoading");
+  var scripts = Array.prototype.slice.call(doc.querySelectorAll("script"));
+  scripts.forEach(function(sc){ sc.remove(); });
+  document.body.innerHTML = doc.body.innerHTML;
+  if(doc.body.className) document.body.className = doc.body.className;
+  // 先跑 inline script（原站順序），再載 module
+  for(var i=0;i<scripts.length;i++){
+    var sc = scripts[i];
+    if(sc.type === "importmap") continue;
+    if(sc.src) continue;
+    if(!sc.textContent.trim()) continue;
+    var n = document.createElement("script");
+    if(sc.type) n.type = sc.type;
+    n.textContent = sc.textContent;
+    document.body.appendChild(n);
+  }
+  for(var j=0;j<scripts.length;j++){
+    var m = scripts[j];
+    if(!m.src) continue;
+    var el = document.createElement("script");
+    el.type = m.type || "text/javascript";
+    el.src = abs(m.getAttribute("src"));
+    document.body.appendChild(el);
+  }
+  if(loading) loading.remove();
+}
+boot().catch(function(e){
+  var el = document.getElementById("mrLoading");
+  if(el) el.innerHTML = "<div style='font-size:40px'>💥</div><div>載入失敗，可能是原站暫時連不上</div>" +
+    "<button onclick='location.reload()' style='padding:10px 22px;border-radius:12px;border:0;font-size:16px'>再試一次</button>" +
+    "<div style='font-size:13px;opacity:.7'>" + String(e && e.message || e) + "</div>";
+});
+})();
+</script>
+</body>
+</html>
