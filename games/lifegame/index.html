@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<!-- 日常生活遊戲（原創，2026-12-27 移進貓窩、先鎖私人，公告未發）
+     本體 React+Three.js 打包；素材 gzip+base64 分片 part00-07.js，載入後還原 blob。
+     存檔走外層殼層 games/lifegame.js 的小窩共用狀態（postMessage 橋接）。
+     素材：Copy.zip 角色（VRoid 官方範例 pixiv CC0、Quaternius 動作 CC0，照原檔不更改）；
+     B 主街 JapanStreetModularPackLite（AlleyBits，可商用免標註、不可轉散布素材本身，招牌已重繪繁中）。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' blob: 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:">
+<link rel="icon" href="data:,">
+<title>日常生活遊戲</title>
+<link rel="stylesheet" href="style.css?v=1761">
+<style>html,body{margin:0;padding:0;background:#bfe6f7;font-family:sans-serif}
+#lifeLoading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px;color:#43302a}
+.hatch-space-root{min-height:100dvh}</style>
+</head>
+<body>
+<div id="lifeLoading"><div style="font-size:44px">🏠</div><div id="lifeLoadText">日常生活載入中… 0%</div></div>
+<div data-generated-space-root=""></div>
+<script>
+(function(){
+"use strict";
+var PARTS = 8, V = "1761";
+var text = document.getElementById("lifeLoadText");
+function fail(msg){ text.textContent = msg || "素材載入失敗，請重新打開再試一次"; }
+async function gunzipB64(b64){
+  var bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  if (typeof DecompressionStream === "undefined") throw new Error("瀏覽器太舊，解不開素材");
+  var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(stream).blob();
+}
+function loadScript(src){
+  return new Promise(function(resolve, reject){
+    var s = document.createElement("script");
+    s.src = src; s.onload = resolve; s.onerror = function(){ reject(new Error(src)); };
+    document.head.appendChild(s);
+  });
+}
+(async function(){
+  try{
+    var done = 0;
+    await Promise.all(Array.from({length:PARTS}, function(_, i){
+      return loadScript("part" + String(i).padStart(2,"0") + ".js?v=" + V).then(function(){
+        done++; text.textContent = "日常生活載入中… " + Math.round(done/PARTS*70) + "%";
+      });
+    }));
+    var assets = window.__LIFE_ASSETS__ || {};
+    var names = Object.keys(assets), blobs = {}, n = 0;
+    for (var j=0;j<names.length;j++){
+      var name = names[j];
+      var blob = await gunzipB64(assets[name]);
+      var type = name.endsWith(".webp") ? "image/webp" : name.endsWith(".png") ? "image/png" : "application/octet-stream";
+      blobs[name] = URL.createObjectURL(new Blob([blob], {type:type}));
+      if (++n % 12 === 0) text.textContent = "日常生活載入中… " + (70 + Math.round(n/names.length*30)) + "%";
+    }
+    window.__LIFE_ASSETS__ = null;
+    var baseName = function(url){
+      try{ return decodeURIComponent(String(url).split("?")[0].split("#")[0].split("/").pop()); }
+      catch(e){ return ""; }
+    };
+    var rawFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var hit = blobs[baseName(url)];
+      if (hit) return rawFetch(hit);
+      return rawFetch(input, init);
+    };
+    var desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+    if (desc && desc.set){
+      Object.defineProperty(HTMLImageElement.prototype, "src", {
+        configurable:true, enumerable:true,
+        get:function(){ return desc.get.call(this); },
+        set:function(v){
+          var hit = blobs[baseName(v)];
+          desc.set.call(this, hit || v);
+        }
+      });
+    }
+    text.textContent = "日常生活載入中… 100%";
+    await loadScript("main.js?v=" + V);
+    var loading = document.getElementById("lifeLoading");
+    if (loading) loading.remove();
+  }catch(e){
+    console.error(e);
+    fail("素材載入失敗，請重新打開再試一次");
+  }
+})();
+})();
+</script>
+</body>
+</html>
