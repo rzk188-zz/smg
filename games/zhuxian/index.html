@@ -17,6 +17,9 @@
          （update_242，綁 uid、版本防覆寫）、世界宗門名單與聊天走貓窩即時頻道；
          仙盟／戰爭／交易／尋寶／王城第一版用前端內建本機模擬，推播／禮包碼／
          作者留言／管理後台沒有。完全不連原作者伺服器，CSP 已移除原作者主機。
+         2026-12-28 負責人指示移除原作者 Discord 群入口：loader 載入時清掉
+         discord.gg 連結文字，CSS 隱藏 .auth-discord 大按鈕與 discord.gg 連結
+         （登入畫面、繼續修行畫面、好友邀請小連結三處），不重打包 pack。
          credit 見 CREDITS.md。 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f7f1de' font-family='serif' font-weight='bold'%3E%E4%BB%99%3C/text%3E%3C/svg%3E" />
@@ -27,7 +30,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="諸仙回憶錄" />
     <title>諸仙回憶錄</title>
-    <style>html,body{margin:0;padding:0;height:100%;overscroll-behavior:none;background:#141033}canvas{max-width:100%}#root{height:100dvh;overflow:hidden;overscroll-behavior:none}</style>
+    <style>html,body{margin:0;padding:0;height:100%;overscroll-behavior:none;background:#141033}canvas{max-width:100%}#root{height:100dvh;overflow:hidden;overscroll-behavior:none}.auth-discord,a[href*="discord.gg"]{display:none!important}</style>
   </head>
   <body>
     <div id="root">
@@ -87,6 +90,11 @@
           var css=await gunzipText(pack.css);
           var st=document.createElement("style"); st.textContent=css; document.head.appendChild(st);
           var js=await gunzipText(pack.js);
+          // 移除原作者 Discord 群入口（負責人 2026-12-28 指示）：清連結與邀請文案，
+          // 按鈕本體由上方 CSS .auth-discord／a[href*="discord.gg"] 隱藏。
+          js=js.split("https://discord.gg/JjA6f9v4jV").join("")
+               .split("discord.gg/JjA6f9v4jV").join("")
+               .split("官方 Discord（活動與更新同步公告）：").join("");
           if(bar) bar.style.width="96%";
           if(text) text.textContent="山門開啟中・連接貓窩世界……";
           var blob=new Blob([js],{type:"text/javascript"});
