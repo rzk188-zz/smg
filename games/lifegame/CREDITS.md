@@ -4,6 +4,7 @@
 
 素材來源：
 - 角色捏臉：使用者提供的 Copy.zip（VRoid Studio 官方範例模型 pixiv CC0、Quaternius Universal Animation Library CC0），照原檔不更改；包包已移除。
+- 走路／小跑動作：Quaternius Universal Animation Library 1（UAL1 Walk_Loop／Jog_Fwd_Loop，CC0，經 SpriteCast 附帶素材取得）retarget 至角色骨架。
 - B 主街街道與房子：使用者提供的 JapanStreetModularPackLite_glTF.zip（AlleyBits，可個人/商用、免版稅免標註、不可轉散布素材本身；招牌已重繪繁體中文）。
 - Downtown City MegaKit 未取得模型檔，未使用。
 
