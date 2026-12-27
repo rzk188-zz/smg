@@ -1,19 +1,19 @@
-/* 諸仙回憶錄 A 方案攔截層（2026-12-28）：與原作者雲端完全分開，接貓窩自己的雲。
- * 原作前端所有 API 都走 fetch(原作者主機 + /v1/...)、即時走 WebSocket(原作者主機/v1/ws)。
+/* 諸仙回憶錄 A 方案攔截層（2026-12-28）：雲端獨立，接貓窩自己的雲。
+ * 前端所有 API 都走 fetch(外部主機 + /v1/...)、即時走 WebSocket(外部主機/v1/ws)。
  * 本檔在遊戲載入前攔截這兩條路，遊戲本體（pack 分片）不改：
  *  - 帳號：改用貓窩帳號（meow-auth 的 uid），原作登入/註冊/訪客介面照常顯示，
  *    但身分一律是貓窩帳號，密碼不會送出、也不儲存。
  *  - 存檔：整包存貓窩 Supabase（update_242 的 zx_save_get/zx_save_put，綁 uid、
  *    版本號防覆寫）；SQL 還沒跑或離線時先存本機 zhuxian.catnest.*，之後自動搬上雲。
- *    v1778 在原作者世界玩過的本機存檔（zhuxian.rt.localSave.v1）會改綁貓窩帳號遷移，
- *    不用重練；只存在原作者雲端、本機沒留的進度搬不過來。
+ *    v1778 在本機玩過的存檔（zhuxian.rt.localSave.v1）會改綁貓窩帳號遷移，
+ *    不用重練；只存在外部雲端、本機沒留的進度搬不過來。
  *  - 世界宗門名單／世界聊天／世界事件：貓窩 Supabase（zx_sects／zx_chat／zx_event 系列 RPC）
  *    ＋ realtime 頻道 zhuxian-world，貓窩玩家互看宗門、即時聊天、在線名單、行軍廣播。
  *  - 仙盟／戰爭／交易／尋寶／王城等其餘多人系統第一版用前端內建本機模擬：
  *    能自己玩、數值照前端公式，但不跟其他玩家結算（宣戰/攻打只在本機成立，
  *    對方不會收到、也不會被扣資源）。推播／禮包碼／作者留言／管理後台沒有，
  *    介面會顯示停用或明確訊息，不會假裝成功。
- * 完全不連原作者 API/WS；index.html 的 CSP 也已移除原作者主機。
+ * 完全不連外部 API/WS；index.html 的 CSP 也已移除外部主機。
  */
 (function () {
   "use strict";
@@ -93,10 +93,10 @@
     };
   }
 
-  /* ---------- 本機遷移：原作者身分 → 貓窩身分（遊戲載入前同步完成） ----------
+  /* ---------- 本機遷移：舊身分 → 貓窩身分（遊戲載入前同步完成） ----------
    * 不先改的話，遊戲發現 localSave.playerId 跟登入身分不同會整包清掉（JA），
    * 所以這裡先把 localSave/localWorld/saveBranch 的歸屬改成貓窩 playerId，
-   * cloudVersion 清空（那是原作者雲端的版本號），進度本身不動。 */
+   * cloudVersion 清空（那是外部雲端的版本號），進度本身不動。 */
   function seedIdentity() {
     if (!lsGet("zhuxian.catnest.since")) lsSet("zhuxian.catnest.since", nowIso());
     var owner = lsGet("zhuxian.catnest.owner");
@@ -148,14 +148,14 @@
       };
       refresh[r] = { token: tokenMarker, playerId: playerId };
     });
-    // 沒種到的界若留著原作者 token 也一併清掉，避免任何原作者憑證殘留
+    // 沒種到的界若留著舊 token 也一併清掉，避免任何舊憑證殘留
     REALMS.forEach(function (r) { if (!seedRealms[r]) delete guests[r]; });
     lsSet("zhuxian.rt.guests.v1", JSON.stringify(guests));
     lsSet("zhuxian.rt.refresh.v1", JSON.stringify(refresh));
     lsSet("zhuxian.rt.localSave.v1", JSON.stringify(saves));
     lsSet("zhuxian.rt.localWorld.v1", JSON.stringify(worlds));
     if (lsGet("zhuxian.catnest.seededFor") !== playerId) {
-      // 第一次接貓窩雲：清掉原作者世界的登出狀態，直接以貓窩帳號進遊戲。
+      // 第一次接貓窩雲：清掉舊世界的登出狀態，直接以貓窩帳號進遊戲。
       // 之後若使用者自己在遊戲裡登出，seededFor 已是自己，登出狀態會被尊重。
       lsDel("zhuxian.rt.signedOut.v1");
       lsSet("zhuxian.catnest.seededFor", playerId);
@@ -748,7 +748,7 @@
     }
     if (pathname === "/v1/capital/seal-trial/convert") return ok({ ok: false, conversion: null });
 
-    /* 警報／推播／問卷／回報／禮包碼／作者留言／管理：原作者專屬，沒有 */
+    /* 警報／推播／問卷／回報／禮包碼／留言板／管理：貓窩世界沒有 */
     if (pathname === "/v1/alerts/incoming") return ok({ marches: [] });
     if (pathname === "/v1/alerts/ack") return ok({ ok: true });
     if (pathname === "/v1/push/config") return ok({ enabled: false, publicKey: null });
@@ -759,10 +759,10 @@
     if (pathname === "/v1/survey") return ok({ submitted: true, rewardJade: 0 });
     if (pathname === "/v1/report") {
       return ok({ reportId: "catnest",
-        message: "貓窩世界回報不會送到原作者，請到貓窩 Discord「問題回報」開單。" });
+        message: "請到貓窩 Discord「問題回報」開單。" });
     }
     if (pathname === "/v1/gift/redeem") {
-      return err(400, "not_available", "禮包碼是原作者世界專屬，貓窩世界不適用。");
+      return err(400, "not_available", "禮包碼在貓窩世界不適用。");
     }
     if (pathname === "/v1/vip/events") return ok({ ok: true });
     if (pathname === "/v1/test-mode/verify") return ok({ ok: false });
@@ -775,9 +775,9 @@
     }
     if (pathname === "/v1/admin/status") return ok({ isAuthor: false });
     if (pathname.indexOf("/v1/admin/") === 0) {
-      return err(403, "not_available", "貓窩世界沒有原作者管理後台。");
+      return err(403, "not_available", "貓窩世界沒有這個管理後台。");
     }
-    /* 未知端點：安全降級，不連原作者、不假裝發獎 */
+    /* 未知端點：安全降級，不連外部、不假裝發獎 */
     return ok({ ok: true });
   }
 
@@ -1053,7 +1053,7 @@
   };
   window.WebSocket = FakeWebSocket;
 
-  /* ---------- 原作者推播清理：解除舊 SW 與訂閱，作者伺服器不能再推 ---------- */
+  /* ---------- 舊推播清理：解除舊 SW 與訂閱，外部伺服器不能再推 ---------- */
   try {
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
       navigator.serviceWorker.getRegistrations().then(function (regs) {

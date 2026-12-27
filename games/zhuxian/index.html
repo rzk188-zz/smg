@@ -7,20 +7,7 @@
     <meta name="theme-color" content="#141033" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="description" content="《諸仙回憶錄》修仙宗門經營 SLG：開宗立派、招募弟子、世界地圖出征、仙盟與王城爭奪，即時聊天與行軍廣播。" />
-    <!-- 2026-12-28 負責人指示直接搬進貓窩自架（不外連、不 iframe 原站），公告未發。
-         原作：諸仙回憶錄（作者 Threads sian__0921），官方站 https://zhuxian-huiyilu.pages.dev/
-         前端檔案（index-rtagkcsp.js／index-t7e1833g.css／176 張 webp 素材）打包為
-         pack00-14.js 分片（base64，JS/CSS 另 gzip），本頁 loader 還原後以 blob 執行；
-         素材引用改寫為 window.__zxAsset(檔名) 回傳 blob URL，其餘遊戲邏輯未改。
-         2026-12-28 A 方案：與原作者雲端完全分開，接貓窩自己的雲。cloud.js 在遊戲
-         載入前攔截原作 API/WS 請求：帳號改用貓窩帳號、存檔存貓窩 Supabase
-         （update_242，綁 uid、版本防覆寫）、世界宗門名單與聊天走貓窩即時頻道；
-         仙盟／戰爭／交易／尋寶／王城第一版用前端內建本機模擬，推播／禮包碼／
-         作者留言／管理後台沒有。完全不連原作者伺服器，CSP 已移除原作者主機。
-         2026-12-28 負責人指示移除原作者 Discord 群入口：loader 載入時清掉
-         discord.gg 連結文字，CSS 隱藏 .auth-discord 大按鈕與 discord.gg 連結
-         （登入畫面、繼續修行畫面、好友邀請小連結三處），不重打包 pack。
-         credit 見 CREDITS.md。 -->
+    <!-- 諸仙回憶錄：貓窩自架，雲端獨立接貓窩自己的雲，公告未發。 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f7f1de' font-family='serif' font-weight='bold'%3E%E4%BB%99%3C/text%3E%3C/svg%3E" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -54,7 +41,7 @@
     </noscript>
     <script src="../../config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="./cloud.js?v=1779"></script>
+    <script src="./cloud.js?v=1784"></script>
     <script>
     (function(){
       "use strict";
@@ -90,11 +77,28 @@
           var css=await gunzipText(pack.css);
           var st=document.createElement("style"); st.textContent=css; document.head.appendChild(st);
           var js=await gunzipText(pack.js);
-          // 移除原作者 Discord 群入口（負責人 2026-12-28 指示）：清連結與邀請文案，
+          // 移除外部社群／作者資訊入口（負責人 2026-12-28 指示）：清連結與文案，
           // 按鈕本體由上方 CSS .auth-discord／a[href*="discord.gg"] 隱藏。
           js=js.split("https://discord.gg/JjA6f9v4jV").join("")
                .split("discord.gg/JjA6f9v4jV").join("")
-               .split("官方 Discord（活動與更新同步公告）：").join("");
+               .split("https://zhuxian-huiyilu.pages.dev").join("https://meow.haowan.pro")
+               .split("官方討論群 Discord・點此加入").join("")
+               .split("官方 Discord（活動與更新同步公告）：").join("")
+               .split("官方 Discord").join("討論群")
+               .split("官方討論群").join("討論群")
+               .split("討論群 Discord").join("討論群")
+               .split("官方攻略欄目").join("攻略欄目")
+               .split("官方欄目").join("欄目")
+               .split("官方 DC").join("社群")
+               .split("・兌換碼 DCOPEN2026").join("")
+               .split("兌換碼 DCOPEN2026").join("")
+               .split("DCOPEN2026").join("")
+               .split("建議與作者討論在「作者建議」").join("建議在「建議討論」提出")
+               .split("作者建議區").join("建議討論區")
+               .split("作者建議").join("建議討論")
+               .split("作者不參與競技排名").join("管理員不參與競技排名")
+               .split("內部管理（僅作者可見）").join("內部管理")
+               .split("由伺服器驗證作者身分").join("由伺服器驗證管理員身分");
           if(bar) bar.style.width="96%";
           if(text) text.textContent="山門開啟中・連接貓窩世界……";
           var blob=new Blob([js],{type:"text/javascript"});
