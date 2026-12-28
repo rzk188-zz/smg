@@ -247,6 +247,7 @@
   var lastQuickAt = 0;
   var lastTrackAt = 0;
   var chatSeq = 0;
+  var myWant = 0;
 
   function me() { return H && H.g && H.g.S ? H.g.S.p : null; }
   function myState() {
@@ -266,7 +267,7 @@
       hp: Math.max(0, Math.min(100, Math.round(100 * (p.hp || 0) / maxHp))),
       dead: !!rt.dead, run: H.g.run ? H.g.run.id : null,
       team: team ? team.map(function (t) { return t.pid; }) : null,
-      ptq: p.ptq ? 1 : 0, pta: p.pta !== 0 ? 1 : 0,
+      ptq: p.ptq ? 1 : 0, pta: p.pta !== 0 ? 1 : 0, want: myWant,
       at: Date.now()
     };
   }
@@ -392,10 +393,15 @@
     };
     H.party = function (action, arg) {
       var p = me();
-      if (!p || !catUid) return false;
+      if (!p) return false;
+      // 名單查詢不擋登入/SQL：未登入、SQL 未跑、頻道未通時也要回空名單，
+      // 否則原作面板 this.L 一直是 null，永遠停在「正在看…」。
       if (action === "zones") {
         var counts = {};
-        roster.forEach(function (st) { counts[st.zone] = (counts[st.zone] || 0) + 1; });
+        counts[p.zone] = 1;
+        roster.forEach(function (st, pid) {
+          if (pid !== myPid) counts[st.zone] = (counts[st.zone] || 0) + 1;
+        });
         if (H.onZones) H.onZones(counts);
         return true;
       }
@@ -405,17 +411,28 @@
         roster.forEach(function (st, pid) {
           if (pid === myPid) return;
           if (tab === 0 && st.zone !== p.zone) return;
-          list.push({
-            pid: pid, name: st.name, lv: st.lv, job: st.job,
-            gender: st.gender, hair: st.hair, color: st.color,
-            hp: st.hp, z: st.zone, on: true, st: st.dead ? 1 : 0,
-            team: st.team ? st.team.length : 0
-          });
+          if (tab === 2 && !(st.want > 1)) return;
+          // 原作 drawList 吃陣列格式（索引見 main.js），送物件會整排壞掉：
+          // [pid, on, name, lv, job, gender, hair, color, zone, teamSize,
+          //  want, quick(>1 找人中), idle, teamNames, lamp]
+          var names = [];
+          if (st.team && st.team.length > 1) {
+            st.team.forEach(function (tp) {
+              if (tp === pid) return;
+              var ts = roster.get(tp);
+              if (ts) names.push(ts.name);
+            });
+          }
+          list.push([
+            pid, 1, st.name, st.lv, st.job, st.gender, st.hair, st.color,
+            st.zone, st.team ? st.team.length : 0, st.want || 0,
+            st.ptq ? 2 : 0, 0, names, 0
+          ]);
         });
-        list.sort(function (a, b) { return b.lv - a.lv; });
-        if (H.onPts) H.onPts({ s: tab, list: list, want: false, z: p.zone });
+        if (H.onPts) H.onPts({ s: tab, list: list, want: myWant, z: p.zone });
         return true;
       }
+      if (!catUid) return false;
       if (action === "shun") {
         shun = new Set(Array.isArray(arg) ? arg : []);
         return true;
@@ -481,6 +498,19 @@
       if (action === "quick" || action === "auto") {
         var st = myState();
         if (st) { roster.set(myPid, st); send("pos", { st: st }); }
+        return true;
+      }
+      if (action === "req") {
+        var tgt = roster.get(arg);
+        if (!tgt) { toastPt("gone"); return true; }
+        send("pt-ask", { to: arg, n: p.name, lv: p.lv, job: p.job });
+        toastPt("sent", { n: tgt.name });
+        return true;
+      }
+      if (action === "want") {
+        myWant = arg | 0;
+        var wst = myState();
+        if (wst) { roster.set(myPid, wst); send("pos", { st: wst }); }
         return true;
       }
       if (action === "go") return true; // 副本組隊同進：第二級不共享副本，各自進
