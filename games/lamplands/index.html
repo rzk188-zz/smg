@@ -73,12 +73,18 @@ html[lang=ja] #title { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN"
 <link rel="stylesheet" href="css/game.css" media="print">
 <script>
 /* 貓窩自架版：素材分片由 sw.js 供應；第一次進來先註冊 SW 再重載一次 */
-if ('serviceWorker' in navigator && !navigator.serviceWorker.controller) {
-  navigator.serviceWorker.register('sw.js').then(function(){
-    return navigator.serviceWorker.ready;
-  }).then(function(){
-    if (!sessionStorage.getItem('lamp-sw')) { sessionStorage.setItem('lamp-sw','1'); location.reload(); }
-  }).catch(function(){});
+if ('serviceWorker' in navigator) {
+  // 貓窩主 SW（scope /）會先控制本 iframe，controller 非空不代表本遊戲 SW 已註冊；
+  // 必須無條件註冊 games/lamplands/sw.js，註冊後若控制者還不是它就重載一次接管。
+  var lampMine = navigator.serviceWorker.controller &&
+    /\/games\/lamplands\/sw\.js$/.test(new URL(navigator.serviceWorker.controller.scriptURL).pathname);
+  if (!lampMine) {
+    navigator.serviceWorker.register('sw.js').then(function(){
+      return navigator.serviceWorker.ready;
+    }).then(function(){
+      if (!sessionStorage.getItem('lamp-sw2')) { sessionStorage.setItem('lamp-sw2','1'); location.reload(); }
+    }).catch(function(){});
+  }
 }
 </script>
 </head>
