@@ -44,9 +44,18 @@
     
     <!-- seo:data (the game and the site as structured data: tools/seo/site.ts writes them in on deploy) -->
     <style>html,body{overscroll-behavior:none;color:#3a2f2a;background:#f2ede3;height:100%;margin:0;overflow:hidden}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0}.lc-about{clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}#town{touch-action:none;outline:none;width:100%;height:100%;display:block;position:absolute;inset:0}.lc-loading{pointer-events:none;opacity:1;flex-direction:column;justify-content:center;align-items:center;gap:14px;transition:opacity .4s;display:flex;position:fixed;inset:0}.lc-loading[data-state=done]{opacity:0}.lc-loading svg{fill:none;stroke:#3a2f2a;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;width:min(200px,60vw);height:auto;overflow:visible}.lc-loading path{stroke-dasharray:1 2;stroke-dashoffset:0;animation:.45s ease-out backwards lc-draw;animation-delay:calc(var(--i) * .2s)}.lc-loading-line{letter-spacing:.02em;opacity:.75;text-align:center;margin:0;padding:0 16px;font:600 14px/1.2 ui-rounded,SF Pro Rounded,Hiragino Maru Gothic ProN,Nunito,Varela Round,system-ui,-apple-system,Segoe UI,sans-serif}:lang(zh) .lc-loading-line{font-family:ui-rounded,SF Pro Rounded,PingFang SC,Hiragino Sans GB,Microsoft YaHei,system-ui,sans-serif}:lang(ko) .lc-loading-line{word-break:keep-all;font-family:ui-rounded,SF Pro Rounded,Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,system-ui,sans-serif}@keyframes lc-draw{0%{stroke-dashoffset:1px}to{stroke-dashoffset:0}}.lc-loading[data-state=failed] path{animation:none}@media (prefers-reduced-motion:reduce){.lc-loading path{animation:none}.lc-loading{transition:none}}</style>
-    <script type="module" crossorigin src="./assets/app-DhZCElcY.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/L75.shipyard.scenario-y94GCul5.js">
-    <link rel="stylesheet" crossorigin href="./assets/app-DPgEy0vj.css">
+    <script type="module" crossorigin src="./assets/app-Bn13smk-.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="modulepreload" crossorigin href="./assets/save-CTcAroQQ.js">
+    <link rel="modulepreload" crossorigin href="./assets/L75.shipyard.scenario-BlX2Lzor.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-BBjaHD-m.js">
+    <link rel="modulepreload" crossorigin href="./assets/pointer-SCdkZLGJ.js">
+    <link rel="modulepreload" crossorigin href="./assets/dom-CrxESHBl.js">
+    <link rel="modulepreload" crossorigin href="./assets/forum-button-D5XGUXHQ.js">
+    <link rel="modulepreload" crossorigin href="./assets/towns-IKClPe-7.js">
+    <link rel="stylesheet" crossorigin href="./assets/pointer-w4gh8m_v.css">
+    <link rel="stylesheet" crossorigin href="./assets/forum-button-CU1B4zOM.css">
+    <link rel="stylesheet" crossorigin href="./assets/app-CL6qzWDd.css">
   </head>
   <body>
     <canvas id="town" aria-label="Little City: your town, drawn in ink and pencil"></canvas>
@@ -72,7 +81,7 @@
       // way src/i18n pickLang() does (?lang=, the menu's choice, the browser's languages); keep the two in step.
       var lcWords = (function () {
         var words = {
-          zh: ['正在画你的小镇…', '这个浏览器画不出小镇。请刷新页面，或者换个浏览器试试。', 'zh-Hans'],
+          zh: ['正在畫你的小鎮…', '這個瀏覽器畫不出小鎮。請重新整理頁面，或者換個瀏覽器試試。', 'zh-Hant'],
           es: ['Dibujando tu pueblo…', 'Este navegador no pudo dibujar el pueblo. Prueba a recargar, o usa otro navegador.', 'es'],
           fr: ['On dessine ta ville…', 'Ce navigateur n’a pas pu dessiner la ville. Recharge la page, ou essaie un autre navigateur.', 'fr'],
           pt: ['Desenhando sua cidade…', 'Este navegador não conseguiu desenhar a cidade. Tente recarregar ou use outro navegador.', 'pt'],
