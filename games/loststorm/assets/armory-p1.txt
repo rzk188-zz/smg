@@ -1,4 +1,4 @@
-                                                                                                                                                                             .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                ".split("."),
+                                                                                                                                                                              .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                .                                                                                                                                                                                ".split("."),
 	floors: {
 		c: "cave_floor",
 		s: "cave_stone",
@@ -72777,42 +72777,4 @@
 			x: 285.44,
 			z: 367.01,
 			y: 0,
-			rotationDegrees: 114
-		},
-		{
-			prop: "candles",
-			x: 129.71,
-			z: 290.16,
-			y: 0,
-			rotationDegrees: 164
-		},
-		{
-			prop: "mended_dead_tree_near",
-			x: 254.8,
-			z: 42.9,
-			y: -.13,
-			rotationDegrees: 24
-		},
-		{
-			prop: "mended_dead_tree_near_small",
-			x: 252.4,
-			z: 40.1,
-			y: -.13,
-			rotationDegrees: 191
-		},
-		{
-			prop: "mended_dead_tree_near",
-			x: 279.5,
-			z: 38.4,
-			y: -.13,
-			rotationDegrees: 212
-		},
-		{
-			prop: "mended_dead_tree_near_small",
-			x: 281.6,
-			z: 41,
-			y: -.13,
-			rotationDegrees: 122
-		},
-		{
-			prop:
+			rotationDegrees:
