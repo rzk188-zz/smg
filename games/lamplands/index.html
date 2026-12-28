@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#8db0d2">
+<title>燈原旅人</title>
+
+
+<meta name="description" content="點亮路燈、打怪、轉職的 2D 網頁遊戲。手機和電腦打開就能玩。中文、English、日本語">
+<meta property="og:type" content="website"><meta property="og:title" content="燈原旅人"><meta property="og:description" content="點亮路燈、打怪、轉職的 2D 網頁遊戲。手機和電腦打開就能玩。中文、English、日本語"><meta property="og:url" content="https://meow.haowan.pro/games/lamplands/"><meta property="og:image" content="og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="燈原旅人"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+/* 標題畫面：寫在這裡，網頁一到就看得到，不用等樣式表、程式和圖（12-26：以前會先白一陣子）。圖和預覽是 _tools/build_title.py 做的 */
+html, body { margin: 0; height: 100%; background: #1c2128; overflow: hidden; }
+/* iPhone 從主畫面打開：整頁比螢幕矮的時候，看得到的高度會少掉最上面時間那一條（WebKit 301108；LN-144），撐到跟螢幕一樣高就不會。#seen＝貼著四個邊的框，量看得到多大（main.js 的 orient） */
+@media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); } }
+#seen { position: fixed; inset: 0; visibility: hidden; pointer-events: none; z-index: -1; }
+#title { position: fixed; inset: 0; z-index: 120; overflow: hidden; color: #fff8e6; font: 700 15px/1.45 "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; text-align: center; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; transition: opacity .45s; }
+#title.off { opacity: 0; pointer-events: none; }
+#title picture { display: contents; }
+#title .pv, #title .art { position: absolute; left: 0; bottom: 0; width: 100%; height: 177.78vw; }      /* 直著拿：9:16 的圖貼著下緣，上面多出來的是同一個顏色的天空 */
+#title .pv { background-size: 100% 100%; filter: blur(12px); transform: scale(1.06); }
+#title .art { object-fit: cover; opacity: 0; transition: opacity .5s; -webkit-mask: linear-gradient(#0000, #000 9%); mask: linear-gradient(#0000, #000 9%); }
+#title .logo { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 9%); width: min(86vw, 470px); transform: translateX(-50%); font: 800 34px/1.3 "Noto Serif TC", "Songti TC", serif; letter-spacing: .2em; }
+#title .foot { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 4.5%); display: grid; justify-items: center; gap: 9px; text-shadow: 0 1.5px 0 #3a2722, 0 -1px 0 #3a2722, 1.2px 0 0 #3a2722, -1.2px 0 0 #3a2722, 0 2px 5px rgba(40, 24, 14, .6); }
+#title .foot > * { margin: 0; }
+#title .bar { position: relative; width: min(60vw, 260px); height: 6px; margin-top: 30px; border-radius: 4px; background: rgba(48, 32, 20, .72); box-shadow: 0 0 0 1.5px #3a2722, 0 0 0 2.5px rgba(255, 246, 218, .55); }
+#title .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: #f2bb4e; animation: tw 9s cubic-bezier(.1, .6, .3, 1) forwards; }
+#title .bar b { position: absolute; left: 0; bottom: 1px; width: 24px; height: 33px; margin-left: -12px; background: url(art/ui/tlamp.webp) center / contain no-repeat; animation: tl 9s cubic-bezier(.1, .6, .3, 1) forwards; }
+#title.js .bar i { animation: none; width: var(--p); transition: width .3s; }
+#title.js .bar b { animation: none; left: var(--p); transition: left .3s; }
+@keyframes tw { to { width: 22%; } }
+@keyframes tl { to { left: 22%; } }
+#title .go { display: none; min-width: 178px; padding: 13px 22px 12px 27px; border-radius: 15px; border: 1.5px solid #a8641a; background: linear-gradient(180deg, #ffd98a, #eda33c); color: #4a2c08; font: 800 19px/1 "Noto Serif TC", "Songti TC", "PMingLiU", serif; letter-spacing: .28em; text-shadow: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5), 0 3px 10px rgba(40, 24, 14, .5); }
+#title .turn { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
+#title .turn i { flex: none; width: 15px; height: 26px; border: 2px solid #ffdf8f; border-radius: 4px; box-shadow: 0 0 0 1.2px #3a2722; animation: tt 2.4s ease-in-out infinite; }
+@keyframes tt { 0%, 22% { transform: rotate(0); } 62%, 100% { transform: rotate(-90deg); } }
+#title .ver { position: absolute; left: calc(env(safe-area-inset-left) + 9px); bottom: calc(env(safe-area-inset-bottom) + 5px); font: 600 11px/1 system-ui, sans-serif; opacity: .75; text-shadow: 0 1px 2px #3a2722; }
+#title.ok .bar, #title.ok .say { display: none; }
+#title.ok .go { display: block; }
+@media (orientation: landscape) {
+  #title .pv, #title .art { height: 100%; -webkit-mask: none; mask: none; }
+  #title .pv { background-size: cover; background-position: 64% 40%; }
+  #title .art { object-position: 64% 40%; }
+  #title .logo { left: calc(env(safe-area-inset-left) + 4.5vw); top: 9%; width: min(46vw, 150vh, 640px); transform: none; }
+  #title .foot { bottom: calc(env(safe-area-inset-bottom) + 6%); }
+  #title .turn { display: none; }
+}
+@media (orientation: portrait) and (pointer: fine) { #title .turn { display: none; } }
+/* 換語言（js/early.js）：右上角三個字；英文、日文用自己的字型 */
+#title .lang { position: absolute; z-index: 2; right: calc(env(safe-area-inset-right) + 8px); top: calc(env(safe-area-inset-top) + 6px); display: flex; } @media (min-aspect-ratio: 1/1) { #title .lang { flex-direction: column; align-items: flex-end; top: calc(env(safe-area-inset-top) + 2px); } }
+#title .lang button { all: unset; box-sizing: border-box; padding: 9px 9px; font: 700 13px/1.1 "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui, sans-serif; color: #fff8e6; cursor: pointer; text-shadow: 0 1.5px 0 #3a2722, 0 -1px 0 #3a2722, 1.2px 0 0 #3a2722, -1.2px 0 0 #3a2722; }
+#title .lang button.on { color: #ffdf8f; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+#title .lang button:focus-visible { outline: 2px solid #ffdf8f; border-radius: 6px; }
+html[lang=en] #title { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; } html[lang=en] #title :is(.go, .pri, .sec) { font-family: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing: .03em; }
+html[lang=en] #title .go { padding: 13px 24px 12px; }
+html[lang=en] #title .logo { width: min(74vw, 400px); }      /* 英文是兩行：窄一點才不會太高 */
+@media (orientation: landscape) { html[lang=en] #title .logo { width: min(36vw, 92vh, 520px); } }
+html[lang=ja] #title { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif; } html[lang=ja] #title :is(.go, .pri, .sec) { font-family: "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", "Yu Mincho", serif; letter-spacing: .12em; }
+/* 線上版還沒登入（view/title.js 的 login） */
+#title.lg { cursor: default; } #title.lg .foot { gap: 11px; padding: 0 16px; } #title.lg .who { max-width: 21em; font-size: 15.5px; line-height: 1.5; text-wrap: balance; }
+#title .pri, #title .sec { box-sizing: border-box; min-width: 232px; padding: 13px 20px 12px; border-radius: 15px; border: 1.5px solid #a8641a; background: linear-gradient(180deg, #ffd98a, #eda33c); color: #4a2c08; font: 800 17px/1.1 "Noto Serif TC", "Songti TC", "PMingLiU", serif; letter-spacing: .06em; text-decoration: none; text-shadow: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5), 0 3px 10px rgba(40, 24, 14, .5); }
+#title .sec { padding: 10px 18px 9px; font-size: 15px; background: #f7ecd2; border-color: #8a6a3a; }
+#title .fine { font-size: 12px; font-weight: 600; max-width: 30em; text-wrap: balance; } #title .fine a { margin-left: 4px; color: #ffe49a; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 420px) { #title.lg .foot { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 9px 14px; bottom: calc(env(safe-area-inset-bottom) + 3%); } #title.lg .foot p { grid-column: 1 / -1; } #title.lg .who { max-width: 40em; } }
+/*PV*/#title{background:#8db0d2}#title .pv{background-image:url(data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAAAQBACdASoSACAAPrVOnkunJCKhqA1Q4BaJQBTiiLv4DjS6+Oh8ymKyAAD+5wv63WAu3+3nNlwBqDFv9eunncCHEzUff2GHUt71tXq6ry1p8M9sUfsHfY8KZaBqfG4XcVMj2GiWSHogLStONIhjd5F046depW0uKm/fh7YrwtKXmRe0AhUk9nCq7VxY7S1ZoK0IgAAA)}@media(orientation:landscape){#title .pv{background-image:url(data:image/webp;base64,UklGRuQAAABXRUJQVlA4INgAAAAwBQCdASogABIAPrVUo00nJKMiKAgA4BaJQBOmWmhAD0jVIM/KdeMYm2DRYWwN2V1PAAD+8gG/VYmGjf2nUPi0uTU7SWq4/5z+uO2veJIuCcZTFk9GDIHgv62P+DmbSXD8ICaPwKMsCZAJO6yITv8MEEUS63EAxj6AMLwmdw+DRK22Q+P6N11XMSE1t9yOK9xuh5fsXrueyDA5r8lF1TboHyeuLLB4+PE4EOdltkGmadBYoTBRDENz6y+yyn+J+3uAuVKBVCn2H/ZhKlUOZZhN4whdeQkAAAA=)}}/*/PV*/
+</style>
+<link rel="preload" as="image" href="art/ui/title_tall.webp" media="(orientation: portrait)">
+<link rel="preload" as="image" href="art/ui/title.webp" media="(orientation: landscape)">
+<!-- 樣式表先當成「列印用」，載好才套：不然瀏覽器會等它們到齊才畫第一個畫面（白畫面就是這樣來的） -->
+<link rel="preload" as="script" href="js/early.js">
+<link rel="stylesheet" href="css/game.css" media="print">
+<script>
+/* 貓窩自架版：素材分片由 sw.js 供應；第一次進來先註冊 SW 再重載一次 */
+if ('serviceWorker' in navigator && !navigator.serviceWorker.controller) {
+  navigator.serviceWorker.register('sw.js').then(function(){
+    return navigator.serviceWorker.ready;
+  }).then(function(){
+    if (!sessionStorage.getItem('lamp-sw')) { sessionStorage.setItem('lamp-sw','1'); location.reload(); }
+  }).catch(function(){});
+}
+</script>
+</head>
+<body>
+<div id="title">
+  <div class="pv"></div>
+  <picture><source media="(orientation: landscape)" srcset="art/ui/title.webp"><img class="art" src="art/ui/title_tall.webp" alt=""></picture>
+  <img class="logo" src="art/ui/logo.webp" alt="燈原旅人">
+  <div class="lang"><button type="button" data-v="zh">中文</button><button type="button" data-v="en">English</button><button type="button" data-v="ja">日本語</button></div>
+  <div class="foot">
+    <p class="who"></p>
+    <div class="bar"><i></i><b></b></div>
+    <p class="say">載入中</p>
+    <div class="go" role="button">開始</div>
+    <p class="turn"><i></i>開始以後把手機往左轉，橫著玩</p>
+  </div>
+  <span class="ver"></span>
+</div>
+<div id="seen"></div>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="hud"></div>
+  <div id="panel" class="hide"></div>
+  <div id="toast"></div>
+  <div id="net" class="pan hide"></div>
+</div>
+<script src="js/early.js" data-l="1"></script>
+<div style="position:fixed;right:8px;bottom:6px;z-index:999;font-size:11px;color:#fff8e6;text-shadow:0 1px 2px #000;opacity:.85">《燈原旅人》原作 亞瑟狗狗（Mister Arthur Games）・<a href="https://lamplands-wanderer.pages.dev/" target="_blank" rel="noopener" style="color:#ffe49a">官方站</a></div>
+</body>
+</html>

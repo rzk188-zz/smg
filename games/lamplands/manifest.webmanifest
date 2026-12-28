@@ -1,0 +1,38 @@
+{
+ "name": "燈原旅人",
+ "short_name": "燈原旅人",
+ "description": "點亮路燈、打怪轉職的 2D 網頁遊戲。",
+ "lang": "zh-Hant",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "orientation": "landscape",
+ "background_color": "#1c2128",
+ "theme_color": "#1c2128",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
