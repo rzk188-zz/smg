@@ -318,7 +318,7 @@ window.addEventListener('resize',()=>{if(AST.ed&&$('asts'))astFitView()});
 document.addEventListener('keydown',e=>{if(!AST.on||!AST.ed||/INPUT|TEXTAREA/.test(document.activeElement&&document.activeElement.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();astUndo(e.shiftKey)}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();astUndo(true)}});
 (()=>{const st=document.createElement('style');st.textContent=`
-#ast{position:fixed;inset:0;z-index:2147482000;display:none;flex-direction:column;background:#1b120c;color:#f3dfb4;font:14px/1.4 "Noto Sans TC","Zen Maru Gothic",sans-serif;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#ast{position:fixed;inset:0;z-index:2147482000;display:none;flex-direction:column;background:#1b120c;color:#f3dfb4;font:14px/1.4 "Noto Sans TC","Zen Maru Gothic",sans-serif;-webkit-user-select:none;user-select:none;padding:var(--sa-top,env(safe-area-inset-top,0px)) var(--sa-right,env(safe-area-inset-right,0px)) 0 var(--sa-left,env(safe-area-inset-left,0px))}
 #ast button{font:inherit;color:#2a170d;background:#f3dfb4;border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700}
 #ast button.on{background:#e8873a;color:#fff}#ast button.go{background:#c0392b;color:#fff}#ast button.warn{background:#6b4a2e;color:#fff}#ast button.alt{background:#6b4a2e;color:#fff}
 #ast i.pub,#ast i.dr{font-style:normal;font-size:11px;padding:1px 6px;border-radius:6px;background:#3aa39b;color:#fff}#ast i.dr{background:#8e5ac8}

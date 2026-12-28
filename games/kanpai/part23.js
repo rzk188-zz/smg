@@ -99,11 +99,11 @@ function lyUndo(){const s=LY.undo.pop();if(!s)return lyMsg('沒有可以復原�
 function lyScope(){const r=LY.rule;if(!r)return;lyPushUndo();const i=LY.rules.indexOf(r);if(i>=0)LY.rules.splice(i,1);
   r.sc=r.sc?'':lyScopeNow();const id=lyId(r),j=LY.rules.findIndex(x=>lyId(x)===id);if(j>=0)LY.rules.splice(j,1);lyStore(r);lySave();lyApply();lyDraw()}
 /* ---- 畫面：工具列、選取框、紅框 ---- */
-const LY_CSS=`#lyBar{position:fixed;left:0;right:0;bottom:0;z-index:2147483600;display:flex;gap:2px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));background:#1d2733ee;font:14px/1.1 system-ui,sans-serif;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-#lyBar.top{top:0;bottom:auto;padding-top:calc(4px + env(safe-area-inset-top,0px));padding-bottom:4px}
+const LY_CSS=`#lyBar{position:fixed;left:0;right:0;bottom:0;z-index:2147483600;display:flex;gap:2px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px max(6px,var(--sa-right,env(safe-area-inset-right,0px))) calc(4px + var(--sa-bottom,env(safe-area-inset-bottom,0px))) max(6px,var(--sa-left,env(safe-area-inset-left,0px)));background:#1d2733ee;font:14px/1.1 system-ui,sans-serif;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#lyBar.top{top:0;bottom:auto;padding-top:calc(4px + var(--sa-top,env(safe-area-inset-top,0px)));padding-bottom:4px}
 #lyBar button{flex:0 0 auto;min-width:44px;height:44px;padding:0 4px;border:0;border-radius:8px;background:#3a4b5e;color:#fff;font:inherit;font-size:15px;cursor:pointer}
 #lyBar button:active{background:#5a7590}#lyBar button.on{background:#1f8a5a}#lyBar button.warn{background:#b8402c}#lyBar .lysep{width:1px;height:30px;background:#ffffff33;flex:0 0 auto}
-#lyBar.mini,#lyBar.mini.top{left:23%;right:auto;top:calc(6px + env(safe-area-inset-top,0px));bottom:auto;border-radius:24px;padding:3px;background:#1d2733cc} /* 暫停時的小按鈕放在上排左邊空的地方：遊戲中 HUD 這段是空的，首頁是標題字 */
+#lyBar.mini,#lyBar.mini.top{left:23%;right:auto;top:calc(6px + var(--sa-top,env(safe-area-inset-top,0px)));bottom:auto;border-radius:24px;padding:3px;background:#1d2733cc} /* 暫停時的小按鈕放在上排左邊空的地方：遊戲中 HUD 這段是空的，首頁是標題字 */
 #lyOv{position:fixed;inset:0;z-index:2147483650;pointer-events:none}
 #lyOv .lysel{position:fixed;border:2px dashed #2aa8ff;box-shadow:0 0 0 1px #fff8;border-radius:3px}
 #lyOv .lyh{position:absolute;right:-17px;bottom:-17px;width:34px;height:34px;border-radius:50%;background:#2aa8ff;border:2px solid #fff;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;color:#fff;font:bold 16px system-ui}

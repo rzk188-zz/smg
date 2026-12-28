@@ -419,7 +419,7 @@ function cxSkel(L,pg){const wh=isPhone()?64:54,w=[L.warm[0],L.warm[1],L.warm[2],
   g+=`<rect x="10" y="16" width="230" height="150" fill="#ff5a10" opacity=".18"/>`;for(let i=0;i<9;i++)g+=`<path d="M10 ${26+i*17}h230" stroke="#8a9098" stroke-width="2.5"/>`;
   const basket=`<rect x="3" y="8" width="30" height="72" rx="4" fill="none" stroke="#5a5f66" stroke-width="3"/><path d="M3 30h30M3 52h30M13 8v72M23 8v72" stroke="#5a5f66" stroke-width="1.5"/>`;
   return `<div class="cxk" style="width:${L.W}px;height:${L.H}px">`
-   +cxBox(w,'wm',sv(`<rect x="2" y="6" width="${tw-4}" height="${wh-8}" rx="10" fill="#d7dce2" stroke="${O}" stroke-width="3"/><rect x="8" y="12" width="${tw-16}" height="${wh-20}" rx="6" fill="#ffd9a0" opacity=".55"/><path d="M8 ${wh-10}h${tw-16}" stroke="#ff8a3a" stroke-width="3" opacity=".6"/>`,`0 0 ${tw} ${wh}`),'',`<span class="cxpart" id="cxp-wm"></span>`)
+   +cxBox(w,'wm',sv(warmTray(tw,wh,CO_WARM),`0 0 ${tw} ${wh}`),'',`<span class="cxpart" id="cxp-wm"></span>`)
    +(pg===1?(''
    +`<div class="cxs" style="left:${L.grill[0]}px;top:${L.grill[1]}px;width:250px;height:182px;cursor:default">${sv(g,'0 0 250 182')}<div class="cxpart" id="cxp-gr"></div><span class="cxl">燒烤台</span></div>`
    +cxRawSk('neg',L.rawN)+cxRawSk('tsu',L.rawT)
@@ -608,7 +608,7 @@ function coPaint(){const S=CO.S,ov=document.getElementById('cogame');if(!S)retur
   coFit();
   if(S.fx&&S.fx.id!==CO.fxSeen){CO.fxSeen=S.fx.id;if(S.fx.m&&(S.fx.r==='*'||S.fx.r===me))coToast(S.fx.m)}}
 function coStyle(){if(document.getElementById('costyle'))return;const s=document.createElement('style');s.id='costyle';
-  s.textContent=`#cogame{position:fixed;inset:0;z-index:8500;background:#1b0e07;padding:max(2px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));color:#f3dfb4;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);font-size:13px;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  s.textContent=`#cogame{position:fixed;inset:0;z-index:8500;background:#1b0e07;padding:max(2px,var(--sa-top,env(safe-area-inset-top,0px))) max(16px,var(--sa-right,env(safe-area-inset-right,0px))) max(8px,var(--sa-bottom,env(safe-area-inset-bottom,0px))) max(16px,var(--sa-left,env(safe-area-inset-left,0px)));color:#f3dfb4;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);font-size:13px;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 #cogame *{box-sizing:border-box}
 #cogame .cokb{display:none;font-style:normal;margin-right:4px;opacity:.75;font-size:11px}@media (hover:hover) and (pointer:fine){#cogame .cokb{display:inline}}
 #cogame .cotop{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:4px 8px;background:#1b0e07;font-size:14px}#cogame .cosp{flex:1}
