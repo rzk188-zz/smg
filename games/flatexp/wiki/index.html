@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>躺平遠征隊 Online — 遊戲百科</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--slate:#0f1724;--slate2:#16202f;--slate3:#1d2a3d;--gold:#d8ab54;--gold2:#ffeac0;--ink:#e6dfd0;--dim:#9eb0d0;--line:#2c3a52}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--slate);color:var(--ink);font:500 15px/1.75 "Microsoft JhengHei","Noto Sans TC",sans-serif}
+a{color:var(--gold2)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 64px}
+header{border-bottom:2px solid var(--gold);padding-bottom:12px;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 4px;color:var(--gold2);letter-spacing:1px}
+h1 .px{display:inline-block;width:14px;height:14px;margin-right:8px;background:
+ linear-gradient(var(--gold),var(--gold)) padding-box;box-shadow:3px 0 var(--gold),-3px 0 var(--gold),0 3px var(--gold),0 -3px var(--gold)}
+.sub{color:var(--dim);font-size:12.5px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px;position:sticky;top:0;background:var(--slate);padding:8px 0;z-index:5;border-bottom:1px solid var(--line)}
+nav button{font:700 14px/1 inherit;color:var(--gold2);background:var(--slate2);border:1px solid var(--gold);border-radius:4px;padding:9px 13px;cursor:pointer}
+nav button.on{background:var(--gold);color:#241803}
+section{display:none}section.on{display:block}
+h2{font-size:18px;color:var(--gold2);border-left:4px solid var(--gold);padding-left:9px;margin:22px 0 10px}
+h3{font-size:15.5px;color:var(--gold2);margin:18px 0 7px}
+table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:13.5px;background:var(--slate2)}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--slate3);color:var(--gold2);font-weight:800;white-space:nowrap}
+tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;border:1px solid var(--line);font-size:12px;margin:1px 3px 1px 0;white-space:nowrap}
+.el-fire{color:#ff8a3c;border-color:#5a3418}.el-ice{color:#7fd8ff;border-color:#1d4a63}.el-thunder{color:#ffe066;border-color:#5c4e17}
+.el-holy{color:#ffeec0;border-color:#5b4a26}.el-shadow{color:#b070e0;border-color:#412a5e}.el-poison{color:#8ad06a;border-color:#2f4a25}
+.el-neutral{color:#d7dde8;border-color:#39445a}
+.note{background:var(--slate2);border:1px solid var(--line);border-left:3px solid var(--gold);padding:10px 12px;margin:10px 0;font-size:13.5px;color:var(--dim)}
+.plan{color:#c89a5a}
+ul{margin:6px 0 12px;padding-left:20px}li{margin:3px 0}
+footer{margin-top:28px;border-top:1px solid var(--line);padding-top:10px;color:var(--dim);font-size:12px}
+@media(max-width:560px){
+ .wrap{padding:12px 10px 56px}h1{font-size:18px}nav button{padding:8px 10px;font-size:13px}
+ table{font-size:12.5px}th,td{padding:5px 6px}
+ table.resp,table.resp tbody,table.resp tr,table.resp td{display:block;width:100%}
+ table.resp thead{display:none}
+ table.resp tr{border:1px solid var(--line);margin-bottom:8px;background:var(--slate2)}
+ table.resp td{border:0;border-bottom:1px solid var(--line)}
+ table.resp td:last-child{border-bottom:0}
+ table.resp td::before{content:attr(data-l);display:block;color:var(--gold2);font-size:11.5px;font-weight:800}
+}
+</style></head>
+<body><div class="wrap">
+<header>
+ <h1><span class="px"></span>躺平遠征隊 Online — 遊戲百科</h1>
+ <div class="sub">資料由 <code>extract.js</code> 從遊戲程式常數與定稿規格自動產生，不是手抄。生成日期 <span id="gen"></span>　資料來源 <span id="srcf"></span></div>
+</header>
+<nav>
+ <button data-s="job" class="on">職業與技能</button>
+ <button data-s="elem">元素相剋</button>
+ <button data-s="mon">怪物與卡片</button>
+ <button data-s="sys">系統說明</button>
+</nav>
+<section id="job" class="on"></section>
+<section id="elem"></section>
+<section id="mon"></section>
+<section id="sys"></section>
+<footer>本頁為靜態說明頁，沒有任何外部連線、不會讀寫遊戲存檔，也不會影響遊戲效能。</footer>
+</div>
+<script id="wikiData" type="application/json">{"generated":"2026-12-25","src":{"file":"index.html","bytes":2069218,"sha256":"28a34cc3e0f5a29647064108a73a35b20f1ba6f93be462820e277a4d5ffdda26"},"caps":{"haste":15,"skill":30,"atk":60,"hp":80,"reduce":25,"crit":25,"cd":60,"spd":25,"leech":3,"exp":50,"silver":60,"loot":30,"boss":40,"ult":30,"elem":40},"consts":{"MAX_LAYER":10,"MAX_ENH":25,"REBIRTH_LV":40,"channelMax":null,"playtestGold":1000},"maps":[{"idx":0,"n":"霜雪原野","req":1,"exp":22,"silver":15,"boss":"gslime","mobs":["slime3","skullblue","spirit","bear"]},{"idx":1,"n":"翡翠叢林","req":10,"exp":42,"silver":35,"boss":"samurai","mobs":["slime","mushroom","bamboo","bat"]},{"idx":2,"n":"幽暗晶洞","req":22,"exp":110,"silver":88,"boss":"demon","mobs":["bat","skull","cyclope"]},{"idx":3,"n":"月光湖畔","req":32,"exp":260,"silver":200,"boss":"tengu","mobs":["kappa","cyclope","dragon"]},{"idx":4,"n":"星落遺跡","req":45,"exp":580,"silver":460,"boss":"gflam","mobs":["dragon","beast","skull"]}],"mobs":{"slime":{"img":"slime","n":"史萊姆","size":118},"slime3":{"img":"slime3","n":"冰霜史萊姆","size":118},"mushroom":{"img":"mushroom","n":"毒菇怪","size":122},"bamboo":{"img":"bamboo","n":"叢林竹妖","size":122},"bat":{"img":"bat","n":"暗夜蝙蝠","size":124},"skull":{"img":"skull","n":"骷髏兵","size":126},"skullblue":{"img":"skullblue","n":"寒冰骷髏","size":126},"spirit":{"img":"spirit","n":"雪原幽魂","size":122},"bear":{"img":"bear","n":"雪地巨熊","size":132},"kappa":{"img":"kappa","n":"河童","size":126},"cyclope":{"img":"cyclope","n":"獨眼巨怪","size":142},"dragon":{"img":"dragon","n":"小飛龍","size":142},"beast":{"img":"beast","n":"荒野獸","size":142}},"bosses":{"gslime":{"img":"gslime","n":"冰霜史萊姆王","size":270,"color":"#7ef0ff"},"samurai":{"img":"samurai","n":"紅武士大將","size":300,"color":"#ff8f7a"},"demon":{"img":"demon","n":"獨眼魔將","size":280,"color":"#c9a0ff"},"tengu":{"img":"tengu","n":"天狗大將","size":300,"color":"#7fd8ff"},"gflam":{"img":"gflam","n":"熔岩巨靈","size":280,"color":"#ffb04a"}},"cards":{"slime":{"n":"史萊姆卡","rank":"C","col":"#88c999","bonus":"生命 +2%","stat":"hp","val":2},"slime3":{"n":"冰霜史萊姆卡","rank":"C","col":"#7fd8ff","bonus":"生命 +2%","stat":"hp","val":2},"mushroom":{"n":"毒菇怪卡","rank":"C","col":"#88c999","bonus":"銀幣 +3%","stat":"silver","val":3},"bamboo":{"n":"叢林竹妖卡","rank":"C","col":"#88c999","bonus":"銀幣 +3%","stat":"silver","val":3},"bat":{"n":"暗夜蝙蝠卡","rank":"B","col":"#5bc4b0","bonus":"移速 +3%","stat":"spd","val":3},"skull":{"n":"骷髏兵卡","rank":"B","col":"#5bc4b0","bonus":"攻擊 +3%","stat":"atk","val":3},"skullblue":{"n":"寒冰骷髏卡","rank":"B","col":"#6ec4ff","bonus":"攻擊 +3%","stat":"atk","val":3},"spirit":{"n":"雪原幽魂卡","rank":"B","col":"#9fe8ff","bonus":"經驗 +3%","stat":"exp","val":3},"bear":{"n":"雪地巨熊卡","rank":"A","col":"#5aa6f0","bonus":"生命 +4%","stat":"hp","val":4},"kappa":{"n":"河童卡","rank":"A","col":"#5aa6f0","bonus":"經驗 +4%","stat":"exp","val":4},"cyclope":{"n":"獨眼巨怪卡","rank":"A","col":"#5aa6f0","bonus":"生命 +5%","stat":"hp","val":5},"dragon":{"n":"小飛龍卡","rank":"S","col":"#c28aff","bonus":"攻擊 +5%","stat":"atk","val":5},"beast":{"n":"荒野獸卡","rank":"S","col":"#c28aff","bonus":"暴擊 +2%","stat":"crit","val":2},"gslime":{"n":"冰霜史萊姆王卡","rank":"S","col":"#ffb84d","bonus":"生命 +8%","stat":"hp","val":8},"samurai":{"n":"紅武士大將卡","rank":"SS","col":"#ff8a5c","bonus":"攻擊 +8%","stat":"atk","val":8},"demon":{"n":"獨眼魔將卡","rank":"SS","col":"#ff8a5c","bonus":"經驗 +8%","stat":"exp","val":8},"tengu":{"n":"天狗大將卡","rank":"SSS","col":"#ffe066","bonus":"移速 +8%","stat":"spd","val":8},"gflam":{"n":"熔岩巨靈卡","rank":"SSS","col":"#ffe066","bonus":"暴擊 +5%","stat":"crit","val":5}},"skills":[{"cls":"blue","id":"atk_blue","n":"劍斬","fx":"slash","kind":"普攻","impl":true,"elem":"neutral"},{"cls":"blue","id":"whirl","n":"旋風斬","fx":"slash","mp":11,"cd":3,"d":"自身周圍範圍斬擊","kind":"主動","impl":true,"elem":"neutral"},{"cls":"blue","id":"charge","n":"破陣衝鋒","fx":"slash","mp":18,"cd":5.5,"d":"向前衝撞，擊退並短暈 0.5 秒","kind":"主動","impl":true,"elem":"neutral"},{"cls":"blue","id":"wall","n":"鐵壁反擊","fx":"holy","mp":23,"cd":14,"d":"4 秒減傷 50%，反彈 20% 傷害","kind":"主動","impl":true,"elem":"不參與相剋"},{"cls":"blue","id":"bladestorm","n":"劍刃風暴","fx":"slash","mp":42,"cd":31.5,"d":"3 秒旋轉斬擊，周圍持續受傷","kind":"大招","impl":true,"elem":"neutral"},{"cls":"green","id":"atk_green","n":"魔彈","fx":"fire","kind":"普攻","impl":true,"elem":"fire"},{"cls":"green","id":"starburst","n":"烈焰星爆","fx":"fire","mp":26,"cd":6,"d":"目標周圍火焰範圍爆炸","kind":"主動","impl":true,"elem":"fire"},{"cls":"green","id":"chain","n":"連鎖閃電","fx":"lightning","mp":21,"cd":5,"d":"雷擊彈跳 4 個目標，每跳傷害 -20%","kind":"主動","impl":true,"elem":"lightning"},{"cls":"green","id":"nova","n":"冰霜新星","fx":"ice","mp":23,"cd":13,"d":"自身周圍凍結 1.5 秒（保命）","kind":"主動","impl":true,"elem":"ice"},{"cls":"green","id":"elemstorm","n":"元素風暴","fx":"fire","mp":63,"cd":45,"d":"火、冰、雷三重 BIG 範圍轟炸","kind":"大招","impl":true,"elem":"fire"},{"cls":"red","id":"atk_red","n":"聖光彈","fx":"holy","kind":"普攻","impl":true,"elem":"holy"},{"cls":"red","id":"pheal","n":"聖光治癒","fx":"heal","mp":21,"cd":7,"d":"治療自己與附近真人隊友 30% 最大 HP（不含小精靈）","kind":"主動","impl":true,"elem":"不參與相剋"},{"cls":"red","id":"smite","n":"神聖懲擊","fx":"holy","mp":18,"cd":4,"d":"目標周圍神聖範圍傷害","kind":"主動","impl":true,"elem":"holy"},{"cls":"red","id":"bless","n":"聖盾祝福","fx":"holy","mp":26,"cd":15.5,"d":"護盾 25% 最大 HP、解除負面狀態、8 秒增傷 15%","kind":"主動","impl":true,"elem":"不參與相剋"},{"cls":"red","id":"sanctuary","n":"神聖領域","fx":"holy","mp":56,"cd":40,"d":"4 秒聖域：持續傷害並每 0.5 秒治療 5%","kind":"大招","impl":true,"elem":"holy"},{"cls":"archer","id":"atk_archer","n":"箭矢","fx":"arrow","kind":"普攻","impl":true,"elem":"neutral"},{"cls":"archer","id":"pierce","n":"穿透射擊","fx":"arrow","mp":12,"cd":3,"d":"直線穿透所有敵人","kind":"主動","impl":true,"elem":"neutral"},{"cls":"archer","id":"thunderrain","n":"雷光箭雨","fx":"arrow","mp":18,"cd":4,"d":"箭雨加雷擊，目標周圍範圍","kind":"主動","impl":true,"elem":"lightning"},{"cls":"archer","id":"leapshot","n":"後躍射擊","fx":"arrow","mp":16,"cd":8,"d":"向後跳開並射出緩速箭（2.5 秒）","kind":"主動","impl":true,"elem":"ice"},{"cls":"archer","id":"arrowstorm","n":"箭雨風暴","fx":"arrow","mp":48,"cd":36,"d":"連續 6 波 BIG 箭雨覆蓋大範圍","kind":"大招","impl":true,"elem":"neutral"},{"cls":"rogue","id":"atk_rogue","n":"雙刀","fx":"slash","kind":"普攻","impl":true,"elem":"neutral"},{"cls":"rogue","id":"ambush","n":"暗影突襲","fx":"shadow","mp":15,"cd":4.5,"d":"瞬移到目標背後，高暴擊一擊","kind":"主動","impl":true,"elem":"shadow"},{"cls":"rogue","id":"venom","n":"毒刃連環","fx":"shadow","mp":13,"cd":3.5,"d":"三連斬並附加 4 秒劇毒（持續傷害）","kind":"主動","impl":true,"elem":"poison"},{"cls":"rogue","id":"smoke","n":"煙霧彈","fx":"shadow","mp":20,"cd":13,"d":"3 秒閃避 50%、移速 +30%","kind":"主動","impl":true,"elem":"不參與相剋"},{"cls":"rogue","id":"shadowdance","n":"暗影無雙連斬","fx":"shadow","mp":45,"cd":34,"d":"1.6 秒內 8 連斬附近敵人","kind":"大招","impl":true,"elem":"shadow"},{"cls":"blue","id":"rend","n":"裂地斬","fx":"slash","mp":15,"cd":5,"d":"前方扇形 150，角度 100 度，命中者受到的傷害 +15%，持續 6 秒，不疊加","role":"前方扇形重擊、破甲","kind":"基礎 s2","impl":true,"elem":"neutral"},{"cls":"blue","id":"roar","n":"狂戰怒吼","fx":"aura，icon","mp":19,"cd":15.5,"d":"自身，8 秒攻速 +25%、傷害 +15%","role":"自身增益","kind":"基礎 s2","impl":true,"elem":"不參與相剋"},{"cls":"blue","id":"rush","n":"疾風連斬","fx":"slash","mp":17,"cd":5,"d":"衝到目標身邊，dist 150，每段 0.12 秒","role":"多段單體加位移","kind":"基礎 s2","impl":true,"elem":"neutral"},{"cls":"green","id":"meteor","n":"隕石術","fx":"fire","mp":36,"cd":11,"d":"r 240，指定地點 1.2 秒後落下，落點有預警圈","role":"延遲大範圍","kind":"基礎 s2","impl":true,"elem":"fire"},{"cls":"green","id":"mshield","n":"魔力護盾","fx":"holy","mp":19,"cd":20.5,"d":"自身，8 秒吸收 20% 最大 HP 的傷害，期間傷害 +18%、MP 回復 +50%","role":"增傷加保命","kind":"基礎 s2","impl":true,"elem":"不參與相剋"},{"cls":"green","id":"icespear","n":"冰錐術","fx":"ice","mp":22,"cd":5,"d":"直線 len 340、w 32，緩速 35%，持續 2 秒","role":"直線穿透加緩速","kind":"基礎 s2","impl":true,"elem":"ice"},{"cls":"red","id":"sanctum","n":"淨化領域","fx":"heal","mp":30,"cd":17,"d":"r 180，6 秒，每 1 秒治療 6% 最大 HP，進入時解除 1 個負面狀態","role":"地面持續治療","kind":"基礎 s2","impl":true,"elem":"不參與相剋"},{"cls":"red","id":"judge","n":"審判之光","fx":"holy","mp":24,"cd":7,"d":"單體，對王和精英傷害 +20%","role":"單體爆發","kind":"基礎 s2","impl":true,"elem":"holy"},{"cls":"red","id":"angel","n":"天使祝福","fx":"aura","mp":26,"cd":21.5,"d":"r 260，10 秒，自己和真人隊友攻擊 +15%、移速 +10%（不含小精靈）","role":"隊伍增益","kind":"基礎 s2","impl":true,"elem":"neutral"},{"cls":"archer","id":"homing","n":"追蹤箭","fx":"arrow","mp":18,"cd":5,"d":"鎖定射程 ×1.2，必中，不會被地形擋住","role":"單體鎖定","kind":"基礎 s2","impl":true,"elem":"neutral"},{"cls":"archer","id":"trap","n":"冰霜陷阱","fx":"ice","mp":21,"cd":12,"d":"r 120，放在腳下，10 秒內第一個踩到的觸發，緩速 50% 持續 3 秒，範圍傷害","role":"地面控場","kind":"基礎 s2","impl":true,"elem":"ice"},{"cls":"archer","id":"hawkeye","n":"鷹眼術","fx":"aura","mp":17,"cd":18.5,"d":"自身，10 秒暴擊 +20%、射程 +20%","role":"自身增益","kind":"基礎 s2","impl":true,"elem":"不參與相剋"},{"cls":"rogue","id":"venomblast","n":"致命毒爆","fx":"shadow","mp":21,"cd":7.5,"d":"單體，爆開 r 110，目標身上有毒時，立刻引爆剩餘的毒，傷害 ×1.8 並對周圍擴散","role":"單體爆發，和毒刃連動","kind":"基礎 s2","impl":true,"elem":"shadow"},{"cls":"rogue","id":"fanblade","n":"連環刃","fx":"slash","mp":13,"cd":4,"d":"自身 r 130，每段 0.1 秒","role":"多段範圍","kind":"基礎 s2","impl":true,"elem":"neutral"},{"cls":"rogue","id":"lifeblade","n":"吸血刃","fx":"shadow","mp":18,"cd":14.5,"d":"自身，8 秒內傷害 +13%，攻擊和技能吸血 12%（和裝備的吸血上限分開算，但 8 秒內合計不超過 15%）","role":"續航","kind":"基礎 s2","impl":true,"elem":"不參與相剋"},{"cls":"blue","branch":"knight","id":"taunt","n":"嘲諷盾擊","fx":"slash","mp":11,"cd":3.5,"d":"前方 115 px、90° 扇形盾擊，命中的怪 2.2 秒內只打你並暈眩 0.8 秒","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"blue","branch":"knight","id":"guard","n":"守護衝鋒","fx":"holy","mp":18,"cd":7,"d":"組隊：衝到 400 px 內 HP 比例最低的隊友身邊，3 秒替他承受 50% 傷害；單人：衝向目標（最遠 260 px），自身 3 秒減傷 40%；抵達點 150 px 範圍傷害","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"blue","branch":"knight","id":"judgement","n":"聖騎審判","fx":"holy","mp":42,"cd":31.5,"d":"4 秒內每 0.5 秒 ×1.8（190 px，共 14.4×），期間自身受傷 -90%，周圍的怪被嘲諷","kind":"分支大招","impl":true,"elem":"holy"},{"cls":"blue","branch":"knight","id":"aegis","n":"聖盾壁壘","fx":"holy","mp":23,"cd":14,"d":"5 秒減傷 70%、反彈 30% 傷害，並給 260 px 內的真人隊友 15% 最大 HP 護盾","kind":"強化技","impl":true,"elem":"不參與相剋"},{"cls":"blue","branch":"saint","id":"iai","n":"拔刀斬","fx":"slash","mp":18,"cd":5.5,"d":"前方直線（長 260、寬 60）居合一閃並突進 160 px；對 HP < 30% 的敵人再 +50%","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"blue","branch":"saint","id":"qi","n":"劍氣","fx":"slash","mp":11,"cd":3.5,"d":"射出 3 道劍氣（射程 420 px、扇形 ±15°），可穿透；同一隻怪最多被 2 道打到","kind":"分支主動","impl":true,"elem":"lightning"},{"cls":"blue","branch":"saint","id":"myriad","n":"萬劍歸宗","fx":"slash","mp":46,"cd":31.5,"d":"2.4 秒內落下 12 把劍（每把 ×1.5、半徑 60，優先落在怪身上），最後一擊 ×4、220 px（總倍率約 22）","kind":"分支大招","impl":true,"elem":"neutral"},{"cls":"blue","branch":"saint","id":"gale","n":"疾風連斬","fx":"slash","mp":12,"cd":3,"d":"自身周圍 160 px 兩段斬擊，各 ×2.0（共 4.0）","kind":"強化技","impl":true,"elem":"neutral"},{"cls":"green","branch":"pyro","id":"ember","n":"爆炎星火","fx":"fire","mp":27,"cd":6,"d":"爆炸 ×3.45，150 px 地火每半秒 ×0.35，持續 3 秒","kind":"強化技","impl":true,"elem":"fire"},{"cls":"green","branch":"pyro","id":"comet","n":"隕石","fx":"fire","mp":32,"cd":9,"d":"0.8 秒後 ×6.5，暈眩 1 秒","kind":"分支主動","impl":true,"elem":"fire"},{"cls":"green","branch":"pyro","id":"firewall","n":"火牆","fx":"fire","mp":27,"cd":11,"d":"300 × 50 火牆持續 4 秒，每半秒 ×0.6，減速 30%","kind":"分支主動","impl":true,"elem":"fire"},{"cls":"green","branch":"pyro","id":"inferno","n":"煉獄","fx":"fire","mp":63,"cd":45,"d":"每 0.3 秒落下隕石 ×3.7，共 5 顆，地火 4 秒","kind":"分支大招","impl":true,"elem":"fire"},{"cls":"green","branch":"storm","id":"arcbolt","n":"雷霆鎖鏈","fx":"lightning","mp":23,"cd":5,"d":"雷擊 ×4.4，跳 6 次，每跳 -15%","kind":"強化技","impl":true,"elem":"lightning"},{"cls":"green","branch":"storm","id":"frostfield","n":"冰封領域","fx":"ice","mp":32,"cd":15,"d":"4 秒減速 50%，每秒 ×1，結束冰凍 1.5 秒","kind":"分支主動","impl":true,"elem":"ice"},{"cls":"green","branch":"storm","id":"lockbolt","n":"雷擊鎖定","fx":"lightning","mp":23,"cd":8,"d":"3 秒雷傷 +40%，結束落雷 ×6.2，冰凍再 ×1.3","kind":"分支主動","impl":true,"elem":"lightning"},{"cls":"green","branch":"storm","id":"absolute","n":"絕對零度","fx":"ice","mp":63,"cd":45,"d":"冰暴 4 次 ×1.5，冰凍 3 秒，逐一引雷 ×3.8","kind":"分支大招","impl":true,"elem":"ice"},{"cls":"red","branch":"cleric","id":"massheal","n":"群體治癒","fx":"heal","mp":24,"cd":7,"d":"全隊回復 35%，清除一個負面狀態","kind":"強化技","impl":true,"elem":"不參與相剋"},{"cls":"red","branch":"cleric","id":"revival","n":"復活術","fx":"heal","mp":50,"cd":60,"d":"復活隊友回復 50%，單人倒地自動回復 30%，冷卻 120 秒","kind":"分支主動","impl":true,"elem":"不參與相剋"},{"cls":"red","branch":"cleric","id":"wardfield","n":"淨化結界","fx":"bishop","mp":30,"cd":17,"d":"6 秒隊友減傷 20%，每秒 ×0.85，減速 20%","kind":"分支主動","impl":true,"elem":"不參與相剋"},{"cls":"red","branch":"cleric","id":"descent","n":"天使降臨","fx":"bishop","mp":60,"cd":44,"d":"6 秒全隊減傷 30%，每秒回復 8%，周圍 ×1.7","kind":"分支大招","impl":true,"elem":"holy"},{"cls":"red","branch":"exorcist","id":"wrath","n":"神罰","fx":"exorcist","mp":19,"cd":4,"d":"×3.05，精英以上再 +30%","kind":"強化技","impl":true,"elem":"holy"},{"cls":"red","branch":"exorcist","id":"pillar","n":"審判之光","fx":"exorcist","mp":24,"cd":7,"d":"0.4 秒後降下光柱 ×4","kind":"分支主動","impl":true,"elem":"holy"},{"cls":"red","branch":"exorcist","id":"sigil","n":"聖印","fx":"exorcist","mp":16,"cd":9.5,"d":"8 秒受傷 +15%，死亡爆裂 ×2","kind":"分支主動","impl":true,"elem":"不參與相剋"},{"cls":"red","branch":"exorcist","id":"verdict","n":"神聖審判","fx":"exorcist","mp":56,"cd":40,"d":"生命最高 3 個敵人各降光柱 ×4.6，自身回復 15%","kind":"分支大招","impl":true,"elem":"holy"},{"cls":"archer","branch":"ranger","id":"stormrain","n":"雷暴箭雨","fx":"lightning","mp":19,"cd":4,"d":"雷箭 ×3.5，原地留 2 秒雷場，每半秒 ×0.18","kind":"強化技","impl":true,"elem":"lightning"},{"cls":"archer","branch":"ranger","id":"volley","n":"多重射擊","fx":"arrow","mp":14,"cd":3.5,"d":"前方 60 度、射程 360，每隻怪中 2 箭，各 ×1.8","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"archer","branch":"ranger","id":"rollshot","n":"翻滾射擊","fx":"arrow","mp":15,"cd":6.5,"d":"往後翻 120，翻滾 0.4 秒不會受傷，落地射 3 箭，各 ×1.4","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"archer","branch":"ranger","id":"starfall","n":"流星箭雨","fx":"arrow","mp":48,"cd":36,"d":"每 0.25 秒落下一波箭雨 ×1.7，共 8 波","kind":"分支大招","impl":true,"elem":"neutral"},{"cls":"archer","branch":"sniper","id":"railshot","n":"貫穿狙擊","fx":"arrow","mp":14,"cd":3,"d":"貫穿直線 480 內所有敵人 ×4.1，暴擊率 +10%","kind":"強化技","impl":true,"elem":"neutral"},{"cls":"archer","branch":"sniper","id":"aimshot","n":"瞄準射擊","fx":"arrow","mp":22,"cd":8,"d":"瞄準 0.8 秒後 ×7.5，暴擊率 +50%；目標先死就改打 120 內最近的怪","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"archer","branch":"sniper","id":"weakmark","n":"弱點標記","fx":"arrow","mp":16,"cd":11,"d":"×1.5 並標記 8 秒，你每打中一次多 1 層，每層傷害 +3%，最多 5 層","kind":"分支主動","impl":true,"elem":"neutral"},{"cls":"archer","branch":"sniper","id":"deadeye","n":"致命狙擊","fx":"arrow","mp":48,"cd":36,"d":"每半秒射一發 ×6，共 3 發，暴擊率 +30%","kind":"分支大招","impl":true,"elem":"neutral"},{"cls":"rogue","branch":"assassin","id":"shadowraid","n":"影襲","fx":"shadow","mp":16,"cd":4.5,"d":"移到目標背後 ×5.4，暴擊率 +50%，之後 2 秒閃避 30%","kind":"強化技","impl":true,"elem":"shadow"},{"cls":"rogue","branch":"assassin","id":"backstab","n":"背刺","fx":"shadow","mp":13,"cd":4.5,"d":"×2.5，暴擊率 +20%；影襲後 2 秒內傷害再 +50%","kind":"分支主動","impl":true,"elem":"shadow"},{"cls":"rogue","branch":"assassin","id":"execute","n":"處決","fx":"shadow","mp":17,"cd":7,"d":"×5，暴擊率 +10%；目標 HP 低於 30% 時傷害再 +60%","kind":"分支主動","impl":true,"elem":"shadow"},{"cls":"rogue","branch":"assassin","id":"thousandcut","n":"千影殺","fx":"shadow","mp":45,"cd":34,"d":"每 0.2 秒斬一次 ×3.4，共 6 次，輪流打附近的怪，暴擊率 +30%","kind":"分支大招","impl":true,"elem":"shadow"},{"cls":"rogue","branch":"dancer","id":"venomflurry","n":"劇毒連環","fx":"shadow","mp":14,"cd":3.5,"d":"4 連斬各 ×1.25，周圍上毒 4 秒，每層每秒 ×0.25，最多 3 層","kind":"強化技","impl":true,"elem":"poison"},{"cls":"rogue","branch":"dancer","id":"venommist","n":"劇毒霧","fx":"poison","mp":22,"cd":11,"d":"毒霧 5 秒，每半秒 ×0.5，減速 20%","kind":"分支主動","impl":true,"elem":"poison"},{"cls":"rogue","branch":"dancer","id":"afterimage","n":"殘影步","fx":"shadow","mp":16,"cd":8,"d":"衝刺 180，之後 2 秒閃避 30%；1 秒後原地殘影爆開 ×2.4","kind":"分支主動","impl":true,"elem":"shadow"},{"cls":"rogue","branch":"dancer","id":"shadowwaltz","n":"影之舞","fx":"shadow","mp":45,"cd":34,"d":"3 秒內斬 12 次，每次 ×2.1，輪流打附近的怪，期間閃避 80%","kind":"分支大招","impl":true,"elem":"shadow"}],"missing":[],"spec":{"elements":[{"id":"fire","n":"火","col":"#ff8a3c","src":"element-damage-spec.md §1"},{"id":"ice","n":"冰","col":"#7fd8ff","src":"element-damage-spec.md §1"},{"id":"thunder","n":"雷","col":"#ffe066","src":"element-damage-spec.md §1"},{"id":"holy","n":"聖","col":"#ffeec0","src":"element-damage-spec.md §1"},{"id":"shadow","n":"暗","col":"#b070e0","src":"element-damage-spec.md §1"},{"id":"poison","n":"毒","col":"#8ad06a","src":"element-damage-spec.md §1"},{"id":"neutral","n":"物理","col":"#d7dde8","src":"element-damage-spec.md §11 裁定②（保底）"}],"elemRules":{"weak":1.5,"resist":0.9,"bossWeak":1.25,"bossResist":0.85,"capElem":40,"neutralFloor":"物理（neutral）恆為 1.0×，不受任何抗性影響（裁定②）","src":"element-damage-spec.md §1 §6 §11"},"mobElem":{"slime3":{"map":[1],"weak":["fire"],"res":["ice"]},"skullblue":{"map":[1],"weak":["holy","fire"],"res":["ice","shadow"]},"spirit":{"map":[1],"weak":["holy"],"res":["shadow"]},"bear":{"map":[1],"weak":["fire"],"res":["ice"]},"slime":{"map":[2],"weak":["ice"],"res":["poison"]},"mushroom":{"map":[2],"weak":["fire"],"res":[]},"bamboo":{"map":[2],"weak":["fire"],"res":[]},"bat":{"map":[2,3],"weak":["holy"],"res":["shadow"]},"skull":{"map":[3,5],"weak":["holy"],"res":["shadow"]},"cyclope":{"map":[3,4],"weak":["thunder"],"res":[]},"kappa":{"map":[4],"weak":["thunder"],"res":["ice"]},"dragon":{"map":[4,5],"weak":["ice"],"res":["fire"]},"beast":{"map":[5],"weak":["fire"],"res":[]}},"bossElem":{"gslime":{"map":1,"weak":["fire"],"res":["ice"],"immune":"減速免疫"},"samurai":{"map":2,"weak":["ice"],"res":["fire"],"immune":"減速免疫"},"demon":{"map":3,"weak":["holy"],"res":["shadow"],"immune":"減速免疫"},"tengu":{"map":4,"weak":["ice","holy"],"res":["thunder"],"immune":"減速免疫"},"gflam":{"map":5,"weak":["ice"],"res":["fire"],"immune":"減速免疫"}},"missingBranchNames":{},"classNames":{"blue":"劍士","green":"法師","red":"牧師","archer":"弓手","rogue":"盜賊"},"system":{"level":{"capBase":50,"capStep":10,"capMax":99,"slowFrom":60,"slowMul":1.8,"soulExpCap":200,"txt":"基礎上限 Lv.50，每轉生一次 +10，最高 Lv.99；Lv.60 之後每級所需經驗 ×1.8；星魂經驗加成上限 +200%","src":"level-rebirth-spec.md（lvcap lane 已綠燈）"},"login":{"txt":"只用 Google 登入，不再建立匿名帳號；舊的本機存檔可在登入後救回","src":"google-only-login-spec.md（G1b lane 已綠燈）"},"dual":{"limit":2,"rewardLimit":2,"txt":"同一個 Google 帳號不能同時開兩個視窗；同一個網路（同 IP）同時上線上限 2 個帳號，每日任務與世界王獎勵同一 IP 也是 2 份，家人各領各的不受影響；分身用網址的 ?slot= 參數，存檔與登入資料各自獨立","src":"dual-client-spec.md（dual lane 已綠燈）"},"currency":{"playtest":1000,"txt":"金幣是商城專屬幣，只能從商城取得，打怪、任務、賣裝備、世界王都不再產出金幣；銀幣是一般遊戲幣，強化、修理、藥水、英雄訓練、屬性洗點都花銀幣；試玩階段每個帳號發 1,000 商城金幣","src":"currency-rework-spec.md（currency lane 已綠燈）"},"pass":{"nt":99,"days":30,"phase2Rate":10,"perks":["背包裝備格 30 → 60（到期後超出的不會被刪，只是收不進新的）","自訂掛機槽 ＋3 組，可命名（到期後唯讀，資料保留）","一鍵整理裝備／背包：依品質與部位排序、材料一鍵入倉，不會賣掉裝備","會員寵物 3 隻（柴犬、迷你紫晶小飛龍、巫師帽小橘貓），解鎖後永久保留","金色名牌框＋星芒，解鎖後永久保留"],"free":["寵物野外自動撿取（所有人、所有寵物都有）","自動賣材料規則","地圖旅行沒有冷卻懲罰"],"txt":"遠征通行證 NT$99／30 天，只賣方便與外觀，零戰力加成。Phase 1 不接金流，只能用 16 碼兌換碼取得（向管理員索取）；Phase 2 才接金流，基準 NT$1 ≈ 10 商城金幣。月卡本身不含金幣。","src":"monthly-card-spec.md ＋ 2026-12-22 六點裁定（monthcard lane 已綠燈）"}}}}</script>
+<script>
+(function(){
+ var D=JSON.parse(document.getElementById('wikiData').textContent);
+ var EL={fire:'火',ice:'冰',thunder:'雷',holy:'聖',shadow:'暗',poison:'毒',neutral:'物理'};
+ var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+ var el=function(e){var k=String(e||'').trim();var n=EL[k]||k;var cls=EL[k]?('el-'+k):'';return '<span class="tag '+cls+'">'+esc(n)+'</span>'};
+ var els=function(a){return (a&&a.length)?a.map(el).join(''):'<span class="tag">—</span>'};
+ document.getElementById('gen').textContent=D.generated;
+ document.getElementById('srcf').textContent=D.src.file+' '+D.src.bytes+' B / sha256 '+D.src.sha256.slice(0,12)+'…';
+
+ /* 職業與技能 */
+ var cn=D.spec.classNames, byCls={};
+ D.skills.forEach(function(s){ (byCls[s.cls]=byCls[s.cls]||[]).push(s) });
+ var jh='<h2>五大職業與技能</h2><div class="note">目前已實作 <b>'+D.skills.length+'</b> 個技能，五個職業的十條轉職分支都已開放。</div>';
+ Object.keys(cn).forEach(function(c){
+  var arr=byCls[c]||[];
+  jh+='<h3>'+esc(cn[c])+'</h3><table class="resp"><thead><tr><th>技能</th><th>類型</th><th>分支</th><th>元素</th><th>MP</th><th>CD</th><th>說明</th></tr></thead><tbody>';
+  arr.forEach(function(s){
+   jh+='<tr><td data-l="技能"><b>'+esc(s.n)+'</b><br><span class="sub">'+esc(s.id)+'</span></td>'+
+    '<td data-l="類型">'+esc(s.kind)+'</td><td data-l="分支">'+esc(s.branch||'基礎')+'</td>'+
+    '<td data-l="元素">'+el(s.elem)+'</td><td data-l="MP">'+esc(s.mp==null?'—':s.mp)+'</td>'+
+    '<td data-l="CD">'+esc(s.cd==null?'—':s.cd+' 秒')+'</td><td data-l="說明">'+esc(s.d||'—')+'</td></tr>';
+  });
+  jh+='</tbody></table>';
+  var miss=D.missing.filter(function(m){return m.cls===c});
+  if(miss.length)jh+='<div class="note plan">規劃預留：'+miss.map(function(m){return esc((D.spec.missingBranchNames[m.branch]||m.branch)+'（'+m.branch+'，4 技）')}).join('、')+'　目前遊戲中還不能選，等實作後本頁會自動更新。</div>';
+ });
+ document.getElementById('job').innerHTML=jh;
+
+ /* 元素相剋 */
+ var r=D.spec.elemRules;
+ var eh='<h2>元素相剋</h2><div class="note">六大元素＋物理保底。打中弱點 <b>×'+r.weak+'</b>，被抗性擋下 <b>×'+r.resist+'</b>；世界王縮小為 ×'+r.bossWeak+' ／ ×'+r.bossResist+'。'+
+  '<br>'+esc(r.neutralFloor)+'　裝備與卡片的元素傷害加成上限 '+r.capElem+'%。</div>';
+ eh+='<h3>元素一覽</h3><p>'+D.spec.elements.map(function(e){return el(e.id)}).join('')+'</p>';
+ eh+='<h3>一般怪（13 種）</h3><table class="resp"><thead><tr><th>怪物</th><th>出沒地圖</th><th>弱點 ×'+r.weak+'</th><th>抗性 ×'+r.resist+'</th></tr></thead><tbody>';
+ Object.keys(D.spec.mobElem).forEach(function(k){
+  var m=D.spec.mobElem[k], nm=(D.mobs[k]&&D.mobs[k].n)||k;
+  eh+='<tr><td data-l="怪物">'+esc(nm)+'</td><td data-l="出沒地圖">'+m.map.map(function(i){return esc(D.maps[i-1]?D.maps[i-1].n:i)}).join('、')+'</td>'+
+   '<td data-l="弱點">'+els(m.weak)+'</td><td data-l="抗性">'+els(m.res)+'</td></tr>';
+ });
+ eh+='</tbody></table><h3>地圖首領（5 隻）</h3><table class="resp"><thead><tr><th>首領</th><th>地圖</th><th>弱點</th><th>抗性</th><th>狀態</th></tr></thead><tbody>';
+ Object.keys(D.spec.bossElem).forEach(function(k){
+  var b=D.spec.bossElem[k], nm=(D.bosses[k]&&D.bosses[k].n)||k;
+  eh+='<tr><td data-l="首領">'+esc(nm)+'</td><td data-l="地圖">'+esc(D.maps[b.map-1]?D.maps[b.map-1].n:b.map)+'</td>'+
+   '<td data-l="弱點">'+els(b.weak)+'</td><td data-l="抗性">'+els(b.res)+'</td><td data-l="狀態">'+esc(b.immune)+'</td></tr>';
+ });
+ eh+='</tbody></table>';
+ document.getElementById('elem').innerHTML=eh;
+
+ /* 怪物與卡片 */
+ var mh='<h2>怪物卡片圖鑑</h2><div class="note">共 <b>'+Object.keys(D.cards).length+'</b> 張卡片。卡片效果是原本的數值加成，元素欄位是該怪的弱點與抗性，掉落區域取自地圖設定。</div>';
+ mh+='<table class="resp"><thead><tr><th>卡片</th><th>階級</th><th>效果</th><th>怪物</th><th>掉落區域</th><th>弱點</th><th>抗性</th></tr></thead><tbody>';
+ Object.keys(D.cards).forEach(function(k){
+  var c=D.cards[k], e=D.spec.mobElem[k]||D.spec.bossElem[k]||{weak:[],res:[]};
+  var maps=[];
+  D.maps.forEach(function(m,i){ if((m.mobs||[]).indexOf(k)>=0||m.boss===k)maps.push(m.n) });
+  mh+='<tr><td data-l="卡片"><b style="color:'+esc(c.col)+'">'+esc(c.n)+'</b></td><td data-l="階級">'+esc(c.rank)+'</td>'+
+   '<td data-l="效果">'+esc(c.bonus)+'</td><td data-l="怪物">'+esc((D.mobs[k]&&D.mobs[k].n)||(D.bosses[k]&&D.bosses[k].n)||k)+'</td>'+
+   '<td data-l="掉落區域">'+esc(maps.join('、')||'—')+'</td><td data-l="弱點">'+els(e.weak)+'</td><td data-l="抗性">'+els(e.res)+'</td></tr>';
+ });
+ mh+='</tbody></table><h2>地圖</h2><table class="resp"><thead><tr><th>地圖</th><th>建議等級</th><th>每隻經驗</th><th>每隻銀幣</th><th>首領</th></tr></thead><tbody>';
+ D.maps.forEach(function(m){ mh+='<tr><td data-l="地圖">'+esc(m.n)+'</td><td data-l="建議等級">Lv.'+esc(m.req)+'</td><td data-l="每隻經驗">'+esc(m.exp)+'</td><td data-l="每隻銀幣">'+esc(m.silver)+'</td><td data-l="首領">'+esc((D.bosses[m.boss]&&D.bosses[m.boss].n)||m.boss)+'</td></tr>' });
+ mh+='</tbody></table>';
+ document.getElementById('mon').innerHTML=mh;
+
+ /* 系統說明 */
+ var S=D.spec.system;
+ var sh='<h2>等級與轉生</h2><p>'+esc(S.level.txt)+'</p>'+
+  '<ul><li>等級上限：'+S.level.capBase+' ＋ 轉生次數 × '+S.level.capStep+'，最高 '+S.level.capMax+'</li>'+
+  '<li>Lv.'+S.level.slowFrom+' 之後每級所需經驗 ×'+S.level.slowMul+'</li>'+
+  '<li>星魂經驗加成上限 +'+S.level.soulExpCap+'%</li></ul>'+
+  '<h2>登入與雙開</h2><p>'+esc(S.login.txt)+'</p><p>'+esc(S.dual.txt)+'</p>'+
+  '<h2>金幣與銀幣</h2><p>'+esc(S.currency.txt)+'</p>'+
+  '<h2>遠征通行證（月卡）</h2><p>'+esc(S.pass.txt)+'</p>'+
+  '<h3>五項權益</h3><ul>'+S.pass.perks.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'+
+  '<h3>這三項本來就免費，不在通行證內</h3><ul>'+S.pass.free.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'+
+  '<h2>數值上限（caps）</h2><p>'+Object.keys(D.caps).map(function(k){return '<span class="tag">'+esc(k)+' '+esc(D.caps[k])+'%</span>'}).join('')+'</p>'+
+  '<div class="note">本頁資料來源：遊戲程式常數（'+esc(D.src.file)+'）與各份定稿規格。每次重新產生都會對照一次，數字對不上就不會生成。</div>';
+ document.getElementById('sys').innerHTML=sh;
+
+ /* 分頁 */
+ var btns=[].slice.call(document.querySelectorAll('nav button'));
+ btns.forEach(function(b){ b.addEventListener('click',function(){
+  btns.forEach(function(x){x.classList.remove('on')}); b.classList.add('on');
+  ['job','elem','mon','sys'].forEach(function(id){ document.getElementById(id).classList.toggle('on', id===b.dataset.s) });
+  window.scrollTo(0,0);
+ })});
+})();
+</script>
+</body></html>
