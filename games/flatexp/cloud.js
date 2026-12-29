@@ -1,5 +1,5 @@
 /* 《躺平遠征隊 Online》貓窩攔截層（2026-12-29）
- * 作者王小威 @taisitan 同意檔案直接搬入貓窩自架鎖私人（負責人回報，未見原話）；
+ * 作者同意檔案直接搬入貓窩自架鎖私人（負責人回報，未見原話）；2026-12-29 負責人要求移除原作資訊改公開，超出鎖私人同意，授權記錄見 CREDITS.md；
  * 保留作者名字與官方連結，作者不同意整款移除。公告不發。
  * 做法：身分改用貓窩帳號（meow-auth），原作 Google 登入閘門以貓窩身分通過；
  * 存檔／聊天走貓窩自己的 Supabase（update_245 fe_* RPC），不連原作者後端，
@@ -127,11 +127,4 @@
     return protocols?new RealWS(url,protocols):new RealWS(url);
   };
   window.WebSocket.prototype=RealWS.prototype;
-  // 作者 credit（玩家可見，保留名字與官方連結）
-  document.addEventListener("DOMContentLoaded",function(){
-    var d=document.createElement("div");
-    d.style.cssText="position:fixed;left:8px;bottom:96px;z-index:99999;font:11px sans-serif;color:#ffe9a8;text-shadow:0 1px 2px #000;opacity:.85";
-    d.innerHTML='原作 王小威 @taisitan・<a href="https://flat-expedition.pages.dev/" target="_blank" rel="noopener" style="color:#9fd8ff">官方網站</a>';
-    document.body.appendChild(d);
-  });
 })();
