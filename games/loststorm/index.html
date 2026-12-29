@@ -968,7 +968,10 @@
       window.__lsSetSkin=function(){ return null; };
       window.__lsSkinSync=function(){}; window.__lsWingSync=function(){};
       // 外觀翅膀加回（2026-12-29 使用者確認 C 大尺寸、只能後台給予）：
-      // 16 款平面背飾貼圖，永遠面向鏡頭，不跟角色轉身變角度。
+      // 16 款平面背飾貼圖，固定在玩家背後（2026-12-29 使用者指定）：
+      // 每幀貼胸骨背後錨點、跟隨角色朝向，面向鏡頭時翅膀在身體後方
+      // 被遮擋、背對鏡頭時在背上、側面依投影縮窄並左右翻轉，
+      // 不再永遠面向鏡頭蓋在角色前面。平面圖本身不跟轉身變角度。
       // 擁有權存 the-lost-storm.wings.v1 隨雲端存檔綁帳號；玩家只能裝備
       // 後台給過的款式，不能自己選換未擁有的、不能抽不能買。
       var WING_DEFS={r_snow_down:{name:'霜羽小翼',ar:0.5},r_breeze_plume:{name:'微風羽翼',ar:0.544},r_maple:{name:'楓火剪羽',ar:0.569},r_iris:{name:'鳶尾流蘇',ar:0.774},sr_sylph_light:{name:'精靈光翼',ar:0.848},sr_emerald_veil:{name:'翠靈蝶翼',ar:0.84},sr_sun:{name:'日輪蜜翅',ar:0.734},sr_tide:{name:'潮汐月蛾',ar:0.82},ssr_frost_seraph:{name:'冰晶熾天使翼',ar:0.913},ssr_aurora_seraph:{name:'極光熾天使翼',ar:0.787},ssr_rose:{name:'玫瑰聖棘',ar:0.705},ssr_jade:{name:'碧玉千鋒',ar:0.817},ur_astral_dragon:{name:'星穹龍翼',ar:0.576},ur_celestial_sovereign:{name:'蒼穹星龍神翼',ar:0.623},ur_eclipse:{name:'日蝕冥龍',ar:0.482},ur_ocean:{name:'淵海雷龍',ar:0.649}};
@@ -1021,8 +1024,9 @@
           if(!kind){ if(sp)sp.visible=false; return; }
           if(!window.__lsSprite||!window.__lsSpriteMat)return;
           if(!sp){ sp=new window.__lsSprite(new window.__lsSpriteMat(
-            {transparent:true,depthWrite:false}));
-            sp.position.set(0,1.5,-0.28); rig.root.add(sp);
+            {transparent:true,depthWrite:false,depthTest:true}));
+            sp.renderOrder=-2; // 透明物先畫，角色身體蓋得住背後翅膀
+            sp.position.set(0,1.45,-0.42); rig.root.add(sp);
             rig.__lsWingSprite=sp; }
           if(sp.userData.kind!==kind){ sp.userData.kind=kind;
             var def=WING_DEFS[kind];
@@ -1030,8 +1034,36 @@
             wingTexture(kind,function(t){ if(sp.userData.kind===kind){
               sp.material.map=t; sp.material.needsUpdate=true; } }); }
           sp.visible=!!sp.material.map&&rig.root.visible;
+          // 背後錨點：貼胸骨世界座標換回 root 空間，再往背後（本地 -z，
+          // 本地 +z 是角色正面）偏，彎腰/出招/坐下都跟著背走。
+          var bone=rig.__lsWingBone2;
+          if(bone){ var bn=bone,bok=false;
+            while(bn){ if(bn===rig.model){ bok=true; break; } bn=bn.parent; }
+            if(!bok)rig.__lsWingBone2=bone=null; }
+          if(!bone&&rig.model){ var bnames=['DEF-spine.003','spine_03',
+              'DEF-spine.002','spine_02','DEF-spine.004','spine_04','chest','spine'];
+            var bfound=null;
+            rig.model.traverse(function(o){ if(!o.name)return;
+              var bi=bnames.indexOf(o.name);
+              if(bi>=0&&(!bfound||bi<bfound.i))bfound={o:o,i:bi}; });
+            rig.__lsWingBone2=bone=bfound?bfound.o:null; }
+          if(bone&&bone.getWorldPosition&&rig.root.worldToLocal){
+            bone.updateWorldMatrix(true,false);
+            rig.root.updateWorldMatrix(true,false);
+            if(!rig.__lsWingTmp2)rig.__lsWingTmp2=bone.position.clone();
+            var bwp=bone.getWorldPosition(rig.__lsWingTmp2);
+            var blp=rig.root.worldToLocal(bwp);
+            if(isFinite(blp.x)&&isFinite(blp.y)&&isFinite(blp.z))
+              sp.position.set(blp.x,blp.y+0.18,blp.z-0.42);
+          }else sp.position.set(0,1.45,-0.42);
+          // 朝向投影：翅膀平面垂直角色朝向，鏡頭等距 45°。
+          // 角色本地 +x 在畫面右方的投影決定寬度與左右翻轉：
+          // 正面/背面全寬，側面縮窄，背對時鏡像跟著轉身。
+          var yaw=rig.root.rotation?rig.root.rotation.y:0;
+          var proj=Math.cos(yaw-Math.PI/4);
           var flap=1+Math.sin(performance.now()/1000*3.2)*0.045;
-          sp.scale.x=3.4*flap;
+          var wfac=0.28+0.72*Math.abs(proj);
+          sp.scale.x=3.4*flap*wfac*(proj<0?-1:1);
         }catch(e){ /* 翅膀失敗不能弄壞遊戲幀 */ }
       };
       // 翅膀切換面板：只列已擁有的，背包標題列 🪽 按鈕開啟
