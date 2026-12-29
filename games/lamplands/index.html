@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#8db0d2">
 <title>燈原旅人</title>
-
-
 <meta name="description" content="點亮路燈、打怪、轉職的 2D 網頁遊戲。手機和電腦打開就能玩。中文、English、日本語">
 <meta property="og:type" content="website"><meta property="og:title" content="燈原旅人"><meta property="og:description" content="點亮路燈、打怪、轉職的 2D 網頁遊戲。手機和電腦打開就能玩。中文、English、日本語"><meta property="og:url" content="https://meow.haowan.pro/games/lamplands/"><meta property="og:image" content="og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="燈原旅人"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -36,7 +34,7 @@ html, body { margin: 0; height: 100%; background: #1c2128; overflow: hidden; }
 #title .turn { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
 #title .turn i { flex: none; width: 15px; height: 26px; border: 2px solid #ffdf8f; border-radius: 4px; box-shadow: 0 0 0 1.2px #3a2722; animation: tt 2.4s ease-in-out infinite; }
 @keyframes tt { 0%, 22% { transform: rotate(0); } 62%, 100% { transform: rotate(-90deg); } }
-#title .ver { position: absolute; left: calc(env(safe-area-inset-left) + 9px); bottom: calc(env(safe-area-inset-bottom) + 5px); font: 600 11px/1 system-ui, sans-serif; opacity: .75; text-shadow: 0 1px 2px #3a2722; }
+#title .ver { position: absolute; left: calc(env(safe-area-inset-left) + 9px); bottom: calc(env(safe-area-inset-bottom) + 5px); font: 600 11px/1 system-ui, sans-serif; opacity: .75; text-shadow: 0 1px 2px #3a2722; } #title .ver :is(b, i) { font: inherit; } #title .ver i { margin-left: .9em; display: none; } body.crwide #title .ver i { display: inline; }      /* 窄的手機左下角只放版本，不然會跟中間的條款疊在一起（main.js 的 crwide） */
 #title.ok .bar, #title.ok .say { display: none; }
 #title.ok .go { display: block; }
 @media (orientation: landscape) {
@@ -63,7 +61,15 @@ html[lang=ja] #title { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN"
 #title .pri, #title .sec { box-sizing: border-box; min-width: 232px; padding: 13px 20px 12px; border-radius: 15px; border: 1.5px solid #a8641a; background: linear-gradient(180deg, #ffd98a, #eda33c); color: #4a2c08; font: 800 17px/1.1 "Noto Serif TC", "Songti TC", "PMingLiU", serif; letter-spacing: .06em; text-decoration: none; text-shadow: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5), 0 3px 10px rgba(40, 24, 14, .5); }
 #title .sec { padding: 10px 18px 9px; font-size: 15px; background: #f7ecd2; border-color: #8a6a3a; }
 #title .fine { font-size: 12px; font-weight: 600; max-width: 30em; text-wrap: balance; } #title .fine a { margin-left: 4px; color: #ffe49a; white-space: nowrap; }
-@media (orientation: landscape) and (max-height: 420px) { #title.lg .foot { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 9px 14px; bottom: calc(env(safe-area-inset-bottom) + 3%); } #title.lg .foot p { grid-column: 1 / -1; } #title.lg .who { max-width: 40em; } }
+@media (orientation: landscape) and (max-height: 480px) { #title.lg .foot { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 9px 14px; bottom: calc(env(safe-area-inset-bottom) + 3%); } #title.lg .foot p { grid-column: 1 / -1; } #title.lg .who { max-width: 40em; } }
+/* 伺服器的牌子和名單（js/view/servers.js）：標題、選角色、創角 */
+.svb { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 12px; border-radius: 11px; background: rgba(48, 32, 20, .76); box-shadow: 0 0 0 1.5px #3a2722, 0 0 0 2.5px rgba(255, 246, 218, .5); color: #fff8e6; font-weight: 700; line-height: 1.2; text-shadow: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.svb small { font-size: 12px; opacity: .82; } .svb b { font-size: 14.5px; } .svb i { width: 6px; height: 6px; margin: -4px 1px 0 2px; border: solid #ffdf8f; border-width: 0 2px 2px 0; transform: rotate(45deg); } .svb:focus-visible { outline: 2px solid #ffdf8f; outline-offset: 3px; }
+@media (orientation: landscape) and (max-height: 480px) { #title .svb { position: absolute; left: calc(env(safe-area-inset-left) + 4.5vw); bottom: calc(100% + 9px); } html[lang=en] #title .logo { width: min(27vw, 62vh); } html[lang=ja] #title .logo { width: min(40vw, 130vh); } }      /* 橫著拿的手機：放左邊、標題字的下面，不蓋住她手上的燈 */
+#title .svl, #pick > .svl { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(30, 22, 16, .58); cursor: default; text-shadow: none; }
+.svp { box-sizing: border-box; width: min(340px, calc(100% - 28px)); max-height: calc(100% - 16px); overflow: auto; padding: 12px 16px 14px; border-radius: 16px; border: 2.5px solid #8a6a3a; background: #fdf7e8; color: #3a2722; font-weight: 700; line-height: 1.4; } .svp h3 { margin: 0 0 8px; font-size: 17px; text-align: center; }
+.svp [data-sv], .svp .sv2 { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 4px 13px; border-radius: 12px; font: inherit; font-size: 15px; text-align: left; } .svp [data-sv] { border: 2px solid #d98e2b; background: #fff; color: inherit; cursor: pointer; } .svp .sv2 { border: 2px dashed #c4ad80; color: #7a6a4e; } .svp small { flex: none; font-size: 12.5px; font-weight: 600; } .svp [data-sv] small::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #4f9a4a; }
+.svp .sv3 { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: #5d4c3c; text-align: center; text-wrap: balance; } .svp .svx { display: block; box-sizing: border-box; min-width: 128px; min-height: 40px; margin: 0 auto; border: 1.5px solid #a8641a; border-radius: 12px; background: linear-gradient(180deg, #ffd98a, #eda33c); color: #4a2c08; font: inherit; font-size: 15px; cursor: pointer; }
 /*PV*/#title{background:#8db0d2}#title .pv{background-image:url(data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAAAQBACdASoSACAAPrVOnkunJCKhqA1Q4BaJQBTiiLv4DjS6+Oh8ymKyAAD+5wv63WAu3+3nNlwBqDFv9eunncCHEzUff2GHUt71tXq6ry1p8M9sUfsHfY8KZaBqfG4XcVMj2GiWSHogLStONIhjd5F046depW0uKm/fh7YrwtKXmRe0AhUk9nCq7VxY7S1ZoK0IgAAA)}@media(orientation:landscape){#title .pv{background-image:url(data:image/webp;base64,UklGRuQAAABXRUJQVlA4INgAAAAwBQCdASogABIAPrVUo00nJKMiKAgA4BaJQBOmWmhAD0jVIM/KdeMYm2DRYWwN2V1PAAD+8gG/VYmGjf2nUPi0uTU7SWq4/5z+uO2veJIuCcZTFk9GDIHgv62P+DmbSXD8ICaPwKMsCZAJO6yITv8MEEUS63EAxj6AMLwmdw+DRK22Q+P6N11XMSE1t9yOK9xuh5fsXrueyDA5r8lF1TboHyeuLLB4+PE4EOdltkGmadBYoTBRDENz6y+yyn+J+3uAuVKBVCn2H/ZhKlUOZZhN4whdeQkAAAA=)}}/*/PV*/
 </style>
 <link rel="preload" as="image" href="art/ui/title_tall.webp" media="(orientation: portrait)">
@@ -101,7 +107,7 @@ if ('serviceWorker' in navigator) {
     <div class="go" role="button">開始</div>
     <p class="turn"><i></i>開始以後把手機往左轉，橫著玩</p>
   </div>
-  <span class="ver"></span>
+  <span class="ver"><b></b></span>
 </div>
 <div id="seen"></div>
 <div id="stage">
