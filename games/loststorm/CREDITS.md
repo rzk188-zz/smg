@@ -351,3 +351,5 @@ GitHub: https://github.com/marginsystems/the-lost-storm
 - wolf_death: 5ro4 CC0 https://freesound.org/people/5ro4/sounds/701268/ real dog whining pitched down as wolf death; source title: dog whining.wav; Freesound public preview, segment 0.2s, pitch -6 semitones
 - wolf_snarl: qubodup CC0 https://freesound.org/people/qubodup/sounds/122183/ real dog growling/snarling pitched down as wolf snarl; source title: Dog Growling Snarling Grumbling; Freesound public preview, segment 31.8s, pitch -3 semitones
 - wraith_dissipate: SoundsForHim CC0 https://freesound.org/people/SoundsForHim/sounds/399615/ real eerie wind recording fading; source title: Eerie wind; Freesound public preview, segment 0.2s, pitch -2 semitones
+
+翅膀外觀（2026-12-29）：16 款翅膀圖來自《躺平遠征隊 Online》（王小威 @taisitan，https://flat-expedition.pages.dev/），使用者回報作者已同意用於喵喵暗黑錄，未見書面原文；玩家可見處不標明（使用者指定），只能後台給予。作者不同意時移除。
