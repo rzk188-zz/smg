@@ -450,7 +450,8 @@
 
     /* 版本門檻：永遠放行，不擋舊版 */
     if (pathname === "/v1/client-config") {
-      return ok({ saveGzip: true, mailDedup: false, minClientVersion: null });
+      return ok({ saveGzip: true, mailDedup: false, minClientVersion: null,
+        writeEpoch: false, rebirth: false, masterCultivation: false, market: false });
     }
     /* 帳號：全部映射到貓窩身分，密碼不送出不儲存 */
     if (pathname === "/v1/guest" || pathname.indexOf("/v1/auth/") === 0) {
@@ -734,6 +735,33 @@
       return ok({ tribulationId: "zxtrib" + Date.now().toString(36) });
     }
     if (pathname.indexOf("/v1/tribulation/") === 0) return ok({ ok: true });
+
+    /* v3.140 轉生／v3.142 宗主修為＋宗主渡劫／v3.144 坊市：貓窩未開放。
+       client-config 不廣告 rebirth/masterCultivation/market → 入口不顯示；
+       以下為防假成功：查詢回空、執行回誠實錯誤，絕不假裝結算／發獎／扣款。
+       啟用需後端工程（轉生伺服器重建存檔、修為推導＋排行、坊市託管交易表）。 */
+    if (pathname === "/v1/rebirth/state") {
+      return ok({ eligible: false, alreadyDone: false,
+        blockers: [{ id: "catnest", label: "貓窩世界轉生尚未開放",
+          detail: "轉生需伺服器重建存檔，貓窩版尚未接上，宗門進度不會被清除。" }] });
+    }
+    if (pathname.indexOf("/v1/rebirth/") === 0) {
+      return err(400, "not_available", "貓窩世界轉生尚未開放，未執行任何清除或結算。");
+    }
+    if (pathname === "/v1/cultivation/me") return ok({});
+    if (pathname === "/v1/cultivation/ranking") return ok({ rows: [], myRank: null });
+    if (pathname === "/v1/master-tribulation/list") {
+      return ok({ active: [], mine: [], myGuards: [] });
+    }
+    if (pathname.indexOf("/v1/master-tribulation/") === 0) {
+      return err(400, "not_available", "貓窩世界宗主渡劫尚未開放，未引動天劫、未結算。");
+    }
+    if (pathname === "/v1/market/state") return ok({ stage: "preparing" });
+    if (pathname === "/v1/market/listings") return ok({ listings: [] });
+    if (pathname === "/v1/market/mine") return ok({ listings: [], escrow: [] });
+    if (pathname.indexOf("/v1/market/") === 0) {
+      return err(400, "not_available", "貓窩世界坊市尚未開放，未扣款、未交易。");
+    }
 
     /* 王城破封試煉：本機進度，不發跨玩家獎勵 */
     if (pathname === "/v1/capital/seal-trial") {
