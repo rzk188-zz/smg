@@ -1,0 +1,14 @@
+
+.townDM{position:absolute;z-index:12;left:max(10px,env(safe-area-inset-left));bottom:calc(78px + env(safe-area-inset-bottom));color:#513b2c;font:600 14px system-ui;text-align:left}
+.townDM [hidden],.home3.i3shot .townDM,.home3.lf-fishing .townDM{display:none!important}
+.townDM section,.townDM .dmToggle{background:#fff7e6fa;box-shadow:0 4px 18px #56351838;border-radius:22px;padding:10px}
+.townDM section{width:min(310px,calc(100vw - 44px));max-height:calc(100dvh - 116px);overflow:auto;touch-action:pan-y}
+.townDM :is(header,form,footer){display:flex;gap:4px;align-items:center}
+.townDM :is(button,input,select){font:inherit;border:none;border-radius:16px;background:#f4e5c8;color:inherit;padding:6px 9px;min-height:40px;cursor:pointer}
+.townDM :is(input,select){min-width:0;flex:1;background:white;font-size:16px;box-sizing:border-box}
+.townDM form button,.townDM .dmToggle{background:#ffda88;padding:8px 14px}
+.townDM footer{margin:6px 0}.townDM footer button{flex:1;padding:4px}
+.townDM button:disabled{opacity:.55}
+.townDM .dmLog{height:clamp(56px,20dvh,152px);overflow:auto;overscroll-behavior:contain;margin:6px 0;touch-action:pan-y}
+.dmLog div{width:fit-content;max-width:80%;overflow-wrap:anywhere;background:white;border-radius:14px;padding:7px 11px;margin:4px 0}
+.dmLog .out{margin-left:auto;background:#dceac6}

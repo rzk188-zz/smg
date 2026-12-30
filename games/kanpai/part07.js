@@ -6945,7 +6945,7 @@ document.addEventListener('click',e=>{
   else if(act==='frstats'){if(HOME3)HOME3.dead=1;HOME3=null;HOMEBACK=null;showVisit(a.dataset.id)}
   else if(act==='h3bak'){const L=homeBakList();modal(`<h2>還原星燈鎮備份</h2><p>選一份還原（會取代目前的布置，目前這份會先自動備份）</p><div class="btns">${L.map((x,i)=>`<button class="btn${i?' alt':''}" data-act="h3bakgo" data-i="${i}">${x.k}・${homeCount(x.d)} 件・${new Date(x.t).toLocaleString('zh-TW',{hour12:false})}</button>`).join('')}<button class="btn alt" data-act="closem">取消</button></div>`)}
   else if(act==='h3bakgo'){const x=homeBakList()[+a.dataset.i];if(x){const cur=homeLocal();if(cur&&homeCount(cur)){try{const b=JSON.parse(localStorage.getItem(HOME_BAK)||'{}')||{};b.prev={t:Date.now(),d:cur};lsSet(HOME_BAK,JSON.stringify(b))}catch(e){}}
-      lsSet(HOME_KEY,JSON.stringify(Object.assign({},x.d,{at:Date.now()})));toast('已還原');closeModal();showHome()}}
+      keepClothes(x.d,cur);lsSet(HOME_KEY,JSON.stringify(Object.assign({},x.d,{at:Date.now()})));toast('已還原');closeModal();showHome()}}
   else if(act==='h3open')homeOpen(null);else if(act==='h3demo')homeOpen('demo');else if(act==='h3visit')homeOpen(a.dataset.id);else if(act&&act.startsWith('tg'))tgAct(act.slice(2),a.dataset.id);else if(act==='h3back'){HOMEBACK=null;if(HOME3)HOME3.dead=1;HOME3=null;showHome()}
   else if(act==='frgift')frGift(a.dataset.id);
   else if(act==='frgiftall')frGiftAll();
@@ -8941,7 +8941,7 @@ function showVisit(uid){const D=FR.data;if(!D)return;FR.view=uid;const x=D.lbs[u
    ${row(T('拉麵屋台'),x.ya?T('已開張'):T('還沒開張'))}${row(T('二號廚房'),x.k2?T('已擴建'):T('還沒擴建'))}${row(T('裝飾'),T('{0} 件',x.dc||0))}${row(T('店評價'),rtFull(x.rt))}</div>
    <div class="btns">${homeDev()?`<button class="btn" data-act="h3visit" data-id="${esc(uid)}">🏝️ 去他的星燈鎮</button>`:''}<button class="btn" data-act="frgift" data-id="${esc(uid)}" ${sent?'disabled':''}>🎁 ${T('送禮物')}</button><button class="btn alt" data-act="frdel" data-id="${esc(uid)}">${T('移除好友')}</button><button class="btn alt" data-act="frback">${T('返回')}</button></div>`)}
 /* ===== 我的店（3D、可以逛、可以布置；測試中，只有作者和管理員看得到）=====
-   three.js 打包檔在打開時才載入（img/home3d-8726952b.js）。原始碼 dev/home3d/（models.js 家具、src.js 場景）。
+   three.js 打包檔在打開時才載入（img/home3d-332f6d6f.js）。原始碼 dev/home3d/（models.js 家具、src.js 場景）。
    存檔：本機 izakaya-home-v1（不放進遊戲存檔，所以不動 mergeRec），登入後同步到 home/<uid>（公開讓好友逛）。
    買家具、收收銀台的錢都用遊戲錢包（跟好友禮物領取一樣直接改 KEY 存檔的 coins）。 */
 const HOME_KEY='izakaya-home-v1',HOME_GIFT='izakaya-home-gift';
@@ -8949,7 +8949,7 @@ let HOME3=null,HOMEBACK=null,H3P=null,HOME_CLOUD_WARN=false;
 function homeDev(){try{return !pview()}catch(e){return true}}/* 貓窩版開放星燈鎮（原作僅作者/管理員；貓窩存檔綁帳號、自己的鎮走本機存檔同步） */
 function homeRow(){if(!homeDev())return '';return `<div class="lbme" style="flex-wrap:wrap;gap:8px"><span style="flex:1 1 100%">🏝️ <b>星燈鎮</b>（3D）<br><small>在星燈鎮散步、設計自己房子的外觀、進屋布置；走進好友的星燈鎮逛逛、留言送小禮物</small></span><button class="btn" data-act="h3open">去星燈鎮</button><button class="btn alt" data-act="h3demo">逛示範小鎮</button>${homeBakList().length?'<button class="btn alt" data-act="h3bak">還原備份</button>':''}</div>`}
 function loadHome3D(){if(window.Home3D&&!H3P)return Promise.resolve(Home3D.ready).catch(()=>{});if(H3P)return H3P;
-  H3P=new Promise((ok,no)=>{const s=document.createElement('script');s.src='img/home3d-8726952b.js';s.onload=()=>{Promise.resolve(window.Home3D&&Home3D.ready).catch(()=>{}).then(()=>ok())};s.onerror=()=>{H3P=null;no(new Error('home3d'))};document.head.appendChild(s)});return H3P}
+  H3P=new Promise((ok,no)=>{const s=document.createElement('script');s.src='img/home3d-332f6d6f.js';s.onload=()=>{Promise.resolve(window.Home3D&&Home3D.ready).catch(()=>{}).then(()=>ok())};s.onerror=()=>{H3P=null;no(new Error('home3d'))};document.head.appendChild(s)});return H3P}
 function homeLocal(){try{return JSON.parse(localStorage.getItem(HOME_KEY)||'null')}catch(e){return null}}
 function homeNick(){const e=lbEntry();return (e&&e.name)||(loadRec().nick)||'我'}
 async function homeCloudGet(uid){if(!CL.api||!CL.api.homeGet)return null;try{const v=await Promise.race([CL.api.homeGet(uid),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),5000))]);if(!v||!v.v)return null;const d=JSON.parse(v.v);d.at=v.at||0;return d}catch(e){console.warn('home get',e);return null}}
@@ -8965,11 +8965,17 @@ function homeBakList(){try{const b=JSON.parse(localStorage.getItem(HOME_BAK)||'{
    雲端讀不到時（逾時、斷線）這次不上傳，避免拿舊資料蓋掉雲端。被換掉的那一份一律留在備份。 */
 let HOME_NOCLOUD=false;
 function homeKeepOther(d){if(!d||!homeCount(d))return;try{const b=JSON.parse(localStorage.getItem(HOME_BAK)||'{}')||{};b.other={t:Date.now(),d};lsSet(HOME_BAK,JSON.stringify(b))}catch(e){console.warn('home bak',e)}}
-function homeBody(d){return JSON.stringify([d.name,d.fl,d.wa,d.it,d.inv,d.ex,d.home,d.sz,d.life,d.av,d.q])}
-function homeUpload(d){const pub={v:d.v,name:d.name,fl:d.fl,wa:d.wa,fo:d.fo,wo:d.wo,it:d.it,inv:d.inv,cl:d.cl,gc:d.gc,ex:d.ex,home:d.home,sz:d.sz,life:d.life,av:d.av};
+function homeBody(d){return JSON.stringify([d.name,d.fl,d.wa,d.it,d.inv,d.ex,d.home,d.sz,d.life,d.av,d.q,d.announcements])}
+function homeUpload(d){const pub={announcements:d.announcements,v:d.v,name:d.name,fl:d.fl,wa:d.wa,fo:d.fo,wo:d.wo,it:d.it,inv:d.inv,cl:d.cl,gc:d.gc,ex:d.ex,home:d.home,sz:d.sz,life:d.life,av:d.av};
   return CL.api.homePut(CL.user.uid,{name:String(d.name||'').slice(0,24),v:JSON.stringify(pub)}).catch(e=>{console.warn('home put',e);if(!HOME_CLOUD_WARN&&e&&/PERMISSION/i.test(String(e.code||e))){HOME_CLOUD_WARN=true;toast('我的店：雲端還沒開通（Firebase 規則要先貼上），目前只存在這台裝置')}})}
 /* 島上收集的東西合併：圖鑑取兩邊最大值、今天賣出的額度取大的；背包以比較新的那份為準，新的那份沒有就保留舊的 */
+function keepClothes(nw,old){
+  if(!Array.isArray(old?.av?.owned))return;
+  nw.av=nw.av||{look:'night'};
+  nw.av.owned=[...new Set([...(Array.isArray(nw.av.owned)?nw.av.owned:[]),...old.av.owned])];
+}
 function homeLifeMerge(nw,old){
+  if(nw)keepClothes(nw,old);
   /* 島上的小故事：進度只增不減，兩邊取大的 */
   if(nw&&old&&old.q){const q=nw.q=nw.q||{};q.s=q.s||{};q.f=q.f||{};for(const k in old.q.s||{})q.s[k]=Math.max(q.s[k]||0,old.q.s[k]);for(const k in old.q.f||{})q.f[k]=1}
   if(nw&&old&&old.pot){const n=nw.pot,b=old.pot;if(!n)nw.pot=b;else if(n.p===b.p&&n.c===b.c){n.w=Math.max(n.w||0,b.w||0);n.s=Math.max(n.s||0,b.s||0);if(n.b==null&&b.b!=null)n.b=b.b}}
@@ -9007,15 +9013,25 @@ function islLoad(tw,draw){const h=new Date().getHours(),n=h>=18||h<6,m=k=>'img/'
   const bar=t=>`<div class="ilbar" role="status">${T(t)}<i><b></b></i></div>`;let tiles=[];const cum=[];
   if(draw){const T0=n?ISL_TOWN.townn:ISL_TOWN.town,W=1440,H=734,f=v=>+v.toFixed(3);el.classList.add('tn');
     el.innerHTML=`<div class="ilmap"><img src="img/${T0.b}" alt="">${T0.p.map(([k,x,y,w,h,ax,ay])=>`<i data-k="${k}"${k>2&&k<13&&w>70&&w<420&&h>40?' class="d"':''} style="left:${f(x/W*100)}%;top:${f(y/H*100)}%;width:${f(w/W*100)}%;height:${f(h/H*100)}%;background-image:url(img/${T0.a});background-size:${f(T0.w/w*100)}% ${f(T0.h/h*100)}%;background-position:${f(ax/(T0.w-w)*100)}% ${f(ay/(T0.h-h)*100)}%"></i>`).join('')}</div>${bar('正在建造星燈鎮')}`;
+    el.insertAdjacentHTML('beforeend',`<div class="ilSky" aria-hidden="true">${Array.from({length:16},(_,i)=>`<span class="ilPetal" style="left:${i*7-10}%;animation-delay:-${i*2.63}s"></span>`).join('')}<div class="ilLogo"><span>✦</span> ${T('星燈鎮')} <span>✦</span><small>STARLIGHT</small></div><div class="ilBeacon">★</div></div>`);
+    const track=el.querySelector('.ilbar i');
+    track.insertAdjacentHTML('beforeend','<em aria-hidden="true"></em>');
+    const mask=document.createElement('span');mask.className='ilMask';track.prepend(mask);mask.append(track.querySelector('b'));
     tiles=[...el.querySelectorAll('.ilmap>i')];
     let c=0;const w=T0.p.map(([,,,a,b])=>c+=Math.sqrt(a*b));w.forEach((v,i)=>cum[i]=v/c)}   /* 大塊占的進度多、小雜物快速帶過，才不會蓋到一半就沒東西動 */
   else el.innerHTML=`<div class="ilmap ilsea"><img src="${m(n?'sean':'sea')}" alt=""></div><div class="ilship"><div class="ilbob"><img class="ilcap" src="${m('xo')}" alt=""><img class="ilhull" src="${m('boat')}" alt=""><div class="illit"></div><div class="ilfoam">${[4,20,38,56,74,88].map((l,i)=>`<i style="left:${l}%;width:${22+i%3*6}%;bottom:${i*17%60}%;animation-delay:${-i*.33}s"></i>`).join('')}</div></div></div>${bar('正在開往星燈鎮')}`;
   tw.appendChild(el);const b=el.querySelector('.ilbar b'),ship=el.querySelector('.ilship'),sea=el.querySelector('.ilsea');let at=0,lit=0,over=0;
   const go=(e,t,s)=>{if(!e)return;e.style.transition=`transform ${s}s cubic-bezier(.2,.6,.4,1)`;e.style.transform=t};
   const set=(p,s)=>{if(over||p<=at)return;at=p;s=s||.4;void el.offsetWidth;   /* 先定住起點，不然第一段會直接跳到終點 */
+    if(draw){
+      const cursor=el.querySelector('.ilbar em');
+      go(cursor,`translateX(${(p-1)*100}%)`,s);
+      el.querySelector('.ilbar').firstChild.textContent=T(p>=1?'歡迎來到星燈鎮':p>=.85?'正在點亮星燈':'正在建造星燈鎮');
+      if(p>=.85)el.classList.add('ilLit');
+    }
     go(b,`translateX(${(p-1)*100}%)`,s);go(ship,`translateX(${74-p*50}vw) scale(${1-p*.12})`,s);go(sea,`translate(-50%,-50%) scale(${1+p*.14})`,s);
     const pp=Math.pow(p,1.3),to=p>=1?tiles.length:cum.filter(v=>v<=pp).length,k=to-lit,c0=lit?cum[lit-1]:0,c1=to?cum[to-1]:1;for(let i=lit;i<to;i++){const e=tiles[i],d=((c1>c0?(cum[i]-c0)/(c1-c0):(i-lit)/k)*s*.88).toFixed(2);e.style.animation=e.dataset.k<3?`ilfade .6s ${d}s both`:`ildrop .55s ${d}s both`;if(e.className)e.style.setProperty('--d',(+d+.28).toFixed(2)+'s')}lit=Math.max(lit,to)};
-  return {el,set,remove(){over=1;el.remove()},done(){if(over)return;set(1,.35);over=1;setTimeout(()=>el.classList.add('bye'),260);setTimeout(()=>el.remove(),820)}}}
+  return {el,set,remove(){over=1;el.remove()},done(){if(over)return;set(1,.35);over=1;setTimeout(()=>el.classList.add('bye'),draw?560:260);setTimeout(()=>el.remove(),draw?1120:820)}}}
 const nextPaint=()=>new Promise(r=>{setTimeout(r,160);requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0)))});
 async function homeOpen(who){if(!homeDev()||!HOME)return;
   const own=!who,demo=who==='demo',me=CL.user;
@@ -9041,7 +9057,21 @@ async function homeOpen(who){if(!homeDev()||!HOME)return;
   if(!document.contains(tw))return;if(HOME3)HOME3.dead=1;HOME3=null;
   /* 先到島上（開放地圖）；點自己家的門進屋（室內布置），走出門回島上。室內另用畫布，保留戶外 WebGL */
   const mk=()=>{const old=tw.querySelector('canvas.twcv');const c=document.createElement('canvas');c.className='twcv';if(old)old.replaceWith(c);else tw.prepend(c);return c};
-  const cbs={save:own?(d,now)=>homeSave(d,now):null,coins:homeCoins,buy:homeSpend,collect:homeEarn,today:frDay,msgs,post,giftSent:()=>demo?true:homeGiftSent(who)};
+  // 服飾和日圓分屬兩份存檔。第二份寫入失敗就復原餘額，成功後才沿用原本的上傳流程。
+  function outfitBuy(price,av,id){
+    if(!own||!homeDev()||!Number.isSafeInteger(price)||price<=0)return false;
+    const wallet=load(),cur=homeLocal();
+    if(!wallet||!(wallet.coins>=price)||cur?.av?.owned?.includes(id))return false;
+    const before=JSON.stringify(wallet);
+    wallet.coins-=price;
+    try{
+      localStorage.setItem(KEY,JSON.stringify(wallet));
+      try{localStorage.setItem(HOME_KEY,JSON.stringify({...data,av,at:Date.now()}))}
+      catch(e){localStorage.setItem(KEY,before);return false}
+    }catch(e){return false}
+    touchLocal();return true;
+  }
+  const cbs={outfitSave:own?av=>{data.av=av;homeSave(data,true);outside?.changeOutfit?.(av);if(TG.role==='host')tgHiAll()}:null,save:own?(d,now)=>homeSave(d,now):null,coins:homeCoins,buy:homeSpend,collect:homeEarn,today:frDay,msgs,post,giftSent:()=>demo?true:homeGiftSent(who)};
   /* av：捏的 3D 角色（2026/11/29）。自己的島用這份存檔的；去好友的島用自己本機存的那份 */
   const me3={src:TOWN_ME,name:homeNick(),get av(){return own?data.av:((homeLocal()||{}).av||null)}},title=tw.querySelector('.twtop b');
   /* 店名「XX的小店」一律只叫「居酒屋」，不放名字（2026/12/26 Harry）；nc＝玩家自己取過名字，就照他取的 */
@@ -9051,7 +9081,7 @@ async function homeOpen(who){if(!homeDev()||!HOME)return;
   let cache;
   const goIsland=async(spawn,again)=>{cache?.stop();cache=null;if(HOME3)HOME3.dead=1;HOME3=null;if(!ld)ld=islLoad(tw,own);ld.set(.5,7);await nextPaint();   /* 建島會卡住畫面，先讓載入畫面真的畫出來 */
     if(!document.contains(tw)||HOME3)return;let c=null,err=null;const L=ld;
-    try{c=Home3D.island({ld:{set:L.set,done(){L.done();if(ld===L)ld=null},fail},cv:mk(),root:tw,own,demo,data,guests,me:me3,owner,walk:town3dWalk(),css:Home3D.H3CSS,spawn,houseName:hn,net:{peers:TG.peers},cb:{invite:own?tgAsk:null,avatarChanged:()=>{if(TG.role==='host')tgHiAll()},save:cbs.save,coins:homeCoins,buy:homeSpend,collect:homeEarn,today:frDay,sound:()=>SND.ctx&&SND.sfxOn&&SND.ctx.state==='running'?{ctx:SND.ctx,out:SND.sfx}:null,visit:id=>setTimeout(()=>goVisit(id),0),enter:k=>setTimeout(()=>goIn(k),0),lost:()=>setTimeout(()=>goIsland(spawn),0),photo:campPhoto,stats:(!own&&!demo)?()=>{if(HOME3)HOME3.dead=1;HOME3=null;HOMEBACK=null;showVisit(who)}:null}})}catch(e){err=e;console.warn('island',e)}
+    try{c=Home3D.island({ld:{set:L.set,done(){L.done();if(ld===L)ld=null},fail},cv:mk(),root:tw,own,demo,data,guests,me:me3,owner,walk:town3dWalk(),css:Home3D.H3CSS,spawn,houseName:hn,net:{peers:TG.peers},cb:{msgs,post,outfitBuy,invite:own?tgAsk:null,avatarChanged:()=>{if(TG.role==='host')tgHiAll()},save:cbs.save,coins:homeCoins,buy:homeSpend,collect:homeEarn,today:frDay,sound:()=>SND.ctx&&SND.sfxOn&&SND.ctx.state==='running'?{ctx:SND.ctx,out:SND.sfx}:null,visit:id=>setTimeout(()=>goVisit(id),0),enter:k=>setTimeout(()=>goIn(k),0),lost:()=>setTimeout(()=>goIsland(spawn),0),photo:campPhoto,stats:(!own&&!demo)?()=>{if(HOME3)HOME3.dead=1;HOME3=null;HOMEBACK=null;showVisit(who)}:null}})}catch(e){err=e;console.warn('island',e)}
     if(!c&&!again){setTimeout(()=>{if(document.contains(tw))goIsland(spawn,1)},500);return}   /* 第一次建立失敗：換一張新畫布再試一次（GPU 偶爾要第二次才給） */
     if(!c){const em=String((err&&(err.message||err))||'').slice(0,160),gl=/webgl|context/i.test(em);fail((gl?'這台裝置現在無法建立 3D 畫面（WebGL）':'星燈鎮在建立時出了錯')+`<br><small style="opacity:.75">${esc(em||'沒有錯誤訊息')}</small><br><small style="opacity:.75">${gl?'可以先關掉瀏覽器再開、或到瀏覽器設定確認「使用硬體加速」有開':'請把這行字截圖給作者'}</small>`);return}
     if(title)title.textContent=own?'🏝️ 星燈鎮':demo?'🏝️ 示範小鎮':'🏝️ '+owner.name+'的星燈鎮';HOME3=c;tgBar();
@@ -9135,10 +9165,10 @@ function tgHiAll(){TG.links.forEach(L=>{if(tgLive(L))tgRaw(L,{h:tgHis(L)});else 
 function tgSig(L){return CL.api.coopRtcSet(L.code,tgMe(),{d:JSON.stringify({sdp:L.sdp,h:TG.role==='host'?tgHis(L):[tgHi()]}),n:L.n}).catch(e=>console.warn('tg sig',e))}
 function tgPc(L){if(L.pc)try{L.pc.close()}catch(e){}const pc=L.pc=new RTCPeerConnection({iceServers:VO_ICE});L.dc=null;
   pc.onconnectionstatechange=()=>{if(L.pc===pc&&pc.connectionState==='failed')L.slow=1};return pc}
-function tgDc(L,dc){L.dc=dc;dc.onopen=()=>{L.slow=0;L.up=1;tgRaw(L,{h:TG.role==='host'?tgHis(L):[tgHi()]});TG.last=''};dc.onmessage=e=>{if(L.dc!==dc||String(e.data).length>20000)return;let m;try{m=JSON.parse(e.data)}catch(x){return}L.seen=Date.now();tgMsg(L,m)};dc.onclose=()=>{if(L.dc===dc)L.slow=1}}
+function tgDc(L,dc){L.dc=dc;L.chat.ready=false;dc.onopen=()=>{if(L.dead||L.dc!==dc)return;tgChatHello(L);L.slow=0;L.up=1;tgRaw(L,{h:TG.role==='host'?tgHis(L):[tgHi()]});TG.last=''};dc.onmessage=e=>{if(L.dead||L.dc!==dc||String(e.data).length>20000)return;let m;try{m=JSON.parse(e.data)}catch(x){return}L.seen=Date.now();tgChatReceive(L,m);tgMsg(L,m)};dc.onclose=()=>{if(L.dc===dc){L.slow=1;L.chat.ready=false;tgChatUI()}}}
 async function tgOffer(L){L.n=Date.now();L.t0=Date.now();const pc=tgPc(L);tgDc(L,pc.createDataChannel('isle',{ordered:true}));await pc.setLocalDescription(await pc.createOffer());await voWaitIce(pc);if(L.pc!==pc)return;L.sdp=pc.localDescription;await tgSig(L)}
 async function tgAnswer(L,d,n){L.n=n;L.t0=Date.now();const pc=tgPc(L);pc.ondatachannel=e=>tgDc(L,e.channel);await pc.setRemoteDescription(d.sdp);await pc.setLocalDescription(await pc.createAnswer());await voWaitIce(pc);if(L.pc!==pc)return;L.sdp=pc.localDescription;await tgSig(L)}
-function tgLink(code,uid,name){const L={code,uid,name,n:0,slow:0,t0:Date.now(),here:false};TG.links.set(uid,L);const host=TG.role==='host';
+function tgLink(code,uid,name){const L={code,uid,name,n:0,slow:0,t0:Date.now(),here:false};TG.links.set(uid,L);tgChatInit(L);const host=TG.role==='host';
   L.off=CL.api.coopWatch(code,(k,v)=>{if(TG.links.get(uid)!==L)return;
     if(k==='room'){if(v)L.ok=1;else if(!L.ok&&Date.now()-L.t0<8000)return;   /* 剛連上時房間狀態可能還沒讀到，不是房間沒了 */
       if(!v||v.state==='ended'){tgCut(L,0,'room');return}const p=(v.p||{})[uid];
@@ -9156,7 +9186,7 @@ function tgCut(L,bye,why){if(L.dead)return;L.dead=1;console.info('tg cut',L.uid,
   const A=CL.api,me=tgMe();if(me&&A)(async()=>{try{if(bye)await A.coopSend(L.code,me,'bye',0,'leave')}catch(e){}try{if(TG.role==='host'||L.wasHost){await A.coopInvDel(L.uid,L.code).catch(()=>{});await A.coopEnd(L.code)}else await A.coopPresenceOff(L.code,me)}catch(e){}})();
   const i=L.uid;if(TG.role==='host'){tgDrop(i);TG.links.forEach(o=>{if(tgLive(o))tgRaw(o,{x:[i]})})}else[...TG.peers.keys()].forEach(tgDrop);
   if(!TG.links.size)tgOff();else tgBar()}
-function tgOff(){clearInterval(TG.T);TG.T=null;TG.on=false;TG.role='';TG.peers.clear();TG.his={};TG.last=TG.db='';tgBar();if(CL.api&&CL.api.idle)CL.api.idle()}
+function tgOff(){TG.dialog=null;clearInterval(TG.T);TG.T=null;TG.on=false;TG.role='';TG.peers.clear();TG.his={};TG.last=TG.db='';tgBar();if(CL.api&&CL.api.idle)CL.api.idle()}
 function tgEnd(){[...TG.links.values()].forEach(L=>tgCut(L,1,'end'))}
 /* 每 0.1 秒：送自己的位置；順便看有沒有人斷線、連不上、放著沒動 */
 function tgTick(){if(!TG.on)return;const now=Date.now();if(now-(TG.tk||0)>1500)TG.links.forEach(L=>{if(L.seen)L.seen=now;if(L.gone)L.gone=now});TG.tk=now;   /* 自己剛卡住或從背景回來：先收信再判斷別人斷線 */
@@ -9170,7 +9200,88 @@ function tgTick(){if(!TG.on)return;const now=Date.now();if(now-(TG.tk||0)>1500)T
   TG.links.forEach(L=>{if(L.gone&&now-L.gone>15000||tgLive(L)&&L.seen&&now-L.seen>(((TG.peers.get(L.uid)||{}).buf||'').length?45000:120000)&&!document.hidden){tgSay(L.name+' 斷線了');tgCut(L,0,'lost '+(L.gone||0))}else if(!L.here&&now-L.t0>COOP_INV_TTL)tgCut(L,0,'invite')});
   if(now-TG.act>TG_IDLE){tgSay('太久沒動，先中斷連線了～');tgEnd()}}
 /* 畫面下方：跟誰一起、揮手、離開 */
-function tgBar(){const tw=document.querySelector('.modal .home3');let b=document.querySelector('.tgbar');if(!tw||!TG.on){if(b)b.remove();return}
+/* 星燈鎮好友私訊。只走各自的直連，絕不轉送或寫入房間狀態。 */
+function tgChatInit(L){
+  const me=tgMe(),key='townDM:'+me+':'+L.uid;
+  let pref={};
+  try{pref=JSON.parse(localStorage.getItem(key))||{}}catch{}
+  L.chat={key,me,log:[],mute:!!pref.mute,block:!!pref.block,draft:'',last:0};
+  (CL.api&&CL.api.frList?CL.api.frList(me):Promise.resolve({})).then(ids=>{ /* 貓窩停用官方 Firebase：好友私訊停用，不報錯 */
+    if(TG.links.get(L.uid)!==L||tgMe()!==me||!Object.hasOwn(ids,L.uid))return;
+    L.chat.friend=true;tgChatHello(L);tgChatUI()
+  }).catch(()=>{})
+}
+function tgChatHello(L){
+  if(L.chat?.friend&&tgLive(L))tgRaw(L,{dmReady:true})
+}
+function tgChatReceive(L,m){
+  const c=L.chat;
+  if(!c||TG.links.get(L.uid)!==L||c.me!==tgMe())return;
+  if(m?.dmReady===true){if(!c.ready){c.ready=true;tgChatUI()}return}
+  if(!c.friend||!c.ready||c.block||typeof m?.dm!=='string'||m.dm.length>120||!m.dm.trim())return;
+  if(Date.now()-c.last<400)return;
+  c.last=Date.now();tgChatLine(L,false,m.dm.trim())
+}
+function tgChatLine(L,mine,msg){
+  const c=L.chat;c.log.push({mine,msg});if(c.log.length>40)c.log.shift();
+  if(!mine&&!c.mute&&TG.dialog!==L)c.unread=true;
+  TG.act=Date.now();tgChatUI()
+}
+function tgChatUI(){
+  const tw=document.querySelector('.modal .home3');
+  if(!tw)return;
+  let box=tw.querySelector('.townDM');
+  const links=[...TG.links.values()].filter(l=>l.chat?.friend&&l.chat.me===tgMe());
+  if(!TG.on||!links.length){box?.remove();TG.dialog=null;return}
+  if(!links.includes(TG.dialog))TG.dialog=null;
+  if(!box){
+    box=document.createElement('div');box.className='townDM';
+    box.innerHTML=`<button class="dmToggle"></button><section hidden>
+      <header><select aria-label="私訊好友"></select><button class="mute"></button><button class="block"></button><button class="closeDM" aria-label="收合">×</button></header>
+      <div class="dmLog" role="log"></div><small role="status"></small>
+      <footer><button>跟我來！</button><button>等等我</button><button>一起玩嗎？</button></footer>
+      <form><input maxlength="120" aria-label="私訊內容" placeholder="說點什麼…" autocomplete="off"><button>傳送</button></form></section>`;
+    tw.append(box);
+    for(const k of ['pointerdown','pointerup','touchstart','click','keyup','keydown','wheel'])box.addEventListener(k,e=>{
+      e.stopPropagation();if(k==='keydown'&&e.key==='Escape'&&!e.isComposing)box.querySelector('.closeDM').click()
+    })
+  }
+  const q=s=>box.querySelector(s),panel=q('section'),toggle=q('.dmToggle'),input=q('input'),sel=q('select'),status=q('small');
+  const open=l=>{TG.dialog=l;if(l)l.chat.unread=false;tgChatUI()};
+  const L=TG.dialog;
+  toggle.hidden=!!L;panel.hidden=!L;
+  toggle.textContent=links.some(l=>l.chat.unread)?'⭐ 新私訊':'💬 私訊';
+  toggle.onclick=()=>open(links.find(l=>l.chat.unread)||links[0]);
+  if(!L)return;
+  const c=L.chat,ok=tgLive(L)&&c.ready&&!c.block;
+  if(box.current!==L){box.current=L;input.value=c.draft}
+  input.oninput=()=>c.draft=input.value;
+  q('.closeDM').onclick=()=>open(null);
+  sel.replaceChildren(...links.map(l=>new Option((l.chat.unread?'⭐ ':'')+l.name,l.uid,false,l===L)));
+  sel.onchange=()=>open(TG.links.get(sel.value));
+  for(const k of ['mute','block']){
+    const btn=q('.'+k);btn.textContent=k==='mute'?(c.mute?'開提醒':'靜音'):(c.block?'解除':'封鎖');
+    btn.onclick=()=>{
+      c[k]=!c[k];if(c.block){c.log=[];input.value=c.draft=''}
+      tgChatUI();try{localStorage.setItem(c.key,JSON.stringify({mute:c.mute,block:c.block}))}catch{status.textContent='設定只在本次有效'}
+    }
+  }
+  const log=q('.dmLog');
+  log.replaceChildren(...c.log.map(({mine,msg})=>{const p=document.createElement('div');p.className=mine?'out':'in';p.textContent=msg;return p}));
+  log.scrollTop=log.scrollHeight;
+  status.textContent=c.block?'已封鎖此好友的私訊':ok?'僅限本次一起逛，離開後清空':'尚未建立私訊直連，暫時無法傳送';
+  box.querySelectorAll('input,form button,footer button').forEach(b=>b.disabled=!ok);
+  function send(value){
+    const dm=value.trim();if(!dm||dm.length>120)return false;
+    if(Date.now()-(c.sent||0)<600){status.textContent='稍等一下再傳';return false}
+    if(!ok||!tgLive(L)||L.dc.bufferedAmount>=60000||TG.links.get(L.uid)!==L||c.me!==tgMe()){status.textContent='連線忙碌，未送出';return false}
+    try{L.dc.send(JSON.stringify({dm}))}catch{status.textContent='未送出，請再試一次';return false}
+    c.sent=Date.now();tgChatLine(L,true,dm);return true
+  }
+  q('form').onsubmit=e=>{e.preventDefault();if(send(input.value))input.value=c.draft=''};
+  box.querySelectorAll('footer button').forEach(b=>b.onclick=()=>send(b.textContent))
+}
+function tgBar(){tgChatUI();const tw=document.querySelector('.modal .home3');let b=document.querySelector('.tgbar');if(!tw||!TG.on){if(b)b.remove();return}
   if(!b||b.parentNode!==tw){if(b)b.remove();b=document.createElement('div');b.className='tgbar on';tw.appendChild(b)}
   const ns=[...TG.peers.values()].map(p=>p.n),w=[...TG.links.values()].filter(L=>!TG.peers.has(L.uid)).map(L=>L.name),t=ns.length?'和 '+ns.join('、')+' 一起':TG.role==='host'?'等 '+w.join('、')+' 過來…':'正在找 '+w.join('、')+'…',h=`<span>${esc(t)}</span>${ns.length?'<button type="button" data-act="tgwave">揮手</button>':''}<button type="button" class="q" data-act="tgleave">${ns.length?'離開':'取消'}</button>`;
   if(b._h!==h){b._h=h;b.innerHTML=h}}

@@ -659,6 +659,25 @@ html,body,#game,#homeLayer{-webkit-user-select:none;user-select:none;-webkit-tou
 .illit{display:none;position:absolute;left:56%;top:47%;width:22%;height:14%;background:radial-gradient(#ffd98ce0,#ffb95a66 45%,transparent 70%)}.n .illit{display:block}
 .ilfoam{position:absolute;left:14%;right:-14%;bottom:9%;height:9%;transform:rotate(5deg)}.ilfoam i{position:absolute;height:34%;border-radius:50%;background:#fff;opacity:0;animation:ilfo 1.8s ease-out infinite}@keyframes ilfo{0%{transform:scaleX(.3);opacity:0}30%{opacity:.75}100%{transform:translateX(28%) scaleX(1.3);opacity:0}}.n .ilfoam{opacity:.5}
 @media (prefers-reduced-motion:reduce){.ilbob,.ilfoam i,.ilmap>i.d::after{animation:none!important}.ilmap>i{animation-name:ilfade!important}}
+.islld.tn{isolation:isolate}
+.tn .ilmap{transition:scale .85s ease-out;transform-origin:0 0}
+.tn.ilLit .ilmap{scale:1.055}
+.ilSky{position:absolute;inset:0;background:linear-gradient(#183e51a6,transparent 33%,transparent 70%,#17364291);pointer-events:none}
+.ilLogo{position:absolute;top:6%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;font:bold clamp(28px,9cqh,86px)/1.1 "Songti TC","Noto Serif CJK TC",serif;color:#fff6d8;text-shadow:0 3px 3px #523a32,0 0 14px #48402288}
+.ilLogo span{color:#ffdc7c;font-size:.47em;vertical-align:middle}
+.ilLogo small{display:block;font:700 .25em/1.9 Georgia,serif;letter-spacing:.4em;padding-left:.4em}
+.tn .ilbar{font-size:clamp(12px,3cqh,21px);gap:1em;padding:.58em 1.3em;background:#fff9e9f5;box-shadow:0 4px 20px #372e2755}
+.tn .ilbar i{width:min(38vw,420px);height:.7em;overflow:visible;position:relative}
+.ilMask{display:block;overflow:hidden;border-radius:1em;height:100%}.tn .ilbar b{background:linear-gradient(90deg,#ee9347,#ffcb56);}
+.tn .ilbar em{position:absolute;right:0;top:0;width:100%;height:100%;transform:translateX(-100%)}
+.tn .ilbar em:after{content:"★";position:absolute;right:0;top:50%;transform:translate(50%,-50%);font:normal 1.6em/1 sans-serif;color:#ffdb65;-webkit-text-stroke:1px #ba7029}
+.ilPetal{position:absolute;top:-8%;width:1.6cqh;height:.95cqh;background:#ffd5df;border-radius:85% 10%;animation:ilWind 7s linear infinite}
+@keyframes ilWind{to{transform:translate(16cqw,115cqh) rotate(620deg)}}
+.ilBeacon{position:absolute;left:50.5%;top:61%;transform:translate(-50%,-50%) scale(0);transition:transform .45s ease-out;font:normal 13cqh/1 sans-serif;color:#fff39a;text-shadow:0 3px #d98532,0 0 18px #ffcb44,0 0 45px #fffbc3}
+.ilLit .ilBeacon{transform:translate(-50%,-50%) scale(1)}
+.ilBeacon:after,.ilBeacon:before{content:"✦";font-size:.36em;position:absolute;top:55%;left:-35%}
+.ilBeacon:after{left:105%;top:0}
+@media(prefers-reduced-motion:reduce){.ilPetal{display:none}.tn.ilLit .ilmap{scale:1}.ilBeacon{transition:none}}
 .tw3load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff3d6;font-size:18px;background:#140f2e}.town{position:absolute;inset:0}.twcv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:pointer}
 .twtop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:8px max(10px,var(--sa-right,env(safe-area-inset-right,0px))) 18px max(10px,var(--sa-left,env(safe-area-inset-left,0px)));background:linear-gradient(#000000b0,#0000);color:#fff3d6;pointer-events:none}.twtop>*{pointer-events:auto}
 .twtop b{font-family:var(--f-disp);font-weight:400;font-size:20px;white-space:nowrap}.twhint{flex:1;font-size:13px;opacity:.85;min-width:0;line-height:1.25}.twtop .twlist{padding:6px 12px;font-size:14px;margin:0;min-height:0;flex:none}.twtop .xbtn{flex:none}body.ovl #modalLayer .twtop{top:30px;padding-top:6px}.twday{font-family:var(--f-disp);font-size:26px;white-space:nowrap;color:#ffd98a;line-height:1}.twday small{font-size:18px;opacity:.85;font-family:inherit}.twev{flex:none;border:0;border-radius:16px;padding:5px 12px;font-size:17px;font-weight:700;background:#fff3d6;color:#5a2a14;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.twhint2{display:none}.twevtip{position:absolute;left:max(12px,var(--sa-left,env(safe-area-inset-left,0px)));top:64px;max-width:min(420px,70vw);background:#fff3d6;color:#4a2412;border:3px solid #3a2418;border-radius:14px;padding:10px 14px;font-size:17px;line-height:1.4;z-index:5;box-shadow:0 4px 0 #3a2418;display:flex;flex-direction:column;gap:8px}.twevtip b{font-size:18px}.pickrow .twgo{background:#2a2350;color:#fff3d6;border-color:#140f2e}
