@@ -1,0 +1,12 @@
+
+.chatcard .chhead.bdhead .btn.bdpriv[data-act=myre]{margin-left:auto;margin-right:0;order:0}
+.chatcard .chhead.bdhead .btn[data-act=myre] + .btn.bdpriv,.chatcard .chhead.bdhead .btn[data-act=myre] ~ .btn[data-act=closem]{margin:0;order:0}
+.modal.rnCorner{place-items:end end;background:#24140855;box-sizing:border-box;padding:14px max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) 14px;grid-template-rows:minmax(0,1fr)}
+.modal.rnCorner:after{display:none}
+.modal.rnCorner .card{width:340px!important;max-width:100%!important;max-height:100%!important;box-sizing:border-box;padding:17px!important;gap:12px!important;border-width:3px;box-shadow:0 6px 0 #351d1255}
+#rnWelcome{font-size:21px;line-height:1.25;text-align:left}
+.rnSummary{display:flex;gap:8px;flex-wrap:wrap;font-size:14px}
+.rnSummary span{background:#f4e3c1;border-radius:9px;padding:6px 9px}
+.rnSummary b{color:#a32c20}
+.rnCorner .btns{justify-content:flex-end;margin:0;gap:9px}
+.rnCorner .btns .btn{padding:7px 12px;font-size:15px;min-height:42px}
