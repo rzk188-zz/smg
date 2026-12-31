@@ -5239,7 +5239,7 @@ function placeChat(){const h=document.querySelector('.home'),c=document.querySel
   if(rw&&rec){const rr=rec.getBoundingClientRect();rw.style.left=(rr.left-hr.left-rw.offsetWidth-10)+'px';rw.style.bottom='auto';rw.style.top=((rr.top+rr.bottom)/2-hr.top-rw.offsetHeight/2)+'px';if(fr){fr.style.left=rw.style.left;fr.style.bottom='auto';fr.style.top=(parseFloat(rw.style.top)+rw.offsetHeight+8)+'px'}}
   placeHomeCat();
 }
-function sideBtn(act,label){const [a,b,ic]=SIDEI[act];return `<button class="sideb" data-act="${act}"><svg viewBox="0 0 64 64"><defs><linearGradient id="sg-${act}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="url(#sg-${act})" stroke="#3a1a10" stroke-width="3.5"/><circle cx="32" cy="32" r="25.5" fill="none" stroke="#c9963e" stroke-width="2.5"/><ellipse cx="32" cy="16" rx="17" ry="6" fill="#fff" opacity=".1"/>${ic}</svg>${homeDotOn(act)?'<i class="rdot"></i>':''}<span>${T(label)}</span></button>`}
+function sideBtn(act,label){const [a,b,ic]=SIDEI[act];return `<button class="sideb" data-act="${act}" ${act==="fb"?`data-unread="${rnCount()||''}"`:''}><svg viewBox="0 0 64 64"><defs><linearGradient id="sg-${act}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="url(#sg-${act})" stroke="#3a1a10" stroke-width="3.5"/><circle cx="32" cy="32" r="25.5" fill="none" stroke="#c9963e" stroke-width="2.5"/><ellipse cx="32" cy="16" rx="17" ry="6" fill="#fff" opacity=".1"/>${ic}</svg>${homeDotOn(act)?'<i class="rdot"></i>':''}<span>${T(label)}</span></button>`}
 function plaque(act,label,sub,primary,cls,badge){return `<button class="plq ${primary?'pri':''} ${cls||''}" data-act="${act}"><span class="plan">${sv(lanternG(''),'0 0 60 84')}</span><span class="plt">${T(label)}${sub?`<small>${sub}</small>`:''}</span>${badge?`<i class="plnew">${T(badge)}</i>`:''}</button>`}
 let SHOPHOME=false,TYPING=0;
 /* Android：在聊天框打字時點「送出」／表情／貼圖，按鈕會先把輸入框的焦點搶走，鍵盤收起、畫面跟著縮放位移，
@@ -6897,11 +6897,15 @@ document.addEventListener('click',e=>{
   else if(act==='bdcsend')bdCSend(a.dataset.id);
   else if(act==='bddel')bdDel(a.dataset.id);
   else if(act==='bdcdel')bdCDel(a.dataset.id,a.dataset.c);
-  else if(act==='bdrefresh'){BRD.cmAt={};bdLoad(true)}
-  else if(act==='myre')showMyReplies();
+  else if(act==='bdrefresh'){BRD.cmAt={};bdLoad(true);rnLoad(CL.user,true)}
+  else if(act==='myre'||act==='rnview'){RPL.open=null;RPL.draft='';showMyReplies()}
+  else if(act==='rntab'){RN.tab=+a.dataset.id;replyDraw()}
+  else if(act==='rnall'||act==='rnseen'){rnRead(a.dataset.id);replyDraw()}
+  else if(act==='rnjump')rnJump(a.dataset.id)
+  else if(act==='rnmute'){const id=a.dataset.id,r=rnRows().find(v=>v.p&&v.p.id===id);if(r){RN.prefs['p'+id]={read:r.t,mute:!rnPref(id).mute};rnSave();replyDraw()}}
   else if(act==='reok')replySeenNow();
   else if(act==='rplgo'){RPL.cur=null;RPL.open=a.dataset.id;RPL.draft='';showMyReplies()}
-  else if(act==='rplopen'){const t=$('rpltext');if(t)RPL.draft=t.value;if(RPL.open!==a.dataset.id){RPL.open=a.dataset.id||null;RPL.draft=''}replyDraw()}
+  else if(act==='rplopen'){if(a.dataset.id)rnRead(a.dataset.id);const t=$('rpltext');if(t)RPL.draft=t.value;if(RPL.open!==a.dataset.id){RPL.open=a.dataset.id||null;RPL.draft=''}replyDraw()}
   else if(act==='rplsend')replyBack();
   else if(act==='inbox')showInbox(!!a.dataset.id);
   else if(act==='inbpinview'){INB.onlyPin=!INB.onlyPin;INB.open=null;inboxDraw()}
@@ -8444,7 +8448,7 @@ async function cloudLogin(force,kind){kind=kind||CL.last||'g';CL.last=kind;if(IA
 // Chrome severs the sign-in popup when the player picks "Use another account", so the popup seems to close by itself.
 // Workaround: add that account to the browser first, then it shows up in the account list and can be picked directly.
 function loginHelp(){if(!HOME)return;modal(`<h2>${T('登入視窗關掉了')}</h2><p>${T('如果你剛剛是按「使用其他帳戶」，Chrome 會把登入視窗切斷。')}</p><p>${T('先按「新增 Google 帳號」，在新分頁登入你要用的帳號，登好後回到遊戲再按一次登入，那個帳號就會直接出現在清單裡，點它就好。')}</p><div class="btns"><button class="btn" data-act="addacct">${T('新增 Google 帳號')}</button><button class="btn" data-act="login">${T('再試一次')}</button><button class="btn" data-act="closem">${T('知道了')}</button></div>`)}
-function cloudUser(u){CL.user=u;CL.synced=false;CL.ready=true;CL.status=u?'sync':'';clearTimeout(CL.timer);if(!u)CL.pick=null;acctRefresh();if(NV.id&&$('nvbox')){const n=noticeAll().find(x=>x.id===NV.id);if(n)noticeVoteInit(n)}if(u){CL.isPoster=false;if(CL.api)CL.api.isPoster(u.uid).then(v=>{CL.isPoster=v===true}).catch(()=>{});CL.isStaff=false;if(CL.api)CL.api.isStaff(u.uid).then(v=>{CL.isStaff=v===true;if(CL.isStaff&&typeof coopInvStart==='function')coopInvStart();if(HOME&&typeof AST!=='undefined'&&!AST.on)try{showHome()}catch(e){}}).catch(()=>{});cloudSync();setTimeout(()=>replyCheck(0),2500);setTimeout(coopInvStart,3000);setTimeout(()=>{if(typeof coopResume==='function')coopResume().catch(e=>console.warn('coop resume',e))},3200)}else coopInvStop();if(HOME&&document.querySelector('.lbtabs'))showLB();if(HOME&&$('chatlist'))showChat()}
+function cloudUser(u){CL.user=u;rnReset(u);CL.synced=false;CL.ready=true;CL.status=u?'sync':'';clearTimeout(CL.timer);if(!u)CL.pick=null;acctRefresh();if(NV.id&&$('nvbox')){const n=noticeAll().find(x=>x.id===NV.id);if(n)noticeVoteInit(n)}if(u){CL.isPoster=false;if(CL.api)CL.api.isPoster(u.uid).then(v=>{CL.isPoster=v===true}).catch(()=>{});CL.isStaff=false;if(CL.api)CL.api.isStaff(u.uid).then(v=>{CL.isStaff=v===true;if(CL.isStaff&&typeof coopInvStart==='function')coopInvStart();if(HOME&&typeof AST!=='undefined'&&!AST.on)try{showHome()}catch(e){}}).catch(()=>{});cloudSync();setTimeout(()=>{if(CL.user===u){replyCheck()}},1200);setTimeout(coopInvStart,3000);setTimeout(()=>{if(typeof coopResume==='function')coopResume().catch(e=>console.warn('coop resume',e))},3200)}else coopInvStop();if(HOME&&document.querySelector('.lbtabs'))showLB();if(HOME&&$('chatlist'))showChat()}
 /* 找出一個成就讀的是哪個計數器（例如 fa5 讀 ax.fa），補發成就時直接把那個計數補到門檻 */
 function achKeyOf(a){let key=null;try{a.cur({ax:new Proxy({},{get:(t,k)=>{if(key===null&&typeof k==='string')key=k;return 0}})})}catch(e){}return key}
 /* 2026-11-20 補錢：錢加進遊戲存檔（不是 rec）。這台裝置要有存檔、而且天數不落後雲端才領（否則接下來的雲端同步可能整份換成雲端那份，錢就不見了），領不了就留著下次再領 */
@@ -8941,7 +8945,7 @@ function showVisit(uid){const D=FR.data;if(!D)return;FR.view=uid;const x=D.lbs[u
    ${row(T('拉麵屋台'),x.ya?T('已開張'):T('還沒開張'))}${row(T('二號廚房'),x.k2?T('已擴建'):T('還沒擴建'))}${row(T('裝飾'),T('{0} 件',x.dc||0))}${row(T('店評價'),rtFull(x.rt))}</div>
    <div class="btns">${homeDev()?`<button class="btn" data-act="h3visit" data-id="${esc(uid)}">🏝️ 去他的星燈鎮</button>`:''}<button class="btn" data-act="frgift" data-id="${esc(uid)}" ${sent?'disabled':''}>🎁 ${T('送禮物')}</button><button class="btn alt" data-act="frdel" data-id="${esc(uid)}">${T('移除好友')}</button><button class="btn alt" data-act="frback">${T('返回')}</button></div>`)}
 /* ===== 我的店（3D、可以逛、可以布置；測試中，只有作者和管理員看得到）=====
-   three.js 打包檔在打開時才載入（img/home3d-332f6d6f.js）。原始碼 dev/home3d/（models.js 家具、src.js 場景）。
+   three.js 打包檔在打開時才載入（img/home3d-e2e06455.js）。原始碼 dev/home3d/（models.js 家具、src.js 場景）。
    存檔：本機 izakaya-home-v1（不放進遊戲存檔，所以不動 mergeRec），登入後同步到 home/<uid>（公開讓好友逛）。
    買家具、收收銀台的錢都用遊戲錢包（跟好友禮物領取一樣直接改 KEY 存檔的 coins）。 */
 const HOME_KEY='izakaya-home-v1',HOME_GIFT='izakaya-home-gift';
@@ -8949,7 +8953,7 @@ let HOME3=null,HOMEBACK=null,H3P=null,HOME_CLOUD_WARN=false;
 function homeDev(){try{return !pview()}catch(e){return true}}/* 貓窩版開放星燈鎮（原作僅作者/管理員；貓窩存檔綁帳號、自己的鎮走本機存檔同步） */
 function homeRow(){if(!homeDev())return '';return `<div class="lbme" style="flex-wrap:wrap;gap:8px"><span style="flex:1 1 100%">🏝️ <b>星燈鎮</b>（3D）<br><small>在星燈鎮散步、設計自己房子的外觀、進屋布置；走進好友的星燈鎮逛逛、留言送小禮物</small></span><button class="btn" data-act="h3open">去星燈鎮</button><button class="btn alt" data-act="h3demo">逛示範小鎮</button>${homeBakList().length?'<button class="btn alt" data-act="h3bak">還原備份</button>':''}</div>`}
 function loadHome3D(){if(window.Home3D&&!H3P)return Promise.resolve(Home3D.ready).catch(()=>{});if(H3P)return H3P;
-  H3P=new Promise((ok,no)=>{const s=document.createElement('script');s.src='img/home3d-332f6d6f.js';s.onload=()=>{Promise.resolve(window.Home3D&&Home3D.ready).catch(()=>{}).then(()=>ok())};s.onerror=()=>{H3P=null;no(new Error('home3d'))};document.head.appendChild(s)});return H3P}
+  H3P=new Promise((ok,no)=>{const s=document.createElement('script');s.src='img/home3d-e2e06455.js';s.onload=()=>{Promise.resolve(window.Home3D&&Home3D.ready).catch(()=>{}).then(()=>ok())};s.onerror=()=>{H3P=null;no(new Error('home3d'))};document.head.appendChild(s)});return H3P}
 function homeLocal(){try{return JSON.parse(localStorage.getItem(HOME_KEY)||'null')}catch(e){return null}}
 function homeNick(){const e=lbEntry();return (e&&e.name)||(loadRec().nick)||'我'}
 async function homeCloudGet(uid){if(!CL.api||!CL.api.homeGet)return null;try{const v=await Promise.race([CL.api.homeGet(uid),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),5000))]);if(!v||!v.v)return null;const d=JSON.parse(v.v);d.at=v.at||0;return d}catch(e){console.warn('home get',e);return null}}
@@ -9336,6 +9340,10 @@ let NOTICE_REMOTE=false,NOTICE_HIST={},NOTICE_DEL={},NOTICE_LOADED=false,NSHOW=n
    the markers are also kept on this device so a deleted built-in notice does not flash up before the database answers */
 try{NOTICE_DEL=JSON.parse(localStorage.getItem('izakaya-notice-del')||'{}')||{}}catch(e){}
 function nkey(id){return String(id).replace(/[.#$\[\]\/]/g,'_')}
+/* 第一次打開遊戲的玩家不跳公告、不亮紅點（2026/12/30）：記下第一次來的時間，只有之後才發的公告會跳。判斷＝這台裝置沒有任何存檔、紀錄和看過公告的記號 */
+let NOTICE_FIRST=0;
+try{NOTICE_FIRST=+localStorage.getItem('izakaya-first')||0;
+  if(!NOTICE_FIRST&&['izakaya-cook-v1','izakaya-rec-v1','izakaya-notice','izakaya-notice-seen'].every(k=>localStorage.getItem(k)===null)){NOTICE_FIRST=Date.now();localStorage.setItem('izakaya-first',String(NOTICE_FIRST))}}catch(e){}
 let NOTICE=noticeAll()[0]||null;
 /* every announcement = the built-in ones above + the ones posted in-game (Realtime Database notice/hist/<id>).
    An in-game entry with the same id as a built-in one overrides it (that is how a built-in one gets edited). */
@@ -9354,7 +9362,7 @@ function noticeIsSeen(id){const v=String(id);return noticeSeenList().includes(v)
 function noticePop(){NOTICE_LOADED=true;if(!HOME||R)return;try{homeDots()}catch(e){}
   if(!document.querySelector('#homeModal .modal')){if(noticeDue()){NAUTOREQ=true;showNotice()}}
   else if(NAUTO&&NSHOW!=null&&NOTICE&&String(NSHOW)!==String(NOTICE.id)&&document.querySelector('#homeModal .notice')){NAUTOREQ=true;showNotice()}}
-function noticeDue(){return !!NOTICE&&!!NOTICE.id&&!noticeIsSeen(NOTICE.id)&&!NOTICE_DEL[nkey(NOTICE.id)]}
+function noticeDue(){return !!NOTICE&&!!NOTICE.id&&!(NOTICE_FIRST&&noticeAt(NOTICE)<=NOTICE_FIRST)&&!noticeIsSeen(NOTICE.id)&&!NOTICE_DEL[nkey(NOTICE.id)]}
 /* announcement reactions: noticevote/<id>/<uid> = 0 (seen) | 1 (like) | -1 (dislike). Only signed-in players are counted; only the author can read the totals (see database.rules.json). */
 let NV={id:null,v:null,st:null};
 async function noticeVoteInit(n){NV={id:String(n.id),v:null,st:null};noticeVoteDraw();if(!CL.api||!CL.user)return;
@@ -9450,14 +9458,14 @@ async function bdLoad(force){
   try{BRD.list=await fbTimeout(CL.api.boardList(30));BRD.at=Date.now();BRD.err=false}catch(e){console.warn('board',e);BRD.err=!BRD.list}
   bdDraw()}
 function showBoard(){const me=!!CL.user;
-  modal(`<div class="chhead bdhead"><h2>${T('留言板')}</h2><button class="btn alt bdpriv" data-act="fbpriv">${T('私訊作者')}</button><button class="btn alt" data-act="closem">${T('返回')}</button></div>
+  modal(`<div class="chhead bdhead"><h2>${T('留言板')}</h2>${me?`<button class="btn alt bdpriv" data-act="myre">🔔 ${T('通知')}</button>`:''}<button class="btn alt bdpriv" data-act="fbpriv">${T('私訊作者')}</button><button class="btn alt" data-act="closem">${T('返回')}</button></div>
   <p class="bdintro">${T('這裡放大家的意見和想法，大家都看得到，也可以互相回覆～')}</p>
   <div class="bdlist" id="bdlist"></div>
-  <div class="bdcompose">${me?`<div class="fbcats">${FBCATS.map(([k,n])=>`<button class="btn ${BRD.cat===k?'':'alt'}" data-act="bdcat" data-id="${k}">${T(n)}</button>`).join('')}<button class="btn alt" data-act="fbpriv">${T('私訊作者')}</button><button class="btn alt mini" data-act="bdrefresh" aria-label="refresh">🔄</button><button class="btn alt mini" data-act="notice" aria-label="${T('公告')}">📢</button><button class="btn alt mini" data-act="myre" aria-label="${T('作者的回覆')}">💌</button>${canInbox()?`<button class="btn alt mini" data-act="inbox" aria-label="inbox">📬</button>`:''}</div>
+  <div class="bdcompose">${me?`<div class="fbcats">${FBCATS.map(([k,n])=>`<button class="btn ${BRD.cat===k?'':'alt'}" data-act="bdcat" data-id="${k}">${T(n)}</button>`).join('')}<button class="btn alt" data-act="fbpriv">${T('私訊作者')}</button><button class="btn alt mini" data-act="bdrefresh" aria-label="refresh">🔄</button><button class="btn alt mini" data-act="notice" aria-label="${T('公告')}">📢</button>${canInbox()?`<button class="btn alt mini" data-act="inbox" aria-label="inbox">📬</button>`:''}</div>
     <div class="bdcrow"><textarea class="fbtext bdtext" id="bdtext" maxlength="500" oninput="BRD.text=this.value" placeholder="${T('寫下你的意見或想法…')}">${esc(BRD.text)}</textarea><button class="btn" data-act="bdsend">${T('發佈')}</button></div><p class="fbsmall" id="bdmsg" style="margin:0"></p>`
     :`<p class="bdnone" style="margin:0">${T('登入後才能發文、回覆和按讚')}</p><div class="btns" style="margin:0"><button class="btn" data-act="login">${T('登入')}</button><button class="btn alt" data-act="fbpriv">${T('私訊作者')}</button><button class="btn alt" data-act="bdrefresh">🔄</button><button class="btn alt" data-act="notice">📢 ${T('公告')}</button></div>`}</div>`);
   {const c=document.querySelector('.modal .card');if(c){c.classList.add('chatcard');c.parentNode.classList.add('chm')}}
-  bdDraw();bdLoad(false)}
+  bdDraw();bdLoad(false);rnBadge();rnLoad(CL.user)}
 async function bdSend(){const t=$('bdtext'),m=$('bdmsg');if(!t||!CL.user||!CL.api)return;const say=x=>{if(m)m.textContent=x};
   BRD.text=t.value;const text=bdClean(t.value,500);
   if(text.length<2){say(T('多寫幾個字吧！'));return}
@@ -9475,9 +9483,9 @@ async function bdVote(id,v){if(!CL.user||!CL.api){toast(T('登入後才能發文
   try{await fbTimeout(CL.api.boardVote(id,me,nv))}catch(e){console.warn('board vote',e);if(old)p.v[me]=old;else delete p.v[me];bdDraw();toast(T('送出失敗，請稍後再試'))}}
 async function bdOpen(id){if(BRD.open===id){BRD.open=null;bdDraw();return}
   BRD.open=id;BRD.cmText='';bdDraw();if(!CL.api)return;
-  if(BRD.cm[id]&&Date.now()-(BRD.cmAt[id]||0)<60000)return;
+  if(BRD.cm[id]&&Date.now()-(BRD.cmAt[id]||0)<60000){rnOpened(id);return}
   try{await bdFetch(id)}catch(e){console.warn('board cmts',e);BRD.cm[id]=BRD.cm[id]||[];toast(T('留言板載入失敗，請稍後再試'))}
-  if(BRD.open===id)bdDraw()}
+  if(BRD.open===id){bdDraw();rnOpened(id)}}
 async function bdCSend(id){const i=$('bdcin');if(!i||!CL.user||!CL.api)return;BRD.cmText=i.value;const text=bdClean(i.value,300);if(!text)return;
   const name=bdName();if(!name||nickBad(name)){BRD.back=true;showNick();return}
   if(BRD.busy)return;if(Date.now()-BRD.lastC<10000){toast(T('發太快了，等幾秒再試'));return}
@@ -9542,10 +9550,34 @@ async function fbFlush(){if(!CL.api)return;let q;try{q=JSON.parse(localStorage.g
   try{if(left.length)localStorage.setItem(FBQ,JSON.stringify(left));else localStorage.removeItem(FBQ)}catch(e){}}
 /* ===== replies to feedback: the author answers from the in-game inbox; the player sees it next time they open the game ===== */
 const RPL={list:[],shown:{},open:null,draft:'',busy:false,last:0};
-async function replyCheck(n){const u=CL.user;if(!u||!CL.api)return;
-  try{const a=await CL.api.myReplies(u.uid);if(CL.user!==u)return;RPL.list=a;const fresh=a.filter(x=>!x.seen&&!RPL.shown[x.id]);if(!fresh.length)return;
-    if(!HOME||R||CL.pick||document.querySelector('#homeModal .modal,#modalLayer .modal')){if(n<20)setTimeout(()=>replyCheck(n+1),6000);return}
-    replyShow(fresh[0])}catch(e){console.warn('replies',e)}}
+async function replyCheck(){
+ const u=CL.user,login=RN.login;
+ if(!u||!CL.api||RN.prompted)return;
+ const [a]=await Promise.allSettled([fbTimeout(CL.api.myReplies(u.uid)),rnLoad(u,true)]);
+ if(CL.user!==u||RN.login!==login||RN.prompted)return;
+ if(a.status==='fulfilled')RPL.list=a.value;
+ rnBadge();
+ function remind(){
+  if(CL.user!==u||RN.login!==login||RN.prompted||!rnCount())return;
+  if(!HOME||R||CL.pick||document.hidden||document.querySelector('#homeModal .modal,#modalLayer .modal')){
+   RN.remindTimer=setTimeout(remind,1500);return
+  }
+  const [title,later,view]=({
+   'zh-Hans':['你有 {0} 则新回复','稍后查看','查看通知'],
+   en:['New replies ({0})','Later','View notifications'],
+   ko:['새 답글 {0}개','나중에','알림 보기'],
+   ja:['新しい返信が{0}件あります','あとで','通知を見る'],
+   id:['Ada {0} balasan baru','Nanti','Lihat notifikasi']
+  })[LANG]||['你有 {0} 則新回覆','稍後查看','查看通知'];
+  const author=RPL.list.filter(x=>!x.seen).length,board=rnCount()-author;
+  RN.prompted=true;
+  modal(`<h2 id="rnWelcome">🔔 ${title.replace('{0}',rnCount())}</h2>
+  <div class="rnSummary">${author?`<span>💌 ${T('作者回覆')} <b>${author}</b></span>`:''}${board?`<span>💬 ${T('留言回覆')} <b>${board}</b></span>`:''}</div>
+  <div class="btns"><button class="btn alt" data-act="closem">${later}</button><button class="btn" data-act="rnview">${view}</button></div>`);
+  $('rnWelcome').closest('.modal').classList.add('rnCorner')
+ }
+ remind()
+}
 function replyMsgs(x){return Object.values(x.msgs||{}).filter(m=>m&&m.text).sort((a,b)=>(a.t||0)-(b.t||0))}
 function replyCard(x,talk){const ms=replyMsgs(x),op=talk&&RPL.open===x.id;
   return `<div class="rplbox"><p class="rplq"><b>${T('你寫的：')}</b>${esc(x.q||'')}</p><p class="rpla"><b>${T('作者回覆：')}</b>${esc(x.text||'')}</p>
@@ -9555,18 +9587,123 @@ function replyCard(x,talk){const ms=replyMsgs(x),op=talk&&RPL.open===x.id;
     <div class="btns" style="justify-content:flex-start;margin:0"><button class="btn" data-act="rplsend">${RPL.busy?T('送出中…'):T('送出')}</button><button class="btn alt" data-act="rplopen" data-id="">${T('取消')}</button></div>`
   :`<div class="btns" style="justify-content:flex-start;margin:0"><button class="btn alt" style="font-size:14px;padding:5px 12px" data-act="rplopen" data-id="${esc(x.id)}">✍️ ${T('回覆作者')}</button></div>`}</div>`}
 function replyShow(x){RPL.shown[x.id]=1;RPL.cur=x.id;
-  modal(`<h2>💌 ${T('作者回覆了你的意見')}</h2>${replyCard(x)}<div class="btns"><button class="btn" data-act="reok">${T('知道了')}</button><button class="btn alt" data-act="rplgo" data-id="${esc(x.id)}">✍️ ${T('回覆作者')}</button>${FB_CONFIG?`<button class="btn alt" data-act="fb">${T('留言板')}</button>`:''}</div>`)}
-function replySeenNow(){const u=CL.user,id=RPL.cur;RPL.cur=null;if(!u||!id)return;const x=RPL.list.find(y=>y.id===id);if(x)x.seen=true;CL.api.replySeen(u.uid,id).catch(()=>{});
+  modal(`<h2 id="rnPopup">💌 ${T('作者回覆了你的意見')}</h2>${replyCard(x)}<div class="btns"><button class="btn" data-act="reok">${T('知道了')}</button><button class="btn alt" data-act="rplgo" data-id="${esc(x.id)}">✍️ ${T('回覆作者')}</button>${FB_CONFIG?`<button class="btn alt" data-act="fb">${T('留言板')}</button>`:''}</div>`)}
+function replySeenNow(){const u=CL.user,id=RPL.cur;RPL.cur=null;if(!u||!id)return;const x=RPL.list.find(y=>y.id===id);rnRead(id);
   const next=RPL.list.find(y=>!y.seen&&!RPL.shown[y.id]);if(next)replyShow(next);else closeModal()}
-async function showMyReplies(){if(!CL.user)return;
-  modal(`<h2>💌 ${T('作者的回覆')}</h2><p style="font-size:14px">${ldg(T('載入中…'))}</p>`);
-  try{RPL.list=await CL.api.myReplies(CL.user.uid)}catch(e){}
-  replyDraw();
-  const u=CL.user;RPL.list.filter(x=>!x.seen).forEach(x=>{x.seen=true;CL.api.replySeen(u.uid,x.id).catch(()=>{})})}
+Object.assign(I18N['zh-Hans'],{"通知":"通知","作者回覆":"作者回复","留言回覆":"留言回复","全部已讀":"全部已读","標為已讀":"标为已读","靜音":"静音","取消靜音":"取消静音","全部":"全部","載入失敗，請稍後再試":"加载失败，请稍后再试","儲存失敗":"保存失败"})
+Object.assign(I18N['en'],{"通知":"Notifications","作者回覆":"Creator","留言回覆":"Board","全部已讀":"Mark all read","標為已讀":"Mark read","靜音":"Mute","取消靜音":"Unmute","全部":"All","載入失敗，請稍後再試":"Could not load. Try again later.","儲存失敗":"Could not save"})
+Object.assign(I18N['ja'],{"通知":"通知","作者回覆":"作者から","留言回覆":"掲示板","全部已讀":"すべて既読","標為已讀":"既読にする","靜音":"ミュート","取消靜音":"解除","全部":"すべて","載入失敗，請稍後再試":"読み込みに失敗しました","儲存失敗":"保存できませんでした"})
+Object.assign(I18N['ko'],{"通知":"알림","作者回覆":"제작자 답변","留言回覆":"게시판 답글","全部已讀":"모두 읽음","標為已讀":"읽음 표시","靜音":"알림 끄기","取消靜音":"알림 켜기","全部":"전체","載入失敗，請稍後再試":"불러오기 실패","儲存失敗":"저장 실패"})
+Object.assign(I18N['id'],{"通知":"Notifikasi","作者回覆":"Pengembang","留言回覆":"Balasan","全部已讀":"Tandai semua dibaca","標為已讀":"Tandai dibaca","靜音":"Bisukan","取消靜音":"Aktifkan","全部":"Semua","載入失敗，請稍後再試":"Gagal memuat","儲存失敗":"Gagal menyimpan"})
+// Reply inbox. Keep public thread cursors separate from private feedback.
+const RN={tab:0,posts:[],prefs:{},seq:0,err:false,last:0};
+function rnReset(u){
+ clearTimeout(RN.remindTimer);RN.login=(RN.login||0)+1;RN.prompted=false;
+ if($('rnWelcome'))closeModal();
+ RN.seq++; RN.posts=[];RN.prefs={};RN.feed=[];RN.last=0;RN.err=false;
+ Object.assign(RPL,{list:[],shown:{},cur:null,open:null,draft:'',busy:false});
+ if($('rn')||$('rpltext')||$('rnPopup'))closeModal();
+ if(u)try{RN.prefs=JSON.parse(localStorage.getItem('replyPrefs:'+u.uid))||{}}catch(e){}
+ rnBadge()
+}
+function rnPref(id){return RN.prefs['p'+id]||{}}
+function rnSave(){
+ try{localStorage.setItem('replyPrefs:'+CL.user.uid,JSON.stringify(RN.prefs))}
+ catch(e){toast(T('儲存失敗'))}
+ rnBadge()
+}
+function rnRows(){
+ const rows=RPL.list.map(x=>({x,t:Math.max(x.t||0,...replyMsgs(x).filter(m=>m.a).map(m=>m.t||0)),n:x.seen?0:1}));
+ for(const p of RN.posts){
+  const pref=rnPref(p.id),cs=(BRD.cm[p.id]||[]).filter(c=>c.uid!==CL.user.uid).sort((a,b)=>b.t-a.t);
+  if(!cs.length)continue;
+  const fresh=cs.filter(c=>c.t>(pref.read||0));
+  rows.push({p,c:cs[0],t:cs[0].t,n:pref.mute?0:fresh.length,people:new Set((fresh.length?fresh:cs).map(c=>c.uid)).size})
+ }
+ return rows.sort((a,b)=>b.t-a.t)
+}
+function rnCount(){return CL.user?rnRows().reduce((n,r)=>n+r.n,0):0}
+function rnBadge(){
+ const n=rnCount();
+ for(const el of document.querySelectorAll('.sideb[data-act="fb"],[data-act="myre"]')){
+  el.dataset.unread=n?String(n):'';
+  el.setAttribute('aria-label',T(el.dataset.act==='fb'?'留言板':'通知')+(n?' ('+n+')':''))
+ }
+}
+async function rnLoad(u,force=false){
+ if(!u||u!==CL.user||!CL.api||(!force&&Date.now()-RN.last<60000))return;
+ const seq=++RN.seq;
+ try{
+  const feed=await fbTimeout(CL.api.boardList(50)),posts=feed.filter(p=>p.uid===u.uid);
+  if(seq!==RN.seq||CL.user!==u)return;
+  const res=await Promise.allSettled(posts.map(p=>Date.now()-(BRD.cmAt[p.id]||0)<30000?null:bdFetch(p.id)));
+  if(seq!==RN.seq||CL.user!==u)return;
+  RN.posts=posts;RN.feed=feed;RN.err=res.some(r=>r.status==='rejected');RN.last=RN.err?0:Date.now();rnBadge()
+ }catch(e){if(seq===RN.seq)RN.err=true}
+}
+async function showMyReplies(){
+ RN.prompted=true;clearTimeout(RN.remindTimer);
+ const u=CL.user;if(!u||!CL.api)return;
+ RN.tab=RPL.open?1:0;
+ modal(`<h2 id="rn">🔔 ${T('通知')}</h2><p>${ldg(T('載入中…'))}</p>`);
+ const view=$('rn');
+ const [a]=await Promise.allSettled([fbTimeout(CL.api.myReplies(u.uid)),rnLoad(u,true)]);
+ if(CL.user!==u||!view||view!==$('rn'))return;
+ RN.privateErr=a.status==='rejected';
+ if(!RN.privateErr)RPL.list=a.value;
+ if(RPL.open&&RPL.list.some(x=>x.id===RPL.open))rnRead(RPL.open);
+ replyDraw()
+}
+function rnRead(id){
+ const u=CL.user;if(!u)return;
+ for(const r of rnRows()){
+  if(!r.n)continue;
+  if(r.p){
+   if(!id||id==='p:'+r.p.id)RN.prefs['p'+r.p.id]={read:r.t}
+  }else if(!id||id===r.x.id){
+   const x=r.x;x.seen=true;
+   CL.api.replySeen(u.uid,x.id).catch(()=>{if(CL.user===u){x.seen=false;rnBadge();toast(T('儲存失敗'));if($('rplview'))replyDraw()}})
+  }
+ }
+ rnSave()
+}
+function rnOpened(id){
+ if(!CL.user||!$('bdlist'))return;
+ const p=(BRD.list||[]).find(p=>p.id===id&&p.uid===CL.user.uid);
+ if(!p)return;
+ if(!RN.posts.some(q=>q.id===id))RN.posts.push(p);
+ rnRead('p:'+id)
+}
+function rnJump(id){
+ const p=RN.posts.find(p=>p.id===id);if(!p)return;
+ rnRead('p:'+id);
+ if(BRD.open!==id)BRD.cmText='';
+ BRD.open=id;BRD.list=RN.feed.slice();BRD.at=Date.now();
+ showBoard();
+ const rows=document.querySelectorAll('#bdlist .bdcm .bdc');
+ let i=-1;(BRD.cm[id]||[]).forEach((c,j)=>{if(c.uid!==CL.user.uid)i=j});
+ if(rows[i])rows[i].scrollIntoView({block:'center'})
+}
+function rnCard(r){
+ const {x,p,c,n,t,people}=r;
+ const dot=n?`<b class="rnNum">${n}</b>`:'';
+ if(x)return `<section class="rnItem"><div class="rnLine">💌 ${T('作者回覆')}${dot}${n?`<button class="bdv" data-act="rnseen" data-id="${esc(x.id)}">${T('標為已讀')}</button>`:''}</div>${replyCard(x,true)}</section>`;
+ const id=esc(p.id),muted=rnPref(p.id).mute;
+ return `<section class="rnItem"><div class="rnLine">💬 ${T('留言回覆')}${dot}<button class="bdv" data-act="rnmute" data-id="${id}">${T(muted?'取消靜音':'靜音')}</button></div>
+ <button class="rplbox rnPost" data-act="rnjump" data-id="${id}"><small>${esc(p.text.slice(0,60))}${p.text.length>60?'…':''}</small>
+ <b>${esc(c.name)}${people>1?' +'+(people-1):''} · ${chatTime(t)}</b><span>${esc(c.text.slice(0,100))}${c.text.length>100?'…':''} ›</span></button></section>`
+}
 function replyDraw(){
-  modal(`<h2>💌 ${T('作者的回覆')}</h2><div id="rplview" style="display:flex;flex-direction:column;gap:10px">${RPL.list.length?RPL.list.map(x=>replyCard(x,true)).join(''):`<p style="font-size:14px">${T('還沒有回覆。登入後送出的意見，作者回覆了就會出現在這裡。')}</p>`}</div>
-  <div class="btns"><button class="btn" data-act="fb">${T('返回')}</button></div>`);
-  const t=$('rpltext');if(t){t.scrollIntoView({block:'center'});if(!('ontouchstart' in window))t.focus()}}
+ if(!CL.user)return;
+ const rows=rnRows().filter(r=>!RN.tab||(RN.tab===1?!!r.x:!!r.p));
+ rnBadge();
+ modal(`<div class="rnLine" id="rn"><h2>🔔 ${T('通知')}</h2><button class="bdv" data-act="rnall" ${rnCount()?'':'disabled'}>${T('全部已讀')}</button></div>
+ <div class="fbcats">${['全部','作者回覆','留言回覆'].map((s,i)=>`<button class="btn ${i===RN.tab?'':'alt'}" data-act="rntab" data-id="${i}" aria-pressed="${i===RN.tab}">${T(s)}</button>`).join('')}</div>
+ ${RN.err||RN.privateErr?`<p class="fbsmall">${T('載入失敗，請稍後再試')}</p>`:''}
+ <div id="rplview" style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${rows.length?rows.map(rnCard).join(''):`<p>${T('還沒有回覆')}</p>`}</div>
+ <div class="btns"><button class="btn" data-act="fb">${T('返回')}</button></div>`);
+ const t=$('rpltext');if(t){t.scrollIntoView({block:'center'});if(!('ontouchstart' in window))t.focus()}}
+
 async function replyBack(){const u=CL.user,x=RPL.list.find(y=>y.id===RPL.open),t=$('rpltext'),m=$('rplmsg');if(!u||!x||!t||RPL.busy)return;
   const say=s=>{if(m)m.textContent=s};const text=t.value.trim().slice(0,300);RPL.draft=t.value;
   if(text.length<2){say(T('多寫幾個字吧！'));return}
@@ -9574,8 +9711,8 @@ async function replyBack(){const u=CL.user,x=RPL.list.find(y=>y.id===RPL.open),t
   const ms=replyMsgs(x),la=ms.filter(y=>y.a).pop(),ctx=String(la?la.text:(x.text||'')).slice(0,300);
   RPL.busy=true;replyDraw();
   try{await CL.api.replyBack(u.uid,x.id,text,{ctx,lang:LANG,day:(ST&&ST.day)||(load()||{}).day||0,at:Date.now()});
-    RPL.last=Date.now();x.msgs=Object.assign({},x.msgs,{['_'+Date.now()]:{text,t:Date.now()}});RPL.open=null;RPL.draft='';RPL.busy=false;replyDraw();toast(T('已送給作者 💌'))}
-  catch(e){console.warn('reply back',e);RPL.busy=false;replyDraw();const m2=$('rplmsg');if(m2)m2.textContent=T('送出失敗，請稍後再試')+' ('+String(e&&(e.code||e.message)||e).slice(0,60)+')'}}
+    if(CL.user!==u)return;RPL.last=Date.now();x.msgs=Object.assign({},x.msgs,{['_'+Date.now()]:{text,t:Date.now()}});RPL.open=null;RPL.draft='';RPL.busy=false;if($('rn'))replyDraw();toast(T('已送給作者 💌'))}
+  catch(e){if(CL.user!==u)return;console.warn('reply back',e);RPL.busy=false;if($('rn'))replyDraw();const m2=$('rplmsg');if(m2)m2.textContent=T('送出失敗，請稍後再試')+' ('+String(e&&(e.code||e.message)||e).slice(0,60)+')'}}
 /* ===== author's inbox (admin only) ===== */
 /* reply drafts are kept per feedback item (so each reply is written on its own, and a draft survives switching items or closing the box); this device only */
 const FBDRAFT_KEY='izakaya-fb-drafts';
@@ -9631,7 +9768,7 @@ function inboxDraw(){
   ${shown.length?shown.map(item).join(''):'<p style="font-size:14px">'+(INB.onlyPin?'還沒有待做的意見。':nDoneRows?'未回覆的意見都處理完了 🎉':'還沒有新的意見。')+'</p>'}
   <div class="btns"><button class="btn alt" data-act="fb">返回</button></div>`);
   const t=$('inbtext');if(t&&!('ontouchstart' in window))t.focus()}
-async function inboxImg(id){if(INB.imgs[id]&&INB.imgs[id]!=='err')return;INB.imgs[id]='load';inboxDraw();try{const a=await CL.api.fbImgGet(id);INB.imgs[id]=a.length?a:'err'}catch(e){INB.imgs[id]='err'}inboxDraw()}
+async function inboxImg(id){if(INB.imgs[id]&&INB.imgs[id]!=='err')return;INB.imgs[id]='load';inboxDraw();try{const a=(await CL.api.fbImgGet(id)).filter(u=>typeof u==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(u)) /* anyone can write fbimg: only pure base64 may reach innerHTML */;INB.imgs[id]=a.length?a:'err'}catch(e){INB.imgs[id]='err'}inboxDraw()}
 async function inboxSend(){const f=INB.rows.concat(INB.old).find(x=>x.id===INB.open),t=$('inbtext');if(!f||!t||INB.busy)return;
   const text=t.value.trim().slice(0,1000);fbDraftSet(f.id,t.value);if(!text){toast('先寫點什麼再送出');return}
   INB.busy=true;inboxDraw();
