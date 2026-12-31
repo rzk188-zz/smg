@@ -626,6 +626,11 @@
     }
     if (pathname === "/v1/alliance/gifts") return ok({}); // 不給 serverId，禮物走前端本地領取
     if (pathname.indexOf("/v1/alliance/gifts/") === 0) return ok({ claimedCount: 0, reward: {} });
+    /* v3.145 仙盟精研：靈砂來自坊市（貓窩未開放、無來源），捐獻/領取誠實降級不假裝入帳 */
+    if (pathname === "/v1/alliance/donate-sand" || pathname === "/v1/alliance/weekly-claim" ||
+        pathname === "/v1/alliance/offering-claim") {
+      return err(400, "not_available", "貓窩世界坊市尚未開放，仙盟靈砂捐獻與精研領取未結算。");
+    }
     if (pathname.indexOf("/v1/alliance/rally") === 0) return localSim();
     if (pathname.indexOf("/v1/alliance/") === 0) return ok({ ok: true });
 
