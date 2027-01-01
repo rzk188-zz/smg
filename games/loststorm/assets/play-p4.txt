@@ -1,4 +1,6 @@
-c3 uVeilSun;
+t uVeilGround;
+uniform vec3 uVeilMist;
+uniform vec3 uVeilSun;
 uniform vec3 uVeilShade;
 uniform vec4 uVeilHaze;
 uniform vec2 uVeilBury;
