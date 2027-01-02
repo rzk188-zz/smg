@@ -5365,7 +5365,7 @@ function shopCards(o,cur,act,withTown){
   /* 和果子屋（2026-12-06 開放給所有玩家）：點卡片先出自己的開店前畫面（不經 where/pickbranch，所以不影響居酒屋的開店地點） */
   const wgo=typeof wgOwned==='function'&&wgOwned(o);
   const wgc=`<button type="button" class="shopc${cur==='wg'&&wgo?' cur':''}${wgo?'':' lock'}" data-act="${wgo?'wg':'wghome'}"><span class="sc-ban"><i class="sc-em">🍡</i><span class="sc-kan">和菓子</span></span><span class="sc-bar" style="background:#e8a0a0"></span><span class="sc-name">${T('和果子屋')}</span><span class="sc-st">${wgo?(cur==='wg'?'📍 '+T('目前'):''):'🔒 '+T('花錢解鎖')}</span></button>`;
-  return `<div class="shopcar${act==='pickbranch'?' brpick':''}" role="list">${go}${act==='where'?ktCard():''}${yuCard()}${cards}${wgc}</div>`}
+  return `<div class="shopcar${act==='pickbranch'?' brpick':''}" role="list">${go}${act==='where'?ktCard()+ahCard():''}${yuCard()}${cards}${wgc}</div>`}
 function centerShopCar(){const car=document.querySelector('.modal .shopcar'),on=car&&car.querySelector('.cur');if(car&&on)car.scrollLeft=Math.max(0,on.offsetLeft-(car.clientWidth-on.offsetWidth)/2)}
 function brRow(o,cur){const btn=(id,name,sub,ok)=>`<button class="btn ${cur===id?'':'alt'}" data-act="pickbranch" data-id="${id}" data-town="${id}" ${ok?'':'disabled'}>${T(name)}${cur===id?` · ${T('目前')}`:''}<small>${T(sub)}</small></button>`;
   const lk=(id,act,name)=>`<button class="btn alt" data-act="${act}" data-town="${id}">${T(name)}<small>${T('花錢解鎖')}</small></button>`;
@@ -6528,6 +6528,23 @@ var SHOPSET=0; /* 最近一次在選店時選的店是哪一天（選店後才�
 function ktDev(){return canArt()}
 function ktName(){return ({'zh-Hans':'招牌菜工房',en:'Signature kitchen',ja:'看板料理工房',ko:'대표 요리 공방',id:'Dapur spesial'})[LANG]||'招牌菜工房'}
 function ktCard(){return ktDev()?`<button type="button" class="shopc" data-act="kitchen"><span class="sc-ban"><i class="sc-em">🍳</i><span class="sc-kan">工房</span></span><span class="sc-bar" style="background:#5f9c86"></span><span class="sc-name">${ktName()}</span><span class="sc-st">${({'zh-Hans':'自创料理',en:'Invent dishes',ja:'創作料理',ko:'창작 요리',id:'Kreasi sendiri'})[LANG]||'自創料理'}</span></button>`:''}
+/* 打烊後的店（2027-01-01 作者指定上線，只給作者和管理員看）：打烊後在自己店裡走動、坐下，不動存檔。做法見 dev/afterhours/README.md。
+   要全部開放時把 ahDev 改成 return true，並先補五種語言 */
+function ahDev(){return false} /* 貓窩版先停用「打烊後的店」入口（待負責人拍板開放與否）；原作閘門為 canArt()，開放時改回 */
+function ahCard(){return ahDev()?`<button type="button" class="shopc" data-act="afterhours"><span class="sc-ban"><i class="sc-em">🌙</i><span class="sc-kan">夜</span></span><span class="sc-bar" style="background:#8a4b2a"></span><span class="sc-name">打烊後的店</span><span class="sc-st">走走坐坐</span></button>`:''}
+function openAfterHours(){
+  if(!ahDev()||document.getElementById('ah3'))return;
+  const frame=document.createElement('iframe'),prev=document.activeElement;
+  frame.id='ah3';frame.title='打烊後的店';frame.allow='autoplay';
+  frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#160c09;z-index:2147483000';
+  frame.src='dev/afterhours/afterhours.html?ingame&t='+Date.now();
+  function exit(e){
+    if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data!=='ahx')return;
+    window.removeEventListener('message',exit);frame.remove();
+    if(prev&&prev.isConnected)prev.focus({preventScroll:true});
+  }
+  window.addEventListener('message',exit);document.body.appendChild(frame);frame.focus();
+}
 /* 湯屋「月見湯」（2026-12-23 作者決定開放給所有玩家，買店 1 萬）。開放前已經玩過的（存檔已有 yuya 進度）免費保留；開新的一局要重新買 */
 function yuCard(cur){const o=yuOwned();return `<button type="button" class="shopc${o?'':' lock'}" data-act="${o?'yuya':'yuhome'}"><span class="sc-ban"><i class="sc-em">♨️</i><span class="sc-kan">湯</span></span><span class="sc-bar" style="background:#274a86"></span><span class="sc-name">${T('月見湯')}</span><span class="sc-st">${o?T('湯屋'):'🔒 '+T('花錢解鎖')}</span></button>`}
 // 保留原對話框與遊戲進度，不共用營業錢包。
@@ -7006,6 +7023,7 @@ document.addEventListener('click',e=>{
   else if(act==='closem'){if(SETBACK){showSndModal(false);return}closeModal();if(FR.dirty){FR.dirty=0;showHome()}}
   else if(act==='chopen')showChallenge();else if(act==='chstart')chStart(false);else if(act==='chstarth')chStart(true);else if(act==='home')showHome();
   else if(act==='kitchen')openKitchen();
+  else if(act==='afterhours')openAfterHours();
   else if(act==='yuya')yuyaOpen();
   else if(act==='yuhome')yuHome();
   else if(act==='yubuy')yuBuy();
@@ -8945,7 +8963,7 @@ function showVisit(uid){const D=FR.data;if(!D)return;FR.view=uid;const x=D.lbs[u
    ${row(T('拉麵屋台'),x.ya?T('已開張'):T('還沒開張'))}${row(T('二號廚房'),x.k2?T('已擴建'):T('還沒擴建'))}${row(T('裝飾'),T('{0} 件',x.dc||0))}${row(T('店評價'),rtFull(x.rt))}</div>
    <div class="btns">${homeDev()?`<button class="btn" data-act="h3visit" data-id="${esc(uid)}">🏝️ 去他的星燈鎮</button>`:''}<button class="btn" data-act="frgift" data-id="${esc(uid)}" ${sent?'disabled':''}>🎁 ${T('送禮物')}</button><button class="btn alt" data-act="frdel" data-id="${esc(uid)}">${T('移除好友')}</button><button class="btn alt" data-act="frback">${T('返回')}</button></div>`)}
 /* ===== 我的店（3D、可以逛、可以布置；測試中，只有作者和管理員看得到）=====
-   three.js 打包檔在打開時才載入（img/home3d-274ef0f8.js）。原始碼 dev/home3d/（models.js 家具、src.js 場景）。
+   three.js 打包檔在打開時才載入（img/home3d-6d536827.js）。原始碼 dev/home3d/（models.js 家具、src.js 場景）。
    存檔：本機 izakaya-home-v1（不放進遊戲存檔，所以不動 mergeRec），登入後同步到 home/<uid>（公開讓好友逛）。
    買家具、收收銀台的錢都用遊戲錢包（跟好友禮物領取一樣直接改 KEY 存檔的 coins）。 */
 const HOME_KEY='izakaya-home-v1',HOME_GIFT='izakaya-home-gift';
@@ -8953,7 +8971,7 @@ let HOME3=null,HOMEBACK=null,H3P=null,HOME_CLOUD_WARN=false;
 function homeDev(){try{return !pview()}catch(e){return true}}/* 貓窩版開放星燈鎮（原作僅作者/管理員；貓窩存檔綁帳號、自己的鎮走本機存檔同步） */
 function homeRow(){if(!homeDev())return '';return `<div class="lbme" style="flex-wrap:wrap;gap:8px"><span style="flex:1 1 100%">🏝️ <b>星燈鎮</b>（3D）<br><small>在星燈鎮散步、設計自己房子的外觀、進屋布置；走進好友的星燈鎮逛逛、留言送小禮物</small></span><button class="btn" data-act="h3open">去星燈鎮</button><button class="btn alt" data-act="h3demo">逛示範小鎮</button>${homeBakList().length?'<button class="btn alt" data-act="h3bak">還原備份</button>':''}</div>`}
 function loadHome3D(){if(window.Home3D&&!H3P)return Promise.resolve(Home3D.ready).catch(()=>{});if(H3P)return H3P;
-  H3P=new Promise((ok,no)=>{const s=document.createElement('script');s.src='img/home3d-274ef0f8.js';s.onload=()=>{Promise.resolve(window.Home3D&&Home3D.ready).catch(()=>{}).then(()=>ok())};s.onerror=()=>{H3P=null;no(new Error('home3d'))};document.head.appendChild(s)});return H3P}
+  H3P=new Promise((ok,no)=>{const s=document.createElement('script');s.src='img/home3d-6d536827.js';s.onload=()=>{Promise.resolve(window.Home3D&&Home3D.ready).catch(()=>{}).then(()=>ok())};s.onerror=()=>{H3P=null;no(new Error('home3d'))};document.head.appendChild(s)});return H3P}
 function homeLocal(){try{return JSON.parse(localStorage.getItem(HOME_KEY)||'null')}catch(e){return null}}
 function homeNick(){const e=lbEntry();return (e&&e.name)||(loadRec().nick)||'我'}
 async function homeCloudGet(uid){if(!CL.api||!CL.api.homeGet)return null;try{const v=await Promise.race([CL.api.homeGet(uid),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),5000))]);if(!v||!v.v)return null;const d=JSON.parse(v.v);d.at=v.at||0;return d}catch(e){console.warn('home get',e);return null}}
