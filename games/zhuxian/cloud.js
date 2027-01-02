@@ -14,6 +14,16 @@
  *    對方不會收到、也不會被扣資源）。推播／禮包碼／作者留言／管理後台沒有，
  *    介面會顯示停用或明確訊息，不會假裝成功。
  * 完全不連外部 API/WS；index.html 的 CSP 也已移除外部主機。
+ * v3.153 上游「三界合一」移除選界 UI（訪客/註冊/開宗/地圖頁籤只剩青冥界）：
+ *    貓窩三界存檔各一份、沒有合併，照搬會讓赤霄/玄冥存檔進不去，故本檔調整——
+ *    目前界別沒有已開宗存檔、其他界有（本機或貓窩雲端）時，進遊戲前自動切回有存檔的界；
+ *    也可用 ?realm=chixiao|xuanming|qingming 直接指定界別。不新增任何介面。
+ *    多界都有存檔時停留在上次的界，遊戲內暫無切界入口（?realm= 為支援路徑）。
+ * v3.154 獎勵重置靠伺服器在存檔注入 _rewardResetGen/_rewardResetFields，貓窩存檔沒有
+ *    這兩個欄位 → 前端重置邏輯不觸發、不假裝重置（已領狀態照舊）。
+ * v3.155 VIP 顯示靠 /v1/save 回傳的 vipLedger 帳本，貓窩沒有帳本、VIP 在各界存檔內，
+ *    本檔不回 vipLedger → 開宗畫面不顯示帳號 VIP、不假裝；得勢施展 x1.25 純前端演算照常。
+ * v3.156 排行榜載入三態純前端顯示照常。
  */
 (function () {
   "use strict";
@@ -45,6 +55,33 @@
   }
   function realmOf(r) { return REALMS.indexOf(r) >= 0 ? r : "qingming"; }
   function activeRealm() { return realmOf(lsGet("zhuxian.rt.activeRealm.v1") || "qingming"); }
+  function setActiveRealm(r) { lsSet("zhuxian.rt.activeRealm.v1", realmOf(r)); }
+  /* v3.153 選界移除調整（本機段）：?realm= 指定優先；目前界別本機沒有已開宗存檔、
+     其他界有時切回有存檔的界，避免存檔看起來消失。目前界別有存檔就永遠不動。 */
+  function foundedLocal(realm) {
+    var saves = lsJson("zhuxian.rt.localSave.v1", {});
+    var e = saves && saves[realm];
+    if (e && e.state) {
+      if (typeof e.state === "string" && e.state.indexOf('"founded":true') >= 0) return true;
+      if (typeof e.state === "object" && e.state.founded) return true;
+    }
+    var store = lsJson("zhuxian.catnest.cloud." + realm, null);
+    return !!(store && store.data && store.data.game && store.data.game.founded);
+  }
+  function resolveRealmLocal() {
+    try {
+      var q = new URLSearchParams(window.location.search || "");
+      var want = q.get("realm");
+      if (want && REALMS.indexOf(want) >= 0) { setActiveRealm(want); return; }
+    } catch (e) {}
+    if (foundedLocal(activeRealm())) return;
+    for (var i = 0; i < REALMS.length; i++) {
+      if (REALMS[i] !== activeRealm() && foundedLocal(REALMS[i])) {
+        setActiveRealm(REALMS[i]);
+        return;
+      }
+    }
+  }
 
   /* ---------- 貓窩身分 ---------- */
   function catSession() {
@@ -162,6 +199,7 @@
     }
     lsSet("zhuxian.catnest.owner", playerId);
   }
+  try { resolveRealmLocal(); } catch (e) {}
   try { seedIdentity(); } catch (e) { /* 遷移失敗也不擋遊戲，存檔走本機 */ }
 
   /* ---------- 貓窩 Supabase RPC ---------- */
@@ -1104,8 +1142,36 @@
     }
   } catch (e) {}
 
+  /* v3.153 選界移除調整（雲端段）：新裝置本機三界都沒存檔、目前界別雲端也沒有已開宗
+     存檔、但其他界雲端有時，進遊戲前切回有存檔的界。index loader 會等 __zxRealmReady
+     （最多約 5 秒）才啟動遊戲；逾時或遊戲已啟動就不再切換，不中途換界。 */
+  window.__zxRealmReady = (async function () {
+    try {
+      var want = null;
+      try { want = new URLSearchParams(window.location.search || "").get("realm"); } catch (e) {}
+      if (want && REALMS.indexOf(want) >= 0) return;
+      if (!catUid || foundedLocal(activeRealm())) return;
+      var probe = (async function () {
+        var order = [activeRealm()].concat(REALMS.filter(function (r) { return r !== activeRealm(); }));
+        for (var i = 0; i < order.length; i++) {
+          var r = await rpc("zx_save_get", { p_realm: order[i] });
+          if (r && r.data && r.data.game && r.data.game.founded) return order[i];
+        }
+        return null;
+      })();
+      var found = await Promise.race([
+        probe,
+        sleep(5000).then(function () { return "__timeout__"; })
+      ]);
+      if (found && found !== "__timeout__" && found !== activeRealm() && !window.__zxStarted) {
+        setActiveRealm(found);
+        try { seedIdentity(); } catch (e) {}
+      }
+    } catch (e) { /* 探測失敗照目前界別進遊戲，不擋載入 */ }
+  })();
+
   window.__zxCloud = {
     playerId: playerId, catUid: catUid, handleApi: handleApi,
-    version: "catnest-a1"
+    version: "catnest-a2"
   };
 })();

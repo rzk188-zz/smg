@@ -41,11 +41,11 @@
     </noscript>
     <script src="../../config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="./cloud.js?v=zx3152"></script>
+    <script src="./cloud.js?v=zx3156"></script>
     <script>
     (function(){
       "use strict";
-      var PARTS=16, V="zx3152";
+      var PARTS=16, V="zx3156";
       var text=document.getElementById("zxLoadText"), bar=document.getElementById("zxLoadBar");
       function fail(m){ if(text) text.textContent=m||"載入失敗，請重新打開再試一次"; }
       function loadScript(src){ return new Promise(function(res,rej){
@@ -101,6 +101,9 @@
                .split("由伺服器驗證作者身分").join("由伺服器驗證管理員身分");
           if(bar) bar.style.width="96%";
           if(text) text.textContent="山門開啟中・連接貓窩世界……";
+          // v3.153 上游移除選界：等 cloud.js 確認目前界別有存檔（或切回有存檔的界）再進遊戲
+          if(window.__zxRealmReady) await window.__zxRealmReady;
+          window.__zxStarted=true;
           var blob=new Blob([js],{type:"text/javascript"});
           await import(URL.createObjectURL(blob));
         }catch(e){ console.error(e); fail("載入失敗，請重新打開再試一次"); }
